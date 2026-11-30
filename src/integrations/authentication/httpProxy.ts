@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { edgeRequestIdHeader, requestCorrelationId, requestCorrelationIdHeader } from "@tudomacae/www-origin-routing/contract";
 import { authenticationNetworkHeaders } from "./clientNetwork";
 import { readBoundedForm, readBoundedJson } from "@/lib/sameOriginMutation";
@@ -72,7 +73,22 @@ async function forwardAuthenticationRequest(request: Request, requestId: string,
     url.pathname + url.search,
     { headers, method: request.method, forwardUnavailable: true, ...body },
   );
-  return proxiedResponse(response);
+  return (await navigationResponse(request, url, response)) ?? proxiedResponse(response);
+}
+
+const authorizationRedirect = z.object({ redirect: z.literal(true), url: z.string() });
+
+/**
+ * Better Auth answers a request it believes came from `fetch` with JSON. The
+ * server-side fetch to the authority marks every request that way, so a browser
+ * navigating to authorize receives the redirect as a 302 here.
+ */
+async function navigationResponse(request: Request, url: URL, response: Response) {
+  if (url.pathname !== "/api/auth/oauth2/authorize" || request.headers.get("accept")?.includes("application/json")) return undefined;
+  if (!response.headers.get("content-type")?.includes("application/json")) return undefined;
+  const target = authorizationRedirect.safeParse(await response.clone().json().catch(() => undefined));
+  if (!target.success) return undefined;
+  return new Response(null, { status: 302, headers: { "location": target.data.url, "cache-control": "private, no-store" } });
 }
 
 function proxyRoute(pathname: string) {

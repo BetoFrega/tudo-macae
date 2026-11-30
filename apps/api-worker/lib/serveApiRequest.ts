@@ -9,7 +9,8 @@ import { blogReadInput, blogWriteInput } from "@tudomacae/editorial-blog/protoco
 import { MediaIngestionError } from "@tudomacae/media/ingestionPolicy";
 import { classifiedsActor, classifiedsContext } from "./classifiedsHttp";
 import { authentication } from "./authentication";
-import { readBoundedBody, rejectRequest, requestBodyLimit, trustForwardedAddress } from "./apiRequestAdmission";
+import { isMachineAuthPath, readBoundedBody, rejectRequest, requestBodyLimit, trustForwardedAddress } from "./apiRequestAdmission";
+import { isIdentityReader } from "./serviceIdentity";
 import { isMediaRoute, mediaContext, serveMedia } from "./mediaHttp";
 import { blogContext } from "./blogHttp";
 import { isClassifiedsCanonicalRoute, serveClassifiedsCanonical } from "./classifiedsCanonical";
@@ -191,6 +192,18 @@ async function routeResponse(request: Request, env: Env, path: string, dependenc
   return new Response(null, { status: 404 });
 }
 
+/**
+ * A web runtime that attaches its identity token to an OAuth client's request proves
+ * itself, not the client; Better Auth would read that bearer as client credentials.
+ */
+async function withoutRuntimeToken(request: Request, env: Env, path: string, dependencies: RequestDependencies) {
+  if (!isMachineAuthPath(path) || !request.headers.has("authorization")) return request;
+  if (!(await isIdentityReader(request, env, dependencies.serviceKeys))) return request;
+  const headers = new Headers(request.headers);
+  headers.delete("authorization");
+  return new Request(request, { headers });
+}
+
 /** This tsconfig loads the DOM lib, whose `CacheStorage` lacks the Workers runtime `default` colo cache. */
 const colocationCache = () => (globalThis.caches as (CacheStorage & { readonly default?: Cache }) | undefined)?.default;
 
@@ -217,8 +230,9 @@ export async function serveApiRequest(
   if (!buffered) return new Response(null, { status: 413 });
   requestDependencies.diagnostics?.start("handler");
   if (path.startsWith("/internal/identities/")) return serveIdentityLookup(buffered, path, requestDependencies);
-  const trusted = await trustForwardedAddress(buffered, () => requestDependencies.verifyRuntimeIdentity());
-  if (!trusted) return new Response(null, { status: 401 });
+  const forwarded = await trustForwardedAddress(buffered, () => requestDependencies.verifyRuntimeIdentity());
+  if (!forwarded) return new Response(null, { status: 401 });
+  const trusted = await withoutRuntimeToken(forwarded, env, path, requestDependencies);
   const auth = authentication(env, requestDependencies, await credentialEmail(trusted, path));
   if (photoRequest) return servePhoto(trusted, env, requestDependencies, auth);
   const response = await withSignUpVerification(trusted, env, path, requestDependencies, auth,

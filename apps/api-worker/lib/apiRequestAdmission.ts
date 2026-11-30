@@ -11,6 +11,10 @@ const machineAuthPaths = [
 ];
 const machineMutationPaths = new Set([...machineAuthPaths, "/api/mcp"]);
 
+export function isMachineAuthPath(path: string) {
+  return machineAuthPaths.includes(path);
+}
+
 const servedAuthPaths = new Set([
   "/api/auth/sign-up/email",
   "/api/auth/sign-in/email",

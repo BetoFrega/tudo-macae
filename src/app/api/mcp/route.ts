@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { proxyMachineRequest } from "@/integrations/authentication/httpProxy";
-import { invalidateActivityAreaAdvertisers } from "@/features/advertiser-profile/actions/invalidateActivityAreaAdvertisers";
+import { expireActivityAreaAdvertisers } from "@/features/advertiser-profile/actions/invalidateActivityAreaAdvertisers";
 
 /** Set by the API Worker when a tool created a Business; names the listings this Worker caches. */
 const activityAreasHeader = "x-classifieds-activity-areas";
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
   if (header) {
     response.headers.delete(activityAreasHeader);
     const areas = changedAreas(header);
-    if (areas) invalidateActivityAreaAdvertisers(areas);
+    if (areas) expireActivityAreaAdvertisers(areas);
   }
   return response;
 }

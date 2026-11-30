@@ -27,24 +27,25 @@ async function pkce() {
 test("administrador conecta o Claude e publica um Negócio reivindicável pelo MCP", async ({
   page, adminUserCredentials, categoryFixture,
 }, testInfo) => {
-  const origin = playwrightTarget().origin;
-  const resource = `${origin}/api/mcp`;
+  // The fixture authority names the canonical origin; every call stays on the local app by path.
+  const local = (url: string) => new URL(new URL(url).pathname, playwrightTarget().origin).href;
   const title = `Imobiliária Conectada ${makeRandomString()}`;
   let profileId: string | undefined;
 
   await test.step("o Claude descobre o servidor e se registra", async () => {
     const refused = await page.request.post("/api/mcp", { data: { jsonrpc: "2.0", id: 1, method: "tools/list" } });
     expect(refused.status()).toBe(401);
-    expect(refused.headers()["www-authenticate"]).toContain(`${origin}/.well-known/oauth-protected-resource/api/mcp`);
+    expect(refused.headers()["www-authenticate"]).toContain("/.well-known/oauth-protected-resource/api/mcp\"");
   });
+  const { resource } = await (await page.request.get("/.well-known/oauth-protected-resource/api/mcp")).json() as { resource: string };
   const metadata = await (await page.request.get("/.well-known/oauth-authorization-server/api/auth")).json() as { authorization_endpoint: string; token_endpoint: string; registration_endpoint: string };
-  const registration = await page.request.post(metadata.registration_endpoint, {
+  const registration = await page.request.post(local(metadata.registration_endpoint), {
     data: { client_name: "Claude", redirect_uris: [callback], token_endpoint_auth_method: "none", grant_types: ["authorization_code", "refresh_token"], response_types: ["code"] },
   });
   expect(registration.status()).toBe(201);
   const { client_id: clientId } = await registration.json() as { client_id: string };
   const { verifier, challenge } = await pkce();
-  const authorize = new URL(metadata.authorization_endpoint);
+  const authorize = new URL(local(metadata.authorization_endpoint));
   for (const [name, value] of Object.entries({ response_type: "code", client_id: clientId, redirect_uri: callback, code_challenge: challenge, code_challenge_method: "S256", state: "estado", resource, scope: "offline_access" }))
     authorize.searchParams.set(name, value);
 
@@ -66,14 +67,14 @@ test("administrador conecta o Claude e publica um Negócio reivindicável pelo M
     await click(view.getByRole("button", { name: "Entrar", exact: true }));
     await page.waitForURL(url => url.pathname === "/conectar/permitir");
     await expect(view.getByRole("heading", { name: "Conectar o Claude ao Tudo Macaé" })).toBeVisible();
-    await expect(view.getByText("claude.ai", { exact: true })).toBeVisible();
+    await expect(view.getByText(/volta para claude\.ai/)).toBeVisible();
     await capture(page, testInfo, "03-consentimento");
     await click(view.getByRole("button", { name: "Permitir", exact: true }));
     await page.waitForURL(url => url.href.startsWith(callback));
     expect(code).toBeTruthy();
   });
 
-  const token = await page.request.post(metadata.token_endpoint, {
+  const token = await page.request.post(local(metadata.token_endpoint), {
     form: { grant_type: "authorization_code", code: code!, redirect_uri: callback, client_id: clientId, code_verifier: verifier, resource },
   });
   expect(token.status()).toBe(200);

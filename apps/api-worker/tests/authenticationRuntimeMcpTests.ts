@@ -3,13 +3,13 @@ import z from "zod";
 import { SignJWT, generateKeyPair } from "jose";
 import { createClassifiedsClient } from "@tudomacae/classifieds-client/client";
 import type { Miniflare } from "miniflare";
-import { start, classifiedsDatabase, authenticationDatabase } from "./authenticationRuntimeHarness";
+import { start, classifiedsDatabase, authenticationDatabase, serviceToken } from "./authenticationRuntimeHarness";
 
 const origin = "http://authentication.test";
 const resource = `${origin}/api/mcp`;
 const callback = "https://claude.ai/api/mcp/auth_callback";
 /** Miniflare's client marks every request as a CORS fetch, so Better Auth answers a redirect as JSON instead of 302. */
-async function redirectTarget(response: Response) {
+async function redirectTarget(response: { headers: { get(name: string): string | null }; json(): Promise<unknown> }) {
   const location = response.headers.get("location") ?? z.object({ url: z.string() }).parse(await response.json()).url;
   return new URL(location, origin);
 }
@@ -38,7 +38,8 @@ async function connect(worker: Miniflare, cookie: string) {
   expect(metadata).toMatchObject({ resource, authorization_servers: [`${origin}/api/auth`] });
   const server = z.object({ authorization_endpoint: z.string(), token_endpoint: z.string(), registration_endpoint: z.string() })
     .parse(await (await worker.dispatchFetch(`${origin}/api/auth/.well-known/oauth-authorization-server`)).json());
-  const registered = await worker.dispatchFetch(server.registration_endpoint, { method: "POST", headers: { "content-type": "application/json" },
+  // The web runtime's identity token may travel with the request; it never counts as client credentials.
+  const registered = await worker.dispatchFetch(server.registration_endpoint, { method: "POST", headers: { "content-type": "application/json", "authorization": `Bearer ${await serviceToken()}` },
     body: JSON.stringify({ client_name: "Claude", redirect_uris: [callback], token_endpoint_auth_method: "none", grant_types: ["authorization_code", "refresh_token"], response_types: ["code"] }) });
   expect(registered.status).toBe(201);
   const client = z.object({ client_id: z.string() }).parse(await registered.json());

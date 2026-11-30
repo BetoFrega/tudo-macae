@@ -3,7 +3,7 @@ import { POST } from "./route";
 
 const ports = vi.hoisted(() => ({ proxy: vi.fn(), invalidate: vi.fn() }));
 vi.mock("@/integrations/authentication/httpProxy", () => ({ proxyMachineRequest: ports.proxy }));
-vi.mock("@/features/advertiser-profile/actions/invalidateActivityAreaAdvertisers", () => ({ invalidateActivityAreaAdvertisers: ports.invalidate }));
+vi.mock("@/features/advertiser-profile/actions/invalidateActivityAreaAdvertisers", () => ({ expireActivityAreaAdvertisers: ports.invalidate }));
 afterEach(() => vi.clearAllMocks());
 
 const request = () => new Request("https://www.test/api/mcp", { method: "POST" });

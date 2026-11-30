@@ -90,3 +90,14 @@ test("forwards the MCP endpoint with the bearer token and never the session cook
   expect(options.headers.get("authorization")).toBe("Bearer acesso");
   expect(options.headers.get("cookie")).toBeNull();
 });
+
+test("a browser navigating to authorize receives the authority's redirect as a 302, a JSON caller keeps the JSON", async () => {
+  ports.network.mockResolvedValue(new Headers());
+  const answer = () => Response.json({ redirect: true, url: "/conectar?client_id=claude" }, { headers: { "x-authentication-protocol": "1" } });
+  ports.request.mockResolvedValueOnce(answer()).mockResolvedValueOnce(answer());
+  const navigation = await proxyAuthenticationRequest(new Request("https://www.test/api/auth/oauth2/authorize?client_id=claude", { headers: { accept: "text/html" } }));
+  expect(navigation.status).toBe(302);
+  expect(navigation.headers.get("location")).toBe("/conectar?client_id=claude");
+  const fetched = await proxyAuthenticationRequest(new Request("https://www.test/api/auth/oauth2/authorize?client_id=claude", { headers: { accept: "application/json" } }));
+  expect(await fetched.json()).toEqual({ redirect: true, url: "/conectar?client_id=claude" });
+});

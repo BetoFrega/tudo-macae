@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "tudo-macae": {
+      "type": "http",
+      "url": "https://www.tudomacae.com.br/api/mcp"
+    }
+  }
+}

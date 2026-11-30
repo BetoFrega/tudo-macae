@@ -18,6 +18,7 @@ import { router } from "./trpcRouter";
 import { blogPublicContext } from "./blogPublicHttp";
 import { isEditorialImageRoute, serveEditorialImage } from "./editorialImageHttp";
 import type { WorkerDependencies } from "./workerDependencies";
+import { mcpMetadataPath, mcpReleased, serveMcp, serveMcpMetadata } from "./mcp";
 
 type RequestDependencies = WorkerDependencies & { verifyRuntimeIdentity(): Promise<boolean>; authenticationDatabase: D1Database };
 type Authentication = ReturnType<typeof authentication>;
@@ -180,6 +181,10 @@ async function withSignUpVerification(request: Request, env: Env, path: string, 
 
 async function routeResponse(request: Request, env: Env, path: string, dependencies: RequestDependencies, auth: Authentication) {
   if (path.startsWith("/api/auth/")) return auth.handler(request);
+  if (path === "/api/mcp" || path === mcpMetadataPath) {
+    if (!(await mcpReleased(env))) return new Response(null, { status: 404 });
+    return path === mcpMetadataPath ? serveMcpMetadata(env) : serveMcp(request, env, dependencies, auth);
+  }
   if (path.startsWith("/api/trpc/")) return serveTrpc(request, env, dependencies, auth);
   if (isMediaRoute(path)) return serveMedia(request, path, mediaDependencies(request, env, dependencies, auth));
   if (isEditorialImageRoute(path)) return serveEditorialImage(request, path, { service: dependencies.editorialMedia?.(env), report: stage => dependencies.reportEditorialImageFailure?.(stage) });

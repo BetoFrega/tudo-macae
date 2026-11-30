@@ -62,15 +62,19 @@ async function readBoundedChunks(body: NonNullable<Request["body"]>, maxBytes: n
   return { chunks, size };
 }
 
+function decodeChunks(chunks: Uint8Array[], size: number): string {
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
 function parseJsonChunks(chunks: Uint8Array[], size: number): unknown | null {
   try {
-    const bytes = new Uint8Array(size);
-    let offset = 0;
-    for (const chunk of chunks) {
-      bytes.set(chunk, offset);
-      offset += chunk.byteLength;
-    }
-    return JSON.parse(new TextDecoder().decode(bytes));
+    return JSON.parse(decodeChunks(chunks, size));
   }
   catch {
     return null;
@@ -83,6 +87,14 @@ export async function readBoundedJson(request: Request, maxBytes = 1024 * 1024):
   const read = await readBoundedChunks(request.body, maxBytes);
   if (!read) return null;
   return parseJsonChunks(read.chunks, read.size);
+}
+
+/** Reads an `application/x-www-form-urlencoded` body as text, or null when it is another type or too large. */
+export async function readBoundedForm(request: Request, maxBytes = 65536): Promise<string | null> {
+  const contentType = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
+  if (contentType !== "application/x-www-form-urlencoded" || !request.body) return null;
+  const read = await readBoundedChunks(request.body, maxBytes);
+  return read && decodeChunks(read.chunks, read.size);
 }
 
 export async function hasEmptyBody(request: Request): Promise<boolean> {

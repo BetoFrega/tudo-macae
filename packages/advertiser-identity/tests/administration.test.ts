@@ -139,6 +139,26 @@ describe("advertiser profile administration", () => {
       .resolves.toMatchObject({ outcome: "created" });
   });
 
+  test("a machine creation stops at possible duplicates and never confirms them", async () => {
+    const duplicates = [{ id: "duplicate", state: "claimable" as const, title: "Perfil", matchReasons: ["normalizedName" as const] }];
+    const { administration } = fixture({
+      create: { profileId: "created", duplicates, activityAreas: [true] },
+    });
+    const input = {
+      title: "Perfil", description: "", contacts: [{ number: "22999999999", isWhatsapp: true }],
+      activityAreas: [{ categoryId: "category", subcategoryId: "subcategory" }], sourceUrl: "https://example.com/profile",
+      idempotencyKey: "create", actorId: "admin", channel: "mcp",
+    };
+
+    const attempt = administration.create(input);
+    await expect(attempt).rejects.toMatchObject({ code: "possibleDuplicate", details: { candidates: duplicates } });
+    const confirmationToken = await attempt.catch(error => error.details.confirmationToken as string);
+    await expect(administration.create({ ...input, duplicateConfirmationToken: confirmationToken }))
+      .rejects.toMatchObject({ code: "machineDuplicateConfirmation" });
+    await expect(administration.create({ ...input, channel: "administration", duplicateConfirmationToken: confirmationToken }))
+      .resolves.toMatchObject({ outcome: "created" });
+  });
+
   test("refuses inactive activity areas before producing a creation plan", async () => {
     const { administration } = fixture({
       create: { profileId: "created", duplicates: [], activityAreas: [false] },
@@ -182,8 +202,13 @@ describe("administration write channel", () => {
   const profile = { id: "profile", expectedRevision: 1, idempotencyKey: "key", actorId: "admin" };
   const identity = { id: "profile", confirmationToken: "token", confirmedTitle: "Perfil", reason: "Motivo", idempotencyKey: "key", actorId: "admin" };
   const created = { title: "Perfil", description: "", contacts: [{ number: "22999999999", isWhatsapp: true }], activityAreas: [{ categoryId: "category", subcategoryId: "subcategory" }], sourceUrl: "https://example.com/fonte", idempotencyKey: "key", actorId: "admin" };
+  test("profile create accepts the machine channel and still rejects a missing one", () => {
+    expect(createAdvertiserProfileAdministrationInputSchema.safeParse(created).success).toBe(false);
+    expect(createAdvertiserProfileAdministrationInputSchema.safeParse({ ...created, channel: "editorial" }).success).toBe(false);
+    for (const channel of ["administration", "mcp"])
+      expect(createAdvertiserProfileAdministrationInputSchema.safeParse({ ...created, channel }).success).toBe(true);
+  });
   test.each([
-    ["profile create", createAdvertiserProfileAdministrationInputSchema, created],
     ["profile update", updateAdvertiserProfileAdministrationInputSchema, { ...profile, patch: { title: "Novo" } }],
     ["profile delete", deleteAdvertiserProfileAdministrationInputSchema, profile],
     ["identity preview", previewAdvertiserIdentityDeletionAdministrationSchema, { id: "profile", actorId: "admin" }],

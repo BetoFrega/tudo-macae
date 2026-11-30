@@ -1,0 +1,11 @@
+{
+  "name": "tudo-macae",
+  "owner": { "name": "Tudo Macaé" },
+  "plugins": [
+    {
+      "name": "tudo-macae",
+      "source": "./plugins/tudo-macae",
+      "description": "Publica Negócios reivindicáveis no Tudo Macaé pelo MCP, em nome do administrador que conectou."
+    }
+  ]
+}

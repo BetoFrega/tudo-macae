@@ -13,7 +13,7 @@ import { AdvertiserProfileAdministrationError } from "@tudomacae/advertiser-iden
 import { AdvertiserIdentityTypeConflict, AdvertiserProfileAccessError, AdvertiserProfileRevisionConflict, AdvertiserProfileCreationPayloadConflict } from "@tudomacae/advertiser-identity/profiles";
 import { IdempotencyConflict, PersistenceConflict, PersistenceLimit } from "@tudomacae/classifieds-persistence";
 import { classifiedsErrorSchema } from "@tudomacae/classifieds-client/protocol";
-import { createClassifiedsCapabilities } from "./classifiedsCapabilities";
+import { createClassifiedsCapabilities, type ClassifiedsChannel } from "./classifiedsCapabilities";
 import type { OfferEvent } from "./offerEvents";
 import type { BusinessClaimMail } from "./businessClaimMail";
 import { purgingCanonicalAnswers } from "./classifiedsCanonical";
@@ -93,6 +93,7 @@ export async function classifiedsContext(dependencies: {
   recordOfferEvent?: (event: OfferEvent) => void;
   canonicalCache?: Cache;
   sendMail?: (mail: BusinessClaimMail) => Promise<void>;
+  channel?: ClassifiedsChannel;
 }) {
   const qualified = await dependencies.qualification?.().catch(() => false) === true;
   if (!qualified || !dependencies.persistence) throw new TRPCError({ code: "NOT_FOUND" });
@@ -114,6 +115,7 @@ export async function classifiedsContext(dependencies: {
 type ActorDependencies = {
   accounts: D1Database;
   session(): Promise<{ user: { id: string } } | null>;
+  channel?: ClassifiedsChannel;
 };
 
 /** The actor is the session's account; no request header may name another, because that would substitute for the session. */
@@ -128,6 +130,6 @@ export async function classifiedsActor(dependencies: ActorDependencies) {
   if (uid && (!account || account.disabled)) throw new TRPCError({ code: "FORBIDDEN" });
   return account
     ? { uid: account.uid, admin: account.claims.admin === true, editor: account.claims.editor === true, email: account.email, emailVerified: account.emailVerified,
-        channel: "administration" as const }
+        channel: dependencies.channel ?? "administration" }
     : undefined;
 }

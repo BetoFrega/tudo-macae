@@ -9,7 +9,7 @@ export type ExchangeOptions = {
   method?: string;
   forwardUnavailable?: boolean;
 };
-export type DiagnosticContext = { requestId?: string; traceparent?: string; correlationId?: string };
+type DiagnosticContext = { requestId?: string; traceparent?: string; correlationId?: string };
 type ExchangeDiagnostics = ReturnType<typeof createAuthenticationDiagnostics>;
 /** What the transport learned before it finished or threw; the failure report reads it. */
 export type ExchangeAttempt = { response?: Response; remoteRelease?: string | undefined; refused: boolean };

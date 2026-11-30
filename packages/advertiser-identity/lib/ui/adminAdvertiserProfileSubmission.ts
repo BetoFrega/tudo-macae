@@ -71,7 +71,7 @@ export function adminProfileFormData(values: FormValues, options: {
   return formData;
 }
 
-export type AdminProfileSaveResult =
+type AdminProfileSaveResult =
   | { saved: true; profileId: string; revision: number }
   | { saved: false; duplicates: { id: string; title: string }[]; confirmationToken: string };
 

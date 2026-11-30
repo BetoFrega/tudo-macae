@@ -1,4 +1,4 @@
-export type StaticMediaContentType = "image/jpeg" | "image/png" | "image/webp" | "image/gif";
+type StaticMediaContentType = "image/jpeg" | "image/png" | "image/webp" | "image/gif";
 
 export function staticMediaContentTypeFromSignature(bytes: Uint8Array): StaticMediaContentType | null {
   const signature = Buffer.from(bytes).subarray(0, 12);

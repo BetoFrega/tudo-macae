@@ -7,7 +7,7 @@ export type BusinessClaimEvidence = { kind: "cnpj"; cnpj: string };
 export const businessClaimVerifications = ["published_contact_call", "cnpj_registry_match"] as const;
 export type BusinessClaimVerification = typeof businessClaimVerifications[number];
 
-export interface BusinessClaimReview {
+interface BusinessClaimReview {
   actorId: string;
   at: number;
   outcome: "approved" | "rejected";

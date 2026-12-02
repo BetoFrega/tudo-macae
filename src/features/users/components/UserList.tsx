@@ -1,5 +1,7 @@
 "use client";
 
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -16,13 +18,45 @@ import { setRoleClaim } from "@/features/users/actions/setRoleClaim";
 import type { UserRecord } from "@/features/users/use-cases/listUsersUseCase";
 import { RoleChangeDialog } from "./RoleChangeDialog";
 import { hasRole, ROLE_COPY, ROLES, type RoleSelection } from "./userRoles";
+import { nextSort, type SortColumn, type UserSort } from "./userSort";
 
 interface UserListProps {
   users: UserRecord[];
   currentUserUid: string;
+  sort: UserSort | undefined;
 }
 
-export function UserList({ users, currentUserUid }: UserListProps) {
+function SortableHead({ column, label, sort }: { column: SortColumn; label: string; sort: UserSort | undefined }) {
+  const active = sort?.column === column ? sort.direction : undefined;
+  const target = nextSort(sort, column);
+  const Icon = active === "asc" ? ArrowUp : active === "desc" ? ArrowDown : ArrowUpDown;
+  return (
+    <TableHead
+      scope="col"
+      aria-sort={active === "asc" ? "ascending" : active === "desc" ? "descending" : undefined}
+    >
+      <Link
+        href={`?ordem=${target.column}&direcao=${target.direction}`}
+        scroll={false}
+        prefetch={false}
+        className="
+          inline-flex items-center gap-1
+          hover:text-foreground
+        "
+      >
+        {label}
+        <Icon
+          aria-hidden="true"
+          className={active
+            ? "size-4"
+            : `size-4 opacity-40`}
+        />
+      </Link>
+    </TableHead>
+  );
+}
+
+export function UserList({ users, currentUserUid, sort }: UserListProps) {
   const [selected, setSelected] = useState<RoleSelection | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -71,14 +105,17 @@ export function UserList({ users, currentUserUid }: UserListProps) {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead scope="col">Email</TableHead>
-            <TableHead scope="col">Nome</TableHead>
-            <TableHead scope="col">Data de Criação</TableHead>
-            <TableHead scope="col">Último Acesso</TableHead>
+            <SortableHead column="email" label="Email" sort={sort} />
+            <SortableHead column="nome" label="Nome" sort={sort} />
+            <SortableHead column="criacao" label="Data de Criação" sort={sort} />
+            <SortableHead column="acesso" label="Último Acesso" sort={sort} />
             {ROLES.map(role => (
-              <TableHead key={role} scope="col">
-                {ROLE_COPY[role].columnHeader}
-              </TableHead>
+              <SortableHead
+                key={role}
+                column={role}
+                label={ROLE_COPY[role].columnHeader}
+                sort={sort}
+              />
             ))}
           </TableRow>
         </TableHeader>

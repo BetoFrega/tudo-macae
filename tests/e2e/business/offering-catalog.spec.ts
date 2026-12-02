@@ -1,6 +1,6 @@
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { expect } from "@playwright/test";
-import { test } from "../_helpers/fixtures";
+import { test } from "../_helpers/fixtures/readonly-category-test";
 import { click } from "../_helpers/click";
 import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPresentation";
 

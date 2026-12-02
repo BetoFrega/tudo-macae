@@ -4,6 +4,7 @@ import type { ClaimPatch } from "@tudomacae/authentication/claims";
 import { createAuthenticationClient } from "@tudomacae/authentication-client/client";
 import { makeTestEmail } from "./makeTestEmail";
 import { makeTestPassword } from "./makeTestPassword";
+import { fixtureSignInHeaders } from "./fixtureSignIn";
 
 export async function updateTestUserClaims(
   uid: string,
@@ -22,6 +23,7 @@ export async function updateTestUserClaims(
   });
   const response = await client.request("/api/auth/sign-in/email", {
     body: administrator,
+    headers: fixtureSignInHeaders(administrator.email),
   });
   const credential = client.sessionCredential(response);
   if (!response.ok || !credential)

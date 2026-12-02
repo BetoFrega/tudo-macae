@@ -1,7 +1,7 @@
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { createProfileFixture } from "../_helpers/advertiser-profile/profileFixtures";
 import { photoReleasedFixture, readPublicationFixture, savePublicationFixture, savePublicationProfileFixture } from "../_helpers/ads/publicationFixtures";
-import { expect, test } from "../_helpers/fixtures";
+import { expect, test } from "../_helpers/fixtures/readonly-category-test";
 import { click } from "../_helpers/click";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 import { makePng } from "../../_helpers/makePng";

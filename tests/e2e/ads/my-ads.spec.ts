@@ -1,6 +1,6 @@
 import { workerFixture } from "../../_helpers/auth/helpers/workerFixture";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
-import { expect, test } from "../_helpers/fixtures";
+import { expect, test } from "../_helpers/fixtures/readonly-category-test";
 
 test.describe("My Ads", () => {
   test("Usuário não autenticado vê componente Unauthorized", async ({

@@ -12,10 +12,10 @@ const aggregateOperations: readonly ClassifiedsOperation[] = ["categories.seed",
 
 const resultSchema = z.object({ result: z.object({ data: z.unknown() }) });
 
-/** Reads travel as a GET query string; writes as a POST body. */
+/** Reads travel as a GET query string; writes as a POST body. A claim's photos need their own procedure, the only one with a larger body limit. */
 function trpcCall(operation: ClassifiedsOperation, input: unknown, mutation: boolean) {
   const body = JSON.stringify({ operation, input: input ?? null });
-  const endpoint = `/api/trpc/${mutation ? "classifiedsWrite" : "classifiedsRead"}`;
+  const endpoint = `/api/trpc/${operation === "claims.submit" ? "classifiedsClaimSubmit" : mutation ? "classifiedsWrite" : "classifiedsRead"}`;
   return mutation
     ? { path: endpoint, init: { method: "POST", body } }
     : { path: `${endpoint}?input=${encodeURIComponent(body)}`, init: { method: "GET" } };

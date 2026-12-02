@@ -119,6 +119,7 @@ export async function startAuthenticationFixture({
               ...editorialBindings(mediaUploadOrigin, publicOrigin),
               IMAGES: { type: "images" },
               ...(classifiedsQualification ? { PHOTOS: { type: "r2", name: "classifieds-photos" } } : {}),
+              BUSINESS_CLAIM_PHOTOS: { type: "r2", name: "business-claim-photos" },
               PUBLIC_APP_ORIGIN: { type: "json", value: publicOrigin },
               BETTER_AUTH_SECRET: {
                 type: "json",

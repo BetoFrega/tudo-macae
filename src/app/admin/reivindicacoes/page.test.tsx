@@ -53,3 +53,16 @@ test("an empty queue says so", async () => {
   render(await BusinessClaimReviewPage());
   expect(screen.getByRole("status")).toHaveTextContent("Nenhum pedido em análise.");
 });
+
+test("a claim with photos shows them privately and offers the photo check instead of the CNPJ check", async () => {
+  const photos = { kind: "photos", photos: [{ id: "p1", mimeType: "image/jpeg" }, { id: "p2", mimeType: "image/png" }] };
+  pending.value = [{ businessId: "business", title: "Café com Arte", revision: 1, claims: [{ ...claim("a", "a@example.test"), evidence: photos }] }];
+  render(await BusinessClaimReviewPage());
+
+  const first = screen.getByRole("img", { name: "Foto 1 enviada por Pessoa a" });
+  expect(first).toHaveAttribute("src", "/admin/reivindicacoes/fotos/business/a/p1");
+  expect(screen.getByRole("img", { name: "Foto 2 enviada por Pessoa a" })).toBeVisible();
+  expect(screen.queryByText("CNPJ")).not.toBeInTheDocument();
+  expect(screen.getByRole("radio", { name: "As fotos mostram com clareza que a pessoa responde pelo negócio" })).toBeVisible();
+  expect(screen.queryByRole("radio", { name: /CNPJ na Receita/u })).not.toBeInTheDocument();
+});

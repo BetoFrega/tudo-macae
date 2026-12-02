@@ -10,3 +10,11 @@ export const businessClaimVisible = createReleaseVisibility({
   context: "business-claim-entry",
   read: readFlagshipFlag,
 });
+
+/** Exposes photos as proof inside the claim form. Needs `business-claim` on as well; off, unavailable or unknown keeps the CNPJ-only form. */
+export const businessClaimPhotoVisible = createReleaseVisibility({
+  flagKey: "business-claim-photo",
+  event: "business_claim_photo_visibility_flag",
+  context: "business-claim-photo",
+  read: readFlagshipFlag,
+});

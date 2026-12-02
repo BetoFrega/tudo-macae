@@ -13,7 +13,8 @@ function FieldError({ id, message }: { id: string; message: string | undefined }
   return message ? <p id={id} className="text-sm text-destructive">{message}</p> : null;
 }
 
-function VerificationChoice({ id, error }: { id: string; error: string | undefined }) {
+/** Each claim offers the call plus the check that fits its own evidence; the domain refuses any other pairing. */
+function VerificationChoice({ id, evidence, error }: { id: string; evidence: "cnpj" | "photos"; error: string | undefined }) {
   return (
     <fieldset className="space-y-2" aria-describedby={error ? `${id}-verification-error` : undefined}>
       <legend className="font-medium">Como você confirmou que a pessoa responde pelo negócio?</legend>
@@ -21,10 +22,19 @@ function VerificationChoice({ id, error }: { id: string; error: string | undefin
         <input type="radio" name="verification" value="published_contact_call" required />
         Liguei para o telefone publicado na página e o negócio confirmou o pedido
       </label>
-      <label className="flex min-h-11 items-center gap-2">
-        <input type="radio" name="verification" value="cnpj_registry_match" />
-        O e-mail ou o telefone do CNPJ na Receita batem com os da conta
-      </label>
+      {evidence === "cnpj"
+        ? (
+            <label className="flex min-h-11 items-center gap-2">
+              <input type="radio" name="verification" value="cnpj_registry_match" />
+              O e-mail ou o telefone do CNPJ na Receita batem com os da conta
+            </label>
+          )
+        : (
+            <label className="flex min-h-11 items-center gap-2">
+              <input type="radio" name="verification" value="photo_evidence_match" />
+              As fotos mostram com clareza que a pessoa responde pelo negócio
+            </label>
+          )}
       <FieldError id={`${id}-verification-error`} message={error} />
     </fieldset>
   );
@@ -51,7 +61,7 @@ const outcomeLabels = { approved: "Aprovar e transferir a página", rejected: "R
 const reviewedMessages = { approved: "Pedido aprovado. A página agora é do solicitante.", rejected: "Pedido recusado." } as const;
 
 /** Approval requires naming how control was confirmed; rejection requires a reason the claimant will read. */
-export function BusinessClaimReviewForm({ businessId, claimId, revision, operationId }: { businessId: string; claimId: string; revision: number; operationId: string }) {
+export function BusinessClaimReviewForm({ businessId, claimId, evidence, revision, operationId }: { businessId: string; claimId: string; evidence: "cnpj" | "photos"; revision: number; operationId: string }) {
   const [state, action, pending] = useActionState(reviewBusinessClaim, initial);
   const [outcome, setOutcome] = useState<"approved" | "rejected">("approved");
   const id = useId();
@@ -88,7 +98,7 @@ export function BusinessClaimReviewForm({ businessId, claimId, revision, operati
           </label>
         ))}
       </fieldset>
-      {approving ? <VerificationChoice id={id} error={errors.verification} /> : <RejectionReason id={id} error={errors.reason} />}
+      {approving ? <VerificationChoice id={id} evidence={evidence} error={errors.verification} /> : <RejectionReason id={id} error={errors.reason} />}
       <Button type="submit" className="min-h-11" variant={approving ? "default" : "destructive"} disabled={pending}>
         {pending ? "Registrando…" : approving ? "Aprovar" : "Recusar"}
       </Button>

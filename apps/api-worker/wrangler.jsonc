@@ -62,7 +62,11 @@
     },
   ],
   // Deployments bind it only when PDM_EXPORTS_BUCKET is configured; the daily supply snapshot stays off without it.
-  "r2_buckets": [{ "binding": "PDM_EXPORTS", "bucket_name": "tudo-macae-pdm-exports", "jurisdiction": "eu" }],
+  // Deployments bind BUSINESS_CLAIM_PHOTOS only when BUSINESS_CLAIM_PHOTOS_BUCKET is configured; photo claims stay unavailable without it.
+  "r2_buckets": [
+    { "binding": "PDM_EXPORTS", "bucket_name": "tudo-macae-pdm-exports", "jurisdiction": "eu" },
+    { "binding": "BUSINESS_CLAIM_PHOTOS", "bucket_name": "tudo-macae-business-claim-photos" },
+  ],
   "triggers": { "crons": ["23 * * * *"] },
   "images": { "binding": "IMAGES" },
   // The Blog distributes to the public article index through its bound writer entrypoint.

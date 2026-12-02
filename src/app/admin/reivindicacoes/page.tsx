@@ -21,7 +21,7 @@ export default async function BusinessClaimReviewPage() {
       <div>
         <h2 className="text-2xl font-semibold">Pedidos para assumir negócios</h2>
         <p className="mt-2 max-w-prose text-muted-foreground">
-          O CNPJ é público, então ele sozinho não prova nada. Antes de aprovar, ligue para o telefone publicado na página do negócio ou confira se o e-mail ou o telefone do CNPJ na Receita batem com os da conta.
+          O CNPJ é público, então ele sozinho não prova nada. Antes de aprovar, ligue para o telefone publicado na página do negócio ou confira se o e-mail ou o telefone do CNPJ na Receita batem com os da conta. Quem não tem CNPJ envia fotos: aprove por elas só se mostrarem com clareza que a pessoa responde pelo negócio; na dúvida, ligue.
         </p>
       </div>
       {pending.length === 0 && <p role="status">Nenhum pedido em análise.</p>}
@@ -64,8 +64,44 @@ export default async function BusinessClaimReviewPage() {
                   <dd>{claim.responsibleName}</dd>
                   <dt className="font-medium">E-mail confirmado da conta</dt>
                   <dd>{claim.claimantEmail}</dd>
-                  <dt className="font-medium">CNPJ</dt>
-                  <dd>{formatCnpj(claim.evidence.cnpj)}</dd>
+                  {claim.evidence.kind === "cnpj"
+                    ? (
+                        <>
+                          <dt className="font-medium">CNPJ</dt>
+                          <dd>{formatCnpj(claim.evidence.cnpj)}</dd>
+                        </>
+                      )
+                    : (
+                        <>
+                          <dt className="font-medium">Fotos</dt>
+                          <dd>
+                            <ul className="flex flex-wrap gap-3">
+                              {claim.evidence.photos.map((photo, index) => {
+                                const path = `/admin/reivindicacoes/fotos/${entry.businessId}/${claim.id}/${photo.id}`;
+                                return (
+                                  <li key={photo.id}>
+                                    <a
+                                      href={path}
+                                      target="_blank"
+                                      rel="noopener"
+                                      className="
+                                        block rounded-sm border border-border
+                                      "
+                                    >
+                                      {/* eslint-disable-next-line @next/next/no-img-element -- Private, no-store bytes: the optimizing image loader must not fetch or cache them. */}
+                                      <img
+                                        src={path}
+                                        alt={`Foto ${index + 1} enviada por ${claim.responsibleName}`}
+                                        className="size-40 object-cover"
+                                      />
+                                    </a>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          </dd>
+                        </>
+                      )}
                   <dt className="font-medium">Enviado em</dt>
                   <dd>{formatSaoPauloDateTime(claim.submittedAt)}</dd>
                   {claim.note && (
@@ -75,7 +111,7 @@ export default async function BusinessClaimReviewPage() {
                     </>
                   )}
                 </dl>
-                <BusinessClaimReviewForm businessId={entry.businessId} claimId={claim.id} revision={entry.revision} operationId={crypto.randomUUID()} />
+                <BusinessClaimReviewForm businessId={entry.businessId} claimId={claim.id} evidence={claim.evidence.kind} revision={entry.revision} operationId={crypto.randomUUID()} />
               </li>
             ))}
           </ul>

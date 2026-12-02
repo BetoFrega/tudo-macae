@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { BusinessClaimError } from "@tudomacae/advertiser-identity/businessClaim";
 import type { BusinessClaimFormState, BusinessClaimReviewState } from "./formState";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
-import { businessClaimVisible } from "@/integrations/advertiser-identity/businessClaimVisibility";
+import { businessClaimPhotoVisible, businessClaimVisible } from "@/integrations/advertiser-identity/businessClaimVisibility";
 import { businessClaims } from "@/packages/classifieds-api/businessClaims";
 
 const unavailable = "Não foi possível enviar agora. Tente novamente em alguns minutos.";
@@ -12,6 +12,12 @@ const unavailable = "Não foi possível enviar agora. Tente novamente em alguns 
 function text(form: FormData, name: string) {
   const value = form.get(name);
   return typeof value === "string" ? value : "";
+}
+
+/** Empty file inputs arrive as a nameless, empty File; the domain checks type and size of the rest. */
+async function photos(form: FormData) {
+  const files = form.getAll("photos").filter((value): value is File => typeof value !== "string" && value.size > 0);
+  return Promise.all(files.map(async file => Buffer.from(await file.arrayBuffer()).toString("base64")));
 }
 
 type ClaimFailure = Extract<BusinessClaimFormState, { status: "error" }>;
@@ -26,10 +32,13 @@ export async function submitBusinessClaim(businessId: string, _previous: Busines
   const user = await getCurrentUser();
   if (!user) return { status: "error", message: "Entre na sua conta para pedir esta página.", fieldErrors: {} };
   if (!await businessClaimVisible()) return { status: "error", message: unavailable, fieldErrors: {} };
+  const withPhotos = text(form, "proof") === "photos";
+  if (withPhotos && !await businessClaimPhotoVisible()) return { status: "error", message: unavailable, fieldErrors: {} };
   try {
     await businessClaims.submit({
       businessId, operationId: text(form, "operationId"),
-      responsibleName: text(form, "responsibleName"), cnpj: text(form, "cnpj"), note: text(form, "note"),
+      responsibleName: text(form, "responsibleName"), note: text(form, "note"),
+      ...(withPhotos ? { photos: await photos(form) } : { cnpj: text(form, "cnpj") }),
     });
   }
   catch (error) {

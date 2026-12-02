@@ -192,6 +192,8 @@ jobs:
           PUBLIC_IMAGE_PURGE_ZONE_ID: 7d4facb5dc453abcb1bf72c6508245cc
           # Empty deploys without the daily Classifieds supply snapshot; set it once the EU bucket exists.
           PDM_EXPORTS_BUCKET: ${{ vars.PDM_EXPORTS_BUCKET }}
+          # Empty deploys with photo claims unavailable; set it once the private bucket and its 180-day expiry rule exist.
+          BUSINESS_CLAIM_PHOTOS_BUCKET: ${{ vars.BUSINESS_CLAIM_PHOTOS_BUCKET }}
           # Empty enforces Turnstile; set the variable to off only while the serving Next sends no token.
           TURNSTILE_ENFORCEMENT: ${{ vars.TURNSTILE_ENFORCEMENT }}
         run: node bin/deploy-api-worker-production.mjs

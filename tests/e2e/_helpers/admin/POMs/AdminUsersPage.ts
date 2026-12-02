@@ -39,6 +39,10 @@ export class AdminUsersPage extends BasePage {
     return this.getByRole("columnheader", { name: "Admin" });
   }
 
+  get sortByEmailLink() {
+    return this.emailColumnHeader.getByRole("link", { name: "Email", exact: true });
+  }
+
   getUserRow(email: string) {
     return this.getByRole("row").filter({ hasText: email });
   }

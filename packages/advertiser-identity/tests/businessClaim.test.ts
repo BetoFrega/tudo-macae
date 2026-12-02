@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import {
-  BusinessClaimError, competingClaimApprovedReason, createBusinessClaims, maxPendingClaimsPerBusiness, normalizeCnpj,
-  type BusinessClaimActor, type BusinessClaimAudit, type BusinessClaimLedger, type ClaimedBusiness,
+  BusinessClaimError, competingClaimApprovedReason, createBusinessClaims, maxBusinessClaimPhotoBytes, maxPendingClaimsPerBusiness, normalizeCnpj,
+  type BusinessClaimActor, type BusinessClaimAudit, type BusinessClaimLedger, type BusinessClaimPhotoStore, type ClaimedBusiness,
 } from "../businessClaim";
 
 const validCnpj = "11.222.333/0001-81";
@@ -9,7 +9,25 @@ const owner = { id: "owner", admin: false, email: "owner@example.test", emailVer
 const rival = { id: "rival", admin: false, email: "rival@example.test", emailVerified: true };
 const admin = { id: "admin", admin: true };
 
-function fixture() {
+const jpeg = (size = 16) => Uint8Array.from({ length: size }, (_, index) => [0xFF, 0xD8, 0xFF][index] ?? 0);
+const png = () => Uint8Array.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0]);
+
+function photoBucket() {
+  const objects = new Map<string, { bytes: Uint8Array; mimeType: string }>();
+  const store: BusinessClaimPhotoStore = {
+    put: async (key, bytes, mimeType) => {
+      objects.set(key, { bytes, mimeType });
+    },
+    get: async key => objects.get(key) ?? null,
+    delete: async (key) => {
+      objects.delete(key);
+    },
+  };
+  return { store, objects };
+}
+
+function fixture(options: { photos?: BusinessClaimPhotoStore | null } = {}) {
+  const bucket = photoBucket();
   let ledger: BusinessClaimLedger = { revision: 0, claims: [] };
   let business: ClaimedBusiness | null = { title: "Café com Arte", claimable: true };
   const audits: BusinessClaimAudit[] = [];
@@ -28,6 +46,7 @@ function fixture() {
       },
       listPending: async () => [{ businessId: "business", title: business!.title, revision: ledger.revision, claims: ledger.claims.filter(claim => claim.status === "pending") }],
     },
+    ...(options.photos === null ? {} : { photos: options.photos ?? bucket.store }),
     now: () => 1_000,
     newId: () => `claim-${++sequence}`,
     claimed: event => claimed.push(event),
@@ -36,7 +55,8 @@ function fixture() {
     },
   });
   const submit = (actor: BusinessClaimActor = owner) => claims.submit({ businessId: "business", actor, responsibleName: "Ana", cnpj: validCnpj });
-  return { claims, audits, claimed, notices, submit, ledger: () => ledger, business: () => business, setBusiness: (value: ClaimedBusiness | null) => {
+  const submitPhotos = (photos: unknown, actor: BusinessClaimActor = owner) => claims.submit({ businessId: "business", actor, responsibleName: "Ana", photos });
+  return { claims, audits, claimed, notices, submit, submitPhotos, objects: bucket.objects, ledger: () => ledger, business: () => business, setBusiness: (value: ClaimedBusiness | null) => {
     business = value;
   } };
 }
@@ -147,4 +167,69 @@ test("only an account with a confirmed e-mail can ask for a Business", async () 
   await expect(f.submit({ ...owner, emailVerified: false })).rejects.toMatchObject({ outcome: "unverified_email" });
   await expect(f.submit({ id: "owner", admin: false })).rejects.toMatchObject({ outcome: "unverified_email" });
   expect(f.ledger().claims).toEqual([]);
+});
+
+test("a claimant without a CNPJ sends photos that only an administrator can open", async () => {
+  const f = fixture();
+  expect(await f.submitPhotos([jpeg(), png()])).toEqual({ status: "pending", submittedAt: 1_000 });
+
+  const claim = f.ledger().claims[0]!;
+  expect(claim.evidence).toEqual({ kind: "photos", photos: [{ id: expect.any(String), mimeType: "image/jpeg" }, { id: expect.any(String), mimeType: "image/png" }] });
+  expect(f.objects.size).toBe(2);
+  const photoId = claim.evidence.kind === "photos" ? claim.evidence.photos[1]!.id : "";
+  const read = { businessId: "business", claimId: claim.id, photoId };
+  expect(await f.claims.readPhoto({ ...read, actor: admin })).toEqual({ bytes: png(), mimeType: "image/png" });
+  await expect(f.claims.readPhoto({ ...read, actor: owner })).rejects.toMatchObject({ outcome: "authorization" });
+  expect(await f.claims.readPhoto({ ...read, photoId: "other", actor: admin })).toBeNull();
+});
+
+test.each([
+  ["no photo", []],
+  ["more than three photos", [jpeg(), jpeg(), jpeg(), jpeg()]],
+  ["a file that is not JPEG, PNG or WebP", [Uint8Array.from([0x47, 0x49, 0x46, 0x38])]],
+  ["photos above the size limit", [jpeg(maxBusinessClaimPhotoBytes + 1)]],
+])("a claim with %s asks for other photos and stores nothing", async (_case, photos) => {
+  const f = fixture();
+  await expect(f.submitPhotos(photos)).rejects.toMatchObject({ outcome: "validation", fieldErrors: { photos: expect.any(String) } });
+  expect(f.objects.size).toBe(0);
+});
+
+test("a claim carries a CNPJ or photos, not both", async () => {
+  const f = fixture();
+  await expect(f.claims.submit({ businessId: "business", actor: owner, responsibleName: "Ana", cnpj: validCnpj, photos: [jpeg()] })).rejects.toMatchObject({ outcome: "validation" });
+  expect(f.objects.size).toBe(0);
+});
+
+test("photos are not stored when the claim is not created", async () => {
+  const f = fixture();
+  await f.submitPhotos([jpeg()]);
+  await f.submitPhotos([jpeg(), jpeg()]);
+  expect(f.objects.size).toBe(1);
+
+  f.setBusiness({ title: "Café com Arte", claimable: false });
+  await expect(f.submitPhotos([jpeg()], rival)).rejects.toMatchObject({ outcome: "not_claimable" });
+  expect(f.objects.size).toBe(1);
+});
+
+test("without photo storage, photo claims are unavailable and CNPJ claims still work", async () => {
+  const f = fixture({ photos: null });
+  await expect(f.submitPhotos([jpeg()])).rejects.toMatchObject({ outcome: "unavailable" });
+  expect(await f.submit()).toMatchObject({ status: "pending" });
+});
+
+test("the confirmation the reviewer names must fit the evidence, and photos never settle a dispute", async () => {
+  const f = fixture();
+  await f.submitPhotos([jpeg()]);
+  await f.submit(rival);
+  const [photoClaim, cnpjClaim] = f.ledger().claims;
+  const review = { businessId: "business", expectedRevision: 2, operationId: "op-1", actor: admin, outcome: "approved" };
+  const misfit = { outcome: "validation", fieldErrors: { verification: expect.any(String) } };
+
+  await expect(f.claims.review({ ...review, claimId: photoClaim!.id, verification: "cnpj_registry_match" })).rejects.toMatchObject(misfit);
+  await expect(f.claims.review({ ...review, claimId: cnpjClaim!.id, verification: "photo_evidence_match" })).rejects.toMatchObject(misfit);
+  // Two pending claims are a dispute: photos cannot settle it.
+  await expect(f.claims.review({ ...review, claimId: photoClaim!.id, verification: "photo_evidence_match" })).rejects.toMatchObject(misfit);
+  await f.claims.review({ ...review, claimId: cnpjClaim!.id, outcome: "rejected", reason: "CNPJ de outra empresa." });
+  expect(await f.claims.review({ ...review, expectedRevision: 3, claimId: photoClaim!.id, verification: "photo_evidence_match" })).toEqual({ revision: 4, status: "approved" });
+  expect(f.audits.at(-1)).toMatchObject({ claimantId: "owner", verification: "photo_evidence_match" });
 });

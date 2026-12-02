@@ -1,6 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
+import { startTransition, useActionState, useState, type FormEvent } from "react";
+import { processImage } from "@tudomacae/media/imageProcessing";
+import type { BusinessClaimFieldErrors } from "@tudomacae/advertiser-identity/businessClaim";
 import { Button } from "@tudomacae/react-primitives/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,14 +11,111 @@ import { submitBusinessClaim } from "./actions";
 import type { BusinessClaimFormState } from "./formState";
 
 const initial: BusinessClaimFormState = { status: "idle" };
+const maxPhotos = 3;
+// Three photos of this size stay under the domain's 900 KB total, which keeps the request under the 1 MB Server Action limit.
+const photoBytes = 300 * 1024;
+const photoCountMessage = "Escolha de 1 a 3 fotos.";
+const photoPreparationMessage = "Não conseguimos preparar estas fotos. Tente outras, em JPEG ou PNG.";
+
+type Proof = "cnpj" | "photos";
+type Describe = (field: keyof BusinessClaimFieldErrors, hint?: string) => string | undefined;
 
 function FieldError({ id, message }: { id: string; message: string | undefined }) {
   return message ? <p id={id} className="text-sm text-destructive">{message}</p> : null;
 }
 
-/** `operationId` is fixed per rendered form, so a repeated send replays the same claim. */
-export function BusinessClaimForm({ businessId, operationId }: { businessId: string; operationId: string }) {
+/** Re-encoding shrinks phone photos and drops their metadata, such as the location where they were taken. A photo it cannot shrink would exceed the request limit, so it fails here. */
+async function withSmallerPhotos(form: FormData, files: File[]) {
+  form.delete("photos");
+  for (const file of files) form.append("photos", await processImage(file, photoBytes));
+  return form;
+}
+
+/** A CNPJ claim posts the form as is; a photo claim first checks the count and shrinks the photos in the browser. */
+function useClaimSubmission(businessId: string) {
   const [state, action, pending] = useActionState(submitBusinessClaim.bind(null, businessId), initial);
+  const [photoError, setPhotoError] = useState<string>();
+  const [preparing, setPreparing] = useState(false);
+  async function submitPhotos(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const input = event.currentTarget.elements.namedItem("photos");
+    const files = input instanceof HTMLInputElement ? Array.from(input.files ?? []) : [];
+    const invalid = files.length < 1 || files.length > maxPhotos;
+    setPhotoError(invalid ? photoCountMessage : undefined);
+    if (invalid) return;
+    setPreparing(true);
+    const prepared = await withSmallerPhotos(new FormData(event.currentTarget), files).catch(() => null);
+    setPreparing(false);
+    if (!prepared) return setPhotoError(photoPreparationMessage);
+    startTransition(() => action(prepared));
+  }
+  const errors: BusinessClaimFieldErrors = { ...(state.status === "error" ? state.fieldErrors : {}), ...(photoError ? { photos: photoError } : {}) };
+  return { state, action, submitPhotos, errors, busy: pending || preparing };
+}
+
+function ProofChoice({ proof, onChange }: { proof: Proof; onChange: (proof: Proof) => void }) {
+  return (
+    <fieldset className="space-y-2">
+      <legend className="font-medium">Como você quer comprovar que o negócio é seu?</legend>
+      <label className="flex min-h-11 items-center gap-2">
+        <input type="radio" name="proof" value="cnpj" checked={proof === "cnpj"} onChange={() => onChange("cnpj")} />
+        Pelo CNPJ do negócio
+      </label>
+      <label className="flex min-h-11 items-center gap-2">
+        <input type="radio" name="proof" value="photos" checked={proof === "photos"} onChange={() => onChange("photos")} />
+        Não tenho CNPJ: vou enviar a foto de um documento
+      </label>
+    </fieldset>
+  );
+}
+
+function CnpjField({ error, describe }: { error: string | undefined; describe: Describe }) {
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="cnpj">CNPJ do negócio</Label>
+      <Input
+        id="cnpj"
+        name="cnpj"
+        inputMode="numeric"
+        autoComplete="off"
+        required
+        maxLength={18}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describe("cnpj", "cnpj-hint")}
+      />
+      <p id="cnpj-hint" className="text-sm text-muted-foreground">Pode digitar com ou sem pontos, barra e traço.</p>
+      <FieldError id="cnpj-error" message={error} />
+    </div>
+  );
+}
+
+function PhotosField({ error, describe }: { error: string | undefined; describe: Describe }) {
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="photos">Foto do documento com o bilhete</Label>
+      <Input
+        id="photos"
+        name="photos"
+        type="file"
+        accept="image/*"
+        multiple
+        required
+        className="min-h-11"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describe("photos", "photos-hint")}
+      />
+      <p id="photos-hint" className="text-sm text-muted-foreground">
+        Fotografe juntos um documento em que você é o titular e que mostra o nome do negócio ou o telefone desta página (conta desse telefone, contrato de aluguel do ponto, licença ou registro em conselho profissional) e um papel escrito à mão com “Tudo Macaé”, a data de hoje e o e-mail da sua conta. Nota ou recibo em que você é cliente, fachada, cartão, produto e print de tela não valem. Até 3 fotos; só a equipe do Tudo Macaé vê.
+      </p>
+      <FieldError id="photos-error" message={error} />
+    </div>
+  );
+}
+
+/** `operationId` is fixed per rendered form, so a repeated send replays the same claim. Photos appear only while their release is on. */
+export function BusinessClaimForm({ businessId, operationId, photosEnabled = false }: { businessId: string; operationId: string; photosEnabled?: boolean }) {
+  const { state, action, submitPhotos, errors, busy } = useClaimSubmission(businessId);
+  const [proof, setProof] = useState<Proof>("cnpj");
   if (state.status === "submitted") {
     return (
       <p role="status" className="mt-6 rounded-lg border border-border p-4">
@@ -24,10 +123,14 @@ export function BusinessClaimForm({ businessId, operationId }: { businessId: str
       </p>
     );
   }
-  const errors = state.status === "error" ? state.fieldErrors : {};
-  const describe = (field: keyof typeof errors, hint?: string) => [hint, errors[field] ? `${field}-error` : undefined].filter(Boolean).join(" ") || undefined;
+  const describe: Describe = (field, hint) => [hint, errors[field] ? `${field}-error` : undefined].filter(Boolean).join(" ") || undefined;
   return (
-    <form action={action} className="mt-6 space-y-5" noValidate>
+    <form
+      action={action}
+      onSubmit={proof === "photos" ? submitPhotos : undefined}
+      className="mt-6 space-y-5"
+      noValidate
+    >
       <input type="hidden" name="operationId" value={operationId} />
       {state.status === "error" && (
         <p
@@ -50,21 +153,8 @@ export function BusinessClaimForm({ businessId, operationId }: { businessId: str
         />
         <FieldError id="responsibleName-error" message={errors.responsibleName} />
       </div>
-      <div className="space-y-2">
-        <Label htmlFor="cnpj">CNPJ do negócio</Label>
-        <Input
-          id="cnpj"
-          name="cnpj"
-          inputMode="numeric"
-          autoComplete="off"
-          required
-          maxLength={18}
-          aria-invalid={errors.cnpj ? true : undefined}
-          aria-describedby={describe("cnpj", "cnpj-hint")}
-        />
-        <p id="cnpj-hint" className="text-sm text-muted-foreground">Pode digitar com ou sem pontos, barra e traço.</p>
-        <FieldError id="cnpj-error" message={errors.cnpj} />
-      </div>
+      {photosEnabled && <ProofChoice proof={proof} onChange={setProof} />}
+      {proof === "cnpj" ? <CnpjField error={errors.cnpj} describe={describe} /> : <PhotosField error={errors.photos} describe={describe} />}
       <div className="space-y-2">
         <Label htmlFor="note">Mensagem para a equipe (opcional)</Label>
         <Textarea
@@ -77,8 +167,8 @@ export function BusinessClaimForm({ businessId, operationId }: { businessId: str
         <p id="note-hint" className="text-sm text-muted-foreground">Por exemplo, o melhor horário para ligarmos no telefone desta página.</p>
         <FieldError id="note-error" message={errors.note} />
       </div>
-      <Button type="submit" className="min-h-11" disabled={pending}>
-        {pending ? "Enviando…" : "Enviar pedido"}
+      <Button type="submit" className="min-h-11" disabled={busy}>
+        {busy ? "Enviando…" : "Enviar pedido"}
       </Button>
     </form>
   );

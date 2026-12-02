@@ -57,8 +57,20 @@ Costs:
   filter is served by the primary key order. Reconsider once pending ledgers number in the
   thousands.
 - The CNPJ is public, so it proves nothing on its own; the decision relies on the reviewer's
-  confirmation step. A photo as evidence and a dispute path after transfer are not decided
-  here.
+  confirmation step. A dispute path after transfer is not decided here.
+
+## Photos as evidence
+
+A claimant without a CNPJ sends 1 to 3 photos of a document that shows their name and the
+Business name instead (D-PdM-04, "CNPJ or photo"). A storefront, card or product photo does
+not count; without the Business name on the document, the reviewer calls instead. The
+ledger stores only each photo's id and type (`evidence.kind: "photos"`); the bytes live in a
+private R2 bucket (`BUSINESS_CLAIM_PHOTOS`) that no public URL serves. Administrators open
+them through `/admin/reivindicacoes/fotos/...`, and approving such a claim names
+`photo_evidence_match` or a call. Rejected: the public Hosted Images pipeline, because any
+of its URLs is readable by anyone, and D1, whose rows cap at 1 MB. The bucket expires
+objects 180 days after upload, so storage needs no cleanup job. The
+`business-claim-photo` flag releases photos separately from the claim.
 
 Acceptance of this record is not activation: the public entry stays behind the
 `business-claim` flag until Beto approves exposure.

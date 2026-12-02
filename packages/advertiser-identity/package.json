@@ -38,7 +38,7 @@
     "@tudomacae/text-normalization": "workspace:*",
     "@tudomacae/public-image-delivery": "workspace:*",
     "@tudomacae/media": "workspace:*",
-    "lucide-react": "^1.83.0"
+    "lucide-react": "^1.84.0"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",

@@ -9,6 +9,7 @@ type Review = Omit<Parameters<Claims["review"]>[0], "actor">;
 
 /** The Worker resolves the actor from the session; callers never name it. */
 export const businessClaims = {
+  readContestable: route<(businessId: string) => ReturnType<Claims["readContestable"]>>("claims.contestable", businessId => ({ businessId })),
   readOwn: route<(businessId: string) => ReturnType<Claims["readOwn"]>>("claims.own", businessId => ({ businessId })),
   submit: route<(input: Submission) => ReturnType<Claims["submit"]>>("claims.submit", input => input, true),
   listPending: route<() => ReturnType<Claims["listPending"]>>("claims.pending", () => ({})),

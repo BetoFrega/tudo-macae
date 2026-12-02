@@ -7,7 +7,7 @@ export const classifiedsReadOperations = [
   "categories.catalog", "categories.list", "subcategories.list", "subcategories.resolve",
   "profiles.public", "profiles.owned", "profiles.mine", "profiles.forOwner", "profiles.all", "profiles.private", "profiles.area",
   "profiles.admin.list", "profiles.admin.get", "profiles.admin.duplicates",
-  "business.read", "business.list", "business.sitemap", "business.preview", "business.areas", "business.assessOwned", "profiles.identity.preview", "offerings.public", "offerings.management", "offerings.available", "claims.own", "claims.pending", "claims.photo",
+  "business.read", "business.list", "business.sitemap", "business.preview", "business.areas", "business.assessOwned", "profiles.identity.preview", "offerings.public", "offerings.management", "offerings.available", "claims.own", "claims.contestable", "claims.pending", "claims.photo",
   "ads.read", "ads.page", "ads.sitemap", "ads.owned", "ads.all", "ads.forOwner", "ads.forProfile", "publications.read", "publications.mine",
 ] as const;
 export const classifiedsWriteOperations = [

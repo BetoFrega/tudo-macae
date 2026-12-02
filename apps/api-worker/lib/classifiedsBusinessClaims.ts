@@ -32,11 +32,14 @@ export function createClassifiedsBusinessClaims(dependencies: {
   photos?: BusinessClaimPhotoStore | undefined;
   /** The `business-claim-photo` release decision; only an explicit `true` accepts photos. Stored photos stay readable for review. */
   photosReleased?: (() => Promise<boolean>) | undefined;
+  /** The `business-claim-contest` release decision; only an explicit `true` accepts claims against an owned Business. Pending contests stay reviewable. */
+  contestsReleased?: (() => Promise<boolean>) | undefined;
 }) {
   function claims(intent?: Parameters<typeof createClassifiedsBusinessClaimStore>[0]["intent"]) {
     return createBusinessClaims({
       store: createClassifiedsBusinessClaimStore({ persistence: dependencies.persistence, now: dependencies.now, ...(intent ? { intent } : {}) }),
       ...(dependencies.photos ? { photos: dependencies.photos } : {}),
+      ...(dependencies.contestsReleased ? { contestsReleased: dependencies.contestsReleased } : {}),
       now: dependencies.now, newId: dependencies.newId,
       ...(dependencies.claimed ? { claimed: dependencies.claimed } : {}), ...(dependencies.notify ? { notify: dependencies.notify } : {}),
     });
@@ -53,6 +56,10 @@ export function createClassifiedsBusinessClaims(dependencies: {
     return { mimeType: photo.mimeType, base64: btoa(binary) };
   }
   return {
+    /** Anonymous visitors may learn only whether a Business can be contested. */
+    readPublic(input: unknown) {
+      return claims().readContestable(reference.parse(input));
+    },
     read(operation: string, input: unknown, actor: ClassifiedsActor) {
       if (operation === "claims.pending") return claims().listPending({ actor: actorOf(actor) });
       if (operation === "claims.photo") return readPhoto(input, actor);

@@ -11,7 +11,10 @@ export const fieldMessages: Record<BusinessClaimField, string> = {
   reason: "Explique o motivo da recusa, com até 300 caracteres.",
 };
 
-export type BusinessClaimOutcome = "validation" | "authorization" | "unverified_email" | "not_claimable" | "conflict" | "limit" | "unavailable";
+/** A contest takes the page from its owner; only a call to the phones published before the transfer settles it. */
+export const contestVerificationMessage = "Para tirar a página do dono atual, ligue para um telefone que o negócio publicava antes de ser assumido.";
+
+export type BusinessClaimOutcome = "validation" | "authorization" | "unverified_email" | "not_claimable" | "conflict" | "limit" | "unavailable" | "owner";
 
 export class BusinessClaimError extends Error {
   constructor(public readonly outcome: BusinessClaimOutcome, public readonly fieldErrors: BusinessClaimFieldErrors = {}) {
@@ -23,6 +26,7 @@ export class BusinessClaimError extends Error {
       conflict: "Os pedidos deste negócio mudaram. Recarregue antes de decidir.",
       limit: "Este negócio já tem pedidos demais em análise.",
       unavailable: "O envio de fotos não está disponível agora. Informe o CNPJ ou tente mais tarde.",
+      owner: "Esta página já é administrada pela sua conta.",
     }[outcome]);
     this.name = "BusinessClaimError";
   }

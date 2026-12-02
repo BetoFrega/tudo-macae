@@ -1,19 +1,22 @@
 export {
-  businessClaimLedgerSchema,
-  competingClaimApprovedReason,
   createBusinessClaims,
-  maxPendingClaimsPerBusiness,
-  type BusinessClaim,
   type BusinessClaimActor,
-  type BusinessClaimAudit,
-  type BusinessClaimChange,
-  type BusinessClaimLedger,
-  type BusinessClaimNotice,
   type BusinessClaimStore,
-  type ClaimedBusiness,
   type OwnBusinessClaim,
   type PendingBusinessClaims,
 } from "./lib/businessClaims";
+export {
+  businessClaimLedgerSchema,
+  competingClaimApprovedReason,
+  maxPendingClaimsPerBusiness,
+  type BusinessClaim,
+  type BusinessClaimAudit,
+  type BusinessClaimChange,
+  type BusinessClaimContest,
+  type BusinessClaimLedger,
+  type BusinessClaimNotice,
+  type ClaimedBusiness,
+} from "./lib/businessClaimLedger";
 export {
   businessClaimPhotoKey,
   businessClaimPhotoType,

@@ -1,4 +1,4 @@
-import { expect, test } from "../_helpers/fixtures";
+import { expect, test } from "../_helpers/fixtures/readonly-category-test";
 import { click } from "../_helpers/click";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { makeRandomString } from "../../_helpers/makeRandomString";

@@ -161,6 +161,8 @@ let authenticationFixture;
 const appEnv = {
   NEXT_PUBLIC_APP_ENV: TEST_APP_ENV,
   PUBLIC_APP_ORIGIN: CANONICAL_APP_ORIGIN,
+  // See `typescript` in next.config.ts: E2E verifies journeys, not types.
+  E2E_SKIP_BUILD_TYPECHECK: "1",
 };
 
 try {

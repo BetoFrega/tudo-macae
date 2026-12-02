@@ -1,5 +1,5 @@
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
-import { expect, test } from "../_helpers/fixtures";
+import { expect, test } from "../_helpers/fixtures/readonly-category-test";
 import { makePng } from "../../_helpers/makePng";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 

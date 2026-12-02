@@ -1,4 +1,4 @@
-import { expect, test } from "../_helpers/fixtures";
+import { expect, test } from "../_helpers/fixtures/readonly-category-test";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 import { createClaimableProfileFixture } from "../_helpers/advertiser-profile/profileFixtures";

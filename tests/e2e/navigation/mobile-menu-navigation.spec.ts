@@ -1,6 +1,6 @@
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { click } from "../_helpers/click";
-import { expect, test } from "../_helpers/fixtures";
+import { expect, test } from "../_helpers/fixtures/readonly-category-test";
 import {
   assertHeaderControlsFit,
   checkHeaderState,

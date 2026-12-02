@@ -1,5 +1,5 @@
 import { playwrightTarget } from "../../../bin/playwrightTarget";
-import { expect, test } from "../_helpers/fixtures";
+import { expect, test } from "../_helpers/fixtures/readonly-category-test";
 
 test.describe("Ad Page - Business Info", () => {
   test("should display business info on ad page", async ({

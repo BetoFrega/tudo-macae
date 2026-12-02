@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@tudomacae/react-primitives": "workspace:*",
-    "lucide-react": "^1.79.0",
+    "lucide-react": "^1.84.0",
     "zod": "^4.6.7",
     "@tudomacae/www-origin-routing": "workspace:*"
   },
@@ -31,7 +31,7 @@
   },
   "devDependencies": {
     "typescript": "^6",
-    "vitest": "^5.1.1",
+    "vitest": "^5.1.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@testing-library/react": "^16.3.3",

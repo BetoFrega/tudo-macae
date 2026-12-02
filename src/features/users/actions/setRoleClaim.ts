@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import {
   roleChangeError,
@@ -20,7 +20,7 @@ export async function setRoleClaim(
 
   try {
     await updateCustomClaims(targetUid, { [role]: granted });
-    revalidatePath("/admin/usuarios");
+    refresh();
     return { success: true };
   }
   catch {

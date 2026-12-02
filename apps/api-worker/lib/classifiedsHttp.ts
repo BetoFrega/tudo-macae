@@ -1,4 +1,5 @@
-import { businessClaimReleased } from "./businessClaimRelease";
+import { businessClaimContestsReleased, businessClaimPhotosReleased, businessClaimReleased } from "./businessClaimRelease";
+import { createR2BusinessClaimPhotoStore } from "./storage/businessClaimPhotos";
 import { OfferingCatalogError, type CatalogFlagDecision } from "@tudomacae/advertiser-identity/offeringCatalog";
 import { BusinessCatalogCursorError } from "@tudomacae/advertiser-identity/business";
 import { BusinessClaimError } from "@tudomacae/advertiser-identity/businessClaim";
@@ -109,6 +110,10 @@ export async function classifiedsContext(dependencies: {
     ...(dependencies.recordOfferEvent ? { recordOfferEvent: dependencies.recordOfferEvent } : {}),
     ...(dependencies.sendMail ? { sendMail: dependencies.sendMail, publicOrigin: env.PUBLIC_APP_ORIGIN } : {}),
     claimsReleased: () => businessClaimReleased(env.FLAGS),
+    // Deployments without BUSINESS_CLAIM_PHOTOS_BUCKET drop the binding, so the declared type overstates its presence.
+    ...(env.BUSINESS_CLAIM_PHOTOS as R2Bucket | undefined ? { claimPhotos: createR2BusinessClaimPhotoStore(env.BUSINESS_CLAIM_PHOTOS) } : {}),
+    claimPhotosReleased: () => businessClaimPhotosReleased(env.FLAGS),
+    claimContestsReleased: () => businessClaimContestsReleased(env.FLAGS),
   }), request, dependencies.canonicalCache, (operation, count) => console.error(JSON.stringify({ event: "classifieds_canonical_purge", service: "api-worker", environment: env.WORKERS_ENVIRONMENT ?? "unknown", release: env.CF_VERSION_METADATA?.id ?? "unknown", correlationId: request.headers.get("x-request-id"), operation, outcome: "failed", count })));
 }
 

@@ -18,10 +18,13 @@ function ledgerOf(record: StoredRecord | null): BusinessClaimLedger {
 function businessOf(record: StoredRecord | null): ClaimedBusiness | null {
   if (!record) return null;
   const profile = profileData(record);
-  return { title: profile.title, claimable: isClaimableAdvertiserProfile(profile) };
+  return {
+    title: profile.title, claimable: isClaimableAdvertiserProfile(profile),
+    ...(profile.userId ? { ownerId: profile.userId } : {}), phones: (profile.contacts ?? []).map(contact => contact.number),
+  };
 }
 
-/** The claimed Business keeps its public data; claim provenance stays in the ledger and audit. */
+/** The claimed Business keeps its public data and Ads; claim provenance stays in the ledger and audit. A contest moves an owned Business the same way. */
 function ownedBody(record: StoredRecord, ownerId: string, now: number) {
   const { claimable: _claimable, source: _source, ...body } = record.body;
   const revision = typeof body.revision === "number" ? body.revision : 1;
@@ -57,14 +60,13 @@ export function createClassifiedsBusinessClaimStore(dependencies: { persistence:
     },
     async listPending() {
       const { items } = await allRecords(persistence, { kind: "operation", namespace: ledgerNamespace });
+      const firstPending = (ledger: BusinessClaimLedger) => ledger.claims.find(claim => claim.status === "pending")?.submittedAt;
       const open = items
         .map(record => ({ businessId: record.id, ledger: ledgerOf(record) }))
-        .map(({ businessId, ledger }) => ({ businessId, revision: ledger.revision, claims: ledger.claims.filter(claim => claim.status === "pending") }))
-        .filter(entry => entry.claims.length > 0);
-      const titles = await Promise.all(open.map(async entry => businessOf(await persistence.read("profile", entry.businessId))?.title ?? ""));
-      return open
-        .map((entry, index) => ({ ...entry, title: titles[index]! }))
-        .sort((left, right) => left.claims[0]!.submittedAt - right.claims[0]!.submittedAt);
+        .filter(entry => firstPending(entry.ledger) !== undefined)
+        .sort((left, right) => firstPending(left.ledger)! - firstPending(right.ledger)!);
+      const businesses = await Promise.all(open.map(async entry => businessOf(await persistence.read("profile", entry.businessId))));
+      return open.map((entry, index) => ({ ...entry, business: businesses[index]! }));
     },
   };
 }

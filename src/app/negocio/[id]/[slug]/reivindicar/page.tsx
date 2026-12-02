@@ -5,12 +5,13 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { connection } from "next/server";
 import { isPublicAdProfileId } from "@tudomacae/ads/publicDiscovery";
 import { businessCanonicalPath, businessClaimPath } from "@tudomacae/advertiser-identity/businessPresentation";
-import { businessClaimVisible } from "@/integrations/advertiser-identity/businessClaimVisibility";
+import { businessClaimPhotoVisible, businessClaimVisible } from "@/integrations/advertiser-identity/businessClaimVisibility";
 import { getBusinessUseCase } from "@/packages/classifieds-api";
 import { businessClaims } from "@/packages/classifieds-api/businessClaims";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { BusinessClaimForm } from "@/features/business-claim/BusinessClaimForm";
 import { BusinessClaimSignIn } from "@/features/business-claim/BusinessClaimSignIn";
+import { businessContestOpen } from "@/features/business-claim/BusinessContestLink";
 import { formatSaoPauloDate } from "@tudomacae/civil-time";
 import type { OwnBusinessClaim } from "@tudomacae/advertiser-identity/businessClaim";
 
@@ -21,22 +22,24 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-/** Only a released claim of a claimable Business exists; any other request is not found. */
+/** A released claim of a claimable Business, or a released contest of one a claim transferred; any other request is not found. */
 async function claimableBusiness(id: string, slug: string) {
   if (!isPublicAdProfileId(id)) notFound();
   const [business, released] = await Promise.all([getBusinessUseCase({ id }), businessClaimVisible()]);
-  if (!released || business?.isClaimable !== true) notFound();
+  if (!released || !business) notFound();
+  const contest = business.isClaimable !== true;
+  if (contest && !await businessContestOpen(business.id)) notFound();
   const claimPath = businessClaimPath(business);
   if (!claimPath.endsWith(`/${slug}/reivindicar`)) permanentRedirect(claimPath);
-  return business;
+  return { business, contest };
 }
 
 export default async function BusinessClaimPage({ params }: BusinessClaimPageProps) {
   await connection();
   const { id, slug } = await params;
-  const business = await claimableBusiness(id, slug);
+  const { business, contest } = await claimableBusiness(id, slug);
   const user = await getCurrentUser();
-  const own = user?.emailVerified ? await businessClaims.readOwn(business.id) : null;
+  const [own, photosEnabled] = await Promise.all([user?.emailVerified ? businessClaims.readOwn(business.id) : null, businessClaimPhotoVisible()]);
 
   return (
     <main className="
@@ -57,33 +60,55 @@ export default async function BusinessClaimPage({ params }: BusinessClaimPagePro
         {" "}
         {business.title}
       </Link>
-      <h1 className="mt-6 text-3xl font-semibold tracking-tight">
-        Assumir a página de
-        {" "}
-        {business.title}
-      </h1>
-      <p className="mt-4 text-lg/8 text-muted-foreground">
-        Ao assumir, você passa a manter as informações e os contatos desta página, vê quantas pessoas visitaram e procuraram o negócio e pode publicar anúncios.
-      </p>
-      <h2 className="mt-8 text-xl font-semibold">Como funciona</h2>
-      <ol className="mt-3 list-decimal space-y-2 pl-6">
-        <li>Entre na sua conta do Tudo Macaé, com o e-mail confirmado.</li>
-        <li>Envie o CNPJ do negócio.</li>
-        <li>Nossa equipe confere o pedido, por exemplo ligando para o telefone publicado nesta página.</li>
-        <li>Aprovado o pedido, a página passa a ser administrada pela sua conta.</li>
-      </ol>
+      <ClaimIntroduction title={business.title} contest={contest} photosEnabled={photosEnabled} />
       <section
         aria-labelledby="business-claim-request-title"
         className="mt-10 border-t border-border pt-8"
       >
         <h2 id="business-claim-request-title" className="text-xl font-semibold">Seu pedido</h2>
-        <ClaimRequest businessId={business.id} signedIn={Boolean(user)} emailVerified={user?.emailVerified === true} claim={own?.claim ?? null} />
+        <ClaimRequest businessId={business.id} photosEnabled={photosEnabled} signedIn={Boolean(user)} emailVerified={user?.emailVerified === true} owner={own?.owner === true} claim={own?.claim ?? null} />
       </section>
     </main>
   );
 }
 
-function ClaimRequest({ businessId, signedIn, emailVerified, claim }: { businessId: string; signedIn: boolean; emailVerified: boolean; claim: OwnBusinessClaim | null }) {
+/** A contest explains that the current owner keeps the page and hears of it, and that only a call to the earlier phone moves it. */
+function ClaimIntroduction({ title, contest, photosEnabled }: { title: string; contest: boolean; photosEnabled: boolean }) {
+  return (
+    <>
+      <h1 className="mt-6 text-3xl font-semibold tracking-tight">
+        {contest ? "Contestar a página de" : "Assumir a página de"}
+        {" "}
+        {title}
+      </h1>
+      <p className="mt-4 text-lg/8 text-muted-foreground">
+        {contest
+          ? "Outra conta assumiu esta página depois de um pedido aprovado pela nossa equipe. Se o negócio é seu, peça uma nova análise. Enquanto analisamos, a página continua como está, e quem a administra hoje recebe um aviso por e-mail."
+          : "Ao assumir, você passa a manter as informações e os contatos desta página, vê quantas pessoas visitaram e procuraram o negócio e pode publicar anúncios."}
+      </p>
+      <h2 className="mt-8 text-xl font-semibold">Como funciona</h2>
+      <ol className="mt-3 list-decimal space-y-2 pl-6">
+        <li>Entre na sua conta do Tudo Macaé, com o e-mail confirmado.</li>
+        <li>{photosEnabled ? "Envie o CNPJ do negócio ou, se não tiver, a foto de um documento seu junto com um bilhete escrito à mão." : "Envie o CNPJ do negócio."}</li>
+        {contest
+          ? (
+              <>
+                <li>Nossa equipe liga para o telefone que o negócio publicava antes de a página ser assumida. A página só muda de conta se essa ligação confirmar que o negócio é seu.</li>
+                <li>Confirmado, a página e os anúncios dela passam para a sua conta.</li>
+              </>
+            )
+          : (
+              <>
+                <li>Nossa equipe confere o pedido, por exemplo ligando para o telefone publicado nesta página.</li>
+                <li>Aprovado o pedido, a página passa a ser administrada pela sua conta.</li>
+              </>
+            )}
+      </ol>
+    </>
+  );
+}
+
+function ClaimRequest({ businessId, photosEnabled, signedIn, emailVerified, owner, claim }: { businessId: string; photosEnabled: boolean; signedIn: boolean; emailVerified: boolean; owner: boolean; claim: OwnBusinessClaim | null }) {
   if (!signedIn) {
     return (
       <>
@@ -106,6 +131,7 @@ function ClaimRequest({ businessId, signedIn, emailVerified, claim }: { business
       </p>
     );
   }
+  if (owner) return <p role="status" className="mt-3">Esta página já é administrada pela sua conta.</p>;
   if (claim?.status === "pending") {
     return (
       <p role="status" className="mt-3 rounded-lg border border-border p-4">
@@ -125,7 +151,7 @@ function ClaimRequest({ businessId, signedIn, emailVerified, claim }: { business
           <p className="mt-1">Você pode enviar um novo pedido.</p>
         </div>
       )}
-      <BusinessClaimForm businessId={businessId} operationId={crypto.randomUUID()} />
+      <BusinessClaimForm businessId={businessId} operationId={crypto.randomUUID()} photosEnabled={photosEnabled} />
     </>
   );
 }

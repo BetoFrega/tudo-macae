@@ -4,7 +4,9 @@ import { isAdImagePath } from "@tudomacae/ads/imagePath";
 import { createClassifiedsIdentityDeletionStore } from "./db/classifiedsIdentityDeletion";
 import { createClassifiedsOfferings } from "./classifiedsOfferings";
 import { createClassifiedsBusinessClaims } from "./classifiedsBusinessClaims";
+import { createClassifiedsBusinessInvitationStore } from "./db/classifiedsBusinessInvitations";
 import { businessClaimMail, type BusinessClaimMail } from "./businessClaimMail";
+import type { BusinessClaimPhotoStore } from "@tudomacae/advertiser-identity/businessClaim";
 import type { CatalogFlagDecision } from "@tudomacae/advertiser-identity/offeringCatalog";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -62,8 +64,15 @@ export function createClassifiedsCapabilities(dependencies: {
   publicOrigin?: string;
   /** The `business-claim` release decision; absent keeps new claims closed. */
   claimsReleased?: () => Promise<boolean>;
+  /** Private storage for claim photos; absent makes photo claims unavailable. */
+  claimPhotos?: BusinessClaimPhotoStore;
+  /** The `business-claim-photo` release decision; absent keeps photo claims closed. */
+  claimPhotosReleased?: () => Promise<boolean>;
+  /** The `business-claim-contest` release decision; absent keeps contests closed. */
+  claimContestsReleased?: () => Promise<boolean>;
 }) {
   const { actor, persistence } = dependencies;
+  const unsubscribeInput = z.strictObject({ token: z.string().min(1).max(100) });
   const now = dependencies.now ?? Date.now;
   const newId = dependencies.newId ?? randomUUID;
   const recordOfferEvent = actorOfferEvents(actor, dependencies.recordOfferEvent);
@@ -95,6 +104,7 @@ export function createClassifiedsCapabilities(dependencies: {
   // The claim event belongs to the claimant who now owns the Business, never to the reviewing administrator.
   const businessClaims = createClassifiedsBusinessClaims({ persistence, now, newId,
     ...(dependencies.claimsReleased ? { released: dependencies.claimsReleased } : {}),
+    photos: dependencies.claimPhotos, photosReleased: dependencies.claimPhotosReleased, contestsReleased: dependencies.claimContestsReleased,
     claimed: ({ businessId, ownerId }) => dependencies.recordOfferEvent?.({ name: "business_claimed", actorId: ownerId, identityId: businessId, identityType: "business" }),
     notify: async (notices) => {
       const { sendMail, publicOrigin } = dependencies;
@@ -234,10 +244,14 @@ export function createClassifiedsCapabilities(dependencies: {
         if (operation === "offerings.management") authenticated();
         return offerings.read(operation, input, actor);
       }
+      if (operation === "claims.contestable") return businessClaims.readPublic(input);
       if (operation.startsWith("claims.")) return businessClaims.read(operation, input, authenticated());
       return readHandlers[operation]?.(input);
     },
     async write(operation: ClassifiedsWriteOperation, input: unknown) {
+      // The unsubscribe token is the recipient's only credential; it can do nothing but stop invitations.
+      if (operation === "invitations.unsubscribe")
+        return { unsubscribed: await createClassifiedsBusinessInvitationStore(persistence).unsubscribe(unsubscribeInput.parse(input).token, now()) };
       authenticated();
       if (isAdOperation(operation)) return ads.write(operation, input);
       if (operation.startsWith("offerings.")) return offerings.write(operation, input, authenticated());

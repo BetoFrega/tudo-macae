@@ -21,7 +21,7 @@ export default async function BusinessClaimReviewPage() {
       <div>
         <h2 className="text-2xl font-semibold">Pedidos para assumir negócios</h2>
         <p className="mt-2 max-w-prose text-muted-foreground">
-          O CNPJ é público, então ele sozinho não prova nada. Antes de aprovar, ligue para o telefone publicado na página do negócio ou confira se o e-mail ou o telefone do CNPJ na Receita batem com os da conta.
+          O CNPJ é público, então ele sozinho não prova nada. Antes de aprovar, ligue para o telefone publicado na página do negócio ou confira se o e-mail ou o telefone do CNPJ na Receita batem com os da conta. Quem não tem CNPJ envia a foto de um documento com um bilhete. Aprove por ela só se aparecerem, legíveis, o nome informado como titular, o nome do negócio ou o telefone publicado, e o bilhete à mão com o e-mail da conta e data recente. Ligue se faltar algo, se o único documento for o alvará ou se houver mais de um pedido.
         </p>
       </div>
       {pending.length === 0 && <p role="status">Nenhum pedido em análise.</p>}
@@ -42,6 +42,30 @@ export default async function BusinessClaimReviewPage() {
               {entry.title || entry.businessId}
             </Link>
           </h3>
+          {entry.contest && (
+            <div className="
+              space-y-1 rounded-lg border border-border bg-muted p-4
+            "
+            >
+              <p className="font-medium">Contestação: esta página já foi assumida por outra conta.</p>
+              <p>
+                Dono atual:
+                {" "}
+                {entry.contest.ownerEmail}
+                . Ele foi avisado por e-mail e continua com a página até você decidir.
+              </p>
+              {entry.contest.publishedPhones.length > 0
+                ? (
+                    <p>
+                      Para aprovar, ligue para o telefone que o negócio publicava antes de ser assumido:
+                      {" "}
+                      {entry.contest.publishedPhones.join(", ")}
+                      . Não use os telefones que estão na página agora, porque o dono atual pode tê-los trocado.
+                    </p>
+                  )
+                : <p>Esta página foi assumida antes de guardarmos os telefones anteriores. Confirme o telefone do negócio no CNPJ da Receita ou em outra fonte pública antes de ligar.</p>}
+            </div>
+          )}
           {entry.claims.length > 1 && (
             <p className="font-medium">
               {entry.claims.length}
@@ -64,8 +88,44 @@ export default async function BusinessClaimReviewPage() {
                   <dd>{claim.responsibleName}</dd>
                   <dt className="font-medium">E-mail confirmado da conta</dt>
                   <dd>{claim.claimantEmail}</dd>
-                  <dt className="font-medium">CNPJ</dt>
-                  <dd>{formatCnpj(claim.evidence.cnpj)}</dd>
+                  {claim.evidence.kind === "cnpj"
+                    ? (
+                        <>
+                          <dt className="font-medium">CNPJ</dt>
+                          <dd>{formatCnpj(claim.evidence.cnpj)}</dd>
+                        </>
+                      )
+                    : (
+                        <>
+                          <dt className="font-medium">Fotos</dt>
+                          <dd>
+                            <ul className="flex flex-wrap gap-3">
+                              {claim.evidence.photos.map((photo, index) => {
+                                const path = `/admin/reivindicacoes/fotos/${entry.businessId}/${claim.id}/${photo.id}`;
+                                return (
+                                  <li key={photo.id}>
+                                    <a
+                                      href={path}
+                                      target="_blank"
+                                      rel="noopener"
+                                      className="
+                                        block rounded-sm border border-border
+                                      "
+                                    >
+                                      {/* eslint-disable-next-line @next/next/no-img-element -- Private, no-store bytes: the optimizing image loader must not fetch or cache them. */}
+                                      <img
+                                        src={path}
+                                        alt={`Foto ${index + 1} enviada por ${claim.responsibleName}`}
+                                        className="size-40 object-cover"
+                                      />
+                                    </a>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          </dd>
+                        </>
+                      )}
                   <dt className="font-medium">Enviado em</dt>
                   <dd>{formatSaoPauloDateTime(claim.submittedAt)}</dd>
                   {claim.note && (
@@ -75,7 +135,7 @@ export default async function BusinessClaimReviewPage() {
                     </>
                   )}
                 </dl>
-                <BusinessClaimReviewForm businessId={entry.businessId} claimId={claim.id} revision={entry.revision} operationId={crypto.randomUUID()} />
+                <BusinessClaimReviewForm businessId={entry.businessId} claimId={claim.id} evidence={claim.evidence.kind} contest={Boolean(entry.contest)} revision={entry.revision} operationId={crypto.randomUUID()} />
               </li>
             ))}
           </ul>

@@ -30,7 +30,7 @@ const rowFor = (user: UserRecord) =>
   within(screen.getByRole("row", { name: new RegExp(user.uid) }));
 
 function renderList(users: UserRecord[], currentUserUid = "someone-else") {
-  return render(<UserList users={users} currentUserUid={currentUserUid} />);
+  return render(<UserList users={users} currentUserUid={currentUserUid} sort={undefined} />);
 }
 
 beforeEach(() => {

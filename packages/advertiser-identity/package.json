@@ -25,19 +25,20 @@
     "./phonePresentation": "./phonePresentation.ts",
     "./identityDeletion": "./identityDeletion.ts",
     "./supplySnapshot": "./supplySnapshot.ts",
-    "./businessClaim": "./businessClaim.ts"
+    "./businessClaim": "./businessClaim.ts",
+    "./businessInvitation": "./businessInvitation.ts"
   },
   "dependencies": {
     "zod": "^4.6.7",
     "@tudomacae/react-primitives": "workspace:*",
-    "@hookform/resolvers": "^7.0.8",
+    "@hookform/resolvers": "^7.0.9",
     "react-hook-form": "^7.92.0",
     "@tudomacae/ads": "workspace:*",
     "@tudomacae/civil-time": "workspace:*",
     "@tudomacae/text-normalization": "workspace:*",
     "@tudomacae/public-image-delivery": "workspace:*",
     "@tudomacae/media": "workspace:*",
-    "lucide-react": "^1.79.0"
+    "lucide-react": "^1.84.0"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
@@ -45,7 +46,7 @@
   },
   "devDependencies": {
     "typescript": "^6",
-    "vitest": "^5.1.1",
+    "vitest": "^5.1.2",
     "@types/node": "^26",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

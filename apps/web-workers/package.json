@@ -23,10 +23,10 @@
     "@tailwindcss/typography": "^0.5.20",
     "@cloudflare/vite-plugin": "1.70.1",
     "@vitejs/plugin-rsc": "^0.5.39",
-    "@vinext/cloudflare": "1.4.0",
+    "@vinext/cloudflare": "1.5.0",
     "react-server-dom-webpack": "^19.2.6",
     "tailwindcss": "^4",
     "vite": "^8.4.0",
-    "vinext": "1.4.6"
+    "vinext": "1.4.7"
   }
 }

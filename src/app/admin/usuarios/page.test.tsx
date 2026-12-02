@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { workerProcedure } from "@/integrations/authentication/authority";
 import AdminUsersPage from "./page";
@@ -20,8 +20,12 @@ beforeEach(() => {
   vi.mocked(workerProcedure).mockResolvedValue({ users: [admin("me"), admin("other")] });
 });
 
+function renderPage(query: Record<string, string> = {}) {
+  return AdminUsersPage({ searchParams: Promise.resolve(query) } as PageProps<"/admin/usuarios">);
+}
+
 async function openRevocation(email: string) {
-  render(await AdminUsersPage());
+  render(await renderPage());
   await userEvent.click(screen.getByRole("button", { name: `Remover admin de ${email}` }));
   return within(screen.getByRole("dialog"));
 }
@@ -38,4 +42,67 @@ test("the signed-in admin may revoke another admin from the users page", async (
 
   expect(dialog.getByRole("button", { name: "Confirmar" })).toBeVisible();
   expect(dialog.queryByText("Você não pode remover seu próprio status de admin.")).not.toBeInTheDocument();
+});
+
+function person(uid: string, fields: { displayName: string | undefined; lastSignIn: string | undefined; isEditor?: boolean }) {
+  return { ...admin(uid), isAdmin: false, isEditor: false, ...fields };
+}
+
+const listedEmails = () =>
+  screen.getAllByRole("row").slice(1).map(row => within(row).getAllByRole("cell")[0]!.textContent);
+
+describe("sorting by column", () => {
+  beforeEach(() => {
+    vi.mocked(workerProcedure).mockResolvedValue({
+      users: [
+        person("bruno", { displayName: "Bruno", lastSignIn: "2026-11-01T12:00:00.000Z" }),
+        person("ana", { displayName: "ana", lastSignIn: undefined, isEditor: true }),
+        person("carla", { displayName: undefined, lastSignIn: "2026-12-01T12:00:00.000Z" }),
+      ],
+    });
+  });
+
+  test("keeps the stored order while the URL names no column", async () => {
+    render(await renderPage());
+
+    expect(listedEmails()).toEqual(["bruno@example.com", "ana@example.com", "carla@example.com"]);
+    expect(screen.getByRole("columnheader", { name: "Email" })).not.toHaveAttribute("aria-sort");
+  });
+
+  test("orders names alphabetically regardless of case, leaving people without a name last in both directions", async () => {
+    render(await renderPage({ ordem: "nome", direcao: "asc" }));
+    expect(listedEmails()).toEqual(["ana@example.com", "bruno@example.com", "carla@example.com"]);
+    expect(screen.getByRole("columnheader", { name: "Nome" })).toHaveAttribute("aria-sort", "ascending");
+
+    cleanup();
+    render(await renderPage({ ordem: "nome", direcao: "desc" }));
+    expect(listedEmails()).toEqual(["bruno@example.com", "ana@example.com", "carla@example.com"]);
+  });
+
+  test("puts the most recent access first when the direction is omitted, and never-signed-in people last", async () => {
+    render(await renderPage({ ordem: "acesso" }));
+
+    expect(listedEmails()).toEqual(["carla@example.com", "bruno@example.com", "ana@example.com"]);
+    expect(screen.getByRole("columnheader", { name: "Último Acesso" })).toHaveAttribute("aria-sort", "descending");
+  });
+
+  test("lists granted roles first when sorting a role column", async () => {
+    render(await renderPage({ ordem: "editor" }));
+
+    expect(listedEmails()[0]).toBe("ana@example.com");
+  });
+
+  test("ignores a column the page does not know", async () => {
+    render(await renderPage({ ordem: "senha", direcao: "asc" }));
+
+    expect(listedEmails()).toEqual(["bruno@example.com", "ana@example.com", "carla@example.com"]);
+  });
+
+  test("the sorted header flips the direction, and other headers start their own", async () => {
+    render(await renderPage({ ordem: "email", direcao: "asc" }));
+
+    expect(screen.getByRole("link", { name: "Email" })).toHaveAttribute("href", "?ordem=email&direcao=desc");
+    expect(screen.getByRole("link", { name: "Data de Criação" })).toHaveAttribute("href", "?ordem=criacao&direcao=desc");
+    expect(screen.getByRole("link", { name: "Nome" })).toHaveAttribute("href", "?ordem=nome&direcao=asc");
+  });
 });

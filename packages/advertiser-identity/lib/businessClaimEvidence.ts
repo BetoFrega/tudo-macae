@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { staticMediaContentTypeFromSignature } from "@tudomacae/media/fileInspection";
 
 /** A private photo the claimant sent as proof; only administrators read it, through `readPhoto`. */
 export interface BusinessClaimPhoto {
@@ -33,13 +34,10 @@ export function businessClaimPhotoKey(businessId: string, claimId: string, photo
   return `business-claims/${businessId}/${claimId}/${photoId}`;
 }
 
-/** The type comes from the file's signature, never from the name or the declared MIME type. */
+/** The type comes from the file's signature, never from the name or the declared MIME type. GIF is refused: proof is a still photo. */
 export function businessClaimPhotoType(bytes: Uint8Array): BusinessClaimPhotoType | null {
-  const starts = (offset: number, ...values: number[]) => values.every((value, index) => bytes[offset + index] === value);
-  if (starts(0, 0xFF, 0xD8, 0xFF)) return "image/jpeg";
-  if (starts(0, 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)) return "image/png";
-  if (starts(0, 0x52, 0x49, 0x46, 0x46) && starts(8, 0x57, 0x45, 0x42, 0x50)) return "image/webp";
-  return null;
+  const type = staticMediaContentTypeFromSignature(bytes);
+  return type === "image/gif" ? null : type;
 }
 
 /** Brazilian CNPJ check digits (Receita Federal, module 11). Accepts any punctuation. */

@@ -11,6 +11,14 @@ export const businessClaimVisible = createReleaseVisibility({
   read: readFlagshipFlag,
 });
 
+/** Exposes the contest of a Business a claim already transferred. Needs `business-claim` on as well; off, unavailable or unknown keeps owned pages without the link. */
+export const businessClaimContestVisible = createReleaseVisibility({
+  flagKey: "business-claim-contest",
+  event: "business_claim_contest_visibility_flag",
+  context: "business-claim-contest",
+  read: readFlagshipFlag,
+});
+
 /** Exposes photos as proof inside the claim form. Needs `business-claim` on as well; off, unavailable or unknown keeps the CNPJ-only form. */
 export const businessClaimPhotoVisible = createReleaseVisibility({
   flagKey: "business-claim-photo",

@@ -18,3 +18,9 @@ test("rebuilds a claim error that carries no field messages", async () => {
   const error = await refusingClient("conflict", {}).write("claims.submit", {}).catch((caught: unknown) => caught);
   expect(error).toMatchObject({ outcome: "conflict", fieldErrors: {} });
 });
+
+test("rebuilds the refusal of an owner contesting their own Business", async () => {
+  const error = await refusingClient("owner", {}).write("claims.submit", {}).catch((caught: unknown) => caught);
+  expect(error).toBeInstanceOf(BusinessClaimError);
+  expect(error).toMatchObject({ outcome: "owner", message: "Esta página já é administrada pela sua conta." });
+});

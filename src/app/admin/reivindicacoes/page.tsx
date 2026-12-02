@@ -42,6 +42,30 @@ export default async function BusinessClaimReviewPage() {
               {entry.title || entry.businessId}
             </Link>
           </h3>
+          {entry.contest && (
+            <div className="
+              space-y-1 rounded-lg border border-border bg-muted p-4
+            "
+            >
+              <p className="font-medium">Contestação: esta página já foi assumida por outra conta.</p>
+              <p>
+                Dono atual:
+                {" "}
+                {entry.contest.ownerEmail}
+                . Ele foi avisado por e-mail e continua com a página até você decidir.
+              </p>
+              {entry.contest.publishedPhones.length > 0
+                ? (
+                    <p>
+                      Para aprovar, ligue para o telefone que o negócio publicava antes de ser assumido:
+                      {" "}
+                      {entry.contest.publishedPhones.join(", ")}
+                      . Não use os telefones que estão na página agora, porque o dono atual pode tê-los trocado.
+                    </p>
+                  )
+                : <p>Esta página foi assumida antes de guardarmos os telefones anteriores. Confirme o telefone do negócio no CNPJ da Receita ou em outra fonte pública antes de ligar.</p>}
+            </div>
+          )}
           {entry.claims.length > 1 && (
             <p className="font-medium">
               {entry.claims.length}
@@ -111,7 +135,7 @@ export default async function BusinessClaimReviewPage() {
                     </>
                   )}
                 </dl>
-                <BusinessClaimReviewForm businessId={entry.businessId} claimId={claim.id} evidence={claim.evidence.kind} revision={entry.revision} operationId={crypto.randomUUID()} />
+                <BusinessClaimReviewForm businessId={entry.businessId} claimId={claim.id} evidence={claim.evidence.kind} contest={Boolean(entry.contest)} revision={entry.revision} operationId={crypto.randomUUID()} />
               </li>
             ))}
           </ul>

@@ -57,7 +57,7 @@ Costs:
   filter is served by the primary key order. Reconsider once pending ledgers number in the
   thousands.
 - The CNPJ is public, so it proves nothing on its own; the decision relies on the reviewer's
-  confirmation step. A dispute path after transfer is not decided here.
+  confirmation step. The contest after transfer is the next section.
 
 ## Photos as evidence
 
@@ -71,6 +71,30 @@ them through `/admin/reivindicacoes/fotos/...`, and approving such a claim names
 of its URLs is readable by anyone, and D1, whose rows cap at 1 MB. The bucket expires
 objects 180 days after upload, so storage needs no cleanup job. The
 `business-claim-photo` flag releases photos separately from the claim.
+
+## Contest after transfer
+
+Beto approved on 2026-12-02 that anyone can contest a Business a claim transferred, with no
+deadline, as a guard against a wrong or fraudulent approval. A contest is an ordinary claim
+in the same ledger: it is accepted when the Business is owned by the account of its latest
+approved claim (`owningClaim` in `packages/advertiser-identity/lib/businessClaimLedger.ts`).
+A Business that an administrative ownership change moved has no such claim and cannot be
+contested this way.
+
+- The owner keeps the page unchanged while contests are pending, so opening one cannot lock
+  out a legitimate owner. The owner's claim e-mail gets a notice when a contest opens and
+  when it is settled (`kept` or `lost`).
+- The first approval stores the Business's published phones in the ledger
+  (`publishedPhones`). An owner can edit the page's phones, so a call to the current ones
+  could reach whoever took it; approving a contest therefore accepts only
+  `published_contact_call` to the stored phones. Businesses transferred before this field
+  existed have none, and the reviewer finds the phone in a public source.
+- Approving a contest moves the profile, with its Ads, to the contestant in the same
+  transaction as an ordinary approval, and keeps the stored phones.
+- `claims.contestable` is the only anonymous claim read: it tells the public page whether to
+  show "Contestar" and reveals only that a claim transferred the Business. The
+  `business-claim-contest` flag, which needs `business-claim` too, releases new contests;
+  pending ones stay reviewable.
 
 Acceptance of this record is not activation: the public entry stays behind the
 `business-claim` flag until Beto approves exposure.

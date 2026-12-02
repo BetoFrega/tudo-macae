@@ -63,11 +63,15 @@ export function businessClaimPhotosSchema(message: string) {
   });
 }
 
-/** A check fits only its own kind of evidence; photos alone never settle a dispute, which needs a call. */
-export function verificationFits(verification: BusinessClaimVerification, claim: { evidence: BusinessClaimEvidence }, pendingClaims: number) {
+/**
+ * A check fits only its own kind of evidence; photos alone never settle a dispute, which needs a call.
+ * A contest takes the page from its owner, so only a call to the phones published before the transfer settles it.
+ */
+export function verificationFits(verification: BusinessClaimVerification, claim: { evidence: BusinessClaimEvidence }, context: { pendingClaims: number; contest: boolean }) {
+  if (context.contest) return verification === "published_contact_call";
   const required = verificationEvidence[verification];
   if (required && required !== claim.evidence.kind) return false;
-  return verification !== "photo_evidence_match" || pendingClaims === 1;
+  return verification !== "photo_evidence_match" || context.pendingClaims === 1;
 }
 
 /** Stores the photos before the claim commits; the caller deletes `keys` when no claim ends up referencing them. */

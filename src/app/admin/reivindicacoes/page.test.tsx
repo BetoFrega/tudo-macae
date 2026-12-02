@@ -66,3 +66,14 @@ test("a claim with photos shows them privately and offers the photo check instea
   expect(screen.getByRole("radio", { name: "A foto mostra, legíveis: documento com o nome informado como titular, o nome do negócio ou o telefone publicado, e o bilhete com o e-mail desta conta e data recente" })).toBeVisible();
   expect(screen.queryByRole("radio", { name: /CNPJ na Receita/u })).not.toBeInTheDocument();
 });
+
+test("a contest names the current owner and the earlier phones, and offers only the call to them", async () => {
+  pending.value = [{ businessId: "business", title: "Café com Arte", revision: 3, claims: [claim("b", "b@example.test")], contest: { ownerEmail: "a@example.test", publishedPhones: ["(22) 99999-9999"] } }];
+  render(await BusinessClaimReviewPage());
+
+  expect(screen.getByText("Contestação: esta página já foi assumida por outra conta.")).toBeVisible();
+  expect(screen.getByText(/Dono atual: a@example.test/u)).toBeVisible();
+  expect(screen.getByText(/\(22\) 99999-9999/u)).toBeVisible();
+  expect(screen.getByRole("radio", { name: "Liguei para o telefone que o negócio publicava antes de ser assumido e ele confirmou o pedido" })).toBeVisible();
+  expect(screen.queryByRole("radio", { name: /CNPJ na Receita/u })).not.toBeInTheDocument();
+});

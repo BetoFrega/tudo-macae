@@ -16,6 +16,13 @@ export async function businessClaimPhotosReleased(flags: FlagshipBinding | undef
   return !details.errorCode && details.value === true;
 }
 
+/** Contesting a Business a claim already transferred is a later release inside the claim; it needs the claim released too. */
+export async function businessClaimContestsReleased(flags: FlagshipBinding | undefined): Promise<boolean> {
+  if (!flags || !(await businessClaimReleased(flags))) return false;
+  const details = await flags.getBooleanDetails("business-claim-contest", false);
+  return !details.errorCode && details.value === true;
+}
+
 /** Invitations link to the claim page, so they go out only while claims are released too. */
 export async function businessInvitationsReleased(flags: FlagshipBinding | undefined): Promise<boolean> {
   if (!flags || !(await businessClaimReleased(flags))) return false;

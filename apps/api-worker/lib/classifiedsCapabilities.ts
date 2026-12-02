@@ -66,6 +66,8 @@ export function createClassifiedsCapabilities(dependencies: {
   claimPhotos?: BusinessClaimPhotoStore;
   /** The `business-claim-photo` release decision; absent keeps photo claims closed. */
   claimPhotosReleased?: () => Promise<boolean>;
+  /** The `business-claim-contest` release decision; absent keeps contests closed. */
+  claimContestsReleased?: () => Promise<boolean>;
 }) {
   const { actor, persistence } = dependencies;
   const unsubscribeInput = z.strictObject({ token: z.string().min(1).max(100) });
@@ -100,7 +102,7 @@ export function createClassifiedsCapabilities(dependencies: {
   // The claim event belongs to the claimant who now owns the Business, never to the reviewing administrator.
   const businessClaims = createClassifiedsBusinessClaims({ persistence, now, newId,
     ...(dependencies.claimsReleased ? { released: dependencies.claimsReleased } : {}),
-    photos: dependencies.claimPhotos, photosReleased: dependencies.claimPhotosReleased,
+    photos: dependencies.claimPhotos, photosReleased: dependencies.claimPhotosReleased, contestsReleased: dependencies.claimContestsReleased,
     claimed: ({ businessId, ownerId }) => dependencies.recordOfferEvent?.({ name: "business_claimed", actorId: ownerId, identityId: businessId, identityType: "business" }),
     notify: async (notices) => {
       const { sendMail, publicOrigin } = dependencies;
@@ -240,6 +242,7 @@ export function createClassifiedsCapabilities(dependencies: {
         if (operation === "offerings.management") authenticated();
         return offerings.read(operation, input, actor);
       }
+      if (operation === "claims.contestable") return businessClaims.readPublic(input);
       if (operation.startsWith("claims.")) return businessClaims.read(operation, input, authenticated());
       return readHandlers[operation]?.(input);
     },

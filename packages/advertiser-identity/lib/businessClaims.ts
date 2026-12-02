@@ -1,74 +1,29 @@
 import { z } from "zod";
 import {
-  businessClaimPhotoKey, businessClaimPhotosSchema, businessClaimPhotoTypes, businessClaimVerifications, normalizeCnpj, photosOf, storeBusinessClaimPhotos, verificationFits,
-  type BusinessClaimEvidence, type BusinessClaimPhotoStore, type BusinessClaimPhotoType, type BusinessClaimVerification,
+  businessClaimPhotoKey, businessClaimPhotosSchema, businessClaimVerifications, normalizeCnpj, photosOf, storeBusinessClaimPhotos,
+  type BusinessClaimEvidence, type BusinessClaimPhotoStore, type BusinessClaimPhotoType,
 } from "./businessClaimEvidence";
 import { BusinessClaimError, fieldMessages, type BusinessClaimField, type BusinessClaimFieldErrors } from "./businessClaimErrors";
-
-export interface BusinessClaimReview {
-  actorId: string;
-  at: number;
-  outcome: "approved" | "rejected";
-  verification?: BusinessClaimVerification;
-  reason?: string;
-}
-
-export interface BusinessClaim {
-  id: string;
-  claimantId: string;
-  /** The claimant's verified account e-mail when they asked, for the reviewer to compare with public records. */
-  claimantEmail: string;
-  status: "pending" | "approved" | "rejected";
-  responsibleName: string;
-  evidence: BusinessClaimEvidence;
-  note?: string;
-  submittedAt: number;
-  review?: BusinessClaimReview;
-}
-
-/** Every claim ever made for one Business; competing pending claims are a dispute the reviewer settles. */
-export interface BusinessClaimLedger {
-  revision: number;
-  claims: BusinessClaim[];
-}
-
-export interface ClaimedBusiness {
-  title: string;
-  claimable: boolean;
-}
-
-export interface BusinessClaimAudit {
-  actorId: string;
-  businessId: string;
-  claimId: string;
-  claimantId: string;
-  outcome: "approved" | "rejected";
-  verification?: BusinessClaimVerification;
-  reason?: string;
-  rejectedCompetingClaims: string[];
-  at: number;
-  operationId: string;
-}
-
-export interface BusinessClaimChange {
-  ledger: BusinessClaimLedger;
-  /** Present only on approval: the Business becomes owned by this account in the same commit. */
-  transfer?: { ownerId: string };
-  audit?: BusinessClaimAudit;
-}
+import {
+  admitClaim, contestOf, decideClaim, latestOf, owningClaim,
+  type BusinessClaim, type BusinessClaimChange, type BusinessClaimContest, type BusinessClaimLedger, type BusinessClaimNotice, type ClaimedBusiness,
+} from "./businessClaimLedger";
 
 export interface PendingBusinessClaims {
   businessId: string;
   title: string;
   revision: number;
   claims: BusinessClaim[];
+  /** Present when the pending claims contest the current owner; approving one then needs a call to `publishedPhones`. */
+  contest?: BusinessClaimContest;
 }
 
 export interface BusinessClaimStore {
   read(businessId: string): Promise<{ ledger: BusinessClaimLedger; business: ClaimedBusiness | null }>;
   /** Applies `change` atomically with the Business it reads; a thrown error commits nothing. */
   transact(businessId: string, change: (ledger: BusinessClaimLedger, business: ClaimedBusiness | null) => BusinessClaimChange): Promise<BusinessClaimLedger>;
-  listPending(): Promise<PendingBusinessClaims[]>;
+  /** Every ledger with at least one pending claim, oldest first. */
+  listPending(): Promise<Array<{ businessId: string; ledger: BusinessClaimLedger; business: ClaimedBusiness | null }>>;
 }
 
 export interface BusinessClaimActor {
@@ -78,10 +33,6 @@ export interface BusinessClaimActor {
   email?: string;
   emailVerified?: boolean;
 }
-
-/** Above this, a Business is being flooded; the reviewer must settle the open dispute first. */
-export const maxPendingClaimsPerBusiness = 20;
-export const competingClaimApprovedReason = "Outro pedido foi aprovado para este negócio.";
 
 const identifier = z.string().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/u);
 
@@ -147,23 +98,17 @@ function ownView(claim: BusinessClaim | undefined): OwnBusinessClaim | null {
   };
 }
 
-function latestOf(ledger: BusinessClaimLedger, claimantId: string) {
-  return ledger.claims.filter(claim => claim.claimantId === claimantId).at(-1);
-}
-
-/** A decision the claimant must hear about, sent after the review commits. */
-export interface BusinessClaimNotice {
-  businessId: string;
-  businessTitle: string;
-  claimantEmail: string;
-  outcome: "approved" | "rejected";
-  reason?: string;
+/** Only an explicit `true` opens a release; an absent or failing decision keeps it closed. */
+async function released(decision: (() => Promise<boolean>) | undefined) {
+  return await decision?.().catch(() => false) === true;
 }
 
 export function createBusinessClaims(dependencies: {
   store: BusinessClaimStore;
   /** Absent, claims with photos are refused as unavailable; CNPJ claims keep working. */
   photos?: BusinessClaimPhotoStore;
+  /** The release of contests; only an explicit `true` accepts a claim against a Business a claim already transferred. */
+  contestsReleased?: () => Promise<boolean>;
   now: () => number;
   newId: () => string;
   /** Called after an approval commits, with the account that now owns the Business. */
@@ -171,11 +116,26 @@ export function createBusinessClaims(dependencies: {
   /** Delivery failures must not undo the committed review; the caller reports them. */
   notify?: (notices: BusinessClaimNotice[]) => Promise<void>;
 }) {
+  async function notifyAll(notices: BusinessClaimNotice[]) {
+    if (notices.length > 0) await dependencies.notify?.(notices);
+  }
   return {
     async readOwn(input: { businessId: string; actor: BusinessClaimActor }) {
       assertIdentifiers(input.businessId, input.actor.id);
       const { ledger, business } = await dependencies.store.read(input.businessId);
-      return { claimable: business?.claimable === true, claim: ownView(latestOf(ledger, input.actor.id)) };
+      const owning = owningClaim(ledger, business);
+      return {
+        claimable: business?.claimable === true,
+        contestable: Boolean(owning) && business?.ownerId !== input.actor.id,
+        owner: business?.ownerId === input.actor.id,
+        claim: ownView(latestOf(ledger, input.actor.id)),
+      };
+    },
+    /** Public: whether the page may offer a contest. It reveals only that a claim transferred the Business. */
+    async readContestable(input: { businessId: string }) {
+      assertIdentifiers(input.businessId);
+      const { ledger, business } = await dependencies.store.read(input.businessId);
+      return { contestable: Boolean(owningClaim(ledger, business)) };
     },
     async submit(input: { businessId: string; actor: BusinessClaimActor; responsibleName: unknown; cnpj?: unknown; photos?: unknown; note?: unknown }) {
       assertIdentifiers(input.businessId, input.actor.id);
@@ -193,22 +153,20 @@ export function createBusinessClaims(dependencies: {
         ({ evidence, keys: stored } = await storeBusinessClaimPhotos(dependencies.photos, input.businessId, claimId, value.photos, dependencies.newId));
       }
       let created = false;
+      let notices: BusinessClaimNotice[] = [];
+      const contestsOpen = await released(dependencies.contestsReleased);
+      const claim: BusinessClaim = {
+        id: claimId, claimantId: input.actor.id, claimantEmail, status: "pending",
+        responsibleName: value.responsibleName, evidence,
+        ...(value.note ? { note: value.note } : {}), submittedAt: dependencies.now(),
+      };
       try {
         const ledger = await dependencies.store.transact(input.businessId, (ledger, business) => {
-          created = false;
-          if (business?.claimable !== true) throw new BusinessClaimError("not_claimable");
-          // A repeated submission keeps the request already under review.
-          if (latestOf(ledger, input.actor.id)?.status === "pending") return { ledger };
-          if (ledger.claims.filter(claim => claim.status === "pending").length >= maxPendingClaimsPerBusiness)
-            throw new BusinessClaimError("limit");
-          const claim: BusinessClaim = {
-            id: claimId, claimantId: input.actor.id, claimantEmail, status: "pending",
-            responsibleName: value.responsibleName, evidence,
-            ...(value.note ? { note: value.note } : {}), submittedAt: dependencies.now(),
-          };
-          created = true;
-          return { ledger: { revision: ledger.revision + 1, claims: [...ledger.claims, claim] } };
+          const admitted = admitClaim(ledger, business, { businessId: input.businessId, claim, contestsOpen });
+          ({ created, notices } = admitted);
+          return admitted.change;
         });
+        await notifyAll(notices);
         return ownView(latestOf(ledger, input.actor.id))!;
       }
       finally {
@@ -226,9 +184,15 @@ export function createBusinessClaims(dependencies: {
       const stored = await dependencies.photos.get(businessClaimPhotoKey(input.businessId, input.claimId, photo.id));
       return stored && { bytes: stored.bytes, mimeType: photo.mimeType };
     },
-    async listPending(input: { actor: BusinessClaimActor }) {
+    async listPending(input: { actor: BusinessClaimActor }): Promise<PendingBusinessClaims[]> {
       if (!input.actor.admin) throw new BusinessClaimError("authorization");
-      return dependencies.store.listPending();
+      return (await dependencies.store.listPending()).map(({ businessId, ledger, business }) => {
+        const contest = contestOf(ledger, business);
+        return {
+          businessId, title: business?.title ?? "", revision: ledger.revision,
+          claims: ledger.claims.filter(claim => claim.status === "pending"), ...(contest ? { contest } : {}),
+        };
+      });
     },
     async review(input: {
       businessId: string; claimId: string; expectedRevision: number; operationId: string; actor: BusinessClaimActor;
@@ -241,60 +205,13 @@ export function createBusinessClaims(dependencies: {
       let approvedOwner: string | undefined;
       let notices: BusinessClaimNotice[] = [];
       const ledger = await dependencies.store.transact(input.businessId, (ledger, business) => {
-        approvedOwner = undefined;
-        notices = [];
-        if (ledger.revision !== input.expectedRevision) throw new BusinessClaimError("conflict");
-        const claim = ledger.claims.find(candidate => candidate.id === input.claimId);
-        if (claim?.status !== "pending") throw new BusinessClaimError("conflict");
-        if (choice.outcome === "approved" && !verificationFits(choice.verification, claim, ledger.claims.filter(other => other.status === "pending").length))
-          throw new BusinessClaimError("validation", { verification: fieldMessages.verification });
-        const at = dependencies.now();
-        const base = { actorId: input.actor.id, at };
-        const notice = (target: BusinessClaim, outcome: BusinessClaimNotice["outcome"], reason?: string): BusinessClaimNotice => ({
-          businessId: input.businessId, businessTitle: business?.title ?? "", claimantEmail: target.claimantEmail, outcome, ...(reason ? { reason } : {}),
-        });
-        if (choice.outcome === "rejected") {
-          notices = [notice(claim, "rejected", choice.reason)];
-          const review: BusinessClaimReview = { ...base, outcome: "rejected", reason: choice.reason };
-          return {
-            ledger: { revision: ledger.revision + 1, claims: ledger.claims.map(candidate => candidate.id === claim.id ? { ...candidate, status: "rejected", review } : candidate) },
-            audit: { ...base, businessId: input.businessId, claimId: claim.id, claimantId: claim.claimantId, outcome: "rejected", reason: choice.reason, rejectedCompetingClaims: [], operationId: input.operationId },
-          };
-        }
-        if (business?.claimable !== true) throw new BusinessClaimError("not_claimable");
-        const competing = ledger.claims.filter(candidate => candidate.status === "pending" && candidate.id !== claim.id);
-        const claims = ledger.claims.map((candidate): BusinessClaim => {
-          if (candidate.id === claim.id) return { ...candidate, status: "approved", review: { ...base, outcome: "approved", verification: choice.verification } };
-          if (candidate.status === "pending") return { ...candidate, status: "rejected", review: { ...base, outcome: "rejected", reason: competingClaimApprovedReason } };
-          return candidate;
-        });
-        approvedOwner = claim.claimantId;
-        notices = [notice(claim, "approved"), ...competing.map(candidate => notice(candidate, "rejected", competingClaimApprovedReason))];
-        return {
-          ledger: { revision: ledger.revision + 1, claims },
-          transfer: { ownerId: claim.claimantId },
-          audit: { ...base, businessId: input.businessId, claimId: claim.id, claimantId: claim.claimantId, outcome: "approved", verification: choice.verification, rejectedCompetingClaims: competing.map(candidate => candidate.id), operationId: input.operationId },
-        };
+        const decided = decideClaim(ledger, business, { ...input, actorId: input.actor.id, at: dependencies.now(), choice });
+        ({ approvedOwner, notices } = decided);
+        return decided.change;
       });
       if (approvedOwner) dependencies.claimed?.({ businessId: input.businessId, ownerId: approvedOwner });
-      if (notices.length > 0) await dependencies.notify?.(notices);
+      await notifyAll(notices);
       return { revision: ledger.revision, status: choice.outcome };
     },
   };
 }
-
-const review = z.object({
-  actorId: z.string(), at: z.number(), outcome: z.enum(["approved", "rejected"]),
-  verification: z.enum(businessClaimVerifications).optional(), reason: z.string().optional(),
-});
-export const businessClaimLedgerSchema = z.object({
-  revision: z.number().int().nonnegative(),
-  claims: z.array(z.object({
-    id: z.string(), claimantId: z.string(), claimantEmail: z.string(), status: z.enum(["pending", "approved", "rejected"]),
-    responsibleName: z.string(), evidence: z.discriminatedUnion("kind", [
-      z.object({ kind: z.literal("cnpj"), cnpj: z.string() }),
-      z.object({ kind: z.literal("photos"), photos: z.array(z.object({ id: z.string(), mimeType: z.enum(businessClaimPhotoTypes) })) }),
-    ]),
-    note: z.string().optional(), submittedAt: z.number(), review: review.optional(),
-  })),
-});

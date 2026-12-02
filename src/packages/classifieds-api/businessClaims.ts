@@ -2,13 +2,17 @@ import type { createBusinessClaims } from "@tudomacae/advertiser-identity/busine
 import { route } from "./route";
 
 type Claims = ReturnType<typeof createBusinessClaims>;
-type Submission = Omit<Parameters<Claims["submit"]>[0], "actor"> & { operationId: string };
+/** Photos travel to the Worker as base64; it decodes and checks them. */
+type Submission = Omit<Parameters<Claims["submit"]>[0], "actor" | "photos"> & { operationId: string; photos?: string[] };
+type PhotoReference = Omit<Parameters<Claims["readPhoto"]>[0], "actor">;
 type Review = Omit<Parameters<Claims["review"]>[0], "actor">;
 
 /** The Worker resolves the actor from the session; callers never name it. */
 export const businessClaims = {
+  readContestable: route<(businessId: string) => ReturnType<Claims["readContestable"]>>("claims.contestable", businessId => ({ businessId })),
   readOwn: route<(businessId: string) => ReturnType<Claims["readOwn"]>>("claims.own", businessId => ({ businessId })),
   submit: route<(input: Submission) => ReturnType<Claims["submit"]>>("claims.submit", input => input, true),
   listPending: route<() => ReturnType<Claims["listPending"]>>("claims.pending", () => ({})),
+  readPhoto: route<(reference: PhotoReference) => Promise<{ mimeType: string; base64: string } | null>>("claims.photo", reference => reference),
   review: route<(input: Review) => ReturnType<Claims["review"]>>("claims.review", input => input, true),
 };

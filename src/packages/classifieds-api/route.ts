@@ -2,7 +2,7 @@ import { cookies } from "next/headers.js";
 import { createClassifiedsClient } from "@tudomacae/classifieds-client/client";
 import type { ClassifiedsReadOperation, ClassifiedsWriteOperation } from "@tudomacae/classifieds-client/protocol";
 
-const publicReads: readonly string[] = ["categories.catalog", "categories.list", "subcategories.list", "subcategories.resolve", "profiles.public", "profiles.area", "ads.forProfile", "ads.read", "ads.page", "ads.sitemap", "business.read", "business.list", "business.sitemap", "business.preview", "business.areas", "offerings.public", "offerings.available"];
+const publicReads: readonly string[] = ["categories.catalog", "categories.list", "subcategories.list", "subcategories.resolve", "profiles.public", "profiles.area", "ads.forProfile", "ads.read", "ads.page", "ads.sitemap", "business.read", "business.list", "business.sitemap", "business.preview", "business.areas", "offerings.public", "offerings.available", "claims.contestable"];
 
 /** The API Worker is the only Classifieds authority; it rejects every call while its own durable authority is not `worker`. */
 export function route<F extends (...args: never[]) => Promise<unknown>>(operation: ClassifiedsReadOperation | ClassifiedsWriteOperation, input: (...args: Parameters<F>) => unknown, mutation = false, observeWorker?: (execute: () => Promise<Awaited<ReturnType<F>>>, args: Parameters<F>, requestId: string) => Promise<Awaited<ReturnType<F>>>) {

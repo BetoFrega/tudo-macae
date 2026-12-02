@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import type { Page, TestInfo } from "@playwright/test";
 import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPresentation";
 import { repositoryRoot } from "../../../bin/appPorts";
@@ -17,16 +18,16 @@ import { makeRandomString } from "../../_helpers/makeRandomString";
 const flagshipApp = "bbf7fbfb-4575-410d-b948-bb1c47ef30ff";
 test.skip(e2eRenderer() !== "vinext", "The business-claim flag is read only through the web Worker's Flagship binding.");
 
-function setLocalClaimFlag(state: "on" | "off") {
+function setLocalFlag(flag: "business-claim" | "business-claim-photo" | "business-claim-contest", state: "on" | "off") {
   const base = ["exec", "wrangler", "flagship", "flags"];
   const scope = ["--local", "--persist-to", ".wrangler/state", "-c", "wrangler.web.jsonc"];
   try {
-    execFileSync("pnpm", [...base, "delete", flagshipApp, "business-claim", "--force", ...scope], { cwd: repositoryRoot, stdio: "ignore" });
+    execFileSync("pnpm", [...base, "delete", flagshipApp, flag, "--force", ...scope], { cwd: repositoryRoot, stdio: "ignore" });
   }
   catch {
     // Absent from a fresh local store.
   }
-  execFileSync("pnpm", [...base, "create", flagshipApp, "business-claim", "--default", state, ...scope], { cwd: repositoryRoot, stdio: "ignore" });
+  execFileSync("pnpm", [...base, "create", flagshipApp, flag, "--default", state, ...scope], { cwd: repositoryRoot, stdio: "ignore" });
 }
 
 /** `installUserSession` expects the unverified-e-mail notice; a claimant must have a confirmed e-mail. */
@@ -45,8 +46,16 @@ async function capture(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { path, contentType: "image/png" });
 }
 
-test.beforeAll(() => setLocalClaimFlag("on"));
-test.afterAll(() => setLocalClaimFlag("off"));
+test.beforeAll(() => {
+  setLocalFlag("business-claim", "on");
+  setLocalFlag("business-claim-photo", "on");
+  setLocalFlag("business-claim-contest", "on");
+});
+test.afterAll(() => {
+  setLocalFlag("business-claim", "off");
+  setLocalFlag("business-claim-photo", "off");
+  setLocalFlag("business-claim-contest", "off");
+});
 
 test("dono pede a página, administrador aprova e o dono passa a administrar o Negócio", async ({
   browser, page, verifiedUserCredentials, adminUserCredentials, categoryFixture,
@@ -75,7 +84,8 @@ test("dono pede a página, administrador aprova e o dono passa a administrar o N
     await capture(page, testInfo, "02-dono-abre-o-pedido");
 
     await pageObject(page).getByLabel("Seu nome").fill("Ana Souza");
-    await pageObject(page).getByLabel("CNPJ do negócio").fill("11.222.333/0001-81");
+    await pageObject(page).getByLabel("Pelo CNPJ do negócio").check();
+    await pageObject(page).getByLabel("CNPJ do negócio", { exact: true }).fill("11.222.333/0001-81");
     await pageObject(page).getByLabel("Mensagem para a equipe (opcional)").fill("Pode ligar de manhã.");
     await click(pageObject(page).getByRole("button", { name: "Enviar pedido" }));
     await expect(pageObject(page).getByRole("status").filter({ hasText: "Seu pedido está em análise" })).toBeVisible();
@@ -104,6 +114,135 @@ test("dono pede a página, administrador aprova e o dono passa a administrar o N
   }
   finally {
     await admin.close();
+    await deleteProfileFixture(id);
+  }
+});
+
+test("dono sem CNPJ envia fotos e o administrador aprova conferindo as fotos", async ({
+  browser, page, verifiedUserCredentials, adminUserCredentials, categoryFixture,
+}, testInfo) => {
+  const title = `Costureira Reivindicada ${makeRandomString()}`;
+  const { id } = await createClaimableProfileFixture({
+    title,
+    description: "Ajustes e consertos de roupa.",
+    contacts: [{ number: "22999999998", isWhatsapp: true }],
+    activityAreas: [{ categoryId: categoryFixture.category.id, subcategoryId: categoryFixture.subcategory.id }],
+    sourceUrl: "https://example.com/costureira",
+  });
+  const admin = await browser.newContext();
+  try {
+    await signInVerified(page, verifiedUserCredentials);
+    await page.goto(businessCanonicalPath({ id, title }));
+    await click(pageObject(page).getByRole("link", { name: "Assumir esta página" }));
+    await pageObject(page).getByLabel("Seu nome").fill("Maria Lima");
+    await pageObject(page).getByLabel("Não tenho CNPJ: vou enviar a foto de um documento").check();
+    await pageObject(page).getByLabel("Foto do documento com o bilhete").setInputFiles(join(repositoryRoot, "tests/e2e/fixtures/profile-photo-gradient-256.png"));
+    await capture(page, testInfo, "08-dono-escolhe-fotos");
+    await click(pageObject(page).getByRole("button", { name: "Enviar pedido" }));
+    await expect(pageObject(page).getByRole("status").filter({ hasText: "Seu pedido está em análise" })).toBeVisible();
+
+    const adminPage = await admin.newPage();
+    await installUserSession(adminPage, adminUserCredentials);
+    await adminPage.goto("/admin/reivindicacoes");
+    const claim = pageObject(adminPage).getByRole("region", { name: title });
+    const photo = claim.getByRole("img", { name: "Foto 1 enviada por Maria Lima" });
+    await expect(photo).toBeVisible();
+    // The bytes come from the private bucket through the admin-only route; a broken image has no natural width.
+    await expect.poll(() => photo.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    await capture(adminPage, testInfo, "09-admin-ve-as-fotos");
+
+    const visitorPhoto = await page.request.get(await photo.getAttribute("src") ?? "");
+    expect(visitorPhoto.status()).toBe(403);
+
+    await claim.getByLabel("A foto mostra, legíveis: documento com o nome informado como titular, o nome do negócio ou o telefone publicado, e o bilhete com o e-mail desta conta e data recente").check();
+    await click(claim.getByRole("button", { name: "Aprovar" }));
+    await expect(pageObject(adminPage).getByText(title)).toHaveCount(0);
+
+    await page.goto(`/minha-conta/negocios/${id}/assumido`);
+    await expect(pageObject(page).getByRole("heading", { name: `Agora você administra ${title}` })).toBeVisible();
+    await capture(page, testInfo, "10-boas-vindas-apos-fotos");
+  }
+  finally {
+    await admin.close();
+    await deleteProfileFixture(id);
+  }
+});
+
+test("outra pessoa contesta um Negócio já assumido e o administrador transfere depois de ligar para o telefone anterior", async ({
+  browser, page, verifiedUserCredentials, anotherVerifiedUserCredentials, adminUserCredentials, categoryFixture,
+}, testInfo) => {
+  const title = `Oficina Contestada ${makeRandomString()}`;
+  const { id } = await createClaimableProfileFixture({
+    title,
+    description: "Mecânica de motos.",
+    contacts: [{ number: "22999999997", isWhatsapp: true }],
+    activityAreas: [{ categoryId: categoryFixture.category.id, subcategoryId: categoryFixture.subcategory.id }],
+    sourceUrl: "https://example.com/oficina",
+  });
+  const publicPath = businessCanonicalPath({ id, title });
+  const admin = await browser.newContext();
+  const contender = await browser.newContext();
+  try {
+    // Someone takes the page first, through an approved claim.
+    await signInVerified(page, verifiedUserCredentials);
+    await page.goto(`${publicPath}/reivindicar`);
+    await pageObject(page).getByLabel("Seu nome").fill("Carlos Prado");
+    await pageObject(page).getByLabel("Pelo CNPJ do negócio").check();
+    await pageObject(page).getByLabel("CNPJ do negócio", { exact: true }).fill("11.222.333/0001-81");
+    await click(pageObject(page).getByRole("button", { name: "Enviar pedido" }));
+    await expect(pageObject(page).getByRole("status").filter({ hasText: "Seu pedido está em análise" })).toBeVisible();
+    const adminPage = await admin.newPage();
+    await installUserSession(adminPage, adminUserCredentials);
+    await adminPage.goto("/admin/reivindicacoes");
+    const first = pageObject(adminPage).getByRole("region", { name: title });
+    await first.getByLabel("O e-mail ou o telefone do CNPJ na Receita batem com os da conta").check();
+    await click(first.getByRole("button", { name: "Aprovar" }));
+    await expect(pageObject(adminPage).getByText(title)).toHaveCount(0);
+
+    const contenderPage = await contender.newPage();
+    await contenderPage.goto(publicPath);
+    const contest = pageObject(contenderPage).getByRole("link", { name: "Contestar" });
+    await expect(contest).toBeVisible();
+    await expect(pageObject(contenderPage).getByRole("link", { name: "Assumir esta página" })).toHaveCount(0);
+    await capture(contenderPage, testInfo, "11-pagina-assumida-com-contestar");
+
+    await signInVerified(contenderPage, anotherVerifiedUserCredentials);
+    await contenderPage.goto(publicPath);
+    await click(pageObject(contenderPage).getByRole("link", { name: "Contestar" }));
+    await expect(pageObject(contenderPage).getByRole("heading", { name: `Contestar a página de ${title}`, level: 1 })).toBeVisible();
+    await capture(contenderPage, testInfo, "12-contestante-abre-o-pedido");
+    await pageObject(contenderPage).getByLabel("Seu nome").fill("Beatriz Prado");
+    await pageObject(contenderPage).getByLabel("Pelo CNPJ do negócio").check();
+    await pageObject(contenderPage).getByLabel("CNPJ do negócio", { exact: true }).fill("11.222.333/0001-81");
+    await pageObject(contenderPage).getByLabel("Mensagem para a equipe (opcional)").fill("A oficina é minha; meu ex-sócio assumiu a página.");
+    await click(pageObject(contenderPage).getByRole("button", { name: "Enviar pedido" }));
+    await expect(pageObject(contenderPage).getByRole("status").filter({ hasText: "Seu pedido está em análise" })).toBeVisible();
+    await capture(contenderPage, testInfo, "13-contestacao-em-analise");
+
+    // The current owner keeps the page while the contest is open.
+    await page.goto(`${publicPath}/reivindicar`);
+    await expect(pageObject(page).getByRole("status").filter({ hasText: "Esta página já é administrada pela sua conta." })).toBeVisible();
+
+    await adminPage.goto("/admin/reivindicacoes");
+    const disputed = pageObject(adminPage).getByRole("region", { name: title });
+    await expect(disputed.getByText("Contestação: esta página já foi assumida por outra conta.")).toBeVisible();
+    await expect(disputed.getByText(/22999999997/u)).toBeVisible();
+    await expect(disputed.getByLabel("O e-mail ou o telefone do CNPJ na Receita batem com os da conta")).toHaveCount(0);
+    await capture(adminPage, testInfo, "14-admin-ve-a-contestacao");
+    await disputed.getByLabel("Liguei para o telefone que o negócio publicava antes de ser assumido e ele confirmou o pedido").check();
+    await click(disputed.getByRole("button", { name: "Aprovar" }));
+    await expect(pageObject(adminPage).getByText(title)).toHaveCount(0);
+
+    await contenderPage.goto(`/minha-conta/negocios/${id}/assumido`);
+    await expect(pageObject(contenderPage).getByRole("heading", { name: `Agora você administra ${title}` })).toBeVisible();
+    await capture(contenderPage, testInfo, "15-contestante-passa-a-administrar");
+
+    await page.goto(`${publicPath}/reivindicar`);
+    await expect(pageObject(page).getByRole("heading", { name: `Contestar a página de ${title}`, level: 1 })).toBeVisible();
+  }
+  finally {
+    await admin.close();
+    await contender.close();
     await deleteProfileFixture(id);
   }
 });

@@ -4,7 +4,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import BusinessClaimPage from "./page";
 
 const state = vi.hoisted(() => ({
-  released: true, claimable: true,
+  released: true, claimable: true, contestOpen: false, owner: false,
   user: { uid: "owner", emailVerified: true } as { uid: string; emailVerified: boolean } | null,
   claim: null as null | { status: "pending" | "rejected"; submittedAt: number; reason?: string },
 }));
@@ -24,6 +24,7 @@ vi.mock("next/navigation", async importOriginal => ({
 }));
 vi.mock("@/integrations/advertiser-identity/businessClaimVisibility", () => ({
   businessClaimVisible: async () => state.released,
+  businessClaimPhotoVisible: async () => false,
 }));
 vi.mock("@/packages/classifieds-api", () => ({
   getBusinessUseCase: async ({ id }: { id: string }) => ({
@@ -32,13 +33,16 @@ vi.mock("@/packages/classifieds-api", () => ({
 }));
 
 vi.mock("@/features/authentication/actions/getCurrentUser", () => ({ getCurrentUser: async () => state.user }));
-vi.mock("@/packages/classifieds-api/businessClaims", () => ({ businessClaims: { readOwn: async () => ({ claimable: true, claim: state.claim }) } }));
+vi.mock("@/packages/classifieds-api/businessClaims", () => ({ businessClaims: { readOwn: async () => ({ claimable: state.claimable, contestable: state.contestOpen, owner: state.owner, claim: state.claim }) } }));
+vi.mock("@/features/business-claim/BusinessContestLink", () => ({ businessContestOpen: async () => state.contestOpen }));
 vi.mock("@/features/business-claim/BusinessClaimForm", () => ({ BusinessClaimForm: () => <form aria-label="Pedido para assumir" /> }));
 vi.mock("@/features/business-claim/BusinessClaimSignIn", () => ({ BusinessClaimSignIn: () => <button type="button">Entrar para pedir</button> }));
 
 beforeEach(() => {
   state.released = true;
   state.claimable = true;
+  state.contestOpen = false;
+  state.owner = false;
   state.user = { uid: "owner", emailVerified: true };
   state.claim = null;
 });
@@ -99,6 +103,27 @@ test("an unreleased claim does not exist for visitors", async () => {
 test("a business administered by its owner cannot be claimed", async () => {
   state.claimable = false;
   await expect(page()).rejects.toThrow("NEXT_NOT_FOUND");
+});
+
+test("a released contest of a transferred business explains that only a call to the earlier phone moves the page", async () => {
+  state.claimable = false;
+  state.contestOpen = true;
+  await claimRequest();
+
+  expect(screen.getByRole("heading", { level: 1, name: "Contestar a página de Café com Arte" })).toBeDefined();
+  expect(screen.getByText(/quem a administra hoje recebe um aviso por e-mail/u)).toBeDefined();
+  expect(screen.getByText(/telefone que o negócio publicava antes de a página ser assumida/u)).toBeDefined();
+  expect(screen.getByRole("form", { name: "Pedido para assumir" })).toBeDefined();
+});
+
+test("the current owner is told the page is already theirs instead of a contest form", async () => {
+  state.claimable = false;
+  state.contestOpen = true;
+  state.owner = true;
+  await claimRequest();
+
+  expect(screen.getByRole("status").textContent).toBe("Esta página já é administrada pela sua conta.");
+  expect(screen.queryByRole("form")).toBeNull();
 });
 
 test("a stale slug moves to the canonical claim page", async () => {

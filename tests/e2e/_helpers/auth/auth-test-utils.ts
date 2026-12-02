@@ -64,6 +64,7 @@ export const authTest = test.extend<{
   // test users
   userCredentials: UserCredentials;
   verifiedUserCredentials: UserCredentials;
+  anotherVerifiedUserCredentials: UserCredentials;
   anotherUserCredentials: UserCredentials;
   adminUserCredentials: UserCredentials;
   anotherAdminUserCredentials: UserCredentials;
@@ -100,6 +101,11 @@ export const authTest = test.extend<{
     }
   },
   verifiedUserCredentials: async ({}, use) => {
+    const credentials = await registerTestUser({ emailVerified: true });
+    await use(credentials);
+    await deleteUser(credentials.uid);
+  },
+  anotherVerifiedUserCredentials: async ({}, use) => {
     const credentials = await registerTestUser({ emailVerified: true });
     await use(credentials);
     await deleteUser(credentials.uid);

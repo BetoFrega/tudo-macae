@@ -6,6 +6,8 @@ import { BusinessClaimForm } from "./BusinessClaimForm";
 
 const submit = vi.hoisted(() => vi.fn());
 vi.mock("./actions", () => ({ submitBusinessClaim: submit }));
+// jsdom decodes no images; the shrinking step has its own tests in the media package.
+vi.mock("@tudomacae/media/imageProcessing", () => ({ processImage: async (file: File) => file }));
 
 test("each invalid field is announced and tied to its message", async () => {
   submit.mockResolvedValueOnce({ status: "error", message: "Confira os campos do pedido.", fieldErrors: { cnpj: "Informe um CNPJ válido, com 14 dígitos." } });
@@ -33,4 +35,32 @@ test("a sent request confirms that the team will review it", async () => {
   await user.click(screen.getByRole("button", { name: "Enviar pedido" }));
 
   expect(await screen.findByRole("status")).toHaveTextContent("Pedido enviado. Vamos conferir as informações e avisar no e-mail da sua conta.");
+});
+
+test("without a CNPJ, the claimant chooses photos and the form sends them instead", async () => {
+  submit.mockResolvedValueOnce({ status: "submitted" });
+  render(<BusinessClaimForm businessId="business" operationId="op-1" photosEnabled />);
+  const user = userEvent.setup();
+
+  await user.type(screen.getByLabelText("Seu nome"), "Ana");
+  await user.click(screen.getByLabelText("Não tenho CNPJ: vou enviar a foto de um documento"));
+  expect(screen.queryByLabelText("CNPJ do negócio")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Enviar pedido" }));
+  expect(screen.getByLabelText("Foto do documento com o bilhete")).toHaveAccessibleDescription(expect.stringContaining("Escolha de 1 a 3 fotos."));
+  expect(submit).not.toHaveBeenCalled();
+
+  await user.upload(screen.getByLabelText("Foto do documento com o bilhete"), new File([Uint8Array.from([0xFF, 0xD8, 0xFF])], "fachada.jpg", { type: "image/jpeg" }));
+  await user.click(screen.getByRole("button", { name: "Enviar pedido" }));
+
+  expect(await screen.findByRole("status")).toHaveTextContent("Pedido enviado.");
+  const form = submit.mock.calls[0]![2] as FormData;
+  expect(form.get("proof")).toBe("photos");
+  expect(form.get("cnpj")).toBeNull();
+  expect(form.getAll("photos")).toHaveLength(1);
+});
+
+test("while photos are off, the form asks only for the CNPJ", () => {
+  render(<BusinessClaimForm businessId="business" operationId="op-1" />);
+  expect(screen.getByLabelText("CNPJ do negócio")).toBeVisible();
+  expect(screen.queryByLabelText("Não tenho CNPJ: vou enviar a foto de um documento")).toBeNull();
 });

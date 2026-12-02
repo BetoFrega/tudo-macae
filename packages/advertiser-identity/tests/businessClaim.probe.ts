@@ -3,17 +3,17 @@ export async function run(module: {
   createBusinessClaims: typeof createBusinessClaims;
 }) {
   let ledger: BusinessClaimLedger = { revision: 0, claims: [] };
-  let business: ClaimedBusiness = { title: "Negócio", claimable: true };
+  let business: ClaimedBusiness = { title: "Negócio", claimable: true, phones: ["22999990000"] };
   const claims = module.createBusinessClaims({
     store: {
       read: async () => ({ ledger, business }),
       transact: async (_id, change) => {
         const result = change(ledger, business);
         ledger = result.ledger;
-        if (result.transfer) business = { ...business, claimable: false };
+        if (result.transfer) business = { ...business, claimable: false, ownerId: result.transfer.ownerId };
         return ledger;
       },
-      listPending: async () => [{ businessId: "business", title: business.title, revision: ledger.revision, claims: ledger.claims }],
+      listPending: async () => [{ businessId: "business", ledger, business }],
     },
     now: () => 1000, newId: () => "claim", notify: async () => {},
   });

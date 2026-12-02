@@ -26,15 +26,15 @@
     "@tudomacae/public-image-delivery": "workspace:*",
     "@tudomacae/text-normalization": "workspace:*",
     "@tudomacae/www-origin-routing": "workspace:*",
-    "better-auth": "1.7.27",
+    "better-auth": "1.7.28",
     "jose": "^6.2.18",
-    "lucide-react": "^1.79.0",
+    "lucide-react": "^1.84.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261123.1",
     "typescript": "^6",
-    "vitest": "^5.1.1",
+    "vitest": "^5.1.2",
     "wrangler": "^4.168.0"
   }
 }

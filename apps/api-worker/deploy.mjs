@@ -88,9 +88,14 @@ const exportsBucket = process.env.PDM_EXPORTS_BUCKET || undefined;
 if (exportsBucket !== undefined && !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(exportsBucket))
   throw new Error("PDM_EXPORTS_BUCKET must name an R2 bucket");
 // Without PDM_EXPORTS_BUCKET the Worker deploys without the daily supply snapshot; Wrangler refuses a bucket that does not exist.
-configuration.r2_buckets = configuration.r2_buckets.flatMap(bucket => bucket.binding !== "PDM_EXPORTS"
+const claimPhotosBucket = process.env.BUSINESS_CLAIM_PHOTOS_BUCKET || undefined;
+if (claimPhotosBucket !== undefined && !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(claimPhotosBucket))
+  throw new Error("BUSINESS_CLAIM_PHOTOS_BUCKET must name an R2 bucket");
+// Without BUSINESS_CLAIM_PHOTOS_BUCKET the Worker deploys with photo claims unavailable.
+const bucketNames = { PDM_EXPORTS: exportsBucket, BUSINESS_CLAIM_PHOTOS: claimPhotosBucket };
+configuration.r2_buckets = configuration.r2_buckets.flatMap(bucket => !(bucket.binding in bucketNames)
   ? [bucket]
-  : exportsBucket ? [{ ...bucket, bucket_name: exportsBucket }] : []);
+  : bucketNames[bucket.binding] ? [{ ...bucket, bucket_name: bucketNames[bucket.binding] }] : []);
 const directory = await mkdtemp(join(tmpdir(), "authentication-deployment-"));
 try {
   const path = join(directory, "wrangler.json");

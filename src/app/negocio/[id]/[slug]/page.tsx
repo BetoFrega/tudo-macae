@@ -17,6 +17,7 @@ import { listAdsByProfilePage } from "@/features/ads/actions/listAdsByProfile";
 import { AdvertiserContactList } from "@/features/advertiser-profile/components/AdvertiserContactList";
 import { BusinessNavigationFocusHeading } from "@/features/business/BusinessNavigationFocus";
 import { BusinessAdministrationStatus } from "@/features/business/BusinessAdministrationStatus";
+import { BusinessContestLink } from "@/features/business-claim/BusinessContestLink";
 import { businessClaimVisible } from "@/integrations/advertiser-identity/businessClaimVisibility";
 import type { Category } from "@tudomacae/categories/model";
 import { getCategories } from "@/features/categories/actions/getCategories";
@@ -180,6 +181,8 @@ export async function BusinessContent({ params, searchParams }: BusinessPageProp
           categories={categories}
           firstActivity={firstActivity}
         />
+
+        <Suspense fallback={null}><BusinessContestLink business={business} /></Suspense>
       </article>
     </main>
   );

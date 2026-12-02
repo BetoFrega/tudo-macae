@@ -63,7 +63,7 @@ function ProofChoice({ proof, onChange }: { proof: Proof; onChange: (proof: Proo
       </label>
       <label className="flex min-h-11 items-center gap-2">
         <input type="radio" name="proof" value="photos" checked={proof === "photos"} onChange={() => onChange("photos")} />
-        Não tenho CNPJ: vou enviar fotos
+        Não tenho CNPJ: vou enviar a foto de um documento
       </label>
     </fieldset>
   );
@@ -92,7 +92,7 @@ function CnpjField({ error, describe }: { error: string | undefined; describe: D
 function PhotosField({ error, describe }: { error: string | undefined; describe: Describe }) {
   return (
     <div className="space-y-2">
-      <Label htmlFor="photos">Fotos que mostram que o negócio é seu</Label>
+      <Label htmlFor="photos">Foto do documento com o bilhete</Label>
       <Input
         id="photos"
         name="photos"
@@ -105,7 +105,7 @@ function PhotosField({ error, describe }: { error: string | undefined; describe:
         aria-describedby={describe("photos", "photos-hint")}
       />
       <p id="photos-hint" className="text-sm text-muted-foreground">
-        De 1 a 3 fotos. Por exemplo: você no local do negócio, o alvará, um cartão ou uma nota com o nome do negócio. Só a equipe do Tudo Macaé vê essas fotos.
+        Fotografe juntos um documento em que você é o titular e que mostra o nome do negócio ou o telefone desta página (conta desse telefone, contrato de aluguel do ponto, licença ou registro em conselho profissional) e um papel escrito à mão com “Tudo Macaé”, a data de hoje e o e-mail da sua conta. Nota ou recibo em que você é cliente, fachada, cartão, produto e print de tela não valem. Até 3 fotos; só a equipe do Tudo Macaé vê.
       </p>
       <FieldError id="photos-error" message={error} />
     </div>

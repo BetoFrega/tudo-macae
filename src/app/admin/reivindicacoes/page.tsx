@@ -21,7 +21,7 @@ export default async function BusinessClaimReviewPage() {
       <div>
         <h2 className="text-2xl font-semibold">Pedidos para assumir negócios</h2>
         <p className="mt-2 max-w-prose text-muted-foreground">
-          O CNPJ é público, então ele sozinho não prova nada. Antes de aprovar, ligue para o telefone publicado na página do negócio ou confira se o e-mail ou o telefone do CNPJ na Receita batem com os da conta. Quem não tem CNPJ envia fotos: aprove por elas só se mostrarem com clareza que a pessoa responde pelo negócio; na dúvida, ligue.
+          O CNPJ é público, então ele sozinho não prova nada. Antes de aprovar, ligue para o telefone publicado na página do negócio ou confira se o e-mail ou o telefone do CNPJ na Receita batem com os da conta. Quem não tem CNPJ envia a foto de um documento com um bilhete. Aprove por ela só se aparecerem, legíveis, o nome informado como titular, o nome do negócio ou o telefone publicado, e o bilhete à mão com o e-mail da conta e data recente. Ligue se faltar algo, se o único documento for o alvará ou se houver mais de um pedido.
         </p>
       </div>
       {pending.length === 0 && <p role="status">Nenhum pedido em análise.</p>}

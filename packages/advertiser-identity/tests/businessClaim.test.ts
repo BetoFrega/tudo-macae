@@ -217,15 +217,19 @@ test("without photo storage, photo claims are unavailable and CNPJ claims still 
   expect(await f.submit()).toMatchObject({ status: "pending" });
 });
 
-test("the confirmation the reviewer names must fit the evidence the claimant sent", async () => {
+test("the confirmation the reviewer names must fit the evidence, and photos never settle a dispute", async () => {
   const f = fixture();
   await f.submitPhotos([jpeg()]);
   await f.submit(rival);
   const [photoClaim, cnpjClaim] = f.ledger().claims;
   const review = { businessId: "business", expectedRevision: 2, operationId: "op-1", actor: admin, outcome: "approved" };
+  const misfit = { outcome: "validation", fieldErrors: { verification: expect.any(String) } };
 
-  await expect(f.claims.review({ ...review, claimId: photoClaim!.id, verification: "cnpj_registry_match" })).rejects.toMatchObject({ outcome: "validation", fieldErrors: { verification: expect.any(String) } });
-  await expect(f.claims.review({ ...review, claimId: cnpjClaim!.id, verification: "photo_evidence_match" })).rejects.toMatchObject({ outcome: "validation", fieldErrors: { verification: expect.any(String) } });
-  expect(await f.claims.review({ ...review, claimId: photoClaim!.id, verification: "photo_evidence_match" })).toEqual({ revision: 3, status: "approved" });
-  expect(f.audits).toEqual([expect.objectContaining({ claimantId: "owner", verification: "photo_evidence_match" })]);
+  await expect(f.claims.review({ ...review, claimId: photoClaim!.id, verification: "cnpj_registry_match" })).rejects.toMatchObject(misfit);
+  await expect(f.claims.review({ ...review, claimId: cnpjClaim!.id, verification: "photo_evidence_match" })).rejects.toMatchObject(misfit);
+  // Two pending claims are a dispute: photos cannot settle it.
+  await expect(f.claims.review({ ...review, claimId: photoClaim!.id, verification: "photo_evidence_match" })).rejects.toMatchObject(misfit);
+  await f.claims.review({ ...review, claimId: cnpjClaim!.id, outcome: "rejected", reason: "CNPJ de outra empresa." });
+  expect(await f.claims.review({ ...review, expectedRevision: 3, claimId: photoClaim!.id, verification: "photo_evidence_match" })).toEqual({ revision: 4, status: "approved" });
+  expect(f.audits.at(-1)).toMatchObject({ claimantId: "owner", verification: "photo_evidence_match" });
 });

@@ -32,7 +32,7 @@ function VerificationChoice({ id, evidence, error }: { id: string; evidence: "cn
         : (
             <label className="flex min-h-11 items-center gap-2">
               <input type="radio" name="verification" value="photo_evidence_match" />
-              As fotos mostram com clareza que a pessoa responde pelo negócio
+              A foto mostra, legíveis: documento com o nome informado como titular, o nome do negócio ou o telefone publicado, e o bilhete com o e-mail desta conta e data recente
             </label>
           )}
       <FieldError id={`${id}-verification-error`} message={error} />

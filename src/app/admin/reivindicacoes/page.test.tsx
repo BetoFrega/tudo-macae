@@ -63,6 +63,6 @@ test("a claim with photos shows them privately and offers the photo check instea
   expect(first).toHaveAttribute("src", "/admin/reivindicacoes/fotos/business/a/p1");
   expect(screen.getByRole("img", { name: "Foto 2 enviada por Pessoa a" })).toBeVisible();
   expect(screen.queryByText("CNPJ")).not.toBeInTheDocument();
-  expect(screen.getByRole("radio", { name: "As fotos mostram com clareza que a pessoa responde pelo negócio" })).toBeVisible();
+  expect(screen.getByRole("radio", { name: "A foto mostra, legíveis: documento com o nome informado como titular, o nome do negócio ou o telefone publicado, e o bilhete com o e-mail desta conta e data recente" })).toBeVisible();
   expect(screen.queryByRole("radio", { name: /CNPJ na Receita/u })).not.toBeInTheDocument();
 });

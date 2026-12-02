@@ -63,9 +63,11 @@ export function businessClaimPhotosSchema(message: string) {
   });
 }
 
-/** Approving with `verification` requires this evidence kind; undefined fits any evidence. */
-export function requiredEvidence(verification: BusinessClaimVerification) {
-  return verificationEvidence[verification];
+/** A check fits only its own kind of evidence; photos alone never settle a dispute, which needs a call. */
+export function verificationFits(verification: BusinessClaimVerification, claim: { evidence: BusinessClaimEvidence }, pendingClaims: number) {
+  const required = verificationEvidence[verification];
+  if (required && required !== claim.evidence.kind) return false;
+  return verification !== "photo_evidence_match" || pendingClaims === 1;
 }
 
 /** Stores the photos before the claim commits; the caller deletes `keys` when no claim ends up referencing them. */

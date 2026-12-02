@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-  businessClaimPhotoKey, businessClaimPhotosSchema, businessClaimPhotoTypes, businessClaimVerifications, normalizeCnpj, photosOf, requiredEvidence, storeBusinessClaimPhotos,
+  businessClaimPhotoKey, businessClaimPhotosSchema, businessClaimPhotoTypes, businessClaimVerifications, normalizeCnpj, photosOf, storeBusinessClaimPhotos, verificationFits,
   type BusinessClaimEvidence, type BusinessClaimPhotoStore, type BusinessClaimPhotoType, type BusinessClaimVerification,
 } from "./businessClaimEvidence";
 import { BusinessClaimError, fieldMessages, type BusinessClaimField, type BusinessClaimFieldErrors } from "./businessClaimErrors";
@@ -246,8 +246,8 @@ export function createBusinessClaims(dependencies: {
         if (ledger.revision !== input.expectedRevision) throw new BusinessClaimError("conflict");
         const claim = ledger.claims.find(candidate => candidate.id === input.claimId);
         if (claim?.status !== "pending") throw new BusinessClaimError("conflict");
-        const required = choice.outcome === "approved" ? requiredEvidence(choice.verification) : undefined;
-        if (required && required !== claim.evidence.kind) throw new BusinessClaimError("validation", { verification: fieldMessages.verification });
+        if (choice.outcome === "approved" && !verificationFits(choice.verification, claim, ledger.claims.filter(other => other.status === "pending").length))
+          throw new BusinessClaimError("validation", { verification: fieldMessages.verification });
         const at = dependencies.now();
         const base = { actorId: input.actor.id, at };
         const notice = (target: BusinessClaim, outcome: BusinessClaimNotice["outcome"], reason?: string): BusinessClaimNotice => ({

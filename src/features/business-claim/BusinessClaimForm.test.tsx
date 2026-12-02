@@ -43,13 +43,13 @@ test("without a CNPJ, the claimant chooses photos and the form sends them instea
   const user = userEvent.setup();
 
   await user.type(screen.getByLabelText("Seu nome"), "Ana");
-  await user.click(screen.getByLabelText("Não tenho CNPJ: vou enviar fotos"));
+  await user.click(screen.getByLabelText("Não tenho CNPJ: vou enviar a foto de um documento"));
   expect(screen.queryByLabelText("CNPJ do negócio")).toBeNull();
   await user.click(screen.getByRole("button", { name: "Enviar pedido" }));
-  expect(screen.getByLabelText("Fotos que mostram que o negócio é seu")).toHaveAccessibleDescription(expect.stringContaining("Escolha de 1 a 3 fotos."));
+  expect(screen.getByLabelText("Foto do documento com o bilhete")).toHaveAccessibleDescription(expect.stringContaining("Escolha de 1 a 3 fotos."));
   expect(submit).not.toHaveBeenCalled();
 
-  await user.upload(screen.getByLabelText("Fotos que mostram que o negócio é seu"), new File([Uint8Array.from([0xFF, 0xD8, 0xFF])], "fachada.jpg", { type: "image/jpeg" }));
+  await user.upload(screen.getByLabelText("Foto do documento com o bilhete"), new File([Uint8Array.from([0xFF, 0xD8, 0xFF])], "fachada.jpg", { type: "image/jpeg" }));
   await user.click(screen.getByRole("button", { name: "Enviar pedido" }));
 
   expect(await screen.findByRole("status")).toHaveTextContent("Pedido enviado.");
@@ -62,5 +62,5 @@ test("without a CNPJ, the claimant chooses photos and the form sends them instea
 test("while photos are off, the form asks only for the CNPJ", () => {
   render(<BusinessClaimForm businessId="business" operationId="op-1" />);
   expect(screen.getByLabelText("CNPJ do negócio")).toBeVisible();
-  expect(screen.queryByLabelText("Não tenho CNPJ: vou enviar fotos")).toBeNull();
+  expect(screen.queryByLabelText("Não tenho CNPJ: vou enviar a foto de um documento")).toBeNull();
 });

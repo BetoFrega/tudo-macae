@@ -68,7 +68,7 @@ export default async function BusinessClaimPage({ params }: BusinessClaimPagePro
       <h2 className="mt-8 text-xl font-semibold">Como funciona</h2>
       <ol className="mt-3 list-decimal space-y-2 pl-6">
         <li>Entre na sua conta do Tudo Macaé, com o e-mail confirmado.</li>
-        <li>{photosEnabled ? "Envie o CNPJ do negócio ou, se não tiver CNPJ, até 3 fotos que mostrem que o negócio é seu." : "Envie o CNPJ do negócio."}</li>
+        <li>{photosEnabled ? "Envie o CNPJ do negócio ou, se não tiver, a foto de um documento seu junto com um bilhete escrito à mão." : "Envie o CNPJ do negócio."}</li>
         <li>Nossa equipe confere o pedido, por exemplo ligando para o telefone publicado nesta página.</li>
         <li>Aprovado o pedido, a página passa a ser administrada pela sua conta.</li>
       </ol>

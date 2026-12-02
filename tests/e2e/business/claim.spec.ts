@@ -133,8 +133,8 @@ test("dono sem CNPJ envia fotos e o administrador aprova conferindo as fotos", a
     await page.goto(businessCanonicalPath({ id, title }));
     await click(pageObject(page).getByRole("link", { name: "Assumir esta página" }));
     await pageObject(page).getByLabel("Seu nome").fill("Maria Lima");
-    await pageObject(page).getByLabel("Não tenho CNPJ: vou enviar fotos").check();
-    await pageObject(page).getByLabel("Fotos que mostram que o negócio é seu").setInputFiles(join(repositoryRoot, "tests/e2e/fixtures/profile-photo-gradient-256.png"));
+    await pageObject(page).getByLabel("Não tenho CNPJ: vou enviar a foto de um documento").check();
+    await pageObject(page).getByLabel("Foto do documento com o bilhete").setInputFiles(join(repositoryRoot, "tests/e2e/fixtures/profile-photo-gradient-256.png"));
     await capture(page, testInfo, "08-dono-escolhe-fotos");
     await click(pageObject(page).getByRole("button", { name: "Enviar pedido" }));
     await expect(pageObject(page).getByRole("status").filter({ hasText: "Seu pedido está em análise" })).toBeVisible();
@@ -152,7 +152,7 @@ test("dono sem CNPJ envia fotos e o administrador aprova conferindo as fotos", a
     const visitorPhoto = await page.request.get(await photo.getAttribute("src") ?? "");
     expect(visitorPhoto.status()).toBe(403);
 
-    await claim.getByLabel("As fotos mostram com clareza que a pessoa responde pelo negócio").check();
+    await claim.getByLabel("A foto mostra, legíveis: documento com o nome informado como titular, o nome do negócio ou o telefone publicado, e o bilhete com o e-mail desta conta e data recente").check();
     await click(claim.getByRole("button", { name: "Aprovar" }));
     await expect(pageObject(adminPage).getByText(title)).toHaveCount(0);
 

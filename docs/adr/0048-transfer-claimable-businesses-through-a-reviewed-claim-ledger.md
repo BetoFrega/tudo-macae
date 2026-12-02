@@ -61,7 +61,9 @@ Costs:
 
 ## Photos as evidence
 
-A claimant without a CNPJ sends 1 to 3 photos instead (D-PdM-04, "CNPJ or photo"). The
+A claimant without a CNPJ sends 1 to 3 photos of a document that shows their name and the
+Business name instead (D-PdM-04, "CNPJ or photo"). A storefront, card or product photo does
+not count; without the Business name on the document, the reviewer calls instead. The
 ledger stores only each photo's id and type (`evidence.kind: "photos"`); the bytes live in a
 private R2 bucket (`BUSINESS_CLAIM_PHOTOS`) that no public URL serves. Administrators open
 them through `/admin/reivindicacoes/fotos/...`, and approving such a claim names

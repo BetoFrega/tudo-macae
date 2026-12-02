@@ -3,6 +3,7 @@ import { workerFixture } from "../../../_helpers/auth/helpers/workerFixture";
 import type { UserCredentials } from "../auth/auth-test-utils";
 import type { BrowserContext } from "@playwright/test";
 import { createWorkerAccount, deleteWorkerAccount } from "../../../_helpers/auth/helpers/workerSession";
+import { fixtureSignInHeaders } from "../../../_helpers/auth/helpers/fixtureSignIn";
 const sessions = new WeakMap<UserCredentials, ReturnType<typeof authenticatedFixtureClient>>();
 export async function classifiedsFixtureClient(credentials: UserCredentials) {
   let session = sessions.get(credentials);
@@ -16,8 +17,11 @@ async function authenticatedFixtureClient(credentials: UserCredentials) {
   await workerFixture("/find", { uid: credentials.uid });
   const origin = process.env.AUTHENTICATION_API_URL!;
   const publicOrigin = process.env.PUBLIC_APP_ORIGIN!;
-  const login = await fetch(new URL("/api/auth/sign-in/email", origin), { method: "POST", headers: { "content-type": "application/json", "origin": publicOrigin }, body: JSON.stringify({ email: credentials.email, password: credentials.password }) });
-  if (!login.ok) throw new Error("Fixture login failed");
+  const headers = fixtureSignInHeaders(credentials.email);
+  headers.set("content-type", "application/json");
+  headers.set("origin", publicOrigin);
+  const login = await fetch(new URL("/api/auth/sign-in/email", origin), { method: "POST", headers, body: JSON.stringify({ email: credentials.email, password: credentials.password }) });
+  if (!login.ok) throw new Error(`Fixture login failed (${login.status})`);
   const cookie = login.headers.getSetCookie().find(value => value.startsWith("session="))?.split(";")[0]?.slice("session=".length);
   if (!cookie) throw new Error("Fixture session missing");
   const client = createClassifiedsClient({ origin, publicOrigin, allowLocal: true });

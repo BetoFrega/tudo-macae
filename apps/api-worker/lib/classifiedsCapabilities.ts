@@ -6,6 +6,7 @@ import { createClassifiedsOfferings } from "./classifiedsOfferings";
 import { createClassifiedsBusinessClaims } from "./classifiedsBusinessClaims";
 import { createClassifiedsBusinessInvitationStore } from "./db/classifiedsBusinessInvitations";
 import { businessClaimMail, type BusinessClaimMail } from "./businessClaimMail";
+import type { BusinessClaimPhotoStore } from "@tudomacae/advertiser-identity/businessClaim";
 import type { CatalogFlagDecision } from "@tudomacae/advertiser-identity/offeringCatalog";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -61,6 +62,10 @@ export function createClassifiedsCapabilities(dependencies: {
   publicOrigin?: string;
   /** The `business-claim` release decision; absent keeps new claims closed. */
   claimsReleased?: () => Promise<boolean>;
+  /** Private storage for claim photos; absent makes photo claims unavailable. */
+  claimPhotos?: BusinessClaimPhotoStore;
+  /** The `business-claim-photo` release decision; absent keeps photo claims closed. */
+  claimPhotosReleased?: () => Promise<boolean>;
 }) {
   const { actor, persistence } = dependencies;
   const unsubscribeInput = z.strictObject({ token: z.string().min(1).max(100) });
@@ -95,6 +100,7 @@ export function createClassifiedsCapabilities(dependencies: {
   // The claim event belongs to the claimant who now owns the Business, never to the reviewing administrator.
   const businessClaims = createClassifiedsBusinessClaims({ persistence, now, newId,
     ...(dependencies.claimsReleased ? { released: dependencies.claimsReleased } : {}),
+    photos: dependencies.claimPhotos, photosReleased: dependencies.claimPhotosReleased,
     claimed: ({ businessId, ownerId }) => dependencies.recordOfferEvent?.({ name: "business_claimed", actorId: ownerId, identityId: businessId, identityType: "business" }),
     notify: async (notices) => {
       const { sendMail, publicOrigin } = dependencies;

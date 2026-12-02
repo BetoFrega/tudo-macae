@@ -1,11 +1,9 @@
 import { z } from "zod";
-
-/** Proof a claimant offers; a reviewer confirms it before any ownership changes. */
-export type BusinessClaimEvidence = { kind: "cnpj"; cnpj: string };
-
-/** How the reviewer confirmed the claimant controls the Business. */
-export const businessClaimVerifications = ["published_contact_call", "cnpj_registry_match"] as const;
-export type BusinessClaimVerification = typeof businessClaimVerifications[number];
+import {
+  businessClaimPhotoKey, businessClaimPhotosSchema, businessClaimPhotoTypes, businessClaimVerifications, normalizeCnpj, photosOf, storeBusinessClaimPhotos, verificationFits,
+  type BusinessClaimEvidence, type BusinessClaimPhotoStore, type BusinessClaimPhotoType, type BusinessClaimVerification,
+} from "./businessClaimEvidence";
+import { BusinessClaimError, fieldMessages, type BusinessClaimField, type BusinessClaimFieldErrors } from "./businessClaimErrors";
 
 export interface BusinessClaimReview {
   actorId: string;
@@ -81,61 +79,23 @@ export interface BusinessClaimActor {
   emailVerified?: boolean;
 }
 
-export type BusinessClaimField = "responsibleName" | "cnpj" | "note" | "verification" | "reason";
-export type BusinessClaimFieldErrors = Partial<Record<BusinessClaimField, string>>;
-
-const fieldMessages: Record<BusinessClaimField, string> = {
-  responsibleName: "Informe seu nome, com até 120 caracteres.",
-  cnpj: "Informe um CNPJ válido, com 14 dígitos.",
-  note: "Use uma mensagem com até 500 caracteres.",
-  verification: "Escolha como você confirmou o pedido.",
-  reason: "Explique o motivo da recusa, com até 300 caracteres.",
-};
-
-export type BusinessClaimOutcome = "validation" | "authorization" | "unverified_email" | "not_claimable" | "conflict" | "limit";
-
-export class BusinessClaimError extends Error {
-  constructor(public readonly outcome: BusinessClaimOutcome, public readonly fieldErrors: BusinessClaimFieldErrors = {}) {
-    super({
-      validation: "Confira os campos do pedido.",
-      authorization: "Você não pode fazer esta operação.",
-      unverified_email: "Confirme o e-mail da sua conta antes de pedir para assumir um negócio.",
-      not_claimable: "Este negócio não pode mais ser assumido.",
-      conflict: "Os pedidos deste negócio mudaram. Recarregue antes de decidir.",
-      limit: "Este negócio já tem pedidos demais em análise.",
-    }[outcome]);
-    this.name = "BusinessClaimError";
-  }
-}
-
 /** Above this, a Business is being flooded; the reviewer must settle the open dispute first. */
 export const maxPendingClaimsPerBusiness = 20;
 export const competingClaimApprovedReason = "Outro pedido foi aprovado para este negócio.";
 
 const identifier = z.string().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/u);
 
-/** Brazilian CNPJ check digits (Receita Federal, module 11). Accepts any punctuation. */
-export function normalizeCnpj(value: string): string | null {
-  const digits = value.replace(/\D/gu, "");
-  if (digits.length !== 14 || /^(\d)\1{13}$/u.test(digits)) return null;
-  const check = (length: number) => {
-    const weights = length === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
-    const sum = weights.reduce((total, weight, index) => total + weight * Number(digits[index]), 0);
-    const rest = sum % 11;
-    return rest < 2 ? 0 : 11 - rest;
-  };
-  return check(12) === Number(digits[12]) && check(13) === Number(digits[13]) ? digits : null;
-}
-
-const submission = z.object({
+const cnpjSchema = z.string().max(32).transform((value, context) => {
+  const cnpj = normalizeCnpj(value);
+  if (!cnpj) context.addIssue({ code: "custom", message: fieldMessages.cnpj });
+  return cnpj ?? "";
+});
+const submissionBase = z.object({
   responsibleName: z.string().trim().min(1).max(120),
-  cnpj: z.string().max(32).transform((value, context) => {
-    const cnpj = normalizeCnpj(value);
-    if (!cnpj) context.addIssue({ code: "custom", message: fieldMessages.cnpj });
-    return cnpj ?? "";
-  }),
   note: z.string().trim().max(500).optional().transform(value => value || undefined),
 });
+const cnpjSubmission = submissionBase.extend({ cnpj: cnpjSchema });
+const photoSubmission = submissionBase.extend({ photos: businessClaimPhotosSchema(fieldMessages.photos) });
 
 const decision = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("approved"), verification: z.enum(businessClaimVerifications) }),
@@ -152,9 +112,13 @@ function fieldErrors(error: z.ZodError, fallback: BusinessClaimField): BusinessC
   return fields;
 }
 
-function parseSubmission(input: unknown) {
-  const result = submission.safeParse(input);
-  if (!result.success) throw new BusinessClaimError("validation", fieldErrors(result.error, "cnpj"));
+type ParsedSubmission = z.output<typeof submissionBase> & ({ cnpj: string; photos?: never } | { photos: Array<{ bytes: Uint8Array; mimeType: BusinessClaimPhotoType }>; cnpj?: never });
+
+/** A claim carries either a CNPJ or photos, never both; without photos it is a CNPJ claim. */
+function parseSubmission(input: { responsibleName: unknown; cnpj?: unknown; photos?: unknown; note?: unknown }): ParsedSubmission {
+  if (input.photos !== undefined && input.cnpj !== undefined) throw new BusinessClaimError("validation");
+  const result = input.photos === undefined ? cnpjSubmission.safeParse({ ...input, cnpj: input.cnpj ?? "" }) : photoSubmission.safeParse(input);
+  if (!result.success) throw new BusinessClaimError("validation", fieldErrors(result.error, input.photos === undefined ? "cnpj" : "photos"));
   return result.data;
 }
 
@@ -198,6 +162,8 @@ export interface BusinessClaimNotice {
 
 export function createBusinessClaims(dependencies: {
   store: BusinessClaimStore;
+  /** Absent, claims with photos are refused as unavailable; CNPJ claims keep working. */
+  photos?: BusinessClaimPhotoStore;
   now: () => number;
   newId: () => string;
   /** Called after an approval commits, with the account that now owns the Business. */
@@ -211,25 +177,54 @@ export function createBusinessClaims(dependencies: {
       const { ledger, business } = await dependencies.store.read(input.businessId);
       return { claimable: business?.claimable === true, claim: ownView(latestOf(ledger, input.actor.id)) };
     },
-    async submit(input: { businessId: string; actor: BusinessClaimActor; responsibleName: unknown; cnpj: unknown; note?: unknown }) {
+    async submit(input: { businessId: string; actor: BusinessClaimActor; responsibleName: unknown; cnpj?: unknown; photos?: unknown; note?: unknown }) {
       assertIdentifiers(input.businessId, input.actor.id);
       const value = parseSubmission(input);
       if (input.actor.emailVerified !== true || !input.actor.email) throw new BusinessClaimError("unverified_email");
       const claimantEmail = input.actor.email;
-      const ledger = await dependencies.store.transact(input.businessId, (ledger, business) => {
-        if (business?.claimable !== true) throw new BusinessClaimError("not_claimable");
-        // A repeated submission keeps the request already under review.
-        if (latestOf(ledger, input.actor.id)?.status === "pending") return { ledger };
-        if (ledger.claims.filter(claim => claim.status === "pending").length >= maxPendingClaimsPerBusiness)
-          throw new BusinessClaimError("limit");
-        const claim: BusinessClaim = {
-          id: dependencies.newId(), claimantId: input.actor.id, claimantEmail, status: "pending",
-          responsibleName: value.responsibleName, evidence: { kind: "cnpj", cnpj: value.cnpj },
-          ...(value.note ? { note: value.note } : {}), submittedAt: dependencies.now(),
-        };
-        return { ledger: { revision: ledger.revision + 1, claims: [...ledger.claims, claim] } };
-      });
-      return ownView(latestOf(ledger, input.actor.id))!;
+      const claimId = dependencies.newId();
+      let evidence: BusinessClaimEvidence = { kind: "cnpj", cnpj: value.cnpj ?? "" };
+      let stored: string[] = [];
+      if (value.photos) {
+        // A claimant already under review keeps that request, so their new photos are never stored.
+        const current = latestOf((await dependencies.store.read(input.businessId)).ledger, input.actor.id);
+        if (current?.status === "pending") return ownView(current)!;
+        if (!dependencies.photos) throw new BusinessClaimError("unavailable");
+        ({ evidence, keys: stored } = await storeBusinessClaimPhotos(dependencies.photos, input.businessId, claimId, value.photos, dependencies.newId));
+      }
+      let created = false;
+      try {
+        const ledger = await dependencies.store.transact(input.businessId, (ledger, business) => {
+          created = false;
+          if (business?.claimable !== true) throw new BusinessClaimError("not_claimable");
+          // A repeated submission keeps the request already under review.
+          if (latestOf(ledger, input.actor.id)?.status === "pending") return { ledger };
+          if (ledger.claims.filter(claim => claim.status === "pending").length >= maxPendingClaimsPerBusiness)
+            throw new BusinessClaimError("limit");
+          const claim: BusinessClaim = {
+            id: claimId, claimantId: input.actor.id, claimantEmail, status: "pending",
+            responsibleName: value.responsibleName, evidence,
+            ...(value.note ? { note: value.note } : {}), submittedAt: dependencies.now(),
+          };
+          created = true;
+          return { ledger: { revision: ledger.revision + 1, claims: [...ledger.claims, claim] } };
+        });
+        return ownView(latestOf(ledger, input.actor.id))!;
+      }
+      finally {
+        // Photos no committed claim references are removed now; the bucket's expiry rule catches a failed removal.
+        if (!created) await Promise.allSettled(stored.map(key => dependencies.photos!.delete(key)));
+      }
+    },
+    /** Only administrators see a claim's photos, and only photos the claim lists. */
+    async readPhoto(input: { businessId: string; claimId: string; photoId: string; actor: BusinessClaimActor }) {
+      if (!input.actor.admin) throw new BusinessClaimError("authorization");
+      assertIdentifiers(input.businessId, input.claimId, input.photoId, input.actor.id);
+      const { ledger } = await dependencies.store.read(input.businessId);
+      const photo = photosOf(ledger.claims.find(claim => claim.id === input.claimId)).find(candidate => candidate.id === input.photoId);
+      if (!photo || !dependencies.photos) return null;
+      const stored = await dependencies.photos.get(businessClaimPhotoKey(input.businessId, input.claimId, photo.id));
+      return stored && { bytes: stored.bytes, mimeType: photo.mimeType };
     },
     async listPending(input: { actor: BusinessClaimActor }) {
       if (!input.actor.admin) throw new BusinessClaimError("authorization");
@@ -251,6 +246,8 @@ export function createBusinessClaims(dependencies: {
         if (ledger.revision !== input.expectedRevision) throw new BusinessClaimError("conflict");
         const claim = ledger.claims.find(candidate => candidate.id === input.claimId);
         if (claim?.status !== "pending") throw new BusinessClaimError("conflict");
+        if (choice.outcome === "approved" && !verificationFits(choice.verification, claim, ledger.claims.filter(other => other.status === "pending").length))
+          throw new BusinessClaimError("validation", { verification: fieldMessages.verification });
         const at = dependencies.now();
         const base = { actorId: input.actor.id, at };
         const notice = (target: BusinessClaim, outcome: BusinessClaimNotice["outcome"], reason?: string): BusinessClaimNotice => ({
@@ -294,7 +291,10 @@ export const businessClaimLedgerSchema = z.object({
   revision: z.number().int().nonnegative(),
   claims: z.array(z.object({
     id: z.string(), claimantId: z.string(), claimantEmail: z.string(), status: z.enum(["pending", "approved", "rejected"]),
-    responsibleName: z.string(), evidence: z.object({ kind: z.literal("cnpj"), cnpj: z.string() }),
+    responsibleName: z.string(), evidence: z.discriminatedUnion("kind", [
+      z.object({ kind: z.literal("cnpj"), cnpj: z.string() }),
+      z.object({ kind: z.literal("photos"), photos: z.array(z.object({ id: z.string(), mimeType: z.enum(businessClaimPhotoTypes) })) }),
+    ]),
     note: z.string().optional(), submittedAt: z.number(), review: review.optional(),
   })),
 });

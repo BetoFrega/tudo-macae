@@ -5,7 +5,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { connection } from "next/server";
 import { isPublicAdProfileId } from "@tudomacae/ads/publicDiscovery";
 import { businessCanonicalPath, businessClaimPath } from "@tudomacae/advertiser-identity/businessPresentation";
-import { businessClaimVisible } from "@/integrations/advertiser-identity/businessClaimVisibility";
+import { businessClaimPhotoVisible, businessClaimVisible } from "@/integrations/advertiser-identity/businessClaimVisibility";
 import { getBusinessUseCase } from "@/packages/classifieds-api";
 import { businessClaims } from "@/packages/classifieds-api/businessClaims";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
@@ -36,7 +36,7 @@ export default async function BusinessClaimPage({ params }: BusinessClaimPagePro
   const { id, slug } = await params;
   const business = await claimableBusiness(id, slug);
   const user = await getCurrentUser();
-  const own = user?.emailVerified ? await businessClaims.readOwn(business.id) : null;
+  const [own, photosEnabled] = await Promise.all([user?.emailVerified ? businessClaims.readOwn(business.id) : null, businessClaimPhotoVisible()]);
 
   return (
     <main className="
@@ -68,7 +68,7 @@ export default async function BusinessClaimPage({ params }: BusinessClaimPagePro
       <h2 className="mt-8 text-xl font-semibold">Como funciona</h2>
       <ol className="mt-3 list-decimal space-y-2 pl-6">
         <li>Entre na sua conta do Tudo Macaé, com o e-mail confirmado.</li>
-        <li>Envie o CNPJ do negócio.</li>
+        <li>{photosEnabled ? "Envie o CNPJ do negócio ou, se não tiver, a foto de um documento seu junto com um bilhete escrito à mão." : "Envie o CNPJ do negócio."}</li>
         <li>Nossa equipe confere o pedido, por exemplo ligando para o telefone publicado nesta página.</li>
         <li>Aprovado o pedido, a página passa a ser administrada pela sua conta.</li>
       </ol>
@@ -77,13 +77,13 @@ export default async function BusinessClaimPage({ params }: BusinessClaimPagePro
         className="mt-10 border-t border-border pt-8"
       >
         <h2 id="business-claim-request-title" className="text-xl font-semibold">Seu pedido</h2>
-        <ClaimRequest businessId={business.id} signedIn={Boolean(user)} emailVerified={user?.emailVerified === true} claim={own?.claim ?? null} />
+        <ClaimRequest businessId={business.id} photosEnabled={photosEnabled} signedIn={Boolean(user)} emailVerified={user?.emailVerified === true} claim={own?.claim ?? null} />
       </section>
     </main>
   );
 }
 
-function ClaimRequest({ businessId, signedIn, emailVerified, claim }: { businessId: string; signedIn: boolean; emailVerified: boolean; claim: OwnBusinessClaim | null }) {
+function ClaimRequest({ businessId, photosEnabled, signedIn, emailVerified, claim }: { businessId: string; photosEnabled: boolean; signedIn: boolean; emailVerified: boolean; claim: OwnBusinessClaim | null }) {
   if (!signedIn) {
     return (
       <>
@@ -125,7 +125,7 @@ function ClaimRequest({ businessId, signedIn, emailVerified, claim }: { business
           <p className="mt-1">Você pode enviar um novo pedido.</p>
         </div>
       )}
-      <BusinessClaimForm businessId={businessId} operationId={crypto.randomUUID()} />
+      <BusinessClaimForm businessId={businessId} operationId={crypto.randomUUID()} photosEnabled={photosEnabled} />
     </>
   );
 }

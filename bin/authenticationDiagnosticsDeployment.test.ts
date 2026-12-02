@@ -129,9 +129,18 @@ test("binds the supply snapshot bucket in the EU jurisdiction only when one is c
   expect(refused.output).toBeUndefined();
 });
 
+test("binds the private claim photo bucket only when one is configured", () => {
+  const bound = deploy(["production", "--dry-run"], recordConfiguration, { BUSINESS_CLAIM_PHOTOS_BUCKET: "tudo-macae-business-claim-photos", PDM_EXPORTS_BUCKET: undefined });
+  expect(bound.status, bound.stderr).toBe(0);
+  expect(JSON.parse(bound.output!).r2_buckets).toEqual([{ binding: "BUSINESS_CLAIM_PHOTOS", bucket_name: "tudo-macae-business-claim-photos" }]);
+  const refused = deploy(["production", "--dry-run"], recordInvocation, { BUSINESS_CLAIM_PHOTOS_BUCKET: "Claim_Photos" });
+  expect(refused.status).toBe(1);
+  expect(refused.stderr).toContain("BUSINESS_CLAIM_PHOTOS_BUCKET must name an R2 bucket");
+});
+
 test("treats empty settings, as Actions passes unset variables, as absent", () => {
   const result = deploy(["production", "--dry-run"], recordConfiguration, {
-    AUTHENTICATION_DIAGNOSTICS_ENABLED: "", TURNSTILE_ENFORCEMENT: "", PUBLIC_IMAGE_PURGE_ZONE_ID: "", PUBLIC_APP_ORIGIN: "", PUBLIC_IMAGE_ORIGIN: "", EDITORIAL_D1_ID: "", PDM_EXPORTS_BUCKET: "" });
+    AUTHENTICATION_DIAGNOSTICS_ENABLED: "", TURNSTILE_ENFORCEMENT: "", PUBLIC_IMAGE_PURGE_ZONE_ID: "", PUBLIC_APP_ORIGIN: "", PUBLIC_IMAGE_ORIGIN: "", EDITORIAL_D1_ID: "", PDM_EXPORTS_BUCKET: "", BUSINESS_CLAIM_PHOTOS_BUCKET: "" });
   expect(result.status, result.stderr).toBe(0);
   const configuration = JSON.parse(result.output!);
   expect(configuration.vars).toMatchObject({ AUTHENTICATION_DIAGNOSTICS_ENABLED: "true", TURNSTILE_ENFORCEMENT: "on",

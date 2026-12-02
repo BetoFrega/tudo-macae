@@ -1,7 +1,7 @@
 import z from "zod";
 import { initTRPC, TRPCError } from "@trpc/server";
 import { roleChangeError } from "@tudomacae/authentication/claims";
-import { classifiedsReadInput, classifiedsWriteInput } from "@tudomacae/classifieds-client/protocol";
+import { classifiedsClaimSubmitInput, classifiedsReadInput, classifiedsWriteInput } from "@tudomacae/classifieds-client/protocol";
 import { classifiedsContext, classifiedsProcedure, classifiedsError } from "./classifiedsHttp";
 import { mediaReadInput, mediaWriteInput } from "@tudomacae/editorial-media/protocol";
 import { mediaContext, mediaError, mediaProcedure, mediaUnavailableMessage } from "./mediaHttp";
@@ -101,6 +101,7 @@ export const router = t.router({
   blogRead: t.procedure.input(blogReadInput).query(({ ctx, input }) => blogProcedure(async () => (await (await ctx.blog()).read(input.operation, input.input)) ?? null)),
   blogWrite: t.procedure.input(blogWriteInput).mutation(({ ctx, input }) => blogProcedure(async () => (await (await ctx.blog()).write(input.operation, input.input, input.correlationId)) ?? null)),
   classifiedsWrite: t.procedure.input(classifiedsWriteInput).mutation(({ ctx, input }) => classifiedsProcedure(async () => (await (await ctx.classifieds()).write(input.operation, input.input)) ?? null)),
+  classifiedsClaimSubmit: t.procedure.input(classifiedsClaimSubmitInput).mutation(({ ctx, input }) => classifiedsProcedure(async () => (await (await ctx.classifieds()).write(input.operation, input.input)) ?? null)),
   updateRoles: t.procedure
     .input(
       z.object({

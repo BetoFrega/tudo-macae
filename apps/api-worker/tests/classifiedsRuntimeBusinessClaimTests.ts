@@ -1,6 +1,8 @@
 import { expect, test } from "vitest";
 import { createClassifiedsPersistence, createClassifiedsCapabilities } from "../classifieds";
 import { now, profile, save, adminActor, ownerActor, classifiedsDatabase } from "./classifiedsRuntimeHarness";
+import type { BusinessClaimPhotoStore } from "@tudomacae/advertiser-identity/businessClaim";
+import { businessClaimPhotosReleased } from "../lib/businessClaimRelease";
 
 const claimable = () => {
   const { userId: _, ...body } = profile("business").body;
@@ -50,4 +52,50 @@ test("a reviewed claim moves the claimable Business to its owner once, with audi
   expect(mails[0]!.text).toContain("https://tudomacae.test/minha-conta/negocios/business/assumido");
   const audits = await persistence.page({ kind: "audit", namespace: "business_claim_review" });
   expect(audits.items.map(item => item.body)).toEqual([expect.objectContaining({ actorId: "admin", claimantId: "owner", outcome: "approved", verification: "published_contact_call" })]);
+});
+
+test("a claim with photos waits for its own release, keeps the bytes out of D1 and shows them only to an administrator", async () => {
+  await save({ ...claimable(), id: "photo-business" });
+  const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
+  const objects = new Map<string, Uint8Array>();
+  const claimPhotos: BusinessClaimPhotoStore = {
+    put: async (key, bytes) => {
+      objects.set(key, bytes);
+    },
+    get: async key => objects.has(key) ? { bytes: objects.get(key)!, mimeType: "image/jpeg" } : null,
+    delete: async (key) => {
+      objects.delete(key);
+    },
+  };
+  let photosReleased = false;
+  const dependencies = { persistence, correlationId: "photo-claim", now: () => now, claimsReleased: async () => true, claimPhotos, claimPhotosReleased: async () => photosReleased };
+  const owner = createClassifiedsCapabilities({ ...dependencies, actor: { ...ownerActor, email: "owner@example.test" } });
+  const admin = createClassifiedsCapabilities({ ...dependencies, actor: adminActor });
+  const photo = btoa(String.fromCharCode(0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3));
+  const submission = { businessId: "photo-business", responsibleName: "Ana", photos: [photo], operationId: "photo-submit" };
+
+  await expect(owner.write("claims.submit", submission)).rejects.toMatchObject({ outcome: "unavailable" });
+  photosReleased = true;
+  expect(await owner.write("claims.submit", submission)).toEqual({ status: "pending", submittedAt: now });
+
+  const pending = (await admin.read("claims.pending", {}) as { businessId: string; claims: { id: string; evidence: { kind: string; photos: { id: string }[] } }[] }[])
+    .find(entry => entry.businessId === "photo-business")!;
+  const claim = pending.claims[0]!;
+  expect(claim.evidence).toEqual({ kind: "photos", photos: [{ id: expect.any(String), mimeType: "image/jpeg" }] });
+  const reference = { businessId: "photo-business", claimId: claim.id, photoId: claim.evidence.photos[0]!.id };
+  expect(await admin.read("claims.photo", reference)).toEqual({ mimeType: "image/jpeg", base64: photo });
+  await expect(owner.read("claims.photo", reference)).rejects.toMatchObject({ outcome: "authorization" });
+  const receipts = await (await classifiedsDatabase()).prepare("SELECT * FROM classifieds_receipts").all();
+  expect(JSON.stringify(receipts.results)).not.toContain(photo);
+});
+
+test("photo claims open only while both the claim and the photo flags are on", async () => {
+  const flags = (values: Record<string, boolean | "error">) => ({
+    getBooleanDetails: async (key: string, fallback: boolean) => values[key] === "error" ? { value: fallback, errorCode: "GENERAL" } : { value: values[key] ?? fallback },
+  });
+  expect(await businessClaimPhotosReleased(flags({ "business-claim": true, "business-claim-photo": true }))).toBe(true);
+  expect(await businessClaimPhotosReleased(flags({ "business-claim": false, "business-claim-photo": true }))).toBe(false);
+  expect(await businessClaimPhotosReleased(flags({ "business-claim": true }))).toBe(false);
+  expect(await businessClaimPhotosReleased(flags({ "business-claim": true, "business-claim-photo": "error" }))).toBe(false);
+  expect(await businessClaimPhotosReleased(undefined)).toBe(false);
 });

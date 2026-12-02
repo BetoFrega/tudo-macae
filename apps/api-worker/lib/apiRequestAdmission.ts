@@ -57,6 +57,8 @@ export function requestBodyLimit(path: string, photoRequest: boolean) {
   if (photoRequest && path.endsWith("/upload")) return 1024 * 1024;
   // A Blog body holds up to 200,000 characters; JSON escapes one as at most six bytes.
   if (path === "/api/trpc/blogWrite") return 2 * 1024 * 1024;
+  // Up to 900 KB of claim photos, base64-encoded (4/3), plus the text fields.
+  if (path === "/api/trpc/classifiedsClaimSubmit") return 1.5 * 1024 * 1024;
   return path.startsWith("/api/media/uploads/") ? mediaUploadBodyLimit : 65536;
 }
 

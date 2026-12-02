@@ -27,6 +27,12 @@ test.describe("Admin Users", () => {
       await expect.soft(adminUsersPage.adminColumnHeader).toBeVisible();
     });
 
+    await test.step("Ordenar a tabela pelo email", async () => {
+      await click(adminUsersPage.sortByEmailLink);
+      await expect(adminUsersPage.page).toHaveURL(/[?&]ordem=email&direcao=asc$/u);
+      await expect(adminUsersPage.emailColumnHeader).toHaveAttribute("aria-sort", "ascending");
+    });
+
     await test.step("Conceder privilégio admin a usuário comum", async () => {
       const { email: nonAdminUserEmail } = userCredentials;
 

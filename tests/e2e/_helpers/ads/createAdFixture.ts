@@ -7,8 +7,9 @@ import { classifiedsFixtureClient } from "./classifiedsFixtureClient";
 import { createAdRecordFixture } from "./publicationFixtures";
 
 /**
- * An ad written by its owner through the API Worker, before the test's first public read.
- * The form and the public cache refresh after it are journeys of their own
+ * An ad written by its owner through the API Worker. It skips the listing cache
+ * invalidation of the publishing form, so a category listing read before this write
+ * can omit the ad. The form and that cache refresh are journeys of their own
  * (`ads/create-new-ad.spec.ts`, `ads/ad-status.spec.ts`).
  */
 export async function createAdFixture(

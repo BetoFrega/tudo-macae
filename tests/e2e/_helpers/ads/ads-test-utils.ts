@@ -1,5 +1,6 @@
 import test from "@playwright/test";
 import { createAdFixture } from "./createAdFixture";
+import { createAdThroughApp } from "./createAdThroughApp";
 import type { AdData } from "@tudomacae/ads/types";
 import { deleteAdFixture } from "../../../_helpers/auth/db/deleteFixtureDocuments";
 import type { AdProfileFixture } from "../advertiser-profile/ad-profile-test-utils";
@@ -23,10 +24,14 @@ export const adsTest = test.extend<{
   adProfileFixture: AdProfileFixture;
   categoryFixture: CategorySubcategoryFixture;
   userSidebar: UserSidebar;
+  // options
+  /** Publish `adFixture` through the form, whose cache refresh puts it in `/` and category listings already read. */
+  adFixtureInPublicListings: boolean;
   // fixtures
   adFixture: AdData;
   pausedAdFixture: AdData;
 }>({
+  adFixtureInPublicListings: [false, { option: true }],
   createAdPage: async ({ page }, use) => {
     await use(new CreateAdPage(page));
   },
@@ -40,9 +45,11 @@ export const adsTest = test.extend<{
     await use(new MyAdsPage(page, userSidebar));
   },
   adFixture: async (
-    { userCredentials, adProfileFixture, categoryFixture }, use,
+    { browser, adFixtureInPublicListings, userCredentials, adProfileFixture, categoryFixture }, use,
   ) => {
-    const ad = await test.step("ad-fixture: prepare active", () => createAdFixture(userCredentials, categoryFixture, adProfileFixture, adContent(), true));
+    const ad = await test.step("ad-fixture: prepare active", () => adFixtureInPublicListings
+      ? createAdThroughApp(browser, userCredentials, categoryFixture, adProfileFixture, adContent(), true)
+      : createAdFixture(userCredentials, categoryFixture, adProfileFixture, adContent(), true));
     try {
       await use(ad);
     }

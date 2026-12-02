@@ -85,8 +85,11 @@ navigation; otherwise the redirect can abort it.
 Use the same fixture mutation path locally and in GitHub Actions. Category fixtures
 use `createCategoryThroughApp`, including the subcategory and completion of the
 administrator context. Ad fixtures (`adFixture`, `pausedAdFixture`) are written by
-their owner through the API Worker (`createAdFixture`) before the test's first
-public read; the publishing form and its cache refresh have journeys of their own.
+their owner through the API Worker (`createAdFixture`); the publishing form and its
+cache refresh have journeys of their own. That write skips the cache refresh, so
+`/` or a category listing that another test already read can omit the ad. A spec
+that expects `adFixture` in a public listing sets
+`test.use({ adFixtureInPublicListings: true })`, which publishes it through the form.
 Public cache refresh is part of the application's
 mutation contract: wait for its success signal before reading the result.
 Legacy malformed preconditions may be persisted through their explicit fixture

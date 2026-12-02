@@ -3,6 +3,8 @@ import { expect, test } from "../_helpers/fixtures";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 import { click } from "../_helpers/click";
 
+test.use({ adFixtureInPublicListings: true });
+
 test.describe("Admin Advertiser Profiles", () => {
   test("Jornada: cadastrar informações públicas sem assumir a titularidade", async ({
     adminUserCredentials,

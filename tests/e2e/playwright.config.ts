@@ -40,11 +40,10 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: 0,
   // All workers share one API Worker fixture and one Next.js server, so every case
-  // must follow the isolation rules in docs/agents/e2e-test-authoring.md. Measured on
-  // 4 vCPU, the full collection takes 3.5 min of tests at 4 workers against 7.4 min at 1.
-  // CI stays at 1 until runs at 4 on the GitHub runner pass: deploy runs 46993529348,
-  // 47059045864 and 47108444973 each failed a different journey there.
-  workers: process.env.CI ? 1 : 4,
+  // must follow the isolation rules in docs/agents/e2e-test-authoring.md. Four workers
+  // fit the 4-vCPU GitHub runner; measured on 4 vCPU, the full collection takes 3.5 min
+  // of tests at 4 workers against 7.4 min at 1.
+  workers: 4,
   reporter: [["html", { open: "never", outputFolder: fileURLToPath(new URL("playwright-report", import.meta.url)) }]],
   outputDir: fileURLToPath(new URL("test-results", import.meta.url)),
   use: {

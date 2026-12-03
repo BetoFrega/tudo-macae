@@ -5,7 +5,7 @@ import { click } from "../_helpers/click";
 import { verifyPublicContentShareReflow } from "../_helpers/verifyPublicContentShareReflow";
 
 // Native verification links must not become trace, screenshot or video artifacts.
-test.use({ trace: "off", screenshot: "off", video: "off" });
+test.use({ trace: "off", screenshot: "off", video: "off", adFixtureInPublicListings: true });
 
 // Note: These tests are organized as independent journeys to avoid fixture conflicts
 // Each journey tests a complete flow without modifying shared fixtures

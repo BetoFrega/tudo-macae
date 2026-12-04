@@ -1,5 +1,5 @@
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
-import { test, expect } from "../_helpers/fixtures";
+import { test, expect } from "../_helpers/fixtures/readonly-category-test";
 import { click } from "../_helpers/click";
 import { readDisposableVerificationLink } from "../../_helpers/auth/helpers/verificationAccounts";
 

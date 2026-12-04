@@ -31,14 +31,14 @@
   "dependencies": {
     "zod": "^4.6.7",
     "@tudomacae/react-primitives": "workspace:*",
-    "@hookform/resolvers": "^7.0.9",
+    "@hookform/resolvers": "^7.0.10",
     "react-hook-form": "^7.92.0",
     "@tudomacae/ads": "workspace:*",
     "@tudomacae/civil-time": "workspace:*",
     "@tudomacae/text-normalization": "workspace:*",
     "@tudomacae/public-image-delivery": "workspace:*",
     "@tudomacae/media": "workspace:*",
-    "lucide-react": "^1.84.0"
+    "lucide-react": "^1.85.0"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",

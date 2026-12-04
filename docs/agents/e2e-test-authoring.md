@@ -84,7 +84,13 @@ navigation; otherwise the redirect can abort it.
 
 Use the same fixture mutation path locally and in GitHub Actions. Category fixtures
 use `createCategoryThroughApp`, including the subcategory and completion of the
-administrator context. Public cache refresh is part of the application's
+administrator context. Ad fixtures (`adFixture`, `pausedAdFixture`) are written by
+their owner through the API Worker (`createAdFixture`); the publishing form and its
+cache refresh have journeys of their own. That write skips the cache refresh, so
+`/` or a category listing that another test already read can omit the ad. A spec
+that expects `adFixture` in a public listing sets
+`test.use({ adFixtureInPublicListings: true })`, which publishes it through the form.
+Public cache refresh is part of the application's
 mutation contract: wait for its success signal before reading the result.
 Legacy malformed preconditions may be persisted through their explicit fixture
 helpers before their first read; publish them through the application's UI.
@@ -97,6 +103,15 @@ assume an empty store, assert global-list counts or totals, or assert global abs
 the test created and deleted that exact entity. Locate the entity your fixture
 created instead.
 
-The suite is pinned to one worker because the shared cache remains racy even
-when fixture data is isolated. Keep that pin; parallel runs have demonstrated
-non-deterministic reads with little wall-time benefit.
+The suite runs several workers (`workers` in `tests/e2e/playwright.config.ts`)
+against one API Worker fixture and one Next.js server. Two shared limits follow
+from that:
+
+- Every sign-in from the browser reaches the API Worker from loopback, and its
+  network limit admits 100 attempts until 10 s pass without one. Fixtures that
+  sign in outside the browser pass `fixtureSignInHeaders()`
+  (`tests/_helpers/auth/helpers/fixtureSignIn.ts`) so each account counts as its
+  own client; install a fixture session instead of logging in through the UI
+  when login is not the behaviour under test.
+- A slower server widens every race between an action and the next navigation.
+  Wait for the action's success signal before reloading or leaving the page.

@@ -6,7 +6,7 @@ import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPr
 import { repositoryRoot } from "../../../bin/appPorts";
 import { playwrightTarget } from "../../../bin/playwrightTarget";
 import { e2eRenderer } from "../../../bin/e2eStack";
-import { expect, test } from "../_helpers/fixtures";
+import { expect, test } from "../_helpers/fixtures/readonly-category-test";
 import { click } from "../_helpers/click";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { installUserSession } from "../_helpers/auth/helpers/authentication";

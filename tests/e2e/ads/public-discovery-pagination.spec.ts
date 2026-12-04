@@ -1,4 +1,4 @@
-import { publishPublicationFixture, savePublicationFixture, savePublicationProfileFixture } from "../_helpers/ads/publicationFixtures";
+import { createAdRecordFixture, publishPublicationFixture, savePublicationFixture, savePublicationProfileFixture } from "../_helpers/ads/publicationFixtures";
 import { deleteProfileFixture } from "../../_helpers/auth/db/deleteFixtureDocuments";
 import { expect, test } from "../_helpers/fixtures";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
@@ -13,7 +13,19 @@ test("public category, subcategory and profile links reach ads beyond the first 
   const created: string[] = [];
   await authentication.login(userCredentials);
   try {
-    for (let index = 0; index < 30; index++) {
+    // The first 28 ads only fill the page and are persisted before any public read; the
+    // last two go through the form so its cache refresh decides what the listings show.
+    for (let index = 0; index < 28; index++) {
+      const ad = await createAdRecordFixture(userCredentials, {
+        advertiserProfileId: adProfileFixture.id,
+        categoryId: categoryFixture.category.id,
+        subcategoryId: categoryFixture.subcategory.id,
+        title: `Paginação ${index} ${adFixture.id}`,
+        text: "Anúncio criado pela jornada pública para verificar a continuação da lista.",
+      });
+      created.push(ad.id);
+    }
+    for (let index = 28; index < 30; index++) {
       await page.goto("/publicar");
       await createAdPage.createAd({
         category: categoryFixture.category.name,

@@ -35,6 +35,9 @@ const nextConfig: NextConfig = {
       }],
     }))];
   },
+  // Only the E2E stack sets this: its build repeats the TypeScript pass that `pnpm run typecheck`
+  // (PR Checks) and `pnpm run build:check` (delivery, before E2E) already gate.
+  typescript: { ignoreBuildErrors: process.env.E2E_SKIP_BUILD_TYPECHECK === "1" },
   images: { loader: "custom", loaderFile: "./image-loader.js" },
   // Markdown pages import `?raw`, which Vite (vinext) also understands.
   turbopack: { rules: { "*.md": { condition: { query: "?raw" }, type: "text" } } },

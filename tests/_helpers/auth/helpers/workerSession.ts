@@ -4,6 +4,7 @@ import { updateTestUserClaims } from "./authentication";
 import { makeTestEmail } from "./makeTestEmail";
 import { makeTestPassword } from "./makeTestPassword";
 import { networkFetch, workerFixture } from "./workerFixture";
+import { fixtureSignInHeaders } from "./fixtureSignIn";
 
 export type WorkerAccount = { uid: string; email: string; password: string };
 
@@ -25,7 +26,7 @@ export async function signInWorkerAccount(account: Pick<WorkerAccount, "email" |
     allowLocal: true,
     request: networkFetch,
   });
-  const response = await client.request("/api/auth/sign-in/email", { body: account });
+  const response = await client.request("/api/auth/sign-in/email", { body: account, headers: fixtureSignInHeaders(account.email) });
   const credential = client.sessionCredential(response);
   if (!response.ok || !credential)
     throw new Error("Worker rejected the fixture login");

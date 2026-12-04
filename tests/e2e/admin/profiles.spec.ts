@@ -81,8 +81,9 @@ test.describe("Admin Advertiser Profiles", () => {
       await expect(adminProfilesPage.heading).toBeVisible();
     });
 
-    await test.step("Aquecer a vitrine inicial com o anúncio associado", async () => {
-      await page.goto("/");
+    // The home shows only the newest ads of every worker; the test's own category lists this one.
+    await test.step("Aquecer a listagem da categoria com o anúncio associado", async () => {
+      await storeCategoriesPage.gotoCategory(categoryFixture.category.id, categoryFixture.category.slug);
       await expect(pageObject(page).getByText(adFixture.title, { exact: true }).filter({ visible: true })).toBeVisible();
       await adminProfilesPage.goto();
     });
@@ -230,7 +231,7 @@ test.describe("Admin Advertiser Profiles", () => {
       await click(deletion.getByRole("button", { name: "Confirmar exclusão", exact: true }));
       await expect(adminProfilesPage.heading).toBeVisible();
       await expect(adminProfilesPage.getProfileRow(updatedTitle)).toBeHidden();
-      await page.goto("/");
+      await storeCategoriesPage.gotoCategory(categoryFixture.category.id, categoryFixture.category.slug);
       await expect(pageObject(page).getByText(adFixture.title, { exact: true }).filter({ visible: true })).toBeHidden();
       expect((await page.goto(`/anuncio/${adFixture.id}/${adFixture.slug}`))?.status()).toBe(404);
       await expect(pageObject(page).getByRole("heading", { name: "Anúncio não encontrado", exact: true })).toBeVisible();

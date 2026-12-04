@@ -1,6 +1,6 @@
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { expect } from "@playwright/test";
-import { test } from "../_helpers/fixtures";
+import { test } from "../_helpers/fixtures/readonly-category-test";
 import { click } from "../_helpers/click";
 import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPresentation";
 
@@ -52,6 +52,7 @@ test("owner prepares, administrator enables and revokes, visitor cannot bypass c
     await click(pageObject(page).getByRole("button", { name: "Habilitar exibição do catálogo", exact: true }));
     await expect(pageObject(page).getByText("Catálogo habilitado pelo administrador.", { exact: true })).toBeVisible();
     await click(item.getByRole("button", { name: "Ocultar item", exact: true }));
+    await expect(item.getByRole("button", { name: "Exibir item", exact: true })).toBeVisible();
     await publicPage.reload();
     await expect(pageObject(publicPage).getByRole("heading", { name: "Catálogo do negócio", exact: true })).toHaveCount(0);
     expect((await request.get(`/api/negocios/${businessId}/catalogo`)).status()).toBe(404);
@@ -60,6 +61,7 @@ test("owner prepares, administrator enables and revokes, visitor cannot bypass c
     await publicPage.screenshot({ path: testInfo.outputPath("offering-catalog-no-visible-items-desktop.png"), fullPage: true });
     await publicPage.setViewportSize({ width: 390, height: 844 });
     await click(item.getByRole("button", { name: "Exibir item", exact: true }));
+    await expect(item.getByRole("button", { name: "Ocultar item", exact: true })).toBeVisible();
     await publicPage.reload();
     await expect(pageObject(publicPage).getByRole("heading", { name: "Consulta inicial", exact: true })).toBeVisible();
     await expect(pageObject(publicPage).getByText("A partir de R$ 12,34", { exact: true })).toBeVisible();
@@ -94,6 +96,7 @@ test("owner prepares, administrator enables and revokes, visitor cannot bypass c
     await authentication.login(adminUserCredentials);
     await page.goto(management);
     await click(pageObject(page).getByRole("button", { name: "Habilitar exibição do catálogo", exact: true }));
+    await expect(pageObject(page).getByText("Catálogo habilitado pelo administrador.", { exact: true })).toBeVisible();
     await publicPage.reload();
     await expect(pageObject(publicPage).getByRole("heading", { name: "Consulta atualizada", exact: true })).toBeVisible();
   }

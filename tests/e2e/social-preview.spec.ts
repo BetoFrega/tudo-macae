@@ -1,5 +1,5 @@
 import { playwrightTarget } from "../../bin/playwrightTarget";
-import { expect, test } from "./_helpers/fixtures";
+import { expect, test } from "./_helpers/fixtures/readonly-category-test";
 import { readOpenGraph } from "./_helpers/readOpenGraph";
 import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPresentation";
 

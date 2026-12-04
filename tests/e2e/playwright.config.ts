@@ -39,13 +39,12 @@ export default defineConfig({
   globalSetup: fileURLToPath(new URL("_helpers/global-setup.ts", import.meta.url)),
   forbidOnly: !!process.env.CI,
   retries: 0,
-  // Pinned to one worker — everywhere, not just in CI — because the suite is
-  // not safe to run concurrently.
-  //
-  // All workers share the API Worker fixture and the Next.js cache. Fixture parity does not
-  // establish concurrent isolation; validate that separately before changing
-  // this pin. See docs/agents/e2e-test-authoring.md.
-  workers: 1,
+  // All workers share one API Worker fixture and one Next.js server, so every case
+  // must follow the isolation rules in docs/agents/e2e-test-authoring.md. Measured on
+  // 4 vCPU, the full collection takes 3.5 min of tests at 4 workers against 7.4 min at 1.
+  // CI stays at 1 until runs at 4 on the GitHub runner pass: deploy runs 46993529348,
+  // 47059045864 and 47108444973 each failed a different journey there.
+  workers: process.env.CI ? 1 : 4,
   reporter: [["html", { open: "never", outputFolder: fileURLToPath(new URL("playwright-report", import.meta.url)) }]],
   outputDir: fileURLToPath(new URL("test-results", import.meta.url)),
   use: {

@@ -1,5 +1,5 @@
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
-import { expect, test } from "../_helpers/fixtures";
+import { expect, test } from "../_helpers/fixtures/readonly-category-test";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 import { click } from "../_helpers/click";
 import { createProfileFixture } from "../_helpers/advertiser-profile/profileFixtures";

@@ -7,7 +7,7 @@ import type {
 } from "./workerTypes";
 import { unavailableImageResponse } from "./workerUnavailable";
 
-export interface ImageDeliveryContext {
+interface ImageDeliveryContext {
   dependencies: PublicImageWorkerDependencies;
   request: Request;
   parsed: ParsedImageRequest;

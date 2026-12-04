@@ -33,7 +33,7 @@
     "@hookform/resolvers": "^7.0.10",
     "react-hook-form": "^7.92.0",
     "clsx": "^2.1.1",
-    "tailwind-merge": "^3.7.1"
+    "tailwind-merge": "^3.7.2"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",

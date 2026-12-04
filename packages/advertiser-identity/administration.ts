@@ -9,7 +9,7 @@ import {
   listAdvertiserProfilesInputSchema,
   updateAdvertiserProfileAdministrationInputSchema,
 } from "./lib/administrationSchemas";
-import type { AdvertiserProfileAdministrationStore } from "./lib/administrationStore";
+import { AdvertiserProfileAdministrationError, type AdvertiserProfileAdministrationStore } from "./lib/administrationStore";
 import { createPlan, deletePlan, throwAdministrationError, unwrap, unwrapGet, updatePlan } from "./lib/administrationPlans";
 
 export {
@@ -78,6 +78,13 @@ export function createAdvertiserProfileAdministration(dependencies: {
     },
     async create(input: unknown) {
       const value = createAdvertiserProfileAdministrationInputSchema.parse(input);
+      // Only a person in /admin may confirm a possible duplicate; a machine creation stops at the candidates.
+      if (value.channel === "mcp" && value.duplicateConfirmationToken) {
+        throw new AdvertiserProfileAdministrationError(
+          "machineDuplicateConfirmation",
+          "Confirme possíveis duplicados no painel de administração.",
+        );
+      }
       const operation = { ...value, state: value.state ?? "claimable" };
       const now = dependencies.now();
       return unwrap(await dependencies.store.create(operation, facts => createPlan(

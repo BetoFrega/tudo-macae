@@ -9,7 +9,8 @@ import { blogReadInput, blogWriteInput } from "@tudomacae/editorial-blog/protoco
 import { MediaIngestionError } from "@tudomacae/media/ingestionPolicy";
 import { classifiedsActor, classifiedsContext } from "./classifiedsHttp";
 import { authentication } from "./authentication";
-import { readBoundedBody, rejectRequest, requestBodyLimit, trustForwardedAddress } from "./apiRequestAdmission";
+import { isMachineAuthPath, readBoundedBody, rejectRequest, requestBodyLimit, trustForwardedAddress } from "./apiRequestAdmission";
+import { isIdentityReader } from "./serviceIdentity";
 import { isMediaRoute, mediaContext, serveMedia } from "./mediaHttp";
 import { blogContext } from "./blogHttp";
 import { isClassifiedsCanonicalRoute, serveClassifiedsCanonical } from "./classifiedsCanonical";
@@ -18,6 +19,7 @@ import { router } from "./trpcRouter";
 import { blogPublicContext } from "./blogPublicHttp";
 import { isEditorialImageRoute, serveEditorialImage } from "./editorialImageHttp";
 import type { WorkerDependencies } from "./workerDependencies";
+import { mcpMetadataPath, mcpReleased, serveMcp, serveMcpMetadata } from "./mcp";
 
 type RequestDependencies = WorkerDependencies & { verifyRuntimeIdentity(): Promise<boolean>; authenticationDatabase: D1Database };
 type Authentication = ReturnType<typeof authentication>;
@@ -180,10 +182,26 @@ async function withSignUpVerification(request: Request, env: Env, path: string, 
 
 async function routeResponse(request: Request, env: Env, path: string, dependencies: RequestDependencies, auth: Authentication) {
   if (path.startsWith("/api/auth/")) return auth.handler(request);
+  if (path === "/api/mcp" || path === mcpMetadataPath) {
+    if (!(await mcpReleased(env))) return new Response(null, { status: 404 });
+    return path === mcpMetadataPath ? serveMcpMetadata(env) : serveMcp(request, env, dependencies, auth);
+  }
   if (path.startsWith("/api/trpc/")) return serveTrpc(request, env, dependencies, auth);
   if (isMediaRoute(path)) return serveMedia(request, path, mediaDependencies(request, env, dependencies, auth));
   if (isEditorialImageRoute(path)) return serveEditorialImage(request, path, { service: dependencies.editorialMedia?.(env), report: stage => dependencies.reportEditorialImageFailure?.(stage) });
   return new Response(null, { status: 404 });
+}
+
+/**
+ * A web runtime that attaches its identity token to an OAuth client's request proves
+ * itself, not the client; Better Auth would read that bearer as client credentials.
+ */
+async function withoutRuntimeToken(request: Request, env: Env, path: string, dependencies: RequestDependencies) {
+  if (!isMachineAuthPath(path) || !request.headers.has("authorization")) return request;
+  if (!(await isIdentityReader(request, env, dependencies.serviceKeys))) return request;
+  const headers = new Headers(request.headers);
+  headers.delete("authorization");
+  return new Request(request, { headers });
 }
 
 /** This tsconfig loads the DOM lib, whose `CacheStorage` lacks the Workers runtime `default` colo cache. */
@@ -212,8 +230,9 @@ export async function serveApiRequest(
   if (!buffered) return new Response(null, { status: 413 });
   requestDependencies.diagnostics?.start("handler");
   if (path.startsWith("/internal/identities/")) return serveIdentityLookup(buffered, path, requestDependencies);
-  const trusted = await trustForwardedAddress(buffered, () => requestDependencies.verifyRuntimeIdentity());
-  if (!trusted) return new Response(null, { status: 401 });
+  const forwarded = await trustForwardedAddress(buffered, () => requestDependencies.verifyRuntimeIdentity());
+  if (!forwarded) return new Response(null, { status: 401 });
+  const trusted = await withoutRuntimeToken(forwarded, env, path, requestDependencies);
   const auth = authentication(env, requestDependencies, await credentialEmail(trusted, path));
   if (photoRequest) return servePhoto(trusted, env, requestDependencies, auth);
   const response = await withSignUpVerification(trusted, env, path, requestDependencies, auth,

@@ -3,6 +3,8 @@ import { authenticationRequestId, authenticationTraceParent, type Authentication
 
 export type ExchangeOptions = {
   body?: unknown;
+  /** An `application/x-www-form-urlencoded` body, as OAuth token requests send it. */
+  form?: string;
   credential?: string;
   bearer?: string;
   headers?: Headers;
@@ -55,12 +57,14 @@ export function applyRequestCredentials(headers: Headers, options: ExchangeOptio
   if (options.credential) headers.set("cookie", `session=${encodeURIComponent(options.credential)}`);
   if (options.bearer) headers.set("authorization", `Bearer ${options.bearer}`);
   if (options.body !== undefined) headers.set("content-type", "application/json");
+  if (options.form !== undefined) headers.set("content-type", "application/x-www-form-urlencoded");
 }
 
 export function authorityRequestInit(options: ExchangeOptions, headers: Headers, signal: AbortSignal): RequestInit {
   return {
-    method: options.method ?? (options.body === undefined ? "GET" : "POST"), headers,
+    method: options.method ?? (options.body === undefined && options.form === undefined ? "GET" : "POST"), headers,
     ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+    ...(options.form === undefined ? {} : { body: options.form }),
     cache: "no-store", redirect: "manual", signal,
   };
 }

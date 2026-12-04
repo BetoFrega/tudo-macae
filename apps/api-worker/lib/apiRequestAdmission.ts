@@ -3,6 +3,18 @@ import { isEditorialImageRoute } from "./editorialImageHttp";
 import { isMediaRoute, mediaUploadBodyLimit } from "./mediaHttp";
 import type { WorkerDependencies } from "./workerDependencies";
 
+/** OAuth clients call these from their own servers: no browser origin, no session cookie. */
+const machineAuthPaths = [
+  "/api/auth/oauth2/register",
+  "/api/auth/oauth2/token",
+  "/api/auth/oauth2/revoke",
+];
+const machineMutationPaths = new Set([...machineAuthPaths, "/api/mcp"]);
+
+export function isMachineAuthPath(path: string) {
+  return machineAuthPaths.includes(path);
+}
+
 const servedAuthPaths = new Set([
   "/api/auth/sign-up/email",
   "/api/auth/sign-in/email",
@@ -10,6 +22,11 @@ const servedAuthPaths = new Set([
   "/api/auth/request-password-reset",
   "/api/auth/reset-password",
   "/api/auth/get-session",
+  "/api/auth/jwks",
+  "/api/auth/.well-known/oauth-authorization-server",
+  "/api/auth/oauth2/authorize",
+  "/api/auth/oauth2/consent",
+  ...machineAuthPaths,
 ]);
 
 function unsupportedProtocol(request: Request) {
@@ -20,13 +37,14 @@ function unsupportedProtocol(request: Request) {
 
 function isServedPath(path: string, photoRequest: boolean) {
   if (path.startsWith("/api/auth/")) return servedAuthPaths.has(path);
-  return photoRequest || isMediaRoute(path) || isEditorialImageRoute(path) || path.startsWith("/api/trpc/") || path.startsWith("/internal/identities/");
+  return photoRequest || path === "/api/mcp" || path === "/.well-known/oauth-protected-resource/api/mcp" || isMediaRoute(path) || isEditorialImageRoute(path) || path.startsWith("/api/trpc/") || path.startsWith("/internal/identities/");
 }
 
 function isForeignOriginMutation(request: Request, env: Env, path: string) {
   return request.method !== "GET"
     && request.method !== "HEAD"
     && path.startsWith("/api/")
+    && !machineMutationPaths.has(path)
     && request.headers.get("origin") !== new URL(env.PUBLIC_APP_ORIGIN).origin;
 }
 

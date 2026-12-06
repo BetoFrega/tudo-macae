@@ -26,7 +26,7 @@ export interface ReservedPhotoProvider<R extends ReservedObjectRecord = PhotoRec
   delete(id: string): Promise<unknown>;
   exists(id: string): Promise<boolean>;
 }
-export type PhotoObjectFailurePhase = "journal" | "allocation" | "upload" | "verification" | "deletion";
+type PhotoObjectFailurePhase = "journal" | "allocation" | "upload" | "verification" | "deletion";
 export class PhotoObjectUnavailable extends PhotoError {
   constructor(readonly phase: PhotoObjectFailurePhase, readonly operationId: string) {
     super("unavailable", "A operação da foto exige reconciliação. Tente novamente.");

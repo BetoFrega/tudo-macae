@@ -9,7 +9,7 @@ const inputSchema = z.object({ ownerKind: z.enum(["ad", "profile"]), ownerId: ph
   title: z.string().max(500).default(""), description: z.string().max(5000).default(""),
 });
 export type PhotoUpload = z.input<typeof inputSchema> & { bytes: Uint8Array };
-export type PhotoUploadInput = z.output<typeof inputSchema>;
+type PhotoUploadInput = z.output<typeof inputSchema>;
 export const extensions = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" } as const;
 
 export function matchesType(bytes: Uint8Array, mimeType: string) {

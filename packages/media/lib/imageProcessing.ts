@@ -18,7 +18,7 @@ export const VALID_IMAGE_TYPES = [
 ] as const;
 export const VALID_IMAGE_TYPES_ACCEPT = VALID_IMAGE_TYPES.join(",");
 
-export interface ImageValidationResult {
+interface ImageValidationResult {
   isValid: boolean;
   error?: string;
 }

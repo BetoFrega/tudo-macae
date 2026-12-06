@@ -48,8 +48,13 @@ test.describe("Edit Ad Permissions", () => {
       document.documentElement.style.fontSize = "200%";
     });
     await expect(edit).toBeVisible();
-    // The fit is checked once the page settles after the resize, not at one sampled instant.
     await expect.poll(() => edit.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+    // Every action in the card stays inside it; a sibling that overflows the card reaches the
+    // viewport edge only where the runner's fonts are wider.
+    await expect.poll(() => edit.evaluate((element) => {
+      const actions = element.parentElement!;
+      return actions.scrollWidth <= actions.clientWidth;
+    })).toBe(true);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath("invalid-photo-mobile-zoom.png"), fullPage: true });
     await page.keyboard.press("Tab");

@@ -8,7 +8,7 @@ import { focusJourneyTarget } from "./focusJourneyTarget";
 
 type SavedPhoto = { id: string; title: string; description: string; order: number };
 
-export type PublicationRecoverySync = {
+type PublicationRecoverySync = {
   recoveryId: string | null;
   authLoading: boolean;
   userId: string | undefined;

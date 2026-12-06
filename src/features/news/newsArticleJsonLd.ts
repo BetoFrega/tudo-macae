@@ -1,6 +1,6 @@
 import { articleLeadMediaIds } from "./articleLeadMedia";
 
-export interface NewsArticleJsonLd {
+interface NewsArticleJsonLd {
   "@context": "https://schema.org";
   "@type": "NewsArticle";
   "headline": string;

@@ -1,7 +1,6 @@
 import type { VerificationContinuation } from "./emailVerificationReads";
 import type { readAccountReminder } from "./emailVerificationReads";
 import type { EmailVerificationValue } from "@tudomacae/authentication/ui";
-export type { EmailVerificationValue } from "@tudomacae/authentication/ui";
 
 export type AccountReminderValue = Awaited<ReturnType<typeof readAccountReminder>>;
 

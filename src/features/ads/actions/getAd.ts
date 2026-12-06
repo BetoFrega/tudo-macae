@@ -5,7 +5,7 @@ import type { AdData, AdImage } from "@tudomacae/ads/types";
 import { getAdUseCase } from "../../../integrations/ads/use-cases/getAdUseCase";
 import { verifyAdOwnershipUseCase } from "../../../integrations/ads/use-cases/verifyAdOwnershipUseCase";
 
-export type Ad = Omit<AdData, "images"> & {
+type Ad = Omit<AdData, "images"> & {
   images: (AdImage & { url: string })[];
 };
 

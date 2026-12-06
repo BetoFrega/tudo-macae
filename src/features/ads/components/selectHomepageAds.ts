@@ -1,7 +1,7 @@
 const COMPACT_AD_LIMIT = 4;
 export const HOMEPAGE_AD_LIMIT = 6;
 
-export interface HomepageAdSelection<T> {
+interface HomepageAdSelection<T> {
   ads: T[];
   desktopOnlyFromIndex: number;
 }

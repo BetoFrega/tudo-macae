@@ -17,7 +17,7 @@ export interface AdFormActions {
   uploadAdImage: (adId: string, formData: FormData) => Promise<UploadImageResult>;
 }
 
-export interface AdFormState {
+interface AdFormState {
   profiles: AdvertiserProfileData[];
   categories: Category[];
   profileManagementHref?: string | undefined;

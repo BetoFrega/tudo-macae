@@ -47,7 +47,7 @@ export const createAdvertiserProfileAdministrationInputSchema = z.strictObject({
   duplicateConfirmationToken: z.string().trim().min(1).optional(),
   idempotencyKey: z.string().trim().min(1),
   actorId: z.string().trim().min(1),
-  channel: z.literal("administration"),
+  channel: z.enum(["administration", "mcp"]),
   correlationId: z.string().trim().min(1).optional(),
 });
 const updatePatchSchema = z.strictObject({

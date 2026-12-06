@@ -77,7 +77,7 @@ export interface AdvertiserProfileAdministrationStore {
 export type AdvertiserProfileAdministrationErrorCode =
   | "notFound" | "stateMismatch" | "invalidProfileState" | "hasAds"
   | "revisionConflict" | "possibleDuplicate" | "duplicateConfirmationChanged"
-  | "idempotencyConflict" | "imageCleanupBlocked";
+  | "idempotencyConflict" | "imageCleanupBlocked" | "machineDuplicateConfirmation";
 
 export class AdvertiserProfileAdministrationError extends Error {
   constructor(

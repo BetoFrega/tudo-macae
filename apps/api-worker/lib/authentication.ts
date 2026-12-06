@@ -1,5 +1,7 @@
 import z from "zod";
 import { betterAuth } from "better-auth";
+import { jwt } from "better-auth/plugins/jwt";
+import { oauthProvider } from "@better-auth/oauth-provider";
 import {
   createAuthMiddleware,
   createAuthEndpoint,
@@ -17,6 +19,11 @@ import {
 import { authenticationRateLimitStorage } from "./db/rateLimits";
 import type { AuthenticationMail, WorkerDependencies } from "./workerDependencies";
 import { admitsHumanChallenge, type HumanChallengeEnv } from "./humanChallenge";
+
+/** The MCP endpoint is the only protected resource; its URL is the access token audience. */
+export function mcpResource(env: Pick<Env, "PUBLIC_APP_ORIGIN">) {
+  return new URL("/api/mcp", env.PUBLIC_APP_ORIGIN).href;
+}
 
 export function authentication(env: HumanChallengeEnv, dependencies: WorkerDependencies & { authenticationDatabase: D1Database }, target?: string) {
   const database = dependencies.authenticationDatabase;
@@ -39,6 +46,21 @@ export function authentication(env: HumanChallengeEnv, dependencies: WorkerDepen
     basePath: "/api/auth",
     trustedOrigins: [env.PUBLIC_APP_ORIGIN],
     plugins: [
+      // Access tokens are JWTs signed by keys stored in `jwks`; the session itself never becomes a JWT.
+      jwt({ disableSettingJwtHeader: true }),
+      // Claude connectors register themselves (RFC 7591) and act for the administrator who consents.
+      // Registration grants nothing: authorization needs a session and consent, and the MCP endpoint re-checks the account.
+      oauthProvider({
+        loginPage: "/conectar",
+        consentPage: "/conectar/permitir",
+        scopes: ["openid", "profile", "email", "offline_access"],
+        resources: [{ identifier: mcpResource(env), name: "MCP do Tudo Macaé" }],
+        resourceSeedScope: "process",
+        clientRegistrationDefaultResources: [mcpResource(env)],
+        allowDynamicClientRegistration: true,
+        allowUnauthenticatedClientRegistration: true,
+        clientRegistrationDefaultApplicationType: "infer",
+      }),
       {
         id: "account-recovery",
         endpoints: {

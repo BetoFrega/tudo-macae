@@ -88,9 +88,10 @@ const toolCall = z.object({ name: z.string(), arguments: z.record(z.string(), z.
 const noStore = { "cache-control": "private, no-store" };
 const rpc = (id: Message["id"] | null, body: { result: unknown } | { error: { code: number; message: string } }, headers: Record<string, string> = {}) =>
   Response.json({ jsonrpc: "2.0", id, ...body }, { headers: { ...noStore, ...headers } });
+/** MCP requires structuredContent to be a JSON object; arrays and scalars travel only in content. */
 const toolResult = (value: unknown, isError = false) => ({
   content: [{ type: "text", text: JSON.stringify(value) }],
-  structuredContent: value,
+  ...(value !== null && typeof value === "object" && !Array.isArray(value) ? { structuredContent: value } : {}),
   isError,
 });
 

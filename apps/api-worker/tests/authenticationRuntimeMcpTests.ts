@@ -75,7 +75,7 @@ function mcp(worker: Miniflare, accessToken: string) {
     const response = await worker.dispatchFetch(resource, { method: "POST",
       headers: { "content-type": "application/json", "accept": "application/json, text/event-stream", "authorization": `Bearer ${accessToken}`, "x-request-id": crypto.randomUUID() },
       body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, ...(params ? { params } : {}) }) });
-    return { response, body: await response.json() as { result?: { structuredContent?: Record<string, unknown>; isError?: boolean }; error?: unknown } };
+    return { response, body: await response.json() as { result?: { structuredContent?: Record<string, unknown>; content?: { text: string }[]; isError?: boolean }; error?: unknown } };
   };
 }
 
@@ -101,7 +101,9 @@ test("an administrator's Claude connector publishes a claimable Business with re
   const tools = z.object({ tools: z.array(z.object({ name: z.string(), inputSchema: z.object({ properties: z.record(z.string(), z.unknown()) }) })) }).parse((await call("tools/list")).body.result).tools;
   expect(tools.map(tool => tool.name)).toEqual(["list_activity_areas", "find_business_duplicates", "create_claimable_business", "get_claimable_business"]);
   expect(Object.keys(tools[2]!.inputSchema.properties)).not.toContain("duplicateConfirmationToken");
-  expect((await call("tools/call", { name: "list_activity_areas", arguments: {} })).body.result?.structuredContent)
+  const areas = (await call("tools/call", { name: "list_activity_areas", arguments: {} })).body.result;
+  expect(areas?.structuredContent).toBeUndefined();
+  expect(JSON.parse(areas?.content?.[0]?.text ?? "null"))
     .toEqual([{ categoryId: area.categoryId, name: "Imóveis", subcategories: [{ subcategoryId: area.subcategoryId, name: "Venda" }] }]);
 
   const business = { title: "Portugal Imobiliária", description: "Imobiliária na Cancela Preta.", contacts: [{ number: "22999274196", isWhatsapp: true }],

@@ -43,20 +43,23 @@ function PartialUploadAlert({ partialUpload }: { partialUpload: PartialUpload })
   );
 }
 
+// Wraps instead of overflowing the card at 200% text on a 390px screen (WCAG 1.4.4, 1.4.10).
+const wrappingAction = "h-auto min-h-11 max-w-full text-center whitespace-normal";
+
 // A rejected photo cannot succeed on retry, so the saved ad's editor replaces the retry action.
 function PartialUploadAction({ partialUpload, loading, retryPendingUploads }: Omit<AdFormPartialUploadCardProps, "isEditing">) {
   if (partialUpload.invalidPhoto) {
     return (
       <Button
         asChild
-        className="h-auto min-h-11 max-w-full text-center whitespace-normal"
+        className={wrappingAction}
       >
         <a href={partialUpload.invalidPhoto.editUrl}>Editar fotos do anúncio salvo</a>
       </Button>
     );
   }
   return (
-    <Button type="button" onClick={() => void retryPendingUploads()} disabled={loading}>
+    <Button type="button" className={wrappingAction} onClick={() => void retryPendingUploads()} disabled={loading}>
       {loading ? "Enviando fotos..." : partialUpload.authenticationRequired ? "Entrar e enviar fotos" : "Tentar enviar fotos novamente"}
     </Button>
   );
@@ -95,7 +98,7 @@ export function AdFormPartialUploadCard({ partialUpload, isEditing, loading, ret
       </CardHeader>
       <CardContent className="flex flex-wrap gap-3">
         <PartialUploadAction partialUpload={partialUpload} loading={loading} retryPendingUploads={retryPendingUploads} />
-        <Button asChild variant="outline"><Link href={partialUpload.url}>Ver anúncio salvo</Link></Button>
+        <Button asChild variant="outline" className={wrappingAction}><Link href={partialUpload.url}>Ver anúncio salvo</Link></Button>
       </CardContent>
     </Card>
   );

@@ -353,8 +353,8 @@ importers:
         specifier: ^9.0.0
         version: 9.0.0(supports-color@10.2.2)
       '@posthog/cli':
-        specifier: ^0.20.1
-        version: 0.20.1
+        specifier: ^0.20.2
+        version: 0.20.2
       '@stryker-mutator/api':
         specifier: ^10.0.0
         version: 10.1.1
@@ -3118,8 +3118,8 @@ packages:
   '@posthog/browser-common@0.14.2':
     resolution: {integrity: sha512-oqDCqFYG9R4ydOwA8qaC8yGERxXCW7Ar5U1WjGZ+wFbI6pHFVty67h0Jq7+3Svd3XfH8zGQh1Ib8eDcXSYo9mw==}
 
-  '@posthog/cli@0.20.1':
-    resolution: {integrity: sha512-g6XrVqm9HFZq6v1mMSCjHnJRkLKYS9YXogGPO7fRjSRFLmpr+ECkfWHhTecS+PJIiNffhQ1fm1B9oP1U2QASkw==}
+  '@posthog/cli@0.20.2':
+    resolution: {integrity: sha512-cBWCiuCvR18Y6Y9v81o5NgeNylDXr32qBeQYmEl/DvxDxVelbuquY+YHGdVwWUKzwqBm9jZdzYHIVZwdvDXm1w==}
     engines: {node: '>=14.14', npm: '>=6'}
     hasBin: true
 
@@ -8538,7 +8538,7 @@ snapshots:
     transitivePeerDependencies:
       - preact-render-to-string
 
-  '@posthog/cli@0.20.1':
+  '@posthog/cli@0.20.2':
     dependencies:
       detect-libc: 2.1.2
 

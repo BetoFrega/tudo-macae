@@ -22,5 +22,4 @@ export function createClassifiedsPhotos(input: {
 export { createD1PhotoStore } from "./lib/db/classifiedsPhotos";
 export { createR2PhotoObjects } from "./lib/storage/classifiedsPhotos";
 export { createClassifiedsPhotoPurge } from "./lib/classifiedsPhotoPurge";
-export { createClassifiedsPhotoRenderer } from "./lib/storage/classifiedsPhotoRenderer";
 export { createClassifiedsPhotoDecoder, createClassifiedsPhotoSanitizer, ClassifiedsPhotoDecodeUnavailable } from "./lib/storage/classifiedsPhotoDecoder";

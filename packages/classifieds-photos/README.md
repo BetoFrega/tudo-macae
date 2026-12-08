@@ -56,11 +56,10 @@ both the injected factory and the existing Classificados qualification gate.
 - `read`/`readAd` authorize against current owner metadata, verify the R2 generation,
   and recheck visibility before returning bytes. HEAD uses R2 metadata only.
   Pending Ads require the owner or administrator. Public Ad reads require publication.
-  Qualified legacy routes retain the allowed `w` candidates, the 1920 px cap,
-  no enlargement, WebP quality 75 and GIF passthrough. Their explicit
-  `createClassifiedsPhotoRenderer` composition uses an Images binding; missing
-  rendering fails closed. Production binding/configuration remains part of the
-  joint cut. The raw origin route is reserved for the public-image Worker.
+  Qualified legacy routes retain the allowed `w` candidates and GIF passthrough;
+  `w` resizes only through `PhotoObjects.deliver` variants, and an object store
+  without `deliver` fails closed. The raw origin route is reserved for the
+  public-image Worker.
   Historical image IDs and valid legacy owner IDs remain readable. New keys hash
   owner IDs that do not fit the public-image path policy; transfer preserves raw
   historical paths after checking their owner and relative segments.

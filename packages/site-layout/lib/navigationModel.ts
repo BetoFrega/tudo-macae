@@ -16,7 +16,7 @@ export interface EditorialNavigationProps {
   sections: NavigationSection[];
 }
 
-export type NavigationArea = "news" | "business" | "classifieds" | "general";
+type NavigationArea = "news" | "business" | "classifieds" | "general";
 
 export function navigationSectionForPathname(pathname: string): NavigationArea {
   if (/^\/(?:noticia|noticias|assunto|editoria)(?:\/|$)/u.test(pathname)) return "news";

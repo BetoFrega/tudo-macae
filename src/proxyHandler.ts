@@ -8,7 +8,7 @@ import { isMcpHost } from "./proxyScope";
  * Loader for the canonical page lookup. Production imports it on demand, so
  * other routes never load the API Worker client; tests pass an in-memory replacement.
  */
-export interface ProxyDependencies {
+interface ProxyDependencies {
   canonicalLookup: () => Promise<CanonicalLookup>;
 }
 

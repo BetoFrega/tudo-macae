@@ -23,7 +23,7 @@ const operationNames = new Set([
 ]);
 let tracerProvider: TracerProvider | undefined;
 
-export type TracingEnvironment = "production" | "development" | "test" | "build" | "qualification";
+type TracingEnvironment = "production" | "development" | "test" | "build" | "qualification";
 
 export function tracingEnvironment(environment: Record<string, string | undefined>): TracingEnvironment {
   if (environment.NEXT_PHASE === "phase-production-build") return "build";

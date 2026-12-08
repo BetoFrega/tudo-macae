@@ -17,7 +17,7 @@ export interface Article {
   updatedAt: number;
 }
 
-export interface ArticleCatalogDependencies {
+interface ArticleCatalogDependencies {
   now(): number;
   read(id: string): Promise<Article | null>;
   listVisible(at: number, limit?: number): Promise<Article[]>;

@@ -4,7 +4,7 @@ import type { PendingPhoto } from "@tudomacae/ads/syncPendingPublicationImages";
 import type { AdFormSchema } from "../../schemas/adFormSchema";
 import { durablePreview } from "./durablePreview";
 
-export type SavedPhoto = { id: string; title: string; description: string; order: number };
+type SavedPhoto = { id: string; title: string; description: string; order: number };
 type FormImage = AdFormSchema["images"][number];
 type PublicationMetadataSource = Pick<AdFormSchema, "title" | "text" | "categoryId" | "subcategoryId"> & { advertiserProfileId?: string | undefined };
 

@@ -2,7 +2,7 @@ import type { SessionUser } from "@tudomacae/authentication/session";
 
 export class ReportedSessionFailure extends Error {}
 
-export type SessionFailureCategory = "transport" | "http_status" | "response_decode" | "invalid_response";
+type SessionFailureCategory = "transport" | "http_status" | "response_decode" | "invalid_response";
 export class SessionSynchronizationFailure extends Error {
   readonly category: SessionFailureCategory;
   readonly httpStatus: number | undefined;

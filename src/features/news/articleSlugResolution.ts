@@ -1,4 +1,4 @@
-export type ArticleSlugResolution =
+type ArticleSlugResolution =
   | { type: "serve" }
   | { type: "redirect"; canonicalSlug: string };
 

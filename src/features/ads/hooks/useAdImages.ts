@@ -6,18 +6,6 @@ import {
 } from "@tudomacae/media/imageProcessing";
 import { AdFormSchema } from "../schemas/adFormSchema";
 
-export interface ImageState {
-  id?: string;
-  path?: string;
-  pending?: boolean;
-  url: string;
-  file?: File;
-  originalFileName?: string;
-  title: string;
-  description: string;
-  order: number;
-}
-
 export function useAdImages(maxOutputSize?: number, onProcessingChange?: (processing: boolean) => void, captureCurrentPublication?: () => () => boolean) {
   const { control, setError } = useFormContext<AdFormSchema>();
   const { append, remove, update, fields } = useFieldArray({

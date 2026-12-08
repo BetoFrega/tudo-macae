@@ -25,5 +25,7 @@ export const businessClaimContestsReleased = (flags: FlagshipBinding | undefined
 /** Invitations link to the claim page. */
 export const businessInvitationsReleased = (flags: FlagshipBinding | undefined) => releasedInsideClaim(flags, "business-invitation-email");
 
-/** The single reminder after a delivered invitation links to the same claim page. */
-export const businessInvitationRemindersReleased = (flags: FlagshipBinding | undefined) => releasedInsideClaim(flags, "business-invitation-reminder-email");
+/** The single reminder after a delivered invitation offers photo proof to owners without a CNPJ, so it also needs photos released. */
+export async function businessInvitationRemindersReleased(flags: FlagshipBinding | undefined): Promise<boolean> {
+  return await businessClaimPhotosReleased(flags) && await releasedInsideClaim(flags, "business-invitation-reminder-email");
+}

@@ -23,7 +23,8 @@ Each run logs `classifieds.business_invitations.send` with `sent`, `retrying`,
 `failed` and `skipped` counts and no address.
 
 Queued reminders go out under the same limit, in their own task
-`classifieds.business_invitations.remind`, only while `business-claim` and
+`classifieds.business_invitations.remind`, only while `business-claim`,
+`business-claim-photo` (the reminder offers photo proof) and
 `business-invitation-reminder-email` are on. Create that flag off; turn it off once the
 queued reminders went out.
 
@@ -48,7 +49,8 @@ so a schema change that breaks it fails there.
 
 ## Queueing the reminder
 
-An invitation gets at most one reminder. Queue it only for an invitation whose last
+An invitation gets at most one reminder, and its text says the invitation went out days
+before. Queue it only for an invitation sent at least 3 days earlier and whose last
 provider event is `delivered` in the Cloudflare GraphQL dataset
 `viewer.accounts.emailSendingAdaptive` (fields `to`, `status`, `isLastEvent`); the run
 itself skips addresses in `email_suppressions`.
@@ -59,10 +61,11 @@ UPDATE classifieds_records
 SET body = json_set(body, '$.reminder', json_object('status', 'pending', 'attempts', 0)),
   version = lower(hex(randomblob(16)))
 WHERE kind = 'operation' AND namespace = 'business_invitations' AND id = ?1
-  AND json_extract(body, '$.status') = 'sent' AND json_extract(body, '$.reminder') IS NULL;
+  AND json_extract(body, '$.status') = 'sent' AND json_extract(body, '$.sentAt') <= ?2
+  AND json_extract(body, '$.reminder') IS NULL;
 ```
 
-The `reminder IS NULL` guard keeps a rerun from resending. The reminder reuses the
+`?2` is the epoch milliseconds of 3 days before the queueing. The `reminder IS NULL` guard keeps a rerun from resending. The reminder reuses the
 invitation's unsubscribe token. The same runtime test file runs this statement.
 
 ## States

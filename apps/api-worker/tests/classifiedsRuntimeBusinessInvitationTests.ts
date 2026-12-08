@@ -19,11 +19,12 @@ async function load(businessId: string, email: string) {
 }
 
 /** The operator reminder queue statement from docs/agents/business-invitations.md. */
-async function queueReminder(businessId: string) {
+async function queueReminder(businessId: string, sentBefore = now) {
   await (await classifiedsDatabase()).prepare(`UPDATE classifieds_records
     SET body = json_set(body, '$.reminder', json_object('status', 'pending', 'attempts', 0)), version = lower(hex(randomblob(16)))
     WHERE kind = 'operation' AND namespace = 'business_invitations' AND id = ?1
-      AND json_extract(body, '$.status') = 'sent' AND json_extract(body, '$.reminder') IS NULL`).bind(businessId).run();
+      AND json_extract(body, '$.status') = 'sent' AND json_extract(body, '$.sentAt') <= ?2
+      AND json_extract(body, '$.reminder') IS NULL`).bind(businessId, sentBefore).run();
 }
 
 test("loaded invitations go out once, link the claim page, and an unsubscribe stops the address", async () => {
@@ -92,6 +93,9 @@ test("a queued reminder goes out once to a sent invitation, with its unsubscribe
   expect(await invitations.sendDue(10, "reminder")).toEqual({ sent: 0, retrying: 0, failed: 0, skipped: 0 });
 
   await invitations.sendDue(10);
+  // An invitation sent after the cutoff stays without a reminder.
+  await queueReminder("cafe", now - 1);
+  expect(await invitations.sendDue(10, "reminder")).toEqual({ sent: 0, retrying: 0, failed: 0, skipped: 0 });
   await queueReminder("cafe");
   // A second queue statement never resets a reminder already queued or sent.
   expect(await invitations.sendDue(10, "reminder")).toEqual({ sent: 1, retrying: 0, failed: 0, skipped: 0 });
@@ -121,8 +125,10 @@ test("invitations go out only while both the claim and the invitation flags are 
 });
 
 test("reminders go out only while both the claim and the reminder flags are on", async () => {
-  expect(await businessInvitationRemindersReleased(flags({ "business-claim": true, "business-invitation-reminder-email": true }))).toBe(true);
-  expect(await businessInvitationRemindersReleased(flags({ "business-claim": false, "business-invitation-reminder-email": true }))).toBe(false);
+  expect(await businessInvitationRemindersReleased(flags({ "business-claim": true, "business-claim-photo": true, "business-invitation-reminder-email": true }))).toBe(true);
+  // The reminder offers photo proof, so it waits for photos to be released.
+  expect(await businessInvitationRemindersReleased(flags({ "business-claim": true, "business-invitation-reminder-email": true }))).toBe(false);
+  expect(await businessInvitationRemindersReleased(flags({ "business-claim": false, "business-claim-photo": true, "business-invitation-reminder-email": true }))).toBe(false);
   expect(await businessInvitationRemindersReleased(flags({ "business-claim": true, "business-invitation-email": true }))).toBe(false);
-  expect(await businessInvitationRemindersReleased(flags({ "business-claim": true, "business-invitation-reminder-email": "error" }))).toBe(false);
+  expect(await businessInvitationRemindersReleased(flags({ "business-claim": true, "business-claim-photo": true, "business-invitation-reminder-email": "error" }))).toBe(false);
 });

@@ -234,27 +234,18 @@ importers:
       '@tudomacae/classifieds-client':
         specifier: workspace:*
         version: link:packages/classifieds-client
-      '@tudomacae/classifieds-persistence':
-        specifier: workspace:*
-        version: link:packages/classifieds-persistence
       '@tudomacae/classifieds-photos':
         specifier: workspace:*
         version: link:packages/classifieds-photos
       '@tudomacae/design-foundations':
         specifier: workspace:*
         version: link:packages/design-foundations
-      '@tudomacae/editorial-access':
-        specifier: workspace:*
-        version: link:packages/editorial-access
       '@tudomacae/editorial-blog':
         specifier: workspace:*
         version: link:packages/editorial-blog
       '@tudomacae/editorial-media':
         specifier: workspace:*
         version: link:packages/editorial-media
-      '@tudomacae/editorial-persistence':
-        specifier: workspace:*
-        version: link:packages/editorial-persistence
       '@tudomacae/editorial-planning':
         specifier: workspace:*
         version: link:packages/editorial-planning

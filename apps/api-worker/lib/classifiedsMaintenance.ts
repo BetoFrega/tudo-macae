@@ -1,6 +1,7 @@
 import { classifiedsFailureCause } from "../diagnostics";
+import type { BusinessInvitationStage } from "@tudomacae/advertiser-identity/businessInvitation";
 import type { WorkerDependencies } from "./workerDependencies";
-import { businessInvitationsReleased } from "./businessClaimRelease";
+import { businessInvitationRemindersReleased, businessInvitationsReleased } from "./businessClaimRelease";
 
 /** Invitations per hourly run; a small batch keeps a new sender's volume gradual. */
 export const businessInvitationsPerRun = 10;
@@ -63,13 +64,16 @@ function exportSupplySnapshot(dependencies: WorkerDependencies, env: Env, operat
   });
 }
 
-/** Sends the next batch of Business invitations while both release flags are on. */
-function sendBusinessInvitations(dependencies: WorkerDependencies, env: Env, operationId: string) {
+/** Sends the next batch of one invitation stage while its release flags are on. */
+function sendBusinessInvitationStage(dependencies: WorkerDependencies, env: Env, operationId: string, stage: BusinessInvitationStage) {
   const invitations = dependencies.classifiedsBusinessInvitations;
   if (!invitations) return;
-  return runTask(env, "classifieds.business_invitations.send", operationId, async () => {
-    if (!(await businessInvitationsReleased(env.FLAGS))) return undefined;
-    const result = await invitations(env).sendDue(businessInvitationsPerRun);
+  const [event, released] = stage === "invitation"
+    ? ["classifieds.business_invitations.send", businessInvitationsReleased] as const
+    : ["classifieds.business_invitations.remind", businessInvitationRemindersReleased] as const;
+  return runTask(env, event, operationId, async () => {
+    if (!(await released(env.FLAGS))) return undefined;
+    const result = await invitations(env).sendDue(businessInvitationsPerRun, stage);
     return result.sent || result.retrying || result.failed || result.skipped ? { ...result } : undefined;
   });
 }
@@ -78,7 +82,7 @@ function sendBusinessInvitations(dependencies: WorkerDependencies, env: Env, ope
 export async function runClassifiedsMaintenance(dependencies: WorkerDependencies, env: Env, now: number) {
   const operationId = crypto.randomUUID();
   if (!(await isQualified(dependencies))) return;
-  const failure = (await Promise.allSettled([sweepPhotos(dependencies, env, operationId), expireAudits(dependencies, env, operationId, now), exportSupplySnapshot(dependencies, env, operationId, now), sendBusinessInvitations(dependencies, env, operationId)]))
+  const failure = (await Promise.allSettled([sweepPhotos(dependencies, env, operationId), expireAudits(dependencies, env, operationId, now), exportSupplySnapshot(dependencies, env, operationId, now), sendBusinessInvitationStage(dependencies, env, operationId, "invitation"), sendBusinessInvitationStage(dependencies, env, operationId, "reminder")]))
     .find(result => result.status === "rejected");
   if (failure) throw failure.reason;
 }

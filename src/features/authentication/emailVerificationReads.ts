@@ -45,14 +45,20 @@ export async function verificationDestination(uid: string, continuation: Verific
   return claim ?? "/minha-conta/anuncios";
 }
 
-/** A claim continues on its claim page only while that page answers: a claimable Business, or a transferred one whose contest is open. */
+/** A claim continues on its claim page only while that page answers: a claimable Business, or a transferred one whose contest is open. A failed lookup drops the continuation, never the verification. */
 export async function claimDestination(value: unknown) {
   const id = continuationId(value);
-  if (!id || !isPublicAdProfileId(id) || !await businessClaimVisible()) return undefined;
-  const business = await getBusinessUseCase({ id });
-  if (!business) return undefined;
-  if (business.isClaimable !== true && !await businessContestOpen(business.id)) return undefined;
-  return businessClaimPath(business);
+  if (!id || !isPublicAdProfileId(id)) return undefined;
+  try {
+    if (!await businessClaimVisible()) return undefined;
+    const business = await getBusinessUseCase({ id });
+    if (!business) return undefined;
+    if (business.isClaimable !== true && !await businessContestOpen(business.id)) return undefined;
+    return businessClaimPath(business);
+  }
+  catch {
+    return undefined;
+  }
 }
 
 const isClaimDestination = (destination: string) => destination.endsWith("/reivindicar");

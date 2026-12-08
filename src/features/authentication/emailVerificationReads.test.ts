@@ -71,3 +71,8 @@ test("a transferred Business continues to its claim page only while its contest 
   reads.contestOpen.mockResolvedValueOnce(false);
   expect(await verificationDestination("owner", { claim: businessId })).toBe("/minha-conta/anuncios");
 });
+test("a failed claim lookup falls back to the account instead of failing the verification", async () => {
+  reads.claimReleased.mockResolvedValue(true);
+  reads.business.mockRejectedValueOnce(new Error("Classifieds unavailable"));
+  expect(await verificationDestination("owner", { claim: "AbCdEfGhIjKlMnOpQrSt" })).toBe("/minha-conta/anuncios");
+});

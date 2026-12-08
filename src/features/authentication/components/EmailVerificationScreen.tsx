@@ -17,7 +17,7 @@ const adContent: EmailVerificationContent = {
 };
 const claimContent: EmailVerificationContent = {
   verifiedMessage: "Seu e-mail está confirmado. Você já pode enviar o pedido da página.",
-  unverifiedMessage: "Para pedir a página do negócio, confirme que tem acesso a este e-mail. Abra o link que enviamos; ele traz você de volta ao pedido.",
+  unverifiedMessage: "Para pedir a página do negócio, confirme que tem acesso a este e-mail. Depois de confirmar, volte à página do pedido para enviá-lo.",
   defaultDestination: "/minha-conta/anuncios",
   destinationLabel,
 };

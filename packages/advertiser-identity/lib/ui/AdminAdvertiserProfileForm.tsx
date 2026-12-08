@@ -13,7 +13,7 @@ import {
   type ActivityAreaCategory,
 } from "./ActivityAreaSelector";
 import { AdminAdvertiserProfileDuplicates } from "./AdminAdvertiserProfileDuplicates";
-import { AdminAdvertiserProfilePhotoField } from "./AdminAdvertiserProfilePhotoField";
+import { AdvertiserProfilePhotoPicker } from "./AdvertiserProfilePhotoPicker";
 import { AdminAdvertiserProfileSourceFields } from "./AdminAdvertiserProfileSourceFields";
 import { AdminAdvertiserProfileSubmitButton } from "./AdminAdvertiserProfileSubmitButton";
 import {
@@ -224,14 +224,16 @@ export default function AdminAdvertiserProfileForm({
         <Form {...form}>
           <form onSubmit={handleFormSubmit} className="space-y-6">
             {mode === "edit" && (
-              <AdminAdvertiserProfilePhotoField
+              <AdvertiserProfilePhotoPicker
+                alt="Foto do perfil"
+                loading={loading}
                 fileInputRef={fileInputRef}
                 handlePhotoChange={handlePhotoChange}
                 photoFile={photoFile}
                 photoPreview={photoPreview}
                 removePhoto={removePhoto}
+                uploadingPhoto={uploadingPhoto}
                 uploadError={uploadError}
-                disabled={busy}
               />
             )}
 

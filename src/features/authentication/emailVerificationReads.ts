@@ -10,6 +10,7 @@ import { verifyAdOwnershipUseCase } from "@/integrations/ads/use-cases/verifyAdO
 import { isPublicAdProfileId } from "@tudomacae/ads/publicDiscovery";
 import { businessClaimPath } from "@tudomacae/advertiser-identity/businessPresentation";
 import { businessClaimVisible } from "@/integrations/advertiser-identity/businessClaimVisibility";
+import { businessContestOpen } from "@/features/business-claim/BusinessContestLink";
 
 export interface VerificationContinuation {
   publication?: string | undefined;
@@ -44,12 +45,14 @@ export async function verificationDestination(uid: string, continuation: Verific
   return claim ?? "/minha-conta/anuncios";
 }
 
-/** A claim continues on its released claim page; the page itself decides whether the request is still possible. */
+/** A claim continues on its claim page only while that page answers: a claimable Business, or a transferred one whose contest is open. */
 export async function claimDestination(value: unknown) {
   const id = continuationId(value);
   if (!id || !isPublicAdProfileId(id) || !await businessClaimVisible()) return undefined;
   const business = await getBusinessUseCase({ id });
-  return business ? businessClaimPath(business) : undefined;
+  if (!business) return undefined;
+  if (business.isClaimable !== true && !await businessContestOpen(business.id)) return undefined;
+  return businessClaimPath(business);
 }
 
 const isClaimDestination = (destination: string) => destination.endsWith("/reivindicar");

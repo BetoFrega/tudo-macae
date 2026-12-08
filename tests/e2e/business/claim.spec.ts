@@ -139,7 +139,7 @@ test("visitante cria a conta no pedido, confirma o e-mail pelo link e volta ao p
     await expect(pageObject(page).getByText("Crie uma conta para pedir esta página. Depois, confirme o e-mail pelo link que vamos enviar.")).toBeVisible();
     await capture(page, testInfo, "18-visitante-cria-conta-no-pedido");
     await registrationPage.register(unregisteredCredentials.email, unregisteredCredentials.password);
-    await expect(pageObject(page).getByText(/o link que enviamos traz você de volta a este pedido/u)).toBeVisible();
+    await expect(pageObject(page).getByText(/volte a esta página para enviar o pedido/u)).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await capture(page, testInfo, "19-pedido-espera-a-confirmacao");
 

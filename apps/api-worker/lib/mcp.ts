@@ -13,7 +13,7 @@ import { classifiedsActor, classifiedsContext, classifiedsError } from "./classi
 import type { WorkerDependencies } from "./workerDependencies";
 
 /** Created Businesses' Activity Areas, so the web Worker can refresh the listings it caches. */
-export const mcpActivityAreasHeader = "x-classifieds-activity-areas";
+const mcpActivityAreasHeader = "x-classifieds-activity-areas";
 export const mcpMetadataPath = "/.well-known/oauth-protected-resource/api/mcp";
 
 const serverInfo = { name: "tudo-macae", title: "Tudo Macaé", version: "1.0.0" };

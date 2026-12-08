@@ -12,7 +12,7 @@ interface DemoArticleBase {
   createdDaysAgo: number;
 }
 
-export type DemoArticle = DemoArticleBase & (
+type DemoArticle = DemoArticleBase & (
   | { status: "draft" }
   | {
     status: "published";

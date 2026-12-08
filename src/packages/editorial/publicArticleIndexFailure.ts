@@ -1,4 +1,4 @@
-export type PublicArticleIndexFailureCategory = "configuration" | "canonical-read" | "identity" | "request" | "response" | "payload" | "flag-request" | "flag-response" | "flag-payload" | "unknown";
+type PublicArticleIndexFailureCategory = "configuration" | "canonical-read" | "identity" | "request" | "response" | "payload" | "flag-request" | "flag-response" | "flag-payload" | "unknown";
 
 export class PublicArticleIndexFailure extends Error {
   constructor(public readonly category: PublicArticleIndexFailureCategory, public readonly status?: number) {

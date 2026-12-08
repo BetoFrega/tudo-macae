@@ -1,5 +1,5 @@
 export interface ArticleSitemapItem { id: string; slug: string }
-export interface ArticleSitemapDependencies {
+interface ArticleSitemapDependencies {
   listProjection(): Promise<ArticleSitemapItem[]>;
   failed?(error: unknown): void;
 }

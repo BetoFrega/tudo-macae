@@ -57,7 +57,7 @@ function isEmailVerificationState(state: Record<string, unknown>): state is Reco
 }
 
 export async function readEmailVerificationFromBrowser(continuation: VerificationContinuation = {}): Promise<EmailVerificationValue> {
-  const value = await readJson(`/api/autenticacao/verificacao-email${querySuffix({ publication: continuation.publication, ad: continuation.ad })}`);
+  const value = await readJson(`/api/autenticacao/verificacao-email${querySuffix({ publication: continuation.publication, ad: continuation.ad, claim: continuation.claim })}`);
   if (value === null) return null;
   const state = asRecord(value);
   if (!state || !isEmailVerificationState(state)) throw new Error("Invalid email verification response");

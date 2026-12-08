@@ -65,6 +65,12 @@ function renderHumanChallenge(props: HumanChallengeProps) {
   return turnstileSiteKey ? <TurnstileChallenge siteKey={turnstileSiteKey} {...props} /> : null;
 }
 
+/** Signing up on a claim page makes the verification link return there. */
+function claimContinuation(pathname: string) {
+  const claim = /^\/negocio\/([^/]+)\/[^/]+\/reivindicar$/u.exec(pathname)?.[1];
+  return claim ? { claim } : {};
+}
+
 function installTestLogin(
   login: (email: string, password: string) => Promise<void>,
 ) {
@@ -81,7 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       readSession: readBrowserSession,
       readSessionAfterMutation: readBrowserSessionAfterMutation,
       login: loginWithPasswordRequest,
-      register,
+      register: credentials => register(credentials, claimContinuation(window.location.pathname)),
       logout: async () => {
         const result = await clearSessionCookie();
         if (!result.success) throw new Error("Session revocation refused");
@@ -94,6 +100,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return "Digite seu email para receber um link de recuperação.";
         if (mode === "login")
           return "Atualizamos o acesso. Se sua conta já existia, use Esqueci minha senha para definir uma nova senha pelo e-mail cadastrado.";
+        if (purpose === "claim-business")
+          return "Crie uma conta para pedir esta página. Depois, confirme o e-mail pelo link que vamos enviar.";
         if (purpose === "create-business")
           return mode === "register"
             ? "Crie uma conta para cadastrar seu negócio."

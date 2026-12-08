@@ -8,19 +8,11 @@ import {
   confirmEmailVerification,
 } from "@/integrations/authentication/verification";
 import {
-  continuationId,
+  verificationContinueUrl,
   verificationDestination as destination,
   type VerificationContinuation,
 } from "../emailVerificationReads";
-function continueUrl(continuation: VerificationContinuation = {}) {
-  const origin = process.env.PUBLIC_APP_ORIGIN;
-  if (!origin) return undefined;
-  const target = new URL("/minha-conta/verificar-email", origin);
-  if (continuation.publication)
-    target.searchParams.set("publication", continuation.publication);
-  if (continuation.ad) target.searchParams.set("ad", continuation.ad);
-  return target.href;
-}
+
 export async function sendEmailVerification(
   continuation: VerificationContinuation = {},
 ) {
@@ -34,14 +26,7 @@ export async function sendEmailVerification(
   try {
     const next = await destination(user.uid, continuation);
     return await requestEmailVerification(
-      continueUrl({
-        ...(next.startsWith("/publicar?")
-          ? { publication: continuationId(continuation.publication) }
-          : {}),
-        ...(next.startsWith("/anuncio/")
-          ? { ad: continuationId(continuation.ad) }
-          : {}),
-      }),
+      verificationContinueUrl(next, continuation),
     );
   }
   catch {
@@ -77,14 +62,7 @@ export async function correctEmailAddress(
     const next = await destination(user.uid, continuation);
     return await correctUnverifiedEmail(
       parsed.data,
-      continueUrl({
-        ...(next.startsWith("/publicar?")
-          ? { publication: continuationId(continuation.publication) }
-          : {}),
-        ...(next.startsWith("/anuncio/")
-          ? { ad: continuationId(continuation.ad) }
-          : {}),
-      }),
+      verificationContinueUrl(next, continuation),
     );
   }
   catch {

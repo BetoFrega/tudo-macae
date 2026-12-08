@@ -71,11 +71,12 @@ test("a visitor is asked to sign in before requesting", async () => {
   expect(screen.queryByRole("form")).not.toBeInTheDocument();
 });
 
-test("an account without a confirmed e-mail is sent to confirm it first", async () => {
+test("an account without a confirmed e-mail is told to confirm and come back, and can ask for a claim link", async () => {
   state.user = { uid: "owner", emailVerified: false };
   await claimRequest();
 
-  expect(screen.getByRole("link", { name: "Confirmar e-mail" })).toHaveAttribute("href", "/minha-conta/verificar-email");
+  expect(screen.getByText(/volte a esta página para enviar o pedido/u)).toBeVisible();
+  expect(screen.getByRole("link", { name: "Enviar um novo link ou corrigir o e-mail" })).toHaveAttribute("href", "/minha-conta/verificar-email?claim=business-id");
   expect(screen.queryByRole("form")).not.toBeInTheDocument();
 });
 

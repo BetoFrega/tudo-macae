@@ -15,8 +15,10 @@ export type AccountAccessResult = {
   verificationError?: string;
 };
 export interface AccountAccessDependencies {
+  /** `continueUrl` is where the sign-up verification link returns the person. */
   signUp(
     input: AccountCredentials,
+    continueUrl?: string,
   ): Promise<
     | {
       status: "created";
@@ -33,6 +35,7 @@ export interface AccountAccessDependencies {
   sendVerification(
     uid: string,
     sessionCredential: string,
+    continueUrl?: string,
   ): Promise<VerificationResult>;
   requestPasswordReset(email: string, challengeToken?: string): Promise<boolean | "challenged" | { retryAfter: number }>;
   resetPassword(
@@ -60,6 +63,7 @@ export function createAccountAccess(dependencies: AccountAccessDependencies) {
     account: Extract<SignUpOutcome, { status: "created" }>,
     uid: string,
     session: AccountAccessResult,
+    continueUrl: string | undefined,
   ): Promise<AccountAccessResult> {
     try {
       const verification
@@ -67,6 +71,7 @@ export function createAccountAccess(dependencies: AccountAccessDependencies) {
           ?? (await dependencies.sendVerification(
             uid,
             account.sessionCredential,
+            continueUrl,
           ));
       if (verification.status === "error")
         return { ...session, verificationError: verification.error };
@@ -81,21 +86,21 @@ export function createAccountAccess(dependencies: AccountAccessDependencies) {
     return session;
   }
   return {
-    async register(input: unknown): Promise<AccountAccessResult> {
+    async register(input: unknown, continueUrl?: string): Promise<AccountAccessResult> {
       const validation = registration.safeParse(input);
       if (!validation.success)
         return {
           success: false,
           error: validation.error.issues.map(i => i.message).join(", "),
         };
-      const account = await dependencies.signUp(validation.data);
+      const account = await dependencies.signUp(validation.data, continueUrl);
       if (account.status === "refused") return { success: false, error: refusalError(account) };
       const session = await dependencies.issueSession(
         account.sessionCredential,
         account.verificationCredential,
       );
       if (!session.success || !session.uid) return session;
-      return withVerification(account, session.uid, session);
+      return withVerification(account, session.uid, session, continueUrl);
     },
     async requestPasswordResetEmail(input: unknown) {
       const validation = z.object({ email: z.email(), challengeToken: z.string().max(2048).optional() }).safeParse(input);

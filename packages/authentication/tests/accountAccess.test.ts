@@ -153,8 +153,17 @@ test("registration and recovery forward the challenge token and explain a refuse
   const access = createAccountAccess(adapters);
   const refused = { success: false, error: "Confirme que você não é um robô e tente novamente." };
   expect(await access.register({ email: "ana@example.com", password: "abc123", challengeToken: "signup" })).toEqual(refused);
-  expect(adapters.signUp).toHaveBeenCalledWith({ email: "ana@example.com", password: "abc123", challengeToken: "signup" });
+  expect(adapters.signUp).toHaveBeenCalledWith({ email: "ana@example.com", password: "abc123", challengeToken: "signup" }, undefined);
   expect(adapters.issueSession).not.toHaveBeenCalled();
   expect(await access.requestPasswordResetEmail({ email: "ana@example.com", challengeToken: "reset" })).toEqual(refused);
   expect(adapters.requestPasswordReset).toHaveBeenCalledWith("ana@example.com", "reset");
+});
+
+test("a registration continuation reaches the sign-up and the fallback verification", async () => {
+  const adapters = dependencies();
+  const continueUrl = "https://www.tudomacae.com.br/minha-conta/verificar-email?claim=business";
+  const access = createAccountAccess(adapters);
+  await access.register({ email: "ana@example.com", password: "abc123" }, continueUrl);
+  expect(adapters.signUp).toHaveBeenCalledWith({ email: "ana@example.com", password: "abc123" }, continueUrl);
+  expect(adapters.sendVerification).toHaveBeenCalledWith("original-uid", "token", continueUrl);
 });

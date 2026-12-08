@@ -3,14 +3,20 @@ import { getCurrentUser } from "./actions/getCurrentUser";
 import { readEmailVerification } from "@/integrations/authentication/verification";
 import { listPublications, readPublication } from "@/integrations/ads/publication";
 import { accountReminder } from "@/features/authentication/accountReminder";
-import { AdvertiserProfileAccessError, getUserAdvertiserProfilesUseCase } from "@/packages/classifieds-api";
+import { AdvertiserProfileAccessError, getBusinessUseCase, getUserAdvertiserProfilesUseCase } from "@/packages/classifieds-api";
 import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
 import { AdOperationError } from "@tudomacae/ads/operationError";
 import { verifyAdOwnershipUseCase } from "@/integrations/ads/use-cases/verifyAdOwnershipUseCase";
+import { isPublicAdProfileId } from "@tudomacae/ads/publicDiscovery";
+import { businessClaimPath } from "@tudomacae/advertiser-identity/businessPresentation";
+import { businessClaimVisible } from "@/integrations/advertiser-identity/businessClaimVisibility";
+import { businessContestOpen } from "@/features/business-claim/BusinessContestLink";
 
 export interface VerificationContinuation {
   publication?: string | undefined;
   ad?: string | undefined;
+  /** The Business whose claim the person was asking for. */
+  claim?: string | undefined;
 }
 
 export function continuationId(value: unknown) {
@@ -35,7 +41,43 @@ export async function verificationDestination(uid: string, continuation: Verific
     }
     catch { /* A foreign or missing Ad cannot become a continuation. */ }
   }
-  return "/minha-conta/anuncios";
+  const claim = await claimDestination(continuation.claim);
+  return claim ?? "/minha-conta/anuncios";
+}
+
+/** A claim continues on its claim page only while that page answers: a claimable Business, or a transferred one whose contest is open. A failed lookup drops the continuation, never the verification. */
+export async function claimDestination(value: unknown) {
+  const id = continuationId(value);
+  if (!id || !isPublicAdProfileId(id)) return undefined;
+  try {
+    if (!await businessClaimVisible()) return undefined;
+    const business = await getBusinessUseCase({ id });
+    if (!business) return undefined;
+    if (business.isClaimable !== true && !await businessContestOpen(business.id)) return undefined;
+    return businessClaimPath(business);
+  }
+  catch {
+    return undefined;
+  }
+}
+
+const isClaimDestination = (destination: string) => destination.endsWith("/reivindicar");
+
+/** The verification link keeps only the continuation that `destination` resolved, so a refused one is never mailed. */
+export function verificationContinueUrl(destination: string, continuation: VerificationContinuation) {
+  const origin = process.env.PUBLIC_APP_ORIGIN;
+  if (!origin) return undefined;
+  const target = new URL("/minha-conta/verificar-email", origin);
+  const kept = destination.startsWith("/publicar?")
+    ? ["publication", continuation.publication]
+    : destination.startsWith("/anuncio/")
+      ? ["ad", continuation.ad]
+      : isClaimDestination(destination)
+        ? ["claim", continuation.claim]
+        : undefined;
+  const id = kept && continuationId(kept[1]);
+  if (kept && id) target.searchParams.set(kept[0]!, id);
+  return target.href;
 }
 
 export async function readEmailVerificationState(continuation: VerificationContinuation = {}): Promise<(Awaited<ReturnType<typeof readEmailVerification>> & { destination: string }) | null> {

@@ -9,6 +9,7 @@ export async function GET(request: Request) {
     return Response.json(await readEmailVerificationState({
       publication: params.get("publication") ?? undefined,
       ad: params.get("ad") ?? undefined,
+      claim: params.get("claim") ?? undefined,
     }), { headers });
   }
   catch (error) {

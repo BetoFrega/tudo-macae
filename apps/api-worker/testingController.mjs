@@ -111,6 +111,7 @@ async function deleteAccount({ database, classifiedsDatabase, classifiedsQualifi
 
 function latestMail({ messages }, input) {
   const recipient = input.newEmail ?? input.email;
+  if (typeof input.subject === "string") return messages.findLast(mail => mail.to === recipient && mail.subject === input.subject) ?? null;
   const purpose = input.mode === "resetPassword" ? "resetPassword" : "verifyEmail";
   return messages.findLast(mail => mail.to === recipient && mail.text.includes(purpose)) ?? null;
 }

@@ -19,7 +19,7 @@ import type { OfferEvent } from "./offerEvents";
 import type { BusinessClaimMail } from "./businessClaimMail";
 import { purgingCanonicalAnswers } from "./classifiedsCanonical";
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
-import { readIdentityAccount } from "./db/identityAccounts";
+import { readAdministratorEmails, readIdentityAccount } from "./db/identityAccounts";
 import { StoredClassifiedsDataError } from "./db/classifiedsSupport";
 
 type ClassifiedsErrorShape = z.infer<typeof classifiedsErrorSchema>;
@@ -108,7 +108,7 @@ export async function classifiedsContext(dependencies: {
     observeOffering: event => console.info(JSON.stringify({ event: "business_offering_catalog_operation", service: "api-worker", environment: env.WORKERS_ENVIRONMENT ?? "unknown", release: env.CF_VERSION_METADATA?.id ?? "unknown", correlationId: request.headers.get("x-request-id"), ...event })),
     photoUrl: dependencies.photoUrl, photos: dependencies.photos, offeringFlag: dependencies.offeringFlag,
     ...(dependencies.recordOfferEvent ? { recordOfferEvent: dependencies.recordOfferEvent } : {}),
-    ...(dependencies.sendMail ? { sendMail: dependencies.sendMail, publicOrigin: env.PUBLIC_APP_ORIGIN } : {}),
+    ...(dependencies.sendMail ? { sendMail: dependencies.sendMail, publicOrigin: env.PUBLIC_APP_ORIGIN, administratorEmails: () => readAdministratorEmails(dependencies.accounts) } : {}),
     claimsReleased: () => businessClaimReleased(env.FLAGS),
     // Deployments without BUSINESS_CLAIM_PHOTOS_BUCKET drop the binding, so the declared type overstates its presence.
     ...(env.BUSINESS_CLAIM_PHOTOS as R2Bucket | undefined ? { claimPhotos: createR2BusinessClaimPhotoStore(env.BUSINESS_CLAIM_PHOTOS) } : {}),

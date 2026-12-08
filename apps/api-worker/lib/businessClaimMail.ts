@@ -32,9 +32,31 @@ function ownerMail(notice: Extract<BusinessClaimNotice, { ownerEmail: string }>,
   };
 }
 
-/** Tells the claimant the decision; the approved owner gets the link to their Business's welcome. A contested owner gets their own notice. */
-export function businessClaimMail(notice: BusinessClaimNotice, publicOrigin: string): BusinessClaimMail {
+/** Points each administrator to the review queue; the claimant's identity and evidence stay in /admin, out of the inbox. */
+function administratorMails(notice: Extract<BusinessClaimNotice, { audience: "administrators" }>, title: string, publicOrigin: string, administratorEmails: readonly string[]): BusinessClaimMail[] {
+  const url = new URL("/admin/reivindicacoes", publicOrigin).href;
+  const message = {
+    claim_opened: { subject: `Novo pedido para assumir ${title}`, line: `Alguém pediu para assumir a página de ${title} no Tudo Macaé.` },
+    contest_opened: { subject: `Nova contestação de ${title}`, line: `Alguém contestou quem administra a página de ${title} no Tudo Macaé.` },
+  }[notice.outcome];
+  const closing = "O pedido espera a análise de um administrador.";
+  // One message per administrator, so no administrator sees another's address.
+  return administratorEmails.map(to => ({
+    to,
+    subject: message.subject,
+    text: `${message.line}\n${closing}\n${url}`,
+    html: `<p>${escapeHtml(message.line)}</p><p>${escapeHtml(closing)}</p><p><a href="${escapeHtml(url)}">Abrir os pedidos</a></p>`,
+  }));
+}
+
+/** Tells the claimant the decision; the approved owner gets the link to their Business's welcome. A contested owner gets their own notice, and administrators hear of each new request. */
+export function businessClaimMails(notice: BusinessClaimNotice, publicOrigin: string, administratorEmails: readonly string[]): BusinessClaimMail[] {
   const title = notice.businessTitle || "o negócio";
+  if ("audience" in notice) return administratorMails(notice, title, publicOrigin, administratorEmails);
+  return [claimantOrOwnerMail(notice, title, publicOrigin)];
+}
+
+function claimantOrOwnerMail(notice: Exclude<BusinessClaimNotice, { audience: "administrators" }>, title: string, publicOrigin: string): BusinessClaimMail {
   if ("ownerEmail" in notice) return ownerMail(notice, title);
   if (notice.outcome === "approved") {
     const url = new URL(`/minha-conta/negocios/${encodeURIComponent(notice.businessId)}/assumido`, publicOrigin).href;

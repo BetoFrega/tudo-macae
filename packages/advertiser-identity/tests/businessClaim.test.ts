@@ -18,6 +18,7 @@ test("an owner's claim waits for review and repeating it keeps the same request"
   await f.submit();
 
   expect(f.ledger().claims).toHaveLength(1);
+  expect(f.notices).toEqual([{ businessId: "business", businessTitle: "Café com Arte", audience: "administrators", outcome: "claim_opened" }]);
   expect(f.ledger().claims[0]).toMatchObject({ claimantId: "owner", claimantEmail: "owner@example.test", evidence: { kind: "cnpj", cnpj: "11222333000181" } });
   expect(f.business()).toEqual({ title: "Café com Arte", claimable: true, phones: ["22999990000"] });
   expect(await f.claims.readOwn({ businessId: "business", actor: owner })).toEqual({ claimable: true, contestable: false, owner: false, claim: { status: "pending", submittedAt: 1_000 } });
@@ -45,6 +46,7 @@ test("approval transfers the Business, settles the competing claim and is audite
   await f.submit();
   await f.submit(rival);
   const [ownerClaim, rivalClaim] = f.ledger().claims;
+  f.notices.length = 0;
 
   const result = await f.claims.review({ businessId: "business", claimId: ownerClaim!.id, expectedRevision: 2, operationId: "op-1", actor: admin, outcome: "approved", verification: "published_contact_call" });
 
@@ -64,6 +66,7 @@ test("a rejection tells the claimant why and lets them try again", async () => {
   const f = fixture();
   await f.submit();
   const claimId = f.ledger().claims[0]!.id;
+  f.notices.length = 0;
   await f.claims.review({ businessId: "business", claimId, expectedRevision: 1, operationId: "op-1", actor: admin, outcome: "rejected", reason: "O CNPJ é de outra empresa." });
 
   expect(await f.claims.readOwn({ businessId: "business", actor: owner })).toMatchObject({ claim: { status: "rejected", reason: "O CNPJ é de outra empresa." } });

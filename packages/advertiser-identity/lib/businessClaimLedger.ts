@@ -91,13 +91,14 @@ export function contestOf(ledger: BusinessClaimLedger, business: ClaimedBusiness
   return owning && { ownerEmail: owning.claimantEmail, publishedPhones: ledger.publishedPhones ?? [] };
 }
 
-/** A decision someone must hear about, sent after the commit: claimants hear their outcome; a contested owner hears of the contest and its end. */
+/** A decision someone must hear about, sent after the commit: claimants hear their outcome; a contested owner hears of the contest and its end; administrators hear of each new request so it waits in the review queue for as little time as possible. */
 export type BusinessClaimNotice = {
   businessId: string;
   businessTitle: string;
 } & (
   | { claimantEmail: string; outcome: "approved" | "rejected"; reason?: string }
   | { ownerEmail: string; outcome: "contested" | "kept" | "lost" }
+  | { audience: "administrators"; outcome: "claim_opened" | "contest_opened" }
 );
 
 /** Adds `claim` to the ledger, or keeps the claimant's pending request. A Business a claim transferred takes claims only as contests. */
@@ -109,7 +110,11 @@ export function admitClaim(ledger: BusinessClaimLedger, business: ClaimedBusines
   if (ledger.claims.filter(claim => claim.status === "pending").length >= maxPendingClaimsPerBusiness)
     throw new BusinessClaimError("limit");
   // The owner hears of every contest, so a legitimate owner can answer the reviewer's call.
-  const notices: BusinessClaimNotice[] = owning ? [{ businessId: input.businessId, businessTitle: business!.title, ownerEmail: owning.claimantEmail, outcome: "contested" }] : [];
+  const subject = { businessId: input.businessId, businessTitle: business!.title };
+  const notices: BusinessClaimNotice[] = [
+    ...(owning ? [{ ...subject, ownerEmail: owning.claimantEmail, outcome: "contested" as const }] : []),
+    { ...subject, audience: "administrators", outcome: owning ? "contest_opened" : "claim_opened" },
+  ];
   const change: BusinessClaimChange = { ledger: { ...ledger, revision: ledger.revision + 1, claims: [...ledger.claims, input.claim] } };
   return { change, created: true, notices };
 }

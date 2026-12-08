@@ -9,6 +9,27 @@ import { getCategoriesLive } from "@/features/categories/actions/getCategories";
 import { listAdsByUserUseCase } from "@/integrations/ads/use-cases/listAdsByUserUseCase";
 import { UserAdListClient } from "./UserAdListClient";
 import { removeUndefinedFields } from "@/lib/utils";
+import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
+import { publicImageRuntimeContext } from "@/integrations/public-images/runtimeContext";
+import type { Category } from "@tudomacae/categories/model";
+
+// Categories only label the cards, so the list stays up without them; a failure the Worker logged is not logged twice.
+async function categoriesOrEmpty(): Promise<Category[]> {
+  try {
+    return await getCategoriesLive();
+  }
+  catch (error) {
+    if (!(error instanceof ClassifiedsRequestError && error.serverReportedFailure)) {
+      console.error(JSON.stringify({
+        event: "ads.user_list.categories_read_failed", ...publicImageRuntimeContext(), outcome: "failed",
+        cause: error instanceof ClassifiedsRequestError ? error.code : "unexpected",
+        correlationId: error instanceof ClassifiedsRequestError ? error.requestId : crypto.randomUUID(),
+        route: "/minha-conta/anuncios",
+      }));
+    }
+    return [];
+  }
+}
 
 export default async function UserAdList() {
   const user = await getCurrentUser();
@@ -16,7 +37,7 @@ export default async function UserAdList() {
 
   const [ads, categories, publications, profiles] = await Promise.all([
     listAdsByUserUseCase({ userId: user.uid }),
-    getCategoriesLive(),
+    categoriesOrEmpty(),
     listPublications(user.uid),
     getUserAdvertiserProfiles(),
   ]);

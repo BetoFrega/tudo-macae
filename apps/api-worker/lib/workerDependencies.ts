@@ -1,6 +1,6 @@
 import type { JWTVerifyGetKey } from "jose";
 import type { createAuthenticationDiagnostics, AuthenticationDiagnosticEvent } from "@tudomacae/authentication/diagnostics";
-import type { ClassifiedsPhotos, ClassifiedsPhotoRenderer } from "./classifiedsPhotoHttp";
+import type { ClassifiedsPhotos } from "./classifiedsPhotoHttp";
 import type { CatalogFlagDecision } from "@tudomacae/advertiser-identity/offeringCatalog";
 import type { HumanChallengeUnavailable, HumanChallengeVerifier } from "./humanChallenge";
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
@@ -28,7 +28,6 @@ export type WorkerDependencies = {
   /** Absent closes Classifieds procedures; the composition root reads CLASSIFIEDS_DB. */
   classifiedsPersistence?: (env: Env) => ClassifiedsPersistence;
   classifiedsPhotos?: (env: Env, context?: { requestId?: string; sweepOperationId?: string }) => ClassifiedsPhotos;
-  classifiedsPhotoRenderer?: (env: Env) => ClassifiedsPhotoRenderer;
   classifiedsOfferingFlag?: (env: Env) => (id: string) => Promise<CatalogFlagDecision>;
   classifiedsPhotoUrl?: (path: string) => string;
   /** Records committed Classifieds supply; absent, each request composes PostHog delivery from the Worker's own token. */

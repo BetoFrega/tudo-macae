@@ -8,14 +8,12 @@ import { PhotoError, PhotoUploadLimited, type createPhotoLifecycle, type PhotoAc
 import { PersistenceConflict, PersistenceLimit } from "@tudomacae/classifieds-persistence";
 
 export type ClassifiedsPhotos = ReturnType<typeof createPhotoLifecycle>;
-export type ClassifiedsPhotoRenderer = (bytes: Uint8Array, width: number) => Promise<ReadableStream<Uint8Array>>;
 const widths = new Set<number>([...publicImageDeviceSizes, ...publicImageSizes]);
 export function isClassifiedsPhotoRoute(path: string) {
   return path.startsWith("/api/classifieds/photos/") || /^\/api\/(anuncios|publicacoes-pendentes)\/[^/]+\/fotos\/[^/]+$/.test(path);
 }
 type PhotoRequest = {
   request: Request; photos: ClassifiedsPhotos; actor(): Promise<PhotoActor | undefined>;
-  render?: ClassifiedsPhotoRenderer | undefined;
   report(error: unknown, operation: string): void;
 };
 type PhotoResult = NonNullable<Awaited<ReturnType<ClassifiedsPhotos["readAd"]>>>;
@@ -37,11 +35,11 @@ function legacyTargetStatus(adId: string, imageId: string, width: number | undef
   return undefined;
 }
 
-async function renderLegacyPhoto(input: PhotoRequest, result: PhotoResult, width: number | undefined) {
+function renderLegacyPhoto(input: PhotoRequest, result: PhotoResult, width: number | undefined) {
   const resize = width !== undefined && result.mimeType !== "image/gif" && !("delivered" in result);
-  if (resize && !input.render) throw new PhotoError("unavailable", "O redimensionamento da foto está indisponível.");
-  const body = input.request.method === "HEAD" ? null : resize ? await input.render!(result.bytes, Math.min(width!, 1920)) : new Uint8Array(result.bytes);
-  return new Response(body, { headers: { ...headers, "content-type": resize ? "image/webp" : result.mimeType } });
+  if (resize) throw new PhotoError("unavailable", "O redimensionamento da foto está indisponível.");
+  const body = input.request.method === "HEAD" ? null : new Uint8Array(result.bytes);
+  return new Response(body, { headers: { ...headers, "content-type": result.mimeType } });
 }
 
 async function serveLegacyPhoto(input: PhotoRequest, url: URL, [, owner, encodedAdId, encodedImageId]: RegExpExecArray) {

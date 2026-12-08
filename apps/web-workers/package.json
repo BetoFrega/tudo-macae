@@ -21,7 +21,7 @@
   },
   "devDependencies": {
     "@tailwindcss/typography": "^0.5.20",
-    "@cloudflare/vite-plugin": "1.70.2",
+    "@cloudflare/vite-plugin": "1.71.0",
     "@vitejs/plugin-rsc": "^0.5.40",
     "@vinext/cloudflare": "1.5.0",
     "react-server-dom-webpack": "^19.2.6",

@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
-import { createBusinessInvitations, type BusinessInvitationMessage } from "@tudomacae/advertiser-identity/businessInvitation";
+import { createBusinessInvitations, type BusinessInvitationMessage, type BusinessInvitationStage } from "@tudomacae/advertiser-identity/businessInvitation";
 import { createClassifiedsPersistence, createClassifiedsCapabilities } from "../classifieds";
 import { createClassifiedsBusinessInvitationStore } from "../lib/db/classifiedsBusinessInvitations";
-import { businessInvitationMail } from "../lib/businessInvitationMail";
-import { businessInvitationsReleased } from "../lib/businessClaimRelease";
+import { businessInvitationMail, businessInvitationReminderMail } from "../lib/businessInvitationMail";
+import { businessInvitationRemindersReleased, businessInvitationsReleased } from "../lib/businessClaimRelease";
 import { now, profile, save, classifiedsDatabase } from "./classifiedsRuntimeHarness";
 
 const claimable = (id: string, title: string) => {
@@ -16,6 +16,14 @@ async function load(businessId: string, email: string) {
   await (await classifiedsDatabase()).prepare(`INSERT INTO classifieds_records (kind, namespace, id, body, version)
     VALUES ('operation', 'business_invitations', ?1, json_object('email', ?2, 'status', 'pending', 'createdAt', ?3, 'attempts', 0), lower(hex(randomblob(16))))
     ON CONFLICT(kind, namespace, id) DO NOTHING`).bind(businessId, email, now).run();
+}
+
+/** The operator reminder queue statement from docs/agents/business-invitations.md. */
+async function queueReminder(businessId: string) {
+  await (await classifiedsDatabase()).prepare(`UPDATE classifieds_records
+    SET body = json_set(body, '$.reminder', json_object('status', 'pending', 'attempts', 0)), version = lower(hex(randomblob(16)))
+    WHERE kind = 'operation' AND namespace = 'business_invitations' AND id = ?1
+      AND json_extract(body, '$.status') = 'sent' AND json_extract(body, '$.reminder') IS NULL`).bind(businessId).run();
 }
 
 test("loaded invitations go out once, link the claim page, and an unsubscribe stops the address", async () => {
@@ -42,10 +50,10 @@ test("loaded invitations go out once, link the claim page, and an unsubscribe st
 
   // A run that read "bar" before it went out loses the claim instead of sending it again.
   const stale = { email: "dono@cafe.test", status: "pending" as const, createdAt: now, attempts: 0 };
-  expect(await createClassifiedsBusinessInvitationStore(persistence).claim("bar", stale, { ...stale, status: "sending", attempts: 1, token: "late" })).toBe(false);
+  expect(await createClassifiedsBusinessInvitationStore(persistence).claim("bar", stale, { ...stale, status: "sending", attempts: 1, token: "late" }, "invitation")).toBe(false);
   // A run that read "owned" as claimable before its owner was approved loses the claim.
   const owned = { ...stale, email: "dono@owned.test" };
-  expect(await createClassifiedsBusinessInvitationStore(persistence).claim("owned", owned, { ...owned, status: "sending", attempts: 1, token: "owned" })).toBe(false);
+  expect(await createClassifiedsBusinessInvitationStore(persistence).claim("owned", owned, { ...owned, status: "sending", attempts: 1, token: "owned" }, "invitation")).toBe(false);
 
   // A reload never resets an invitation that already went out.
   await load("bar", "dono@cafe.test");
@@ -54,7 +62,7 @@ test("loaded invitations go out once, link the claim page, and an unsubscribe st
   expect(await anonymous.write("invitations.unsubscribe", { token: "token-1" })).toEqual({ unsubscribed: true });
   // A run that checked the address before the unsubscribe committed still loses the claim.
   const cafe = { email: "dono@cafe.test", status: "pending" as const, createdAt: now, attempts: 0 };
-  expect(await createClassifiedsBusinessInvitationStore(persistence).claim("cafe", cafe, { ...cafe, status: "sending", attempts: 1, token: "raced" })).toBe(false);
+  expect(await createClassifiedsBusinessInvitationStore(persistence).claim("cafe", cafe, { ...cafe, status: "sending", attempts: 1, token: "raced" }, "invitation")).toBe(false);
 
   expect(await invitations.sendDue(10)).toEqual({ sent: 0, retrying: 0, failed: 0, skipped: 2 });
   expect(sent).toHaveLength(1);
@@ -64,6 +72,39 @@ test("loaded invitations go out once, link the claim page, and an unsubscribe st
   });
   const suppressions = await persistence.page({ kind: "operation", namespace: "email_suppressions" });
   expect(JSON.stringify(suppressions.items)).not.toContain("dono@cafe.test");
+});
+
+test("a queued reminder goes out once to a sent invitation, with its unsubscribe link", async () => {
+  await save(claimable("cafe", "Café com Arte"), claimable("bar", "Bar do Zé"));
+  await load("cafe", "dono@cafe.test");
+  await load("bar", "dono@bar.test");
+  const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
+  const sent: [BusinessInvitationStage, BusinessInvitationMessage][] = [];
+  const invitations = createBusinessInvitations({
+    store: createClassifiedsBusinessInvitationStore(persistence),
+    send: async (message, stage) => {
+      sent.push([stage, message]);
+    },
+    now: () => now,
+    newToken: () => `token-${sent.length + 1}`,
+  });
+  await queueReminder("cafe");
+  expect(await invitations.sendDue(10, "reminder")).toEqual({ sent: 0, retrying: 0, failed: 0, skipped: 0 });
+
+  await invitations.sendDue(10);
+  await queueReminder("cafe");
+  // A second queue statement never resets a reminder already queued or sent.
+  expect(await invitations.sendDue(10, "reminder")).toEqual({ sent: 1, retrying: 0, failed: 0, skipped: 0 });
+  await queueReminder("cafe");
+  expect(await invitations.sendDue(10, "reminder")).toEqual({ sent: 0, retrying: 0, failed: 0, skipped: 0 });
+
+  const [stage, message] = sent.at(-1)!;
+  expect(stage).toBe("reminder");
+  expect(message).toMatchObject({ to: "dono@cafe.test", unsubscribeToken: sent.find(([, first]) => first.to === "dono@cafe.test")![1].unsubscribeToken });
+  const mail = businessInvitationReminderMail(message, "https://tudomacae.test");
+  expect(mail.subject).toBe("Lembrete: a página de Café com Arte no Tudo Macaé continua sem responsável");
+  expect(mail.text).toContain("https://tudomacae.test/negocio/cafe/cafe-com-arte/reivindicar");
+  expect(mail.text).toContain(`https://tudomacae.test/convites/descadastrar/${message.unsubscribeToken}`);
 });
 
 const flags = (values: Record<string, boolean | "error">) => ({
@@ -77,4 +118,11 @@ test("invitations go out only while both the claim and the invitation flags are 
   expect(await businessInvitationsReleased(flags({ "business-claim": true }))).toBe(false);
   expect(await businessInvitationsReleased(flags({ "business-claim": true, "business-invitation-email": "error" }))).toBe(false);
   expect(await businessInvitationsReleased(undefined)).toBe(false);
+});
+
+test("reminders go out only while both the claim and the reminder flags are on", async () => {
+  expect(await businessInvitationRemindersReleased(flags({ "business-claim": true, "business-invitation-reminder-email": true }))).toBe(true);
+  expect(await businessInvitationRemindersReleased(flags({ "business-claim": false, "business-invitation-reminder-email": true }))).toBe(false);
+  expect(await businessInvitationRemindersReleased(flags({ "business-claim": true, "business-invitation-email": true }))).toBe(false);
+  expect(await businessInvitationRemindersReleased(flags({ "business-claim": true, "business-invitation-reminder-email": "error" }))).toBe(false);
 });

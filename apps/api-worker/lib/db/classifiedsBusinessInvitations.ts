@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { PersistenceConflict, type ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import { asBody } from "@tudomacae/classifieds-persistence/records";
-import { businessInvitationSchema, type BusinessInvitationStore } from "@tudomacae/advertiser-identity/businessInvitation";
+import { businessInvitationSchema, stageDelivery, stagePending, type BusinessInvitationStore } from "@tudomacae/advertiser-identity/businessInvitation";
 import { businessClaimPath } from "@tudomacae/advertiser-identity/businessPresentation";
 import { isClaimableAdvertiserProfile } from "@tudomacae/advertiser-identity/model";
 import { allRecords, jsonValue, parseStored, profileData } from "./classifiedsSupport";
@@ -23,11 +23,11 @@ function suppressionId(email: string) {
 
 export function createClassifiedsBusinessInvitationStore(persistence: ClassifiedsPersistence): BusinessInvitationStore {
   return {
-    async pending(limit) {
+    async pending(limit, stage) {
       const { items } = await allRecords(persistence, { kind: "operation", namespace: businessInvitationNamespace });
       return items
         .map(record => ({ businessId: record.id, invitation: parseStored(businessInvitationSchema, record.body) }))
-        .filter(entry => entry.invitation.status === "pending")
+        .filter(entry => stagePending(entry.invitation, stage))
         .sort((left, right) => left.invitation.createdAt - right.invitation.createdAt || left.businessId.localeCompare(right.businessId))
         .slice(0, limit);
     },
@@ -51,12 +51,12 @@ export function createClassifiedsBusinessInvitationStore(persistence: Classified
         return null;
       });
     },
-    async claim(businessId, previous, next) {
+    async claim(businessId, previous, next, stage) {
       try {
         return await persistence.transact(null, async (tx) => {
           const current = await tx.read("operation", businessId, businessInvitationNamespace);
           const stored = current && parseStored(businessInvitationSchema, current.body);
-          if (stored?.status !== "pending" || stored.attempts !== previous.attempts) return false;
+          if (!stored || !stagePending(stored, stage) || stageDelivery(stored, stage)!.attempts !== stageDelivery(previous, stage)?.attempts) return false;
           // Guarded reads make an unsubscribe or an ownership approval that commits first win over this claim.
           if (await tx.read("operation", suppressionId(stored.email), suppressionNamespace)) return false;
           const profile = await tx.read("profile", businessId);

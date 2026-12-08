@@ -1,27 +1,28 @@
 import { expect, test } from "vitest";
-import { createBusinessInvitations, type BusinessInvitation, type BusinessInvitationMessage, type InvitedBusiness } from "../businessInvitation";
+import { createBusinessInvitations, stageDelivery, stagePending, type BusinessInvitation, type BusinessInvitationMessage, type BusinessInvitationStage, type InvitedBusiness } from "../businessInvitation";
 
-function fixture(options: { businesses?: Record<string, InvitedBusiness | null>; suppressed?: string[]; fail?: (message: BusinessInvitationMessage) => Error | undefined } = {}) {
-  const invitations = new Map<string, BusinessInvitation>([
-    ["cafe", { email: "dono@cafe.test", status: "pending", createdAt: 1, attempts: 0 }],
-  ]);
+function fixture(options: { businesses?: Record<string, InvitedBusiness | null>; suppressed?: string[]; fail?: (message: BusinessInvitationMessage) => Error | undefined; invitations?: Record<string, BusinessInvitation> } = {}) {
+  const invitations = new Map<string, BusinessInvitation>(Object.entries(options.invitations ?? {
+    cafe: { email: "dono@cafe.test", status: "pending", createdAt: 1, attempts: 0 },
+  }));
   const businesses = options.businesses ?? { cafe: { title: "Café com Arte", claimable: true, claimPath: "/negocio/cafe/cafe-com-arte/reivindicar" } };
   const suppressed = new Set(options.suppressed ?? []);
   const sent: BusinessInvitationMessage[] = [];
+  const stages: BusinessInvitationStage[] = [];
   const saved: [string, BusinessInvitation][] = [];
   let tokens = 0;
   const invites = createBusinessInvitations({
     store: {
-      pending: async limit => [...invitations].filter(([, invitation]) => invitation.status === "pending").slice(0, limit).map(([businessId, invitation]) => ({ businessId, invitation })),
+      pending: async (limit, stage) => [...invitations].filter(([, invitation]) => stagePending(invitation, stage)).slice(0, limit).map(([businessId, invitation]) => ({ businessId, invitation })),
       business: async id => businesses[id] ?? null,
       suppressed: async email => suppressed.has(email),
       save: async (id, invitation) => {
         invitations.set(id, invitation);
         saved.push([id, invitation]);
       },
-      claim: async (id, previous, next) => {
+      claim: async (id, previous, next, stage) => {
         const current = invitations.get(id);
-        if (current?.status !== "pending" || current.attempts !== previous.attempts) return false;
+        if (!current || !stagePending(current, stage) || stageDelivery(current, stage)!.attempts !== stageDelivery(previous, stage)?.attempts) return false;
         invitations.set(id, next);
         saved.push([id, next]);
         return true;
@@ -32,15 +33,16 @@ function fixture(options: { businesses?: Record<string, InvitedBusiness | null>;
         return Boolean(entry);
       },
     },
-    send: async (message) => {
+    send: async (message, stage) => {
       const error = options.fail?.(message);
       if (error) throw error;
       sent.push(message);
+      stages.push(stage);
     },
     now: () => 100,
     newToken: () => `token-${++tokens}`,
   });
-  return { invites, invitations, sent, saved, suppressed };
+  return { invites, invitations, sent, saved, suppressed, stages };
 }
 
 test("sends a pending invitation once with the claim page and an unsubscribe token", async () => {
@@ -102,4 +104,37 @@ test("a run that loses the claim to an overlapping run sends nothing", async () 
 
   expect(await invites.sendDue(10)).toEqual({ sent: 0, retrying: 0, failed: 0, skipped: 0 });
   expect(sent).toEqual([]);
+});
+
+const delivered: BusinessInvitation = { email: "dono@cafe.test", status: "sent", createdAt: 1, attempts: 1, token: "token-0", sentAt: 50 };
+
+test("sends a queued reminder once, with the invitation's unsubscribe token", async () => {
+  const { invites, invitations, sent, stages } = fixture({ invitations: {
+    cafe: { ...delivered, reminder: { status: "pending", attempts: 0 } },
+    bar: { ...delivered, email: "dono@bar.test" },
+  }, businesses: {
+    cafe: { title: "Café com Arte", claimable: true, claimPath: "/negocio/cafe/cafe-com-arte/reivindicar" },
+    bar: { title: "Bar", claimable: true, claimPath: "/x" },
+  } });
+
+  expect(await invites.sendDue(10)).toEqual({ sent: 0, retrying: 0, failed: 0, skipped: 0 });
+  expect(await invites.sendDue(10, "reminder")).toEqual({ sent: 1, retrying: 0, failed: 0, skipped: 0 });
+  expect(sent).toEqual([{ to: "dono@cafe.test", businessTitle: "Café com Arte", claimPath: "/negocio/cafe/cafe-com-arte/reivindicar", unsubscribeToken: "token-0" }]);
+  expect(stages).toEqual(["reminder"]);
+  expect(invitations.get("cafe")).toMatchObject({ status: "sent", sentAt: 50, attempts: 1, reminder: { status: "sent", attempts: 1, sentAt: 100 } });
+
+  expect(await invites.sendDue(10, "reminder")).toEqual({ sent: 0, retrying: 0, failed: 0, skipped: 0 });
+  expect(sent).toHaveLength(1);
+});
+
+test("a reminder waits for its invitation to go out and never reaches an unsubscribed address", async () => {
+  const { invites, invitations, sent } = fixture({ suppressed: ["dono@bar.test"], invitations: {
+    cafe: { email: "dono@cafe.test", status: "pending", createdAt: 1, attempts: 0, reminder: { status: "pending", attempts: 0 } },
+    bar: { ...delivered, email: "dono@bar.test", reminder: { status: "pending", attempts: 0 } },
+  }, businesses: { bar: { title: "Bar", claimable: true, claimPath: "/x" }, cafe: { title: "Café", claimable: true, claimPath: "/y" } } });
+
+  expect(await invites.sendDue(10, "reminder")).toEqual({ sent: 0, retrying: 0, failed: 0, skipped: 1 });
+  expect(sent).toEqual([]);
+  expect(invitations.get("bar")).toMatchObject({ status: "sent", reminder: { status: "skipped", skipReason: "suppressed" } });
+  expect(invitations.get("cafe")).toMatchObject({ status: "pending", reminder: { status: "pending" } });
 });

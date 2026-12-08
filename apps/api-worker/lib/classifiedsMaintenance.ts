@@ -1,6 +1,6 @@
 import { classifiedsFailureCause } from "../diagnostics";
 import type { WorkerDependencies } from "./workerDependencies";
-import { businessInvitationsReleased } from "./businessClaimRelease";
+import { businessInvitationRemindersReleased, businessInvitationsReleased } from "./businessClaimRelease";
 
 /** Invitations per hourly run; a small batch keeps a new sender's volume gradual. */
 export const businessInvitationsPerRun = 10;
@@ -74,11 +74,22 @@ function sendBusinessInvitations(dependencies: WorkerDependencies, env: Env, ope
   });
 }
 
+/** Sends the next batch of queued invitation reminders while the claim and reminder flags are on. */
+function sendBusinessInvitationReminders(dependencies: WorkerDependencies, env: Env, operationId: string) {
+  const invitations = dependencies.classifiedsBusinessInvitations;
+  if (!invitations) return;
+  return runTask(env, "classifieds.business_invitations.remind", operationId, async () => {
+    if (!(await businessInvitationRemindersReleased(env.FLAGS))) return undefined;
+    const result = await invitations(env).sendDue(businessInvitationsPerRun, "reminder");
+    return result.sent || result.retrying || result.failed || result.skipped ? { ...result } : undefined;
+  });
+}
+
 /** One hourly trigger qualifies once and runs every task under one operation id; a failure in one never skips the others. */
 export async function runClassifiedsMaintenance(dependencies: WorkerDependencies, env: Env, now: number) {
   const operationId = crypto.randomUUID();
   if (!(await isQualified(dependencies))) return;
-  const failure = (await Promise.allSettled([sweepPhotos(dependencies, env, operationId), expireAudits(dependencies, env, operationId, now), exportSupplySnapshot(dependencies, env, operationId, now), sendBusinessInvitations(dependencies, env, operationId)]))
+  const failure = (await Promise.allSettled([sweepPhotos(dependencies, env, operationId), expireAudits(dependencies, env, operationId, now), exportSupplySnapshot(dependencies, env, operationId, now), sendBusinessInvitations(dependencies, env, operationId), sendBusinessInvitationReminders(dependencies, env, operationId)]))
     .find(result => result.status === "rejected");
   if (failure) throw failure.reason;
 }

@@ -29,3 +29,10 @@ export async function businessInvitationsReleased(flags: FlagshipBinding | undef
   const details = await flags.getBooleanDetails("business-invitation-email", false);
   return !details.errorCode && details.value === true;
 }
+
+/** The single reminder after a delivered invitation links to the same claim page, so it needs claims released too. */
+export async function businessInvitationRemindersReleased(flags: FlagshipBinding | undefined): Promise<boolean> {
+  if (!flags || !(await businessClaimReleased(flags))) return false;
+  const details = await flags.getBooleanDetails("business-invitation-reminder-email", false);
+  return !details.errorCode && details.value === true;
+}

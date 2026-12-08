@@ -17,7 +17,7 @@ import { createR2SupplySnapshotDestination } from "./lib/storage/classifiedsSupp
 import { readInternalAccountIds } from "./lib/db/identityAccounts";
 import { createBusinessInvitations } from "@tudomacae/advertiser-identity/businessInvitation";
 import { createClassifiedsBusinessInvitationStore } from "./lib/db/classifiedsBusinessInvitations";
-import { businessInvitationMail } from "./lib/businessInvitationMail";
+import { businessInvitationMail, businessInvitationReminderMail } from "./lib/businessInvitationMail";
 
 /** Media over the editorial D1 and Hosted Images; absent until the deployment binds EDITORIAL_DB. */
 function createProductionEditorialMedia(env: Env, send: typeof fetch = fetch): EditorialMediaService | undefined {
@@ -53,7 +53,7 @@ export function createProductionClassifiedsDependencies(env: Env & { PUBLIC_IMAG
     },
     classifiedsBusinessInvitations: () => createBusinessInvitations({
       store: createClassifiedsBusinessInvitationStore(createClassifiedsPersistence({ database })),
-      send: message => env.EMAIL.send({ ...businessInvitationMail(message, env.PUBLIC_APP_ORIGIN), from: env.EMAIL_FROM }).then(() => undefined),
+      send: (message, stage) => env.EMAIL.send({ ...(stage === "reminder" ? businessInvitationReminderMail : businessInvitationMail)(message, env.PUBLIC_APP_ORIGIN), from: env.EMAIL_FROM }).then(() => undefined),
       now: Date.now,
       newToken: () => crypto.randomUUID(),
     }),

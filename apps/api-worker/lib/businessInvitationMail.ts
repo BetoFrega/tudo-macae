@@ -13,7 +13,7 @@ export function businessInvitationMail(message: BusinessInvitationMessage, publi
   const title = message.businessTitle;
   const subject = `${title} já está no Tudo Macaé. Assuma a página do seu negócio`;
   const paragraphs = [
-    `Olá! ${title} aparece no catálogo de negócios do Tudo Macaé, o site de notícias e classificados de Macaé. Montamos a página com informações públicas, e ela ainda não tem um responsável.`,
+    `Olá! ${title} aparece no Tudo Macaé, o catálogo de negócios e anúncios de Macaé. Montamos a página com informações públicas, e ela ainda não tem um responsável.`,
     "Assumir a página é gratuito. Depois de aprovado, você corrige telefone e WhatsApp, troca a foto, escolhe as categorias e publica anúncios em nome do negócio.",
     "Para pedir, entre com uma conta do Tudo Macaé e informe o CNPJ do negócio. Nossa equipe confere os dados e responde por e-mail.",
   ];

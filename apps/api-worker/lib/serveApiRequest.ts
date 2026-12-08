@@ -9,6 +9,7 @@ import { blogReadInput, blogWriteInput } from "@tudomacae/editorial-blog/protoco
 import { MediaIngestionError } from "@tudomacae/media/ingestionPolicy";
 import { classifiedsActor, classifiedsContext } from "./classifiedsHttp";
 import { authentication } from "./authentication";
+import { verificationContinuationHeader } from "@tudomacae/authentication/email-verification";
 import { isMachineAuthPath, readBoundedBody, rejectRequest, requestBodyLimit, trustForwardedAddress } from "./apiRequestAdmission";
 import { isIdentityReader } from "./serviceIdentity";
 import { isMediaRoute, mediaContext, serveMedia } from "./mediaHttp";
@@ -166,7 +167,8 @@ async function withSignUpVerification(request: Request, env: Env, path: string, 
   });
   let delivery;
   try {
-    delivery = await verification.send(account.user.id);
+    // The verification delivery refuses a continuation outside the public origin.
+    delivery = await verification.send(account.user.id, request.headers.get(verificationContinuationHeader) ?? undefined);
   }
   catch {
     delivery = {

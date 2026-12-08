@@ -119,16 +119,18 @@ function ClaimRequest({ businessId, photosEnabled, signedIn, emailVerified, owne
   }
   if (!emailVerified) {
     return (
-      <p className="mt-3">
-        Confirme o e-mail da sua conta antes de pedir esta página.
-        {" "}
+      <div className="mt-3 space-y-3">
+        <p>Falta confirmar o e-mail da sua conta. Enviamos um link para ele: abra a mensagem e toque em Confirmar e-mail. O link traz você de volta a este pedido.</p>
         <Link
-          href="/minha-conta/verificar-email"
-          className="font-medium text-primary underline underline-offset-4"
+          href={`/minha-conta/verificar-email?claim=${encodeURIComponent(businessId)}`}
+          className="
+            inline-flex min-h-11 items-center font-medium text-primary underline
+            underline-offset-4
+          "
         >
-          Confirmar e-mail
+          Não recebeu? Reenviar ou corrigir o e-mail
         </Link>
-      </p>
+      </div>
     );
   }
   if (owner) return <p role="status" className="mt-3">Esta página já é administrada pela sua conta.</p>;

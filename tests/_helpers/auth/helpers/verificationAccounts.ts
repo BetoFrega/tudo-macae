@@ -28,6 +28,26 @@ type VerificationLinkOptions = {
   publication?: string;
   newEmail?: string;
 };
+
+/** Reads the mailed link as sent, pointed at the target, so its own continuation is what the test follows. */
+export async function readDisposableSignUpLink(email: string) {
+  await account(email);
+  const mail = await workerFixture<{ text: string } | null>("/mail", { email, mode: "verifyEmail" });
+  const link = mail?.text.split("\n").find(line => line.startsWith("http"));
+  if (!link) throw new Error("Application did not emit the authentication message");
+  const origin = new URL(playwrightTarget().origin);
+  const target = new URL(link);
+  target.protocol = origin.protocol;
+  target.host = origin.host;
+  const continuation = target.searchParams.get("continueUrl");
+  if (continuation) {
+    const next = new URL(continuation);
+    next.protocol = origin.protocol;
+    next.host = origin.host;
+    target.searchParams.set("continueUrl", next.href);
+  }
+  return target.href;
+}
 export async function readDisposableVerificationLink(
   email: string,
   options: VerificationLinkOptions = {},

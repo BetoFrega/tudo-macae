@@ -151,3 +151,27 @@ test("an active durable authority admits authentication without any outbound req
   expect(response.status).toBe(200);
   expect(unexpectedOutboundRequests).toEqual([]);
 });
+
+test("a sign-up started on a claim mails a link that returns to that claim, and never to another site", async () => {
+  const worker = await start();
+  const signUp = (email: string, continuation: string) => worker.dispatchFetch(
+    "http://authentication.test/api/auth/sign-up/email",
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "origin": "http://authentication.test",
+        "x-verification-continue-url": continuation,
+      },
+      body: JSON.stringify({ email, password: "abc123" }),
+    },
+  );
+  const claim = "http://authentication.test/minha-conta/verificar-email?claim=business-1";
+  expect((await signUp("claimant@example.com", claim)).status).toBe(200);
+  const link = new URL(emails.at(-1)!.text.split("\n")[1]!);
+  expect(link.searchParams.get("continueUrl")).toBe(claim);
+
+  const foreign = await signUp("redirected@example.com", "https://elsewhere.test/minha-conta/verificar-email");
+  expect(await foreign.json()).toMatchObject({ verification: { status: "error" } });
+  expect(emails.filter(mail => mail.to === "redirected@example.com")).toHaveLength(0);
+});

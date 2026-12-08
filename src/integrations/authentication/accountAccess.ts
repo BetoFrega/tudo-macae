@@ -3,17 +3,23 @@ import { configuredAuthenticationClient } from "@tudomacae/authentication-client
 import { installWorkerSession } from "./authority";
 import { createAccountAccess, type AccountAccessDependencies } from "@tudomacae/authentication/account-access";
 import { requestEmailVerification } from "./verification";
+import { verificationContinuationHeader } from "@tudomacae/authentication/email-verification";
 
 import { authenticationRetryAfter } from "./rateLimit";
 import { authenticationRetryMessage } from "@tudomacae/authentication/password-login";
 
 type SignUp = AccountAccessDependencies["signUp"];
 
-async function signUpWithWorker({ challengeToken, ...credentials }: Parameters<SignUp>[0]): ReturnType<SignUp> {
+function withVerificationContinuation(headers: Headers, continueUrl: string | undefined) {
+  if (continueUrl) headers.set(verificationContinuationHeader, continueUrl);
+  return headers;
+}
+
+async function signUpWithWorker({ challengeToken, ...credentials }: Parameters<SignUp>[0], continueUrl?: string): ReturnType<SignUp> {
   const client = configuredAuthenticationClient();
   const response = await client.request("/api/auth/sign-up/email", {
     body: credentials,
-    headers: withHumanChallenge(await authenticationNetworkHeaders(), challengeToken),
+    headers: withVerificationContinuation(withHumanChallenge(await authenticationNetworkHeaders(), challengeToken), continueUrl),
   });
   const retryAfter = authenticationRetryAfter(response);
   if (retryAfter !== null) return { status: "refused", retryAfter };
@@ -39,7 +45,7 @@ async function signUpWithWorker({ challengeToken, ...credentials }: Parameters<S
 export const accountAccess = createAccountAccess({
   signUp: signUpWithWorker,
   issueSession: installWorkerSession,
-  sendVerification: () => requestEmailVerification(),
+  sendVerification: (_uid, _credential, continueUrl) => requestEmailVerification(continueUrl),
   async requestPasswordReset(email, challengeToken) {
     const response = await configuredAuthenticationClient().request("/api/auth/request-password-reset", {
       body: { email },

@@ -13,10 +13,13 @@ import { installUserSession } from "../_helpers/auth/helpers/authentication";
 import { createClaimableProfileFixture } from "../_helpers/advertiser-profile/profileFixtures";
 import { deleteProfileFixture } from "../../_helpers/auth/db/deleteFixtureDocuments";
 import { makeRandomString } from "../../_helpers/makeRandomString";
+import { readDisposableSignUpLink } from "../../_helpers/auth/helpers/verificationAccounts";
 
 // Only the vinext renderer evaluates Flagship flags; it reads Wrangler's local flag store.
 const flagshipApp = "bbf7fbfb-4575-410d-b948-bb1c47ef30ff";
 test.skip(e2eRenderer() !== "vinext", "The business-claim flag is read only through the web Worker's Flagship binding.");
+// The sign-up journey follows a native verification link, which must not become a trace or video artifact.
+test.use({ trace: "off", video: "off" });
 
 function setLocalFlag(flag: "business-claim" | "business-claim-photo" | "business-claim-contest", state: "on" | "off") {
   const base = ["exec", "wrangler", "flagship", "flags"];
@@ -114,6 +117,51 @@ test("dono pede a página, administrador aprova e o dono passa a administrar o N
   }
   finally {
     await admin.close();
+    await deleteProfileFixture(id);
+  }
+});
+
+test("visitante cria a conta no pedido, confirma o e-mail pelo link e volta ao pedido para enviá-lo", async ({
+  page, unregisteredCredentials, registrationPage, categoryFixture,
+}, testInfo) => {
+  const title = `Hotel Reivindicado ${makeRandomString()}`;
+  const { id } = await createClaimableProfileFixture({
+    title,
+    description: "Hospedagem no centro de Macaé.",
+    contacts: [{ number: "22999999997", isWhatsapp: true }],
+    activityAreas: [{ categoryId: categoryFixture.category.id, subcategoryId: categoryFixture.subcategory.id }],
+    sourceUrl: "https://example.com/hotel",
+  });
+  try {
+    await page.goto(`${businessCanonicalPath({ id, title })}/reivindicar`);
+    await click(pageObject(page).getByRole("button", { name: "Entrar para pedir" }));
+    await registrationPage.switchToRegistration();
+    await expect(pageObject(page).getByText("Crie uma conta para pedir esta página. Depois, confirme o e-mail pelo link que vamos enviar.")).toBeVisible();
+    await capture(page, testInfo, "18-visitante-cria-conta-no-pedido");
+    await registrationPage.register(unregisteredCredentials.email, unregisteredCredentials.password);
+    await expect(pageObject(page).getByText(/O link traz você de volta a este pedido/u)).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await capture(page, testInfo, "19-pedido-espera-a-confirmacao");
+
+    const link = await readDisposableSignUpLink(unregisteredCredentials.email);
+    // Evaluate keeps the credential out of Playwright navigation step titles.
+    await page.evaluate(url => window.location.assign(url), link);
+    await expect(pageObject(page).getByRole("heading", { name: "E-mail confirmado", exact: true }).filter({ visible: true })).toBeVisible();
+    await expect(pageObject(page).getByText("Agora você já pode enviar o pedido da página.")).toBeVisible();
+    await capture(page, testInfo, "20-email-confirmado-volta-ao-pedido");
+    await click(pageObject(page).getByRole("link", { name: "Continuar o pedido" }).filter({ visible: true }));
+    await click(pageObject(page).getByRole("link", { name: "Continuar o pedido" }).filter({ visible: true }));
+
+    await expect(pageObject(page).getByRole("heading", { name: `Assumir a página de ${title}`, level: 1 })).toBeVisible();
+    await pageObject(page).getByLabel("Seu nome").fill("Carla Dias");
+    await pageObject(page).getByLabel("Pelo CNPJ do negócio").check();
+    await pageObject(page).getByLabel("CNPJ do negócio", { exact: true }).fill("11.222.333/0001-81");
+    await capture(page, testInfo, "21-pedido-pronto-para-enviar");
+    await click(pageObject(page).getByRole("button", { name: "Enviar pedido" }));
+    await expect(pageObject(page).getByRole("status").filter({ hasText: "Seu pedido está em análise" })).toBeVisible();
+    await capture(page, testInfo, "22-pedido-enviado");
+  }
+  finally {
     await deleteProfileFixture(id);
   }
 });

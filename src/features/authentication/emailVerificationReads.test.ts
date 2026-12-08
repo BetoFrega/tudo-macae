@@ -2,15 +2,16 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
 import { AdvertiserProfileAccessError } from "@tudomacae/advertiser-identity/profiles";
 import { AdOperationError } from "@tudomacae/ads/operationError";
-const reads = vi.hoisted(() => ({ user: vi.fn(), publications: vi.fn(), profiles: vi.fn(), ownership: vi.fn() }));
+const reads = vi.hoisted(() => ({ user: vi.fn(), publications: vi.fn(), profiles: vi.fn(), ownership: vi.fn(), business: vi.fn(), claimReleased: vi.fn() }));
 vi.mock("./actions/getCurrentUser", () => ({ getCurrentUser: reads.user }));
 vi.mock("@/integrations/authentication/verification", () => ({ readEmailVerification: vi.fn() }));
 vi.mock("@/integrations/ads/publication", () => ({ listPublications: reads.publications, readPublication: vi.fn() }));
 vi.mock("@/integrations/ads/use-cases/verifyAdOwnershipUseCase", () => ({ verifyAdOwnershipUseCase: reads.ownership }));
 vi.mock("@/packages/classifieds-api", async () => ({
-  ...await vi.importActual("@tudomacae/advertiser-identity/profiles"), getUserAdvertiserProfilesUseCase: reads.profiles,
+  ...await vi.importActual("@tudomacae/advertiser-identity/profiles"), getUserAdvertiserProfilesUseCase: reads.profiles, getBusinessUseCase: reads.business,
 }));
-import { readAccountReminder, verificationDestination } from "./emailVerificationReads";
+vi.mock("@/integrations/advertiser-identity/businessClaimVisibility", () => ({ businessClaimVisible: reads.claimReleased }));
+import { readAccountReminder, verificationContinueUrl, verificationDestination } from "./emailVerificationReads";
 beforeEach(() => {
   vi.resetAllMocks();
   reads.user.mockResolvedValue({ uid: "owner", emailVerified: true });
@@ -43,4 +44,20 @@ test("verification returns to the editor of an owned Ad only", async () => {
   expect(await verificationDestination("owner", { ad: "foreign-ad" })).toBe("/minha-conta/anuncios");
   expect(await verificationDestination("owner", { ad: "../ad-1" })).toBe("/minha-conta/anuncios");
   expect(reads.ownership).toHaveBeenCalledTimes(2);
+});
+test("verification returns to the claim page of an existing Business while claims are released", async () => {
+  const businessId = "AbCdEfGhIjKlMnOpQrSt";
+  reads.claimReleased.mockResolvedValue(true);
+  reads.business.mockImplementation(async ({ id }: { id: string }) => id === businessId ? { id, title: "Golden Tulip Macaé" } : null);
+  expect(await verificationDestination("owner", { claim: businessId })).toBe(`/negocio/${businessId}/golden-tulip-macae/reivindicar`);
+  expect(await verificationDestination("owner", { claim: "BbCdEfGhIjKlMnOpQrSt" })).toBe("/minha-conta/anuncios");
+  reads.claimReleased.mockResolvedValue(false);
+  expect(await verificationDestination("owner", { claim: businessId })).toBe("/minha-conta/anuncios");
+});
+test("the mailed link keeps only the continuation that resolved", () => {
+  vi.stubEnv("PUBLIC_APP_ORIGIN", "https://www.tudomacae.com.br");
+  const claim = verificationContinueUrl("/negocio/b/golden-tulip-macae/reivindicar", { claim: "b", ad: "a" });
+  expect(claim).toBe("https://www.tudomacae.com.br/minha-conta/verificar-email?claim=b");
+  expect(verificationContinueUrl("/minha-conta/anuncios", { claim: "b" })).toBe("https://www.tudomacae.com.br/minha-conta/verificar-email");
+  vi.unstubAllEnvs();
 });

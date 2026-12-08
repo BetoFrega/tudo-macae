@@ -1,5 +1,8 @@
 import { buildEmailVerification } from "./lib/emailVerification";
 
+/** Carries, on sign-up, where the verification link returns the person, such as a Business claim. */
+export const verificationContinuationHeader = "x-verification-continue-url";
+
 export type VerificationAccount = { uid: string; email: string; emailVerified: boolean };
 export type VerificationAttempt = { nextSendAt: number; error?: string; pendingEmail?: string };
 export type VerificationResult =

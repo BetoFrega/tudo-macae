@@ -75,8 +75,8 @@ test("an account without a confirmed e-mail is told the link returns to this cla
   state.user = { uid: "owner", emailVerified: false };
   await claimRequest();
 
-  expect(screen.getByText(/O link traz você de volta a este pedido/u)).toBeVisible();
-  expect(screen.getByRole("link", { name: "Não recebeu? Reenviar ou corrigir o e-mail" })).toHaveAttribute("href", "/minha-conta/verificar-email?claim=business-id");
+  expect(screen.getByText(/o link que enviamos traz você de volta a este pedido/u)).toBeVisible();
+  expect(screen.getByRole("link", { name: "Enviar um novo link ou corrigir o e-mail" })).toHaveAttribute("href", "/minha-conta/verificar-email?claim=business-id");
   expect(screen.queryByRole("form")).not.toBeInTheDocument();
 });
 

@@ -120,7 +120,7 @@ function ClaimRequest({ businessId, photosEnabled, signedIn, emailVerified, owne
   if (!emailVerified) {
     return (
       <div className="mt-3 space-y-3">
-        <p>Falta confirmar o e-mail da sua conta. Enviamos um link para ele: abra a mensagem e toque em Confirmar e-mail. O link traz você de volta a este pedido.</p>
+        <p>Falta confirmar o e-mail da sua conta. Se você acabou de criar a conta, o link que enviamos traz você de volta a este pedido. Se a conta é mais antiga, peça um novo link abaixo ou volte a esta página depois de confirmar.</p>
         <Link
           href={`/minha-conta/verificar-email?claim=${encodeURIComponent(businessId)}`}
           className="
@@ -128,7 +128,7 @@ function ClaimRequest({ businessId, photosEnabled, signedIn, emailVerified, owne
             underline-offset-4
           "
         >
-          Não recebeu? Reenviar ou corrigir o e-mail
+          Enviar um novo link ou corrigir o e-mail
         </Link>
       </div>
     );

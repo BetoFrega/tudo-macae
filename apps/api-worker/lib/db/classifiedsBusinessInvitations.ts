@@ -11,7 +11,7 @@ import { allRecords, jsonValue, parseStored, profileData } from "./classifiedsSu
  * Invitations are keyed by Business id. Operators load them straight into D1 as `pending`
  * (docs/agents/business-invitations.md), so the recipient list never enters the repository.
  */
-export const businessInvitationNamespace = "business_invitations";
+const businessInvitationNamespace = "business_invitations";
 const tokenNamespace = "business_invitation_tokens";
 const suppressionNamespace = "email_suppressions";
 const tokenSchema = z.object({ businessId: z.string().min(1) });

@@ -30,7 +30,7 @@ const COLUMN_VALUE: Record<SortColumn, (user: UserRecord) => SortValue> = {
  * The direction a column takes on its first click: dates and roles open with
  * the most recent or granted rows on top, text opens alphabetically.
  */
-export const FIRST_DIRECTION: Record<SortColumn, SortDirection> = {
+const FIRST_DIRECTION: Record<SortColumn, SortDirection> = {
   email: "asc",
   nome: "asc",
   criacao: "desc",

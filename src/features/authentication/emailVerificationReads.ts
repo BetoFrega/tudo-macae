@@ -19,7 +19,7 @@ export interface VerificationContinuation {
   claim?: string | undefined;
 }
 
-export function continuationId(value: unknown) {
+function continuationId(value: unknown) {
   const parsed = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/u).safeParse(value);
   return parsed.success ? parsed.data : undefined;
 }

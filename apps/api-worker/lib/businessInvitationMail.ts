@@ -2,7 +2,7 @@ import type { BusinessInvitationMessage } from "@tudomacae/advertiser-identity/b
 import { escapeHtml, type BusinessClaimMail } from "./businessClaimMail";
 
 /** Site path of the confirmation page an unsubscribe link opens; the page asks before it suppresses the address. */
-export function businessInvitationUnsubscribePath(token: string) {
+function businessInvitationUnsubscribePath(token: string) {
   return `/convites/descadastrar/${encodeURIComponent(token)}`;
 }
 

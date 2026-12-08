@@ -3,7 +3,7 @@ import type { WorkerDependencies } from "./workerDependencies";
 import { businessInvitationsReleased } from "./businessClaimRelease";
 
 /** Invitations per hourly run; a small batch keeps a new sender's volume gradual. */
-export const businessInvitationsPerRun = 10;
+const businessInvitationsPerRun = 10;
 
 function maintenanceEvent(env: Env, event: string, operationId: string) {
   return {

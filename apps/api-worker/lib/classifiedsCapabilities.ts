@@ -5,7 +5,7 @@ import { createClassifiedsIdentityDeletionStore } from "./db/classifiedsIdentity
 import { createClassifiedsOfferings } from "./classifiedsOfferings";
 import { createClassifiedsBusinessClaims } from "./classifiedsBusinessClaims";
 import { createClassifiedsBusinessInvitationStore } from "./db/classifiedsBusinessInvitations";
-import { businessClaimMail, type BusinessClaimMail } from "./businessClaimMail";
+import { businessClaimMails, type BusinessClaimMail } from "./businessClaimMail";
 import type { BusinessClaimPhotoStore } from "@tudomacae/advertiser-identity/businessClaim";
 import type { CatalogFlagDecision } from "@tudomacae/advertiser-identity/offeringCatalog";
 import { createHash, randomUUID } from "node:crypto";
@@ -62,6 +62,8 @@ export function createClassifiedsCapabilities(dependencies: {
   /** Present with `publicOrigin`; without both, claim decisions are recorded but not e-mailed. */
   sendMail?: (mail: BusinessClaimMail) => Promise<void>;
   publicOrigin?: string;
+  /** Addresses of the active administrators; absent, new claims reach only the review queue. */
+  administratorEmails?: () => Promise<string[]>;
   /** The `business-claim` release decision; absent keeps new claims closed. */
   claimsReleased?: () => Promise<boolean>;
   /** Private storage for claim photos; absent makes photo claims unavailable. */
@@ -109,8 +111,18 @@ export function createClassifiedsCapabilities(dependencies: {
     notify: async (notices) => {
       const { sendMail, publicOrigin } = dependencies;
       if (!sendMail || !publicOrigin) return;
-      const sent = await Promise.allSettled(notices.map(notice => sendMail(businessClaimMail(notice, publicOrigin))));
-      const failed = sent.filter(result => result.status === "rejected").length;
+      let administrators: string[] = [];
+      let unresolved = 0;
+      if (notices.some(notice => "audience" in notice)) {
+        try {
+          administrators = await dependencies.administratorEmails?.() ?? [];
+        }
+        catch {
+          unresolved = 1;
+        }
+      }
+      const sent = await Promise.allSettled(notices.flatMap(notice => businessClaimMails(notice, publicOrigin, administrators)).map(sendMail));
+      const failed = sent.filter(result => result.status === "rejected").length + unresolved;
       // The review already committed; a failed notice is reported, never retried by repeating the review.
       if (failed > 0) console.warn(JSON.stringify({ severity: "WARNING", event: "business_claim_notice_failed", service: "api-worker", environment: dependencies.environment ?? "unknown", release: dependencies.release ?? "unknown", correlationId: dependencies.correlationId, outcome: "failed", count: failed }));
     } });

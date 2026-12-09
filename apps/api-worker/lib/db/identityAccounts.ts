@@ -42,3 +42,11 @@ export async function readInternalAccountIds(database: D1Database): Promise<Set<
     .all<{ id: string }>();
   return new Set(results.map(row => row.id));
 }
+
+/** Where new claim requests are announced: every active administrator. The role is granted by hand, so the address needs no confirmation flag. */
+export async function readAdministratorEmails(database: D1Database): Promise<string[]> {
+  const { results } = await database
+    .prepare("SELECT email FROM user WHERE json_extract(claims,'$.admin')=1 AND disabled=0 AND email<>'' ORDER BY email")
+    .all<{ email: string }>();
+  return results.map(row => row.email);
+}

@@ -14,6 +14,7 @@ import { createClaimableProfileFixture } from "../_helpers/advertiser-profile/pr
 import { deleteProfileFixture } from "../../_helpers/auth/db/deleteFixtureDocuments";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 import { readDisposableSignUpLink } from "../../_helpers/auth/helpers/verificationAccounts";
+import { showAdministratorMail } from "../_helpers/business/administratorMail";
 
 // Only the vinext renderer evaluates Flagship flags; it reads Wrangler's local flag store.
 const flagshipApp = "bbf7fbfb-4575-410d-b948-bb1c47ef30ff";
@@ -95,6 +96,7 @@ test("dono pede a página, administrador aprova e o dono passa a administrar o N
     await capture(page, testInfo, "03-pedido-em-analise");
 
     const adminPage = await admin.newPage();
+    await showAdministratorMail(adminPage, adminUserCredentials.email, `Novo pedido para assumir ${title}`, () => capture(adminPage, testInfo, "03b-admin-recebe-o-aviso"));
     await installUserSession(adminPage, adminUserCredentials);
     await adminPage.goto("/admin/reivindicacoes");
     const claim = pageObject(adminPage).getByRole("region", { name: title });
@@ -266,6 +268,7 @@ test("outra pessoa contesta um Negócio já assumido e o administrador transfere
     await click(pageObject(contenderPage).getByRole("button", { name: "Enviar pedido" }));
     await expect(pageObject(contenderPage).getByRole("status").filter({ hasText: "Seu pedido está em análise" })).toBeVisible();
     await capture(contenderPage, testInfo, "13-contestacao-em-analise");
+    await showAdministratorMail(adminPage, adminUserCredentials.email, `Nova contestação de ${title}`, () => capture(adminPage, testInfo, "13b-admin-recebe-o-aviso"));
 
     // The current owner keeps the page while the contest is open.
     await page.goto(`${publicPath}/reivindicar`);

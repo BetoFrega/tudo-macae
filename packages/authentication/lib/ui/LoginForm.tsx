@@ -1,10 +1,10 @@
 "use client";
 
-import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@tudomacae/react-primitives/button";
 import { Input } from "@tudomacae/react-primitives/input";
 import { Label } from "@tudomacae/react-primitives/label";
+import { PasswordInput } from "./PasswordInput";
 import { useAuth } from "./authState";
 import { useHumanChallenge } from "./humanChallenge";
 
@@ -24,7 +24,6 @@ export function LoginForm({
   onSwitchToRegister,
 }: LoginFormProps) {
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
@@ -90,36 +89,7 @@ export function LoginForm({
             Esqueceu a senha?
           </Button>
         </div>
-        <div className="relative">
-          <Input
-            id="login-password"
-            name="password"
-            type={showPassword ? "text" : "password"}
-            autoComplete="current-password"
-            value={password}
-            onChange={e => setPassword(e.target.value)}
-            required
-          />
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className={`
-              absolute top-0 right-0 h-full px-3 py-2
-              hover:bg-transparent
-            `}
-            onClick={() => setShowPassword(!showPassword)}
-            aria-label={showPassword ? "Esconder senha" : "Mostrar senha"}
-          >
-            {showPassword
-              ? (
-                  <EyeOff className="size-4 text-muted-foreground" />
-                )
-              : (
-                  <Eye className="size-4 text-muted-foreground" />
-                )}
-          </Button>
-        </div>
+        <PasswordInput id="login-password" name="password" autoComplete="current-password" value={password} onChange={setPassword} />
       </div>
 
       {challenge}

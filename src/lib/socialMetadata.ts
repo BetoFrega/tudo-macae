@@ -4,7 +4,7 @@ export const DEFAULT_SOCIAL_IMAGE = {
   url: "/social-preview.png",
   width: 1200,
   height: 630,
-  alt: "Tudo Macaé — notícias e classificados de Macaé",
+  alt: "Tudo Macaé — negócios e anúncios de Macaé",
 } as const;
 
 interface SocialImage {

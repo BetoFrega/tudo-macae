@@ -27,6 +27,7 @@ export const metadata: Metadata = {
   description,
   applicationName: "Tudo Macaé",
   openGraph: createOpenGraph({ title, description, url: "/" }),
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {

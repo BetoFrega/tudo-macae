@@ -103,7 +103,7 @@
     "@tailwindcss/postcss": "^4",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
-    "@testing-library/user-event": "^14.6.13",
+    "@testing-library/user-event": "^14.6.14",
     "@tudomacae/article-index-test-runtime": "workspace:*",
     "@types/mdast": "^4.0.4",
     "@types/node": "^26",

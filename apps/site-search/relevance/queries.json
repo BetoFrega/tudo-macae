@@ -1,0 +1,292 @@
+[
+  {
+    "query": "Forneria Giorgio",
+    "kind": "name",
+    "expected": [
+      "yny1qkKM89ciAoPCR7zx"
+    ]
+  },
+  {
+    "query": "Seu Clóvis Burger",
+    "kind": "name",
+    "expected": [
+      "ns1ym6SCHxu5u7QHMu8T"
+    ]
+  },
+  {
+    "query": "Kalunga",
+    "kind": "name",
+    "expected": [
+      "MxkEfNO8iD4TnTVqFULN"
+    ]
+  },
+  {
+    "query": "Estácio Macaé",
+    "kind": "name",
+    "expected": [
+      "Nvi4E6bF6t8KYn5HahSA"
+    ]
+  },
+  {
+    "query": "Hyundai Montreal",
+    "kind": "name",
+    "expected": [
+      "cVeCQPBaUGGQFCVEJgSl"
+    ]
+  },
+  {
+    "query": "Atlântica Imóveis",
+    "kind": "name",
+    "expected": [
+      "7d022195-63aa-466f-99f5-411b19ebd6ae"
+    ]
+  },
+  {
+    "query": "Mania de Boteco",
+    "kind": "name",
+    "expected": [
+      "AwV5iDmsDHbGoneKviBU"
+    ]
+  },
+  {
+    "query": "Pizzaria Sarau",
+    "kind": "name",
+    "expected": [
+      "3SHqAtBiFUPcTHH0ygWG"
+    ]
+  },
+  {
+    "query": "Ri Happy",
+    "kind": "name",
+    "expected": [
+      "muycLJaHj03W0lL737Xz"
+    ]
+  },
+  {
+    "query": "Maple Bear",
+    "kind": "name",
+    "expected": [
+      "e4TE3B44T4LU66XcSGIy"
+    ]
+  },
+  {
+    "query": "Casa da Vacina",
+    "kind": "name",
+    "expected": [
+      "tjrw08xo1ppGvX3dx80k"
+    ]
+  },
+  {
+    "query": "Da Mata Padaria",
+    "kind": "name",
+    "expected": [
+      "jD0VWxOOc62ATVNJS4OQ"
+    ]
+  },
+  {
+    "query": "forneria giorgo",
+    "kind": "partial",
+    "expected": [
+      "yny1qkKM89ciAoPCR7zx"
+    ]
+  },
+  {
+    "query": "seu clovis",
+    "kind": "partial",
+    "expected": [
+      "ns1ym6SCHxu5u7QHMu8T"
+    ]
+  },
+  {
+    "query": "hospital unimed gloria",
+    "kind": "partial",
+    "expected": [
+      "fosbbozXYY0ADMpi6W3G"
+    ]
+  },
+  {
+    "query": "toyota",
+    "kind": "partial",
+    "expected": [
+      "cSwUJXnoaMqXWIFySDz1"
+    ]
+  },
+  {
+    "query": "colheita cafe",
+    "kind": "partial",
+    "expected": [
+      "UwjFDZ0RD5F4zmDsKgaZ"
+    ]
+  },
+  {
+    "query": "emporio minas",
+    "kind": "partial",
+    "expected": [
+      "8DYEwubbUypLXpNsBBBh"
+    ]
+  },
+  {
+    "query": "escritório de advocacia",
+    "kind": "intent",
+    "expected": [
+      "OqAmAk7COUYAFwLlwbHy"
+    ]
+  },
+  {
+    "query": "hamburguer",
+    "kind": "intent",
+    "expected": [
+      "ns1ym6SCHxu5u7QHMu8T",
+      "2MdgGvqwkqCC9IuUZiDF",
+      "W2YOghufVrEiP6USrTIe",
+      "GVcEsnjDPX1XJhqZ07c6",
+      "78uk0VvcfcKefXGaLANF",
+      "NU1FhO9xciQmp0GnO8i4",
+      "yce9Ua6qXCfouQxLkktY",
+      "8mB9pZwFmH0CJJvpNeq8"
+    ]
+  },
+  {
+    "query": "pizza",
+    "kind": "intent",
+    "expected": [
+      "3SHqAtBiFUPcTHH0ygWG",
+      "fF92qEMWkECu2OAtw2M8",
+      "rG9PAwHvz9vDWwaaLdO7"
+    ]
+  },
+  {
+    "query": "escola bilíngue",
+    "kind": "intent",
+    "expected": [
+      "e4TE3B44T4LU66XcSGIy"
+    ]
+  },
+  {
+    "query": "faculdade",
+    "kind": "intent",
+    "expected": [
+      "Nvi4E6bF6t8KYn5HahSA",
+      "pnsfzbFoAGvnAN9YzH2A",
+      "NWeA2aVTXquKUQJ3bwt9",
+      "yR1BaoEAEI6UvR0KOVVt",
+      "T4B8yTAboDWU4byLVmz5"
+    ]
+  },
+  {
+    "query": "material de construção",
+    "kind": "intent",
+    "expected": [
+      "3eNmd1BHfS3Epz9rEuF3",
+      "WQ1pt7JfqnXKfbSJ9DYF"
+    ]
+  },
+  {
+    "query": "loja de brinquedos",
+    "kind": "intent",
+    "expected": [
+      "muycLJaHj03W0lL737Xz"
+    ]
+  },
+  {
+    "query": "concessionária de carros",
+    "kind": "intent",
+    "expected": [
+      "cSwUJXnoaMqXWIFySDz1",
+      "cVeCQPBaUGGQFCVEJgSl",
+      "FIfzeQklGkBqOHBPVDQQ",
+      "KN55p5N2QUPMkNMyfOEM",
+      "w9FimBtXB5tbON9RwmPR"
+    ]
+  },
+  {
+    "query": "salão de beleza",
+    "kind": "intent",
+    "expected": [
+      "wlcVADYpJbkv2OEqBiNW",
+      "U3u9U3ppmQ4ahfrp2la2"
+    ]
+  },
+  {
+    "query": "quero criar um site",
+    "kind": "intent",
+    "expected": [
+      "ff82c243da844d1697ed7d35795e6521"
+    ]
+  },
+  {
+    "query": "padarias",
+    "kind": "navigation",
+    "expected": [
+      "Awr2mgYVDpRdvUA9LCzS"
+    ],
+    "types": [
+      "category",
+      "subcategory",
+      "page"
+    ]
+  },
+  {
+    "query": "farmácias",
+    "kind": "navigation",
+    "expected": [
+      "kz6FQswp0CB6lLsBxiaB"
+    ],
+    "types": [
+      "category",
+      "subcategory",
+      "page"
+    ]
+  },
+  {
+    "query": "aluguel de imóveis",
+    "kind": "navigation",
+    "expected": [
+      "diAjtVsN9AQYAWLkV1hz",
+      "4EIBehaJXlOi2m4agCAq"
+    ]
+  },
+  {
+    "query": "restaurantes",
+    "kind": "navigation",
+    "expected": [
+      "ZpuJWYxViRC7XM3BhESv"
+    ]
+  },
+  {
+    "query": "empregos",
+    "kind": "navigation",
+    "expected": [
+      "Sb1Y0On9fTeUZvLCns17"
+    ]
+  },
+  {
+    "query": "política de privacidade",
+    "kind": "navigation",
+    "expected": [
+      "/politica-de-privacidade"
+    ]
+  },
+  {
+    "query": "pizza",
+    "kind": "filter",
+    "expected": [
+      "3SHqAtBiFUPcTHH0ygWG",
+      "fF92qEMWkECu2OAtw2M8",
+      "rG9PAwHvz9vDWwaaLdO7"
+    ],
+    "types": [
+      "business"
+    ]
+  },
+  {
+    "query": "mega hair",
+    "kind": "filter",
+    "expected": [
+      "wlcVADYpJbkv2OEqBiNW"
+    ],
+    "types": [
+      "ad"
+    ]
+  }
+]

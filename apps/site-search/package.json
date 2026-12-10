@@ -7,9 +7,11 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "cd ../.. && vitest run --config vitest.worker.config.mts apps/site-search",
     "build": "wrangler deploy --dry-run --env production --outdir dist",
-    "deploy": "wrangler deploy --env production"
+    "deploy": "wrangler deploy --env production",
+    "migrate": "wrangler d1 migrations apply SEARCH_DB --remote --env production"
   },
   "dependencies": {
+    "@tudomacae/site-search": "workspace:*",
     "jose": "^6.3.0"
   },
   "devDependencies": {

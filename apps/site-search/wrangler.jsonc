@@ -29,6 +29,24 @@
           "instance_name": "tudo-macae-site-search"
         }
       ],
+      // The site's own index (#333): documents and keyword index in D1, vectors in Vectorize.
+      "d1_databases": [
+        {
+          "binding": "SEARCH_DB",
+          "database_name": "tudo-macae-site-search",
+          "database_id": "676c7b87-c77c-404d-9aab-2645ec7963d0",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "vectorize": [
+        {
+          "binding": "SEARCH_VECTORS",
+          "index_name": "tudo-macae-site-search"
+        }
+      ],
+      "ai": {
+        "binding": "AI"
+      },
       "version_metadata": {
         "binding": "WORKER_VERSION"
       }

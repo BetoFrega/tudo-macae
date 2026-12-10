@@ -12,5 +12,5 @@
     "target": "ES2022",
     "types": ["@cloudflare/workers-types"]
   },
-  "include": ["env.d.ts", "index.ts"]
+  "include": ["env.d.ts", "index.ts", "searchIndex.ts", "writer.ts", "entry.ts"]
 }

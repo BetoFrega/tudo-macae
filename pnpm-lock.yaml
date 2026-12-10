@@ -598,6 +598,9 @@ importers:
 
   apps/site-search:
     dependencies:
+      '@tudomacae/site-search':
+        specifier: workspace:*
+        version: link:../../packages/site-search
       jose:
         specifier: ^6.3.0
         version: 6.3.0

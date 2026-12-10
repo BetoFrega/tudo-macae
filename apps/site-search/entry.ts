@@ -9,3 +9,5 @@ export class WebRenderer extends WorkerEntrypoint<Env> {
     return serveBoundRenderer(request, this.env);
   }
 }
+
+export { SearchIndexWriter } from "./writer";

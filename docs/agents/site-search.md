@@ -90,7 +90,7 @@ its `description` as the snippet and drops the streamed `Carregando...` fallback
 
 ### Own index (replacing AI Search, #333)
 
-The same Worker also holds the site's own index, not yet read by `POST /search`:
+The same Worker also holds the site's own index, which does not yet serve visitors:
 D1 `tudo-macae-site-search` (`search_documents` plus FTS5 table
 `search_documents_fts`) and Vectorize index `tudo-macae-site-search` (1024 dims,
 cosine, metadata index on `type`). The `SearchIndexWriter` entrypoint
@@ -100,7 +100,7 @@ cosine, metadata index on `type`). The `SearchIndexWriter` entrypoint
 The API Worker's hourly maintenance reads every public page from the Classifieds D1
 (`apps/api-worker/lib/siteSearchIndexSync.ts`) and calls `sync` through the
 `SEARCH_INDEX` binding, which `deploy.mjs` binds only when `SITE_SEARCH_SERVICE` is
-set (production). Its log event `site_search_index_sync` carries counts only.
+set (production). Its log event `site_search_index_sync` carries counts only, once per run; the writer's `site_search_index` failure event names the error.
 
 Shadow mode: after answering from AI Search, `POST /search` runs the same request
 against the own index (`apps/site-search/hybridSearch.ts`: Vectorize top 50 and FTS5

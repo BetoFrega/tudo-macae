@@ -54,7 +54,7 @@ export class SearchIndexWriter extends WorkerEntrypoint<Env> {
       return result;
     }
     catch (error) {
-      console.error(JSON.stringify({ ...fields, outcome: "failure" }));
+      console.error(JSON.stringify({ ...fields, outcome: "failure", errorName: error instanceof Error ? error.name : "unknown" }));
       throw error;
     }
   }

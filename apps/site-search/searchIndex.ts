@@ -27,7 +27,7 @@ function isStorable(document: Partial<SiteSearchDocument> | null): document is S
   if (!document) return false;
   const fields = [document.id, document.path, document.title, document.description, document.text];
   return fields.every(field => typeof field === "string") && Boolean(document.id)
-    && document.path!.startsWith("/") && resultTypes.has(document.type as string);
+    && document.path!.startsWith("/") && !document.path!.startsWith("//") && resultTypes.has(document.type as string);
 }
 
 /** Rejects anything a caller could send that the index cannot store or present. */

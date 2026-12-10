@@ -107,7 +107,7 @@ test("an empty projection is refused instead of emptying the index", async () =>
 
 test("input that the index cannot store or present is rejected", () => {
   expect(parseSearchDocuments([bakery])).toEqual([bakery]);
-  for (const invalid of [null, [null], [{ ...bakery, type: "secret" }], [{ ...bakery, path: "https://x" }], [bakery, bakery], [{ ...bakery, text: 1 }]]) {
+  for (const invalid of [null, [null], [{ ...bakery, type: "secret" }], [{ ...bakery, path: "https://x" }], [{ ...bakery, path: "//evil.test/x" }], [bakery, bakery], [{ ...bakery, text: 1 }]]) {
     expect(() => parseSearchDocuments(invalid)).toThrow(TypeError);
   }
 });

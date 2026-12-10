@@ -50,8 +50,8 @@ export async function runSiteSearchIndexSync(dependencies: WorkerDependencies, e
   try {
     const documents = await readSiteSearchProjection(persistence, correlationId);
     const change = await index.sync(documents, correlationId);
-    // Counts only: page titles and texts stay out of logs.
-    if (change.upserted || change.removed) console.info(JSON.stringify({ ...base, outcome: "synchronized", documents: documents.length, ...change }));
+    // Counts only: page titles and texts stay out of logs. One line per hour also shows the run is alive.
+    console.info(JSON.stringify({ ...base, outcome: change.upserted || change.removed ? "synchronized" : "unchanged", documents: documents.length, ...change }));
   }
   catch (error) {
     console.error(JSON.stringify({ ...base, outcome: "failed", errorName: error instanceof Error ? error.name : "unknown" }));

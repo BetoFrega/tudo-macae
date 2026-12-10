@@ -29,7 +29,7 @@
           "instance_name": "tudo-macae-site-search"
         }
       ],
-      // The site's own index (#333): documents and keyword index in D1, vectors in Vectorize.
+      // The site's own index: documents and keyword index in D1, vectors in Vectorize.
       "d1_databases": [
         {
           "binding": "SEARCH_DB",

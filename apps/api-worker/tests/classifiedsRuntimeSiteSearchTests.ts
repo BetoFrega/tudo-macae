@@ -65,3 +65,15 @@ test("a failed index write fails the run and names only the error", async () => 
   expect(JSON.parse(String(error.mock.calls[0]![0]))).toMatchObject({ event: "site_search_index_sync", outcome: "failed", errorName: "RangeError" });
   error.mockRestore();
 });
+
+test("the projection reads every discoverable Ad past one discovery page", async () => {
+  await seedCatalog();
+  // One more than a discovery page, so the read must follow the page position.
+  const many = Array.from({ length: 31 }, (_, index) => {
+    const record = ad(`many-${String(index).padStart(2, "0")}`, "bakery");
+    return { ...record, body: { ...record.body, createdAt: record.body.createdAt - index - 1, slug: record.id, text: "", categoryId: "food", subcategoryId: "bakeries", images: [] } };
+  });
+  await seed(...many);
+  const documents = await readSiteSearchProjection(createClassifiedsPersistence({ database: await classifiedsDatabase() }), "pages");
+  expect(documents.filter(document => document.type === "ad")).toHaveLength(32);
+});

@@ -1367,6 +1367,9 @@ importers:
       '@tudomacae/react-primitives':
         specifier: workspace:*
         version: link:../react-primitives
+      '@tudomacae/text-normalization':
+        specifier: workspace:*
+        version: link:../text-normalization
       clsx:
         specifier: ^2.1.1
         version: 2.1.1

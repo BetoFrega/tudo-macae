@@ -80,10 +80,15 @@ for (const database of configuration.d1_databases) {
 const articleIndexService = process.env.PUBLIC_ARTICLE_INDEX_SERVICE || undefined;
 if (articleIndexService !== undefined && !/^[a-z0-9-]{1,63}$/.test(articleIndexService))
   throw new Error("PUBLIC_ARTICLE_INDEX_SERVICE must name a Worker");
-// Without PUBLIC_ARTICLE_INDEX_SERVICE the Blog saves stay unconfirmed for the public index.
-configuration.services = configuration.services.flatMap(service => service.binding !== "ARTICLE_INDEX"
+const siteSearchService = process.env.SITE_SEARCH_SERVICE || undefined;
+if (siteSearchService !== undefined && !/^[a-z0-9-]{1,63}$/.test(siteSearchService))
+  throw new Error("SITE_SEARCH_SERVICE must name a Worker");
+// Without PUBLIC_ARTICLE_INDEX_SERVICE the Blog saves stay unconfirmed for the public index;
+// without SITE_SEARCH_SERVICE the site search index is not synchronized.
+const serviceNames = { ARTICLE_INDEX: articleIndexService, SEARCH_INDEX: siteSearchService };
+configuration.services = configuration.services.flatMap(service => !(service.binding in serviceNames)
   ? [service]
-  : articleIndexService ? [{ ...service, service: articleIndexService }] : []);
+  : serviceNames[service.binding] ? [{ ...service, service: serviceNames[service.binding] }] : []);
 const exportsBucket = process.env.PDM_EXPORTS_BUCKET || undefined;
 if (exportsBucket !== undefined && !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(exportsBucket))
   throw new Error("PDM_EXPORTS_BUCKET must name an R2 bucket");

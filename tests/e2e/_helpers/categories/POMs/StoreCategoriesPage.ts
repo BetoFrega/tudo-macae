@@ -55,8 +55,8 @@ export class StoreCategoriesPage extends BasePage {
     const category = this.getByRole("navigation", { name: "Categorias de negócios e anúncios" })
       .locator("details").filter({
       // eslint-disable-next-line local/no-raw-playwright-page-selectors -- The closed disclosure exposes this link only through the accessibility tree.
-      has: this.page.getByRole("link", { name, exact: true, includeHidden: true }),
-    });
+        has: this.page.getByRole("link", { name, exact: true, includeHidden: true }),
+      });
     if (await category.getAttribute("open") === null) {
       await this.click(category.locator("summary"));
     }

@@ -514,6 +514,9 @@ importers:
       '@tudomacae/public-image-delivery':
         specifier: workspace:*
         version: link:../../packages/public-image-delivery
+      '@tudomacae/site-search':
+        specifier: workspace:*
+        version: link:../../packages/site-search
       '@tudomacae/text-normalization':
         specifier: workspace:*
         version: link:../../packages/text-normalization
@@ -598,6 +601,9 @@ importers:
 
   apps/site-search:
     dependencies:
+      '@tudomacae/site-search':
+        specifier: workspace:*
+        version: link:../../packages/site-search
       jose:
         specifier: ^6.3.0
         version: 6.3.0
@@ -1367,6 +1373,9 @@ importers:
       '@tudomacae/react-primitives':
         specifier: workspace:*
         version: link:../react-primitives
+      '@tudomacae/text-normalization':
+        specifier: workspace:*
+        version: link:../text-normalization
       clsx:
         specifier: ^2.1.1
         version: 2.1.1

@@ -5,10 +5,12 @@
   "exports": {
     "./search": "./search.ts",
     "./providers": "./providers.ts",
-    "./ui": "./ui.ts"
+    "./ui": "./ui.ts",
+    "./documents": "./documents.ts"
   },
   "dependencies": {
     "@tudomacae/react-primitives": "workspace:*",
+    "@tudomacae/text-normalization": "workspace:*",
     "lucide-react": "^1.85.0",
     "clsx": "^2.1.1",
     "tailwind-merge": "^3.7.3"

@@ -160,14 +160,17 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID"
           test -n "$CLOUDFLARE_ZONE_ID"
           test -n "$CLOUDFLARE_API_TOKEN"
-          if ! result="$(./node_modules/.bin/wrangler d1 migrations list DB --remote --config apps/public-article-index/wrangler.jsonc --env production 2>&1)"; then
-            echo "::error::Could not read production D1 migrations."
-            exit 1
-          fi
-          if [[ "$result" != *"No migrations to apply!"* ]]; then
-            echo "::error::Production D1 has pending migrations. Apply and verify them before delivery."
-            exit 1
-          fi
+          for database in "DB apps/public-article-index/wrangler.jsonc" "SEARCH_DB apps/site-search/wrangler.jsonc"; do
+            read -r binding config <<<"$database"
+            if ! result="$(./node_modules/.bin/wrangler d1 migrations list "$binding" --remote --config "$config" --env production 2>&1)"; then
+              echo "::error::Could not read production D1 migrations for $config."
+              exit 1
+            fi
+            if [[ "$result" != *"No migrations to apply!"* ]]; then
+              echo "::error::Production D1 for $config has pending migrations. Apply and verify them before delivery."
+              exit 1
+            fi
+          done
       - name: Require web Worker and CI access before delivery
         env:
           CLOUDFLARE_ACCOUNT_ID: abd87961a304b923acbc329f0b0d1919
@@ -187,6 +190,8 @@ jobs:
           EDITORIAL_D1_ID: 38903d3f-3204-497d-8ba9-f9b8bb69753a
           # Blog saves and the hourly reconciliation reach the index through this binding.
           PUBLIC_ARTICLE_INDEX_SERVICE: tudo-macae-public-article-index
+          # The hourly maintenance synchronizes the site search index through this binding.
+          SITE_SEARCH_SERVICE: tudo-macae-site-search
           AUTHENTICATION_API_ORIGIN: https://tudo-macae-api-production.frega.workers.dev
           AUTHENTICATION_RUNTIME_ACCOUNT: ${{ env.RUNTIME_ACCOUNT }}
           PUBLIC_IMAGE_PURGE_ZONE_ID: 7d4facb5dc453abcb1bf72c6508245cc

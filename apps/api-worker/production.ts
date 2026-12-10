@@ -6,6 +6,7 @@ import { createHostedClassifiedsPhotos } from "./hostedPhotos";
 import { createClassifiedsPersistence } from "./classifieds";
 import { createD1PhotoStore, createClassifiedsPhotoPurge } from "./classifiedsPhotos";
 import type { WorkerDependencies } from "./lib/workerDependencies";
+import type { SiteSearchIndexWriter } from "./lib/siteSearchIndexSync";
 import { createSiteverify } from "./lib/siteverify";
 import { createEditorialPersistence } from "./editorial";
 import { createEditorialMedia } from "./lib/editorialMedia";
@@ -51,6 +52,8 @@ export function createProductionClassifiedsDependencies(env: Env & { PUBLIC_IMAG
       const bucket = env.PDM_EXPORTS as R2Bucket | undefined;
       return bucket && createSupplySnapshotExport({ store: createClassifiedsSupplySnapshotStore(createClassifiedsPersistence({ database }), () => readInternalAccountIds(env.AUTHENTICATION_DB)), destination: createR2SupplySnapshotDestination(bucket) });
     },
+    // Deployments without SITE_SEARCH_SERVICE drop the binding, so the declared type overstates its presence.
+    siteSearchIndex: () => env.SEARCH_INDEX as unknown as SiteSearchIndexWriter | undefined,
     classifiedsBusinessInvitations: () => createBusinessInvitations({
       store: createClassifiedsBusinessInvitationStore(createClassifiedsPersistence({ database })),
       send: (message, stage) => env.EMAIL.send({ ...(stage === "reminder" ? businessInvitationReminderMail : businessInvitationMail)(message, env.PUBLIC_APP_ORIGIN), from: env.EMAIL_FROM }).then(() => undefined),

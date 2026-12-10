@@ -1,6 +1,9 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { createSiteSearchWorker, serveBoundRenderer } from "./index";
+import { hybridSearch } from "./hybridSearch";
+
+vi.mock("./hybridSearch", () => ({ hybridSearch: vi.fn() }));
 
 const { privateKey, publicKey } = await generateKeyPair("RS256");
 const keys = createLocalJWKSet({ keys: [{ ...await exportJWK(publicKey), kid: "google-test", alg: "RS256" }] });
@@ -132,4 +135,53 @@ test.each([{ types: "ad" }, { types: ["ad", "admin"] }, { types: [] }])("rejects
 
   expect((await search(environment(aiSearch), { query: "forno", ...extra })).status).toBe(400);
   expect(aiSearch).not.toHaveBeenCalled();
+});
+
+const page = (path: string) => `https://www.tudomacae.com.br${path}`;
+const aiChunk = (path: string) => ({ id: path, type: "text", score: 1, text: "x", item: { key: page(path) } });
+
+async function shadowed(ownIndex: () => Promise<Array<{ key: string; title: string; text: string }>>) {
+  vi.mocked(hybridSearch).mockImplementation(ownIndex);
+  const pending: Promise<unknown>[] = [];
+  const env = { ...environment(vi.fn().mockResolvedValue({ search_query: "padaria", chunks: [aiChunk("/negocio/b1/padaria"), aiChunk("/negocio/b1/padaria"), aiChunk("/negocio/b2/forno"), aiChunk("/negocios")] })),
+    SEARCH_DB: {} as D1Database, SEARCH_VECTORS: {} as VectorizeIndex, AI: { run: vi.fn().mockResolvedValue({ data: [[1, 0]] }) } as unknown as Ai };
+  let clock = 0;
+  const response = await createSiteSearchWorker({ keys, now: () => (clock += 15) }).fetch(new Request("https://search.test/search", {
+    method: "POST", headers: { authorization: `Bearer ${await token()}` }, body: JSON.stringify({ query: "padaria" }),
+  }), env, { waitUntil: promise => pending.push(promise) });
+  await Promise.all(pending);
+  return { response, pending };
+}
+
+test("compares the own index with AI Search after answering and logs only page counts", async () => {
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  const own = [{ key: page("/negocio/b1/padaria/"), title: "Padaria", text: "Pães" }, { key: page("/categoria/c/padarias"), title: "Padarias", text: "x" }];
+  const { response, pending } = await shadowed(async () => own);
+
+  expect(response.status).toBe(200);
+  expect((await response.json() as { chunks: unknown[] }).chunks).toHaveLength(4);
+  expect(pending).toHaveLength(1);
+  expect(vi.mocked(hybridSearch).mock.calls[0]?.[1]).toEqual({ query: "padaria" });
+  const shadow = JSON.parse(String(log.mock.calls.at(-1)?.[0]));
+  expect(shadow).toMatchObject({ event: "site_search_shadow", outcome: "compared", primaryPages: 3, shadowPages: 2, overlap: 1, topMatch: true, filtered: false });
+  expect(JSON.stringify(log.mock.calls)).not.toMatch(/padaria|Pães|negocio/u);
+});
+
+test("a failing own index never changes the visitor's answer", async () => {
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  const { response } = await shadowed(async () => Promise.reject(new TypeError("vectorize down")));
+
+  expect(response.status).toBe(200);
+  expect(JSON.parse(String(error.mock.calls[0]?.[0]))).toMatchObject({ event: "site_search_shadow", outcome: "failed", errorName: "TypeError" });
+});
+
+test("skips the comparison where the own index is not bound", async () => {
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  const pending: Promise<unknown>[] = [];
+  await createSiteSearchWorker({ keys }).fetch(new Request("https://search.test/search", {
+    method: "POST", headers: { authorization: `Bearer ${await token()}` }, body: JSON.stringify({ query: "padaria" }),
+  }), environment(vi.fn().mockResolvedValue({ search_query: "padaria", chunks: [] })), { waitUntil: promise => pending.push(promise) });
+  await Promise.all(pending);
+  expect(hybridSearch).not.toHaveBeenCalled();
 });

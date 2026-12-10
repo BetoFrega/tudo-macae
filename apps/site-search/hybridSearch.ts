@@ -1,0 +1,85 @@
+/** What a hybrid query reads; tests supply D1 from Miniflare and fakes for the rest. */
+export interface HybridSearchPorts {
+  db: D1Database;
+  vectors: Pick<VectorizeIndex, "query">;
+  embedQuery(query: string): Promise<number[]>;
+}
+
+export interface HybridSearchChunk {
+  key: string;
+  title: string;
+  text: string;
+}
+
+/** Candidates each retriever contributes before fusion; matches `max_num_results` of the AI Search call. */
+const candidates = 50;
+// Reciprocal rank fusion constant from Cormack et al. (2009); AI Search's `rrf` fusion uses the same default.
+const rrfK = 60;
+const maximumTerms = 12;
+// Title matches outrank body matches; description and text weigh the same.
+const bm25Weights = [5, 1, 1];
+
+/**
+ * An FTS5 query that matches any word of the visitor's text, each as a prefix so "padar" finds
+ * "Padaria". Words are quoted, so FTS5 operators typed by the visitor stay literal.
+ */
+export function keywordQuery(query: string) {
+  const terms = [...new Set(query.toLocaleLowerCase("pt-BR").match(/[\p{L}\p{N}]+/gu) ?? [])].slice(0, maximumTerms);
+  return terms.length ? terms.map(term => `"${term}"*`).join(" OR ") : undefined;
+}
+
+/** Fuses ranked id lists by reciprocal rank; ids ranked by both lists rise above ids ranked by one. */
+export function fuseRankings(rankings: string[][]) {
+  const scores = new Map<string, number>();
+  for (const ranking of rankings) {
+    ranking.forEach((id, index) => scores.set(id, (scores.get(id) ?? 0) + 1 / (rrfK + index + 1)));
+  }
+  return [...scores.entries()].sort((left, right) => right[1] - left[1]).map(([id]) => id);
+}
+
+function typeClause(types: string[] | undefined) {
+  return types ? ` AND d.type IN (${types.map(() => "?").join(", ")})` : "";
+}
+
+async function keywordRanking(db: D1Database, query: string, types: string[] | undefined) {
+  const match = keywordQuery(query);
+  if (!match) return [];
+  const { results } = await db.prepare(
+    `SELECT d.vector_id FROM search_documents_fts JOIN search_documents d ON d.rowid = search_documents_fts.rowid
+     WHERE search_documents_fts MATCH ?${typeClause(types)}
+     ORDER BY bm25(search_documents_fts, ${bm25Weights.join(", ")}) LIMIT ${candidates}`,
+  ).bind(match, ...(types ?? [])).all<{ vector_id: string }>();
+  return results.map(row => row.vector_id);
+}
+
+async function vectorRanking(ports: HybridSearchPorts, query: string, types: string[] | undefined) {
+  const { matches } = await ports.vectors.query(await ports.embedQuery(query), {
+    topK: candidates, returnValues: false, returnMetadata: "none",
+    ...(types ? { filter: { type: { $in: types } } } : {}),
+  });
+  return matches.map(match => match.id);
+}
+
+/**
+ * Ranks the site's own index for one query. Chunks carry the page URL as `key` and the meta
+ * description as YAML front matter, the shape `presentSiteSearchChunks` reads from AI Search.
+ */
+export async function hybridSearch(ports: HybridSearchPorts, request: { query: string; types?: string[] }, origin: string): Promise<HybridSearchChunk[]> {
+  const [keyword, vector] = await Promise.all([
+    keywordRanking(ports.db, request.query, request.types),
+    vectorRanking(ports, request.query, request.types),
+  ]);
+  const ranked = fuseRankings([vector, keyword]).slice(0, candidates);
+  if (!ranked.length) return [];
+  const { results } = await ports.db.prepare(
+    `SELECT vector_id, path, title, description, text FROM search_documents WHERE vector_id IN (${ranked.map(() => "?").join(", ")})`,
+  ).bind(...ranked).all<{ vector_id: string; path: string; title: string; description: string; text: string }>();
+  const rows = new Map(results.map(row => [row.vector_id, row]));
+  // A vector whose row a concurrent removal already deleted has no page to present.
+  return ranked.flatMap((id) => {
+    const row = rows.get(id);
+    if (!row) return [];
+    const frontMatter = row.description ? `---\ndescription: ${row.description.replace(/\s+/gu, " ")}\n---\n` : "";
+    return [{ key: new URL(row.path, origin).href, title: row.title, text: `${frontMatter}${row.text}` }];
+  });
+}

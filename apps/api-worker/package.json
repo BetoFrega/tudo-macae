@@ -25,6 +25,7 @@
     "@tudomacae/editorial-sourcing": "workspace:*",
     "@tudomacae/media": "workspace:*",
     "@tudomacae/public-image-delivery": "workspace:*",
+    "@tudomacae/site-search": "workspace:*",
     "@tudomacae/text-normalization": "workspace:*",
     "@tudomacae/www-origin-routing": "workspace:*",
     "better-auth": "1.7.29",

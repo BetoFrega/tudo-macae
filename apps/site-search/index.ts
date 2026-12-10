@@ -1,4 +1,6 @@
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
+import { hybridSearch } from "./hybridSearch";
+import { embeddingModel, ownIndexBindings } from "./ownIndex";
 
 const maximumQueryLength = 200;
 // Several chunks per page and the app-side type filter both consume results.
@@ -65,6 +67,15 @@ function logSearch(request: Request, env: Env, fields: { outcome: Outcome; statu
   else console.log(line);
 }
 
+function answeredChunks(response: Awaited<ReturnType<AiSearchInstance["search"]>>) {
+  return response.chunks.flatMap((chunk) => {
+    const key = text(chunk.item.key);
+    if (!key || typeof chunk.text !== "string") return [];
+    const title = text(chunk.item.metadata?.title);
+    return [{ key, text: chunk.text, ...(title ? { title } : {}) }];
+  });
+}
+
 type SearchRequest = NonNullable<Awaited<ReturnType<typeof readRequest>>>;
 
 function searchIndex(env: Env, searchRequest: SearchRequest) {
@@ -84,6 +95,49 @@ function searchIndex(env: Env, searchRequest: SearchRequest) {
   });
 }
 
+// Own-index keys use the canonical origin, as AI Search's crawler does.
+const siteOrigin = "https://www.tudomacae.com.br";
+const shadowDepth = 10;
+
+function topPages(keys: string[]) {
+  const pages: string[] = [];
+  for (const key of keys) {
+    const path = URL.canParse(key) ? new URL(key).pathname.replace(/\/$/u, "") || "/" : key;
+    if (!pages.includes(path)) pages.push(path);
+    if (pages.length === shadowDepth) break;
+  }
+  return pages;
+}
+
+/**
+ * Runs the same request against the own index after the visitor's answer and logs how many of
+ * AI Search's top pages it also returns, and how fast; never the query, keys or text.
+ */
+async function shadowSearch(env: Env, searchRequest: SearchRequest, primaryKeys: string[], now: () => number) {
+  const bindings = ownIndexBindings(env);
+  if (!bindings) return;
+  const startedAt = now();
+  const base = { event: "site_search_shadow", service: "cloudflare-worker", environment: "production", release: env.WORKER_VERSION?.id ?? "unknown" };
+  try {
+    const chunks = await hybridSearch({ db: bindings.db, vectors: bindings.vectors, async embedQuery(query) {
+      const { data } = await bindings.ai.run(embeddingModel, { queries: [query] }) as { data: number[][] };
+      return data[0]!;
+    } }, searchRequest, siteOrigin);
+    const primary = topPages(primaryKeys);
+    const shadow = topPages(chunks.map(chunk => chunk.key));
+    console.log(JSON.stringify({ ...base, outcome: "compared", durationMs: Math.round(now() - startedAt),
+      primaryPages: primary.length, shadowPages: shadow.length, overlap: shadow.filter(page => primary.includes(page)).length,
+      topMatch: primary.length > 0 && primary[0] === shadow[0], filtered: Boolean(searchRequest.types) }));
+  }
+  catch (error) {
+    console.error(JSON.stringify({ ...base, outcome: "failed", durationMs: Math.round(now() - startedAt), errorName: error instanceof Error ? error.name : "unknown" }));
+  }
+}
+
+function scheduleShadowSearch(context: Pick<ExecutionContext, "waitUntil"> | undefined, ...comparison: Parameters<typeof shadowSearch>) {
+  context?.waitUntil(shadowSearch(...comparison));
+}
+
 export function createSiteSearchWorker(dependencies: { keys?: JWTVerifyGetKey; now?: () => number; boundRenderer?: boolean } = {}) {
   const now = dependencies.now ?? (() => performance.now());
   let lastAuthorizationSignalAt = -Infinity;
@@ -96,7 +150,7 @@ export function createSiteSearchWorker(dependencies: { keys?: JWTVerifyGetKey; n
       release: env.WORKER_VERSION?.id ?? "unknown", outcome: "unauthorized", statusClass: "4xx" }));
   }
   return {
-    async fetch(request: Request, env: Env): Promise<Response> {
+    async fetch(request: Request, env: Env, context?: Pick<ExecutionContext, "waitUntil">): Promise<Response> {
       if (!dependencies.boundRenderer && !await hasValidIdentity(request, env, dependencies.keys ?? googleKeys)) {
         signalUnauthorized(env);
         return json(401, { error: "unauthorized" });
@@ -113,13 +167,9 @@ export function createSiteSearchWorker(dependencies: { keys?: JWTVerifyGetKey; n
       try {
         const response = await searchIndex(env, searchRequest);
         const durationMs = Math.round(now() - startedAt);
-        const chunks = response.chunks.flatMap((chunk) => {
-          const key = text(chunk.item.key);
-          if (!key || typeof chunk.text !== "string") return [];
-          const title = text(chunk.item.metadata?.title);
-          return [{ key, text: chunk.text, ...(title ? { title } : {}) }];
-        });
+        const chunks = answeredChunks(response);
         logSearch(request, env, { outcome: chunks.length ? "results" : "empty", status: 200, chunkCount: chunks.length, durationMs });
+        scheduleShadowSearch(context, env, searchRequest, chunks.map(chunk => chunk.key), now);
         return json(200, { chunks, durationMs });
       }
       catch (error) {

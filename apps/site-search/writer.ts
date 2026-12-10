@@ -7,15 +7,16 @@ import {
   type SearchIndexChange,
   type SearchIndexPorts,
 } from "./searchIndex";
-
-const embeddingModel = "@cf/qwen/qwen3-embedding-0.6b";
+import { embeddingModel, ownIndexBindings } from "./ownIndex";
 
 export function searchIndexPorts(env: Env): SearchIndexPorts {
+  const bindings = ownIndexBindings(env);
+  if (!bindings) throw new Error("the site search index is not bound");
   return {
-    db: env.SEARCH_DB,
-    vectors: env.SEARCH_VECTORS,
+    db: bindings.db,
+    vectors: bindings.vectors,
     async embedDocuments(texts) {
-      const { data } = await env.AI.run(embeddingModel, { documents: texts }) as { data: number[][] };
+      const { data } = await bindings.ai.run(embeddingModel, { documents: texts }) as { data: number[][] };
       return data;
     },
     now: () => Date.now(),

@@ -102,6 +102,13 @@ The API Worker's hourly maintenance reads every public page from the Classifieds
 `SEARCH_INDEX` binding, which `deploy.mjs` binds only when `SITE_SEARCH_SERVICE` is
 set (production). Its log event `site_search_index_sync` carries counts only.
 
+Shadow mode: after answering from AI Search, `POST /search` runs the same request
+against the own index (`apps/site-search/hybridSearch.ts`: Vectorize top 50 and FTS5
+bm25 top 50, fused by reciprocal rank) inside `waitUntil` and logs
+`site_search_shadow` with top-10 page overlap, top-1 agreement and latency, never the
+query or pages. Score the own index with the reference queries in
+`apps/site-search/relevance` before it serves visitors.
+
 Migrations in `apps/site-search/migrations` are applied by the operator
 (`pnpm --filter site-search-worker run migrate`); delivery refuses to start while
 one is pending.

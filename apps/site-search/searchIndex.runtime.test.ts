@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { Miniflare } from "miniflare";
 import { readFile } from "node:fs/promises";
 import type { SiteSearchDocument } from "@tudomacae/site-search/documents";
+import { fuseRankings, hybridSearch, keywordQuery } from "./hybridSearch";
 import { parseSearchDocuments, removeSearchDocuments, syncSearchDocuments, upsertSearchDocuments, type SearchIndexPorts } from "./searchIndex";
 
 let runtime: Miniflare;
@@ -109,4 +110,57 @@ test("input that the index cannot store or present is rejected", () => {
   for (const invalid of [null, [null], [{ ...bakery, type: "secret" }], [{ ...bakery, path: "https://x" }], [bakery, bakery], [{ ...bakery, text: 1 }]]) {
     expect(() => parseSearchDocuments(invalid)).toThrow(TypeError);
   }
+});
+
+const category: SiteSearchDocument = { id: "category:food", type: "category", path: "/categoria/food/alimentacao", title: "Alimentação", description: "Alimentação em Macaé.", text: "Alimentação\nPadarias" };
+
+function searchPorts(vectorRanking: string[], queried: Array<{ filter?: unknown }> = []) {
+  return {
+    db,
+    vectors: { async query(_vector: number[], options: { filter?: unknown }) {
+      queried.push({ filter: options.filter });
+      return { count: vectorRanking.length, matches: vectorRanking.map((id, index) => ({ id, score: 1 - index / 10 })) };
+    } } as unknown as Pick<VectorizeIndex, "query">,
+    embedQuery: async () => [1, 0],
+  };
+}
+
+async function vectorId(documentId: string) {
+  return (await db.prepare("SELECT vector_id FROM search_documents WHERE id = ?").bind(documentId).first<{ vector_id: string }>())!.vector_id;
+}
+
+test("keyword queries match any typed word as a prefix and keep FTS5 syntax literal", () => {
+  expect(keywordQuery("Padar  Clóvis padar")).toBe("\"padar\"* OR \"clóvis\"*");
+  expect(keywordQuery("NEAR(\"x\" OR) -*")).toBe("\"near\"* OR \"x\"* OR \"or\"*");
+  expect(keywordQuery("?!")).toBeUndefined();
+});
+
+test("reciprocal rank fusion lifts pages both retrievers rank and breaks ties by the first ranking", () => {
+  expect(fuseRankings([["a", "b", "c"], ["c", "d"]])).toEqual(["c", "a", "b", "d"]);
+});
+
+test("a hybrid search fuses keyword and vector ranks and answers chunks the presentation reads", async () => {
+  await syncSearchDocuments(ports(), [bakery, plumber, category]);
+  const chunks = await hybridSearch(searchPorts([await vectorId("business:b2"), await vectorId("category:food")]), { query: "clovis" }, "https://www.tudomacae.com.br");
+  expect(chunks.map(chunk => chunk.key)).toEqual([
+    "https://www.tudomacae.com.br/negocio/b2/encanador",
+    "https://www.tudomacae.com.br/negocio/b1/padaria-clovis",
+    "https://www.tudomacae.com.br/categoria/food/alimentacao",
+  ]);
+  expect(chunks[1]).toEqual({ key: "https://www.tudomacae.com.br/negocio/b1/padaria-clovis", title: "Padaria do Clóvis",
+    text: "---\ndescription: Pães e bolos.\n---\nPadaria do Clóvis\nPães e bolos." });
+  expect(chunks[0]!.text).toBe("Encanador Rápido");
+});
+
+test("a typed search filters both retrievers by result type", async () => {
+  await syncSearchDocuments(ports(), [bakery, plumber, category]);
+  const queried: Array<{ filter?: unknown }> = [];
+  const chunks = await hybridSearch(searchPorts([], queried), { query: "padarias alimentacao", types: ["category"] }, "https://www.tudomacae.com.br");
+  expect(chunks.map(chunk => chunk.key)).toEqual(["https://www.tudomacae.com.br/categoria/food/alimentacao"]);
+  expect(queried).toEqual([{ filter: { type: { $in: ["category"] } } }]);
+});
+
+test("a vector whose page was removed meanwhile is skipped", async () => {
+  await syncSearchDocuments(ports(), [bakery]);
+  expect(await hybridSearch(searchPorts(["removed-vector"]), { query: "?" }, "https://www.tudomacae.com.br")).toEqual([]);
 });

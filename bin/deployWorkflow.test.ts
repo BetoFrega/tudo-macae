@@ -158,6 +158,7 @@ test("publishes the API Worker after D1 readiness", () => {
     AUTHENTICATION_RUNTIME_ACCOUNT: "${{ env.RUNTIME_ACCOUNT }}",
     TURNSTILE_ENFORCEMENT: "${{ vars.TURNSTILE_ENFORCEMENT }}",
     PUBLIC_ARTICLE_INDEX_SERVICE: "tudo-macae-public-article-index",
+    SITE_SEARCH_SERVICE: "tudo-macae-site-search",
     PDM_EXPORTS_BUCKET: "${{ vars.PDM_EXPORTS_BUCKET }}",
   });
   const ids = ["AUTHENTICATION_D1_ID", "CLASSIFIEDS_D1_ID", "EDITORIAL_D1_ID"].map(name => steps[publish].env?.[name]);
@@ -195,7 +196,9 @@ test("blocks delivery when production D1 migrations are pending", () => {
   const publish = steps.findIndex(step => step.run === "node bin/deploy-api-worker-production.mjs");
   expect(preflight).toBeGreaterThan(0);
   expect(preflight).toBeLessThan(publish);
-  expect(steps[preflight].run).toContain("d1 migrations list DB --remote");
+  expect(steps[preflight].run).toContain("d1 migrations list \"$binding\" --remote");
+  expect(steps[preflight].run).toContain("DB apps/public-article-index/wrangler.jsonc");
+  expect(steps[preflight].run).toContain("SEARCH_DB apps/site-search/wrangler.jsonc");
   expect(steps[preflight].run).toContain("No migrations to apply!");
   expect(steps[preflight].run).toContain("test -n \"$CLOUDFLARE_ZONE_ID\"");
   expect(steps[preflight].env?.CLOUDFLARE_API_TOKEN).toBe("${{ secrets.CLOUDFLARE_API_TOKEN }}");

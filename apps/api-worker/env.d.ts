@@ -22,6 +22,7 @@ interface __BaseEnv_Env {
 	POSTHOG_PROJECT_TOKEN: string;
 	BETTER_AUTH_SECRET: string;
 	ARTICLE_INDEX: Service /* entrypoint ArticleIndexWriter from tudo-macae-public-article-index */;
+	SEARCH_INDEX: Service /* entrypoint SearchIndexWriter from tudo-macae-site-search */;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {

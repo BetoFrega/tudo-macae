@@ -88,6 +88,24 @@ identity (`curl -X POST <origin>/search`).
 The crawler stores a page's first chunk with YAML front matter; presentation uses
 its `description` as the snippet and drops the streamed `Carregando...` fallback.
 
+### Own index (replacing AI Search, #333)
+
+The same Worker also holds the site's own index, not yet read by `POST /search`:
+D1 `tudo-macae-site-search` (`search_documents` plus FTS5 table
+`search_documents_fts`) and Vectorize index `tudo-macae-site-search` (1024 dims,
+cosine, metadata index on `type`). The `SearchIndexWriter` entrypoint
+(`apps/site-search/writer.ts`) embeds only new or changed documents with
+`@cf/qwen/qwen3-embedding-0.6b`; `sync` refuses an empty projection.
+
+The API Worker's hourly maintenance reads every public page from the Classifieds D1
+(`apps/api-worker/lib/siteSearchIndexSync.ts`) and calls `sync` through the
+`SEARCH_INDEX` binding, which `deploy.mjs` binds only when `SITE_SEARCH_SERVICE` is
+set (production). Its log event `site_search_index_sync` carries counts only.
+
+Migrations in `apps/site-search/migrations` are applied by the operator
+(`pnpm --filter site-search-worker run migrate`); delivery refuses to start while
+one is pending.
+
 ## Telemetry
 
 - Server: one `site_search` log per answered search with `outcome`, `filter`, `resultCount`,

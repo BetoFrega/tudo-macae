@@ -514,6 +514,9 @@ importers:
       '@tudomacae/public-image-delivery':
         specifier: workspace:*
         version: link:../../packages/public-image-delivery
+      '@tudomacae/site-search':
+        specifier: workspace:*
+        version: link:../../packages/site-search
       '@tudomacae/text-normalization':
         specifier: workspace:*
         version: link:../../packages/text-normalization

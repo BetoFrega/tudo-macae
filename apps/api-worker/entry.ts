@@ -1,8 +1,16 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { createApiWorker } from "./index";
+import worker from "./index";
+import { consumeSiteSearchChanges } from "./lib/siteSearchChanges";
 import { createProductionClassifiedsDependencies } from "./production";
 
-export { default } from "./index";
+export default {
+  ...worker,
+  queue(batch: MessageBatch<unknown>, env: Env, context: ExecutionContext) {
+    const loopback: typeof fetch = (input, init) => context.exports.default.fetch(input, init);
+    return consumeSiteSearchChanges(batch, env, createProductionClassifiedsDependencies(env, fetch, loopback));
+  },
+} satisfies ExportedHandler<Env>;
 
 /**
  * The web Worker's service binding. Only Workers whose configuration binds this

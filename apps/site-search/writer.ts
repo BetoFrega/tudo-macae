@@ -2,7 +2,7 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import {
   parseSearchDocuments,
   removeSearchDocuments,
-  syncSearchDocuments,
+  retainSearchDocuments,
   upsertSearchDocuments,
   type SearchIndexChange,
   type SearchIndexPorts,
@@ -27,19 +27,23 @@ export function searchIndexPorts(env: Env): SearchIndexPorts {
  * Index changes from Workers bound to this entrypoint. The service binding is the caller's
  * identity, as with `ArticleIndexWriter`; only Workers whose configuration names it reach it.
  */
-export class SearchIndexWriter extends WorkerEntrypoint<Env> {
-  /** Replaces the index contents with the full projection of public pages. */
-  sync(documents: unknown, correlationId?: unknown) {
-    return this.apply("sync", correlationId, ports => syncSearchDocuments(ports, parseSearchDocuments(documents)));
-  }
+function stringIds(ids: unknown) {
+  if (!Array.isArray(ids) || !ids.every(id => typeof id === "string")) throw new TypeError("ids must be strings");
+  return ids;
+}
 
+export class SearchIndexWriter extends WorkerEntrypoint<Env> {
   upsert(documents: unknown, correlationId?: unknown) {
     return this.apply("upsert", correlationId, ports => upsertSearchDocuments(ports, parseSearchDocuments(documents)));
   }
 
   remove(ids: unknown, correlationId?: unknown) {
-    if (!Array.isArray(ids) || !ids.every(id => typeof id === "string")) throw new TypeError("ids must be strings");
-    return this.apply("remove", correlationId, ports => removeSearchDocuments(ports, ids));
+    return this.apply("remove", correlationId, ports => removeSearchDocuments(ports, stringIds(ids)));
+  }
+
+  /** Removes every page outside `ids`; a rebuild sends the full set of public page ids. */
+  retain(ids: unknown, correlationId?: unknown) {
+    return this.apply("retain", correlationId, ports => retainSearchDocuments(ports, stringIds(ids)));
   }
 
   private async apply(operation: string, correlationId: unknown, change: (ports: SearchIndexPorts) => Promise<SearchIndexChange>) {

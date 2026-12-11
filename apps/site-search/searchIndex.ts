@@ -100,14 +100,12 @@ export async function removeSearchDocuments(ports: SearchIndexPorts, ids: string
   return { upserted: 0, unchanged: 0, removed: await remove(ports, rows) };
 }
 
-/** Makes the index hold exactly `documents`: the full projection of public pages. */
-export async function syncSearchDocuments(ports: SearchIndexPorts, documents: SiteSearchDocument[]): Promise<SearchIndexChange> {
-  // The site always has public pages; an empty projection means a failed read upstream, and
-  // applying it would empty the index.
-  if (documents.length === 0) throw new RangeError("refusing to sync an empty projection");
+/** Removes every stored page outside `ids`, the full set of public page ids after a rebuild. */
+export async function retainSearchDocuments(ports: SearchIndexPorts, ids: string[]): Promise<SearchIndexChange> {
+  // The site always has public pages; an empty set means a failed read upstream, and applying it
+  // would empty the index.
+  if (ids.length === 0) throw new RangeError("refusing to retain an empty set");
+  const wanted = new Set(ids);
   const stored = await storedHashes(ports.db);
-  const wanted = new Set(documents.map(document => document.id));
-  const { upserted, unchanged } = await write(ports, documents, stored);
-  const removed = await remove(ports, [...stored.values()].filter(row => !wanted.has(row.id)));
-  return { upserted, unchanged, removed };
+  return { upserted: 0, unchanged: 0, removed: await remove(ports, [...stored.values()].filter(row => !wanted.has(row.id))) };
 }

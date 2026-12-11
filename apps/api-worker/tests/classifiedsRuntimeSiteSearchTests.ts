@@ -1,9 +1,10 @@
 import { expect, test, vi } from "vitest";
-import { createClassifiedsPersistence } from "../classifieds";
-import { readSiteSearchProjection, runSiteSearchIndexSync, type SiteSearchIndexWriter } from "../lib/siteSearchIndexSync";
-import { ad, call, category, classifiedsDatabase, profile } from "./classifiedsRuntimeHarness";
+import { createClassifiedsCapabilities, createClassifiedsPersistence } from "../classifieds";
+import { consumeSiteSearchChanges, publishingSearchChanges, searchChangesOf, type SiteSearchChange, type SiteSearchIndexWriter } from "../lib/siteSearchChanges";
+import { ad, adminActor, category, classifiedsDatabase, call, profile } from "./classifiedsRuntimeHarness";
 
 const subcategory = (id: string, categoryId: string, isActive = true) => ({ kind: "subcategory", id, namespace: categoryId, body: { name: id, slug: id, order: 1, isActive, categoryId } });
+const env = { WORKERS_ENVIRONMENT: "test" } as unknown as Env;
 
 async function seed(...records: object[]) {
   const result = await call({ action: "importRecords", records });
@@ -18,62 +19,140 @@ async function seedCatalog() {
     { ...subcategory("bakeries", "food"), body: { ...subcategory("bakeries", "food").body, name: "Padarias" } },
     subcategory("retired", "food", false),
     { ...bakery, body: { ...bakery.body, title: "Padaria do Clóvis", activityAreas: [{ categoryId: "food", subcategoryId: "bakeries" }] } },
+    { kind: "catalog", id: "bakery", body: { enabled: true, revision: 1, items: [
+      { id: "bread", name: "Pão de fermentação natural", description: "Sai às 7h.", price: { mode: "on_request" }, visible: true },
+      { id: "draft", name: "Rascunho", description: "Ainda oculto.", price: { mode: "on_request" }, visible: false },
+    ] } },
     { ...profile("no-contact"), body: { ...profile("no-contact").body, contacts: [] } },
-    { ...listed, body: { ...listed.body, title: "Bolo de pote", slug: "bolo-de-pote", text: "Bolos caseiros.", categoryId: "food", subcategoryId: "bakeries", images: [] } },
+    { ...listed, body: { ...listed.body, title: "Bolo de pote", slug: "bolo-de-pote", text: "Bolos caseiros.", categoryId: "food", subcategoryId: "bakeries",
+      images: [{ id: "cake", path: "ad-images/listed/photo.jpg", order: 0, title: "Recheio", description: "Doce de leite." }] } },
     { ...ad("paused", "bakery"), body: { ...ad("paused", "bakery").body, status: "paused", slug: "paused", text: "", categoryId: "food", subcategoryId: "bakeries", images: [] } },
   );
 }
 
-test("the site search projection holds every public page and nothing that is hidden", async () => {
-  await seedCatalog();
-  const documents = await readSiteSearchProjection(createClassifiedsPersistence({ database: await classifiedsDatabase() }), "projection");
-  expect(documents.map(document => document.path)).toEqual([
-    "/", "/negocios", "/termos-e-condicoes", "/politica-de-privacidade",
-    "/categoria/food/food", "/categoria/food/food/bakeries/bakeries",
-    "/negocio/bakery/padaria-do-clovis",
-    "/anuncio/listed/bolo-de-pote",
-  ]);
-  expect(documents.find(document => document.type === "business")?.text).toBe("Padaria do Clóvis\nDescrição\nAlimentação › Padarias");
+function fakeIndex() {
+  const stored = { upserted: 0, removed: 0, unchanged: 0 };
+  return {
+    upsert: vi.fn<SiteSearchIndexWriter["upsert"]>(async documents => ({ ...stored, upserted: documents.length })),
+    remove: vi.fn<SiteSearchIndexWriter["remove"]>(async ids => ({ ...stored, removed: ids.length })),
+    retain: vi.fn<SiteSearchIndexWriter["retain"]>(async () => ({ ...stored, removed: 1 })),
+  };
+}
+
+function fakeQueue() {
+  const sent: SiteSearchChange[] = [];
+  return { sent, sendBatch: vi.fn(async (messages: Iterable<MessageSendRequest<SiteSearchChange>>) => {
+    sent.push(...[...messages].map(message => message.body));
+    return { metadata: { metrics: { backlogCount: 0, backlogBytes: 0, oldestMessageTimestamp: undefined } } } as unknown as QueueSendBatchResponse;
+  }) };
+}
+
+function batchOf(...bodies: unknown[]) {
+  const messages = bodies.map(body => ({ body, attempts: 1, ack: vi.fn() }));
+  return { messages, batch: { messages } as unknown as MessageBatch<unknown> };
+}
+
+async function consumer() {
+  const database = await classifiedsDatabase();
+  const index = fakeIndex();
+  const queue = fakeQueue();
+  return { index, queue, consume: (batch: MessageBatch<unknown>) => consumeSiteSearchChanges(batch, env, {
+    classifiedsPersistence: () => createClassifiedsPersistence({ database }), siteSearchIndex: () => index, siteSearchChanges: () => queue,
+    classifiedsOfferingFlag: () => async () => "enabled",
+  }) };
+}
+
+test("each kind of write names the search pages it may change, from its real input and result", () => {
+  expect(searchChangesOf("categories.update", { id: "food" }, null)).toEqual([{ kind: "all" }]);
+  // Identity deletion removes a Business with all its Ads, so the index rebuilds.
+  expect(searchChangesOf("profiles.identity.delete", { id: "account" }, null)).toEqual([{ kind: "all" }]);
+  expect(searchChangesOf("offerings.visibility", { businessId: "bakery" }, { revision: 2, items: [{ id: "bread" }] })).toEqual([{ kind: "business", id: "bakery" }]);
+  expect(searchChangesOf("profiles.create", {}, "new")).toEqual([{ kind: "business", id: "new" }]);
+  expect(searchChangesOf("profiles.admin.create", {}, { profileId: "claimable" })).toEqual([{ kind: "business", id: "claimable" }]);
+  expect(searchChangesOf("publications.profile", { id: "draft" }, "chosen")).toEqual([{ kind: "business", id: "draft" }, { kind: "business", id: "chosen" }]);
+  expect(searchChangesOf("ads.create", { id: "created" }, { id: "created", slug: "bolo" })).toEqual([{ kind: "ad", id: "created" }]);
+  expect(searchChangesOf("claims.submit", { businessId: "bakery" }, null)).toEqual([]);
 });
 
-test("the hourly run sends the projection to the bound index and logs counts, never page text", async () => {
+test("a committed write queues its pages with its request id, and a failed send never fails the write", async () => {
   await seedCatalog();
+  const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
+  const owner = createClassifiedsCapabilities({ persistence, correlationId: "write", actor: { ...adminActor, uid: "owner", admin: false, editor: false } });
+  const queue = fakeQueue();
+  const failed = vi.fn();
+  await publishingSearchChanges(owner, queue, "request-1", failed).write("ads.status", { id: "listed", status: "paused" });
+  expect(queue.sent).toEqual([{ kind: "ad", id: "listed", correlationId: "request-1" }]);
+
+  const broken = { sendBatch: async () => Promise.reject(new TypeError("queue down")) };
+  await publishingSearchChanges(owner, broken, "request-2", failed).write("ads.status", { id: "listed", status: "paused" });
+  expect(failed).toHaveBeenCalledWith("ads.status", 1, expect.any(TypeError));
+});
+
+test("the consumer indexes a page's full public content and removes pages no longer public", async () => {
+  await seedCatalog();
+  const { index, consume } = await consumer();
   const info = vi.spyOn(console, "info").mockImplementation(() => {});
-  const sync = vi.fn<SiteSearchIndexWriter["sync"]>(async documents => ({ upserted: documents.length, removed: 0, unchanged: 0 }));
-  const database = await classifiedsDatabase();
-  const env = { WORKERS_ENVIRONMENT: "test" } as unknown as Env;
-  await runSiteSearchIndexSync({ classifiedsPersistence: () => createClassifiedsPersistence({ database }), siteSearchIndex: () => ({ sync }) }, env);
-  const [documents, correlationId] = sync.mock.calls[0]!;
-  expect(documents).toHaveLength(8);
+  await consume(batchOf({ kind: "business", id: "bakery" }, { kind: "ad", id: "listed" }, { kind: "ad", id: "paused" }, { kind: "business", id: "never-existed" }).batch);
+  const [documents] = index.upsert.mock.calls[0]!;
+  expect(Object.fromEntries(documents.map(document => [document.id, document.text]))).toEqual({
+    "business:bakery": "Padaria do Clóvis\nDescrição\nAlimentação › Padarias\nPão de fermentação natural: Sai às 7h.",
+    "ad:listed": "Bolo de pote\nBolos caseiros.\nAlimentação › Padarias\nRecheio: Doce de leite.",
+  });
+  expect(index.remove).toHaveBeenCalledWith(["ad:paused", "business:never-existed"], expect.any(String));
   const event = JSON.parse(String(info.mock.calls.at(-1)![0]));
-  expect(event).toMatchObject({ event: "site_search_index_sync", outcome: "synchronized", documents: 8, upserted: 8, removed: 0, correlationId });
+  expect(event).toMatchObject({ event: "site_search_change", outcome: "applied", changes: 4, upserted: 2, removed: 2, failed: 0 });
   expect(JSON.stringify(event)).not.toContain("Clóvis");
   info.mockRestore();
-
-  // Deployments without the binding skip the run instead of failing maintenance.
-  sync.mockClear();
-  await runSiteSearchIndexSync({ classifiedsPersistence: () => createClassifiedsPersistence({ database }) }, env);
-  expect(sync).not.toHaveBeenCalled();
 });
 
-test("a failed index write fails the run and names only the error", async () => {
+test("a rebuild indexes the pages without an entity, queues every public entity past one page, and drops the rest", async () => {
   await seedCatalog();
-  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  // One more than a discovery page, so the read must follow the page position.
+  await seed(...Array.from({ length: 31 }, (_, position) => {
+    const record = ad(`many-${String(position).padStart(2, "0")}`, "bakery");
+    return { ...record, body: { ...record.body, createdAt: record.body.createdAt - position - 1, slug: record.id, text: "", categoryId: "food", subcategoryId: "bakeries", images: [] } };
+  }));
+  const { index, queue, consume } = await consumer();
+  vi.spyOn(console, "info").mockImplementation(() => {});
+  await consume(batchOf({ kind: "all" }).batch);
+  expect(index.upsert.mock.calls[0]![0].map(page => page.path)).toEqual([
+    "/", "/negocios", "/termos-e-condicoes", "/politica-de-privacidade", "/categoria/food/food", "/categoria/food/food/bakeries/bakeries",
+  ]);
+  expect(queue.sent.filter(change => change.kind === "business")).toEqual([{ kind: "business", id: "bakery", correlationId: expect.any(String) }]);
+  expect(queue.sent.filter(change => change.kind === "ad")).toHaveLength(32);
+  const [retained] = index.retain.mock.calls[0]!;
+  expect(retained).toHaveLength(6 + 1 + 32);
+  expect(retained).toContain("ad:listed");
+  expect(retained).not.toContain("ad:paused");
+  vi.restoreAllMocks();
+});
+
+test("an unreadable offering flag retries only that Business, so its offerings are never dropped", async () => {
+  await seedCatalog();
   const database = await classifiedsDatabase();
-  const run = runSiteSearchIndexSync({ classifiedsPersistence: () => createClassifiedsPersistence({ database }), siteSearchIndex: () => ({ sync: async () => Promise.reject(new RangeError("empty")) }) }, { WORKERS_ENVIRONMENT: "test" } as unknown as Env);
-  await expect(run).rejects.toBeInstanceOf(RangeError);
-  expect(JSON.parse(String(error.mock.calls[0]![0]))).toMatchObject({ event: "site_search_index_sync", outcome: "failed", errorName: "RangeError" });
+  const index = fakeIndex();
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  const { batch, messages } = batchOf({ kind: "business", id: "bakery", correlationId: "request-1" }, { kind: "ad", id: "listed" });
+  const retries = messages.map(message => Object.assign(message, { retry: vi.fn() }));
+  await consumeSiteSearchChanges(batch, env, { classifiedsPersistence: () => createClassifiedsPersistence({ database }), siteSearchIndex: () => index,
+    siteSearchChanges: () => fakeQueue(), classifiedsOfferingFlag: () => async () => "unavailable" });
+  expect(retries.map(message => message.retry.mock.calls.length)).toEqual([1, 0]);
+  expect(index.upsert.mock.calls[0]![0].map(document => document.id)).toEqual(["ad:listed"]);
+  expect(JSON.parse(String(error.mock.calls[0]![0]))).toMatchObject({ outcome: "partial", failed: 1, writeCorrelationIds: ["request-1"] });
   error.mockRestore();
 });
 
-test("the projection reads every discoverable Ad past one discovery page", async () => {
+test("a malformed message is acknowledged once, and a failed index write retries the batch", async () => {
   await seedCatalog();
-  // One more than a discovery page, so the read must follow the page position.
-  const many = Array.from({ length: 31 }, (_, index) => {
-    const record = ad(`many-${String(index).padStart(2, "0")}`, "bakery");
-    return { ...record, body: { ...record.body, createdAt: record.body.createdAt - index - 1, slug: record.id, text: "", categoryId: "food", subcategoryId: "bakeries", images: [] } };
-  });
-  await seed(...many);
-  const documents = await readSiteSearchProjection(createClassifiedsPersistence({ database: await classifiedsDatabase() }), "pages");
-  expect(documents.filter(document => document.type === "ad")).toHaveLength(32);
+  const { index, consume } = await consumer();
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  const { batch, messages } = batchOf({ kind: "ad" }, { kind: "ad", id: "listed" });
+  index.upsert.mockRejectedValueOnce(new RangeError("index down"));
+  await expect(consume(batch)).rejects.toBeInstanceOf(RangeError);
+  expect(messages.map(message => message.ack.mock.calls.length)).toEqual([1, 0]);
+  expect(error.mock.calls.map(([line]) => JSON.parse(String(line)))).toMatchObject([
+    { event: "site_search_change", outcome: "malformed" },
+    { event: "site_search_change", outcome: "failed", changes: 1, attempts: 1, errorName: "RangeError" },
+  ]);
+  error.mockRestore();
 });

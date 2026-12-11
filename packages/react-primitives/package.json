@@ -29,7 +29,7 @@
     "lucide-react": "^1.85.0",
     "@tudomacae/design-foundations": "workspace:*",
     "@radix-ui/react-checkbox": "^1.3.12",
-    "@radix-ui/react-label": "^2.1.17",
+    "@radix-ui/react-label": "^2.1.20",
     "@radix-ui/react-select": "^2.4.1",
     "react-hook-form": "^7.92.0",
     "@radix-ui/react-avatar": "^1.3.4"

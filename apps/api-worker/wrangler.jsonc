@@ -84,6 +84,8 @@
       "max_batch_size": 20,
       "max_batch_timeout": 5,
       "max_retries": 5,
+      // Each batch reads the current state when it runs, so one batch at a time means the last upsert holds the newest state.
+      "max_concurrency": 1,
       "dead_letter_queue": "tudo-macae-site-search-changes-dlq",
     }],
   },

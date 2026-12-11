@@ -121,7 +121,7 @@ export async function classifiedsContext(dependencies: {
     claimPhotosReleased: () => businessClaimPhotosReleased(env.FLAGS),
     claimContestsReleased: () => businessClaimContestsReleased(env.FLAGS),
   }), request, dependencies.canonicalCache, (operation, count) => console.error(JSON.stringify({ event: "classifieds_canonical_purge", ...event, operation, outcome: "failed", count }))),
-  dependencies.searchChanges, (operation, count, error) => console.error(JSON.stringify({ event: "site_search_change_publish", ...event, operation, outcome: "failed", count, errorName: error instanceof Error ? error.name : "unknown" })));
+  dependencies.searchChanges, request.headers.get("x-request-id") ?? undefined, (operation, count, error) => console.error(JSON.stringify({ event: "site_search_change_publish", ...event, operation, outcome: "failed", count, errorName: error instanceof Error ? error.name : "unknown" })));
 }
 
 type ActorDependencies = {

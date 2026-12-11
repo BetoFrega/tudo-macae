@@ -104,17 +104,20 @@ captions (`packages/site-search/lib/searchDocuments.ts`).
 The index follows writes, not a schedule (`apps/api-worker/lib/siteSearchChanges.ts`):
 
 - After each committed Classifieds write, the API Worker sends `{kind, id}` for every
-  Business or Ad the write may have changed to the `SEARCH_CHANGES` queue; a taxonomy
-  write sends `{kind: "all"}`. A failed send is logged as
-  `site_search_change_publish` and never fails the write.
+  Business or Ad the write may have changed to the `SEARCH_CHANGES` queue, with the
+  request's `x-request-id` as `correlationId`. A taxonomy write or an identity deletion
+  sends `{kind: "all"}`. A failed send is logged as `site_search_change_publish` and
+  never fails the write.
 - The API Worker also consumes that queue. It reads each entity's current public
   state anonymously, so only public data enters, then upserts it or removes it from
-  the index through the `SEARCH_INDEX` binding. A failed batch retries up to 5 times,
-  then lands in the dead-letter queue. Each batch logs `site_search_change` with
-  counts only.
+  the index through the `SEARCH_INDEX` binding. A change whose entity cannot be read,
+  including an unreadable offering flag, retries alone; a failed index write retries
+  the batch. After 5 retries a message lands in the dead-letter queue. Each batch logs
+  `site_search_change` with counts, attempts and the writers' correlation ids only.
 - `{kind: "all"}` rebuilds: it indexes the pages without an entity, queues every
-  public Business and Ad, and `retain`s only those pages. To rebuild by hand, send that
-  body to the queue (Cloudflare queue messages API).
+  public Business and Ad, and `retain`s only those pages. Changing the offering-catalog
+  flag emits no change, so rebuild after it, and after each deployment that changes
+  what a document holds: send that body to the queue (Cloudflare queue messages API).
 
 `deploy.mjs` binds the writer and the queue only when `SITE_SEARCH_SERVICE` is set
 (production), naming the queues `<service>-changes` and `<service>-changes-dlq`.

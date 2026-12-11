@@ -131,13 +131,3 @@ export function staticPageSearchDocuments(): SiteSearchDocument[] {
     text: joinText(page.title, page.description),
   }));
 }
-
-/** Every public page the site search presents, the full input of an index sync. */
-export function siteSearchProjection(input: { taxonomy: SearchTaxonomy; businesses: SearchableBusiness[]; ads: SearchableAd[] }): SiteSearchDocument[] {
-  return [
-    ...staticPageSearchDocuments(),
-    ...taxonomySearchDocuments(input.taxonomy),
-    ...input.businesses.map(business => businessSearchDocument(business, input.taxonomy)),
-    ...input.ads.map(ad => adSearchDocument(ad, input.taxonomy)),
-  ];
-}

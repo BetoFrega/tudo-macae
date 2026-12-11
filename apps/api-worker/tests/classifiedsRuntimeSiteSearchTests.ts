@@ -62,28 +62,29 @@ async function consumer() {
   }) };
 }
 
-test("each kind of write names the search pages it may change", () => {
+test("each kind of write names the search pages it may change, from its real input and result", () => {
   expect(searchChangesOf("categories.update", { id: "food" }, null)).toEqual([{ kind: "all" }]);
-  expect(searchChangesOf("offerings.visibility", { businessId: "bakery" }, { revision: 2 })).toEqual([{ kind: "business", id: "bakery" }]);
-  expect(searchChangesOf("profiles.create", {}, { id: "new" })).toEqual([{ kind: "business", id: "new" }]);
-  expect(searchChangesOf("ads.create", {}, "created")).toEqual([{ kind: "ad", id: "created" }]);
-  // Identity deletion names the profile, but its Ads leave the index with it.
-  expect(searchChangesOf("profiles.identity.delete", { id: "account" }, null, [{ kind: "profile", id: "bakery" }, { kind: "ad", id: "listed" }]))
-    .toEqual([{ kind: "business", id: "bakery" }, { kind: "ad", id: "listed" }]);
+  // Identity deletion removes a Business with all its Ads, so the index rebuilds.
+  expect(searchChangesOf("profiles.identity.delete", { id: "account" }, null)).toEqual([{ kind: "all" }]);
+  expect(searchChangesOf("offerings.visibility", { businessId: "bakery" }, { revision: 2, items: [{ id: "bread" }] })).toEqual([{ kind: "business", id: "bakery" }]);
+  expect(searchChangesOf("profiles.create", {}, "new")).toEqual([{ kind: "business", id: "new" }]);
+  expect(searchChangesOf("profiles.admin.create", {}, { profileId: "claimable" })).toEqual([{ kind: "business", id: "claimable" }]);
+  expect(searchChangesOf("publications.profile", { id: "draft" }, "chosen")).toEqual([{ kind: "business", id: "draft" }, { kind: "business", id: "chosen" }]);
+  expect(searchChangesOf("ads.create", { id: "created" }, { id: "created", slug: "bolo" })).toEqual([{ kind: "ad", id: "created" }]);
   expect(searchChangesOf("claims.submit", { businessId: "bakery" }, null)).toEqual([]);
 });
 
-test("a committed write queues its pages, and a failed send never fails the write", async () => {
+test("a committed write queues its pages with its request id, and a failed send never fails the write", async () => {
   await seedCatalog();
   const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
   const owner = createClassifiedsCapabilities({ persistence, correlationId: "write", actor: { ...adminActor, uid: "owner", admin: false, editor: false } });
   const queue = fakeQueue();
   const failed = vi.fn();
-  await publishingSearchChanges(owner, queue, failed).write("ads.status", { id: "listed", status: "paused" });
-  expect(queue.sent).toEqual([{ kind: "ad", id: "listed" }]);
+  await publishingSearchChanges(owner, queue, "request-1", failed).write("ads.status", { id: "listed", status: "paused" });
+  expect(queue.sent).toEqual([{ kind: "ad", id: "listed", correlationId: "request-1" }]);
 
   const broken = { sendBatch: async () => Promise.reject(new TypeError("queue down")) };
-  await publishingSearchChanges(owner, broken, failed).write("ads.status", { id: "listed", status: "paused" });
+  await publishingSearchChanges(owner, broken, "request-2", failed).write("ads.status", { id: "listed", status: "paused" });
   expect(failed).toHaveBeenCalledWith("ads.status", 1, expect.any(TypeError));
 });
 
@@ -99,7 +100,7 @@ test("the consumer indexes a page's full public content and removes pages no lon
   });
   expect(index.remove).toHaveBeenCalledWith(["ad:paused", "business:never-existed"], expect.any(String));
   const event = JSON.parse(String(info.mock.calls.at(-1)![0]));
-  expect(event).toMatchObject({ event: "site_search_change", outcome: "applied", changes: 4, upserted: 2, removed: 2 });
+  expect(event).toMatchObject({ event: "site_search_change", outcome: "applied", changes: 4, upserted: 2, removed: 2, failed: 0 });
   expect(JSON.stringify(event)).not.toContain("Clóvis");
   info.mockRestore();
 });
@@ -117,13 +118,28 @@ test("a rebuild indexes the pages without an entity, queues every public entity 
   expect(index.upsert.mock.calls[0]![0].map(page => page.path)).toEqual([
     "/", "/negocios", "/termos-e-condicoes", "/politica-de-privacidade", "/categoria/food/food", "/categoria/food/food/bakeries/bakeries",
   ]);
-  expect(queue.sent.filter(change => change.kind === "business")).toEqual([{ kind: "business", id: "bakery" }]);
+  expect(queue.sent.filter(change => change.kind === "business")).toEqual([{ kind: "business", id: "bakery", correlationId: expect.any(String) }]);
   expect(queue.sent.filter(change => change.kind === "ad")).toHaveLength(32);
   const [retained] = index.retain.mock.calls[0]!;
   expect(retained).toHaveLength(6 + 1 + 32);
   expect(retained).toContain("ad:listed");
   expect(retained).not.toContain("ad:paused");
   vi.restoreAllMocks();
+});
+
+test("an unreadable offering flag retries only that Business, so its offerings are never dropped", async () => {
+  await seedCatalog();
+  const database = await classifiedsDatabase();
+  const index = fakeIndex();
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  const { batch, messages } = batchOf({ kind: "business", id: "bakery", correlationId: "request-1" }, { kind: "ad", id: "listed" });
+  const retries = messages.map(message => Object.assign(message, { retry: vi.fn() }));
+  await consumeSiteSearchChanges(batch, env, { classifiedsPersistence: () => createClassifiedsPersistence({ database }), siteSearchIndex: () => index,
+    siteSearchChanges: () => fakeQueue(), classifiedsOfferingFlag: () => async () => "unavailable" });
+  expect(retries.map(message => message.retry.mock.calls.length)).toEqual([1, 0]);
+  expect(index.upsert.mock.calls[0]![0].map(document => document.id)).toEqual(["ad:listed"]);
+  expect(JSON.parse(String(error.mock.calls[0]![0]))).toMatchObject({ outcome: "partial", failed: 1, writeCorrelationIds: ["request-1"] });
+  error.mockRestore();
 });
 
 test("a malformed message is acknowledged once, and a failed index write retries the batch", async () => {
@@ -136,7 +152,7 @@ test("a malformed message is acknowledged once, and a failed index write retries
   expect(messages.map(message => message.ack.mock.calls.length)).toEqual([1, 0]);
   expect(error.mock.calls.map(([line]) => JSON.parse(String(line)))).toMatchObject([
     { event: "site_search_change", outcome: "malformed" },
-    { event: "site_search_change", outcome: "failed", changes: 1, errorName: "RangeError" },
+    { event: "site_search_change", outcome: "failed", changes: 1, attempts: 1, errorName: "RangeError" },
   ]);
   error.mockRestore();
 });

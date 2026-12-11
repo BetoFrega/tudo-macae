@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@better-auth/oauth-provider": "1.7.29",
-    "@trpc/server": "^11.36.6",
+    "@trpc/server": "^11.36.7",
     "@tudomacae/ads": "workspace:*",
     "@tudomacae/advertiser-identity": "workspace:*",
     "@tudomacae/authentication": "workspace:*",
@@ -37,6 +37,6 @@
     "@cloudflare/workers-types": "^5.20261203.1",
     "typescript": "^6",
     "vitest": "^5.1.2",
-    "wrangler": "^4.171.0"
+    "wrangler": "^4.171.1"
   }
 }

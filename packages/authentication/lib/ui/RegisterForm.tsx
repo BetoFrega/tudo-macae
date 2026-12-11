@@ -1,11 +1,11 @@
 "use client";
 
-import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@tudomacae/react-primitives/button";
 import { Checkbox } from "@tudomacae/react-primitives/checkbox";
 import { Input } from "@tudomacae/react-primitives/input";
 import { Label } from "@tudomacae/react-primitives/label";
+import { PasswordInput } from "./PasswordInput";
 import { useAuth } from "./authState";
 import { useHumanChallenge } from "./humanChallenge";
 
@@ -23,7 +23,6 @@ export function RegisterForm({
   onSwitchToLogin,
 }: RegisterFormProps) {
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -88,36 +87,7 @@ export function RegisterForm({
 
       <div className="space-y-2">
         <Label htmlFor="register-password">Senha</Label>
-        <div className="relative">
-          <Input
-            id="register-password"
-            name="new-password"
-            type={showPassword ? "text" : "password"}
-            autoComplete="new-password"
-            value={password}
-            onChange={e => setPassword(e.target.value)}
-            required
-          />
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className={`
-              absolute top-0 right-0 h-full px-3 py-2
-              hover:bg-transparent
-            `}
-            onClick={() => setShowPassword(!showPassword)}
-            aria-label={showPassword ? "Esconder senha" : "Mostrar senha"}
-          >
-            {showPassword
-              ? (
-                  <EyeOff className="size-4 text-muted-foreground" />
-                )
-              : (
-                  <Eye className="size-4 text-muted-foreground" />
-                )}
-          </Button>
-        </div>
+        <PasswordInput id="register-password" name="new-password" autoComplete="new-password" value={password} onChange={setPassword} />
       </div>
 
       <div className="flex items-start gap-3 py-1">

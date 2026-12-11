@@ -58,6 +58,11 @@ function joinText(...parts: Array<string | undefined>) {
   return parts.map(part => part?.replace(/\s+/gu, " ").trim()).filter(Boolean).join("\n");
 }
 
+/** `label: detail`, or whichever of the two is present. */
+function labelled(label?: string, detail?: string) {
+  return joinText(label, detail).split("\n").join(": ");
+}
+
 function activityLabels(taxonomy: SearchTaxonomy, areas: SearchableBusiness["activityAreas"]) {
   return areas.flatMap((area) => {
     const category = taxonomy.categories.find(candidate => candidate.id === area.categoryId);
@@ -75,7 +80,7 @@ export function businessSearchDocument(business: SearchableBusiness, taxonomy: S
     title: business.title,
     description,
     text: joinText(business.title, description, ...activityLabels(taxonomy, business.activityAreas),
-      ...(business.offerings ?? []).map(item => joinText(item.name, item.description).replace("\n", ": "))),
+      ...(business.offerings ?? []).map(item => labelled(item.name, item.description))),
   };
 }
 
@@ -87,7 +92,7 @@ export function adSearchDocument(ad: SearchableAd, taxonomy: SearchTaxonomy): Si
     title: ad.title,
     description: ad.text.trim(),
     text: joinText(ad.title, ad.text, ...activityLabels(taxonomy, [ad]),
-      ...(ad.images ?? []).map(image => joinText(image.title, image.description).replace("\n", ": "))),
+      ...(ad.images ?? []).map(image => labelled(image.title, image.description))),
   };
 }
 

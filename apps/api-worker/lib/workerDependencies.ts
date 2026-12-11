@@ -8,7 +8,7 @@ import type { EditorialMediaService } from "./mediaHttp";
 import type { EditorialImagePurge } from "@tudomacae/public-image-delivery/editorialPurge";
 import type { OfferEvent } from "./offerEvents";
 import type { createSupplySnapshotExport } from "@tudomacae/advertiser-identity/supplySnapshot";
-import type { SiteSearchIndexWriter } from "./siteSearchIndexSync";
+import type { SiteSearchChangeQueue, SiteSearchIndexWriter } from "./siteSearchChanges";
 import type { createBusinessInvitations } from "@tudomacae/advertiser-identity/businessInvitation";
 
 export type AuthenticationMail = {
@@ -37,6 +37,8 @@ export type WorkerDependencies = {
   classifiedsSupplySnapshot?: (env: Env) => ReturnType<typeof createSupplySnapshotExport> | undefined;
   /** The site search index writer; absent where the deployment does not bind it. */
   siteSearchIndex?: (env: Env) => SiteSearchIndexWriter | undefined;
+  /** Receives the search pages each committed Classifieds write may change; absent, writes leave the index untouched. */
+  siteSearchChanges?: (env: Env) => SiteSearchChangeQueue | undefined;
   /** Absent never sends Business invitations; present, they still wait for the `business-invitation-email` flag. */
   classifiedsBusinessInvitations?: (env: Env) => ReturnType<typeof createBusinessInvitations>;
   /** Absent while the Worker has no EDITORIAL_DB; Media routes then answer 404. */

@@ -3,7 +3,7 @@ import { Miniflare } from "miniflare";
 import { readFile } from "node:fs/promises";
 import type { SiteSearchDocument } from "@tudomacae/site-search/documents";
 import { fuseRankings, hybridSearch, keywordQuery } from "./hybridSearch";
-import { parseSearchDocuments, removeSearchDocuments, syncSearchDocuments, upsertSearchDocuments, type SearchIndexPorts } from "./searchIndex";
+import { parseSearchDocuments, removeSearchDocuments, retainSearchDocuments, upsertSearchDocuments, type SearchIndexPorts } from "./searchIndex";
 
 let runtime: Miniflare;
 let db: D1Database;
@@ -60,49 +60,49 @@ async function keywordMatches(query: string) {
   return results.map(row => row.id);
 }
 
-test("a sync stores each page once in D1, its vector and the keyword index, and repeating it embeds nothing", async () => {
-  expect(await syncSearchDocuments(ports(), [bakery, plumber])).toEqual({ upserted: 2, unchanged: 0, removed: 0 });
+test("an upsert stores each page once in D1, its vector and the keyword index, and repeating it embeds nothing", async () => {
+  expect(await upsertSearchDocuments(ports(), [bakery, plumber])).toEqual({ upserted: 2, unchanged: 0, removed: 0 });
   expect(vectors.size).toBe(2);
   expect([...vectors.values()].map(vector => vector.metadata)).toEqual([{ type: "business" }, { type: "business" }]);
   expect(await keywordMatches("clovis")).toEqual(["business:b1"]);
 
   embedded = [];
-  expect(await syncSearchDocuments(ports(), [bakery, plumber])).toEqual({ upserted: 0, unchanged: 2, removed: 0 });
+  expect(await upsertSearchDocuments(ports(), [bakery, plumber])).toEqual({ upserted: 0, unchanged: 2, removed: 0 });
   expect(embedded).toEqual([]);
 });
 
-test("a changed page is embedded again and pages missing from the projection leave both stores", async () => {
-  await syncSearchDocuments(ports(), [bakery, plumber]);
+test("a changed page is embedded again and replaces its old words", async () => {
+  await upsertSearchDocuments(ports(), [bakery]);
   embedded = [];
   const renamed = { ...bakery, title: "Padaria Pão Quente", text: "Padaria Pão Quente" };
-  expect(await syncSearchDocuments(ports(), [renamed])).toEqual({ upserted: 1, unchanged: 0, removed: 1 });
+  expect(await upsertSearchDocuments(ports(), [renamed])).toEqual({ upserted: 1, unchanged: 0, removed: 0 });
   expect(embedded).toEqual(["Padaria Pão Quente\nPães e bolos.\nPadaria Pão Quente"]);
   expect(vectors.size).toBe(1);
   expect(await keywordMatches("clovis")).toEqual([]);
   expect(await keywordMatches("quente")).toEqual(["business:b1"]);
-  expect(await keywordMatches("encanador")).toEqual([]);
 });
 
-test("event-driven upserts and removals touch only the named pages", async () => {
-  await upsertSearchDocuments(ports(), [bakery]);
-  expect(await upsertSearchDocuments(ports(), [plumber])).toEqual({ upserted: 1, unchanged: 0, removed: 0 });
+test("removals touch only the named pages", async () => {
+  await upsertSearchDocuments(ports(), [bakery, plumber]);
   expect(await removeSearchDocuments(ports(), ["business:b1", "business:unknown"])).toEqual({ upserted: 0, unchanged: 0, removed: 1 });
   expect(vectors.size).toBe(1);
   expect(await keywordMatches("encanador")).toEqual(["business:b2"]);
 });
 
-test("a failed vector write leaves D1 untouched, so the next sync retries the page", async () => {
-  failVectors = true;
-  await expect(syncSearchDocuments(ports(), [bakery])).rejects.toThrow("vectorize unavailable");
+test("a rebuild keeps only the public pages it names and refuses an empty set", async () => {
+  await upsertSearchDocuments(ports(), [bakery, plumber]);
+  expect(await retainSearchDocuments(ports(), ["business:b2"])).toEqual({ upserted: 0, unchanged: 0, removed: 1 });
   expect(await keywordMatches("clovis")).toEqual([]);
-  failVectors = false;
-  expect(await syncSearchDocuments(ports(), [bakery])).toEqual({ upserted: 1, unchanged: 0, removed: 0 });
+  await expect(retainSearchDocuments(ports(), [])).rejects.toThrow(RangeError);
+  expect(vectors.size).toBe(1);
 });
 
-test("an empty projection is refused instead of emptying the index", async () => {
-  await syncSearchDocuments(ports(), [bakery]);
-  await expect(syncSearchDocuments(ports(), [])).rejects.toThrow(RangeError);
-  expect(vectors.size).toBe(1);
+test("a failed vector write leaves D1 untouched, so a retry writes the page", async () => {
+  failVectors = true;
+  await expect(upsertSearchDocuments(ports(), [bakery])).rejects.toThrow("vectorize unavailable");
+  expect(await keywordMatches("clovis")).toEqual([]);
+  failVectors = false;
+  expect(await upsertSearchDocuments(ports(), [bakery])).toEqual({ upserted: 1, unchanged: 0, removed: 0 });
 });
 
 test("input that the index cannot store or present is rejected", () => {
@@ -140,7 +140,7 @@ test("reciprocal rank fusion lifts pages both retrievers rank and breaks ties by
 });
 
 test("a hybrid search fuses keyword and vector ranks and answers chunks the presentation reads", async () => {
-  await syncSearchDocuments(ports(), [bakery, plumber, category]);
+  await upsertSearchDocuments(ports(), [bakery, plumber, category]);
   const chunks = await hybridSearch(searchPorts([await vectorId("business:b2"), await vectorId("category:food")]), { query: "clovis" }, "https://www.tudomacae.com.br");
   expect(chunks.map(chunk => chunk.key)).toEqual([
     "https://www.tudomacae.com.br/negocio/b2/encanador",
@@ -153,7 +153,7 @@ test("a hybrid search fuses keyword and vector ranks and answers chunks the pres
 });
 
 test("a typed search filters both retrievers by result type", async () => {
-  await syncSearchDocuments(ports(), [bakery, plumber, category]);
+  await upsertSearchDocuments(ports(), [bakery, plumber, category]);
   const queried: Array<{ filter?: unknown }> = [];
   const chunks = await hybridSearch(searchPorts([], queried), { query: "padarias alimentacao", types: ["category"] }, "https://www.tudomacae.com.br");
   expect(chunks.map(chunk => chunk.key)).toEqual(["https://www.tudomacae.com.br/categoria/food/alimentacao"]);
@@ -161,6 +161,6 @@ test("a typed search filters both retrievers by result type", async () => {
 });
 
 test("a vector whose page was removed meanwhile is skipped", async () => {
-  await syncSearchDocuments(ports(), [bakery]);
+  await upsertSearchDocuments(ports(), [bakery]);
   expect(await hybridSearch(searchPorts(["removed-vector"]), { query: "?" }, "https://www.tudomacae.com.br")).toEqual([]);
 });

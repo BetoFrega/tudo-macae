@@ -18,6 +18,7 @@ import { createClassifiedsCapabilities, type ClassifiedsChannel } from "./classi
 import type { OfferEvent } from "./offerEvents";
 import type { BusinessClaimMail } from "./businessClaimMail";
 import { purgingCanonicalAnswers } from "./classifiedsCanonical";
+import { publishingSearchChanges, type SiteSearchChangeQueue } from "./siteSearchChanges";
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import { readAdministratorEmails, readIdentityAccount } from "./db/identityAccounts";
 import { StoredClassifiedsDataError } from "./db/classifiedsSupport";
@@ -86,6 +87,9 @@ export async function classifiedsProcedure<T>(operation: () => Promise<T>) {
       : "Não foi possível concluir a operação de Classificados.", cause: cause instanceof Error ? cause : undefined });
   }
 }
+function writeEvent(env: Env, request: Request) {
+  return { service: "api-worker", environment: env.WORKERS_ENVIRONMENT ?? "unknown", release: env.CF_VERSION_METADATA?.id ?? "unknown", correlationId: request.headers.get("x-request-id") };
+}
 export async function classifiedsContext(dependencies: {
   request: Request; env: Env; accounts: D1Database; persistence?: ClassifiedsPersistence; qualification?: () => Promise<boolean>;
   session(): Promise<{ user: { id: string } } | null>;
@@ -93,6 +97,7 @@ export async function classifiedsContext(dependencies: {
   offeringFlag?: (id: string) => Promise<CatalogFlagDecision>;
   recordOfferEvent?: (event: OfferEvent) => void;
   canonicalCache?: Cache;
+  searchChanges?: SiteSearchChangeQueue;
   sendMail?: (mail: BusinessClaimMail) => Promise<void>;
   channel?: ClassifiedsChannel;
 }) {
@@ -100,7 +105,8 @@ export async function classifiedsContext(dependencies: {
   if (!qualified || !dependencies.persistence) throw new TRPCError({ code: "NOT_FOUND" });
   const actor = await classifiedsActor(dependencies);
   const { request, env } = dependencies;
-  return purgingCanonicalAnswers(createClassifiedsCapabilities({
+  const event = writeEvent(env, request);
+  return publishingSearchChanges(purgingCanonicalAnswers(createClassifiedsCapabilities({
     persistence: dependencies.persistence,
     ...(actor ? { actor } : {}),
     correlationId: request.headers.get("x-request-id")!,
@@ -114,7 +120,8 @@ export async function classifiedsContext(dependencies: {
     ...(env.BUSINESS_CLAIM_PHOTOS as R2Bucket | undefined ? { claimPhotos: createR2BusinessClaimPhotoStore(env.BUSINESS_CLAIM_PHOTOS) } : {}),
     claimPhotosReleased: () => businessClaimPhotosReleased(env.FLAGS),
     claimContestsReleased: () => businessClaimContestsReleased(env.FLAGS),
-  }), request, dependencies.canonicalCache, (operation, count) => console.error(JSON.stringify({ event: "classifieds_canonical_purge", service: "api-worker", environment: env.WORKERS_ENVIRONMENT ?? "unknown", release: env.CF_VERSION_METADATA?.id ?? "unknown", correlationId: request.headers.get("x-request-id"), operation, outcome: "failed", count })));
+  }), request, dependencies.canonicalCache, (operation, count) => console.error(JSON.stringify({ event: "classifieds_canonical_purge", ...event, operation, outcome: "failed", count }))),
+  dependencies.searchChanges, request.headers.get("x-request-id") ?? undefined, (operation, count, error) => console.error(JSON.stringify({ event: "site_search_change_publish", ...event, operation, outcome: "failed", count, errorName: error instanceof Error ? error.name : "unknown" })));
 }
 
 type ActorDependencies = {

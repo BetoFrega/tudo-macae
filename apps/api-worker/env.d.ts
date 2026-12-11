@@ -23,6 +23,7 @@ interface __BaseEnv_Env {
 	BETTER_AUTH_SECRET: string;
 	ARTICLE_INDEX: Service /* entrypoint ArticleIndexWriter from tudo-macae-public-article-index */;
 	SEARCH_INDEX: Service /* entrypoint SearchIndexWriter from tudo-macae-site-search */;
+	SEARCH_CHANGES: Queue;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {

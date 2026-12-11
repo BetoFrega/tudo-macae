@@ -84,11 +84,20 @@ const siteSearchService = process.env.SITE_SEARCH_SERVICE || undefined;
 if (siteSearchService !== undefined && !/^[a-z0-9-]{1,63}$/.test(siteSearchService))
   throw new Error("SITE_SEARCH_SERVICE must name a Worker");
 // Without PUBLIC_ARTICLE_INDEX_SERVICE the Blog saves stay unconfirmed for the public index;
-// without SITE_SEARCH_SERVICE the site search index is not synchronized.
+// without SITE_SEARCH_SERVICE Classifieds writes neither queue nor apply site search changes.
 const serviceNames = { ARTICLE_INDEX: articleIndexService, SEARCH_INDEX: siteSearchService };
 configuration.services = configuration.services.flatMap(service => !(service.binding in serviceNames)
   ? [service]
   : serviceNames[service.binding] ? [{ ...service, service: serviceNames[service.binding] }] : []);
+// Wrangler refuses a queue that does not exist, so each one is created before the first deployment that names it.
+if (siteSearchService) {
+  const changes = `${siteSearchService}-changes`;
+  configuration.queues = {
+    producers: configuration.queues.producers.map(producer => ({ ...producer, queue: changes })),
+    consumers: configuration.queues.consumers.map(consumer => ({ ...consumer, queue: changes, dead_letter_queue: `${changes}-dlq` })),
+  };
+}
+else delete configuration.queues;
 const exportsBucket = process.env.PDM_EXPORTS_BUCKET || undefined;
 if (exportsBucket !== undefined && !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(exportsBucket))
   throw new Error("PDM_EXPORTS_BUCKET must name an R2 bucket");

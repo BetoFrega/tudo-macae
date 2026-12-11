@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus } from "lucide-react";
 import { useCategoryUI } from "./context";
 import { useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { type UseFormReturn, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@tudomacae/react-primitives/button";
 import { Checkbox } from "@tudomacae/react-primitives/checkbox";
@@ -34,6 +34,8 @@ const subSchema = z.object({
   isActive: z.boolean(),
 });
 
+type SubcategoryFormValues = z.infer<typeof subSchema>;
+
 export function SubcategoryList({
   categoryId,
   categorySlug,
@@ -44,7 +46,7 @@ export function SubcategoryList({
   const [isCreating, setIsCreating] = useState(false);
 
   // Form for creating/editing
-  const form = useForm<z.infer<typeof subSchema>>({
+  const form = useForm<SubcategoryFormValues>({
     resolver: zodResolver(subSchema),
     defaultValues: {
       name: "",
@@ -85,7 +87,7 @@ export function SubcategoryList({
     form.reset();
   };
 
-  const save = async (values: z.infer<typeof subSchema>) => {
+  const save = async (values: SubcategoryFormValues) => {
     try {
       if (isCreating) {
         const result = await createSubcategory({ categoryId, ...values });
@@ -152,38 +154,13 @@ export function SubcategoryList({
             {/* Creating Row */}
             {isCreating && (
               <TableRow className="bg-muted/50">
-                <TableCell>
-                  <Input {...form.register("name")} placeholder="Nome" />
-                </TableCell>
-                <TableCell>
-                  <Input {...form.register("slug")} placeholder="Slug" />
-                </TableCell>
-                <TableCell>
-                  <Input
-                    type="number"
-                    step="any"
-                    placeholder="0"
-                    {...form.register("order", { valueAsNumber: true })}
-                  />
-                </TableCell>
-                <TableCell>
-                  <Input
-                    type="number"
-                    step="any"
-                    aria-label="Ordem em Negócios"
-                    placeholder="Padrão"
-                    {...form.register("businessOrder", {
-                      setValueAs: value => value === "" ? undefined : Number(value),
-                    })}
-                  />
-                </TableCell>
-                <TableCell>
-                  <Checkbox
-                    checked={isActive}
-                    onCheckedChange={c => form.setValue("isActive", !!c)}
-                  />
-                </TableCell>
-                <SubcategoryEditActionsCell onSave={form.handleSubmit(save)} onCancel={cancel} />
+                <SubcategoryFormCells
+                  form={form}
+                  isActive={isActive}
+                  withPlaceholders
+                  onSave={form.handleSubmit(save)}
+                  onCancel={cancel}
+                />
               </TableRow>
             )}
 
@@ -191,39 +168,12 @@ export function SubcategoryList({
               <TableRow key={sub.id}>
                 {editingId === sub.id
                   ? (
-                      <>
-                        <TableCell>
-                          <Input {...form.register("name")} />
-                        </TableCell>
-                        <TableCell>
-                          <Input {...form.register("slug")} />
-                        </TableCell>
-                        <TableCell>
-                          <Input
-                            type="number"
-                            step="any"
-                            {...form.register("order", { valueAsNumber: true })}
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <Input
-                            type="number"
-                            step="any"
-                            aria-label="Ordem em Negócios"
-                            placeholder="Padrão"
-                            {...form.register("businessOrder", {
-                              setValueAs: value => value === "" ? undefined : Number(value),
-                            })}
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <Checkbox
-                            checked={isActive}
-                            onCheckedChange={c => form.setValue("isActive", !!c)}
-                          />
-                        </TableCell>
-                        <SubcategoryEditActionsCell onSave={form.handleSubmit(save)} onCancel={cancel} />
-                      </>
+                      <SubcategoryFormCells
+                        form={form}
+                        isActive={isActive}
+                        onSave={form.handleSubmit(save)}
+                        onCancel={cancel}
+                      />
                     )
                   : (
                       <SubcategoryReadCells
@@ -251,5 +201,58 @@ export function SubcategoryList({
         </Table>
       </div>
     </div>
+  );
+}
+
+interface SubcategoryFormCellsProps {
+  form: UseFormReturn<SubcategoryFormValues>;
+  isActive: boolean;
+  withPlaceholders?: boolean;
+  onSave: () => void;
+  onCancel: () => void;
+}
+
+function SubcategoryFormCells({
+  form,
+  isActive,
+  withPlaceholders = false,
+  onSave,
+  onCancel,
+}: SubcategoryFormCellsProps) {
+  return (
+    <>
+      <TableCell>
+        <Input {...form.register("name")} placeholder={withPlaceholders ? "Nome" : undefined} />
+      </TableCell>
+      <TableCell>
+        <Input {...form.register("slug")} placeholder={withPlaceholders ? "Slug" : undefined} />
+      </TableCell>
+      <TableCell>
+        <Input
+          type="number"
+          step="any"
+          placeholder={withPlaceholders ? "0" : undefined}
+          {...form.register("order", { valueAsNumber: true })}
+        />
+      </TableCell>
+      <TableCell>
+        <Input
+          type="number"
+          step="any"
+          aria-label="Ordem em Negócios"
+          placeholder="Padrão"
+          {...form.register("businessOrder", {
+            setValueAs: value => value === "" ? undefined : Number(value),
+          })}
+        />
+      </TableCell>
+      <TableCell>
+        <Checkbox
+          checked={isActive}
+          onCheckedChange={c => form.setValue("isActive", !!c)}
+        />
+      </TableCell>
+      <SubcategoryEditActionsCell onSave={onSave} onCancel={onCancel} />
+    </>
   );
 }

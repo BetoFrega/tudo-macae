@@ -28,7 +28,7 @@
     "@tudomacae/site-search": "workspace:*",
     "@tudomacae/text-normalization": "workspace:*",
     "@tudomacae/www-origin-routing": "workspace:*",
-    "better-auth": "1.7.29",
+    "better-auth": "1.7.30",
     "jose": "^6.3.0",
     "lucide-react": "^1.85.0",
     "zod": "^4.6.7"

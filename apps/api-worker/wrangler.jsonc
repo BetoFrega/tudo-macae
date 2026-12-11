@@ -70,11 +70,23 @@
   "triggers": { "crons": ["23 * * * *"] },
   "images": { "binding": "IMAGES" },
   // The Blog distributes to the public article index through its bound writer entrypoint.
-  // Deployments bind SEARCH_INDEX only when SITE_SEARCH_SERVICE is configured; the site search index stays unsynchronized without it.
+  // Deployments bind SEARCH_INDEX only when SITE_SEARCH_SERVICE is configured; Classifieds writes then leave the site search index untouched.
   "services": [
     { "binding": "ARTICLE_INDEX", "service": "tudo-macae-public-article-index", "entrypoint": "ArticleIndexWriter" },
     { "binding": "SEARCH_INDEX", "service": "tudo-macae-site-search", "entrypoint": "SearchIndexWriter" },
   ],
+  // Deployments bind the queue only when SITE_SEARCH_SERVICE is configured; it is named `<service>-changes` there.
+  // Committed Classifieds writes produce changes and this Worker consumes them into the site search index.
+  "queues": {
+    "producers": [{ "binding": "SEARCH_CHANGES", "queue": "tudo-macae-site-search-changes" }],
+    "consumers": [{
+      "queue": "tudo-macae-site-search-changes",
+      "max_batch_size": 20,
+      "max_batch_timeout": 5,
+      "max_retries": 5,
+      "dead_letter_queue": "tudo-macae-site-search-changes-dlq",
+    }],
+  },
   // Release flags; locally the binding reads Wrangler's empty local flag store, so every flag stays off.
   "flagship": [{ "binding": "FLAGS", "app_id": "bbf7fbfb-4575-410d-b948-bb1c47ef30ff" }],
   "send_email": [

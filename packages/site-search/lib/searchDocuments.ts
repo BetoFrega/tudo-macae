@@ -31,6 +31,8 @@ export interface SearchableBusiness {
   title: string;
   description?: string;
   activityAreas: Array<{ categoryId: string; subcategoryId: string }>;
+  /** Visible items of a released offering catalog; what the Business sells is what visitors search for. */
+  offerings?: Array<{ name: string; description: string }>;
 }
 
 /** An active public Ad: the caller already applied visibility. */
@@ -41,6 +43,8 @@ export interface SearchableAd {
   text: string;
   categoryId: string;
   subcategoryId: string;
+  /** Visible photos; their captions describe what the Ad shows. */
+  images?: Array<{ title?: string | undefined; description?: string | undefined }>;
 }
 
 const staticPages: Array<{ path: string; title: string; description: string }> = [
@@ -70,7 +74,8 @@ export function businessSearchDocument(business: SearchableBusiness, taxonomy: S
     path: `/negocio/${business.id}/${slugify(business.title)}`,
     title: business.title,
     description,
-    text: joinText(business.title, description, ...activityLabels(taxonomy, business.activityAreas)),
+    text: joinText(business.title, description, ...activityLabels(taxonomy, business.activityAreas),
+      ...(business.offerings ?? []).map(item => joinText(item.name, item.description).replace("\n", ": "))),
   };
 }
 
@@ -81,7 +86,8 @@ export function adSearchDocument(ad: SearchableAd, taxonomy: SearchTaxonomy): Si
     path: `/anuncio/${encodeURIComponent(ad.id)}/${ad.slug}`,
     title: ad.title,
     description: ad.text.trim(),
-    text: joinText(ad.title, ad.text, ...activityLabels(taxonomy, [ad])),
+    text: joinText(ad.title, ad.text, ...activityLabels(taxonomy, [ad]),
+      ...(ad.images ?? []).map(image => joinText(image.title, image.description).replace("\n", ": "))),
   };
 }
 

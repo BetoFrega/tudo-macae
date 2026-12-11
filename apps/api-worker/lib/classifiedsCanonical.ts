@@ -103,7 +103,7 @@ export async function serveClassifiedsCanonical(request: Request, path: string, 
 }
 
 /** The targets a write turns into `exists: false`, read before the write removes them. */
-async function removedTargets(capabilities: Capabilities, operation: ClassifiedsWriteOperation, input: unknown): Promise<CanonicalTarget[]> {
+export async function removedTargets(capabilities: Capabilities, operation: ClassifiedsWriteOperation, input: unknown): Promise<CanonicalTarget[]> {
   const raw = z.object({ id: z.string() }).safeParse(input).data?.id;
   if (raw === undefined) return [];
   // `ads.delete` uses the id verbatim.

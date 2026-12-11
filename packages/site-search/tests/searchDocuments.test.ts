@@ -78,4 +78,18 @@ describe("site search documents", () => {
     expect(document).toMatchObject({ id: "business:b1", description: "Pães   e bolos." });
     expect(document.text).toBe("Da Mata\nPães e bolos.\nRestaurantes › Padarias");
   });
+
+  test("what a Business sells and what an Ad's photos show are searchable text", () => {
+    const business = businessSearchDocument({
+      id: "b1", title: "Forneria", activityAreas: [],
+      offerings: [{ name: "Pizza margherita", description: "Forno a lenha." }, { name: "Calzone", description: "" }],
+    }, taxonomy);
+    const ad = adSearchDocument({
+      id: "a1", title: "Bicicleta", slug: "bicicleta", text: "Aro 29.", categoryId: "c1", subcategoryId: "s1",
+      images: [{ title: "Quadro", description: "Alumínio sem riscos." }, {}],
+    }, taxonomy);
+
+    expect(business.text).toBe("Forneria\nPizza margherita: Forno a lenha.\nCalzone");
+    expect(ad.text).toBe("Bicicleta\nAro 29.\nRestaurantes › Padarias\nQuadro: Alumínio sem riscos.");
+  });
 });

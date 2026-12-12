@@ -18,12 +18,12 @@ function memoryBucket() {
   } as unknown as R2Bucket;
 }
 
-function message(to: string, raw: string) {
+function message(to: string, raw: string, from = "conta@tudomacae.com.br") {
   const rejected: string[] = [];
   return {
     rejected,
     message: {
-      from: "conta@tudomacae.com.br", to, rawSize: raw.length,
+      from, to, rawSize: raw.length,
       raw: new Response(raw).body!,
       headers: new Headers({ subject: "Confirme seu e-mail" }),
       setReject: (reason: string) => { rejected.push(reason); },
@@ -49,13 +49,13 @@ test("keeps test-domain mail and answers it newest first to the journey token", 
   ] });
 });
 
-test("rejects mail for other domains and oversized mail without storing it", async () => {
+test("rejects mail for other domains, from other senders and oversized mail without storing it", async () => {
   const env: TestMailboxEnv = { TEST_MAIL: memoryBucket(), SYNTHETIC_JOURNEY_TOKEN: token };
   const foreign = message("someone@tudomacae.com.br", "x");
+  const planted = message("jornada@tests.tudomacae.com.br", "x", "conta@tudomacae.com.br.evil.test");
   const large = message("jornada@tests.tudomacae.com.br", "x".repeat(512 * 1024 + 1));
-  await receive(foreign.message, env);
-  await receive(large.message, env);
-  expect([...foreign.rejected, ...large.rejected]).toEqual(["Unknown recipient", "Message too large"]);
+  for (const { message: incoming } of [foreign, planted, large]) await receive(incoming, env);
+  expect([...foreign.rejected, ...planted.rejected, ...large.rejected]).toEqual(["Unknown recipient", "Unknown sender", "Message too large"]);
   expect(await (await read(reader("/mensagens?para=jornada@tests.tudomacae.com.br"), env)).json()).toEqual({ messages: [] });
 });
 

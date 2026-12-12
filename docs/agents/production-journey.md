@@ -24,6 +24,13 @@ pre-confirmed account hid the broken return from e-mail confirmation (#297).
   serving a stub for `challenges.cloudflare.com/turnstile/v0/api.js` whose `render`
   calls `callback(token)`.
 
+## Public repository
+
+The repository, its Actions logs and its artifacts are public, so the token is the only
+barrier. A journey serves the Turnstile stub only to `www.tudomacae.com.br` pages,
+follows only links to that host, and keeps screenshots only: no Playwright trace, video
+or HAR, which would record the token header.
+
 ## Setup, once
 
 1. Email Routing: enable the `tests.tudomacae.com.br` subdomain, enable subaddressing,

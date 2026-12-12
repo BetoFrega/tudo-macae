@@ -1,26 +1,6 @@
 import { z } from "zod";
 
 // Base schemas
-export const categoryRecordSchema = z.object({
-  name: z
-    .string()
-    .min(1, "Name is required")
-    .max(100, "Name must be less than 100 characters"),
-  slug: z
-    .string()
-    .min(1, "Slug is required")
-    .max(100, "Slug must be less than 100 characters")
-    .regex(
-      /^[a-z0-9-]+$/,
-      "Slug must contain only lowercase letters, numbers, and hyphens",
-    ),
-  order: z.number().finite("Order must be finite"),
-  businessOrder: z.number().finite("Business order must be finite").optional(),
-  preferredLayer: z.enum(["ads", "businesses"]).optional(),
-  isActive: z.boolean(),
-  icon: z.string().optional(),
-});
-
 export const subcategoryRecordSchema = z.object({
   name: z
     .string()
@@ -37,6 +17,11 @@ export const subcategoryRecordSchema = z.object({
   order: z.number().finite("Order must be finite"),
   businessOrder: z.number().finite("Business order must be finite").optional(),
   isActive: z.boolean(),
+});
+
+export const categoryRecordSchema = subcategoryRecordSchema.extend({
+  preferredLayer: z.enum(["ads", "businesses"]).optional(),
+  icon: z.string().optional(),
 });
 
 // Extended schemas for use-cases

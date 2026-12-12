@@ -7,7 +7,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { Suspense } from "react";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@tudomacae/react-primitives/badge";
 import { Button } from "@tudomacae/react-primitives/button";
 import { PublicContentShare } from "@/components/public-content-sharing/PublicContentShare";
 import { Loading } from "@/components/ui/loading";

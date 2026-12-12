@@ -4,9 +4,9 @@ import { startTransition, useActionState, useState, type FormEvent } from "react
 import { processImage } from "@tudomacae/media/imageProcessing";
 import type { BusinessClaimFieldErrors } from "@tudomacae/advertiser-identity/businessClaim";
 import { Button } from "@tudomacae/react-primitives/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@tudomacae/react-primitives/input";
+import { Label } from "@tudomacae/react-primitives/label";
+import { Textarea } from "@tudomacae/react-primitives/textarea";
 import { submitBusinessClaim } from "./actions";
 import type { BusinessClaimFormState } from "./formState";
 

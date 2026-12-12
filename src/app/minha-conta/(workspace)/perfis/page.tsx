@@ -1,9 +1,9 @@
 import { Eye, LoaderCircle, Pencil, Plus, User, Users } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@tudomacae/react-primitives/avatar";
 import { Button } from "@tudomacae/react-primitives/button";
-import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
+import { Card, CardContent, CardFooter, CardHeader } from "@tudomacae/react-primitives/card";
 import { getUserAdvertiserProfiles } from "@/features/advertiser-profile/actions/getUserAdvertiserProfiles";
 import { assessBusinessesUseCase } from "@/packages/classifieds-api";
 import { businessCanonicalPath, businessMissingRequirements } from "@tudomacae/advertiser-identity/businessPresentation";

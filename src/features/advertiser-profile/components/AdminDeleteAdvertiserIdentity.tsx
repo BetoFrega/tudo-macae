@@ -3,10 +3,10 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@tudomacae/react-primitives/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@tudomacae/react-primitives/input";
+import { Label } from "@tudomacae/react-primitives/label";
+import { Textarea } from "@tudomacae/react-primitives/textarea";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@tudomacae/react-primitives/dialog";
 import { adminDeleteAdvertiserIdentity, previewAdminAdvertiserIdentityDeletion } from "../actions/adminDeleteAdvertiserIdentity";
 import type { IdentityDeletionPreview } from "@tudomacae/advertiser-identity/identityDeletion";
 

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@tudomacae/react-primitives/badge";
 import { Button } from "@tudomacae/react-primitives/button";
 import { getCategoriesLive } from "@/features/categories/actions/getCategories";
 import { SeedCategoriesButton } from "@tudomacae/categories/ui";

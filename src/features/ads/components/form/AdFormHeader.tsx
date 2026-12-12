@@ -1,5 +1,5 @@
 import { CheckCircle2, Megaphone } from "lucide-react";
-import { CardDescription, CardHeader } from "@/components/ui/card";
+import { CardDescription, CardHeader } from "@tudomacae/react-primitives/card";
 
 export function AdFormHeader({ isEditing }: { isEditing: boolean }) {
   return (

@@ -1,8 +1,8 @@
 import Image from "@/components/ui/image";
 import { X, ImagePlus } from "lucide-react";
 import { Button } from "@tudomacae/react-primitives/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Input } from "@tudomacae/react-primitives/input";
+import { Label } from "@tudomacae/react-primitives/label";
 import { useAdImages } from "../../hooks/useAdImages";
 import { VALID_IMAGE_TYPES_ACCEPT } from "@tudomacae/media/imageProcessing";
 import { publishedPendingPhotoLoader } from "@/integrations/public-images/PublicImage";

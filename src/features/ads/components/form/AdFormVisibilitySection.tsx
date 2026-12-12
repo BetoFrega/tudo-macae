@@ -6,7 +6,7 @@ import {
   FormField,
   FormItem,
   FormLabel,
-} from "@/components/ui/form";
+} from "@tudomacae/react-primitives/form";
 import { Switch } from "@/components/ui/switch";
 import type { AdFormSchema } from "../../schemas/adFormSchema";
 import { AdFormSection } from "./AdFormSection";

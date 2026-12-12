@@ -7,9 +7,9 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+} from "@tudomacae/react-primitives/form";
+import { Input } from "@tudomacae/react-primitives/input";
+import { Textarea } from "@tudomacae/react-primitives/textarea";
 import {
   MAX_TITLE_LENGTH,
   MIN_TEXT_LENGTH,

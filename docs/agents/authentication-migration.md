@@ -123,6 +123,8 @@ Production login, registration and reset-request calls also require a Turnstile 
 Worker's `TURNSTILE_SECRET` verifies action and the `PUBLIC_APP_ORIGIN` hostname after
 the attempt limit. `deploy.mjs` sets `TURNSTILE_ENFORCEMENT=on` for production and
 `off` for qualification; an enforced Worker without the secret refuses those calls.
+Production journey accounts skip the token under the rule in
+[production-journey.md](./production-journey.md).
 A missing secret or a siteverify that cannot answer emits an unsampled
 `authentication.worker.failed` with `failureCategory: "dependency"` and
 `dependencyFailure` (`configuration`, `network`, `timeout`, `http_status` or

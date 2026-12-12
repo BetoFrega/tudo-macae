@@ -1,0 +1,17 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "tudo-macae-test-mailbox",
+  "main": "index.ts",
+  "compatibility_date": "2026-09-25",
+  "workers_dev": false,
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
+  "env": {
+    "production": {
+      "name": "tudo-macae-test-mailbox-production",
+      // Journeys read through workers.dev with SYNTHETIC_JOURNEY_TOKEN; no public route.
+      "workers_dev": true,
+      // The bucket's lifecycle rule deletes messages after three days: docs/agents/production-journey.md.
+      "r2_buckets": [{ "binding": "TEST_MAIL", "bucket_name": "tudo-macae-test-mail" }]
+    }
+  }
+}

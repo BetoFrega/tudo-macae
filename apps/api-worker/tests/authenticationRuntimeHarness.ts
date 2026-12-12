@@ -165,6 +165,7 @@ export async function start(activate = true, classifiedsQualification = false, h
             EMAIL_FROM: { type: "json", value: "conta@tudomacae.com.br" },
             TURNSTILE_ENFORCEMENT: { type: "json", value: challengeEnforcement(humanChallenge) },
             TURNSTILE_SECRET: { type: "json", value: "disposable-turnstile-secret" },
+            SYNTHETIC_JOURNEY_TOKEN: { type: "json", value: "disposable-synthetic-journey-token" },
           },
           manifest: {
             mainModule: bundle,

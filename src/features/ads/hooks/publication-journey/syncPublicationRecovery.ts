@@ -38,6 +38,17 @@ export function syncPublicationRecovery({
   recoveryId, authLoading, userId, form, currentUserId, publicationId, publicationOwner, recoveryReady, recoveryTarget, recoveryEpoch, savedMetadata,
   setProfiles, setStep, setLocked, setEditingProfileId, setRecovering, setRecoveryUnavailable, setErrorState, setSaved, setSavedPhotoCount, setPublished, setSavedPhotos,
 }: PublicationRecoverySync): (() => void) | undefined {
+  const clearJourney = () => {
+    form.reset({ title: "", text: "", categoryId: "", subcategoryId: "", advertiserProfileId: "", images: [] });
+    setProfiles([]);
+    setSaved(false);
+    setSavedPhotos([]);
+    setSavedPhotoCount(0);
+    setPublished(undefined);
+    setLocked(false);
+    setEditingProfileId(null);
+    setStep("ad");
+  };
   if (!recoveryId) {
     if (!recoveryTarget.current) return;
     let active = true;
@@ -49,15 +60,7 @@ export function syncPublicationRecovery({
       publicationId.current = undefined;
       publicationOwner.current = currentUserId.current;
       savedMetadata.current = "";
-      form.reset({ title: "", text: "", categoryId: "", subcategoryId: "", advertiserProfileId: "", images: [] });
-      setProfiles([]);
-      setSaved(false);
-      setSavedPhotos([]);
-      setSavedPhotoCount(0);
-      setPublished(undefined);
-      setLocked(false);
-      setEditingProfileId(null);
-      setStep("ad");
+      clearJourney();
       setErrorState("");
       setRecovering(false);
       setRecoveryUnavailable(false);
@@ -77,15 +80,7 @@ export function syncPublicationRecovery({
   setRecovering(true);
   setRecoveryUnavailable(true);
   setErrorState("");
-  form.reset({ title: "", text: "", categoryId: "", subcategoryId: "", advertiserProfileId: "", images: [] });
-  setProfiles([]);
-  setSaved(false);
-  setSavedPhotos([]);
-  setSavedPhotoCount(0);
-  setPublished(undefined);
-  setLocked(false);
-  setEditingProfileId(null);
-  setStep("ad");
+  clearJourney();
   void (userId ? readPendingPublication(recoveryId) : Promise.reject(new Error("Entre na sua conta para retomar a publicação.")))
     .then(({ publication, profiles: recoveredProfiles }) => {
       if (!active) return;

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Button } from "@tudomacae/react-primitives/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@tudomacae/react-primitives/card";
 import { Loading } from "@/components/ui/loading";
 import { getAdvertiserProfile } from "@/features/advertiser-profile/actions/getAdvertiserProfile";
 import { assessBusinessUseCase } from "@/packages/classifieds-api";

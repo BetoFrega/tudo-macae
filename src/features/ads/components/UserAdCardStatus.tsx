@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@tudomacae/react-primitives/badge";
 import { Button } from "@tudomacae/react-primitives/button";
 import type { AdStatus } from "@tudomacae/ads/types";
 

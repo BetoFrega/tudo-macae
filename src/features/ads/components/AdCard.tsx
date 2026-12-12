@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { formatSaoPauloDate } from "@tudomacae/civil-time";
 import { AdImage } from "./AdImage";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Badge } from "@tudomacae/react-primitives/badge";
+import { Card, CardContent, CardHeader } from "@tudomacae/react-primitives/card";
 import { cn } from "@/lib/utils";
 
 export interface AdCardProps {

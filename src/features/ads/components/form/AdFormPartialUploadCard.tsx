@@ -6,7 +6,7 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-} from "@/components/ui/card";
+} from "@tudomacae/react-primitives/card";
 import type { useAdFormLogic } from "../../hooks/useAdFormLogic";
 
 type PartialUpload = NonNullable<ReturnType<typeof useAdFormLogic>["partialUpload"]>;

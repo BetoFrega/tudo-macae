@@ -6,7 +6,7 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-} from "@/components/ui/card";
+} from "@tudomacae/react-primitives/card";
 
 export function AdFormMissingProfileCard({ profileManagementHref }: { profileManagementHref?: string | undefined }) {
   const canManageProfiles = !!profileManagementHref;

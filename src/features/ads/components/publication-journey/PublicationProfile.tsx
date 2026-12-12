@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { Button } from "@tudomacae/react-primitives/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Input } from "@tudomacae/react-primitives/input";
+import { Label } from "@tudomacae/react-primitives/label";
 import { hasPublishableProfile, personalProfileExistsMessage } from "@tudomacae/ads/client";
 import type { AdvertiserIdentityType } from "@tudomacae/advertiser-identity/model";
 import { IdentityTypeChoiceField, useIdentityTypeChoice } from "@tudomacae/advertiser-identity/ui";

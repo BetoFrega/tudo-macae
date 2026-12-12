@@ -2,8 +2,8 @@
 
 import { useActionState, useId, useState } from "react";
 import { Button } from "@tudomacae/react-primitives/button";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@tudomacae/react-primitives/label";
+import { Textarea } from "@tudomacae/react-primitives/textarea";
 import { reviewBusinessClaim } from "./actions";
 import type { BusinessClaimReviewState } from "./formState";
 

@@ -65,7 +65,14 @@ export async function serveSyntheticJourneyBusiness(request: Request, env: Journ
   const template = businessTemplate(now, area);
   const created = await composed.classifieds.write("profiles.admin.create", template) as AdvertiserProfileMutationResult;
   const expiresAt = now + lifetimeMs;
-  await createSyntheticJourneyFixtureStore(composed.persistence).register(created.profileId, expiresAt);
+  try {
+    await createSyntheticJourneyFixtureStore(composed.persistence).register(created.profileId, expiresAt);
+  }
+  catch (error) {
+    // An unregistered Business would never expire, so it goes before the failure is reported.
+    await deleteIdentity(composed.classifieds, created.profileId);
+    throw error;
+  }
   console.info(JSON.stringify({ event: "synthetic_journey.business.created", service: "api-worker", environment: env.WORKERS_ENVIRONMENT ?? "unknown", outcome: "created", profileId: created.profileId }));
   return Response.json({ id: created.profileId, title: template.title, path: businessCanonicalPath({ id: created.profileId, title: template.title }), expiresAt },
     { status: 201, headers: { "cache-control": "private, no-store" } });

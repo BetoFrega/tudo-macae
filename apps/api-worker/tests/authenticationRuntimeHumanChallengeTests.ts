@@ -71,3 +71,26 @@ test("an unreachable siteverify is an unsampled dependency failure while a rejec
   ]);
   expect(JSON.stringify(events)).not.toContain("unreachable");
 });
+
+test("the synthetic journey secret opens sign-up and sign-in only for test-domain accounts, without siteverify", async () => {
+  const worker = await start(true, false, true);
+  const token = "disposable-synthetic-journey-token";
+  const account = { email: "Jornada+1212@Tests.TudoMacae.com.br", password: "abc123" };
+  expect((await post(worker, "sign-up/email", account, token, "198.51.100.60")).status).toBe(200);
+  expect((await post(worker, "sign-in/email", account, token, "198.51.100.61")).status).toBe(200);
+  expect(siteverifyRequests).toHaveLength(0);
+  let attempt = 0;
+  for (const [path, body, presented] of [
+    ["sign-up/email", { email: "someone@example.com", password: "abc123" }, token],
+    ["sign-up/email", { email: "jornada@tests.tudomacae.com.br.evil.test", password: "abc123" }, token],
+    ["sign-up/email", { email: "jornada+2@tests.tudomacae.com.br", password: "abc123" }, `${token}x`],
+    ["request-password-reset", { email: account.email }, token],
+  ] as const) {
+    // Distinct addresses keep the attempt limit, which runs first, from answering 429.
+    const response = await post(worker, path, body, presented, `198.51.100.${70 + attempt++}`);
+    expect(response.status, `${path} ${body.email}`).toBe(403);
+    expect(await response.json()).toMatchObject({ code: "HUMAN_CHALLENGE_FAILED" });
+  }
+  // A refused synthetic attempt falls through to Turnstile, which judges the token as any other.
+  expect(siteverifyRequests.map(form => form.get("response"))).toEqual([token, token, `${token}x`, token]);
+});

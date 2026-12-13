@@ -9,7 +9,40 @@ const challengedActions = new Map([
   ["/request-password-reset", "password-reset"],
 ]);
 
-export type HumanChallengeEnv = Env & { TURNSTILE_SECRET?: string };
+export type HumanChallengeEnv = Env & {
+  TURNSTILE_SECRET?: string;
+  /** Worker secret a production journey presents instead of a Turnstile token. */
+  SYNTHETIC_JOURNEY_TOKEN?: string;
+};
+
+// A journey creates and signs in to its own account; it never resets a password.
+const syntheticJourneyPaths = new Set(["/sign-up/email", "/sign-in/email"]);
+// Mail to this domain lands in the test mailbox, never in a person's inbox.
+const syntheticJourneyDomain = "@tests.tudomacae.com.br";
+
+async function sameSecret(presented: string, expected: string) {
+  // Comparing digests keeps the comparison constant-time and independent of length.
+  const digest = (value: string) => crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)).then(bytes => new Uint8Array(bytes));
+  const [left, right] = await Promise.all([digest(presented), digest(expected)]);
+  return left.reduce((difference, byte, index) => difference | (byte ^ right[index]!), 0) === 0;
+}
+
+/**
+ * Admits sign-up and sign-in without Turnstile only for a test-domain account whose
+ * request carries the SYNTHETIC_JOURNEY_TOKEN secret. Without the secret configured it
+ * admits nothing; removing or rotating the secret ends the bypass.
+ */
+export async function admitsSyntheticJourney(
+  path: string,
+  headers: Headers,
+  email: unknown,
+  env: Pick<HumanChallengeEnv, "SYNTHETIC_JOURNEY_TOKEN">,
+) {
+  const token = presentedToken(headers);
+  if (!syntheticJourneyPaths.has(path) || !token || !env.SYNTHETIC_JOURNEY_TOKEN) return false;
+  if (typeof email !== "string" || !email.toLowerCase().endsWith(syntheticJourneyDomain)) return false;
+  return sameSecret(token, env.SYNTHETIC_JOURNEY_TOKEN);
+}
 
 /** Why verification itself could not decide; a bot's token never produces one. */
 export type HumanChallengeUnavailable = "configuration" | "network" | "timeout" | "http_status" | "invalid_response";

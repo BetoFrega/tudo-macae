@@ -1,0 +1,17 @@
+{
+  "name": "test-mailbox-worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "cd ../.. && vitest run --config vitest.unit.config.mts apps/test-mailbox/adapters",
+    "build": "wrangler deploy --dry-run --env production --outdir dist"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261207.1",
+    "typescript": "^6",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.171.1"
+  }
+}

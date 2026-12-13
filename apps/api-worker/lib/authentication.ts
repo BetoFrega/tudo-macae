@@ -18,7 +18,7 @@ import {
 } from "./db/passwordRecovery";
 import { authenticationRateLimitStorage } from "./db/rateLimits";
 import type { AuthenticationMail, WorkerDependencies } from "./workerDependencies";
-import { admitsHumanChallenge, type HumanChallengeEnv } from "./humanChallenge";
+import { admitsHumanChallenge, admitsSyntheticJourney, type HumanChallengeEnv } from "./humanChallenge";
 
 /** The MCP endpoint is the only protected resource; its URL is the access token audience. */
 export function mcpResource(env: Pick<Env, "PUBLIC_APP_ORIGIN">) {
@@ -26,6 +26,13 @@ export function mcpResource(env: Pick<Env, "PUBLIC_APP_ORIGIN">) {
 }
 
 export function authentication(env: HumanChallengeEnv, dependencies: WorkerDependencies & { authenticationDatabase: D1Database }, target?: string) {
+  async function admitsChallengedRequest(path: string, headers: Headers, email: unknown) {
+    if (await admitsSyntheticJourney(path, headers, email, env)) {
+      console.warn(JSON.stringify({ severity: "WARNING", event: "authentication.synthetic_journey.admitted", service: "api-worker", environment: env.WORKERS_ENVIRONMENT, path }));
+      return true;
+    }
+    return admitsHumanChallenge(path, headers, env, dependencies.verifyHumanChallenge, (category, status) => dependencies.reportHumanChallengeUnavailable?.(category, status));
+  }
   const database = dependencies.authenticationDatabase;
   const limiter = createAuthenticationAttemptLimit(authenticationRateLimitStorage(database, env.BETTER_AUTH_SECRET, Date.now));
   return betterAuth({
@@ -165,7 +172,7 @@ export function authentication(env: HumanChallengeEnv, dependencies: WorkerDepen
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
-        if (!(await admitsHumanChallenge(ctx.path, ctx.headers ?? new Headers(), env, dependencies.verifyHumanChallenge, (category, status) => dependencies.reportHumanChallengeUnavailable?.(category, status))))
+        if (!(await admitsChallengedRequest(ctx.path, ctx.headers ?? new Headers(), ctx.body?.email)))
           throw new APIError("FORBIDDEN", {
             code: "HUMAN_CHALLENGE_FAILED",
             message: "Confirme que você não é um robô e tente novamente.",

@@ -4,7 +4,6 @@ packages:
   - tests/e2e
 
 allowBuilds:
-  '@posthog/cli': true
   core-js: false
   esbuild: true
   unrs-resolver: true

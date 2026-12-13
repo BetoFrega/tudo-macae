@@ -18,14 +18,14 @@ function memoryBucket() {
   } as unknown as R2Bucket;
 }
 
-function message(to: string, raw: string, from = "conta@tudomacae.com.br") {
+function message(to: string, raw: string, from = "conta@tudomacae.com.br", headerFrom = "Tudo Macaé <conta@tudomacae.com.br>") {
   const rejected: string[] = [];
   return {
     rejected,
     message: {
       from, to, rawSize: raw.length,
       raw: new Response(raw).body!,
-      headers: new Headers({ subject: "Confirme seu e-mail" }),
+      headers: new Headers({ subject: "Confirme seu e-mail", from: headerFrom }),
       setReject: (reason: string) => { rejected.push(reason); },
     },
   };
@@ -53,9 +53,12 @@ test("rejects mail for other domains, from other senders and oversized mail with
   const env: TestMailboxEnv = { TEST_MAIL: memoryBucket(), SYNTHETIC_JOURNEY_TOKEN: token };
   const foreign = message("someone@tudomacae.com.br", "x");
   const planted = message("jornada@tests.tudomacae.com.br", "x", "conta@tudomacae.com.br.evil.test");
+  // Envelope on our domain, but DKIM and DMARC pass only for the attacker's header From.
+  const misaligned = message("jornada@tests.tudomacae.com.br", "x", "conta@tudomacae.com.br", "Tudo Macaé <conta@evil.test>");
   const large = message("jornada@tests.tudomacae.com.br", "x".repeat(512 * 1024 + 1));
-  for (const { message: incoming } of [foreign, planted, large]) await receive(incoming, env);
-  expect([...foreign.rejected, ...planted.rejected, ...large.rejected]).toEqual(["Unknown recipient", "Unknown sender", "Message too large"]);
+  for (const { message: incoming } of [foreign, planted, misaligned, large]) await receive(incoming, env);
+  expect([...foreign.rejected, ...planted.rejected, ...misaligned.rejected, ...large.rejected])
+    .toEqual(["Unknown recipient", "Unknown sender", "Unknown sender", "Message too large"]);
   expect(await (await read(reader("/mensagens?para=jornada@tests.tudomacae.com.br"), env)).json()).toEqual({ messages: [] });
 });
 

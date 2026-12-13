@@ -7,10 +7,11 @@
 export type TestMailboxEnv = { TEST_MAIL: R2Bucket; SYNTHETIC_JOURNEY_TOKEN?: string };
 
 const testDomain = "@tests.tudomacae.com.br";
-// The domain is public, so anyone can mail it. Email Routing refuses senders failing
-// SPF/DKIM, and keeping only our own envelope sender (the domain or a bounce subdomain)
-// stops a planted link from reaching a journey.
-const trustedSender = /[@.]tudomacae\.com\.br$/u;
+// The domain is public, so anyone can mail it. Email Routing accepts a message only when
+// DMARC passes for its header From domain, so requiring our domain there (and on the
+// envelope, which may be a bounce subdomain) keeps planted links away from a journey.
+const trustedEnvelope = /[@.]tudomacae\.com\.br$/u;
+const trustedHeaderFrom = /@tudomacae\.com\.br>?$/u;
 // Confirmation and invitation mail is a few kilobytes; anything far larger is not ours.
 const maximumMessageBytes = 512 * 1024;
 const listedMessages = 10;
@@ -20,7 +21,9 @@ type IncomingMessage = Pick<ForwardableEmailMessage, "from" | "to" | "raw" | "ra
 export async function receive(message: IncomingMessage, env: TestMailboxEnv, now = Date.now()) {
   const to = message.to.toLowerCase();
   if (!to.endsWith(testDomain)) return message.setReject("Unknown recipient");
-  if (!trustedSender.test(message.from.toLowerCase())) return message.setReject("Unknown sender");
+  const headerFrom = message.headers.get("from")?.trim().toLowerCase() ?? "";
+  if (!trustedEnvelope.test(message.from.toLowerCase()) || !trustedHeaderFrom.test(headerFrom))
+    return message.setReject("Unknown sender");
   if (message.rawSize > maximumMessageBytes) return message.setReject("Message too large");
   const raw = await new Response(message.raw).text();
   // Zero-padded time keeps R2's lexicographic listing chronological.

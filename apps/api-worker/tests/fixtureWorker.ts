@@ -83,7 +83,8 @@ const fixtureWorker = {
   },
   /** Runs only the Media and authentication maintenance; Classifieds maintenance has its own fixture. */
   async scheduled(controller: ScheduledController, env: FixtureEnv) {
-    await createApiWorker({ editorialMedia: () => editorialMedia(env), expireAuthentication: (_, now) => runAuthenticationMaintenance(env.AUTHENTICATION_DB, env.WORKERS_ENVIRONMENT, now) }).scheduled(controller, env);
+    await createApiWorker({ editorialMedia: () => editorialMedia(env), expireAuthentication: (_, now) => runAuthenticationMaintenance(env.AUTHENTICATION_DB, env.WORKERS_ENVIRONMENT, now),
+      classifiedsPersistence: () => createClassifiedsPersistence({ database: env.CLASSIFIEDS_DB }), classifiedsQualification: async () => env.CLASSIFIEDS_QUALIFICATION === "d1", journeyAccounts: () => env.AUTHENTICATION_DB }).scheduled(controller, env);
   },
 };
 

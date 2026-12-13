@@ -14,7 +14,7 @@ import { AdvertiserProfileAdministrationError } from "@tudomacae/advertiser-iden
 import { AdvertiserIdentityTypeConflict, AdvertiserProfileAccessError, AdvertiserProfileRevisionConflict, AdvertiserProfileCreationPayloadConflict } from "@tudomacae/advertiser-identity/profiles";
 import { IdempotencyConflict, PersistenceConflict, PersistenceLimit } from "@tudomacae/classifieds-persistence";
 import { classifiedsErrorSchema } from "@tudomacae/classifieds-client/protocol";
-import { createClassifiedsCapabilities, type ClassifiedsChannel } from "./classifiedsCapabilities";
+import { createClassifiedsCapabilities, type ClassifiedsActor, type ClassifiedsChannel } from "./classifiedsCapabilities";
 import type { OfferEvent } from "./offerEvents";
 import type { BusinessClaimMail } from "./businessClaimMail";
 import { purgingCanonicalAnswers } from "./classifiedsCanonical";
@@ -90,20 +90,29 @@ export async function classifiedsProcedure<T>(operation: () => Promise<T>) {
 function writeEvent(env: Env, request: Request) {
   return { service: "api-worker", environment: env.WORKERS_ENVIRONMENT ?? "unknown", release: env.CF_VERSION_METADATA?.id ?? "unknown", correlationId: request.headers.get("x-request-id") };
 }
-export async function classifiedsContext(dependencies: {
-  request: Request; env: Env; accounts: D1Database; persistence?: ClassifiedsPersistence; qualification?: () => Promise<boolean>;
-  session(): Promise<{ user: { id: string } } | null>;
+type CapabilityDependencies = {
+  request: Request; env: Env; accounts: D1Database; persistence: ClassifiedsPersistence;
   photoUrl?: (path: string) => string; photos?: ClassifiedsPhotos;
   offeringFlag?: (id: string) => Promise<CatalogFlagDecision>;
   recordOfferEvent?: (event: OfferEvent) => void;
   canonicalCache?: Cache;
   searchChanges?: SiteSearchChangeQueue;
   sendMail?: (mail: BusinessClaimMail) => Promise<void>;
+};
+
+export async function classifiedsContext(dependencies: Omit<CapabilityDependencies, "persistence"> & {
+  persistence?: ClassifiedsPersistence; qualification?: () => Promise<boolean>;
+  session(): Promise<{ user: { id: string } } | null>;
   channel?: ClassifiedsChannel;
 }) {
   const qualified = await dependencies.qualification?.().catch(() => false) === true;
-  if (!qualified || !dependencies.persistence) throw new TRPCError({ code: "NOT_FOUND" });
-  const actor = await classifiedsActor(dependencies);
+  const { persistence } = dependencies;
+  if (!qualified || !persistence) throw new TRPCError({ code: "NOT_FOUND" });
+  return classifiedsCapabilitiesFor(await classifiedsActor(dependencies), { ...dependencies, persistence });
+}
+
+/** Composes Classifieds for an actor the caller already established; `classifiedsContext` derives it from the session. */
+export function classifiedsCapabilitiesFor(actor: ClassifiedsActor | undefined, dependencies: CapabilityDependencies) {
   const { request, env } = dependencies;
   const event = writeEvent(env, request);
   return publishingSearchChanges(purgingCanonicalAnswers(createClassifiedsCapabilities({

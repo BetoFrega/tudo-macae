@@ -45,6 +45,8 @@ export type WorkerDependencies = {
   editorialMedia?: (env: Env) => EditorialMediaService | undefined;
   /** Purges retired editorial images; absent keeps them pending, so Blog saves that retire Media stay `unconfirmed`. */
   editorialImagePurge?: (env: Env) => EditorialImagePurge;
+  /** The accounts database the hourly production-journey expiry reads; absent leaves journey accounts and seeded Businesses in place. */
+  journeyAccounts?: (env: Env) => D1Database;
   /** Deletes expired sessions and codes; absent leaves them in AUTHENTICATION_DB. */
   expireAuthentication?: (env: Env, now: number) => Promise<void>;
   reportClassifiedsFailure?: (error: unknown, operation?: string) => void;

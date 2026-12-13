@@ -66,13 +66,6 @@ todo.md
 # local env
 .env.local
 
-# design-sync (claude.ai/design)
-/.ds-sync/
-/ds-bundle/
-/.design-sync/.cache/
-/.design-sync/learnings/
-/.design-sync/node_modules
-
 # impeccable-ignore-start
 # Policy and preservation: docs/agents/impeccable-artifacts.md.
 # Keep only the shared inputs; ** also covers nested workspaces.

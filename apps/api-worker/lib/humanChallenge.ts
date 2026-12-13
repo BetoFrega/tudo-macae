@@ -18,9 +18,13 @@ export type HumanChallengeEnv = Env & {
 // A journey creates and signs in to its own account; it never resets a password.
 const syntheticJourneyPaths = new Set(["/sign-up/email", "/sign-in/email"]);
 // Mail to this domain lands in the test mailbox, never in a person's inbox.
-const syntheticJourneyDomain = "@tests.tudomacae.com.br";
+export const syntheticJourneyDomain = "@tests.tudomacae.com.br";
 
-async function sameSecret(presented: string, expected: string) {
+export function isSyntheticJourneyEmail(email: unknown): email is string {
+  return typeof email === "string" && email.toLowerCase().endsWith(syntheticJourneyDomain);
+}
+
+export async function sameSecret(presented: string, expected: string) {
   // Comparing digests keeps the comparison constant-time and independent of length.
   const digest = (value: string) => crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)).then(bytes => new Uint8Array(bytes));
   const [left, right] = await Promise.all([digest(presented), digest(expected)]);
@@ -40,7 +44,7 @@ export async function admitsSyntheticJourney(
 ) {
   const token = presentedToken(headers);
   if (!syntheticJourneyPaths.has(path) || !token || !env.SYNTHETIC_JOURNEY_TOKEN) return false;
-  if (typeof email !== "string" || !email.toLowerCase().endsWith(syntheticJourneyDomain)) return false;
+  if (!isSyntheticJourneyEmail(email)) return false;
   return sameSecret(token, env.SYNTHETIC_JOURNEY_TOKEN);
 }
 

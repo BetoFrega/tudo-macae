@@ -11,6 +11,7 @@ import type { CatalogFlagDecision } from "@tudomacae/advertiser-identity/offerin
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createClassifiedsAds } from "./classifiedsAds";
+import { isSyntheticJourneyEmail } from "./humanChallenge";
 import type { OfferEvent } from "./offerEvents";
 import type { ClassifiedsPhotos } from "./classifiedsPhotoHttp";
 import supportedIcons from "./supportedIcons.json";
@@ -51,7 +52,12 @@ function actorOfferEvents(actor: ClassifiedsActor | undefined, record: ((event: 
   return (event: OfferEvent) => record?.({ ...event, ...internal });
 }
 
-/** Only verified actors enter this composition; HTTP authentication owns their construction. */
+/** A production journey's claim would page the administrators every day; owners are still told. */
+function withoutJourneyPages<T extends object>(actor: ClassifiedsActor | undefined, notices: T[]) {
+  return isSyntheticJourneyEmail(actor?.email) ? notices.filter(notice => !("audience" in notice)) : notices;
+}
+
+/** Only verified actors enter this composition: HTTP authentication builds them, and `syntheticJourney.ts` holds the one fixed actor. */
 export function createClassifiedsCapabilities(dependencies: {
   persistence: ClassifiedsPersistence; actor?: ClassifiedsActor; correlationId: string;
   now?: () => number; newId?: () => string; photoUrl?: (path: string) => string; photos?: ClassifiedsPhotos;
@@ -108,9 +114,10 @@ export function createClassifiedsCapabilities(dependencies: {
     ...(dependencies.claimsReleased ? { released: dependencies.claimsReleased } : {}),
     photos: dependencies.claimPhotos, photosReleased: dependencies.claimPhotosReleased, contestsReleased: dependencies.claimContestsReleased,
     claimed: ({ businessId, ownerId }) => dependencies.recordOfferEvent?.({ name: "business_claimed", actorId: ownerId, identityId: businessId, identityType: "business" }),
-    notify: async (notices) => {
+    notify: async (all) => {
       const { sendMail, publicOrigin } = dependencies;
       if (!sendMail || !publicOrigin) return;
+      const notices = withoutJourneyPages(actor, all);
       let administrators: string[] = [];
       let unresolved = 0;
       if (notices.some(notice => "audience" in notice)) {

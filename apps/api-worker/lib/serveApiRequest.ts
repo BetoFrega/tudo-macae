@@ -14,13 +14,14 @@ import { isMachineAuthPath, readBoundedBody, rejectRequest, requestBodyLimit, tr
 import { isIdentityReader } from "./serviceIdentity";
 import { isMediaRoute, mediaContext, serveMedia } from "./mediaHttp";
 import { blogContext } from "./blogHttp";
-import { isClassifiedsCanonicalRoute, serveClassifiedsCanonical } from "./classifiedsCanonical";
+import { colocationCache, isClassifiedsCanonicalRoute, serveClassifiedsCanonical } from "./classifiedsCanonical";
 import type { ArticleIndexWriter } from "./editorialBlogSynchronization";
 import { router } from "./trpcRouter";
 import { blogPublicContext } from "./blogPublicHttp";
 import { isEditorialImageRoute, serveEditorialImage } from "./editorialImageHttp";
 import type { WorkerDependencies } from "./workerDependencies";
 import { mcpMetadataPath, mcpReleased, serveMcp, serveMcpMetadata } from "./mcp";
+import { serveSyntheticJourneyBusiness, syntheticJourneyBusinessPath } from "./syntheticJourney";
 
 type RequestDependencies = WorkerDependencies & { verifyRuntimeIdentity(): Promise<boolean>; authenticationDatabase: D1Database };
 type Authentication = ReturnType<typeof authentication>;
@@ -181,12 +182,18 @@ async function withSignUpVerification(request: Request, env: Env, path: string, 
   );
 }
 
+const machinePaths = new Set(["/api/mcp", mcpMetadataPath, syntheticJourneyBusinessPath]);
+
+/** Routes answered to servers rather than browsers: the MCP connector and the production journey. */
+async function machineResponse(request: Request, env: Env, path: string, dependencies: RequestDependencies, auth: Authentication) {
+  if (path === syntheticJourneyBusinessPath) return serveSyntheticJourneyBusiness(request, env, dependencies);
+  if (!(await mcpReleased(env))) return new Response(null, { status: 404 });
+  return path === mcpMetadataPath ? serveMcpMetadata(env) : serveMcp(request, env, dependencies, auth);
+}
+
 async function routeResponse(request: Request, env: Env, path: string, dependencies: RequestDependencies, auth: Authentication) {
   if (path.startsWith("/api/auth/")) return auth.handler(request);
-  if (path === "/api/mcp" || path === mcpMetadataPath) {
-    if (!(await mcpReleased(env))) return new Response(null, { status: 404 });
-    return path === mcpMetadataPath ? serveMcpMetadata(env) : serveMcp(request, env, dependencies, auth);
-  }
+  if (machinePaths.has(path)) return machineResponse(request, env, path, dependencies, auth);
   if (path.startsWith("/api/trpc/")) return serveTrpc(request, env, dependencies, auth);
   if (isMediaRoute(path)) return serveMedia(request, path, mediaDependencies(request, env, dependencies, auth));
   if (isEditorialImageRoute(path)) return serveEditorialImage(request, path, { service: dependencies.editorialMedia?.(env), report: stage => dependencies.reportEditorialImageFailure?.(stage) });
@@ -204,9 +211,6 @@ async function withoutRuntimeToken(request: Request, env: Env, path: string, dep
   headers.delete("authorization");
   return new Request(request, { headers });
 }
-
-/** This tsconfig loads the DOM lib, whose `CacheStorage` lacks the Workers runtime `default` colo cache. */
-const colocationCache = () => (globalThis.caches as (CacheStorage & { readonly default?: Cache }) | undefined)?.default;
 
 /** Canonical lookups answer before admission: they carry no session and change nothing. */
 function serveCanonicalRead(request: Request, env: Env, path: string, dependencies: RequestDependencies) {

@@ -1,4 +1,5 @@
 import z from "zod";
+import { isSyntheticJourneyEmail, syntheticJourneyDomain } from "../humanChallenge";
 export type IdentityRow = {
   id: string;
   name: string;
@@ -35,10 +36,11 @@ export async function readIdentityAccount(database: D1Database, uid: string) {
   return identityAccount(row);
 }
 
-/** Admin and editor are the roles that mark `internal_actor` on offer events; ids leave only as set membership. */
+/** Admin, editor and production-journey accounts are internal: supply metrics leave them out; ids leave only as set membership. */
 export async function readInternalAccountIds(database: D1Database): Promise<Set<string>> {
   const { results } = await database
-    .prepare("SELECT id FROM user WHERE json_extract(claims,'$.admin')=1 OR json_extract(claims,'$.editor')=1")
+    .prepare("SELECT id FROM user WHERE json_extract(claims,'$.admin')=1 OR json_extract(claims,'$.editor')=1 OR email LIKE ?")
+    .bind(`%${syntheticJourneyDomain}`)
     .all<{ id: string }>();
   return new Set(results.map(row => row.id));
 }
@@ -49,4 +51,20 @@ export async function readAdministratorEmails(database: D1Database): Promise<str
     .prepare("SELECT email FROM user WHERE json_extract(claims,'$.admin')=1 AND disabled=0 AND email<>'' ORDER BY email")
     .all<{ email: string }>();
   return results.map(row => row.email);
+}
+
+/** Production-journey accounts created at or before `createdBefore`; `createdAt` is stored either as epoch ms or as text. */
+export async function readExpiredSyntheticAccountIds(database: D1Database, createdBefore: number, limit: number): Promise<string[]> {
+  const { results } = await database
+    .prepare("SELECT id,name,email,emailVerified,disabled,claims,createdAt,lastSignIn FROM user WHERE email LIKE ? ORDER BY id")
+    .bind(`%${syntheticJourneyDomain}`)
+    .all<IdentityRow>();
+  return results.map(identityAccount)
+    .filter(account => isSyntheticJourneyEmail(account.email) && account.createdAt <= createdBefore)
+    .slice(0, limit).map(account => account.uid);
+}
+
+/** Sessions, credentials and codes cascade with the user row; the e-mail guard keeps a real account out of reach. */
+export async function deleteSyntheticAccount(database: D1Database, uid: string) {
+  await database.prepare("DELETE FROM user WHERE id=? AND email LIKE ?").bind(uid, `%${syntheticJourneyDomain}`).run();
 }

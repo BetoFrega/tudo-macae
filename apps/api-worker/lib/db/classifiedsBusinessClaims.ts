@@ -7,7 +7,7 @@ import { isClaimableAdvertiserProfile } from "@tudomacae/advertiser-identity/mod
 import { allRecords, jsonValue, parseStored, profileData } from "./classifiedsSupport";
 
 /** One ledger per Business, keyed by its id, holds every claim and review it ever received. */
-const ledgerNamespace = "business_claims";
+export const ledgerNamespace = "business_claims";
 const auditNamespace = "business_claim_review";
 const empty: BusinessClaimLedger = { revision: 0, claims: [] };
 

@@ -138,3 +138,6 @@ export function purgingCanonicalAnswers(capabilities: Capabilities, request: Req
     },
   };
 }
+
+/** This tsconfig loads the DOM lib, whose `CacheStorage` lacks the Workers runtime `default` colo cache. */
+export const colocationCache = () => (globalThis.caches as (CacheStorage & { readonly default?: Cache }) | undefined)?.default;

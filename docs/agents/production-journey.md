@@ -24,6 +24,20 @@ pre-confirmed account hid the broken return from e-mail confirmation (#297).
   serving a stub for `challenges.cloudflare.com/turnstile/v0/api.js` whose `render`
   calls `callback(token)`.
 
+## Seeded Businesses and expiry
+
+- `POST https://tudo-macae-api-production.frega.workers.dev/api/jornada/negocios` with
+  `authorization: Bearer $SYNTHETIC_JOURNEY_TOKEN` creates one claimable Business from
+  a fixed template (`Teste Jornada <UTC minute> (não é um negócio real)`, Serviços ›
+  Consultoria empresarial, an unassigned 22-00 number) and answers
+  `{ id, title, path, expiresAt }`. No field comes from the caller.
+- The hourly maintenance deletes, 24 hours after creation, each seeded Business with
+  its claim ledger, and each `@tests.tudomacae.com.br` account with its Perfis and
+  Anúncios (`apps/api-worker/lib/syntheticJourney.ts`, log event
+  `synthetic_journey.expiry`).
+- Test-domain accounts count as internal in the supply snapshot, and their claims do
+  not e-mail the administrators.
+
 ## Public repository
 
 The repository, its Actions logs and its artifacts are public, so the token is the only

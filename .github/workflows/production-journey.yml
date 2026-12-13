@@ -1,0 +1,67 @@
+name: Production journey
+
+# Runs, every day on a phone-sized Chromium, the journeys a real person takes in
+# production: a visitor searches and reaches a Business's contact; an owner creates an
+# account from the claim page, confirms the e-mail through the link and sends the claim;
+# the same person publishes an Anúncio. The data it creates expires in 24 h.
+# See docs/agents/production-journey.md.
+
+on:
+  schedule:
+    # Every day, 07:17 BRT.
+    - cron: "17 10 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  journey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e # v3.1.2
+        with:
+          runtime: node@24
+          cache: true
+          install: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @tudomacae/e2e exec playwright install --with-deps chromium
+      - name: Run the journeys against production
+        env:
+          SYNTHETIC_JOURNEY_TOKEN: ${{ secrets.SYNTHETIC_JOURNEY_TOKEN }}
+        run: pnpm --filter @tudomacae/e2e exec playwright test --config production-journey/playwright.config.ts
+      # Screenshots only: the repository and its artifacts are public.
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: production-journey-screenshots
+          path: tests/e2e/production-journey/results/**/*.png
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Raise a ticket
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create production-journey --color D93F0B \
+            --description "The daily production journey failed" 2>/dev/null || true
+          body="A jornada diária em produção falhou em $(date -u '+%Y-%m-%d %H:%M') UTC. Veja o passo que falhou e as capturas de tela na [execução]($RUN_URL)."
+          # One live ticket at a time; a repeat lands as a comment on the open one.
+          existing=$(gh issue list --label production-journey --state open --limit 1 --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "Jornada diária em produção falhou" \
+              --label production-journey --label needs-triage --body "$body"
+          fi

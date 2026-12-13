@@ -38,6 +38,16 @@ pre-confirmed account hid the broken return from e-mail confirmation (#297).
 - Test-domain accounts count as internal in the supply snapshot, and their claims do
   not e-mail the administrators.
 
+## Daily journey
+
+`.github/workflows/production-journey.yml` runs `tests/e2e/production-journey/` every day
+at 07:17 BRT on an iPhone 13 viewport in Chromium: a visitor searches and reaches a
+Business's contact; an owner opens a seeded Business's claim page, creates the account
+there, confirms it through the mailed link and sends the claim; the same account
+publishes an Anúncio. A failure opens or comments on the `production-journey` issue;
+the run keeps the screenshots for 14 days. Run the visitor part locally with any
+token value: `SYNTHETIC_JOURNEY_TOKEN=x pnpm --filter @tudomacae/e2e exec playwright test --config production-journey/playwright.config.ts -g visitante`.
+
 ## Public repository
 
 The repository, its Actions logs and its artifacts are public, so the token is the only

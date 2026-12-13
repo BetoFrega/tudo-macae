@@ -40,6 +40,7 @@ export function createProductionClassifiedsDependencies(env: Env & { PUBLIC_IMAG
   const database = env.CLASSIFIEDS_DB;
   return {
     verifyHumanChallenge: createSiteverify(send),
+    journeyAccounts: () => env.AUTHENTICATION_DB,
     expireAuthentication: (_, now) => runAuthenticationMaintenance(env.AUTHENTICATION_DB, env.WORKERS_ENVIRONMENT, now),
     editorialMedia: () => createProductionEditorialMedia(env, send),
     editorialImagePurge: () => createEditorialImagePurge({ send, token: env.PUBLIC_IMAGE_PURGE_TOKEN, zoneId: env.PUBLIC_IMAGE_PURGE_ZONE_ID,

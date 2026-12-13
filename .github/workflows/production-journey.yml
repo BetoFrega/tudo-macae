@@ -48,6 +48,11 @@ jobs:
           path: tests/e2e/production-journey/results/**/*.png
           retention-days: 14
           if-no-files-found: ignore
+      # The accessibility snapshot of the failing page, so the log alone shows where the
+      # journey stopped; it holds no hidden input or request header.
+      - name: Print the failing page
+        if: failure()
+        run: find tests/e2e/production-journey/results -name error-context.md -exec cat {} +
       - name: Raise a ticket
         if: failure()
         env:

@@ -5,7 +5,8 @@ const site = "https://www.tudomacae.com.br";
 const api = "https://tudo-macae-api-production.frega.workers.dev";
 const mailbox = "https://tudo-macae-test-mailbox-production.frega.workers.dev";
 const token = process.env.SYNTHETIC_JOURNEY_TOKEN ?? "";
-const run = process.env.GITHUB_RUN_ID ?? String(Date.now());
+// A rerun keeps GITHUB_RUN_ID, so the attempt number gives each retry a fresh account.
+const run = process.env.GITHUB_RUN_ID ? `${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT ?? "1"}` : String(Date.now());
 const email = `jornada+${run}@tests.tudomacae.com.br`;
 const password = crypto.randomUUID();
 

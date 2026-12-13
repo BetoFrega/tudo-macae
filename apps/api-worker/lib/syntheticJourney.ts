@@ -106,18 +106,19 @@ async function removeEach(env: Env, target: "business" | "account", ids: string[
 /** Hourly: deletes seeded Businesses and journey accounts (with their Perfis and Anúncios) older than the lifetime. */
 export async function expireSyntheticJourney(dependencies: WorkerDependencies, env: Env, now: number) {
   const accounts = dependencies.journeyAccounts?.(env);
-  if (!accounts) return;
-  const request = new Request(new URL("/", env.PUBLIC_APP_ORIGIN), { headers: { "x-request-id": crypto.randomUUID() } });
-  const composed = journeyClassifieds(request, env, accounts, dependencies);
-  if (!composed || (await dependencies.classifiedsQualification?.().catch(() => false)) !== true) return;
-  const { classifieds, persistence } = composed;
+  if (!accounts || (await dependencies.classifiedsQualification?.().catch(() => false)) !== true) return;
+  const persistence = dependencies.classifiedsPersistence?.(env);
+  if (!persistence) return;
   const fixtures = createSyntheticJourneyFixtureStore(persistence);
-  const cutoff = now - lifetimeMs;
-  const businesses = removeEach(env, "business", await fixtures.expired(now, expiryBatch), async (id) => {
+  const [businessIds, accountIds] = await Promise.all([fixtures.expired(now, expiryBatch), readExpiredSyntheticAccountIds(accounts, now - lifetimeMs, expiryBatch)]);
+  if (!businessIds.length && !accountIds.length) return;
+  const request = new Request(new URL("/", env.PUBLIC_APP_ORIGIN), { headers: { "x-request-id": crypto.randomUUID() } });
+  const { classifieds } = journeyClassifieds(request, env, accounts, dependencies)!;
+  const businesses = removeEach(env, "business", businessIds, async (id) => {
     await deleteIdentity(classifieds, id);
     await fixtures.release(id);
   });
-  const users = removeEach(env, "account", await readExpiredSyntheticAccountIds(accounts, cutoff, expiryBatch), async (id) => {
+  const users = removeEach(env, "account", accountIds, async (id) => {
     await deleteAccountData(classifieds, id);
     await deleteSyntheticAccount(accounts, id);
   });

@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, beforeAll, vi } from "vitest";
 import { useForm } from "react-hook-form";
-import { Form } from "@/components/ui/form";
+import { Form } from "@tudomacae/react-primitives/form";
 import { AdFormCategorySelect } from "./AdFormCategorySelect";
 import { AdFormSchema } from "../../schemas/adFormSchema";
 

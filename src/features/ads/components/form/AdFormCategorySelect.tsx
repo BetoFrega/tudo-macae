@@ -4,14 +4,14 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-} from "@/components/ui/form";
+} from "@tudomacae/react-primitives/form";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@tudomacae/react-primitives/select";
 import { UseFormReturn } from "react-hook-form";
 import { AdFormSchema } from "../../schemas/adFormSchema";
 import type { Category, Subcategory } from "@tudomacae/categories/model";

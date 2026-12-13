@@ -1,7 +1,7 @@
 import { getMediaOptions } from "@/features/media/actions/getMediaOptions";
 import Link from "next/link";
 import { Button } from "@tudomacae/react-primitives/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@tudomacae/react-primitives/card";
 import {
   getMedia,
   getUnreferencedStagedMedia,

@@ -2,9 +2,9 @@
 
 import type { RefObject } from "react";
 import { Button } from "@tudomacae/react-primitives/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
+import { Input } from "@tudomacae/react-primitives/input";
+import { Textarea } from "@tudomacae/react-primitives/textarea";
+import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@tudomacae/react-primitives/form";
 import type { usePublicationJourney } from "../../hooks/usePublicationJourney";
 import { MAX_TITLE_LENGTH, MAX_TEXT_LENGTH } from "../../schemas/adFormSchema";
 import { AdFormCategorySelect } from "../form/AdFormCategorySelect";

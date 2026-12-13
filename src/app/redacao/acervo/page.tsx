@@ -1,5 +1,5 @@
 import { getMediaOptions } from "@/features/media/actions/getMediaOptions";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@tudomacae/react-primitives/card";
 import { getMedia } from "@/features/media/actions/getMedia";
 import { MediaForm } from "@/integrations/media/MediaComponents";
 import { MediaLibraryCatalog } from "@/integrations/media/MediaComponents";

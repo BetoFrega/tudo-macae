@@ -3,7 +3,7 @@
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@tudomacae/react-primitives/badge";
 import {
   Table,
   TableBody,
@@ -11,7 +11,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
+} from "@tudomacae/react-primitives/table";
 import type { ProductRoleClaimName } from "@tudomacae/authentication/claims";
 import { formatSaoPauloDate } from "@tudomacae/civil-time";
 import { setRoleClaim } from "@/features/users/actions/setRoleClaim";

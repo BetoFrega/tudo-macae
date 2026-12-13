@@ -7,8 +7,8 @@ import {
 } from "lucide-react";
 import type { FieldErrors } from "react-hook-form";
 import { Button } from "@tudomacae/react-primitives/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Form } from "@/components/ui/form";
+import { Card, CardContent } from "@tudomacae/react-primitives/card";
+import { Form } from "@tudomacae/react-primitives/form";
 import { useState } from "react";
 import type { AdImage, AdStatus } from "@tudomacae/ads/types";
 import { useAuth } from "@/features/authentication/AuthContext";

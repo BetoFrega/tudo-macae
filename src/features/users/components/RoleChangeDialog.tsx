@@ -6,7 +6,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@tudomacae/react-primitives/dialog";
 import type { UserRecord } from "@/features/users/use-cases/listUsersUseCase";
 import { hasRole, ROLE_COPY, type RoleSelection } from "./userRoles";
 

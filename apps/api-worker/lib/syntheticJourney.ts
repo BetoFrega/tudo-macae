@@ -21,13 +21,13 @@ const journeyArea = { categorySlug: "servicos", subcategorySlug: "consultoria-em
 
 type JourneyEnv = Env & Pick<HumanChallengeEnv, "SYNTHETIC_JOURNEY_TOKEN">;
 
-function journeyClassifieds(request: Request, env: Env, dependencies: WorkerDependencies) {
+function journeyClassifieds(request: Request, env: Env, accounts: D1Database, dependencies: WorkerDependencies) {
   const persistence = dependencies.classifiedsPersistence?.(env);
   if (!persistence) return undefined;
   return {
     persistence,
     classifieds: classifiedsCapabilitiesFor(journeyActor, {
-      request, env, accounts: env.AUTHENTICATION_DB, persistence,
+      request, env, accounts, persistence,
       photoUrl: dependencies.classifiedsPhotoUrl, photos: dependencies.classifiedsPhotos?.(env), offeringFlag: dependencies.classifiedsOfferingFlag?.(env),
       canonicalCache: colocationCache(), searchChanges: dependencies.siteSearchChanges?.(env),
     }),
@@ -52,12 +52,12 @@ function businessTemplate(now: number, area: { categoryId: string; subcategoryId
  * Creates one claimable Business from a fixed template for a production journey to claim.
  * Answers 404 while SYNTHETIC_JOURNEY_TOKEN is unset and 401 to any other bearer.
  */
-export async function serveSyntheticJourneyBusiness(request: Request, env: JourneyEnv, dependencies: WorkerDependencies) {
+export async function serveSyntheticJourneyBusiness(request: Request, env: JourneyEnv, dependencies: WorkerDependencies & { authenticationDatabase: D1Database }) {
   const expected = env.SYNTHETIC_JOURNEY_TOKEN;
   if (!expected || request.method !== "POST") return new Response(null, { status: 404 });
   const presented = request.headers.get("authorization")?.replace(/^Bearer /u, "");
   if (!presented || !(await sameSecret(presented, expected))) return new Response(null, { status: 401 });
-  const composed = journeyClassifieds(request, env, dependencies);
+  const composed = journeyClassifieds(request, env, dependencies.authenticationDatabase, dependencies);
   if (!composed) return new Response(null, { status: 503 });
   const now = Date.now();
   const area = await composed.classifieds.read("subcategories.resolve", journeyArea) as { categoryId: string; subcategoryId: string } | null;
@@ -105,8 +105,10 @@ async function removeEach(env: Env, target: "business" | "account", ids: string[
 
 /** Hourly: deletes seeded Businesses and journey accounts (with their Perfis and Anúncios) older than the lifetime. */
 export async function expireSyntheticJourney(dependencies: WorkerDependencies, env: Env, now: number) {
+  const accounts = dependencies.journeyAccounts?.(env);
+  if (!accounts) return;
   const request = new Request(new URL("/", env.PUBLIC_APP_ORIGIN), { headers: { "x-request-id": crypto.randomUUID() } });
-  const composed = journeyClassifieds(request, env, dependencies);
+  const composed = journeyClassifieds(request, env, accounts, dependencies);
   if (!composed || (await dependencies.classifiedsQualification?.().catch(() => false)) !== true) return;
   const { classifieds, persistence } = composed;
   const fixtures = createSyntheticJourneyFixtureStore(persistence);
@@ -115,10 +117,10 @@ export async function expireSyntheticJourney(dependencies: WorkerDependencies, e
     await deleteIdentity(classifieds, id);
     await fixtures.release(id);
   });
-  const accounts = removeEach(env, "account", await readExpiredSyntheticAccountIds(env.AUTHENTICATION_DB, cutoff, expiryBatch), async (id) => {
+  const users = removeEach(env, "account", await readExpiredSyntheticAccountIds(accounts, cutoff, expiryBatch), async (id) => {
     await deleteAccountData(classifieds, id);
-    await deleteSyntheticAccount(env.AUTHENTICATION_DB, id);
+    await deleteSyntheticAccount(accounts, id);
   });
-  const failure = (await Promise.allSettled([businesses, accounts])).find(result => result.status === "rejected");
+  const failure = (await Promise.allSettled([businesses, users])).find(result => result.status === "rejected");
   if (failure) throw failure.reason;
 }

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { click } from "../_helpers/click";
+import { click, waitForHydration } from "../_helpers/click";
 
 const site = "https://www.tudomacae.com.br";
 const api = "https://tudo-macae-api-production.frega.workers.dev";
@@ -96,6 +96,7 @@ test("dono cria a conta no pedido, confirma o e-mail e envia o pedido", async ({
   await click(page.getByRole("button", { name: "Entrar para pedir" }));
   await click(page.getByRole("button", { name: "Não tem conta? Criar uma nova" }));
   const dialog = page.getByRole("dialog");
+  await waitForHydration(dialog.getByRole("textbox", { name: "Email" }));
   await dialog.getByRole("textbox", { name: "Email" }).fill(email);
   await dialog.getByRole("textbox", { name: "Senha" }).fill(password);
   await dialog.getByRole("checkbox").check();
@@ -113,6 +114,7 @@ test("dono cria a conta no pedido, confirma o e-mail e envia o pedido", async ({
     await click(page.getByRole("link", { name: "Continuar o pedido" }).filter({ visible: true }));
 
   await expect(page.getByRole("heading", { name: `Assumir a página de ${business.title}`, level: 1 })).toBeVisible();
+  await waitForHydration(page.getByLabel("Seu nome"));
   await page.getByLabel("Seu nome").fill("Jornada de Teste");
   await page.getByLabel("Pelo CNPJ do negócio").check();
   await page.getByLabel("CNPJ do negócio", { exact: true }).fill("11.222.333/0001-81");
@@ -126,7 +128,10 @@ test("pessoa com a conta confirmada publica um Anúncio", async ({ page }) => {
   await isolate(page);
   await stubTurnstile(page);
   await page.goto("/publicar");
-  await page.getByRole("textbox", { name: /Título do anúncio/iu }).fill(`Teste Jornada ${run} (não é um anúncio real)`);
+  const title = page.getByRole("textbox", { name: /Título do anúncio/iu });
+  // A value typed before React hydrates the controlled form is reset.
+  await waitForHydration(title);
+  await title.fill(`Teste Jornada ${run} (não é um anúncio real)`);
   await page.locator("select").nth(0).selectOption({ label: "Serviços" });
   await page.locator("select").nth(1).selectOption({ label: "Consultoria empresarial" });
   await page.getByRole("textbox", { name: /Texto do anúncio/iu }).fill("Anúncio fictício do teste automático do Tudo Macaé. Ele é apagado sozinho em 24 horas.");

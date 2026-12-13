@@ -6,7 +6,7 @@ Nenhuma licença é concedida. Sem autorização prévia e por escrito do titula
 
 ## Material de terceiros
 
-Este aviso cobre apenas o material de autoria do titular. Arquivos de terceiros seguem as próprias licenças, entre eles as dependências declaradas em `package.json`.
+Este aviso cobre apenas o material de autoria do titular. Arquivos de terceiros seguem as próprias licenças, entre eles as fontes Geist e Geist Mono que os apps carregam por `next/font/google`, licenciadas sob a SIL Open Font License 1.1 (`licenses/Geist-OFL.txt`), e as dependências declaradas em `package.json`.
 
 ## Garantia e responsabilidade
 

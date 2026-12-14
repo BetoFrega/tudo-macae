@@ -73,7 +73,7 @@
     "@tudomacae/text-normalization": "workspace:*",
     "@tudomacae/www-origin-routing": "workspace:*",
     "clsx": "^2.1.1",
-    "lucide-react": "^1.85.0",
+    "lucide-react": "^1.90.0",
     "next": "^16.5.1",
     "posthog-js": "^1.458.8",
     "react": "^19.3.0",

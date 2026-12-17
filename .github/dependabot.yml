@@ -56,7 +56,7 @@ updates:
       # through `typescript` only inside its supported range
       # (`supportedTranspilers.typescript` in its `src/meta.cjs`).
       #
-      # @expires 2026-12-15 re-check both ranges after TypeScript 7.1 leaves
+      # @expires 2027-01-15 re-check both ranges after TypeScript 7.1 leaves
       # beta and lift this hold once each admits it.
       - dependency-name: "typescript"
         versions: [">= 6.1"]

@@ -47,6 +47,9 @@ Worker's `FLAGS` binding) chooses which index answers `POST /search`:
 
 Owner: Beto. Success signal: 3 days of `site_search_worker` with `provider: "own-index"`
 and no rise in `provider-error`. Rollback: turn the flag off.
+Removal: once the flag has stayed on through the success signal and Beto approves,
+delete the flag, the AI Search path and the shadow mode together with the AI Search
+instance (#340).
 
 ## Runtime configuration
 

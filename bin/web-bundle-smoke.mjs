@@ -54,9 +54,11 @@ function freePort() {
   });
 }
 
+/** The log without ANSI styling: CI colors vite's output, splitting the URL with escapes. */
+const plainLog = logPath => readFileSync(logPath, "utf8").replace(/\u001B\[[0-?]*[ -/]*[@-~]/g, "");
+
 function tail(logPath) {
-  const lines = readFileSync(logPath, "utf8")
-    .replace(/\u001B\[[0-?]*[ -/]*[@-~]/g, "")
+  const lines = plainLog(logPath)
     .split("\n")
     .map(line => line.trim())
     .filter(Boolean);
@@ -87,7 +89,7 @@ async function waitForReady(logPath, port, exited) {
   const deadline = Date.now() + STARTUP_TIMEOUT_MS;
   while (Date.now() < deadline) {
     if (exited.done) return `vite preview exited with code ${exited.code} before it was ready`;
-    if (readFileSync(logPath, "utf8").includes(`http://127.0.0.1:${port}/`)) return undefined;
+    if (plainLog(logPath).includes(`http://127.0.0.1:${port}/`)) return undefined;
     await sleep(200);
   }
   return `vite preview was not ready within ${STARTUP_TIMEOUT_MS}ms`;

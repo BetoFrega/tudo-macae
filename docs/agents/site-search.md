@@ -36,6 +36,21 @@ and a result may briefly point to a page already withdrawn.
 
 The PostHog flag `site-search` was removed after full adoption on 2026-10-24; search is always on.
 
+Flagship boolean `site-search-own-index` (app `tudo-macae`, read by the site search
+Worker's `FLAGS` binding) chooses which index answers `POST /search`:
+
+- On: the own index answers, and `site_search_worker` carries `provider: "own-index"`.
+  If the own index throws, the Worker logs `site_search_own_index` with the error name
+  and AI Search answers with `fallback: true`.
+- Off, missing, or with an evaluation `errorCode`: AI Search answers
+  (`provider: "ai-search"`) and the own index runs in shadow mode.
+
+Owner: Beto. Success signal: 3 days of `site_search_worker` with `provider: "own-index"`
+and no rise in `provider-error`. Rollback: turn the flag off.
+Removal: once the flag has stayed on through the success signal and Beto approves,
+delete the flag, the AI Search path and the shadow mode together with the AI Search
+instance (#340).
+
 ## Runtime configuration
 
 | Variable | Where | Value |
@@ -90,7 +105,8 @@ its `description` as the snippet and drops the streamed `Carregando...` fallback
 
 ### Own index (replacing AI Search, #333)
 
-The same Worker also holds the site's own index, which does not yet serve visitors:
+The same Worker also holds the site's own index, which serves visitors when the
+release flag above is on:
 D1 `tudo-macae-site-search` (`search_documents` plus FTS5 table
 `search_documents_fts`) and Vectorize index `tudo-macae-site-search` (1024 dims,
 cosine, metadata index on `type`). The `SearchIndexWriter` entrypoint
@@ -124,7 +140,8 @@ The index follows writes, not a schedule (`apps/api-worker/lib/siteSearchChanges
 Wrangler refuses a queue that does not exist, so create both before the first
 deployment that names them.
 
-Shadow mode: after answering from AI Search, `POST /search` runs the same request
+Shadow mode: when AI Search answers (flag off) and did not replace a failed own-index
+query, `POST /search` runs the same request
 against the own index (`apps/site-search/hybridSearch.ts`: Vectorize top 50 and FTS5
 bm25 top 50, fused by reciprocal rank) inside `waitUntil` and logs
 `site_search_shadow` with top-10 page overlap, top-1 agreement and latency, never the
@@ -142,7 +159,8 @@ one is pending.
   `service`, `environment`, `release` and the Cloud trace. Failures are
   `ERROR` (`WARNING` for `quota`); `empty` is `INFO`.
 - Worker: `site_search_worker` with outcome, status class, chunk count, latency,
-  release and propagated `correlationId`; invocation logs stay disabled.
+  `provider` (`ai-search` or `own-index`), `fallback` when AI Search replaced a failed
+  own-index query, release and propagated `correlationId`; invocation logs stay disabled.
 - Browser (PostHog): `site_search_submitted` (`source_surface`),
   `site_search_completed` (`outcome`, `result_count`, `type_filter`) and
   `site_search_result_clicked` (`position`, `result_type`, `type_filter`).

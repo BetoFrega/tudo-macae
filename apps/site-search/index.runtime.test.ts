@@ -185,3 +185,45 @@ test("skips the comparison where the own index is not bound", async () => {
   await Promise.all(pending);
   expect(hybridSearch).not.toHaveBeenCalled();
 });
+
+async function flagged(flag: Partial<Flagship> | undefined, ownIndex: () => Promise<Array<{ key: string; title: string; text: string }>>) {
+  vi.mocked(hybridSearch).mockImplementation(ownIndex);
+  const aiSearch = vi.fn().mockResolvedValue({ search_query: "padaria", chunks: [aiChunk("/negocios")] });
+  const env = { ...environment(aiSearch), SEARCH_DB: {} as D1Database, SEARCH_VECTORS: {} as VectorizeIndex,
+    AI: { run: vi.fn().mockResolvedValue({ data: [[1, 0]] }) } as unknown as Ai, ...(flag ? { FLAGS: flag as Flagship } : {}) };
+  const pending: Promise<unknown>[] = [];
+  const response = await createSiteSearchWorker({ keys }).fetch(new Request("https://search.test/search", {
+    method: "POST", headers: { authorization: `Bearer ${await token()}` }, body: JSON.stringify({ query: "padaria" }),
+  }), env, { waitUntil: promise => pending.push(promise) });
+  await Promise.all(pending);
+  return { aiSearch, keys: (await response.json() as { chunks: Array<{ key: string }> }).chunks.map(chunk => chunk.key) };
+}
+
+const flagValue = (value: boolean, errorCode?: string) => ({ getBooleanDetails: vi.fn().mockResolvedValue({ flagKey: "site-search-own-index", value, ...(errorCode ? { errorCode } : {}) }) });
+const ownAnswer = async () => [{ key: page("/negocio/b1/padaria"), title: "Padaria", text: "Pães" }];
+
+test("with the flag on, the own index answers and AI Search is not called", async () => {
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  const { aiSearch, keys } = await flagged(flagValue(true), ownAnswer);
+  expect(keys).toEqual([page("/negocio/b1/padaria")]);
+  expect(aiSearch).not.toHaveBeenCalled();
+  expect(JSON.parse(String(log.mock.calls.at(-1)?.[0]))).toMatchObject({ event: "site_search_worker", outcome: "results", provider: "own-index" });
+});
+
+test("with the flag off, missing or unreadable, AI Search answers", async () => {
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  for (const flag of [flagValue(false), undefined, flagValue(true, "FLAG_NOT_FOUND"), { getBooleanDetails: vi.fn().mockRejectedValue(new Error("down")) }]) {
+    const { keys } = await flagged(flag, ownAnswer);
+    expect(keys).toEqual([page("/negocios")]);
+  }
+});
+
+test("a failing own index falls back to AI Search without a second own-index query", async () => {
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  const { keys } = await flagged(flagValue(true), async () => Promise.reject(new TypeError("vectorize down")));
+  expect(keys).toEqual([page("/negocios")]);
+  expect(hybridSearch).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(String(error.mock.calls[0]?.[0]))).toMatchObject({ event: "site_search_own_index", outcome: "failed", errorName: "TypeError" });
+  expect(JSON.parse(String(log.mock.calls.at(-1)?.[0]))).toMatchObject({ event: "site_search_worker", provider: "ai-search", fallback: true });
+});

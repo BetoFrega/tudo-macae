@@ -47,6 +47,8 @@
       "ai": {
         "binding": "AI"
       },
+      // Release flag `site-search-own-index` chooses which index answers visitors.
+      "flagship": [{ "binding": "FLAGS", "app_id": "bbf7fbfb-4575-410d-b948-bb1c47ef30ff" }],
       "version_metadata": {
         "binding": "WORKER_VERSION"
       }

@@ -105,7 +105,8 @@ export function decodeCursor(cursor: string, query: string): BusinessCatalogPosi
 
 export interface BusinessCatalogRotationPosition {
   civilDate: string;
-  offset: number;
+  /** Last business shown, by its group when shown; absent on the first page. */
+  after?: { group: 0 | 1; id: string };
 }
 
 export function encodeRotationCursor(query: string, position: BusinessCatalogRotationPosition): string {
@@ -117,22 +118,28 @@ export function decodeRotationCursor(cursor: string, query: string): BusinessCat
     const decoded = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as {
       query?: unknown;
       civilDate?: unknown;
-      offset?: unknown;
+      after?: { group?: unknown; id?: unknown };
     };
     if (
       decoded.query !== query
       || typeof decoded.civilDate !== "string"
       || !/^\d{4}-\d{2}-\d{2}$/u.test(decoded.civilDate)
-      || typeof decoded.offset !== "number"
-      || !Number.isSafeInteger(decoded.offset)
-      || decoded.offset < 0
     ) throw new BusinessCatalogCursorError();
-    return { civilDate: decoded.civilDate, offset: decoded.offset };
+    return { civilDate: decoded.civilDate, after: decodeRotationKey(decoded.after) };
   }
   catch (error) {
     if (error instanceof BusinessCatalogCursorError) throw error;
     throw new BusinessCatalogCursorError();
   }
+}
+
+function decodeRotationKey(after: { group?: unknown; id?: unknown } | undefined): { group: 0 | 1; id: string } {
+  if (
+    (after?.group !== 0 && after?.group !== 1)
+    || typeof after.id !== "string"
+    || !after.id
+  ) throw new BusinessCatalogCursorError();
+  return { group: after.group, id: after.id };
 }
 
 /** A complete page is run by its owner and shows a photo and a WhatsApp contact. */

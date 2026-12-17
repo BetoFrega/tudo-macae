@@ -211,4 +211,24 @@ describe("business catalog browsing order", () => {
     await expect(catalog.list({ categoryId: "food", cursor: first.nextCursor! }))
       .rejects.toBeInstanceOf(BusinessCatalogCursorError);
   });
+
+  test("keeps the page boundary when a business already shown leaves the list", async () => {
+    const records = Array.from({ length: 30 }, (_, index) =>
+      profile(`b-${String(index).padStart(2, "0")}`, `Negócio ${index}`));
+    const catalog = browsing(records, () => day);
+
+    const first = await catalog.list({ limit: 10 });
+    records.splice(records.findIndex(record => record.id === first.items[0]!.id), 1);
+    const rest: string[] = [];
+    let cursor = first.nextCursor;
+    while (cursor) {
+      const page = await catalog.list({ limit: 10, cursor });
+      rest.push(...page.items.map(item => item.id));
+      cursor = page.nextCursor;
+    }
+
+    const shown = first.items.map(item => item.id);
+    expect(rest.filter(id => shown.includes(id))).toEqual([]);
+    expect(rest).toHaveLength(20);
+  });
 });

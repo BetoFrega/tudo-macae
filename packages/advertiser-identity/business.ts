@@ -1,7 +1,12 @@
 import type { ActivityArea, AdvertiserProfileData } from "./model";
 import { activityAreaCivilDate } from "./lib/advertiserProfileRules";
 import { deterministicRotationScore } from "./lib/deterministicRotation";
-import { memoizedActivityAreas, rotateForDay } from "./lib/businessCatalogRotation";
+import {
+  compareRotationKeys,
+  memoizedActivityAreas,
+  rotateForDay,
+  rotationKey,
+} from "./lib/businessCatalogRotation";
 import {
   assessBusiness,
   decodeCursor,
@@ -14,6 +19,7 @@ import {
   toBusiness,
   type ActiveActivityAreas,
   type BusinessCatalogPosition,
+  type BusinessCatalogRotationPosition,
   type BusinessCatalogStore,
   type BusinessPublicData,
   type BusinessReadiness,
@@ -132,14 +138,15 @@ export function createBusinessCatalog(dependencies: {
     limit: number,
     cursor: string | undefined,
   ): Promise<BusinessListPage> {
-    const position = cursor
+    const { civilDate, after }: BusinessCatalogRotationPosition = cursor
       ? decodeRotationCursor(cursor, key)
-      : { civilDate: activityAreaCivilDate(now()), offset: 0 };
-    const ordered = rotateForDay(await collectAll(query), position.civilDate);
-    const end = position.offset + limit;
-    const items = ordered.slice(position.offset, end);
-    return end < ordered.length
-      ? { items, nextCursor: encodeRotationCursor(key, { civilDate: position.civilDate, offset: end }) }
+      : { civilDate: activityAreaCivilDate(now()) };
+    const remaining = rotateForDay(await collectAll(query), civilDate)
+      .filter(business => !after || compareRotationKeys(rotationKey(business), after, civilDate) > 0);
+    const items = remaining.slice(0, limit);
+    const last = items.at(-1);
+    return last && remaining.length > limit
+      ? { items, nextCursor: encodeRotationCursor(key, { civilDate, after: rotationKey(last) }) }
       : { items };
   }
 

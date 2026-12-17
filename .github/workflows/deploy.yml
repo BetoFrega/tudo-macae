@@ -68,7 +68,9 @@ jobs:
         env:
           RELEASE_SHA: ${{ steps.candidate.outputs.sha }}
         run: |
-          if test -f wrangler.web.jsonc; then
+          if test -f cloudflare.config.ts; then
+            CLOUDFLARE_ENV=production WEB_ASSET_RELEASE="$RELEASE_SHA" SOURCE_SHA="$RELEASE_SHA" pnpm exec vite build --config vite.vinext.config.ts --logLevel warn
+          elif test -f wrangler.web.jsonc; then
             CLOUDFLARE_ENV=production WEB_ASSET_RELEASE="$RELEASE_SHA" pnpm exec vite build --config vite.vinext.config.ts --logLevel warn
             # The build's Wrangler redirect makes later Wrangler runs in apps/* refuse their own config.
             rm -rf .wrangler/deploy
@@ -80,7 +82,7 @@ jobs:
         env:
           XDG_CONFIG_HOME: /tmp/wrangler-config
         run: |
-          if test -f wrangler.web.jsonc && test -f bin/web-bundle-smoke.mjs; then
+          if { test -f cloudflare.config.ts || test -f wrangler.web.jsonc; } && test -f bin/web-bundle-smoke.mjs; then
             node bin/web-bundle-smoke.mjs
           else
             echo "::notice::The selected SHA predates the web Worker bundle smoke."
@@ -176,7 +178,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: abd87961a304b923acbc329f0b0d1919
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          if ! ./node_modules/.bin/wrangler deployments status --config apps/web-workers/wrangler.jsonc --env production --json >/dev/null 2>&1; then
+          if ! ./node_modules/.bin/wrangler deployments status --name tudo-macae-terms-workers --json >/dev/null 2>&1; then
             echo "::error::Bootstrap the production web Worker and grant the CI token access before delivery."
             exit 1
           fi

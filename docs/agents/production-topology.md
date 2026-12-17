@@ -6,7 +6,7 @@ trigger: when_reasoning_about_production_delivery
 
 **Cloudflare faces the internet; the web application Worker serves `www` behind the router Worker.** Repository deployment files do
 not describe that outer layer, so reason about production from this contract and its
-probe rather than from `wrangler.web.jsonc` or `next.config.ts` alone.
+probe rather than from `cloudflare.config.ts` or `next.config.ts` alone.
 
 Load the branch that owns the question:
 

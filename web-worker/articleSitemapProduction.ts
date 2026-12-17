@@ -10,7 +10,7 @@ interface ArticleIndexReader {
 
 // Replaces `@/packages/editorial/articleSitemapProduction` in the Worker build: the
 // web Worker reads the index through its `ARTICLE_INDEX` service binding, which
-// needs no Google runtime identity. `wrangler.web.jsonc` declares the binding.
+// needs no Google runtime identity. `cloudflare.config.ts` declares the binding.
 export async function listSitemapArticles() {
   const correlationId = randomUUID();
   const index = env.ARTICLE_INDEX as ArticleIndexReader | undefined;

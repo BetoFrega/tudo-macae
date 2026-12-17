@@ -95,3 +95,5 @@ todo.md
 
 # Gerado do Notion por `pnpm run product:sync`; o conteúdo vive só no Notion.
 /PRODUCT.md
+/.cloudflare/
+/apps/*/.cloudflare/

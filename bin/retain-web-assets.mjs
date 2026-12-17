@@ -76,6 +76,9 @@ async function eachConcurrently(items, limit, task) {
   }));
 }
 
+/** Where the Cloudflare Vite plugin puts the web Worker's assets; `cf deploy --prebuilt` uploads them. */
+export const webAssetsDirectory = ".cloudflare/output/v1/workers/default/assets";
+
 export async function retainWebAssets({ clientDirectory, releaseSha, previousOrigin, previousExists, request = fetch }) {
   if (!/^[a-f0-9]{40}$/u.test(releaseSha)) throw new Error("Invalid web asset release");
   const prefix = `${webAssetPrefix}/${releaseSha}/_next/static/`;
@@ -125,7 +128,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     throw new Error("Direct web asset preparation requires the first production bootstrap");
   }
   const result = await retainWebAssets({
-    clientDirectory: "dist/client",
+    clientDirectory: webAssetsDirectory,
     releaseSha: process.env.RELEASE_SHA,
     previousOrigin: "https://www.tudomacae.com.br",
     previousExists: false,

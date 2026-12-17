@@ -22,7 +22,7 @@ flags, malformed responses and unavailable evaluations leave export off.
 No personal API key is needed.
 
 Production requires the `K_SERVICE` marker, which the web Worker's production
-environment in `wrangler.web.jsonc` sets, and production Node mode. Test mode or `NEXT_PUBLIC_APP_ENV=test` classify as test; Next.js production-build phase
+variables in `web-worker/productionVariables.ts` set, and production Node mode. Test mode or `NEXT_PUBLIC_APP_ENV=test` classify as test; Next.js production-build phase
 classifies as build. Local `next start` alone does not classify as production.
 The same bounded environment value is used in exported resource metadata.
 

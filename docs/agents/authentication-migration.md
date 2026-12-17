@@ -9,7 +9,7 @@ The repository maintainer owns qualification, release and recovery.
 ## Authority and compatibility
 
 Next always authenticates through the API Worker; no code selects another provider.
-`wrangler.web.jsonc` still declares `AUTHENTICATION_AUTHORITY=better-auth`, which
+`web-worker/productionVariables.ts` still declares `AUTHENTICATION_AUTHORITY=better-auth`, which
 nothing reads. Outages close access; they never select Firebase.
 
 Deploy Next and API artifacts from the same reviewed commit. They implement HTTP
@@ -59,7 +59,7 @@ disposable local identities and D1.
    frontend requires `AUTHENTICATION_API_URL` and `PUBLIC_APP_ORIGIN`; a web Worker
    reaches the API through its service binding instead of a Google identity token
    (`web-worker/outboundRouting.ts`). The service channel is read-only and creates no
-   user session. No environment in `wrangler.web.jsonc` targets a qualification API
+   user session. No mode in `cloudflare.config.ts` targets a qualification API
    Worker; add a route-free one before qualifying the frontend against it. Keep its
    invocation logs disabled, because callbacks carry private query parameters, and
    verify that setting in provider readback. Content and credential writes go through

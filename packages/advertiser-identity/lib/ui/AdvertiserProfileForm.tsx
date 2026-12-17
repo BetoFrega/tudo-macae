@@ -12,6 +12,7 @@ import type { ActivityArea } from "../../model";
 import { hasUnavailableActivityAreas, type ActivityAreaCategory } from "./ActivityAreaSelector";
 import { AdvertiserProfileFormAlerts, type ProfileOperationError } from "./AdvertiserProfileFormAlerts";
 import { AdvertiserProfilePhotoPicker } from "./AdvertiserProfilePhotoPicker";
+import { usePendingAreaSelection } from "./usePendingAreaSelection";
 import { AdvertiserProfileSharedFields } from "./AdvertiserProfileSharedFields";
 import { AdvertiserProfileSubmitButton } from "./AdvertiserProfileSubmitButton";
 import {
@@ -56,8 +57,7 @@ export default function AdvertiserProfileForm({
   identityTypes,
 }: AdvertiserProfileFormProps) {
   const [loading, setLoading] = useState(false);
-  const [pendingAreaSelection, setPendingAreaSelection] = useState(false);
-  const [pendingAreaSelectionError, setPendingAreaSelectionError] = useState(false);
+  const pendingAreaSelection = usePendingAreaSelection();
   const [operationError, setOperationError] = useState<ProfileOperationError | null>(null);
   const [conflictRevision, setConflictRevision] = useState<number | null>(null);
   const [alreadyCreatedProfileId, setAlreadyCreatedProfileId] = useState<string | null>(null);
@@ -121,13 +121,6 @@ export default function AdvertiserProfileForm({
     if (!profileId) form.reset();
   };
 
-  function blockPendingAreaSelection() {
-    if (hasPendingPhotoUpload || !pendingAreaSelection) return false;
-    setPendingAreaSelectionError(true);
-    document.getElementById("activity-area-add")?.focus();
-    return true;
-  }
-
   function creationIdentityType() {
     if (!identityTypes) return {};
     return { identityType: creationSource === "catalog" ? "business" as const : identityType.value! };
@@ -140,7 +133,7 @@ export default function AdvertiserProfileForm({
 
   async function handleFormSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (blockPendingAreaSelection()) return;
+    if (!hasPendingPhotoUpload && pendingAreaSelection.block()) return;
     if (await retryPhotoUpload(finishSuccessfulSubmission)) return;
     if (!identityType.confirm()) return;
     const isValid = await form.trigger(undefined, { shouldFocus: true });
@@ -270,11 +263,7 @@ export default function AdvertiserProfileForm({
                 categories={categories}
                 autofillOwnerPhone
                 onProgrammaticChange={() => setInvalidFields([])}
-                onPendingAreaSelectionChange={(pending) => {
-                  setPendingAreaSelection(pending);
-                  setPendingAreaSelectionError(false);
-                }}
-                pendingAreaSelectionError={pendingAreaSelectionError}
+                {...pendingAreaSelection.fieldProps}
                 {...(creationSource === "catalog" ? { terminology: "business" as const } : {})}
               />
             </fieldset>

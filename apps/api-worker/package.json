@@ -29,7 +29,7 @@
     "@tudomacae/text-normalization": "workspace:*",
     "@tudomacae/www-origin-routing": "workspace:*",
     "better-auth": "1.7.30",
-    "jose": "^6.3.0",
+    "jose": "^6.3.1",
     "lucide-react": "^1.90.0",
     "zod": "^4.6.7"
   },

@@ -8,6 +8,9 @@ const maximumChunks = 50;
 const googleKeys = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"), { timeoutDuration: 5_000 });
 
 type Outcome = "results" | "empty" | "quota" | "provider-error" | "invalid-request";
+type Provider = "ai-search" | "own-index";
+// Boolean Flagship flag: on, the own index answers visitors; off, missing or unreadable, AI Search does.
+const ownIndexFlag = "site-search-own-index";
 
 async function hasValidIdentity(request: Request, env: Env, keys: JWTVerifyGetKey) {
   const authorization = request.headers.get("authorization") ?? "";
@@ -55,7 +58,7 @@ function text(value: unknown) {
 }
 
 // One event per answered search: outcome, sizes and latency, never the query, keys or text.
-function logSearch(request: Request, env: Env, fields: { outcome: Outcome; status: number; chunkCount?: number; durationMs?: number }) {
+function logSearch(request: Request, env: Env, fields: { outcome: Outcome; status: number; chunkCount?: number; durationMs?: number; provider?: Provider; fallback?: boolean }) {
   const correlationId = request.headers.get("x-request-id");
   const line = JSON.stringify({
     event: "site_search_worker", service: "cloudflare-worker", environment: "production",
@@ -114,15 +117,11 @@ function topPages(keys: string[]) {
  * AI Search's top pages it also returns, and how fast; never the query, keys or text.
  */
 async function shadowSearch(env: Env, searchRequest: SearchRequest, primaryKeys: string[], now: () => number) {
-  const bindings = ownIndexBindings(env);
-  if (!bindings) return;
+  if (!ownIndexBindings(env)) return;
   const startedAt = now();
   const base = { event: "site_search_shadow", service: "cloudflare-worker", environment: "production", release: env.WORKER_VERSION?.id ?? "unknown" };
   try {
-    const chunks = await hybridSearch({ db: bindings.db, vectors: bindings.vectors, async embedQuery(query) {
-      const { data } = await bindings.ai.run(embeddingModel, { queries: [query] }) as { data: number[][] };
-      return data[0]!;
-    } }, searchRequest, siteOrigin);
+    const chunks = await searchOwnIndex(env, searchRequest);
     const primary = topPages(primaryKeys);
     const shadow = topPages(chunks.map(chunk => chunk.key));
     console.log(JSON.stringify({ ...base, outcome: "compared", durationMs: Math.round(now() - startedAt),
@@ -138,6 +137,23 @@ function scheduleShadowSearch(context: Pick<ExecutionContext, "waitUntil"> | und
   context?.waitUntil(shadowSearch(...comparison));
 }
 
+async function ownIndexServes(env: Env) {
+  if (!env.FLAGS || !ownIndexBindings(env)) return false;
+  try {
+    const details = await env.FLAGS.getBooleanDetails(ownIndexFlag, false);
+    return !details.errorCode && details.value === true;
+  }
+  catch { return false; }
+}
+
+function searchOwnIndex(env: Env, searchRequest: SearchRequest) {
+  const bindings = ownIndexBindings(env)!;
+  return hybridSearch({ db: bindings.db, vectors: bindings.vectors, async embedQuery(query) {
+    const { data } = await bindings.ai.run(embeddingModel, { queries: [query] }) as { data: number[][] };
+    return data[0]!;
+  } }, searchRequest, siteOrigin);
+}
+
 export function createSiteSearchWorker(dependencies: { keys?: JWTVerifyGetKey; now?: () => number; boundRenderer?: boolean } = {}) {
   const now = dependencies.now ?? (() => performance.now());
   let lastAuthorizationSignalAt = -Infinity;
@@ -148,6 +164,44 @@ export function createSiteSearchWorker(dependencies: { keys?: JWTVerifyGetKey; n
     lastAuthorizationSignalAt = at;
     console.error(JSON.stringify({ event: "site_search_worker", service: "cloudflare-worker", environment: "production",
       release: env.WORKER_VERSION?.id ?? "unknown", outcome: "unauthorized", statusClass: "4xx" }));
+  }
+
+  /** The own index's answer, or null when it failed and AI Search must answer instead. */
+  async function answerFromOwnIndex(request: Request, env: Env, searchRequest: SearchRequest, startedAt: number) {
+    try {
+      const chunks = await searchOwnIndex(env, searchRequest);
+      const durationMs = Math.round(now() - startedAt);
+      logSearch(request, env, { outcome: chunks.length ? "results" : "empty", status: 200, chunkCount: chunks.length, durationMs, provider: "own-index" });
+      return json(200, { chunks, durationMs });
+    }
+    catch (error) {
+      // AI Search still answers while it exists, so an own-index failure costs the visitor only latency.
+      console.error(JSON.stringify({ event: "site_search_own_index", service: "cloudflare-worker", environment: "production",
+        release: env.WORKER_VERSION?.id ?? "unknown", outcome: "failed", errorName: error instanceof Error ? error.name : "unknown" }));
+      return null;
+    }
+  }
+
+  async function answerFromAiSearch(request: Request, env: Env, searchRequest: SearchRequest, startedAt: number,
+    { fallback, context }: { fallback: boolean; context: Pick<ExecutionContext, "waitUntil"> | undefined }) {
+    try {
+      const response = await searchIndex(env, searchRequest);
+      const durationMs = Math.round(now() - startedAt);
+      const chunks = answeredChunks(response);
+      logSearch(request, env, { outcome: chunks.length ? "results" : "empty", status: 200, chunkCount: chunks.length, durationMs, provider: "ai-search", ...(fallback ? { fallback } : {}) });
+      // A fallback already ran the own index for this request.
+      if (!fallback) scheduleShadowSearch(context, env, searchRequest, chunks.map(chunk => chunk.key), now);
+      return json(200, { chunks, durationMs });
+    }
+    catch (error) {
+      const durationMs = Math.round(now() - startedAt);
+      if (isQuotaFailure(error)) {
+        logSearch(request, env, { outcome: "quota", status: 429, durationMs, provider: "ai-search" });
+        return json(429, { error: "quota" });
+      }
+      logSearch(request, env, { outcome: "provider-error", status: 502, durationMs, provider: "ai-search" });
+      return json(502, { error: "provider" });
+    }
   }
   return {
     async fetch(request: Request, env: Env, context?: Pick<ExecutionContext, "waitUntil">): Promise<Response> {
@@ -164,23 +218,8 @@ export function createSiteSearchWorker(dependencies: { keys?: JWTVerifyGetKey; n
       }
 
       const startedAt = now();
-      try {
-        const response = await searchIndex(env, searchRequest);
-        const durationMs = Math.round(now() - startedAt);
-        const chunks = answeredChunks(response);
-        logSearch(request, env, { outcome: chunks.length ? "results" : "empty", status: 200, chunkCount: chunks.length, durationMs });
-        scheduleShadowSearch(context, env, searchRequest, chunks.map(chunk => chunk.key), now);
-        return json(200, { chunks, durationMs });
-      }
-      catch (error) {
-        const durationMs = Math.round(now() - startedAt);
-        if (isQuotaFailure(error)) {
-          logSearch(request, env, { outcome: "quota", status: 429, durationMs });
-          return json(429, { error: "quota" });
-        }
-        logSearch(request, env, { outcome: "provider-error", status: 502, durationMs });
-        return json(502, { error: "provider" });
-      }
+      const owned = await ownIndexServes(env) ? await answerFromOwnIndex(request, env, searchRequest, startedAt) : undefined;
+      return owned ?? answerFromAiSearch(request, env, searchRequest, startedAt, { fallback: owned === null, context });
     },
   };
 }

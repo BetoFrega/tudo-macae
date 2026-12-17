@@ -14,6 +14,7 @@ import {
 } from "./ActivityAreaSelector";
 import { AdminAdvertiserProfileDuplicates } from "./AdminAdvertiserProfileDuplicates";
 import { AdvertiserProfilePhotoPicker } from "./AdvertiserProfilePhotoPicker";
+import { usePendingAreaSelection } from "./usePendingAreaSelection";
 import { AdminAdvertiserProfileSourceFields } from "./AdminAdvertiserProfileSourceFields";
 import { AdminAdvertiserProfileSubmitButton } from "./AdminAdvertiserProfileSubmitButton";
 import {
@@ -86,8 +87,7 @@ export default function AdminAdvertiserProfileForm({
 }: AdminAdvertiserProfileFormProps) {
   const isClaimable = mode === "create-claimable" || initialData.claimable === true;
   const [loading, setLoading] = useState(false);
-  const [pendingAreaSelection, setPendingAreaSelection] = useState(false);
-  const [pendingAreaSelectionError, setPendingAreaSelectionError] = useState(false);
+  const pendingAreaSelection = usePendingAreaSelection();
   const {
     fileInputRef,
     handlePhotoChange,
@@ -126,15 +126,8 @@ export default function AdminAdvertiserProfileForm({
     router.refresh();
   };
 
-  function blockPendingAreaSelection() {
-    if (hasPendingPhotoUpload || !pendingAreaSelection) return false;
-    setPendingAreaSelectionError(true);
-    document.getElementById("activity-area-add")?.focus();
-    return true;
-  }
-
   async function submit(confirmDuplicate = false) {
-    if (blockPendingAreaSelection()) return;
+    if (!hasPendingPhotoUpload && pendingAreaSelection.block()) return;
     if (await retryPhotoUpload(finishSuccessfulSubmission)) return;
     const isValid = await form.trigger();
     if (!isValid) return;
@@ -243,11 +236,7 @@ export default function AdminAdvertiserProfileForm({
             <fieldset className="space-y-6" disabled={hasPendingPhotoUpload}>
               <AdvertiserProfileSharedFields
                 categories={categories}
-                onPendingAreaSelectionChange={(pending) => {
-                  setPendingAreaSelection(pending);
-                  setPendingAreaSelectionError(false);
-                }}
-                pendingAreaSelectionError={pendingAreaSelectionError}
+                {...pendingAreaSelection.fieldProps}
               />
             </fieldset>
             {isClaimable && (

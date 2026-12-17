@@ -11,7 +11,7 @@ describe("business catalog listing", () => {
     expect(normalizeBusinessName("  Café   COM ÁRTE  ")).toBe("cafe com arte");
   });
 
-  test("lists eligible businesses alphabetically using only public fields", async () => {
+  test("lists eligible businesses using only public fields", async () => {
     const { userId: _claimableOwner, ...claimable } = profile("a", "Água Viva");
     const { userId: _orphanOwner, ...orphan } = profile("orphan", "Órfão");
     const { catalog } = fixture([
@@ -31,8 +31,9 @@ describe("business catalog listing", () => {
 
     const page = await catalog.list({});
 
-    expect(page.items.map(item => item.title)).toEqual(["Água Viva", "Zênite"]);
-    expect(page.items[0]).toEqual({
+    expect(page.items.map(item => item.title).sort()).toEqual(["Zênite", "Água Viva"]);
+    const water = page.items.find(item => item.id === "a");
+    expect(water).toEqual({
       id: "a",
       title: "Água Viva",
       description: "Descrição de Água Viva",
@@ -40,8 +41,8 @@ describe("business catalog listing", () => {
       activityAreas: [foodArea],
       isClaimable: true,
     });
-    expect(page.items[0]).not.toHaveProperty("source");
-    expect(page.items[0]).not.toHaveProperty("userId");
+    expect(water).not.toHaveProperty("source");
+    expect(water).not.toHaveProperty("userId");
   });
 
   test("keeps name and exact activity browsing as distinct query modes", async () => {
@@ -81,12 +82,12 @@ describe("business catalog listing", () => {
 
   test("fills a bounded page past ineligible candidates", async () => {
     const ineligible = Array.from({ length: 20 }, (_, index) =>
-      profile(`ineligible-${index}`, `A ${index}`, { contacts: [] }));
+      profile(`ineligible-${index}`, `Negócio A ${index}`, { contacts: [] }));
     const eligible = Array.from({ length: 20 }, (_, index) =>
-      profile(`eligible-${index}`, `B ${index}`));
+      profile(`eligible-${index}`, `Negócio B ${index}`));
     const { catalog, calls } = fixture([...ineligible, ...eligible]);
 
-    const page = await catalog.list({ limit: 20 });
+    const page = await catalog.list({ namePrefix: "negocio", limit: 20 });
 
     expect(page.items).toHaveLength(20);
     expect(page.items.every(item => item.id.startsWith("eligible-"))).toBe(true);
@@ -114,8 +115,8 @@ describe("business catalog listing", () => {
       },
     });
 
-    const first = await catalog.list({ limit: 1 });
-    await catalog.list({ limit: 1, cursor: first.nextCursor! });
+    const first = await catalog.list({ namePrefix: "cafe", limit: 1 });
+    await catalog.list({ namePrefix: "cafe", limit: 1, cursor: first.nextCursor! });
 
     expect(calls[1]).toEqual(expect.objectContaining({
       after: { normalizedTitle: "café antigo", id: firstProfile.id },
@@ -138,4 +139,76 @@ test("complete business listing checks each area once across pages and refreshes
   active = false;
   expect(await catalog.listAll()).toEqual([]);
   expect(checks).toBe(2);
+});
+
+describe("business catalog browsing order", () => {
+  const day = Date.parse("2026-12-18T12:00:00-03:00");
+
+  function complete(id: string, title: string) {
+    return profile(id, title, { photoURL: `https://images.test/${id}.webp` });
+  }
+
+  function browsing(records: Parameters<typeof fixture>[0], now: () => number) {
+    return fixture(records, undefined, now).catalog;
+  }
+
+  test("puts complete pages before the rest, whatever their names", async () => {
+    const { userId: _owner, ...unclaimed } = profile("claimable", "Aaa Bolos");
+    const records = [
+      profile("no-photo", "123 Lanches"),
+      profile("no-whatsapp", "Abc Doces", {
+        photoURL: "https://images.test/abc.webp",
+        contacts: [{ number: "2227590000", isWhatsapp: false }],
+      }),
+      {
+        ...unclaimed,
+        claimable: true as const,
+        source: { url: "https://example.com/aaa", checkedAt: 1 },
+        photoURL: "https://images.test/aaa.webp",
+      },
+      complete("zeta", "Zeta Bolos"),
+      complete("yara", "Yara Trilhas"),
+    ];
+    const catalog = browsing(records, () => day);
+
+    const page = await catalog.list({});
+
+    expect(page.items.slice(0, 2).map(item => item.id).sort()).toEqual(["yara", "zeta"]);
+    expect(page.items.slice(2).map(item => item.id).sort())
+      .toEqual(["claimable", "no-photo", "no-whatsapp"]);
+  });
+
+  test("keeps one order per day and draws another order the next day", async () => {
+    const records = Array.from({ length: 12 }, (_, index) =>
+      complete(`b-${index}`, `Negócio ${String(index).padStart(2, "0")}`));
+    let now = day;
+    const catalog = browsing(records, () => now);
+
+    const first = (await catalog.list({})).items.map(item => item.id);
+    const repeated = (await catalog.list({})).items.map(item => item.id);
+    now = day + 24 * 60 * 60 * 1000;
+    const nextDay = (await catalog.list({})).items.map(item => item.id);
+
+    expect(repeated).toEqual(first);
+    expect(nextDay).not.toEqual(first);
+    expect([...nextDay].sort()).toEqual([...first].sort());
+  });
+
+  test("pages through the day of the first page without repeating or skipping", async () => {
+    const records = Array.from({ length: 45 }, (_, index) =>
+      profile(`b-${String(index).padStart(2, "0")}`, `Negócio ${index}`));
+    let now = day;
+    const catalog = browsing(records, () => now);
+
+    const first = await catalog.list({ limit: 20 });
+    now = day + 24 * 60 * 60 * 1000;
+    const second = await catalog.list({ limit: 20, cursor: first.nextCursor! });
+    const third = await catalog.list({ limit: 20, cursor: second.nextCursor! });
+
+    const seen = [...first.items, ...second.items, ...third.items].map(item => item.id);
+    expect(third.nextCursor).toBeUndefined();
+    expect(new Set(seen).size).toBe(45);
+    await expect(catalog.list({ categoryId: "food", cursor: first.nextCursor! }))
+      .rejects.toBeInstanceOf(BusinessCatalogCursorError);
+  });
 });

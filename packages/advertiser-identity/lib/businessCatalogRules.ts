@@ -103,6 +103,45 @@ export function decodeCursor(cursor: string, query: string): BusinessCatalogPosi
   }
 }
 
+export interface BusinessCatalogRotationPosition {
+  civilDate: string;
+  offset: number;
+}
+
+export function encodeRotationCursor(query: string, position: BusinessCatalogRotationPosition): string {
+  return Buffer.from(JSON.stringify({ query, ...position }), "utf8").toString("base64url");
+}
+
+export function decodeRotationCursor(cursor: string, query: string): BusinessCatalogRotationPosition {
+  try {
+    const decoded = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as {
+      query?: unknown;
+      civilDate?: unknown;
+      offset?: unknown;
+    };
+    if (
+      decoded.query !== query
+      || typeof decoded.civilDate !== "string"
+      || !/^\d{4}-\d{2}-\d{2}$/u.test(decoded.civilDate)
+      || typeof decoded.offset !== "number"
+      || !Number.isSafeInteger(decoded.offset)
+      || decoded.offset < 0
+    ) throw new BusinessCatalogCursorError();
+    return { civilDate: decoded.civilDate, offset: decoded.offset };
+  }
+  catch (error) {
+    if (error instanceof BusinessCatalogCursorError) throw error;
+    throw new BusinessCatalogCursorError();
+  }
+}
+
+/** A complete page is run by its owner and shows a photo and a WhatsApp contact. */
+export function isCompleteBusiness(business: BusinessPublicData): boolean {
+  return !business.isClaimable
+    && Boolean(business.photoURL)
+    && (business.contacts ?? []).some(contact => contact.isWhatsapp);
+}
+
 function hasCoherentPublicIdentity(profile: AdvertiserProfileData) {
   return isOwnedAdvertiserProfile(profile) || isClaimableAdvertiserProfile(profile);
 }

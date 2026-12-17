@@ -26,6 +26,6 @@
     "react-server-dom-webpack": "^19.2.6",
     "tailwindcss": "^4",
     "vite": "^8.4.2",
-    "vinext": "1.4.8"
+    "vinext": "1.4.9"
   }
 }

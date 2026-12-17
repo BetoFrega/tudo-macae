@@ -5,15 +5,17 @@ import path from "node:path";
 import ts from "typescript";
 import { retainWebAssets, webAssetManifestPath } from "./retain-web-assets.mjs";
 import { gateWebRelease } from "./web-worker-page-gate.mjs";
-import { wranglerFailureMessage } from "./wrangler-failure.mjs";
+import { cloudflareCli } from "./wrangler-failure.mjs";
 
 import { webAssetPathPattern } from "@tudomacae/www-origin-routing/webAssets";
 
-// The Terms Worker serves the whole app, built from the repository root (ADR 0046).
-const webGeneratedConfig = "dist/server/wrangler.json";
+// The Terms Worker serves the whole app, built from the repository root (ADR 0046) by the
+// Cloudflare Vite plugin, whose Build Output only `cf` deploys; the other Workers stay on Wrangler.
+const webBuildOutput = ".cloudflare/output/v1/workers/default";
+const webGeneratedConfig = `${webBuildOutput}/worker.config.json`;
 
 export const workers = [
-  { name: "tudo-macae-terms-workers", config: "wrangler.web.jsonc", build: true, initial: true },
+  { name: "tudo-macae-terms-workers", build: true, initial: true },
   { name: "tudo-macae-www-origin-production", config: "apps/www-origin/wrangler.jsonc" },
   { name: "tudo-macae-site-search", config: "apps/site-search/wrangler.jsonc" },
   { name: "tudo-macae-public-article-index", config: "apps/public-article-index/wrangler.jsonc" },
@@ -42,23 +44,35 @@ export function assertRouteSafeConfig(source, workerName) {
       throw new Error(`Routes must stay outside the Wrangler configuration: ${workerName}`);
     }
   }
-  if ((workerName === "tudo-macae-www-origin-production" || workerName === "tudo-macae-terms-workers")
-    && production.workers_dev !== false) {
+  if (workerName === "tudo-macae-www-origin-production" && production.workers_dev !== false) {
     throw new Error(`${workerName} must keep workers_dev disabled`);
   }
 }
+
+/** Wrangler names a Worker by its production config; the web Worker has none, so by name. */
+const workerTarget = worker => worker.build
+  ? ["--name", worker.name]
+  : ["--config", worker.config, "--env", "production"];
 
 export function deployedVersion(output, workerName) {
   const deployments = output.trim().split("\n").map(line => JSON.parse(line))
     .filter(entry => entry.type === "deploy");
   if (deployments.length !== 1 || deployments[0].worker_name !== workerName
-    || (workerName === workers[0].name
-      ? ![null, undefined, "production"].includes(deployments[0].wrangler_environment)
-      : deployments[0].wrangler_environment !== "production")
+    || deployments[0].wrangler_environment !== "production"
     || typeof deployments[0].version_id !== "string" || !deployments[0].version_id) {
     throw new Error(`Wrangler did not report one production version for ${workerName}`);
   }
   return deployments[0].version_id;
+}
+
+/** The newest version `cf deploy --tag <sha>` uploaded, read back from `wrangler versions list`. */
+export function taggedVersion(versions, sha, workerName) {
+  const tagged = Array.isArray(versions)
+    ? versions.filter(version => version?.annotations?.["workers/tag"] === sha
+      && typeof version.id === "string" && version.id && Number.isSafeInteger(version.number))
+    : [];
+  if (tagged.length === 0) throw new Error(`No ${workerName} version carries the release tag ${sha}`);
+  return tagged.reduce((newest, version) => version.number > newest.number ? version : newest).id;
 }
 
 export function activeVersion(status, workerName) {
@@ -76,21 +90,6 @@ export function routeSnapshot(response) {
   }
   return response.result.map(({ id, pattern, script }) => ({ id, pattern, script }))
     .sort((a, b) => a.id.localeCompare(b.id));
-}
-
-function wrangler(args, options = {}) {
-  try {
-    // Deploying the vinext Terms Worker prints a 1.4 MB module table, past the default 1 MB buffer.
-    return execFileSync("./node_modules/.bin/wrangler", args, {
-      encoding: "utf8",
-      env: { ...process.env, ...options.env },
-      stdio: ["ignore", "pipe", "pipe"],
-      maxBuffer: 16 * 1024 * 1024,
-    });
-  }
-  catch (error) {
-    throw new Error(wranglerFailureMessage(args, error));
-  }
 }
 
 async function readRoutes() {
@@ -159,8 +158,8 @@ export async function probeWorkerContracts(request = fetch) {
   await probeAuthenticationGuards(request);
 }
 
-function deliveryDependencies({ command = wrangler, build = (file, args, options) => execFileSync(file, args, options), generatedConfig = () => JSON.parse(readFileSync(webGeneratedConfig, "utf8")), retainAssets = retainWebAssets, routes: getRoutes = readRoutes, exists = webWorkerExists, probe = probeWorkerContracts, pageProbe } = {}) {
-  return { command, build, generatedConfig, retainAssets, getRoutes, exists, probe, pageProbe };
+function deliveryDependencies({ command = cloudflareCli("wrangler"), publish = cloudflareCli("cf"), build = (file, args, options) => execFileSync(file, args, options), generatedConfig = () => JSON.parse(readFileSync(webGeneratedConfig, "utf8")), retainAssets = retainWebAssets, routes: getRoutes = readRoutes, exists = webWorkerExists, probe = probeWorkerContracts, pageProbe } = {}) {
+  return { command, publish, build, generatedConfig, retainAssets, getRoutes, exists, probe, pageProbe };
 }
 
 function appendStepSummary(line) {
@@ -193,7 +192,7 @@ async function readPreviousVersions({ command, exists }, sha, readStatus) {
   const versions = firstWebDeployment
     ? []
     : JSON.parse(command([
-        "versions", "list", "--config", workers[0].config, "--env", "production", "--json",
+        "versions", "list", ...workerTarget(workers[0]), "--json",
       ]));
   if (!Array.isArray(versions)) throw new Error("Could not read web Worker version tags");
   const currentWeb = versions.find(version => version.id === previous[workers[0].name]);
@@ -202,46 +201,43 @@ async function readPreviousVersions({ command, exists }, sha, readStatus) {
 }
 
 function assertGeneratedWebConfig(generated, workerName) {
-  if (generated.name !== workerName || generated.targetEnvironment !== "production"
-    || generated.workers_dev !== false || declaresRoutes(generated)
-    || generated.assets?.directory !== "../client") {
+  if (generated.name !== workerName || generated.workersDev !== false
+    || "triggers" in generated || "domains" in generated || !generated.assets) {
     throw new Error("Unexpected generated web Worker configuration");
   }
 }
 
-async function buildAndDeployWeb({ dependencies, sha, firstWebDeployment }, worker, outputFile) {
-  const { build, generatedConfig, retainAssets, command } = dependencies;
+async function buildAndDeployWeb({ dependencies, sha, firstWebDeployment }, worker) {
+  const { build, generatedConfig, retainAssets, publish } = dependencies;
   // A vinext build's module table passes 1.4 MB on stdout and would overflow the default buffer.
   build(path.resolve("node_modules/.bin/vite"), ["build", "--config", "vite.vinext.config.ts", "--logLevel", "warn"], {
     encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 16 * 1024 * 1024,
-    env: { ...process.env, CLOUDFLARE_ENV: "production", WEB_ASSET_RELEASE: sha },
+    env: { ...process.env, CLOUDFLARE_ENV: "production", WEB_ASSET_RELEASE: sha, SOURCE_SHA: sha },
   });
-  // Every deploy names its config; the build's Wrangler redirect would make Wrangler in apps/* refuse theirs.
-  rmSync(".wrangler/deploy", { recursive: true, force: true });
   assertGeneratedWebConfig(generatedConfig(), worker.name);
   await retainAssets({
-    clientDirectory: "dist/client",
+    clientDirectory: `${webBuildOutput}/assets`,
     releaseSha: sha,
     previousOrigin: "https://www.tudomacae.com.br",
     previousExists: !firstWebDeployment,
   });
-  command(["deploy", "--config", webGeneratedConfig, "--tag", sha, "--var", `SOURCE_SHA:${sha}`], {
-    env: { WRANGLER_OUTPUT_FILE_PATH: outputFile },
-  });
+  publish(["deploy", "--prebuilt", "--tag", sha]);
 }
 
 async function deployWorker(delivery, worker) {
   const { dependencies, sha, previous, reuseWebBootstrap, routes, readStatus, directory } = delivery;
   const outputFile = path.join(directory, `${worker.name}.ndjson`);
-  if (worker.build && !reuseWebBootstrap) await buildAndDeployWeb(delivery, worker, outputFile);
+  if (worker.build && !reuseWebBootstrap) await buildAndDeployWeb(delivery, worker);
   else if (!worker.build) {
     dependencies.command([
       "deploy", "--config", worker.config, "--env", "production", "--tag", sha,
     ], { env: { WRANGLER_OUTPUT_FILE_PATH: outputFile } });
   }
-  const expected = worker.build && reuseWebBootstrap
-    ? previous[worker.name]
-    : deployedVersion(readFileSync(outputFile, "utf8"), worker.name);
+  const expected = !worker.build
+    ? deployedVersion(readFileSync(outputFile, "utf8"), worker.name)
+    : reuseWebBootstrap
+      ? previous[worker.name]
+      : taggedVersion(JSON.parse(dependencies.command(["versions", "list", ...workerTarget(worker), "--json"])), sha, worker.name);
   const actual = activeVersion(readStatus(worker), worker.name);
   if (actual !== expected) throw new Error(`Active version differs from the deployed version: ${worker.name}`);
   const currentRoutes = await dependencies.getRoutes();
@@ -258,13 +254,13 @@ const writeRecovery = record => process.env.RUNNER_TEMP
 export async function deployWorkers(overrides) {
   const dependencies = deliveryDependencies(overrides);
   const sha = releaseSha();
-  for (const worker of workers) {
+  for (const worker of workers.filter(({ build }) => !build)) {
     assertRouteSafeConfig(readFileSync(worker.config, "utf8"), worker.name);
   }
 
   const routes = await readWwwRoutes(dependencies.getRoutes);
   const readStatus = worker => JSON.parse(dependencies.command([
-    "deployments", "status", "--config", worker.config, "--env", "production", "--json",
+    "deployments", "status", ...workerTarget(worker), "--json",
   ]));
   const { firstWebDeployment, previous, reuseWebBootstrap } = await readPreviousVersions(dependencies, sha, readStatus);
   const recovery = { sha, previous, routes };

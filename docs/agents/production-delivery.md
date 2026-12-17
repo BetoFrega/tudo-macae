@@ -48,7 +48,7 @@ Repository variable `TURNSTILE_ENFORCEMENT=off` publishes it without Turnstile; 
 the variable unset once the serving Next sends the token.
 
 After the API Worker, the protected `workers` job publishes the web application
-(the vinext build of the root app, `wrangler.web.jsonc` env `production`, service
+(the vinext build of the root app, `cloudflare.config.ts` with `CLOUDFLARE_ENV=production`, published by `cf deploy`, service
 `tudo-macae-terms-workers`; assets under `/_terms-workers/<sha>`, keeping the previous
 release's), then `www-origin`,
 `site-search` and `public-article-index`, from the same SHA. The application has no

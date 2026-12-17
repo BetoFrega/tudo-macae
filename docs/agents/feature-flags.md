@@ -19,7 +19,7 @@ release control, never an authorization or security boundary.
 
 New flags live in [Cloudflare Flagship](https://developers.cloudflare.com/flagship/),
 app `tudo-macae` (decided by Beto on 2026-11-09). The web Worker reads them through the
-`FLAGS` binding in `wrangler.web.jsonc`; `src/integrations/release-control/flagshipFlag.ts`
+`FLAGS` binding in `cloudflare.config.ts`; `src/integrations/release-control/flagshipFlag.ts`
 is the app seam, and outside the Worker build it resolves every flag to its safe default.
 Wrangler's local flag store starts empty, so local runs and E2E see the safe default
 unless a test adds the flag with `wrangler flagship flags create --local`.

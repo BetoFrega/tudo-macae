@@ -118,7 +118,7 @@ substitutes:
 - `node bin/web-bundle-smoke.mjs` serves an already built production web Worker bundle
   (`CLOUDFLARE_ENV=production vite build -c vite.vinext.config.ts`) and reads its page list.
   It is the only layer that exercises that bundle before production
-  ([gate](production-delivery.md)). Delete `dist` and `.wrangler/deploy` after the build.
+  ([gate](production-delivery.md)). Delete `dist` and `.cloudflare/output` after the build.
 - `pnpm run test:e2e` owns the disposable API Worker fixture, production build,
   server and browser stack, then verifies the integrated user journeys.
 

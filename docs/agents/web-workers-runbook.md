@@ -14,7 +14,7 @@ ambiguous writes. Migration preserves data authority.
 ## vinext build
 
 ADR 0046 ([#2187](https://github.com/BetoFrega/macae-classificados/pull/2187)) builds
-`src/app` with vinext (`vite.vinext.config.ts`, `wrangler.web.jsonc`).
+`src/app` with vinext (`vite.vinext.config.ts`, `cloudflare.config.ts`).
 
 ### Published compatibility contracts
 
@@ -64,9 +64,9 @@ Creating a Worker requires [product-level Admin](https://developers.cloudflare.c
 existing-Worker Editor cannot create or scope grants before existence. A creation-authorized operator uses reviewed SHA:
 
 ```sh
-CLOUDFLARE_ENV=production WEB_ASSET_RELEASE="$(git rev-parse HEAD)" pnpm exec vite build --config vite.vinext.config.ts --logLevel warn
+CLOUDFLARE_ENV=production WEB_ASSET_RELEASE="$(git rev-parse HEAD)" SOURCE_SHA="$(git rev-parse HEAD)" pnpm exec vite build --config vite.vinext.config.ts --logLevel warn
 RELEASE_SHA="$(git rev-parse HEAD)" CLOUDFLARE_ENV=production node bin/retain-web-assets.mjs --bootstrap
-pnpm exec wrangler deploy --config dist/server/wrangler.json --tag "$(git rev-parse HEAD)" --var "SOURCE_SHA:$(git rev-parse HEAD)"
+pnpm exec cf deploy --prebuilt --tag "$(git rev-parse HEAD)"
 ```
 
 Read back active version and unchanged zone routes. Grant CI Editor on the new Worker,

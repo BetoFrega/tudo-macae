@@ -24,7 +24,7 @@ test.use({ trace: "off", video: "off" });
 
 function setLocalFlag(flag: "business-claim" | "business-claim-photo" | "business-claim-contest", state: "on" | "off") {
   const base = ["exec", "wrangler", "flagship", "flags"];
-  const scope = ["--local", "--persist-to", ".wrangler/state", "-c", "wrangler.web.jsonc"];
+  const scope = ["--local", "--persist-to", ".wrangler/state"];
   try {
     execFileSync("pnpm", [...base, "delete", flagshipApp, flag, "--force", ...scope], { cwd: repositoryRoot, stdio: "ignore" });
   }

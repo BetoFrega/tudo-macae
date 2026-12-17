@@ -77,7 +77,7 @@ authentication release flag, so a flag-provider failure cannot disable its own e
 ## Activation and cost
 
 The application defaults additional emission to disabled. Approved production
-activation is declared in [the web Worker's production environment](../../wrangler.web.jsonc)
+activation is declared in [the web Worker's production environment](../../web-worker/productionVariables.ts)
 and [the API Worker's production environment](../../apps/api-worker/wrangler.jsonc).
 Authorization was given on 2026-10-08 (America/Sao_Paulo); the
 [dated activation baseline](https://github.com/BetoFrega/macae-classificados/issues/1760#issuecomment-6071584590)

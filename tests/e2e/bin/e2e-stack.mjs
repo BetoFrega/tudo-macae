@@ -1,7 +1,7 @@
 // The `webServer` command in `playwright.config.ts`: the API Worker fixture,
 // then the production build, then the server — one process that dies as a
 // unit, and the only deadline over it is Playwright's own `webServer.timeout`.
-import { closeSync, mkdirSync, openSync, rmSync, writeFileSync, writeSync } from "node:fs";
+import { closeSync, mkdirSync, openSync, writeFileSync, writeSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CANONICAL_APP_ORIGIN } from "../../../bin/appOrigin.ts";
@@ -142,9 +142,6 @@ async function completion(group, label, logPath) {
 }
 
 setTestEnvVars();
-
-// The root vinext build leaves a deploy redirect that nested Wrangler projects reject.
-rmSync(new URL("../../../.wrangler/deploy", import.meta.url), { recursive: true, force: true });
 
 // One environment for both children, mirroring what Cloud Run gives the
 // deployed app.

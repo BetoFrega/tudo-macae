@@ -16,14 +16,14 @@ both Vitest tiers plus `build:check`, and the complete E2E collection
 (`pnpm run test:e2e:full`) on a disposable local stack. Test jobs receive no production secrets or
 Google identity.
 
-The bundle smoke serves `dist/server` with `wrangler dev --local` and requires one page per
+The bundle smoke serves the Build Output (`.cloudflare/output`) with `vite preview` and requires one page per
 route family (`PAGES` in `bin/web-bundle-smoke.mjs`) to answer 200 with a closed document
 and its markers within 20 s. It proves GET rendering only; no journey runs on the bundle.
 Neither `next build` nor the Next-renderer E2E runs the vinext bundle, so a renderer
 regression that hangs every page (a recursive `<Image>` did) reaches no other gate. The
-`Web Workers` PR job runs the same production-env build and smoke without secrets; Wrangler
-vars and a 40-hex `WEB_ASSET_RELEASE` are all the build needs. The smoke reports a bounded
-log tail on failure and always stops Wrangler.
+`Web Workers` PR job runs the same production-env build and smoke without secrets; the
+variables in `web-worker/productionVariables.ts` and a 40-hex `WEB_ASSET_RELEASE` are all the
+build needs. The smoke reports a bounded log tail on failure and always stops `vite preview`.
 
 Delivery builds and promotes no Cloud Run revision, and the `www-origin` router
 reaches none.
@@ -55,7 +55,7 @@ release's), then `www-origin`,
 direct public route; `www-origin` serves it. `bin/deploy-workers-production.mjs` rejects `route`/`routes` config keys,
 records versions/routes in `workers-recovery` (missing first-delivery Terms Worker:
 `null`), requires the existing `www.tudomacae.com.br/*` attachment and verifies each
-new Wrangler version serves 100% with unchanged zone routes.
+new version (the web Worker's found by its release tag) serves 100% with unchanged zone routes.
 
 Before publishing the next Worker, the page gate (`bin/web-worker-page-gate.mjs`)
 requests `/`, `/termos-e-condicoes` and `/noticias` through

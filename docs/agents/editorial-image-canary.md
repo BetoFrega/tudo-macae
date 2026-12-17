@@ -7,7 +7,7 @@ Delivery and removal of the completed canary control belong to
 
 ## Configuration and publication order
 
-The web Worker's production environment in [`wrangler.web.jsonc`](../../wrangler.web.jsonc)
+The web Worker's production environment in [`web-worker/productionVariables.ts`](../../web-worker/productionVariables.ts)
 owns application and rendering configuration; the production [image Worker manifest](../../apps/public-images/wrangler.jsonc)
 owns the canonical origin and service binding. Read deployed configuration and version
 back from providers before claiming delivery.

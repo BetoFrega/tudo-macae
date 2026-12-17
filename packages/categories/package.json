@@ -19,7 +19,7 @@
     "@tudomacae/advertiser-identity": "workspace:*",
     "@tudomacae/react-primitives": "workspace:*",
     "@hookform/resolvers": "^7.0.15",
-    "react-hook-form": "^7.92.0",
+    "react-hook-form": "^7.93.0",
     "lucide-react": "^1.90.0"
   },
   "scripts": {
@@ -34,7 +34,7 @@
     "@types/react-dom": "^19.3.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/jest-dom": "^8.0.0",
-    "jsdom": "^31.0.1"
+    "jsdom": "^31.3.0"
   },
   "peerDependencies": {
     "react": "^19.3.0",

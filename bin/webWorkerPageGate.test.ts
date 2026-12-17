@@ -30,6 +30,13 @@ async function deliver({ render, firstDelivery = false, rollbackRefused = false 
   const commands: string[][] = [];
   const published: string[] = [];
   const requests: { path: string; init: RequestInit | undefined }[] = [];
+  const webVersions = [{ id: previousVersion, number: 1, annotations: { "workers/tag": "older-release" } }];
+  const publish = () => {
+    published.push(web);
+    active.set(web, newVersion);
+    webVersions.push({ id: newVersion, number: 2, annotations: { "workers/tag": sha } });
+    return "";
+  };
   const command = (args: string[], options?: { env?: Record<string, string> }) => {
     commands.push(args);
     if (args[0] === "rollback") {
@@ -37,9 +44,10 @@ async function deliver({ render, firstDelivery = false, rollbackRefused = false 
       active.set(args[args.indexOf("--name") + 1], args[1]);
       return "";
     }
-    const config = args[args.indexOf("--config") + 1];
-    const worker = workers.find(item => item.config === config || (item.build && config === "dist/server/wrangler.json"))!;
-    if (args[0] === "versions") return JSON.stringify([{ id: previousVersion, annotations: { "workers/tag": "older-release" } }]);
+    const worker = workers.find(item => args.includes("--name")
+      ? item.name === args[args.indexOf("--name") + 1]
+      : item.config === args[args.indexOf("--config") + 1])!;
+    if (args[0] === "versions") return JSON.stringify(webVersions);
     if (args[0] === "deployments") {
       if (!active.has(worker.name)) throw new Error("Wrangler deployments failed (exit 1)");
       return JSON.stringify({ versions: [{ version_id: active.get(worker.name), percentage: 100 }] });
@@ -58,8 +66,8 @@ async function deliver({ render, firstDelivery = false, rollbackRefused = false 
   Object.assign(process.env, { RELEASE_SHA: sha, CLOUDFLARE_API_TOKEN: "fixture", CLOUDFLARE_ACCOUNT_ID: "fixture",
     CLOUDFLARE_ZONE_ID: "fixture", RUNNER_TEMP: directory, GITHUB_STEP_SUMMARY: path.join(directory, "summary") });
   try {
-    const error = await deployWorkers({ command, build: () => "",
-      generatedConfig: () => ({ name: web, targetEnvironment: "production", workers_dev: false, assets: { directory: "../client" } }),
+    const error = await deployWorkers({ command, publish, build: () => "",
+      generatedConfig: () => ({ name: web, workersDev: false, assets: { notFoundHandling: "none" } }),
       retainAssets: async () => ({ count: 1, retained: 1 }),
       routes: async () => [{ id: "route-1", pattern: "www.tudomacae.com.br/*", script: workers[1].name }],
       exists: async () => !firstDelivery, probe: async () => {},

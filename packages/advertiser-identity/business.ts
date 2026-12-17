@@ -1,15 +1,25 @@
 import type { ActivityArea, AdvertiserProfileData } from "./model";
+import { activityAreaCivilDate } from "./lib/advertiserProfileRules";
 import { deterministicRotationScore } from "./lib/deterministicRotation";
+import {
+  compareRotationKeys,
+  memoizedActivityAreas,
+  rotateForDay,
+  rotationKey,
+} from "./lib/businessCatalogRotation";
 import {
   assessBusiness,
   decodeCursor,
+  decodeRotationCursor,
   encodeCursor,
+  encodeRotationCursor,
   isPublicCatalogCandidate,
   normalizeBusinessName,
   queryKey,
   toBusiness,
   type ActiveActivityAreas,
   type BusinessCatalogPosition,
+  type BusinessCatalogRotationPosition,
   type BusinessCatalogStore,
   type BusinessPublicData,
   type BusinessReadiness,
@@ -99,7 +109,47 @@ async function categoryBusiness(
 export function createBusinessCatalog(dependencies: {
   store: BusinessCatalogStore;
   activityAreas: ActiveActivityAreas;
+  now?: () => number;
 }) {
+  const now = dependencies.now ?? Date.now;
+
+  async function collectAll(query: BusinessListQuery): Promise<BusinessPublicData[]> {
+    const activityAreas = memoizedActivityAreas(dependencies.activityAreas);
+    const items: BusinessPublicData[] = [];
+    let position: BusinessCatalogPosition | undefined;
+    do {
+      const page = await dependencies.store.listCandidates({
+        ...query.candidateFilter,
+        ...(position ? { after: position } : {}),
+        limit: 50,
+      });
+      for (const { profile } of page.items) {
+        const business = await toBusiness(profile, activityAreas);
+        if (business && inCategory(business, query.categoryId)) items.push(business);
+      }
+      position = page.next;
+    } while (position);
+    return items;
+  }
+
+  async function rotatingPage(
+    query: BusinessListQuery,
+    key: string,
+    limit: number,
+    cursor: string | undefined,
+  ): Promise<BusinessListPage> {
+    const { civilDate, after }: BusinessCatalogRotationPosition = cursor
+      ? decodeRotationCursor(cursor, key)
+      : { civilDate: activityAreaCivilDate(now()) };
+    const remaining = rotateForDay(await collectAll(query), civilDate)
+      .filter(business => !after || compareRotationKeys(rotationKey(business), after, civilDate) > 0);
+    const items = remaining.slice(0, limit);
+    const last = items.at(-1);
+    return last && remaining.length > limit
+      ? { items, nextCursor: encodeRotationCursor(key, { civilDate, after: rotationKey(last) }) }
+      : { items };
+  }
+
   async function collectBusinesses(
     query: BusinessListQuery,
     key: string,
@@ -136,44 +186,11 @@ export function createBusinessCatalog(dependencies: {
       return assessBusiness(profile, dependencies.activityAreas);
     },
     async assessMany(profiles: AdvertiserProfileData[]): Promise<BusinessReadiness[]> {
-      const checks = new Map<string, Promise<boolean>>();
-      const activityAreas: ActiveActivityAreas = {
-        isActive(area) {
-          const key = `${area.categoryId}:${area.subcategoryId}`;
-          let check = checks.get(key);
-          if (!check) {
-            check = dependencies.activityAreas.isActive(area);
-            checks.set(key, check);
-          }
-          return check;
-        },
-      };
+      const activityAreas = memoizedActivityAreas(dependencies.activityAreas);
       return Promise.all(profiles.map(profile => assessBusiness(profile, activityAreas)));
     },
     async listAll(): Promise<BusinessPublicData[]> {
-      const checks = new Map<string, Promise<boolean>>();
-      const catalog = createBusinessCatalog({
-        ...dependencies,
-        activityAreas: {
-          isActive(area) {
-            const key = JSON.stringify([area.categoryId, area.subcategoryId]);
-            let check = checks.get(key);
-            if (!check) {
-              check = dependencies.activityAreas.isActive(area);
-              checks.set(key, check);
-            }
-            return check;
-          },
-        },
-      });
-      const items: BusinessPublicData[] = [];
-      let cursor: string | undefined;
-      do {
-        const page = await catalog.list({ limit: 50, ...(cursor ? { cursor } : {}) });
-        items.push(...page.items);
-        cursor = page.nextCursor;
-      } while (cursor);
-      return items;
+      return collectAll(businessListQuery({}));
     },
     async listRepresentedActivityAreas(): Promise<ActivityArea[]> {
       const represented = new Map<string, ActivityArea>();
@@ -199,8 +216,11 @@ export function createBusinessCatalog(dependencies: {
         return { items: [] };
       }
       const key = queryKey(query.effective);
-      const after = input.cursor ? decodeCursor(input.cursor, key) : undefined;
       const limit = Math.min(50, Math.max(1, input.limit ?? 20));
+      if (!query.candidateFilter.normalizedNamePrefix) {
+        return rotatingPage(query, key, limit, input.cursor);
+      }
+      const after = input.cursor ? decodeCursor(input.cursor, key) : undefined;
       return collectBusinesses(query, key, limit, after);
     },
     async previewCategory(input: {
@@ -216,18 +236,7 @@ export function createBusinessCatalog(dependencies: {
         business: BusinessPublicData;
         score: number;
       }> = [];
-      const areaChecks = new Map<string, Promise<boolean>>();
-      const activityAreas: ActiveActivityAreas = {
-        isActive(area) {
-          const key = `${area.categoryId}:${area.subcategoryId}`;
-          let check = areaChecks.get(key);
-          if (!check) {
-            check = dependencies.activityAreas.isActive(area);
-            areaChecks.set(key, check);
-          }
-          return check;
-        },
-      };
+      const activityAreas = memoizedActivityAreas(dependencies.activityAreas);
       let position: BusinessCatalogPosition | undefined;
       do {
         const page = await dependencies.store.listCandidates({

@@ -40,7 +40,7 @@ when chronology or provenance is necessary.
 The [production-only delivery decision](../adr/0022-production-only-with-disposable-e2e.md)
 does not retain a separate persistent backend for tests or origin-side comparisons.
 The production application is the web Worker `tudo-macae-terms-workers`
-(`wrangler.web.jsonc`). Cloud Run service `tudo-macae-www` in `us-east5` is out of the
+(`cloudflare.config.ts`). Cloud Run service `tudo-macae-www` in `us-east5` is out of the
 request path and of delivery; no repository code deploys or reads it.
 The repository declares no App Hosting backend or configuration.
 

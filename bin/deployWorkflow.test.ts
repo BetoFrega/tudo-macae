@@ -107,8 +107,7 @@ test("builds the web Worker candidate before any production mutation", () => {
   const typecheck = steps.findIndex(step => step.run === "pnpm run typecheck");
   const webBuild = steps.findIndex(step => step.name === "Build web Worker before production mutation");
   expect(webBuild).toBe(typecheck + 1);
-  expect(steps[webBuild].run).toContain("CLOUDFLARE_ENV=production WEB_ASSET_RELEASE=\"$RELEASE_SHA\" pnpm exec vite build --config vite.vinext.config.ts");
-  expect(steps[webBuild].run).toContain("rm -rf .wrangler/deploy");
+  expect(steps[webBuild].run).toContain("CLOUDFLARE_ENV=production WEB_ASSET_RELEASE=\"$RELEASE_SHA\" SOURCE_SHA=\"$RELEASE_SHA\" pnpm exec vite build --config vite.vinext.config.ts");
   expect(workflow.jobs.production.needs).toEqual(["checks"]);
 });
 test("serves the built web Worker bundle right after building it, before any production mutation", () => {
@@ -124,7 +123,6 @@ test("the Checks workflow serves the production web Worker bundle on every pull 
   const smoke = steps.find(step => step.name === "Build and smoke the production web Worker bundle");
   expect(smoke?.run).toContain("CLOUDFLARE_ENV=production WEB_ASSET_RELEASE=\"$RELEASE_SHA\" pnpm exec vite build --config vite.vinext.config.ts");
   expect(smoke?.run).toContain("node bin/web-bundle-smoke.mjs");
-  expect(smoke?.run).toContain("rm -rf .wrangler/deploy");
   expect(jobs.workers.env.RELEASE_SHA).toBe("${{ github.sha }}");
   expect(JSON.stringify(jobs.workers)).not.toMatch(/secrets\./);
 });

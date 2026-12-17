@@ -55,7 +55,7 @@ instance (#340).
 
 | Variable | Where | Value |
 | --- | --- | --- |
-| `SITE_SEARCH_URL` | Web Worker runtime (`wrangler.web.jsonc`) | HTTPS origin of the search Worker, no path |
+| `SITE_SEARCH_URL` | Web Worker runtime (`web-worker/productionVariables.ts`) | HTTPS origin of the search Worker, no path |
 
 HTTPS is required; an `http` loopback origin is accepted for a local provider and
 receives no runtime identity. Without `SITE_SEARCH_URL` every search reports
@@ -93,7 +93,7 @@ The binding requires the AI Search instance to exist. Normal Worker publication
 follows [Production delivery](production-delivery.md), which reads the active
 version back after publishing the tested `main` SHA.
 
-`wrangler.web.jsonc` points `SITE_SEARCH_URL` at
+`web-worker/productionVariables.ts` points `SITE_SEARCH_URL` at
 `https://tudo-macae-site-search.frega.workers.dev` and binds `SITE_SEARCH`, which
 carries calls to that origin (`web-worker/outboundBindings.ts`). As of 2026-09-27 the instance
 exists with the configuration above (read back through the API), its first sync was

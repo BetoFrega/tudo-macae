@@ -22,7 +22,7 @@
       ],
       "outputs": [
         "dist/**",
-        ".wrangler/deploy/**"
+        ".cloudflare/output/**"
       ]
     },
     "typecheck": {

@@ -6,7 +6,9 @@ import { Button } from "@tudomacae/react-primitives/button";
 import { Card, CardContent, CardHeader } from "@tudomacae/react-primitives/card";
 import { Loading } from "@/components/ui/loading";
 import { getAdvertiserProfile } from "@/features/advertiser-profile/actions/getAdvertiserProfile";
-import { assessBusinessUseCase } from "@/packages/classifieds-api";
+import { assessBusinessReferralsUseCase, assessBusinessUseCase } from "@/packages/classifieds-api";
+import { businessReferralProgramVisible } from "@/integrations/advertiser-identity/businessReferralVisibility";
+import { BusinessReferralProgress } from "@/features/business/BusinessReferral";
 import { businessCanonicalPath, businessMissingRequirements } from "@tudomacae/advertiser-identity/businessPresentation";
 import { CompletionHeading } from "./CompletionHeading";
 
@@ -28,7 +30,10 @@ async function BusinessCompletion({
   const profile = await getAdvertiserProfile(profileId);
   if (!profile) notFound();
 
-  const readiness = await assessBusinessUseCase(profile);
+  const [readiness, referral] = await Promise.all([
+    assessBusinessUseCase(profile),
+    businessReferralProgramVisible().then(async visible => visible ? (await assessBusinessReferralsUseCase([profile]))[0] : undefined),
+  ]);
   return (
     <main
       data-private-business-completion="true"
@@ -49,6 +54,7 @@ async function BusinessCompletion({
                   .
                 </p>
               )}
+          {referral && <BusinessReferralProgress business={profile} progress={referral} source="completion" />}
           <div className="
             grid gap-3
             sm:grid-cols-2

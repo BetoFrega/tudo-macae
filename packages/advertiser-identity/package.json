@@ -26,7 +26,8 @@
     "./identityDeletion": "./identityDeletion.ts",
     "./supplySnapshot": "./supplySnapshot.ts",
     "./businessClaim": "./businessClaim.ts",
-    "./businessInvitation": "./businessInvitation.ts"
+    "./businessInvitation": "./businessInvitation.ts",
+    "./businessReferral": "./businessReferral.ts"
   },
   "dependencies": {
     "zod": "^4.6.7",

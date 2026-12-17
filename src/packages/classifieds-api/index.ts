@@ -1,4 +1,5 @@
 import type { createBusinessCatalog } from "@tudomacae/advertiser-identity/business";
+import type { createBusinessReferralProgress } from "@tudomacae/advertiser-identity/businessReferral";
 import type { createAdvertiserProfiles } from "@tudomacae/advertiser-identity/profiles";
 import type { createAdvertiserProfileAdministration } from "@tudomacae/advertiser-identity/administration";
 import type { createAdvertiserIdentityDeletion } from "@tudomacae/advertiser-identity/identityDeletion";
@@ -28,14 +29,22 @@ export const listCategoryBusinessPreviewUseCase = route<Business["previewCategor
 export const listBusinessCatalogActivityAreasUseCase = route<Business["listRepresentedActivityAreas"]>("business.areas", () => null);
 const assessBusinessBatch = route<Business["assessMany"]>("business.assessOwned", profiles => ({ ids: profiles.map(profile => profile.id) }));
 /** The Worker assesses at most 100 Profile ids per call; an owner may hold more Business Profiles. */
-export async function assessBusinessesUseCase(profiles: Parameters<Business["assessMany"]>[0]) {
+async function inOwnedBatches<T, R>(profiles: T[], assess: (batch: T[]) => Promise<R[]>) {
   const batches = Array.from({ length: Math.ceil(profiles.length / 100) }, (_, index) => profiles.slice(index * 100, index * 100 + 100));
-  return (await Promise.all(batches.map(batch => assessBusinessBatch(batch)))).flat();
+  return (await Promise.all(batches.map(batch => assess(batch)))).flat();
+}
+export async function assessBusinessesUseCase(profiles: Parameters<Business["assessMany"]>[0]) {
+  return inOwnedBatches(profiles, assessBusinessBatch);
 }
 export async function assessBusinessUseCase(profile: Parameters<Business["assess"]>[0]) {
   const [readiness] = await assessBusinessesUseCase([profile]);
   if (!readiness) throw new Error("Business assessment returned no readiness for the profile.");
   return readiness;
+}
+type ReferralProgress = ReturnType<typeof createBusinessReferralProgress>;
+const assessReferralBatch = route<ReferralProgress["assess"]>("business.referralProgress", profiles => ({ ids: profiles.map(profile => profile.id) }));
+export async function assessBusinessReferralsUseCase(profiles: Parameters<ReferralProgress["assess"]>[0]) {
+  return inOwnedBatches(profiles, assessReferralBatch);
 }
 export const getCategoriesUseCase = route<ReturnType<typeof createCategoryCatalog>["list"]>("categories.catalog", () => null);
 export const createManagedCategoryUseCase = route<Categories["createCategory"]>("categories.create", first, true);

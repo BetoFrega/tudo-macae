@@ -1,0 +1,78 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import type { Page, TestInfo } from "@playwright/test";
+import { e2eRenderer } from "../../../bin/e2eStack";
+import { expect, test } from "../_helpers/fixtures";
+import { click } from "../_helpers/click";
+import { setLocalFlag } from "../_helpers/flagship";
+import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
+import { createProfileFixture, listProfileFixtures } from "../_helpers/advertiser-profile/profileFixtures";
+import { deleteProfileFixture } from "../../_helpers/auth/db/deleteFixtureDocuments";
+import { makeRandomString } from "../../_helpers/makeRandomString";
+
+test.skip(e2eRenderer() !== "vinext", "The business-referral-program flag is read only through the web Worker's Flagship binding.");
+test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+
+test.beforeAll(() => setLocalFlag("business-referral-program", "on"));
+test.afterAll(() => setLocalFlag("business-referral-program", "off"));
+
+async function capture(page: Page, testInfo: TestInfo, name: string) {
+  const directory = testInfo.outputPath("journey");
+  mkdirSync(directory, { recursive: true });
+  const path = `${directory}/${name}.png`;
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path, fullPage: true });
+  await testInfo.attach(name, { path, contentType: "image/png" });
+}
+
+test("visitante chega pelo convite de um negócio, cria o seu e recebe o próximo passo com os pontos de boas-vindas", async ({
+  page, authentication, userCredentials, verifiedUserCredentials, categoryFixture,
+}, testInfo) => {
+  const area = { categoryId: categoryFixture.category.id, subcategoryId: categoryFixture.subcategory.id };
+  const referrerId = await createProfileFixture(verifiedUserCredentials, {
+    title: `Trilhas ${makeRandomString()}`, description: "Guia de trilhas.", contacts: [{ number: "22999990000", isWhatsapp: true }], activityAreas: [area],
+  });
+  const created: string[] = [];
+  try {
+    await test.step("o convite guarda a indicação no navegador", async () => {
+      await page.goto(`/negocios?indicacao=${referrerId}&utm_source=whatsapp&utm_medium=indicacao&utm_campaign=convite-negocio`);
+      await expect(pageObject(page).getByRole("main")).toBeVisible();
+      expect((await page.context().cookies()).find(cookie => cookie.name === "indicacao")).toMatchObject({ value: referrerId, httpOnly: true });
+      await capture(page, testInfo, "00-visitante-chega-pelo-convite");
+    });
+
+    const businessName = `Bolos ${makeRandomString()}`;
+    await test.step("o negócio criado pela pessoa indicada vê 2 de 5 passos e 10 pontos", async () => {
+      await authentication.login(userCredentials);
+      await page.goto("/minha-conta/perfis/novo?origem=catalogo");
+      await pageObject(page).getByLabel("Nome do negócio", { exact: true }).fill(businessName);
+      await pageObject(page).getByRole("textbox", { name: "Número de contato 1" }).fill("22988887777");
+      await pageObject(page).getByRole("checkbox", { name: "WhatsApp para contato 1" }).check();
+      await capture(page, testInfo, "01-pessoa-indicada-cria-a-pagina");
+      await click(pageObject(page).getByRole("button", { name: "Criar negócio", exact: true }));
+      await expect(page).toHaveURL(/\/minha-conta\/perfis\/[^/]+\/concluido$/u);
+      created.push(...(await listProfileFixtures(userCredentials)).map(profile => profile.id));
+
+      const progress = pageObject(page).getByRole("region", { name: `Próximos passos de ${businessName}` });
+      await expect(progress.getByRole("progressbar", { name: "Passos concluídos" })).toHaveAttribute("aria-valuetext", "2 de 5");
+      await expect(progress.getByText("10 pontos", { exact: true })).toBeVisible();
+      await expect(progress.getByRole("link", { name: "Publicar anúncio" })).toHaveAttribute("href", "/publicar");
+      const invite = progress.getByRole("link", { name: "Convidar pelo WhatsApp" });
+      const message = new URL((await invite.getAttribute("href"))!).searchParams.get("text")!;
+      expect(message).toContain(`/negocios?indicacao=${created[0]}&utm_source=whatsapp&utm_medium=indicacao&utm_campaign=convite-negocio`);
+      await capture(page, testInfo, "02-pagina-de-sucesso-com-a-barra");
+      await invite.evaluate(link => link.scrollIntoView({ block: "center" }));
+      await page.screenshot({ path: testInfo.outputPath("journey/03-convite-pelo-whatsapp.png") });
+      writeFileSync(testInfo.outputPath("journey/03-convite-pelo-whatsapp.txt"), `${await invite.getAttribute("href")}\n\n${message}\n`);
+    });
+
+    await test.step("o cartão em Meus negócios mostra o mesmo progresso", async () => {
+      await page.goto("/minha-conta/perfis");
+      const card = pageObject(page).getByRole("article", { name: businessName });
+      await expect(card.getByRole("region", { name: `Próximos passos de ${businessName}` }).getByRole("progressbar")).toHaveAttribute("aria-valuetext", "2 de 5");
+      await capture(page, testInfo, "04-meus-negocios");
+    });
+  }
+  finally {
+    await Promise.all([referrerId, ...created].map(deleteProfileFixture));
+  }
+});

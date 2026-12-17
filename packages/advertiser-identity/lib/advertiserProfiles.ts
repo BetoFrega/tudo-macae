@@ -3,8 +3,6 @@ import {
   isOwnedAdvertiserProfile,
   type ActivityArea,
   type AdvertiserIdentityType,
-  type AdvertiserProfileData,
-  type AdvertiserProfileRecord,
   type PublicAdvertiserProfileData,
 } from "../model";
 import {
@@ -33,59 +31,14 @@ import {
   trackedCreationReplay,
   withoutActivityArea,
   type ActivityAreaCatalog,
-  type ProfileCreationReplay,
-  type ProfileWriteContext,
   type ValidateProfileWrite,
 } from "./advertiserProfileRules";
 import { AdvertiserIdentityTypeConflict } from "./profileConflicts";
 import { deterministicRotationScore } from "./deterministicRotation";
-import { profileDeletionImageCleanup, type AssociatedAdImageRecord } from "../deletionCleanup";
+import { acceptedReferrer, type IgnoredReferralReason } from "./businessReferrals";
+import { profileDeletionImageCleanup } from "../deletionCleanup";
 import { z } from "zod";
-
-interface ProfileStore {
-  create(
-    record: AdvertiserProfileRecord & { createdAt: number; updatedAt: number },
-    validate: ValidateProfileWrite,
-    replay?: ProfileCreationReplay,
-  ): Promise<string>;
-  update(
-    id: string,
-    fields: Partial<Omit<AdvertiserProfileRecord, "userId">> & {
-      updatedAt: number;
-    },
-    validate?: ValidateProfileWrite,
-    expectedRevision?: number,
-  ): Promise<void>;
-  /** Applies a non-null decision to the profile read in the same transaction. */
-  classify(
-    id: string,
-    decide: (
-      current: AdvertiserProfileData | null,
-      context: ProfileWriteContext,
-    ) => Promise<{ identityType: AdvertiserIdentityType; updatedAt: number } | null>,
-  ): Promise<void>;
-  getById(id: string): Promise<AdvertiserProfileData | null>;
-  getByUserId(userId: string): Promise<AdvertiserProfileData[]>;
-  getAll(): Promise<AdvertiserProfileData[]>;
-  getByActivityArea(area: ActivityArea): Promise<AdvertiserProfileData[]>;
-  updateActivityAreas(
-    id: string,
-    update: (current: ActivityArea[]) => ActivityArea[],
-  ): Promise<void>;
-  delete(
-    id: string,
-    decideCleanup: (records: readonly AssociatedAdImageRecord[]) => { jobs: { adId: string; path: string; dueAt?: number; writerCompleted?: true }[]; skippedCount: number },
-    now: number,
-    correlationId: string,
-  ): Promise<{ skippedCount: number } | void>;
-  deleteClaimable(
-    id: string,
-    assertDeletionAllowed: (
-      profile: AdvertiserProfileData | null,
-      hasAssociatedAds: boolean,
-    ) => void,
-  ): Promise<void>;
-}
+import type { ProfileStore } from "./profileStore";
 
 export function createAdvertiserProfiles(dependencies: {
   store: ProfileStore;
@@ -96,7 +49,9 @@ export function createAdvertiserProfiles(dependencies: {
   reportImageCleanupSkipped(input: { correlationId: string; count: number }): void;
   activityAreaCatalog: ActivityAreaCatalog;
   /** Runs after the write commits, once per identity an account creates; a replayed creation does not call it. */
-  recordIdentityCreated?(input: { actorId: string; identityId: string; identityType?: AdvertiserIdentityType }): void;
+  recordIdentityCreated?(input: { actorId: string; identityId: string; identityType?: AdvertiserIdentityType; referredBy?: string }): void;
+  /** A creation that carried a referral the rules reject still succeeds, without `referredBy`. */
+  referralIgnored?(input: { reason: IgnoredReferralReason }): void;
 }) {
   const validateActivityAreas = (areas: ActivityArea[]): ValidateProfileWrite => async (catalog) => {
     for (const area of areas) {
@@ -115,7 +70,7 @@ export function createAdvertiserProfiles(dependencies: {
     return profile;
   };
   return {
-    async create(input: CreateAdvertiserProfileInput & { userId: string; operationId?: string }) {
+    async create(input: CreateAdvertiserProfileInput & { userId: string; operationId?: string; referredBy?: unknown }) {
       const fields = createAdvertiserProfileSchema.parse({
         title: input.title,
         description: input.description,
@@ -124,6 +79,7 @@ export function createAdvertiserProfiles(dependencies: {
         identityType: input.identityType,
       });
       const activityAreas = fields.activityAreas ?? [];
+      const referredBy = await acceptedReferrer(input.referredBy, input.userId, { getById: dependencies.store.getById, activityAreas: dependencies.activityAreaCatalog }, dependencies.referralIgnored);
       const now = dependencies.now();
       const record = {
         userId: input.userId,
@@ -132,6 +88,7 @@ export function createAdvertiserProfiles(dependencies: {
         contacts: fields.contacts,
         activityAreas,
         ...(fields.identityType ? { identityType: fields.identityType } : {}),
+        ...(referredBy ? { referredBy } : {}),
         revision: 1,
         createdAt: now,
         updatedAt: now,
@@ -142,7 +99,7 @@ export function createAdvertiserProfiles(dependencies: {
         await assertIdentityTypeAvailable(context, input.userId, fields.identityType);
         await validateAreas(context);
       }, creation.replay);
-      if (!creation.replayed()) dependencies.recordIdentityCreated?.({ actorId: input.userId, identityId: id, ...(fields.identityType ? { identityType: fields.identityType } : {}) });
+      if (!creation.replayed()) dependencies.recordIdentityCreated?.({ actorId: input.userId, identityId: id, ...(fields.identityType ? { identityType: fields.identityType } : {}), ...(referredBy ? { referredBy } : {}) });
       return id;
     },
     async classify(input: ClassifyAdvertiserProfileInput) {

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { z } from "zod";
-import { call, capability, category, ownerActor, profile } from "./classifiedsRuntimeHarness";
+import { ad, call, capability, category, ownerActor, profile } from "./classifiedsRuntimeHarness";
 
 const subcategory = (id: string, categoryId: string, isActive = true) => ({ kind: "subcategory", id, namespace: categoryId, body: { name: id, slug: id, order: 1, isActive, categoryId } });
 const business = (id: string, title: string, extra: object = {}) => {
@@ -93,4 +93,26 @@ test("business catalog assesses the owner's own D1 profiles by id and refuses ot
   expect((await capability("business.assessOwned", { ids: ["foreign"] }, owner)).error).toBe("AdvertiserProfileAccessError");
   expect((await capability("business.assessOwned", { ids: ["ready"] }, anonymous)).error).toBe("AdvertiserProfileAccessError");
   expect((await capability("business.assessOwned", { ids: "ready" }, owner)).error).toBe("ZodError");
+});
+
+test("business referral persists on creation in D1 and counts toward the referrer's progress once the referred Business publishes", async () => {
+  await catalogTaxonomy();
+  await seed(business("trilhas", "Trilhas do Sana", { userId: "guide" }));
+  const owner = { actor: ownerActor };
+  const guide = { actor: { ...ownerActor, uid: "guide" } };
+  const created = z.string().parse((await capability("profiles.create", {
+    operationId: crypto.randomUUID(), title: "Bolos da Ana", description: "", identityType: "business", referredBy: "trilhas",
+    contacts: [{ number: "22999999999", isWhatsapp: true }], activityAreas: [{ categoryId: "category", subcategoryId: "subcategory" }],
+  }, owner)).value);
+  expect((await capability("profiles.private", { id: created }, owner)).value).toMatchObject({ referredBy: "trilhas" });
+  const progress = z.array(z.object({ businessId: z.string(), validReferrals: z.number(), points: z.number() }).loose());
+
+  expect(progress.parse((await capability("business.referralProgress", { ids: ["trilhas"] }, guide)).value))
+    .toEqual([{ businessId: "trilhas", hasWhatsapp: true, hasPublishedAd: false, validReferrals: 0, points: 0 }]);
+  await seed({ ...ad("cake", created), body: { ...ad("cake", created).body, publicationState: "published" } });
+  expect(progress.parse((await capability("business.referralProgress", { ids: ["trilhas"] }, guide)).value))
+    .toEqual([{ businessId: "trilhas", hasWhatsapp: true, hasPublishedAd: false, validReferrals: 1, points: 10 }]);
+  expect(progress.parse((await capability("business.referralProgress", { ids: [created] }, owner)).value))
+    .toEqual([{ businessId: created, hasWhatsapp: true, hasPublishedAd: true, validReferrals: 0, points: 10 }]);
+  expect((await capability("business.referralProgress", { ids: ["trilhas"] }, owner)).error).toBe("AdvertiserProfileAccessError");
 });

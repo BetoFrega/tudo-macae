@@ -891,6 +891,16 @@
     "remainingOperations": []
   },
   {
+    "id": "business-referral-progress",
+    "entry": "packages/advertiser-identity/businessReferral.ts",
+    "factory": "createBusinessReferralProgress",
+    "operations": [
+      "assess"
+    ],
+    "probe": "packages/advertiser-identity/tests/businessReferral.probe.ts",
+    "remainingOperations": []
+  },
+  {
     "id": "workspace-editorial-blog",
     "entry": "packages/editorial-blog/blog.ts",
     "factory": "createBlog",

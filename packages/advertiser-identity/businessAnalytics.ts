@@ -71,3 +71,17 @@ export function businessActivityEvent(input: SourceInput & {
     },
   } as const;
 }
+
+export function businessReferralInviteSharedEvent(input: { businessId: string; source: "completion" | "account" }) {
+  return {
+    name: "business_referral_invite_shared",
+    properties: { source_surface: input.source, business_id: input.businessId, share_method: "whatsapp" },
+  } as const;
+}
+
+export function businessReferralLandedEvent(input: { referrerId: string }) {
+  return {
+    name: "business_referral_landed",
+    properties: { referrer_id: input.referrerId },
+  } as const;
+}

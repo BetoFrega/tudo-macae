@@ -14,6 +14,7 @@ import { adminUpdateAdvertiserProfile } from "./adminUpdateAdvertiserProfile";
 import { createAdvertiserProfile } from "./createAdvertiserProfile";
 import { updateAdvertiserProfile } from "./updateAdvertiserProfile";
 
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn(), updateTag: vi.fn() }));
 vi.mock("next/navigation", () => ({
   unauthorized: () => { throw new Error("Unauthorized"); },

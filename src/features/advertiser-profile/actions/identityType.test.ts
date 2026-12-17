@@ -8,6 +8,7 @@ import {
 import { classifyAdvertiserProfile } from "./classifyAdvertiserProfile";
 import { createAdvertiserProfile } from "./createAdvertiserProfile";
 
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), updateTag: vi.fn() }));
 vi.mock("@/features/authentication/actions/getCurrentUser", () => ({ getCurrentUser: vi.fn() }));
 vi.mock("@/packages/classifieds-api", () => ({

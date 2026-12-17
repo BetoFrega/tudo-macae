@@ -1,0 +1,86 @@
+import type { AdvertiserProfileData } from "../model";
+import { toBusiness, type ActiveActivityAreas } from "./businessCatalogRules";
+
+const pointsPerReferral = 10;
+const referrerIdPattern = /^[\w-]{1,128}$/u;
+
+/** A Business id as it may arrive from a link or cookie; any other value carries no referral. */
+export function referrerIdFrom(value: unknown): string | undefined {
+  return typeof value === "string" && referrerIdPattern.test(value) ? value : undefined;
+}
+
+export type IgnoredReferralReason = "malformed" | "not-found" | "not-public" | "own-business";
+
+type ReferrerCatalog = { getById(id: string): Promise<AdvertiserProfileData | null>; activityAreas: ActiveActivityAreas };
+
+async function referralRejection(
+  referrerId: string | undefined,
+  userId: string,
+  catalog: ReferrerCatalog,
+): Promise<IgnoredReferralReason | null> {
+  if (!referrerId) return "malformed";
+  const referrer = await catalog.getById(referrerId);
+  if (!referrer) return "not-found";
+  if (referrer.userId === userId) return "own-business";
+  return await toBusiness(referrer, catalog.activityAreas) ? null : "not-public";
+}
+
+/** Only an existing public Business that the creating account does not own can refer it; any other referral is reported and dropped. */
+export async function acceptedReferrer(
+  value: unknown,
+  userId: string,
+  catalog: ReferrerCatalog,
+  reportIgnored?: (input: { reason: IgnoredReferralReason }) => void,
+): Promise<string | undefined> {
+  if (value === undefined) return undefined;
+  const referrerId = referrerIdFrom(value);
+  const rejection = await referralRejection(referrerId, userId, catalog);
+  if (rejection) reportIgnored?.({ reason: rejection });
+  return rejection ? undefined : referrerId;
+}
+
+function hasWhatsappContact(profile: AdvertiserProfileData) {
+  return profile.contacts?.some(contact => contact.isWhatsapp) ?? false;
+}
+
+export interface BusinessReferralStore {
+  /** Profiles whose `referredBy` names this Business. */
+  referredBusinesses(referrerId: string): Promise<AdvertiserProfileData[]>;
+  /** Whether the Profile has at least one published, active Ad. */
+  hasPublishedAd(profileId: string): Promise<boolean>;
+}
+
+export interface BusinessReferralProgress {
+  businessId: string;
+  hasWhatsapp: boolean;
+  hasPublishedAd: boolean;
+  /** Referred Businesses that have a WhatsApp contact and a published, active Ad. */
+  validReferrals: number;
+  /** 10 per valid referral, plus 10 when this Business arrived through a referral. Derived, never stored. */
+  points: number;
+}
+
+export function createBusinessReferralProgress(dependencies: { store: BusinessReferralStore }) {
+  const { store } = dependencies;
+  const isValidReferral = async (business: AdvertiserProfileData) =>
+    hasWhatsappContact(business) && await store.hasPublishedAd(business.id);
+  return {
+    /** Callers pass only Businesses the requesting account owns. */
+    async assess(businesses: AdvertiserProfileData[]): Promise<BusinessReferralProgress[]> {
+      return Promise.all(businesses.map(async (business) => {
+        const [hasPublishedAd, referred] = await Promise.all([
+          store.hasPublishedAd(business.id),
+          store.referredBusinesses(business.id),
+        ]);
+        const validReferrals = (await Promise.all(referred.map(isValidReferral))).filter(Boolean).length;
+        return {
+          businessId: business.id,
+          hasWhatsapp: hasWhatsappContact(business),
+          hasPublishedAd,
+          validReferrals,
+          points: pointsPerReferral * (validReferrals + (business.referredBy ? 1 : 0)),
+        };
+      }));
+    },
+  };
+}

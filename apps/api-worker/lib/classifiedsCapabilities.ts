@@ -31,6 +31,8 @@ import { createClassifiedsProfileStore } from "./db/classifiedsProfiles";
 import { createClassifiedsAdministrationStore } from "./db/classifiedsAdministration";
 import { activityAreaActive } from "./db/classifiedsSupport";
 import { createClassifiedsBusinessCatalogStore, readBusinessCatalogSnapshot } from "./db/classifiedsBusinessCatalog";
+import { createBusinessReferralProgress } from "@tudomacae/advertiser-identity/businessReferral";
+import { createClassifiedsBusinessReferralStore } from "./db/classifiedsBusinessReferrals";
 
 /** `mcp` marks an administrator acting through the OAuth-protected MCP endpoint. */
 export type ClassifiedsChannel = "administration" | "mcp";
@@ -95,10 +97,13 @@ export function createClassifiedsCapabilities(dependencies: {
     activityAreaCatalog: { isActive: value => activityAreaActive(persistence, value) },
     now, digest, ownsAdImagePath: () => false, newCorrelationId: newId,
     reportImageCleanupSkipped: () => { throw new Error("Identity deletion requires its aggregate composition."); },
-    recordIdentityCreated: ({ actorId, identityId, identityType }) => recordOfferEvent({
-      name: "advertiser_identity_created", actorId, identityId, ...(identityType ? { identityType } : {}),
-    }),
+    recordIdentityCreated: ({ actorId, identityId, identityType, referredBy }) => {
+      recordOfferEvent({ name: "advertiser_identity_created", actorId, identityId, ...(identityType ? { identityType } : {}) });
+      if (referredBy) recordOfferEvent({ name: "business_referral_attributed", actorId, identityId, referrerId: referredBy });
+    },
+    referralIgnored: ({ reason }) => console.info(JSON.stringify({ event: "business_referral_ignored", service: "api-worker", environment: dependencies.environment ?? "qualification", release: dependencies.release ?? "unknown", outcome: "ignored", correlationId: dependencies.correlationId, reason })),
   });
+  const referralProgress = createBusinessReferralProgress({ store: createClassifiedsBusinessReferralStore(persistence) });
   const identityDeletion = createAdvertiserIdentityDeletion({
     store: createClassifiedsIdentityDeletionStore({ persistence, now }), digest, ownsImagePath: isAdImagePath, now,
     reportImageCleanupSkipped: value => console.info(JSON.stringify({ event: "identity_deletion_shared_images_preserved", service: "api-worker", environment: dependencies.environment ?? "qualification", release: dependencies.release ?? "unknown", outcome: "preserved", correlationId: value.correlationId, count: value.count })),
@@ -175,6 +180,15 @@ export function createClassifiedsCapabilities(dependencies: {
       // Readiness is assessed only over the session owner's stored Profiles, never over caller-supplied data.
       const owned = new Map((await profiles.listForUser(authenticated().uid)).map(profile => [profile.id, profile]));
       return business.assessMany(ids.map((id) => {
+        const profile = owned.get(id);
+        if (!profile) throw new AdvertiserProfileAccessError("not-found");
+        return profile;
+      }));
+    },
+    "business.referralProgress": async (input) => {
+      const { ids } = ownedIds.parse(input);
+      const owned = new Map((await profiles.listForUser(authenticated().uid)).map(profile => [profile.id, profile]));
+      return referralProgress.assess(ids.map((id) => {
         const profile = owned.get(id);
         if (!profile) throw new AdvertiserProfileAccessError("not-found");
         return profile;

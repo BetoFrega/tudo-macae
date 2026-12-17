@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
+import { referralParameter } from "@tudomacae/advertiser-identity/businessReferral";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { AdvertiserIdentityTypeConflict, AdvertiserProfileCreationPayloadConflict, createAdvertiserProfileUseCase, verifyAdvertiserProfileOwnershipUseCase } from "@/packages/classifieds-api";
 import { advertiserProfileFieldsFromFormData, formDataText, identityTypeFromFormData } from "@tudomacae/advertiser-identity/formData";
@@ -19,6 +21,10 @@ function identityTypeFrom(formData: FormData) {
   return identityType;
 }
 
+async function referralCookie() {
+  return (await cookies()).get(referralParameter)?.value;
+}
+
 export async function createAdvertiserProfile(formData: FormData) {
   const user = await getCurrentUser();
   if (!user) {
@@ -29,6 +35,7 @@ export async function createAdvertiserProfile(formData: FormData) {
   const operationId = operationIdFrom(formData);
   const identityType = identityTypeFrom(formData);
   const activityAreas = fields.activityAreas ?? [];
+  const referredBy = await referralCookie();
 
   if (!fields.title) {
     throw new Error("Title is required");
@@ -39,6 +46,7 @@ export async function createAdvertiserProfile(formData: FormData) {
       userId: user.uid,
       ...(operationId ? { operationId } : {}),
       ...(identityType ? { identityType } : {}),
+      referredBy,
       ...fields,
       contacts: fields.contacts ?? [],
       activityAreas,

@@ -19,6 +19,8 @@ export interface AdvertiserProfileRecord {
   photoPath?: string;
   contacts?: { number: string; isWhatsapp: boolean }[];
   activityAreas?: ActivityArea[];
+  /** Id of the public Business whose referral link the creating account followed. */
+  referredBy?: string;
   revision?: number;
 }
 

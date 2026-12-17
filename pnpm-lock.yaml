@@ -182,7 +182,7 @@ importers:
     dependencies:
       '@hookform/resolvers':
         specifier: ^7.0.15
-        version: 7.0.15(@standard-schema/spec@1.1.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.92.0(@types/react@19.3.4)(react@19.3.1))(valibot@1.6.0(typescript@6.0.3))(zod@4.6.7)
+        version: 7.0.15(@standard-schema/spec@1.1.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.93.0(@types/react@19.3.4)(react@19.3.1))(valibot@1.6.0(typescript@6.0.3))(zod@4.6.7)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -298,8 +298,8 @@ importers:
         specifier: ^19.3.0
         version: 19.3.1(react@19.3.1)
       react-hook-form:
-        specifier: ^7.92.0
-        version: 7.92.0(@types/react@19.3.4)(react@19.3.1)
+        specifier: ^7.93.0
+        version: 7.93.0(@types/react@19.3.4)(react@19.3.1)
       react-markdown:
         specifier: ^10.1.0
         version: 10.1.0(@types/react@19.3.4)(react@19.3.1)(supports-color@10.2.2)
@@ -739,7 +739,7 @@ importers:
     dependencies:
       '@hookform/resolvers':
         specifier: ^7.0.15
-        version: 7.0.15(@standard-schema/spec@1.1.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.92.0(@types/react@19.3.4)(react@19.3.1))(valibot@1.6.0(typescript@6.0.3))(zod@4.6.7)
+        version: 7.0.15(@standard-schema/spec@1.1.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.93.0(@types/react@19.3.4)(react@19.3.1))(valibot@1.6.0(typescript@6.0.3))(zod@4.6.7)
       '@tudomacae/ads':
         specifier: workspace:*
         version: link:../ads
@@ -768,8 +768,8 @@ importers:
         specifier: ^19.3.0
         version: 19.3.1(react@19.3.1)
       react-hook-form:
-        specifier: ^7.92.0
-        version: 7.92.0(@types/react@19.3.4)(react@19.3.1)
+        specifier: ^7.93.0
+        version: 7.93.0(@types/react@19.3.4)(react@19.3.1)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -898,7 +898,7 @@ importers:
     dependencies:
       '@hookform/resolvers':
         specifier: ^7.0.15
-        version: 7.0.15(@standard-schema/spec@1.1.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.92.0(@types/react@19.3.4)(react@19.3.1))(valibot@1.6.0(typescript@6.0.3))(zod@4.6.7)
+        version: 7.0.15(@standard-schema/spec@1.1.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.93.0(@types/react@19.3.4)(react@19.3.1))(valibot@1.6.0(typescript@6.0.3))(zod@4.6.7)
       '@tudomacae/advertiser-identity':
         specifier: workspace:*
         version: link:../advertiser-identity
@@ -915,8 +915,8 @@ importers:
         specifier: ^19.3.0
         version: 19.3.1(react@19.3.1)
       react-hook-form:
-        specifier: ^7.92.0
-        version: 7.92.0(@types/react@19.3.4)(react@19.3.1)
+        specifier: ^7.93.0
+        version: 7.93.0(@types/react@19.3.4)(react@19.3.1)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -1158,7 +1158,7 @@ importers:
     dependencies:
       '@hookform/resolvers':
         specifier: ^7.0.15
-        version: 7.0.15(@standard-schema/spec@1.1.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.92.0(@types/react@19.3.4)(react@19.3.1))(valibot@1.6.0(typescript@6.0.3))(zod@4.6.7)
+        version: 7.0.15(@standard-schema/spec@1.1.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.93.0(@types/react@19.3.4)(react@19.3.1))(valibot@1.6.0(typescript@6.0.3))(zod@4.6.7)
       '@tudomacae/civil-time':
         specifier: workspace:*
         version: link:../civil-time
@@ -1175,8 +1175,8 @@ importers:
         specifier: ^19.3.0
         version: 19.3.1(react@19.3.1)
       react-hook-form:
-        specifier: ^7.92.0
-        version: 7.92.0(@types/react@19.3.4)(react@19.3.1)
+        specifier: ^7.93.0
+        version: 7.93.0(@types/react@19.3.4)(react@19.3.1)
       tailwind-merge:
         specifier: ^3.7.3
         version: 3.7.3
@@ -1285,8 +1285,8 @@ importers:
         specifier: ^19.3.0
         version: 19.3.1(react@19.3.1)
       react-hook-form:
-        specifier: ^7.92.0
-        version: 7.92.0(@types/react@19.3.4)(react@19.3.1)
+        specifier: ^7.93.0
+        version: 7.93.0(@types/react@19.3.4)(react@19.3.1)
       tailwind-merge:
         specifier: ^3.7.3
         version: 3.7.3
@@ -6369,8 +6369,8 @@ packages:
     peerDependencies:
       react: ^19.3.1
 
-  react-hook-form@7.92.0:
-    resolution: {integrity: sha512-O5ILyY5fYHN7N13Pfxpe55KboyNFsJdM03BHpshQkClJd8raugiAUGY7VjifITrfhVxyx81ko25azXCoayhf1w==}
+  react-hook-form@7.93.0:
+    resolution: {integrity: sha512-2SOCGeOwo6l9e9ztFj43WaqfxHYmum0hPtESqbfLxMJVdcDtHk6SU0Jp5ErBDNYilCO6hRJeMu79cqZuMQAhsA==}
     engines: {node: '>=18.0.0'}
     peerDependencies:
       '@types/react': '*'
@@ -7993,10 +7993,10 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@hookform/resolvers@7.0.15(@standard-schema/spec@1.1.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.92.0(@types/react@19.3.4)(react@19.3.1))(valibot@1.6.0(typescript@6.0.3))(zod@4.6.7)':
+  '@hookform/resolvers@7.0.15(@standard-schema/spec@1.1.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.93.0(@types/react@19.3.4)(react@19.3.1))(valibot@1.6.0(typescript@6.0.3))(zod@4.6.7)':
     dependencies:
       '@standard-schema/utils': 0.3.0
-      react-hook-form: 7.92.0(@types/react@19.3.4)(react@19.3.1)
+      react-hook-form: 7.93.0(@types/react@19.3.4)(react@19.3.1)
     optionalDependencies:
       '@standard-schema/spec': 1.1.0
       ajv: 8.20.0
@@ -12144,7 +12144,7 @@ snapshots:
       react: 19.3.1
       scheduler: 0.28.0
 
-  react-hook-form@7.92.0(@types/react@19.3.4)(react@19.3.1):
+  react-hook-form@7.93.0(@types/react@19.3.4)(react@19.3.1):
     dependencies:
       react: 19.3.1
     optionalDependencies:

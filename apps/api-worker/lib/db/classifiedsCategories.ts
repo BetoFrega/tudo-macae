@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CategoryManagementError, type CategoryManagementStore, type CategoryRecord, type SubcategoryRecord } from "@tudomacae/categories/categoryManagement";
+import { CategoryManagementError, type CategoryManagementStore, type CategoryRecord, type CategoryWriteResult, type SubcategoryRecord } from "@tudomacae/categories/categoryManagement";
 import type { ClassifiedsPersistence, Transaction } from "@tudomacae/classifieds-persistence";
 import { IdempotencyConflict, PersistenceConflict } from "@tudomacae/classifieds-persistence";
 import { allRecords, jsonValue, parseStored, publicPage } from "./classifiedsSupport";
@@ -9,10 +9,10 @@ const categorySchema = z.object({
   businessOrder: z.number().optional(), preferredLayer: z.enum(["ads", "businesses"]).optional(), icon: z.string().optional(),
 });
 const subcategorySchema = categorySchema.omit({ icon: true, preferredLayer: true }).extend({ categoryId: z.string() });
-const resultSchema = z.discriminatedUnion("status", [
-  z.object({ status: z.literal("created"), record: categorySchema }),
-  z.object({ status: z.enum(["duplicate", "parentNotFound", "parentDeleting"]) }),
-]);
+const refusedSchema = z.object({ status: z.enum(["duplicate", "parentNotFound", "parentDeleting"]) });
+const categoryResultSchema = z.discriminatedUnion("status", [z.object({ status: z.literal("created"), record: categorySchema }), refusedSchema]);
+const subcategoryResultSchema = z.discriminatedUnion("status", [z.object({ status: z.literal("created"), record: subcategorySchema }), refusedSchema]);
+type CreationResult<R> = { status: "created"; record: R } | z.infer<typeof refusedSchema>;
 class CreationRefused extends Error {
   constructor(readonly status: "duplicate" | "parentNotFound" | "parentDeleting") { super(status); }
 }
@@ -38,6 +38,20 @@ export function createClassifiedsCategoryStores(dependencies: {
     const current = await tx.read("slugClaim", slug, categoryId);
     if ((categoryId ? current?.body.subcategoryId : current?.body.categoryId) === id) tx.remove("slugClaim", slug, categoryId);
   }
+  async function create<R>(
+    operation: string, input: { idempotencyKey: string }, schema: z.ZodType<CreationResult<R>>, write: (tx: Transaction) => Promise<R>,
+  ): Promise<CategoryWriteResult<R>> {
+    try {
+      const result = await store.transact({ actorId: dependencies.actorId, key: input.idempotencyKey, operation, input: jsonValue(input) }, async tx => jsonValue({ status: "created", record: await write(tx) }));
+      const value = parseStored(schema, result.value);
+      return value.status === "created" ? { record: value.record, status: result.replayed ? "replayed" : "created" } : value;
+    }
+    catch (error) {
+      if (error instanceof CreationRefused) return { status: error.status };
+      if (error instanceof IdempotencyConflict) return { status: "idempotencyConflict" };
+      throw error;
+    }
+  }
   const management: CategoryManagementStore = {
     async listCategories(input) {
       const page = await publicPage(store, { kind: "category", order: "rank" }, input.limit ?? 20, input.cursor, "order");
@@ -51,51 +65,33 @@ export function createClassifiedsCategoryStores(dependencies: {
     async createCategory(input) {
       const id = dependencies.newId();
       const now = dependencies.now();
-      try {
-        const result = await store.transact({ actorId: dependencies.actorId, key: input.idempotencyKey, operation: "category.create", input: jsonValue(input) }, async (tx) => {
-          if (await occupied(tx, input.slug)) throw new CreationRefused("duplicate");
-          const latest = input.order === undefined ? await tx.page({ kind: "category", order: "rankDesc", limit: 1 }) : null;
-          const { idempotencyKey: _, ...fields } = input;
-          const record: CategoryRecord = { ...fields, id, order: input.order ?? appendRank(latest?.items[0]?.body.order) };
-          if (await tx.read("category", id)) throw new PersistenceConflict();
-          tx.put({ kind: "category", id, body: { ...fields, order: record.order, createdAt: now, updatedAt: now } });
-          tx.put({ kind: "slugClaim", id: input.slug, body: { categoryId: id, createdAt: now } });
-          return jsonValue({ status: "created", record });
-        });
-        const value = parseStored(resultSchema, result.value);
-        return value.status === "created" ? { ...value, status: result.replayed ? "replayed" : "created" } : value;
-      }
-      catch (error) {
-        if (error instanceof CreationRefused) return { status: error.status };
-        if (error instanceof IdempotencyConflict) return { status: "idempotencyConflict" };
-        throw error;
-      }
+      return create("category.create", input, categoryResultSchema, async (tx) => {
+        if (await occupied(tx, input.slug)) throw new CreationRefused("duplicate");
+        const latest = input.order === undefined ? await tx.page({ kind: "category", order: "rankDesc", limit: 1 }) : null;
+        const { idempotencyKey: _, ...fields } = input;
+        const record: CategoryRecord = { ...fields, id, order: input.order ?? appendRank(latest?.items[0]?.body.order) };
+        if (await tx.read("category", id)) throw new PersistenceConflict();
+        tx.put({ kind: "category", id, body: { ...fields, order: record.order, createdAt: now, updatedAt: now } });
+        tx.put({ kind: "slugClaim", id: input.slug, body: { categoryId: id, createdAt: now } });
+        return record;
+      });
     },
     async createSubcategory(input) {
       const id = dependencies.newId();
       const now = dependencies.now();
-      try {
-        const result = await store.transact({ actorId: dependencies.actorId, key: input.idempotencyKey, operation: "subcategory.create", input: jsonValue(input) }, async (tx) => {
-          const parent = await tx.read("category", input.categoryId);
-          if (!parent) throw new CreationRefused("parentNotFound");
-          if (parent.body.deleting === true) throw new CreationRefused("parentDeleting");
-          if (await occupied(tx, input.slug, undefined, input.categoryId)) throw new CreationRefused("duplicate");
-          const latest = input.order === undefined ? await tx.page({ kind: "subcategory", categoryId: input.categoryId, order: "rankDesc", limit: 1 }) : null;
-          const { idempotencyKey: _, ...fields } = input;
-          const record: SubcategoryRecord = { ...fields, id, order: input.order ?? appendRank(latest?.items[0]?.body.order) };
-          if (await tx.read("subcategory", id, input.categoryId)) throw new PersistenceConflict();
-          tx.put({ kind: "subcategory", id, body: { ...fields, order: record.order, createdAt: now, updatedAt: now } });
-          tx.put({ kind: "slugClaim", id: input.slug, namespace: input.categoryId, body: { subcategoryId: id, createdAt: now } });
-          return jsonValue({ status: "created", record });
-        });
-        const value = parseStored(z.discriminatedUnion("status", [z.object({ status: z.literal("created"), record: subcategorySchema }), z.object({ status: z.enum(["duplicate", "parentNotFound", "parentDeleting"]) })]), result.value);
-        return value.status === "created" ? { ...value, status: result.replayed ? "replayed" : "created" } : value;
-      }
-      catch (error) {
-        if (error instanceof CreationRefused) return { status: error.status };
-        if (error instanceof IdempotencyConflict) return { status: "idempotencyConflict" };
-        throw error;
-      }
+      return create("subcategory.create", input, subcategoryResultSchema, async (tx) => {
+        const parent = await tx.read("category", input.categoryId);
+        if (!parent) throw new CreationRefused("parentNotFound");
+        if (parent.body.deleting === true) throw new CreationRefused("parentDeleting");
+        if (await occupied(tx, input.slug, undefined, input.categoryId)) throw new CreationRefused("duplicate");
+        const latest = input.order === undefined ? await tx.page({ kind: "subcategory", categoryId: input.categoryId, order: "rankDesc", limit: 1 }) : null;
+        const { idempotencyKey: _, ...fields } = input;
+        const record: SubcategoryRecord = { ...fields, id, order: input.order ?? appendRank(latest?.items[0]?.body.order) };
+        if (await tx.read("subcategory", id, input.categoryId)) throw new PersistenceConflict();
+        tx.put({ kind: "subcategory", id, body: { ...fields, order: record.order, createdAt: now, updatedAt: now } });
+        tx.put({ kind: "slugClaim", id: input.slug, namespace: input.categoryId, body: { subcategoryId: id, createdAt: now } });
+        return record;
+      });
     },
     async updateCategory(input) {
       const now = dependencies.now();

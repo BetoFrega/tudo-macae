@@ -21,7 +21,7 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.0.3",
-    "@vinext/cloudflare": "1.5.0",
+    "@vinext/cloudflare": "1.5.1",
     "@vitejs/plugin-rsc": "^0.5.41",
     "cf": "1.1.0",
     "react-server-dom-webpack": "^19.2.6",

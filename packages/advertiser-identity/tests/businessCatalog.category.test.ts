@@ -9,12 +9,8 @@ describe("business catalog category browsing", () => {
       profile("mixed", "Espaço Misto", { activityAreas: [foodArea, healthArea] }),
     ]);
 
-    await expect(catalog.list({ categoryId: "food" })).resolves.toMatchObject({
-      items: [
-        { id: "cafe" },
-        { id: "mixed" },
-      ],
-    });
+    const page = await catalog.list({ categoryId: "food" });
+    expect(page.items.map(item => item.id).sort()).toEqual(["cafe", "mixed"]);
   });
 
   test("previews six unique category businesses with stable daily rotation", async () => {

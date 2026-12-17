@@ -52,11 +52,21 @@ updates:
       # TypeScript 6.0 is still installable and worth taking as a stepping
       # stone. Drop this entry once typescript-eslint supports TypeScript 7
       # (`npm view @typescript-eslint/parser peerDependencies.typescript`).
-      # `lint:boundaries` blocks it too: dependency-cruiser transpiles `.ts`
-      # through `typescript` only inside its supported range
-      # (`supportedTranspilers.typescript` in its `src/meta.cjs`).
+      # dependency-cruiser (`lint:boundaries`) already admits TypeScript 7.1+
+      # (`supportedTranspilers.typescript` in its `src/meta.cjs`, checked on
+      # 18.9.1), so the parser peer range is the only remaining hold.
       #
-      # @expires 2027-01-15 re-check both ranges after TypeScript 7.1 leaves
-      # beta and lift this hold once each admits it.
+      # @expires 2027-01-15 re-check the parser peer range and lift this hold
+      # once it admits TypeScript 7.
       - dependency-name: "typescript"
         versions: [">= 6.1"]
+      # @cloudflare/vite-plugin 2 no longer reads Wrangler files: it throws on
+      # `wrangler.web.jsonc` without a `cloudflare.config.ts` and drops the
+      # `configPath` option that `vite.vinext.config.ts` passes, so a bare bump
+      # fails `pnpm run typecheck` and the vinext build. Taking it is a
+      # migration (`npx cf migrate --bundler vite`), not a version bump.
+      #
+      # @expires 2027-01-31 plan the cloudflare.config.ts migration or renew
+      # this hold.
+      - dependency-name: "@cloudflare/vite-plugin"
+        update-types: ["version-update:semver-major"]

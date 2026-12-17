@@ -5,6 +5,8 @@ interface __BaseEnv_Env {
   SEARCH_DB?: D1Database;
   SEARCH_VECTORS?: VectorizeIndex;
   AI?: Ai;
+  // Production only; absent, AI Search answers.
+  FLAGS?: Flagship;
   WORKER_VERSION?: { id: string };
   OIDC_AUDIENCE: string;
   OIDC_SERVICE_ACCOUNT: string;

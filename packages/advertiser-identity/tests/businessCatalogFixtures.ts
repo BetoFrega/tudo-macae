@@ -29,9 +29,11 @@ export function profile(
 export function fixture(
   records: AdvertiserProfileData[],
   isActive = async (area: { categoryId: string; subcategoryId: string }) => area.subcategoryId !== "inactive",
+  now?: () => number,
 ) {
   const calls: unknown[] = [];
   const catalog = createBusinessCatalog({
+    ...(now ? { now } : {}),
     activityAreas: {
       isActive,
     },

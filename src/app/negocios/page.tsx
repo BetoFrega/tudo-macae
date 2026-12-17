@@ -192,7 +192,7 @@ function CatalogResults({ categories, page, selection }: CatalogResultsProps) {
             Resultados
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Em ordem alfabética, sem destaques pagos.
+            Páginas completas primeiro, em ordem sorteada a cada dia. Sem destaques pagos.
           </p>
         </div>
         {subcategory && (

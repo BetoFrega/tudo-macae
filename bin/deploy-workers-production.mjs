@@ -3,7 +3,7 @@ import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from
 import { tmpdir } from "node:os";
 import path from "node:path";
 import ts from "typescript";
-import { retainWebAssets, webAssetManifestPath } from "./retain-web-assets.mjs";
+import { retainWebAssets, webAssetManifestPath, webAssetsDirectory } from "./retain-web-assets.mjs";
 import { gateWebRelease } from "./web-worker-page-gate.mjs";
 import { cloudflareCli } from "./wrangler-failure.mjs";
 
@@ -216,7 +216,7 @@ async function buildAndDeployWeb({ dependencies, sha, firstWebDeployment }, work
   });
   assertGeneratedWebConfig(generatedConfig(), worker.name);
   await retainAssets({
-    clientDirectory: `${webBuildOutput}/assets`,
+    clientDirectory: webAssetsDirectory,
     releaseSha: sha,
     previousOrigin: "https://www.tudomacae.com.br",
     previousExists: !firstWebDeployment,

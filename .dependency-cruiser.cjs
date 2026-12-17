@@ -98,7 +98,7 @@ module.exports = {
     // here when the package topology makes those constraints concrete.
   ],
   options: {
-    exclude: { path: "(?:^|/)(?:dist|\\.wrangler|\\.turbo|\\.next)/" },
+    exclude: { path: "(?:^|/)(?:dist|\\.cloudflare|\\.wrangler|\\.turbo|\\.next)/" },
     doNotFollow: { path: "node_modules" },
     tsConfig: { fileName: "tsconfig.json" },
     enhancedResolveOptions: {

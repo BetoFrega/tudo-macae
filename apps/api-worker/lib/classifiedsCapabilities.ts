@@ -32,6 +32,7 @@ import { createClassifiedsAdministrationStore } from "./db/classifiedsAdministra
 import { activityAreaActive } from "./db/classifiedsSupport";
 import { createClassifiedsBusinessCatalogStore, readBusinessCatalogSnapshot } from "./db/classifiedsBusinessCatalog";
 import { createClassifiedsBusinessReferrals } from "./db/classifiedsBusinessReferrals";
+import { createClassifiedsFavorites } from "./classifiedsFavorites";
 
 /** `mcp` marks an administrator acting through the OAuth-protected MCP endpoint. */
 export type ClassifiedsChannel = "administration" | "mcp";
@@ -61,9 +62,9 @@ function withoutJourneyPages<T extends object>(actor: ClassifiedsActor | undefin
 /** Only verified actors enter this composition: HTTP authentication builds them, and `syntheticJourney.ts` holds the one fixed actor. */
 export function createClassifiedsCapabilities(dependencies: {
   persistence: ClassifiedsPersistence; actor?: ClassifiedsActor; correlationId: string;
-  now?: () => number; newId?: () => string; photoUrl?: (path: string) => string; photos?: ClassifiedsPhotos;
+  now?: () => number; newId?: () => string; photoUrl?: (path: string) => string; photos?: ClassifiedsPhotos; database?: D1Database;
   observeOffering?: Parameters<typeof createClassifiedsOfferings>[0]["observe"];
-  environment?: string; release?: string;
+  environment?: string; release?: string; /** The `business-referral-program` release decision; absent keeps favorites closed. */ referralProgramReleased?: () => Promise<boolean>;
   offeringFlag?: (id: string) => Promise<CatalogFlagDecision>;
   recordOfferEvent?: (event: OfferEvent) => void;
   /** Present with `publicOrigin`; without both, claim decisions are recorded but not e-mailed. */
@@ -103,6 +104,7 @@ export function createClassifiedsCapabilities(dependencies: {
     referralIgnored: ({ reason }) => console.info(JSON.stringify({ event: "business_referral_ignored", service: "api-worker", environment: dependencies.environment ?? "qualification", release: dependencies.release ?? "unknown", outcome: "ignored", correlationId: dependencies.correlationId, reason })),
   });
   const { progress: referralProgress, partners: referralPartners } = createClassifiedsBusinessReferrals(persistence);
+  const favorites = createClassifiedsFavorites({ persistence, database: dependencies.database, photoUrl: dependencies.photoUrl, now, released: dependencies.referralProgramReleased });
   const identityDeletion = createAdvertiserIdentityDeletion({
     store: createClassifiedsIdentityDeletionStore({ persistence, now }), digest, ownsImagePath: isAdImagePath, now,
     reportImageCleanupSkipped: value => console.info(JSON.stringify({ event: "identity_deletion_shared_images_preserved", service: "api-worker", environment: dependencies.environment ?? "qualification", release: dependencies.release ?? "unknown", outcome: "preserved", correlationId: value.correlationId, count: value.count })),
@@ -201,7 +203,6 @@ export function createClassifiedsCapabilities(dependencies: {
       return profiles.verifyOwnership({ ...reference.parse(input), userId: authenticated().uid });
     },
     "profiles.mine": () => {
-      authenticated();
       return profiles.listForUser(authenticated().uid);
     },
     "profiles.forOwner": (input) => {
@@ -211,7 +212,6 @@ export function createClassifiedsCapabilities(dependencies: {
       return profiles.listForUser(userId);
     },
     "profiles.all": () => {
-      authenticated();
       administrator();
       return profiles.listAll();
     },
@@ -279,6 +279,7 @@ export function createClassifiedsCapabilities(dependencies: {
       }
       if (operation === "claims.contestable") return businessClaims.readPublic(input);
       if (operation.startsWith("claims.")) return businessClaims.read(operation, input, authenticated());
+      if (operation.startsWith("favorites.")) return favorites.read(operation, input, authenticated());
       return readHandlers[operation]?.(input);
     },
     async write(operation: ClassifiedsWriteOperation, input: unknown) {
@@ -289,9 +290,9 @@ export function createClassifiedsCapabilities(dependencies: {
       if (isAdOperation(operation)) return ads.write(operation, input);
       if (operation.startsWith("offerings.")) return offerings.write(operation, input, authenticated());
       if (operation.startsWith("claims.")) return businessClaims.write(operation, input, authenticated());
+      if (operation.startsWith("favorites.")) return favorites.write(operation, input, authenticated());
       const handler = writeHandlers[operation];
       if (handler) return handler(input);
-      authenticated();
       administrator();
       return maintenanceHandlers[operation]?.(input);
     },

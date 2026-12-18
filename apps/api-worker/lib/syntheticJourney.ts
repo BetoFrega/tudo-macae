@@ -6,6 +6,7 @@ import { colocationCache } from "./classifiedsCanonical";
 import type { ClassifiedsActor } from "./classifiedsCapabilities";
 import { classifiedsCapabilitiesFor } from "./classifiedsHttp";
 import { deleteSyntheticAccount, readExpiredSyntheticAccountIds, readSyntheticAccountId } from "./db/identityAccounts";
+import { deleteAccountFavorites } from "./db/classifiedsFavorites";
 import { createSyntheticJourneyFixtureStore } from "./db/syntheticJourneyFixtures";
 import { sameSecret, syntheticJourneyDomain, type HumanChallengeEnv } from "./humanChallenge";
 import type { WorkerDependencies } from "./workerDependencies";
@@ -28,10 +29,11 @@ type JourneyEnv = Env & Pick<HumanChallengeEnv, "SYNTHETIC_JOURNEY_TOKEN">;
 function journeyClassifieds(request: Request, env: Env, accounts: D1Database, dependencies: WorkerDependencies) {
   const persistence = dependencies.classifiedsPersistence?.(env);
   if (!persistence) return undefined;
+  const database = dependencies.classifiedsDatabase?.(env);
   return {
-    persistence,
+    persistence, database,
     classifieds: classifiedsCapabilitiesFor(journeyActor, {
-      request, env, accounts, persistence,
+      request, env, accounts, persistence, database,
       photoUrl: dependencies.classifiedsPhotoUrl, photos: dependencies.classifiedsPhotos?.(env), offeringFlag: dependencies.classifiedsOfferingFlag?.(env),
       canonicalCache: colocationCache(), searchChanges: dependencies.siteSearchChanges?.(env),
     }),
@@ -102,9 +104,11 @@ async function deleteIdentity(classifieds: JourneyClassifieds, id: string) {
 
 const ownedProfiles = z.array(z.object({ id: z.string() }));
 
-async function deleteAccountData(classifieds: JourneyClassifieds, userId: string) {
+async function deleteAccountData(classifieds: JourneyClassifieds, database: D1Database | undefined, userId: string) {
+  if (!database) throw new Error("Deleting a journey account's favorites needs the Classifieds database.");
   for (const profile of ownedProfiles.parse(await classifieds.read("profiles.forOwner", { userId }))) await deleteIdentity(classifieds, profile.id);
   for (const ad of ownedProfiles.parse(await classifieds.read("ads.forOwner", { userId }))) await classifieds.write("ads.delete", { id: ad.id });
+  await deleteAccountFavorites(database, userId);
 }
 
 /** Runs every removal, logs each failure under its own target and fails the run if any failed. */
@@ -128,13 +132,13 @@ export async function expireSyntheticJourney(dependencies: WorkerDependencies, e
   const [businessIds, accountIds] = await Promise.all([fixtures.expired(now, expiryBatch), readExpiredSyntheticAccountIds(accounts, now - lifetimeMs, expiryBatch)]);
   if (!businessIds.length && !accountIds.length) return;
   const request = new Request(new URL("/", env.PUBLIC_APP_ORIGIN), { headers: { "x-request-id": crypto.randomUUID() } });
-  const { classifieds } = journeyClassifieds(request, env, accounts, dependencies)!;
+  const { classifieds, database } = journeyClassifieds(request, env, accounts, dependencies)!;
   const businesses = removeEach(env, "business", businessIds, async (id) => {
     await deleteIdentity(classifieds, id);
     await fixtures.release(id);
   });
   const users = removeEach(env, "account", accountIds, async (id) => {
-    await deleteAccountData(classifieds, id);
+    await deleteAccountData(classifieds, database, id);
     await deleteSyntheticAccount(accounts, id);
   });
   const failure = (await Promise.allSettled([businesses, users])).find(result => result.status === "rejected");
@@ -155,7 +159,7 @@ export async function serveSyntheticJourneyCleanup(request: Request, env: Journe
   if (!input.success) return new Response(null, { status: 400 });
   const composed = journeyClassifieds(request, env, dependencies.authenticationDatabase, dependencies);
   if (!composed) return new Response(null, { status: 503 });
-  const { classifieds, persistence } = composed;
+  const { classifieds, persistence, database } = composed;
   const fixtures = createSyntheticJourneyFixtureStore(persistence);
   const { businessId, email } = input.data;
   const business = businessId && await fixtures.registered(businessId)
@@ -163,7 +167,7 @@ export async function serveSyntheticJourneyCleanup(request: Request, env: Journe
     : "absent" as const;
   const accountId = email ? await readSyntheticAccountId(dependencies.authenticationDatabase, email) : undefined;
   const account = accountId
-    ? await deleteAccountData(classifieds, accountId).then(() => deleteSyntheticAccount(dependencies.authenticationDatabase, accountId)).then(() => "deleted" as const)
+    ? await deleteAccountData(classifieds, database, accountId).then(() => deleteSyntheticAccount(dependencies.authenticationDatabase, accountId)).then(() => "deleted" as const)
     : "absent" as const;
   console.info(JSON.stringify({ event: "synthetic_journey.cleanup", service: "api-worker", environment: env.WORKERS_ENVIRONMENT ?? "unknown", outcome: "completed", business, account }));
   return Response.json({ business, account }, { headers: { "cache-control": "private, no-store" } });

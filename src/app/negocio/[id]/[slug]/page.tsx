@@ -18,6 +18,7 @@ import { AdvertiserContactList } from "@/features/advertiser-profile/components/
 import { BusinessNavigationFocusHeading } from "@/features/business/BusinessNavigationFocus";
 import { BusinessAdministrationStatus } from "@/features/business/BusinessAdministrationStatus";
 import { BusinessContestLink } from "@/features/business-claim/BusinessContestLink";
+import { BusinessFavorite } from "@/features/business-favorite/BusinessFavorite";
 import { businessClaimVisible } from "@/integrations/advertiser-identity/businessClaimVisibility";
 import { businessReferralProgramVisible } from "@/integrations/advertiser-identity/businessReferralVisibility";
 import type { Category } from "@tudomacae/categories/model";
@@ -148,6 +149,7 @@ export async function BusinessContent({ params, searchParams }: BusinessPageProp
                 ))}
               </ul>
             )}
+            <Suspense fallback={null}><BusinessFavorite businessId={id} /></Suspense>
             <AdvertiserContactList
               {...(business.contacts ? { contacts: business.contacts } : {})}
               sourcePath={canonicalPath}
@@ -161,9 +163,7 @@ export async function BusinessContent({ params, searchParams }: BusinessPageProp
               }}
             />
             <div className="mt-4">
-              <BusinessAdministrationStatus
-                isClaimable={business.isClaimable === true}
-              />
+              <BusinessAdministrationStatus isClaimable={business.isClaimable === true} />
             </div>
             {claimReleased && business.isClaimable === true && <BusinessClaimInvite href={businessClaimPath(business)} Link={IdentityAppLink} />}
           </div>

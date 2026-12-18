@@ -1,4 +1,5 @@
 import { businessClaimContestsReleased, businessClaimPhotosReleased, businessClaimReleased } from "./businessClaimRelease";
+import { businessReferralProgramReleased } from "./businessReferralRelease";
 import { createR2BusinessClaimPhotoStore } from "./storage/businessClaimPhotos";
 import { OfferingCatalogError, type CatalogFlagDecision } from "@tudomacae/advertiser-identity/offeringCatalog";
 import { BusinessCatalogCursorError } from "@tudomacae/advertiser-identity/business";
@@ -92,7 +93,7 @@ function writeEvent(env: Env, request: Request) {
   return { service: "api-worker", environment: env.WORKERS_ENVIRONMENT ?? "unknown", release: env.CF_VERSION_METADATA?.id ?? "unknown", correlationId: request.headers.get("x-request-id") };
 }
 type CapabilityDependencies = {
-  request: Request; env: Env; accounts: D1Database; persistence: ClassifiedsPersistence;
+  request: Request; env: Env; accounts: D1Database; persistence: ClassifiedsPersistence; database?: D1Database;
   photoUrl?: (path: string) => string; photos?: ClassifiedsPhotos;
   offeringFlag?: (id: string) => Promise<CatalogFlagDecision>;
   recordOfferEvent?: (event: OfferEvent) => void;
@@ -122,10 +123,11 @@ export function classifiedsCapabilitiesFor(actor: ClassifiedsActor | undefined, 
     correlationId: request.headers.get("x-request-id")!,
     environment: env.WORKERS_ENVIRONMENT, release: env.CF_VERSION_METADATA?.id,
     observeOffering: event => console.info(JSON.stringify({ event: "business_offering_catalog_operation", service: "api-worker", environment: env.WORKERS_ENVIRONMENT ?? "unknown", release: env.CF_VERSION_METADATA?.id ?? "unknown", correlationId: request.headers.get("x-request-id"), ...event })),
-    photoUrl: dependencies.photoUrl, photos: dependencies.photos, offeringFlag: dependencies.offeringFlag,
+    photoUrl: dependencies.photoUrl, photos: dependencies.photos, offeringFlag: dependencies.offeringFlag, database: dependencies.database,
     ...(dependencies.recordOfferEvent ? { recordOfferEvent: dependencies.recordOfferEvent } : {}),
     ...(dependencies.sendMail ? { sendMail: dependencies.sendMail, publicOrigin: env.PUBLIC_APP_ORIGIN, administratorEmails: () => readAdministratorEmails(dependencies.accounts) } : {}),
     claimsReleased: () => businessClaimReleased(env.FLAGS),
+    referralProgramReleased: () => businessReferralProgramReleased(env.FLAGS),
     // Deployments without BUSINESS_CLAIM_PHOTOS_BUCKET drop the binding, so the declared type overstates its presence.
     ...(env.BUSINESS_CLAIM_PHOTOS as R2Bucket | undefined ? { claimPhotos: createR2BusinessClaimPhotoStore(env.BUSINESS_CLAIM_PHOTOS) } : {}),
     claimPhotosReleased: () => businessClaimPhotosReleased(env.FLAGS),

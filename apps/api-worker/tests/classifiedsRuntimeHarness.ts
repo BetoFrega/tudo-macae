@@ -67,7 +67,7 @@ beforeEach(async () => {
       manifest: { mainModule: bundle, modules: { [bundle]: { type: "esm", contents: await readFile(join(directory, bundle), "utf8") } }, modulesRoot: directory },
     } }],
   };
-  await copyMigratedDatabase(options, join(directory, "template"), "CLASSIFIEDS_DB", ["0001_classifieds.sql", "0002_classifieds_lookups.sql", "0004_classifieds_ad_order.sql", "0007_classifieds_private_owner.sql", "0008_classifieds_personal_profile.sql"]);
+  await copyMigratedDatabase(options, join(directory, "template"), "CLASSIFIEDS_DB", ["0001_classifieds.sql", "0002_classifieds_lookups.sql", "0004_classifieds_ad_order.sql", "0007_classifieds_private_owner.sql", "0008_classifieds_personal_profile.sql", "0009_classifieds_referral.sql"]);
   runtime = new Miniflare(options);
   await runtime.ready;
 });

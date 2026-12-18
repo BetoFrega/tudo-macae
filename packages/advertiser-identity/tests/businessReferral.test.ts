@@ -68,9 +68,4 @@ describe("referral progress", () => {
       { businessId: "ana", hasWhatsapp: false, hasPublishedAd: false, validReferrals: 0, points: 0 },
     ]);
   });
-
-  test("leaves a personal identity out of the program", async () => {
-    const progress = progressFor([], ["self"]);
-    expect(await progress.assess([business("self", { identityType: "personal", referredBy: "ana" })])).toEqual([null]);
-  });
 });

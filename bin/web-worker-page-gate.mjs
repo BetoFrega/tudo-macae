@@ -44,6 +44,10 @@ async function readPage(request, path, timeoutMs) {
   }
 }
 
+/** With no `expectedVersion`, any web Worker version serves. */
+const servesVersion = (version, expectedVersion) =>
+  expectedVersion === undefined ? versionPattern.test(version ?? "") : version === expectedVersion;
+
 async function pageFailure(request, path, expectedVersion, timeoutMs) {
   let page;
   try {
@@ -55,7 +59,7 @@ async function pageFailure(request, path, expectedVersion, timeoutMs) {
       : `GET ${path}: request failed`;
   }
   if (page.status !== 200) return `GET ${path}: HTTP ${page.status}`;
-  if (expectedVersion === undefined ? !versionPattern.test(page.version ?? "") : page.version !== expectedVersion) {
+  if (!servesVersion(page.version, expectedVersion)) {
     return `GET ${path}: served ${page.version && versionPattern.test(page.version) ? page.version : "no web Worker version"}`;
   }
   if (!page.body?.includes("</html>")) return `GET ${path}: document ends before </html>`;

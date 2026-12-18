@@ -326,8 +326,8 @@ importers:
         specifier: ^2.0.3
         version: 2.0.3(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(workerd@1.20261208.1)
       '@cloudflare/workers-types':
-        specifier: ^5.20261210.1
-        version: 5.20261210.1
+        specifier: ^5.20261214.1
+        version: 5.20261214.1
       '@eslint/compat':
         specifier: ^2.1.1
         version: 2.1.1(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))
@@ -531,8 +531,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@cloudflare/workers-types':
-        specifier: ^5.20261210.1
-        version: 5.20261210.1
+        specifier: ^5.20261214.1
+        version: 5.20261214.1
       typescript:
         specifier: ^6
         version: 6.0.3
@@ -550,8 +550,8 @@ importers:
         version: 6.3.1
     devDependencies:
       '@cloudflare/workers-types':
-        specifier: ^5.20261210.1
-        version: 5.20261210.1
+        specifier: ^5.20261214.1
+        version: 5.20261214.1
       '@tudomacae/article-index-test-runtime':
         specifier: workspace:*
         version: link:../../packages/article-index-test-runtime
@@ -575,8 +575,8 @@ importers:
         version: link:../../packages/public-image-delivery
     devDependencies:
       '@cloudflare/workers-types':
-        specifier: ^5.20261210.1
-        version: 5.20261210.1
+        specifier: ^5.20261214.1
+        version: 5.20261214.1
       '@types/node':
         specifier: ^26
         version: 26.6.12
@@ -603,8 +603,8 @@ importers:
         version: 6.3.1
     devDependencies:
       '@cloudflare/workers-types':
-        specifier: ^5.20261210.1
-        version: 5.20261210.1
+        specifier: ^5.20261214.1
+        version: 5.20261214.1
       '@types/node':
         specifier: ^26
         version: 26.6.12
@@ -624,8 +624,8 @@ importers:
   apps/test-mailbox:
     devDependencies:
       '@cloudflare/workers-types':
-        specifier: ^5.20261210.1
-        version: 5.20261210.1
+        specifier: ^5.20261214.1
+        version: 5.20261214.1
       typescript:
         specifier: ^6
         version: 6.0.3
@@ -701,8 +701,8 @@ importers:
         version: link:../../packages/www-origin-routing
     devDependencies:
       '@cloudflare/workers-types':
-        specifier: ^5.20261210.1
-        version: 5.20261210.1
+        specifier: ^5.20261214.1
+        version: 5.20261214.1
       '@types/node':
         specifier: ^26
         version: 26.6.12
@@ -2021,6 +2021,9 @@ packages:
 
   '@cloudflare/workers-types@5.20261210.1':
     resolution: {integrity: sha512-Vd0mQBI15mjxeXNt8Md6pALkdVQmVoMzN96TEFQscaku8O//kbYFBQI9KDLMPFNZs2sEFutGhwWgYiS0sfgsGg==}
+
+  '@cloudflare/workers-types@5.20261214.1':
+    resolution: {integrity: sha512-31ZwUWHenjsDI5VVOqv3BGbgHbxw6GKOLrE9udoIhUAIOFbC9dbnt+zFc+nqtDGWd7hDV8xGu0ZJTCc05GEpSA==}
 
   '@cloudflare/workers-utils@0.64.0':
     resolution: {integrity: sha512-zTdNDrMpMIjDNU1dAT82/oiPbzdZEQLCQ4cW2FahzfPu0TeyjDRvbfk633MCqcu4W+LOAMYixLQv6fzbEzQJAg==}
@@ -7732,6 +7735,8 @@ snapshots:
   '@cloudflare/workers-types@5.20261208.1': {}
 
   '@cloudflare/workers-types@5.20261210.1': {}
+
+  '@cloudflare/workers-types@5.20261214.1': {}
 
   '@cloudflare/workers-utils@0.64.0(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(jsdom@31.3.0(@noble/hashes@2.4.0))(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1)))':
     dependencies:

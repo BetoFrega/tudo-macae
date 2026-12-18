@@ -84,6 +84,15 @@ test("marks supply whose owning account is admin or editor, and leaves ownerless
   expect(csv).not.toContain("account-");
 });
 
+test("leaves a production journey's test data out", async () => {
+  const { snapshot, files } = fixture({
+    ads: [{ id: "journey-ad", status: "active", advertiserProfileId: "journey", createdAt: 1, testFixture: true }, { id: "real-ad", status: "active", advertiserProfileId: "real", createdAt: 2 }],
+    identities: [identity("journey", { userId: "account-journey", testFixture: true }), identity("real", { userId: "account-real" })],
+  });
+  await snapshot.run(lateEvening);
+  expect(parse(files.get("2026-10-24")!).rows.map(row => row.id)).toEqual(["real-ad", "real"]);
+});
+
 test("never writes names, descriptions, phone numbers or account ids", async () => {
   const { snapshot, files } = fixture({
     ads: [{ id: "ad", status: "active", advertiserProfileId: "owned", createdAt: 1, ...{ title: "Bicicleta", text: "Texto", userId: "account-1", contacts: [contact] } }],

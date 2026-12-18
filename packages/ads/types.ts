@@ -21,6 +21,8 @@ export interface AdRecord {
   userId: string;
   status: AdStatus;
   images: AdImage[];
+  /** Created by a production journey: readable by its id, never listed or searched. */
+  testFixture?: true;
 }
 
 export interface AdData extends AdRecord {

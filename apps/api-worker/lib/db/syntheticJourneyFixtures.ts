@@ -15,6 +15,9 @@ export function createSyntheticJourneyFixtureStore(persistence: ClassifiedsPersi
         return null;
       });
     },
+    async registered(businessId: string) {
+      return Boolean(await persistence.read("operation", businessId, fixtureNamespace));
+    },
     async expired(now: number, limit: number) {
       const { items } = await allRecords(persistence, { kind: "operation", namespace: fixtureNamespace });
       return items.filter(record => typeof record.body.expiresAt === "number" && record.body.expiresAt <= now).slice(0, limit).map(record => record.id);

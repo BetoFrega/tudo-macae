@@ -21,7 +21,7 @@ import { blogPublicContext } from "./blogPublicHttp";
 import { isEditorialImageRoute, serveEditorialImage } from "./editorialImageHttp";
 import type { WorkerDependencies } from "./workerDependencies";
 import { mcpMetadataPath, mcpReleased, serveMcp, serveMcpMetadata } from "./mcp";
-import { serveSyntheticJourneyBusiness, syntheticJourneyBusinessPath } from "./syntheticJourney";
+import { serveSyntheticJourneyBusiness, serveSyntheticJourneyCleanup, syntheticJourneyBusinessPath, syntheticJourneyCleanupPath } from "./syntheticJourney";
 
 type RequestDependencies = WorkerDependencies & { verifyRuntimeIdentity(): Promise<boolean>; authenticationDatabase: D1Database };
 type Authentication = ReturnType<typeof authentication>;
@@ -182,11 +182,12 @@ async function withSignUpVerification(request: Request, env: Env, path: string, 
   );
 }
 
-const machinePaths = new Set(["/api/mcp", mcpMetadataPath, syntheticJourneyBusinessPath]);
+const machinePaths = new Set(["/api/mcp", mcpMetadataPath, syntheticJourneyBusinessPath, syntheticJourneyCleanupPath]);
 
 /** Routes answered to servers rather than browsers: the MCP connector and the production journey. */
 async function machineResponse(request: Request, env: Env, path: string, dependencies: RequestDependencies, auth: Authentication) {
   if (path === syntheticJourneyBusinessPath) return serveSyntheticJourneyBusiness(request, env, dependencies);
+  if (path === syntheticJourneyCleanupPath) return serveSyntheticJourneyCleanup(request, env, dependencies);
   if (!(await mcpReleased(env))) return new Response(null, { status: 404 });
   return path === mcpMetadataPath ? serveMcpMetadata(env) : serveMcp(request, env, dependencies, auth);
 }

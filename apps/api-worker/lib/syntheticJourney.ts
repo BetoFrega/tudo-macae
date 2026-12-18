@@ -5,18 +5,22 @@ import type { IdentityDeletionPreview } from "@tudomacae/advertiser-identity/ide
 import { colocationCache } from "./classifiedsCanonical";
 import type { ClassifiedsActor } from "./classifiedsCapabilities";
 import { classifiedsCapabilitiesFor } from "./classifiedsHttp";
-import { deleteSyntheticAccount, readExpiredSyntheticAccountIds } from "./db/identityAccounts";
+import { deleteSyntheticAccount, readExpiredSyntheticAccountIds, readSyntheticAccountId } from "./db/identityAccounts";
 import { createSyntheticJourneyFixtureStore } from "./db/syntheticJourneyFixtures";
-import { sameSecret, type HumanChallengeEnv } from "./humanChallenge";
+import { sameSecret, syntheticJourneyDomain, type HumanChallengeEnv } from "./humanChallenge";
 import type { WorkerDependencies } from "./workerDependencies";
 
 export const syntheticJourneyBusinessPath = "/api/jornada/negocios";
+export const syntheticJourneyCleanupPath = "/api/jornada/limpeza";
 /** Everything a production journey leaves behind is deleted by the first hourly run after this. */
 const lifetimeMs = 24 * 60 * 60 * 1000;
 /** Each hourly run removes at most this many seeded Businesses and as many accounts; a backlog drains over later runs. */
 const expiryBatch = 10;
-/** Never a person: it owns no account, so no session can act as it, and it exists only inside this module. */
-const journeyActor: ClassifiedsActor = { uid: "synthetic-journey", admin: true, editor: false, channel: "administration" };
+/**
+ * Never a person: it owns no account, so no session can act as it, and it exists only inside this module.
+ * Its test-domain address marks what it creates as test data, as for the journey's own accounts.
+ */
+const journeyActor: ClassifiedsActor = { uid: "synthetic-journey", admin: true, editor: false, email: `jornada${syntheticJourneyDomain}`, channel: "administration" };
 const journeyArea = { categorySlug: "servicos", subcategorySlug: "consultoria-empresarial" };
 
 type JourneyEnv = Env & Pick<HumanChallengeEnv, "SYNTHETIC_JOURNEY_TOKEN">;
@@ -48,15 +52,19 @@ function businessTemplate(now: number, area: { categoryId: string; subcategoryId
   };
 }
 
-/**
- * Creates one claimable Business from a fixed template for a production journey to claim.
- * Answers 404 while SYNTHETIC_JOURNEY_TOKEN is unset and 401 to any other bearer.
- */
-export async function serveSyntheticJourneyBusiness(request: Request, env: JourneyEnv, dependencies: WorkerDependencies & { authenticationDatabase: D1Database }) {
+/** 404 while SYNTHETIC_JOURNEY_TOKEN is unset or for another method, 401 to any other bearer; undefined admits the request. */
+async function refusal(request: Request, env: JourneyEnv) {
   const expected = env.SYNTHETIC_JOURNEY_TOKEN;
   if (!expected || request.method !== "POST") return new Response(null, { status: 404 });
   const presented = request.headers.get("authorization")?.replace(/^Bearer /u, "");
   if (!presented || !(await sameSecret(presented, expected))) return new Response(null, { status: 401 });
+  return undefined;
+}
+
+/** Creates one claimable Business from a fixed template for a production journey to claim. */
+export async function serveSyntheticJourneyBusiness(request: Request, env: JourneyEnv, dependencies: WorkerDependencies & { authenticationDatabase: D1Database }) {
+  const refused = await refusal(request, env);
+  if (refused) return refused;
   const composed = journeyClassifieds(request, env, dependencies.authenticationDatabase, dependencies);
   if (!composed) return new Response(null, { status: 503 });
   const now = Date.now();
@@ -131,4 +139,32 @@ export async function expireSyntheticJourney(dependencies: WorkerDependencies, e
   });
   const failure = (await Promise.allSettled([businesses, users])).find(result => result.status === "rejected");
   if (failure) throw failure.reason;
+}
+
+const cleanupInput = z.strictObject({ businessId: z.string().min(1).max(256).optional(), email: z.string().max(320).optional() });
+
+/**
+ * Deletes, when a journey ends, the Business it seeded and its test account with that account's Perfis and
+ * Anúncios. Only a registered seeded Business and a test-domain account qualify, so the token cannot delete
+ * real data; anything else, or anything already gone, is reported as absent. The hourly expiry stays the backstop.
+ */
+export async function serveSyntheticJourneyCleanup(request: Request, env: JourneyEnv, dependencies: WorkerDependencies & { authenticationDatabase: D1Database }) {
+  const refused = await refusal(request, env);
+  if (refused) return refused;
+  const input = cleanupInput.safeParse(await request.json().catch(() => null));
+  if (!input.success) return new Response(null, { status: 400 });
+  const composed = journeyClassifieds(request, env, dependencies.authenticationDatabase, dependencies);
+  if (!composed) return new Response(null, { status: 503 });
+  const { classifieds, persistence } = composed;
+  const fixtures = createSyntheticJourneyFixtureStore(persistence);
+  const { businessId, email } = input.data;
+  const business = businessId && await fixtures.registered(businessId)
+    ? await deleteIdentity(classifieds, businessId).then(() => fixtures.release(businessId)).then(() => "deleted" as const)
+    : "absent" as const;
+  const accountId = email ? await readSyntheticAccountId(dependencies.authenticationDatabase, email) : undefined;
+  const account = accountId
+    ? await deleteAccountData(classifieds, accountId).then(() => deleteSyntheticAccount(dependencies.authenticationDatabase, accountId)).then(() => "deleted" as const)
+    : "absent" as const;
+  console.info(JSON.stringify({ event: "synthetic_journey.cleanup", service: "api-worker", environment: env.WORKERS_ENVIRONMENT ?? "unknown", outcome: "completed", business, account }));
+  return Response.json({ business, account }, { headers: { "cache-control": "private, no-store" } });
 }

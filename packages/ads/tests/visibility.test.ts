@@ -11,6 +11,7 @@ test.each([{}, { publicationState: "published" }])("completed publication discov
   expect(canDiscoverAd({ ...record, status: "active" })).toBe(true);
   expect(canDiscoverAd({ ...record, status: "paused" })).toBe(false);
   expect(canDiscoverAd({ ...record, status: "active", deleting: true })).toBe(false);
+  expect(canDiscoverAd({ ...record, status: "active", testFixture: true })).toBe(false);
 });
 
 test.each([{}, { status: "" as const }, { status: null }])("an Ad without status is paused (%j)", (record) => {

@@ -31,9 +31,21 @@ pre-confirmed account hid the broken return from e-mail confirmation (#297).
   a fixed template (`Teste Jornada <UTC minute> (não é um negócio real)`, Serviços ›
   Consultoria empresarial, an unassigned 22-00 number) and answers
   `{ id, title, path, expiresAt }`. No field comes from the caller.
-- The hourly maintenance deletes, 24 hours after creation, each seeded Business with
-  its claim ledger, and each `@tests.tudomacae.com.br` account with its Perfis and
-  Anúncios (`apps/api-worker/lib/syntheticJourney.ts`, log event
+- Every Perfil, Negócio and Anúncio a test-domain account or the seed endpoint writes
+  is stored with `testFixture: true` (`apps/api-worker/lib/db/testFixtures.ts`). Such a
+  record stays readable by its id, so the claim page works, but its page is `noindex`
+  and the Business catalog, the site search, the sitemaps and the supply snapshot leave
+  it out.
+- `POST https://tudo-macae-api-production.frega.workers.dev/api/jornada/limpeza` with
+  the same bearer and `{ "businessId": "<seeded id>", "email": "<run address>" }`
+  deletes that seeded Business with its claim ledger, and that test-domain account with
+  its Perfis and Anúncios. It answers `{ business, account }`, each `deleted` or
+  `absent`; an id the seed endpoint did not register, or an address outside the test
+  domain, is `absent` and nothing is deleted. The journey calls it in `afterAll`, which
+  runs after a failed step too (log event `synthetic_journey.cleanup`).
+- As a backstop, the hourly maintenance deletes, 24 hours after creation, each seeded
+  Business still registered, and each `@tests.tudomacae.com.br` account with its Perfis
+  and Anúncios (`apps/api-worker/lib/syntheticJourney.ts`, log event
   `synthetic_journey.expiry`).
 - Test-domain accounts count as internal in the supply snapshot, and their claims do
   not e-mail the administrators.
@@ -44,7 +56,8 @@ pre-confirmed account hid the broken return from e-mail confirmation (#297).
 at 07:17 BRT on an iPhone 13 viewport in Chromium: a visitor searches and reaches a
 Business's contact; an owner opens a seeded Business's claim page, creates the account
 there, confirms it through the mailed link and sends the claim; the same account
-publishes an Anúncio. A failure opens or comments on the `production-journey` issue;
+publishes an Anúncio. When the run ends, passed or failed, it deletes the seeded
+Business and the run's account through the cleanup endpoint. A failure opens or comments on the `production-journey` issue;
 the run keeps the screenshots for 14 days. Run the visitor part locally with any
 token value: `SYNTHETIC_JOURNEY_TOKEN=x pnpm --filter @tudomacae/e2e exec playwright test --config production-journey/playwright.config.ts -g visitante`.
 

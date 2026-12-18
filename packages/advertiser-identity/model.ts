@@ -21,6 +21,8 @@ export interface AdvertiserProfileRecord {
   activityAreas?: ActivityArea[];
   /** Id of the public Business whose referral link the creating account followed. */
   referredBy?: string;
+  /** Created by a production journey: readable by its id, never listed, searched or counted as supply. */
+  testFixture?: true;
   revision?: number;
 }
 

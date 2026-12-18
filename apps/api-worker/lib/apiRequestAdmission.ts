@@ -2,7 +2,7 @@ import z from "zod";
 import { isEditorialImageRoute } from "./editorialImageHttp";
 import { isMediaRoute, mediaUploadBodyLimit } from "./mediaHttp";
 import type { WorkerDependencies } from "./workerDependencies";
-import { syntheticJourneyBusinessPath } from "./syntheticJourney";
+import { syntheticJourneyBusinessPath, syntheticJourneyCleanupPath } from "./syntheticJourney";
 
 /** OAuth clients call these from their own servers: no browser origin, no session cookie. */
 const machineAuthPaths = [
@@ -10,7 +10,7 @@ const machineAuthPaths = [
   "/api/auth/oauth2/token",
   "/api/auth/oauth2/revoke",
 ];
-const machineMutationPaths = new Set([...machineAuthPaths, "/api/mcp", syntheticJourneyBusinessPath]);
+const machineMutationPaths = new Set([...machineAuthPaths, "/api/mcp", syntheticJourneyBusinessPath, syntheticJourneyCleanupPath]);
 
 export function isMachineAuthPath(path: string) {
   return machineAuthPaths.includes(path);
@@ -38,7 +38,7 @@ function unsupportedProtocol(request: Request) {
 
 function isServedPath(path: string, photoRequest: boolean) {
   if (path.startsWith("/api/auth/")) return servedAuthPaths.has(path);
-  return photoRequest || path === "/api/mcp" || path === syntheticJourneyBusinessPath || path === "/.well-known/oauth-protected-resource/api/mcp" || isMediaRoute(path) || isEditorialImageRoute(path) || path.startsWith("/api/trpc/") || path.startsWith("/internal/identities/");
+  return photoRequest || path === "/api/mcp" || path === syntheticJourneyBusinessPath || path === syntheticJourneyCleanupPath || path === "/.well-known/oauth-protected-resource/api/mcp" || isMediaRoute(path) || isEditorialImageRoute(path) || path.startsWith("/api/trpc/") || path.startsWith("/internal/identities/");
 }
 
 function isForeignOriginMutation(request: Request, env: Env, path: string) {

@@ -13,8 +13,8 @@ export function adStatus(record: { status?: AdStatus | "" | null }): AdStatus {
   return record.status || "paused";
 }
 
-export function canDiscoverAd(record: { publicationState?: string; status: string; deleting?: boolean }): boolean {
-  return hasCompletedPublication(record) && record.status === "active" && !record.deleting;
+export function canDiscoverAd(record: { publicationState?: string; status: string; deleting?: boolean; testFixture?: unknown }): boolean {
+  return hasCompletedPublication(record) && record.status === "active" && !record.deleting && record.testFixture !== true;
 }
 
 export function visibleAdImages(images: unknown): AdImage[] {

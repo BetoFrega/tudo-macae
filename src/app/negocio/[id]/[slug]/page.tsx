@@ -57,6 +57,7 @@ export async function generateMetadata({ params }: BusinessPageProps): Promise<M
         : {}),
     }),
     alternates: { canonical: canonicalPath },
+    ...(business.testFixture ? { robots: { index: false, follow: false } } : {}),
   };
 }
 

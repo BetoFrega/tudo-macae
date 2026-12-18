@@ -22,6 +22,7 @@ import { publishingSearchChanges, type SiteSearchChangeQueue } from "./siteSearc
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import { readAdministratorEmails, readIdentityAccount } from "./db/identityAccounts";
 import { StoredClassifiedsDataError } from "./db/classifiedsSupport";
+import { persistenceFor } from "./db/testFixtures";
 
 type ClassifiedsErrorShape = z.infer<typeof classifiedsErrorSchema>;
 
@@ -116,7 +117,7 @@ export function classifiedsCapabilitiesFor(actor: ClassifiedsActor | undefined, 
   const { request, env } = dependencies;
   const event = writeEvent(env, request);
   return publishingSearchChanges(purgingCanonicalAnswers(createClassifiedsCapabilities({
-    persistence: dependencies.persistence,
+    persistence: persistenceFor(actor?.email, dependencies.persistence),
     ...(actor ? { actor } : {}),
     correlationId: request.headers.get("x-request-id")!,
     environment: env.WORKERS_ENVIRONMENT, release: env.CF_VERSION_METADATA?.id,

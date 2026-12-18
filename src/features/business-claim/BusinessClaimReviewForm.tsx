@@ -62,10 +62,10 @@ function RejectionReason({ id, error }: { id: string; error: string | undefined 
 const outcomeLabels = { approved: "Aprovar e transferir a página", rejected: "Recusar" } as const;
 const reviewedMessages = { approved: "Pedido aprovado. A página agora é do solicitante.", rejected: "Pedido recusado." } as const;
 
-/** Approval requires naming how control was confirmed; rejection requires a reason the claimant will read. */
+/** Nothing is preselected because approval hands the page over; approval requires naming how control was confirmed and rejection a reason the claimant will read. */
 export function BusinessClaimReviewForm({ businessId, claimId, evidence, contest = false, revision, operationId }: { businessId: string; claimId: string; evidence: "cnpj" | "photos"; contest?: boolean; revision: number; operationId: string }) {
   const [state, action, pending] = useActionState(reviewBusinessClaim, initial);
-  const [outcome, setOutcome] = useState<"approved" | "rejected">("approved");
+  const [outcome, setOutcome] = useState<"approved" | "rejected">();
   const id = useId();
   if (state.status === "reviewed") return (
     <p
@@ -100,10 +100,14 @@ export function BusinessClaimReviewForm({ businessId, claimId, evidence, contest
           </label>
         ))}
       </fieldset>
-      {approving ? <VerificationChoice id={id} evidence={evidence} contest={contest} error={errors.verification} /> : <RejectionReason id={id} error={errors.reason} />}
-      <Button type="submit" className="min-h-11" variant={approving ? "default" : "destructive"} disabled={pending}>
-        {pending ? "Registrando…" : approving ? "Aprovar" : "Recusar"}
-      </Button>
+      {outcome && (
+        <>
+          {approving ? <VerificationChoice id={id} evidence={evidence} contest={contest} error={errors.verification} /> : <RejectionReason id={id} error={errors.reason} />}
+          <Button type="submit" className="min-h-11" variant={approving ? "default" : "destructive"} disabled={pending}>
+            {pending ? "Registrando…" : approving ? "Aprovar" : "Recusar"}
+          </Button>
+        </>
+      )}
     </form>
   );
 }

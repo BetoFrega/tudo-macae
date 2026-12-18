@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { BlogError, type BlogPost, type BlogPostSummary, type SavePostInput } from "./blog";
 import { blogErrorReportedHeader, blogErrorSchema, type BlogErrorShape, type BlogReadOperation, type BlogWriteOperation } from "./protocol";
-import { serviceOrigin } from "./lib/serviceOrigin";
+import { parseServiceOrigin } from "@tudomacae/service-origin";
 
 /** The Worker could not answer, or answered outside the Blog protocol; never a domain decision. */
 export class BlogRequestError extends Error {
@@ -50,7 +50,7 @@ type Saved = { post: BlogPost; synchronization: "confirmed" | "unconfirmed" };
  * mutations; the session is the only credential, so the Worker re-checks the live role on every call.
  */
 export function createEditorialBlogClient(configuration: { origin: string; publicOrigin: string; allowLocal?: boolean; request?: typeof fetch }) {
-  const origin = serviceOrigin(configuration);
+  const origin = parseServiceOrigin(configuration, "Destino do Blog inválido.");
   const publicOrigin = new URL(configuration.publicOrigin).origin;
   // A plain call: workerd rejects the global fetch invoked as a method of `configuration` (Illegal invocation).
   const send = configuration.request ?? fetch;

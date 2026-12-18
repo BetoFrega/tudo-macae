@@ -1,5 +1,6 @@
 import { MediaNotFoundError, MediaRevisionConflictError } from "@tudomacae/media/errors";
 import { MediaIngestionError } from "@tudomacae/media/ingestionPolicy";
+import { parseServiceOrigin } from "@tudomacae/service-origin";
 import { z } from "zod";
 import { mediaContentPath, mediaErrorReportedHeader, mediaErrorSchema, mediaUploadPath, type MediaErrorShape, type MediaReadOperation, type MediaWriteOperation } from "./protocol";
 
@@ -23,7 +24,6 @@ export function responseFailure(response: Response) {
   return withProvenance(new MediaRequestError(response.status === 401 || response.status === 403 ? "forbidden" : "unavailable"), response);
 }
 
-const localHostnames = ["localhost", "127.0.0.1", "authentication.test"];
 const resultSchema = z.object({ result: z.object({ data: z.unknown() }) });
 const failureSchema = z.object({ error: z.object({ message: z.string(), data: z.object({ media: mediaErrorSchema.optional() }).passthrough() }) });
 const ingestionCodes = z.enum(["validationFailed", "forbidden", "notFound", "duplicate", "revisionConflict", "internalFailure"]);
@@ -42,19 +42,12 @@ function domainError(error: MediaErrorShape, message: string) {
   }
 }
 
-function serviceOrigin(configuration: { origin: string; allowLocal?: boolean }) {
-  const origin = new URL(configuration.origin);
-  const local = configuration.allowLocal && localHostnames.includes(origin.hostname) && origin.protocol === "http:";
-  if ((!local && origin.protocol !== "https:") || origin.username || origin.password || origin.pathname !== "/" || origin.search || origin.hash) throw new TypeError("Destino da Mídia inválido.");
-  return origin;
-}
-
 /**
  * The API Worker's Media procedures and byte routes for one session. `publicOrigin` is the app origin the Worker
  * accepts on mutations; the session is the only credential, so the Worker re-checks the live role on every call.
  */
 export function createEditorialMediaClient(configuration: { origin: string; publicOrigin: string; allowLocal?: boolean; request?: typeof fetch }) {
-  const origin = serviceOrigin(configuration);
+  const origin = parseServiceOrigin(configuration, "Destino da Mídia inválido.");
   const publicOrigin = new URL(configuration.publicOrigin).origin;
   // A plain call: workerd rejects the global fetch invoked as a method of `configuration` (Illegal invocation).
   const send = configuration.request ?? fetch;

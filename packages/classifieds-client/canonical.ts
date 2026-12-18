@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { requestCorrelationIdHeader } from "@tudomacae/www-origin-routing/contract";
-import { classifiedsRequestId, parseServiceOrigin } from "./lib/transport";
+import { parseServiceOrigin } from "@tudomacae/service-origin";
+import { classifiedsRequestId } from "./lib/transport";
 
 /**
  * Public, read-only lookups that answer whether a public page's entity exists and

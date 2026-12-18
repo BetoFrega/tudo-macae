@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { ClassifiedsRequestError, type ClassifiedsReadOperation, type ClassifiedsWriteOperation } from "./protocol";
 import { remoteClassifiedsError } from "./lib/remoteErrors";
-import { checkProtocol, classifiedsHeaders, classifiedsRequestId, parseServiceOrigin, unexpectedStatusError, type ClassifiedsCredential } from "./lib/transport";
+import { parseServiceOrigin } from "@tudomacae/service-origin";
+import { checkProtocol, classifiedsHeaders, classifiedsRequestId, unexpectedStatusError, type ClassifiedsCredential } from "./lib/transport";
 
 export type { ClassifiedsCredential } from "./lib/transport";
 

@@ -889,6 +889,9 @@ importers:
       '@tudomacae/authentication':
         specifier: workspace:*
         version: link:../authentication
+      '@tudomacae/service-origin':
+        specifier: workspace:*
+        version: link:../service-origin
       '@tudomacae/www-origin-routing':
         specifier: workspace:*
         version: link:../www-origin-routing
@@ -990,6 +993,9 @@ importers:
       '@tudomacae/classifieds-photos':
         specifier: workspace:*
         version: link:../classifieds-photos
+      '@tudomacae/service-origin':
+        specifier: workspace:*
+        version: link:../service-origin
       '@tudomacae/www-origin-routing':
         specifier: workspace:*
         version: link:../www-origin-routing
@@ -1076,6 +1082,9 @@ importers:
       '@tudomacae/public-image-delivery':
         specifier: workspace:*
         version: link:../public-image-delivery
+      '@tudomacae/service-origin':
+        specifier: workspace:*
+        version: link:../service-origin
       '@tudomacae/text-normalization':
         specifier: workspace:*
         version: link:../text-normalization
@@ -1107,6 +1116,9 @@ importers:
       '@tudomacae/media':
         specifier: workspace:*
         version: link:../media
+      '@tudomacae/service-origin':
+        specifier: workspace:*
+        version: link:../service-origin
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -1348,6 +1360,18 @@ importers:
       jose:
         specifier: ^6.3.1
         version: 6.3.1
+    devDependencies:
+      '@types/node':
+        specifier: ^26
+        version: 26.6.12
+      typescript:
+        specifier: ^6
+        version: 6.0.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(jsdom@31.3.0(@noble/hashes@2.4.0))(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
+
+  packages/service-origin:
     devDependencies:
       '@types/node':
         specifier: ^26

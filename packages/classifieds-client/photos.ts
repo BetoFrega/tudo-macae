@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { PhotoError, PhotoUploadLimited, photoByteLimit, photoDeliveryByteLimit, photoRecordSchema, type PhotoUpload } from "@tudomacae/classifieds-photos";
 import { ClassifiedsRequestError } from "./protocol";
-import { checkProtocol, classifiedsHeaders, classifiedsRequestId, parseServiceOrigin, unexpectedStatusError, type ClassifiedsCredential } from "./lib/transport";
+import { parseServiceOrigin } from "@tudomacae/service-origin";
+import { checkProtocol, classifiedsHeaders, classifiedsRequestId, unexpectedStatusError, type ClassifiedsCredential } from "./lib/transport";
 
 const photoFailureSchema = z.object({ error: z.enum(["invalid", "forbidden", "conflict", "retired"]), message: z.string() });
 const photoRateLimitSchema = z.object({ error: z.literal("rate_limit"), reason: z.enum(["account_burst", "account_daily", "global_daily"]), retryAfterMs: z.number().int().positive().max(86_400_000) });

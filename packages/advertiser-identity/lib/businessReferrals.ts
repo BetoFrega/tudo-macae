@@ -1,4 +1,4 @@
-import type { AdvertiserProfileData } from "../model";
+import { identityTypeOf, type AdvertiserProfileData } from "../model";
 import { toBusiness, type ActiveActivityAreas } from "./businessCatalogRules";
 
 const pointsPerReferral = 10;
@@ -65,9 +65,10 @@ export function createBusinessReferralProgress(dependencies: { store: BusinessRe
   const isValidReferral = async (business: AdvertiserProfileData) =>
     hasWhatsappContact(business) && await store.hasPublishedAd(business.id);
   return {
-    /** Callers pass only Businesses the requesting account owns. */
-    async assess(businesses: AdvertiserProfileData[]): Promise<BusinessReferralProgress[]> {
+    /** Callers pass only identities the requesting account owns; a personal identity is outside the program and gets null. */
+    async assess(businesses: AdvertiserProfileData[]): Promise<(BusinessReferralProgress | null)[]> {
       return Promise.all(businesses.map(async (business) => {
+        if (identityTypeOf(business) === "personal") return null;
         const [hasPublishedAd, referred] = await Promise.all([
           store.hasPublishedAd(business.id),
           store.referredBusinesses(business.id),

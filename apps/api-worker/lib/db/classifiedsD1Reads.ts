@@ -118,6 +118,15 @@ function addReferralFilter(filter: Filter, query: RecordQuery) {
   filter.bindings.push(identifier(query.referredBy));
 }
 
+function addReferredAdsFilter(filter: Filter, query: RecordQuery) {
+  if (query.referredProfilesOf === undefined) return;
+  if (query.kind !== "ad" || query.profileId !== undefined) throw new TypeError("Anúncios de indicados exigem anúncio sem perfil.");
+  filter.where.push(`profile_id IN (
+    SELECT id FROM classifieds_records WHERE kind = 'profile' AND namespace = '' AND json_extract(body, '$.referredBy') = ?
+  )`);
+  filter.bindings.push(identifier(query.referredProfilesOf));
+}
+
 function advertiserCandidates(predicate: string, sort: string, filters: Binding[], ownerId: string, limit: number): Candidates {
   const source = `SELECT ${columns} FROM classifieds_records INDEXED BY classifieds_unassociated_owner_created
         WHERE ${predicate} AND kind = 'ad' AND owner_id = ? AND (profile_id IS NULL OR profile_id = '')
@@ -212,6 +221,7 @@ export function createD1Reads({ sql, epochSql, batch }: D1Statements) {
     addAdFilters(filter, query);
     addProfileFilters(filter, query);
     addReferralFilter(filter, query);
+    addReferredAdsFilter(filter, query);
     const candidates = pageCandidates(query, ordering.sort, filter, limit);
     const scope = pageScope(query);
     const { sort } = ordering;

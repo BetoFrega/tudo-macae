@@ -47,6 +47,7 @@ describe("referral progress", () => {
     return createBusinessReferralProgress({ store: {
       referredBusinesses: async referrerId => referred.filter(profile => profile.referredBy === referrerId),
       hasPublishedAd: async profileId => adsOf.includes(profileId),
+      referredWithPublishedAd: async referrerId => new Set(referred.filter(profile => profile.referredBy === referrerId && adsOf.includes(profile.id)).map(profile => profile.id)),
     } });
   }
 

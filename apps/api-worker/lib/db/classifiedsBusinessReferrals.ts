@@ -11,5 +11,10 @@ export function createClassifiedsBusinessReferralStore(persistence: ClassifiedsP
       const ads = await allRecords(persistence, { kind: "ad", profileId, status: "active", completedPublication: true });
       return ads.items.some(record => record.body.deleting !== true);
     },
+    async referredWithPublishedAd(referrerId) {
+      const ads = await allRecords(persistence, { kind: "ad", referredProfilesOf: referrerId, status: "active", completedPublication: true });
+      // Same precedence as the generated profile_id column that referredProfilesOf matches.
+      return new Set(ads.items.filter(record => record.body.deleting !== true).map(record => String(record.body.advertiserProfileId ?? record.body.profileId)));
+    },
   };
 }

@@ -48,6 +48,8 @@ export interface BusinessReferralStore {
   referredBusinesses(referrerId: string): Promise<AdvertiserProfileData[]>;
   /** Whether the Profile has at least one published, active Ad. */
   hasPublishedAd(profileId: string): Promise<boolean>;
+  /** Ids of this Business's referred profiles that have a published, active Ad, read in one batch whatever the referral count. */
+  referredWithPublishedAd(referrerId: string): Promise<ReadonlySet<string>>;
 }
 
 export interface BusinessReferralProgress {
@@ -62,8 +64,6 @@ export interface BusinessReferralProgress {
 
 export function createBusinessReferralProgress(dependencies: { store: BusinessReferralStore }) {
   const { store } = dependencies;
-  const isValidReferral = async (business: AdvertiserProfileData) =>
-    hasWhatsappContact(business) && await store.hasPublishedAd(business.id);
   return {
     /**
      * Callers pass only identities the requesting account owns. Personal identities take part like
@@ -72,11 +72,12 @@ export function createBusinessReferralProgress(dependencies: { store: BusinessRe
      */
     async assess(businesses: AdvertiserProfileData[]): Promise<BusinessReferralProgress[]> {
       return Promise.all(businesses.map(async (business) => {
-        const [hasPublishedAd, referred] = await Promise.all([
+        const [hasPublishedAd, referred, withPublishedAd] = await Promise.all([
           store.hasPublishedAd(business.id),
           store.referredBusinesses(business.id),
+          store.referredWithPublishedAd(business.id),
         ]);
-        const validReferrals = (await Promise.all(referred.map(isValidReferral))).filter(Boolean).length;
+        const validReferrals = referred.filter(profile => hasWhatsappContact(profile) && withPublishedAd.has(profile.id)).length;
         return {
           businessId: business.id,
           hasWhatsapp: hasWhatsappContact(business),

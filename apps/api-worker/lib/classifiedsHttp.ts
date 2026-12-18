@@ -1,4 +1,5 @@
 import { businessClaimContestsReleased, businessClaimPhotosReleased, businessClaimReleased } from "./businessClaimRelease";
+import { businessReferralProgramReleased } from "./businessReferralRelease";
 import { createR2BusinessClaimPhotoStore } from "./storage/businessClaimPhotos";
 import { OfferingCatalogError, type CatalogFlagDecision } from "@tudomacae/advertiser-identity/offeringCatalog";
 import { BusinessCatalogCursorError } from "@tudomacae/advertiser-identity/business";
@@ -126,6 +127,7 @@ export function classifiedsCapabilitiesFor(actor: ClassifiedsActor | undefined, 
     ...(dependencies.recordOfferEvent ? { recordOfferEvent: dependencies.recordOfferEvent } : {}),
     ...(dependencies.sendMail ? { sendMail: dependencies.sendMail, publicOrigin: env.PUBLIC_APP_ORIGIN, administratorEmails: () => readAdministratorEmails(dependencies.accounts) } : {}),
     claimsReleased: () => businessClaimReleased(env.FLAGS),
+    referralProgramReleased: () => businessReferralProgramReleased(env.FLAGS),
     // Deployments without BUSINESS_CLAIM_PHOTOS_BUCKET drop the binding, so the declared type overstates its presence.
     ...(env.BUSINESS_CLAIM_PHOTOS as R2Bucket | undefined ? { claimPhotos: createR2BusinessClaimPhotoStore(env.BUSINESS_CLAIM_PHOTOS) } : {}),
     claimPhotosReleased: () => businessClaimPhotosReleased(env.FLAGS),

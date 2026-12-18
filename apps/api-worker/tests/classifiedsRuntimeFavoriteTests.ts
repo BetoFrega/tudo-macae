@@ -18,6 +18,8 @@ test("favorites persist once per account and Business in D1 and answer only for 
   await seedBusinesses("trilhas", "bolos");
   expect((await capability("favorites.add", { id: "trilhas" }, { actor: undefined })).error).toBe("AdvertiserProfileAccessError");
   expect((await capability("favorites.add", { id: "trilhas", userId: "bia" }, ana)).error).toBe("ZodError");
+  expect((await capability("favorites.add", { id: "trilhas" }, { ...ana, referralProgramReleased: false })).error).toBe("AdvertiserProfileAccessError");
+  expect((await capability("favorites.mine", null, { ...ana, referralProgramReleased: false })).error).toBe("AdvertiserProfileAccessError");
 
   expect((await capability("favorites.add", { id: "trilhas" }, ana)).value).toEqual({ favorited: true });
   expect((await capability("favorites.add", { id: "trilhas" }, { ...ana, now: now + 5 })).value).toEqual({ favorited: true });

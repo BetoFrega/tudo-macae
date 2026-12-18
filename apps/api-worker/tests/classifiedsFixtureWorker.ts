@@ -22,7 +22,7 @@ const inputSchema = z.object({
   correlationId: z.string().optional(), photoOperationId: z.string().optional(),
   barrier: z.string().optional(), barrierEveryAttempt: z.boolean().default(false), fail: z.boolean().default(false), lostResponse: z.boolean().default(false),
   merge: z.boolean().default(false), result: z.json().default({ outcome: "saved" }), item: z.unknown().optional(),
-  count: z.number().int().min(0).max(10_000).default(0),
+  count: z.number().int().min(0).max(10_000).default(0), referralProgramReleased: z.boolean().default(true),
 });
 
 type FixtureInput = z.infer<typeof inputSchema>;
@@ -47,7 +47,7 @@ async function runCapability({ input, store, env }: FixtureContext) {
     if (input.barrier && attempts++ === 0) await env.GATE!.fetch(`http://gate/${input.barrier}`);
     return result;
   }) };
-  const capability = createClassifiedsCapabilities({ persistence: guarded, actor: input.actor, correlationId: input.correlationId ?? crypto.randomUUID(), now: () => input.now, database: env.CLASSIFIEDS_DB, photoUrl: path => `https://photos.test/${encodeURIComponent(path)}` });
+  const capability = createClassifiedsCapabilities({ persistence: guarded, actor: input.actor, correlationId: input.correlationId ?? crypto.randomUUID(), now: () => input.now, database: env.CLASSIFIEDS_DB, referralProgramReleased: async () => input.referralProgramReleased, photoUrl: path => `https://photos.test/${encodeURIComponent(path)}` });
   const operation = input.operation!;
   return (classifiedsReadOperations as readonly string[]).includes(operation)
     ? await capability.read(z.enum(classifiedsReadOperations).parse(operation), input.input ?? null)

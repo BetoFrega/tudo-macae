@@ -235,18 +235,16 @@ describe("business catalog browsing order", () => {
   test("checks every activity area of a catalog read in flight at once", async () => {
     const areas = Array.from({ length: 3 }, (_, index) => ({ categoryId: "food", subcategoryId: `area-${index}` }));
     const pending: Array<() => void> = [];
-    // A check answers only once every area has been asked, so a read that awaits them in turn never ends.
-    const isActive = (_area: { categoryId: string; subcategoryId: string }) => new Promise<boolean>((resolve) => {
-      pending.push(() => resolve(true));
-      if (pending.length === areas.length) pending.forEach(release => release());
-    });
+    const isActive = (_area: { categoryId: string; subcategoryId: string }) =>
+      new Promise<boolean>(resolve => pending.push(() => resolve(true)));
     const { catalog } = fixture(areas.map((area, index) => profile(`p${index}`, `Negócio ${index}`, { activityAreas: [area] })), isActive);
 
-    const page = await Promise.race([
-      catalog.list({}),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("area checks ran one at a time")), 1_000)),
-    ]);
+    const listing = catalog.list({});
+    // A macrotask runs only after every queued microtask, so each check the read can start has started.
+    await new Promise(resolve => setImmediate(resolve));
+    expect(pending).toHaveLength(areas.length);
+    pending.forEach(release => release());
 
-    expect(page.items.map(item => item.id).sort()).toEqual(["p0", "p1", "p2"]);
+    expect((await listing).items.map(item => item.id).sort()).toEqual(["p0", "p1", "p2"]);
   });
 });

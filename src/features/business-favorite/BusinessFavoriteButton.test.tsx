@@ -59,3 +59,16 @@ test("keeps the previous state and says so when saving fails", async () => {
   expect(screen.getByRole("button", { name: "Favoritado" })).toHaveAttribute("aria-pressed", "true");
   expect(mocks.capture).not.toHaveBeenCalled();
 });
+
+test("after a sign-in whose save fails, keeps the error on screen and retries without asking to sign in again", async () => {
+  mocks.setBusinessFavorite.mockResolvedValueOnce({ status: "error" }).mockResolvedValueOnce({ status: "saved", favorited: true });
+  renderButton({ signedIn: false, initialFavorited: false });
+  await userEvent.click(screen.getByRole("button", { name: "Favoritar" }));
+  mocks.openLoginModal.mock.calls[0]![0]();
+
+  expect(await screen.findByRole("status")).toHaveTextContent("Não foi possível salvar o favorito. Tente de novo.");
+  expect(mocks.refresh).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "Favoritar" }));
+  expect(await screen.findByRole("button", { name: "Favoritado" })).toHaveAttribute("aria-pressed", "true");
+  expect(mocks.openLoginModal).toHaveBeenCalledTimes(1);
+});

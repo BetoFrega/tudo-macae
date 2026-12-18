@@ -13,6 +13,7 @@ import { setBusinessFavorite } from "./actions";
 export function BusinessFavoriteButton({ businessId, signedIn, initialFavorited }: { businessId: string; signedIn: boolean; initialFavorited: boolean }) {
   const [favorited, setFavorited] = useState(initialFavorited);
   const [failed, setFailed] = useState(false);
+  const [hasSession, setHasSession] = useState(signedIn);
   const [pending, startTransition] = useTransition();
   const { openLoginModal } = useLoginModal();
   const router = useRouter();
@@ -20,10 +21,11 @@ export function BusinessFavoriteButton({ businessId, signedIn, initialFavorited 
   async function save(next: boolean) {
     const result = await setBusinessFavorite(businessId, next);
     setFailed(result.status !== "saved");
-    if (result.status !== "saved") return;
+    if (result.status !== "saved") return false;
     setFavorited(result.favorited);
     const event = businessFavoriteEvent({ businessId, favorited: result.favorited });
     posthog.capture(event.name, event.properties);
+    return true;
   }
 
   return (
@@ -35,15 +37,18 @@ export function BusinessFavoriteButton({ businessId, signedIn, initialFavorited 
         disabled={pending}
         className="min-h-11 min-w-11 gap-2"
         onClick={(event) => {
-          if (!signedIn) {
+          if (!hasSession) {
             // The visitor tapped Favoritar: once signed in, the favorite is saved and the page shows the account's state.
+            // A failed save keeps this button mounted so its error stays visible; the next tap saves without a new sign-in.
             openLoginModal(() => startTransition(async () => {
-              await save(true);
-              router.refresh();
+              setHasSession(true);
+              if (await save(true)) router.refresh();
             }), undefined, "favorite-business", event.currentTarget);
             return;
           }
-          startTransition(() => save(!favorited));
+          startTransition(async () => {
+            await save(!favorited);
+          });
         }}
       >
         <Heart

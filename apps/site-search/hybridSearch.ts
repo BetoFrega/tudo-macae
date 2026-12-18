@@ -16,6 +16,10 @@ const candidates = 50;
 // Reciprocal rank fusion constant from Cormack et al. (2009); AI Search's `rrf` fusion uses the same default.
 const rrfK = 60;
 const maximumTerms = 12;
+// Cosine floor for vector candidates. Measured 2026-12-18 on the production index with
+// qwen3-embedding-0.6b: gibberish ("xzqwvbnm", "asdfgh") peaks at 0.34–0.35, while real queries
+// peak at 0.42–0.59. Without a floor every query returns 50 neighbours and the empty state never shows.
+const minimumSimilarity = 0.4;
 // Title matches outrank body matches; description and text weigh the same.
 const bm25Weights = [5, 1, 1];
 
@@ -57,7 +61,7 @@ async function vectorRanking(ports: HybridSearchPorts, query: string, types: str
     topK: candidates, returnValues: false, returnMetadata: "none",
     ...(types ? { filter: { type: { $in: types } } } : {}),
   });
-  return matches.map(match => match.id);
+  return matches.filter(match => match.score >= minimumSimilarity).map(match => match.id);
 }
 
 /**

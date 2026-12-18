@@ -164,3 +164,15 @@ test("a vector whose page was removed meanwhile is skipped", async () => {
   await upsertSearchDocuments(ports(), [bakery]);
   expect(await hybridSearch(searchPorts(["removed-vector"]), { query: "?" }, "https://www.tudomacae.com.br")).toEqual([]);
 });
+
+test("vector neighbours below the similarity floor are not results, so an unrelated query finds nothing", async () => {
+  await upsertSearchDocuments(ports(), [bakery, plumber]);
+  const [near, far] = [await vectorId("business:b1"), await vectorId("business:b2")];
+  const scored = (matches: Array<{ id: string; score: number }>) => ({
+    ...searchPorts([]), vectors: { query: async () => ({ count: matches.length, matches }) } as unknown as Pick<VectorizeIndex, "query">,
+  });
+  const keys = async (matches: Array<{ id: string; score: number }>) =>
+    (await hybridSearch(scored(matches), { query: "xzqwvbnm" }, "https://www.tudomacae.com.br")).map(chunk => chunk.key);
+  expect(await keys([{ id: near, score: 0.4 }, { id: far, score: 0.39 }])).toEqual(["https://www.tudomacae.com.br/negocio/b1/padaria-clovis"]);
+  expect(await keys([{ id: far, score: 0.35 }])).toEqual([]);
+});

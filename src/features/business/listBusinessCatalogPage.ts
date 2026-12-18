@@ -20,8 +20,9 @@ async function cachedBusinessCatalogPage(
 ): Promise<BusinessCatalogPage> {
   "use cache";
 
-  // Profile writes expire the tag; claims do not, so "minutes" bounds how long a new owner waits for the reorder.
+  // Profile writes expire the taxonomy tag and category edits expire "categories"; claims expire neither,
+  // so "minutes" bounds how long a new owner waits for the reorder.
   cacheLife("minutes");
-  cacheTag(businessCatalogTaxonomyTag);
+  cacheTag("categories", businessCatalogTaxonomyTag);
   return listBusinessesUseCase(input);
 }

@@ -101,3 +101,51 @@ test("a página pública mostra quem indicou o negócio e quem ele indicou", asy
     await Promise.all([referrerId, referredId].map(deleteProfileFixture));
   }
 });
+
+test("visitante favorita um negócio depois de entrar e o encontra em Favoritos", async ({ page, userCredentials, verifiedUserCredentials, categoryFixture }, testInfo) => {
+  const business = { title: `Doces ${makeRandomString()}` };
+  const businessId = await createProfileFixture(verifiedUserCredentials, {
+    ...business, description: "Doces caseiros.", contacts: [{ number: "22999990000", isWhatsapp: true }],
+    activityAreas: [{ categoryId: categoryFixture.category.id, subcategoryId: categoryFixture.subcategory.id }],
+  });
+  const path = businessCanonicalPath({ id: businessId, ...business });
+  const main = pageObject(page).getByRole("main");
+  const toggle = (name: "Favoritar" | "Favoritado") => main.getByRole("button", { name, exact: true });
+  const favorites = pageObject(page).getByRole("list", { name: "Negócios favoritos" });
+  try {
+    await test.step("sem conta, Favoritar pede para entrar e volta à mesma página já favoritado", async () => {
+      await page.goto(path);
+      await expect(toggle("Favoritar")).toHaveAttribute("aria-pressed", "false");
+      expect((await toggle("Favoritar").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await capture(page, testInfo, "07-favoritar-sem-conta");
+      await click(toggle("Favoritar"));
+      const dialog = pageObject(page).getByRole("dialog");
+      await dialog.getByLabel("Email", { exact: true }).fill(userCredentials.email);
+      await dialog.getByLabel("Senha", { exact: true }).fill(userCredentials.password);
+      await click(dialog.getByRole("button", { name: "Entrar", exact: true }));
+      await expect(toggle("Favoritado")).toHaveAttribute("aria-pressed", "true");
+      expect(new URL(page.url()).pathname).toBe(path);
+      await capture(page, testInfo, "08-favoritado");
+    });
+
+    await test.step("Favoritos em Minha conta lista o negócio", async () => {
+      await click(main.getByRole("link", { name: "Ver meus favoritos", exact: true }));
+      await expect(page).toHaveURL(/\/minha-conta\/favoritos$/u);
+      await expect(favorites.getByRole("link", { name: business.title, exact: true })).toHaveAttribute("href", path);
+      await capture(page, testInfo, "09-minha-conta-favoritos");
+    });
+
+    await test.step("desfavoritar pelo teclado tira o negócio de Favoritos", async () => {
+      await page.goto(path);
+      await toggle("Favoritado").focus();
+      await page.keyboard.press("Enter");
+      await expect(toggle("Favoritar")).toHaveAttribute("aria-pressed", "false");
+      await page.goto("/minha-conta/favoritos");
+      await expect(pageObject(page).getByRole("heading", { name: "Favoritos", exact: true })).toBeVisible();
+      await expect(pageObject(page).getByRole("link", { name: business.title, exact: true })).toHaveCount(0);
+    });
+  }
+  finally {
+    await deleteProfileFixture(businessId);
+  }
+});

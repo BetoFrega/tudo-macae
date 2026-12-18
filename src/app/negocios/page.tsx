@@ -84,10 +84,9 @@ async function BusinessCatalogContent({ searchParams }: BusinessCatalogPageProps
             categories={catalogCategories}
             category={selection.category}
           />
-          {/* A filtered visit lands on its results, so the phone CTA must not push them below the fold. */}
-          {!selection.category && <CatalogRegistration position="main" visible={visible} />}
+          {/* The header already offers registration on phones; a second CTA here would push the results below the fold. */}
           <CatalogResults categories={categories} page={page} selection={selection} />
-          {selection.category && <CatalogRegistration position="main" visible={visible} />}
+          <CatalogRegistration position="main" visible={visible} />
         </div>
         <CatalogSidebar
           categories={catalogCategories}

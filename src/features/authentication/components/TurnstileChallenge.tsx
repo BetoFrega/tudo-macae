@@ -1,5 +1,6 @@
 "use client";
 
+import posthog from "posthog-js";
 import { useEffect, useRef, useState } from "react";
 import type { HumanChallengeProps } from "@tudomacae/authentication/ui";
 
@@ -63,7 +64,11 @@ export function TurnstileChallenge({ siteKey, action, onToken, onUnavailable }: 
     let widgetId: string | undefined;
     let turnstile: Turnstile | undefined;
     let cancelled = false;
-    const fail = () => {
+    // Turnstile retries a widget error by itself and may call back again; one event per widget counts people, not retries.
+    let reported = false;
+    const fail = (cause: "script" | "widget" | "unsupported") => () => {
+      if (!reported) posthog.capture("authentication_challenge_unavailable", { action, cause });
+      reported = true;
       onToken(null);
       setUnavailable(true);
       onUnavailable();
@@ -81,10 +86,10 @@ export function TurnstileChallenge({ siteKey, action, onToken, onUnavailable }: 
           onToken(token);
         },
         "expired-callback": () => onToken(null),
-        "error-callback": fail,
-        "unsupported-callback": fail,
+        "error-callback": fail("widget"),
+        "unsupported-callback": fail("unsupported"),
       });
-    }, fail);
+    }, fail("script"));
     return () => {
       cancelled = true;
       if (!widgetId) return;

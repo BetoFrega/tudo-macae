@@ -51,19 +51,6 @@
     ]
   },
   {
-    "id": "workspace-ad-image-upload",
-    "entry": "packages/ads/adImageUpload.ts",
-    "factory": "createAdImageUpload",
-    "operations": [
-      "upload"
-    ],
-    "probe": "packages/ads/tests/adImageUpload.probe.ts",
-    "remainingOperations": [],
-    "replaces": [
-      "ad-image-upload"
-    ]
-  },
-  {
     "id": "advertiser-profiles-workspace",
     "entry": "packages/advertiser-identity/profiles.ts",
     "factory": "createAdvertiserProfiles",
@@ -895,6 +882,19 @@
       "read"
     ],
     "probe": "packages/advertiser-identity/tests/businessReferralPartners.probe.ts",
+    "remainingOperations": []
+  },
+  {
+    "id": "business-favorites",
+    "entry": "packages/advertiser-identity/businessFavorite.ts",
+    "factory": "createBusinessFavorites",
+    "operations": [
+      "favorite",
+      "unfavorite",
+      "isFavorite",
+      "listMine"
+    ],
+    "probe": "packages/advertiser-identity/tests/businessFavorite.probe.ts",
     "remainingOperations": []
   },
   {

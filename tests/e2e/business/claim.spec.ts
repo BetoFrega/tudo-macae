@@ -88,6 +88,7 @@ test("dono pede a página, administrador aprova e o dono passa a administrar o N
     const claim = pageObject(adminPage).getByRole("region", { name: title });
     await expect(claim).toBeVisible();
     await capture(adminPage, testInfo, "04-fila-do-admin");
+    await claim.getByRole("radio", { name: "Aprovar e transferir a página" }).check();
     await claim.getByLabel("Liguei para o telefone publicado na página e o negócio confirmou o pedido").check();
     await click(claim.getByRole("button", { name: "Aprovar" }));
     // Revalidation re-renders the queue, so the approved claim leaves it.
@@ -192,6 +193,8 @@ test("dono sem CNPJ envia fotos e o administrador aprova conferindo as fotos", a
     const visitorPhoto = await page.request.get(await photo.getAttribute("src") ?? "");
     expect(visitorPhoto.status()).toBe(403);
 
+    await claim.getByRole("radio", { name: "Aprovar e transferir a página" }).check();
+
     await claim.getByLabel("A foto mostra, legíveis: documento com o nome informado como titular, o nome do negócio ou o telefone publicado, e o bilhete com o e-mail desta conta e data recente").check();
     await click(claim.getByRole("button", { name: "Aprovar" }));
     await expect(pageObject(adminPage).getByText(title)).toHaveCount(0);
@@ -233,6 +236,7 @@ test("outra pessoa contesta um Negócio já assumido e o administrador transfere
     await installUserSession(adminPage, adminUserCredentials);
     await adminPage.goto("/admin/reivindicacoes");
     const first = pageObject(adminPage).getByRole("region", { name: title });
+    await first.getByRole("radio", { name: "Aprovar e transferir a página" }).check();
     await first.getByLabel("O e-mail ou o telefone do CNPJ na Receita batem com os da conta").check();
     await click(first.getByRole("button", { name: "Aprovar" }));
     await expect(pageObject(adminPage).getByText(title)).toHaveCount(0);
@@ -266,6 +270,7 @@ test("outra pessoa contesta um Negócio já assumido e o administrador transfere
     const disputed = pageObject(adminPage).getByRole("region", { name: title });
     await expect(disputed.getByText("Contestação: esta página já foi assumida por outra conta.")).toBeVisible();
     await expect(disputed.getByText(/22999999997/u)).toBeVisible();
+    await disputed.getByRole("radio", { name: "Aprovar e transferir a página" }).check();
     await expect(disputed.getByLabel("O e-mail ou o telefone do CNPJ na Receita batem com os da conta")).toHaveCount(0);
     await capture(adminPage, testInfo, "14-admin-ve-a-contestacao");
     await disputed.getByLabel("Liguei para o telefone que o negócio publicava antes de ser assumido e ele confirmou o pedido").check();

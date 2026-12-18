@@ -85,3 +85,11 @@ export function businessReferralLandedEvent(input: { referrerId: string }) {
     properties: { referrer_id: input.referrerId },
   } as const;
 }
+
+/** Carries only the Business; PostHog already knows which account acted. */
+export function businessFavoriteEvent(input: { businessId: string; favorited: boolean }) {
+  return {
+    name: input.favorited ? "business_favorited" : "business_unfavorited",
+    properties: { source_surface: "business_profile", business_id: input.businessId },
+  } as const;
+}

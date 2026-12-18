@@ -28,6 +28,8 @@ export type WorkerDependencies = {
   classifiedsQualification?: () => Promise<boolean>;
   /** Absent closes Classifieds procedures; the composition root reads CLASSIFIEDS_DB. */
   classifiedsPersistence?: (env: Env) => ClassifiedsPersistence;
+  /** The CLASSIFIEDS_DB behind `classifiedsPersistence`, for its tables outside the generic records; absent makes favorites unavailable. */
+  classifiedsDatabase?: (env: Env) => D1Database;
   classifiedsPhotos?: (env: Env, context?: { requestId?: string; sweepOperationId?: string }) => ClassifiedsPhotos;
   classifiedsOfferingFlag?: (env: Env) => (id: string) => Promise<CatalogFlagDecision>;
   classifiedsPhotoUrl?: (path: string) => string;

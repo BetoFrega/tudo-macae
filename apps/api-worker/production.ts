@@ -48,6 +48,7 @@ export function createProductionClassifiedsDependencies(env: Env & { PUBLIC_IMAG
     // Production is past the cutover: the D1 trigger classifieds_authority_no_rollback keeps it from returning to `legacy`.
     classifiedsQualification: async () => true,
     classifiedsPersistence: () => createClassifiedsPersistence({ database }),
+    classifiedsDatabase: () => database,
     classifiedsSupplySnapshot: () => {
       // Deployments without PDM_EXPORTS_BUCKET drop the binding, so the declared type overstates its presence.
       const bucket = env.PDM_EXPORTS as R2Bucket | undefined;

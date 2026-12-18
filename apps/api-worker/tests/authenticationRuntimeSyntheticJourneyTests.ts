@@ -52,6 +52,7 @@ test("a production journey seeds a claimable Business with its token, and hourly
   await accounts.prepare("UPDATE user SET createdAt=0 WHERE id IN (?,?)").bind(expired.uid, person.uid).run();
   await records.prepare("INSERT INTO classifieds_records (kind,namespace,id,body,version) VALUES ('operation','business_claims',?,'{\"revision\":1,\"claims\":[]}','1')").bind(business.id).run();
   await records.prepare("UPDATE classifieds_records SET body='{\"expiresAt\":0}' WHERE kind='operation' AND namespace='synthetic_journey' AND id=?").bind(business.id).run();
+  await records.prepare("INSERT INTO classifieds_favorites (user_id, profile_id, created_at) VALUES (?, 'kept', 1), (?, 'kept', 1)").bind(expired.uid, person.uid).run();
 
   expect(await (await worker.getWorker()).scheduled({ scheduledTime: new Date() })).toMatchObject({ outcome: "ok" });
 
@@ -59,6 +60,7 @@ test("a production journey seeds a claimable Business with its token, and hourly
   expect(left.results).toEqual([]);
   const users = await accounts.prepare("SELECT email FROM user WHERE id IN (?,?,?) ORDER BY email").bind(expired.uid, fresh.uid, person.uid).all<{ email: string }>();
   expect(users.results.map(row => row.email)).toEqual(["jornada+nova@tests.tudomacae.com.br", "pessoa@example.com"]);
+  expect((await records.prepare("SELECT user_id FROM classifieds_favorites").all()).results).toEqual([{ user_id: person.uid }]);
 });
 
 const cleanUp = (worker: Miniflare, body: unknown, authorization = `Bearer ${journeyToken}`) =>

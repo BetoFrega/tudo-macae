@@ -92,7 +92,7 @@ function writeEvent(env: Env, request: Request) {
   return { service: "api-worker", environment: env.WORKERS_ENVIRONMENT ?? "unknown", release: env.CF_VERSION_METADATA?.id ?? "unknown", correlationId: request.headers.get("x-request-id") };
 }
 type CapabilityDependencies = {
-  request: Request; env: Env; accounts: D1Database; persistence: ClassifiedsPersistence;
+  request: Request; env: Env; accounts: D1Database; persistence: ClassifiedsPersistence; database?: D1Database;
   photoUrl?: (path: string) => string; photos?: ClassifiedsPhotos;
   offeringFlag?: (id: string) => Promise<CatalogFlagDecision>;
   recordOfferEvent?: (event: OfferEvent) => void;
@@ -122,7 +122,7 @@ export function classifiedsCapabilitiesFor(actor: ClassifiedsActor | undefined, 
     correlationId: request.headers.get("x-request-id")!,
     environment: env.WORKERS_ENVIRONMENT, release: env.CF_VERSION_METADATA?.id,
     observeOffering: event => console.info(JSON.stringify({ event: "business_offering_catalog_operation", service: "api-worker", environment: env.WORKERS_ENVIRONMENT ?? "unknown", release: env.CF_VERSION_METADATA?.id ?? "unknown", correlationId: request.headers.get("x-request-id"), ...event })),
-    photoUrl: dependencies.photoUrl, photos: dependencies.photos, offeringFlag: dependencies.offeringFlag,
+    photoUrl: dependencies.photoUrl, photos: dependencies.photos, offeringFlag: dependencies.offeringFlag, database: dependencies.database,
     ...(dependencies.recordOfferEvent ? { recordOfferEvent: dependencies.recordOfferEvent } : {}),
     ...(dependencies.sendMail ? { sendMail: dependencies.sendMail, publicOrigin: env.PUBLIC_APP_ORIGIN, administratorEmails: () => readAdministratorEmails(dependencies.accounts) } : {}),
     claimsReleased: () => businessClaimReleased(env.FLAGS),

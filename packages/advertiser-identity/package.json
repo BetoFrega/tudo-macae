@@ -27,7 +27,8 @@
     "./supplySnapshot": "./supplySnapshot.ts",
     "./businessClaim": "./businessClaim.ts",
     "./businessInvitation": "./businessInvitation.ts",
-    "./businessReferral": "./businessReferral.ts"
+    "./businessReferral": "./businessReferral.ts",
+    "./businessFavorite": "./businessFavorite.ts"
   },
   "dependencies": {
     "zod": "^4.6.7",

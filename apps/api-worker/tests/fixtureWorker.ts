@@ -66,7 +66,7 @@ const fixtureWorker = {
       // The fixture has no image CDN to purge, so retiring editorial images confirms; without this, a save that
       // retires one answers `unconfirmed`. Failing and stalled purges are covered by `editorialBlogMediaCleanup.runtime.test.ts`.
       editorialImagePurge: () => async () => ({ success: true }),
-      classifiedsPersistence: () => createClassifiedsPersistence({ database }),
+      classifiedsPersistence: () => createClassifiedsPersistence({ database }), classifiedsDatabase: () => database,
       classifiedsPhotos: environment => createHostedPhotoFixture({ database: environment.CLASSIFIEDS_DB, bucket: env.PHOTOS, images: env.IMAGES, ...(failurePhase.success ? { failure: failurePhase.data } : {}) }).lifecycle,
       classifiedsOfferingFlag: () => createOfferingFlag({ host: "https://offering-flags.test", token: "disposable-catalog-fixture", fetch: (url, init) => env.OFFERING_FLAGS ? env.OFFERING_FLAGS.fetch(url, init) : Promise.resolve(new Response(null, { status: 503 })) }),
       classifiedsQualification: async () => env.CLASSIFIEDS_QUALIFICATION === "d1",
@@ -84,7 +84,7 @@ const fixtureWorker = {
   /** Runs only the Media and authentication maintenance; Classifieds maintenance has its own fixture. */
   async scheduled(controller: ScheduledController, env: FixtureEnv) {
     await createApiWorker({ editorialMedia: () => editorialMedia(env), expireAuthentication: (_, now) => runAuthenticationMaintenance(env.AUTHENTICATION_DB, env.WORKERS_ENVIRONMENT, now),
-      classifiedsPersistence: () => createClassifiedsPersistence({ database: env.CLASSIFIEDS_DB }), classifiedsQualification: async () => env.CLASSIFIEDS_QUALIFICATION === "d1", journeyAccounts: () => env.AUTHENTICATION_DB }).scheduled(controller, env);
+      classifiedsPersistence: () => createClassifiedsPersistence({ database: env.CLASSIFIEDS_DB }), classifiedsDatabase: () => env.CLASSIFIEDS_DB, classifiedsQualification: async () => env.CLASSIFIEDS_QUALIFICATION === "d1", journeyAccounts: () => env.AUTHENTICATION_DB }).scheduled(controller, env);
   },
 };
 

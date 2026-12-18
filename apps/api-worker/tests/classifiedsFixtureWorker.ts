@@ -47,7 +47,7 @@ async function runCapability({ input, store, env }: FixtureContext) {
     if (input.barrier && attempts++ === 0) await env.GATE!.fetch(`http://gate/${input.barrier}`);
     return result;
   }) };
-  const capability = createClassifiedsCapabilities({ persistence: guarded, actor: input.actor, correlationId: input.correlationId ?? crypto.randomUUID(), now: () => input.now, photoUrl: path => `https://photos.test/${encodeURIComponent(path)}` });
+  const capability = createClassifiedsCapabilities({ persistence: guarded, actor: input.actor, correlationId: input.correlationId ?? crypto.randomUUID(), now: () => input.now, database: env.CLASSIFIEDS_DB, photoUrl: path => `https://photos.test/${encodeURIComponent(path)}` });
   const operation = input.operation!;
   return (classifiedsReadOperations as readonly string[]).includes(operation)
     ? await capability.read(z.enum(classifiedsReadOperations).parse(operation), input.input ?? null)

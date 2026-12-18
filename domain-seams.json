@@ -911,6 +911,19 @@
     "remainingOperations": []
   },
   {
+    "id": "business-favorites",
+    "entry": "packages/advertiser-identity/businessFavorite.ts",
+    "factory": "createBusinessFavorites",
+    "operations": [
+      "favorite",
+      "unfavorite",
+      "isFavorite",
+      "listMine"
+    ],
+    "probe": "packages/advertiser-identity/tests/businessFavorite.probe.ts",
+    "remainingOperations": []
+  },
+  {
     "id": "workspace-editorial-blog",
     "entry": "packages/editorial-blog/blog.ts",
     "factory": "createBlog",

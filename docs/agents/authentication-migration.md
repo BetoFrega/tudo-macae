@@ -65,7 +65,7 @@ disposable local identities and D1.
    Preserve production resources and the recovery artifacts needed for an
    authorized cut.
 5. Verify actual email receipt, callbacks in both browser contexts, cookie/cache
-   headers, refused origins, caller/audience forgery, disabled users and existing
+   headers, refused origins, forged runtime callers, disabled users and existing
    editorial PATs. Browser qualification disables automatic capture, replay and
    person profiles, exporting only bounded login/session failure events to the
    existing PostHog project with qualification environment and release context.
@@ -93,7 +93,7 @@ same immutable SHA for both artifacts. Before freezing or promoting Next:
    then the same command without `--migrations-only`. Do not activate D1 during
    schema preparation.
 2. Read back the API's active version at 100%, exact D1 bindings, runtime environment,
-   service audience/account, mail sender, query redaction and disabled preview URLs.
+   `API_ORIGIN`, `WebRenderer` entrypoint, mail sender, query redaction and disabled preview URLs.
    Production enforces Turnstile by default. While the serving Next does not yet send
    `x-turnstile-token`, publish with `TURNSTILE_ENFORCEMENT=off` (repository variable
    for the workflow) and remove it only after the Next that renders the widget is
@@ -106,9 +106,9 @@ Better Auth limits use atomic D1 counters shared across Worker instances. Login,
 registration and reset requests retain the endpoint's limit per normalized account
 address, independent of caller IP, plus a network limit of 100 requests in 10 seconds.
 Other auth endpoints retain their default network limits. Keys are keyed hashes;
-raw addresses and IPs are not stored. Direct requests use Cloudflare's connecting IP. Production Next forwards the edge's
-client address with its runtime OIDC identity; the Worker validates the exact caller
-and audience before choosing that address. Missing or malformed edge addresses close
+raw addresses and IPs are not stored. Direct requests use Cloudflare's connecting IP. The production web Worker forwards the
+edge's client address through its `WebRenderer` service binding; the API Worker trusts
+that address only from the binding. Missing or malformed edge addresses close
 production proxy calls, and forged forwarding assertions are refused. Proxied clients
 therefore retain independent network buckets; accounts also have independent limits. Counters expire after the endpoint's window and expired rows
 are removed in bounded batches during consumption. Verify parallel requests and

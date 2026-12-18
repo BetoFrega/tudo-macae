@@ -94,8 +94,7 @@ test("dono cria a conta no pedido, confirma o e-mail e envia o pedido", async ({
   const business = await authorized(`${api}/api/jornada/negocios`, "POST") as { title: string; path: string };
   await page.goto(`${business.path}/reivindicar`);
   await shot(page, "dono-01-pedido");
-  await click(page.getByRole("button", { name: "Entrar para pedir" }));
-  await click(page.getByRole("button", { name: "Não tem conta? Criar uma nova" }));
+  await click(page.getByRole("button", { name: "Criar conta ou entrar" }));
   const dialog = page.getByRole("dialog");
   await waitForHydration(dialog.getByRole("textbox", { name: "Email" }));
   await dialog.getByRole("textbox", { name: "Email" }).fill(email);

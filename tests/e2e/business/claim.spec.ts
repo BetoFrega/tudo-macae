@@ -136,8 +136,7 @@ test("visitante cria a conta no pedido, confirma o e-mail pelo link e volta ao p
   });
   try {
     await page.goto(`${businessCanonicalPath({ id, title })}/reivindicar`);
-    await click(pageObject(page).getByRole("button", { name: "Entrar para pedir" }));
-    await registrationPage.switchToRegistration();
+    await click(pageObject(page).getByRole("button", { name: "Criar conta ou entrar" }));
     await expect(pageObject(page).getByText("Crie uma conta para pedir esta página. Depois, confirme o e-mail pelo link que vamos enviar.")).toBeVisible();
     await capture(page, testInfo, "18-visitante-cria-conta-no-pedido");
     await registrationPage.register(unregisteredCredentials.email, unregisteredCredentials.password);

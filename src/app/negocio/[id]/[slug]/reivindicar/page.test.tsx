@@ -36,7 +36,7 @@ vi.mock("@/features/authentication/actions/getCurrentUser", () => ({ getCurrentU
 vi.mock("@/packages/classifieds-api/businessClaims", () => ({ businessClaims: { readOwn: async () => ({ claimable: state.claimable, contestable: state.contestOpen, owner: state.owner, claim: state.claim }) } }));
 vi.mock("@/features/business-claim/BusinessContestLink", () => ({ businessContestOpen: async () => state.contestOpen }));
 vi.mock("@/features/business-claim/BusinessClaimForm", () => ({ BusinessClaimForm: () => <form aria-label="Pedido para assumir" /> }));
-vi.mock("@/features/business-claim/BusinessClaimSignIn", () => ({ BusinessClaimSignIn: () => <button type="button">Entrar para pedir</button> }));
+vi.mock("@/features/business-claim/BusinessClaimSignIn", () => ({ BusinessClaimSignIn: () => <button type="button">Criar conta ou entrar</button> }));
 
 beforeEach(() => {
   state.released = true;
@@ -67,7 +67,7 @@ test("a visitor is asked to sign in before requesting", async () => {
   state.user = null;
   await claimRequest();
 
-  expect(screen.getByRole("button", { name: "Entrar para pedir" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Criar conta ou entrar" })).toBeVisible();
   expect(screen.queryByRole("form")).not.toBeInTheDocument();
 });
 

@@ -29,6 +29,8 @@ export interface AuthenticationIntegration {
   requestPasswordResetEmail(input: { email: string; challengeToken?: string }): Promise<{ success: boolean; error?: string }>;
   resetPassword(code: string, password: string): Promise<{ success: boolean; error?: string | undefined; email?: string | undefined; retryAfter?: number }>;
   describeLogin(mode: "login" | "register" | "forgot-password", purpose?: string): string;
+  /** True when the modal should open on account creation, for purposes whose visitors usually have no account yet. */
+  opensOnRegistration?(purpose?: string): boolean;
   applyEmailVerification(code: string): Promise<{ status: "confirmed"; email: string } | { status: "error"; error: string }>;
   navigation: { refresh(): void; redirect(path: string): never; authenticatedDestination: string };
   Link: ComponentType<{ href: string; children?: ReactNode; className?: string; ref?: Ref<HTMLAnchorElement> }>;

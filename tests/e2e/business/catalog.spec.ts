@@ -146,7 +146,7 @@ test("visitante encontra Negócios por categoria em páginas limitadas", async (
     await expect(page.locator(`link[rel="canonical"][href$="${canonicalPath}"]`)).toHaveAttribute("href", new RegExp(`${canonicalPath}$`));
     await expect(pageObject(page).getByText("Informações públicas", { exact: true })).toBeVisible();
     const contact = pageObject(page).getByRole("main").getByRole("link", {
-      name: "WhatsApp (22) 99999-9999", exact: true,
+      name: "Chamar no WhatsApp (22) 99999-9999", exact: true,
     });
     await expect(contact).toHaveAttribute("href", /^https:\/\/wa\.me\//u);
 

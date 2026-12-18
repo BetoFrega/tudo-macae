@@ -59,6 +59,7 @@ export function AdvertiserProfileAside({ profile, business, adId, sourcePath, Li
           <AdvertiserContactList
             contacts={profile.contacts ?? []}
             sourcePath={sourcePath}
+            prominent
             analytics={{ source: "ad", businessId: profile.id, adId }}
           />
         </div>

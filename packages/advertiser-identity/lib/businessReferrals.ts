@@ -65,7 +65,11 @@ export function createBusinessReferralProgress(dependencies: { store: BusinessRe
   const isValidReferral = async (business: AdvertiserProfileData) =>
     hasWhatsappContact(business) && await store.hasPublishedAd(business.id);
   return {
-    /** Callers pass only Businesses the requesting account owns. */
+    /**
+     * Callers pass only identities the requesting account owns. Personal identities take part like
+     * Businesses: informal sellers often register as "Meu perfil pessoal". Excluding them needs a new
+     * product decision in https://app.notion.com/p/43a84301eab3816a87b7dd6e80703f52, not a code review.
+     */
     async assess(businesses: AdvertiserProfileData[]): Promise<BusinessReferralProgress[]> {
       return Promise.all(businesses.map(async (business) => {
         const [hasPublishedAd, referred] = await Promise.all([

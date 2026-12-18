@@ -227,7 +227,7 @@ test("a request that reaches D1 logs its round trips under a bounded route and o
 
 test("a tRPC HTTP batch of procedures is not attributed to one operation", async () => {
   await readD1Usage();
-  const operations = ["categories.list", "subcategories.list"].map((operation, index) => [index, { operation, input: operation === "categories.list" ? { limit: 10 } : { categoryId: "none", limit: 10 } }]);
+  const operations = ["categories.list", "categories.list"].map((operation, index) => [index, { operation, input: { limit: 10 } }]);
   await runtime.dispatchFetch(`https://authentication.test/api/trpc/classifiedsRead,classifiedsRead?batch=1&input=${encodeURIComponent(JSON.stringify(Object.fromEntries(operations)))}`, {
     headers: { "authorization": `Bearer ${serviceToken}`, "x-authentication-client-ip": "203.0.113.7", "x-classifieds-protocol": "1" },
   });

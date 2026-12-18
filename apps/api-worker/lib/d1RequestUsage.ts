@@ -22,10 +22,10 @@ export function createD1RequestUsage() {
     },
     /**
      * The validated operation of a multiplexed procedure; its protocol enum keeps it bounded.
-     * A tRPC HTTP batch runs several procedures against the same totals, so it reads `multiple`.
+     * A tRPC HTTP batch runs several procedures against the same totals, so a second one reads `multiple`.
      */
     nameOperation(name: string) {
-      operation = operation === undefined || operation === name ? name : "multiple";
+      operation = operation === undefined ? name : "multiple";
     },
     /** No event for a request without batches. The event carries no SQL, bindings, raw path, entity identifiers or row values. */
     log(request: { env: Env; pathname: string; status: number; requestId: string; correlationId: string }) {

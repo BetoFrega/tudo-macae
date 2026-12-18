@@ -64,6 +64,8 @@ export interface PersistenceMetrics {
   durationMs: number;
   maxParameters: number;
   maxSqlBytes: number;
+  /** The batch reached D1 and threw; it reports no rows. */
+  failed?: boolean;
 }
 export interface EditorialPersistence {
   read(kind: RecordKind, id: string, namespace?: string): Promise<StoredRecord | null>;

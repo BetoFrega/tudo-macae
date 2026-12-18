@@ -17,7 +17,7 @@ test("visitante abre um Negócio da listagem pelo teclado e o foco chega ao tít
   try {
     const businessPath = `/negocio/${id}/${slugify(title)}`;
     // Only this test's Subcategory guarantees the Business a first-page slot that the daily rotation and the cached page cannot take away.
-    await page.goto(`/negocios?subcategoria=${categoryFixture.subcategory.id}`);
+    await page.goto(`/negocios?categoria=${categoryFixture.category.id}&subcategoria=${categoryFixture.subcategory.id}`);
     const target = pageObject(page).getByRole("link", { name: title, exact: true });
     await expect(target).toHaveAttribute("href", businessPath);
     await test.step("teclado alcança e ativa o Negócio do link", async () => {

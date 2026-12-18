@@ -220,12 +220,13 @@ describe("activity area advertiser discovery", () => {
     } satisfies AdvertiserProfileData;
   }
 
-  test("uses the exact association and excludes profiles without title or contact", async () => {
+  test("uses the exact association and excludes profiles without title or contact, and test data", async () => {
     const profiles = profilesForDiscovery([
       profile("eligible"),
       profile("wrong-area", { activityAreas: [{ categoryId: "other", subcategoryId: "other" }] }),
       profile("no-title", { title: "   " }),
       profile("no-contact", { contacts: [] }),
+      profile("journey", { testFixture: true }),
     ]);
 
     await expect(profiles.listForActivityArea(area)).resolves.toEqual([

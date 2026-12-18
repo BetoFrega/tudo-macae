@@ -69,11 +69,12 @@ function watchOpenerRemoval(opener: HTMLElement) {
 }
 
 export function LoginModal({ isOpen, onClose, onSuccess, purpose, returnFocusTo }: LoginModalProps) {
-  const [mode, setMode] = useState<ModalMode>("login");
+  const { installTestLogin, describeLogin, opensOnRegistration } = useAuthenticationIntegration();
+  // The provider remounts the modal on every opening, so each opening starts here.
+  const [mode, setMode] = useState<ModalMode>(() => opensOnRegistration?.(purpose) ? "register" : "login");
   const [email, setEmail] = useState("");
 
   const { login } = useAuth();
-  const { installTestLogin, describeLogin } = useAuthenticationIntegration();
   useEffect(() => installTestLogin?.(async (email, password) => {
     await login({ method: "email-password", action: "login", data: { email, password } });
   }), [login, installTestLogin]);

@@ -15,6 +15,8 @@ interface AdvertiserContactListProps {
   contacts?: Contact[];
   sourcePath: string;
   fitWithinParent?: boolean;
+  /** Contact is the page's main action: each number becomes a full-width button that names the channel. */
+  prominent?: boolean;
   analytics?: {
     source: string;
     businessId: string;
@@ -38,6 +40,7 @@ export function AdvertiserContactList({
   contacts,
   sourcePath,
   fitWithinParent = false,
+  prominent = false,
   analytics,
 }: AdvertiserContactListProps) {
   const integrations = useIdentityIntegrations();
@@ -52,6 +55,13 @@ export function AdvertiserContactList({
   return (
     <div className={`
       mt-4 flex flex-wrap gap-4
+      ${prominent
+      ? `
+        flex-col gap-3
+        sm:max-w-sm
+        [&>div]:w-full
+      `
+      : ""}
       ${fitWithinParent
       ? `
         [&>div]:min-w-0
@@ -83,23 +93,50 @@ export function AdvertiserContactList({
               });
               integrations.capture(event.name, event.properties);
             }}
-            className={`
-              flex items-center gap-1.5 font-medium text-success
-              hover:underline
-            `}
+            className={prominent
+              ? `
+                flex min-h-12 w-full items-center gap-3 rounded-lg px-4 py-2
+                font-semibold
+                ${contact.isWhatsapp
+          ? `
+            bg-success text-white
+            hover:bg-success/90
+          `
+          : `
+            border border-primary text-primary
+            hover:bg-primary/5
+          `}
+                focus-visible:ring-2 focus-visible:ring-ring
+                focus-visible:ring-offset-2 focus-visible:outline-none
+              `
+              : `
+                flex items-center gap-1.5 font-medium text-success
+                hover:underline
+              `}
           >
             {contact.isWhatsapp
               ? (
                   <WhatsAppIcon
-                    role="img"
-                    aria-label="WhatsApp"
-                    className="size-6"
+                    {...(prominent ? { "aria-hidden": true } : { "role": "img", "aria-label": "WhatsApp" })}
+                    className="size-6 shrink-0"
                   />
                 )
               : (
-                  <Phone height={24} />
+                  <Phone
+                    aria-hidden={prominent || undefined}
+                    height={24}
+                    className="shrink-0"
+                  />
                 )}
-            {formatPhoneNumber(contact.number)}
+            {prominent
+              ? (
+                  <span className="flex flex-col text-left leading-tight">
+                    <span>{contact.isWhatsapp ? "Chamar no WhatsApp" : "Ligar"}</span>
+                    {" "}
+                    <span className="text-sm font-normal">{formatPhoneNumber(contact.number)}</span>
+                  </span>
+                )
+              : formatPhoneNumber(contact.number)}
           </a>
         </div>
       ))}

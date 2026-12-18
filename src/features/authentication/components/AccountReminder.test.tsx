@@ -5,12 +5,13 @@ import { AccountReminder } from "./AccountReminder";
 import { ACCOUNT_REMINDER_CHANGED_EVENT } from "../accountReminderEvents";
 
 const mocks = vi.hoisted(() => ({
+  pathname: "/minha-conta/anuncios",
   user: { uid: "first-account", emailVerified: true } as { uid: string; emailVerified: boolean } | null,
   getReminder: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/minha-conta/anuncios",
+  usePathname: () => mocks.pathname,
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("../AuthContext", () => ({
@@ -42,6 +43,23 @@ function deferred<T>() {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.user = { uid: "first-account", emailVerified: true };
+  mocks.pathname = "/minha-conta/anuncios";
+});
+
+const emailReminder = { text: "Confirme seu e-mail para publicar anúncios.", label: "Verificar e-mail", href: "/minha-conta/verificar-email" };
+
+it("leaves the e-mail reminder out of the business form, where it is off-topic, and keeps it elsewhere", async () => {
+  mocks.user = { uid: "new-owner", emailVerified: false };
+  mocks.getReminder.mockResolvedValue(emailReminder);
+  mocks.pathname = "/minha-conta/perfis/novo";
+  const view = render(<AccountReminder />);
+  await waitFor(() => expect(mocks.getReminder).toHaveBeenCalled());
+  await act(async () => {});
+  expect(screen.queryByText(emailReminder.text)).not.toBeInTheDocument();
+
+  mocks.pathname = "/minha-conta/perfis/abc/concluido";
+  view.rerender(<AccountReminder />);
+  expect(await screen.findByText(emailReminder.text)).toBeVisible();
 });
 
 it("does not show a previous account reminder while the next account loads", async () => {

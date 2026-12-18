@@ -13,7 +13,6 @@ test.describe("User Registration", () => {
       const registrationCta = pageObject(page).getByRole("main").getByRole("button", { name: "Cadastre seu negócio ou serviço", exact: true });
       await waitForHydration(registrationCta);
       await click(registrationCta);
-      await registrationPage.switchToRegistration();
     });
 
     await test.step("Registrar com sucesso e estar logado", async () => {

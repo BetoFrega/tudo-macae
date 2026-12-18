@@ -37,6 +37,7 @@ export function LoginModalProvider({
   >();
   const defaultOnSuccessCallback = useRef<(() => void) | undefined>(undefined);
   const [focusOrigin, setFocusOrigin] = useState<HTMLElement | null>(null);
+  const [openings, setOpenings] = useState(0);
 
   const registerDefaultOnSuccess = useCallback((callback: () => void) => {
     defaultOnSuccessCallback.current = callback;
@@ -59,6 +60,7 @@ export function LoginModalProvider({
     setOnSuccessCallback(() => onSuccess);
     setOnDismissCallback(() => onDismiss);
     setPurpose(nextPurpose);
+    setOpenings(count => count + 1);
     setIsOpen(true);
   }, []);
 
@@ -86,6 +88,7 @@ export function LoginModalProvider({
     <LoginModalContext.Provider value={{ openLoginModal, closeLoginModal, registerDefaultOnSuccess }}>
       {children}
       <LoginModal
+        key={openings}
         isOpen={isOpen}
         {...(purpose ? { purpose } : {})}
         returnFocusTo={focusOrigin}

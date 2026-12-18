@@ -26,7 +26,8 @@
     "./visibility": "./visibility.ts",
     "./publicationPhotos": "./publicationPhotos.ts",
     "./operationError": "./operationError.ts",
-    "./authority": "./authority.ts"
+    "./authority": "./authority.ts",
+    "./adText": "./adText.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",

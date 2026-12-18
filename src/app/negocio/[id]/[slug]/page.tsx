@@ -150,17 +150,10 @@ export async function BusinessContent({ params, searchParams }: BusinessPageProp
                 ))}
               </ul>
             )}
-            <div className="mt-4">
-              <BusinessAdministrationStatus
-                isClaimable={business.isClaimable === true}
-              />
-            </div>
-            {claimReleased && business.isClaimable === true && (
-              <BusinessClaimInvite href={businessClaimPath(business)} Link={IdentityAppLink} />
-            )}
             <AdvertiserContactList
               {...(business.contacts ? { contacts: business.contacts } : {})}
               sourcePath={canonicalPath}
+              prominent
               analytics={{
                 source: "business_profile",
                 businessId: business.id,
@@ -169,6 +162,14 @@ export async function BusinessContent({ params, searchParams }: BusinessPageProp
                   : {}),
               }}
             />
+            <div className="mt-4">
+              <BusinessAdministrationStatus
+                isClaimable={business.isClaimable === true}
+              />
+            </div>
+            {claimReleased && business.isClaimable === true && (
+              <BusinessClaimInvite href={businessClaimPath(business)} Link={IdentityAppLink} />
+            )}
           </div>
         </header>
 

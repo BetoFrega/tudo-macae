@@ -50,6 +50,17 @@ describe("AdvertiserContactList", () => {
     expect(screen.getByText("(22) 88888-8888")).toBeInTheDocument();
   });
 
+  it("names the channel on each contact when contact is the page's main action", () => {
+    const contacts = [
+      { number: "22999999999", isWhatsapp: true },
+      { number: "2227642011", isWhatsapp: false },
+    ];
+    render(<AdvertiserContactList contacts={contacts} sourcePath={sourcePath} prominent />);
+
+    expect(screen.getByRole("link", { name: "Chamar no WhatsApp (22) 99999-9999" })).toHaveAttribute("href", expect.stringMatching(/^https:\/\/wa\.me\/5522999999999\?/u));
+    expect(screen.getByRole("link", { name: "Ligar (22) 2764-2011" })).toHaveAttribute("href", "tel:2227642011");
+  });
+
   it("renders multiple contacts", () => {
     const contacts = [
       { number: "22999999999", isWhatsapp: true },

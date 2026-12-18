@@ -10,7 +10,7 @@ export function BusinessClaimSignIn() {
   const router = useRouter();
   return (
     <Button type="button" className="mt-4 min-h-11" onClick={event => openLoginModal(() => router.refresh(), undefined, "claim-business", event.currentTarget)}>
-      Entrar para pedir
+      Criar conta ou entrar
     </Button>
   );
 }

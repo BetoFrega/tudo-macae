@@ -4,6 +4,7 @@ import { AdImage } from "./AdImage";
 import { Badge } from "@tudomacae/react-primitives/badge";
 import { Card, CardContent, CardHeader } from "@tudomacae/react-primitives/card";
 import { cn } from "@/lib/utils";
+import { presentAdText } from "@tudomacae/ads/adText";
 
 export interface AdCardProps {
   id: string;
@@ -118,7 +119,7 @@ export function AdCard({
             text-muted-foreground
           `}
           >
-            {text}
+            {presentAdText(text)}
           </p>
         </CardContent>
       </Link>

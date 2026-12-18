@@ -3,8 +3,9 @@ import { click } from "../_helpers/click";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 
-// Better Auth replaces the purpose with the password-recovery notice that migrated accounts need.
-const loginNotice = "Atualizamos o acesso. Se sua conta já existia, use Esqueci minha senha para definir uma nova senha pelo e-mail cadastrado.";
+// The CTA opens on account creation; the login view keeps the password-recovery notice that migrated accounts need.
+const registrationPurpose = "Crie uma conta para cadastrar seu negócio.";
+const loginNotice = "Atualizamos o acesso. Se sua conta já existia, use “Esqueceu a senha?” para definir uma nova senha pelo e-mail cadastrado.";
 
 test("visitante encontra cadastro na home e menu e conclui o negócio", async ({
   page,
@@ -55,7 +56,8 @@ test("visitante encontra cadastro na home e menu e conclui o negócio", async ({
   await expect(menuCta).toBeFocused();
   await menu.screenshot({ path: testInfo.outputPath("registration-menu-mobile.png") });
   await click(menuCta);
-  await expect(pageObject(page).getByRole("dialog").getByText(loginNotice, { exact: true })).toBeVisible();
+  await expect(pageObject(page).getByRole("dialog").getByRole("heading", { name: "Crie sua conta", exact: true })).toBeVisible();
+  await expect(pageObject(page).getByRole("dialog").getByText(registrationPurpose, { exact: true })).toBeVisible();
   // Until its exit animation ends, the closing menu can consume Escape meant for the login dialog.
   await expect(pageObject(page).getByRole("dialog", { name: "Explore o Tudo Macaé", includeHidden: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -66,6 +68,8 @@ test("visitante encontra cadastro na home e menu e conclui o negócio", async ({
   await page.keyboard.press("Enter");
 
   const dialog = pageObject(page).getByRole("dialog");
+  await expect(dialog.getByText(registrationPurpose, { exact: true })).toBeVisible();
+  await click(dialog.getByRole("button", { name: "Já tem conta? Fazer login", exact: true }));
   await expect(dialog.getByText(loginNotice, { exact: true })).toBeVisible();
   await dialog.getByLabel("Email", { exact: true }).fill(userCredentials.email);
   await dialog.getByLabel("Senha", { exact: true }).fill(userCredentials.password);

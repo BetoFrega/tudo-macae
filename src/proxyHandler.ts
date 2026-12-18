@@ -19,10 +19,19 @@ function notFoundPage({ heading, message }: NotFoundCopy) {
   return `<!doctype html>
 <html lang="pt-BR">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${heading} | Tudo Macaé</title></head>
-<body style="font-family:system-ui,sans-serif;max-width:40rem;margin:4rem auto;padding:0 1rem;line-height:1.5">
+<body style="font-family:system-ui,sans-serif;max-width:40rem;margin:4rem auto;padding:0 1rem;line-height:1.5;color:#0b0a33">
+<p><a href="/" style="color:#0000f5;font-weight:700;text-decoration:none">Tudo Macaé</a></p>
 <h1>${heading}</h1>
 <p>${message}</p>
-<p><a href="/">Ir para a página inicial do Tudo Macaé</a></p>
+<form action="/busca" method="get" role="search" style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:end;margin:1.5rem 0">
+<label for="q" style="flex-basis:100%">Procure o que você precisa:</label>
+<input id="q" name="q" type="search" placeholder="Ex.: eletricista, bolo de aniversário" style="flex:1;min-width:12rem;min-height:2.75rem;padding:0 .75rem;font:inherit;border:1px solid #94a3b8;border-radius:.5rem">
+<button type="submit" style="min-height:2.75rem;padding:0 1.25rem;font:inherit;font-weight:600;color:#fff;background:#0000f5;border:0;border-radius:.5rem">Buscar</button>
+</form>
+<ul style="padding-left:1.25rem">
+<li><a href="/negocios">Ver o catálogo de negócios</a></li>
+<li><a href="/">Ir para a página inicial do Tudo Macaé</a></li>
+</ul>
 </body>
 </html>`;
 }

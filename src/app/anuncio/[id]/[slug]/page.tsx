@@ -18,6 +18,7 @@ import { AdvertiserProfileAside } from "@/features/advertiser-profile/components
 import type { Category } from "@tudomacae/categories/model";
 import { getCategories } from "@/features/categories/actions/getCategories";
 import { createOpenGraph, createSocialDescription } from "@/lib/socialMetadata";
+import { presentAdText } from "@tudomacae/ads/adText";
 
 interface AdPageProps {
   params: Promise<{
@@ -129,88 +130,95 @@ async function CachedContent({ adId }: { adId: string }) {
 
   return (
     <div className="mx-auto max-w-4xl space-y-8">
+      {/* On phones the advertiser's contact follows the title, before the gallery and the long description. */}
       <div className={`
         grid grid-cols-1 gap-8
         md:grid-cols-3
       `}
       >
-        {/* Left Column: Images & Description */}
         <div className={`
-          space-y-8
+          space-y-2
           md:col-span-2
         `}
         >
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <h1 className="text-3xl font-bold">{ad.title}</h1>
-              <div className="flex flex-wrap items-center gap-2">
-                <CategoryBadge category={category} />
-                <SubcategoryBadge category={category} subcategory={subcategory} />
-                <span className="ml-2 text-sm text-muted-foreground">
-                  {formatSaoPauloDate(ad.createdAt)}
-                </span>
-              </div>
-            </div>
-            {ad.status === "active" && (
-              <PublicContentShare
-                content={{
-                  kind: "ad",
-                  id: ad.id,
-                  title: ad.title,
-                  canonicalPath: `/anuncio/${ad.id}/${ad.slug}`,
-                }}
-              />
-            )}
-          </div>
-
-          <AdGallery images={ad.images} title={ad.title} />
-
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2
-                id={`ad-description-${ad.id}`}
-                tabIndex={-1}
-                className="text-xl font-semibold"
-              >
-                Descrição
-              </h2>
-              <div className="flex flex-wrap gap-2">
-                <Suspense>
-                  <AdManagementControls adId={ad.id} />
-                </Suspense>
-              </div>
-            </div>
-
-            {ad.status === "paused" && (
-              <div className={`
-                rounded-md border border-destructive/20 bg-destructive/10 px-4
-                py-2 text-center text-destructive
-              `}
-              >
-                Este anúncio está pausado e pode não ter mais validade.
-                <br />
-                Entre com contato com o anunciante para mais informações.
-              </div>
-            )}
-
-            <div className="prose max-w-none prose-slate">
-              <p className={`
-                leading-relaxed whitespace-pre-wrap text-muted-foreground
-              `}
-              >
-                {ad.text}
-              </p>
-            </div>
+          <h1 className="text-3xl font-bold">{ad.title}</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <CategoryBadge category={category} />
+            <SubcategoryBadge category={category} subcategory={subcategory} />
+            <span className="ml-2 text-sm text-muted-foreground">
+              {formatSaoPauloDate(ad.createdAt)}
+            </span>
           </div>
         </div>
 
-        {/* Right Column: Advertiser Info */}
-        <div className="space-y-6">
+        <div className={`
+          space-y-6
+          md:col-start-3 md:row-span-3 md:row-start-1
+        `}
+        >
           <AdvertiserProfileAside
             profileId={ad.advertiserProfileId}
             adId={ad.id}
             sourcePath={`/anuncio/${ad.id}/${ad.slug}`}
           />
+        </div>
+
+        <div className="md:col-span-2">
+          <AdGallery images={ad.images} title={ad.title} />
+        </div>
+
+        <div className={`
+          space-y-4
+          md:col-span-2
+        `}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2
+              id={`ad-description-${ad.id}`}
+              tabIndex={-1}
+              className="text-xl font-semibold"
+            >
+              Descrição
+            </h2>
+            <div className="flex flex-wrap gap-2">
+              <Suspense>
+                <AdManagementControls adId={ad.id} />
+              </Suspense>
+            </div>
+          </div>
+
+          {ad.status === "paused" && (
+            <div className={`
+              rounded-md border border-destructive/20 bg-destructive/10 px-4
+              py-2 text-center text-destructive
+            `}
+            >
+              Este anúncio está pausado e pode não ter mais validade.
+              <br />
+              Entre com contato com o anunciante para mais informações.
+            </div>
+          )}
+
+          <div className="prose max-w-none prose-slate">
+            <p className={`
+              leading-relaxed whitespace-pre-wrap text-muted-foreground
+            `}
+            >
+              {presentAdText(ad.text)}
+            </p>
+          </div>
+
+          {ad.status === "active" && (
+            <PublicContentShare
+              className="border-t pt-4"
+              content={{
+                kind: "ad",
+                id: ad.id,
+                title: ad.title,
+                canonicalPath: `/anuncio/${ad.id}/${ad.slug}`,
+              }}
+            />
+          )}
         </div>
       </div>
     </div>

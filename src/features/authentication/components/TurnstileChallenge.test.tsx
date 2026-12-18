@@ -11,9 +11,10 @@ afterEach(() => {
   document.head.querySelectorAll("script").forEach(script => script.remove());
 });
 
-test("a widget that fails tells the person and records how often the check is unavailable", async () => {
+test("a widget that fails tells the person and records it once however often Turnstile retries", async () => {
   window.turnstile = {
     render: (_container, options) => {
+      (options["error-callback"] as () => void)();
       (options["error-callback"] as () => void)();
       return "widget";
     },
@@ -25,5 +26,6 @@ test("a widget that fails tells the person and records how often the check is un
 
   expect(await screen.findByRole("status")).toHaveTextContent("Não foi possível carregar a verificação de segurança.");
   expect(onUnavailable).toHaveBeenCalled();
+  expect(capture).toHaveBeenCalledOnce();
   expect(capture).toHaveBeenCalledWith("authentication_challenge_unavailable", { action: "login", cause: "widget" });
 });

@@ -9,9 +9,9 @@ export function presentAdText(text: string): string {
     .map(line => line
       .replace(/^(\s*)#{1,6}\s+/u, "$1")
       .replace(/^(\s*)[*+-]\s+/u, "$1• ")
-      .replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/gu, "$1 ($2)")
+      .replace(/\[([^[\]\n]+)\]\(([^()\s]+)\)/gu, "$1 ($2)")
       .replace(/\*\*(.+?)\*\*/gu, "$1")
       .replace(/__(.+?)__/gu, "$1")
-      .replace(/\s+#+\s*$/u, ""))
+      .replace(/(?<=\S)\s+#+\s*$/u, ""))
     .join("\n");
 }

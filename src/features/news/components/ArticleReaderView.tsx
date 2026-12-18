@@ -22,13 +22,7 @@ interface ArticleReaderViewProps {
 type ReaderSource = ArticleReaderContent["sources"][number];
 
 function headerMediaIdsOf(content: ArticleReaderContent) {
-  return articleHeaderMediaIds({
-    mediaIds: content.media.map(item => item.id),
-    ...(content.leadMediaId !== undefined ? { leadMediaId: content.leadMediaId } : {}),
-    ...(content.legacyHeaderMediaIds !== undefined
-      ? { legacyHeaderMediaIds: content.legacyHeaderMediaIds }
-      : {}),
-  });
+  return articleHeaderMediaIds({ ...content, mediaIds: content.media.map(item => item.id) });
 }
 
 function ReaderMetadata({ publishedAt, updatedAt, editorName }: {

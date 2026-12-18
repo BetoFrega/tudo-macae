@@ -8,3 +8,4 @@ export { PublicInformationNotice } from "./lib/ui/PublicInformationNotice";
 export { BusinessAdministrationStatus } from "./lib/ui/BusinessAdministrationStatus";
 export { BusinessClaimInvite } from "./lib/ui/BusinessClaimInvite";
 export type { IdentityImage, IdentityLink } from "./lib/ui/rendering";
+export { BusinessReferralPartners } from "./lib/ui/BusinessReferralPartners";

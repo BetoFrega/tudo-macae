@@ -1,5 +1,5 @@
 import type { createBusinessCatalog } from "@tudomacae/advertiser-identity/business";
-import type { createBusinessReferralProgress } from "@tudomacae/advertiser-identity/businessReferral";
+import type { createBusinessReferralPartners, createBusinessReferralProgress } from "@tudomacae/advertiser-identity/businessReferral";
 import type { createAdvertiserProfiles } from "@tudomacae/advertiser-identity/profiles";
 import type { createAdvertiserProfileAdministration } from "@tudomacae/advertiser-identity/administration";
 import type { createAdvertiserIdentityDeletion } from "@tudomacae/advertiser-identity/identityDeletion";
@@ -43,6 +43,7 @@ export async function assessBusinessUseCase(profile: Parameters<Business["assess
 }
 type ReferralProgress = ReturnType<typeof createBusinessReferralProgress>;
 const assessReferralBatch = route<ReferralProgress["assess"]>("business.referralProgress", profiles => ({ ids: profiles.map(profile => profile.id) }));
+export const getBusinessReferralPartnersUseCase = route<ReturnType<typeof createBusinessReferralPartners>["read"]>("business.referralPartners", first);
 export async function assessBusinessReferralsUseCase(profiles: Parameters<ReferralProgress["assess"]>[0]) {
   return inOwnedBatches(profiles, assessReferralBatch);
 }

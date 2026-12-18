@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { createBusinessReferralProgress } from "../businessReferral";
+import { createBusinessReferralPartners, createBusinessReferralProgress } from "../businessReferral";
 import type { AdvertiserProfileData } from "../model";
 import { profileFixture } from "./profileFixtures";
 
@@ -75,5 +75,47 @@ describe("referral progress", () => {
     expect(await progress.assess([business("ana", { identityType: "personal", referredBy: "trilhas" })])).toEqual([
       { businessId: "ana", hasWhatsapp: true, hasPublishedAd: true, validReferrals: 0, points: 10 },
     ]);
+  });
+});
+
+describe("referral partners on the public Business page", () => {
+  const retired = { categoryId: "food", subcategoryId: "retired" };
+  function partnersOf(profiles: AdvertiserProfileData[]) {
+    return createBusinessReferralPartners({
+      store: {
+        getById: async id => profiles.find(profile => profile.id === id) ?? null,
+        newestReferred: async (referrerId, limit) => profiles
+          .filter(profile => profile.referredBy === referrerId).sort((a, b) => b.createdAt - a.createdAt).slice(0, limit),
+      },
+      activityAreas: { isActive: async candidate => candidate.subcategoryId !== retired.subcategoryId },
+    });
+  }
+
+  test("names the public referrer and the public Businesses it referred, leaving out profiles the catalog does not show", async () => {
+    const partners = partnersOf([
+      business("trilhas"),
+      business("ana", { referredBy: "trilhas" }),
+      business("bia", { referredBy: "ana", identityType: "personal" }),
+      business("no-contact", { referredBy: "ana", contacts: [] }),
+      business("retired-area", { referredBy: "ana", activityAreas: [retired] }),
+      business("hidden-claimable", { referredBy: "ana", claimable: true }),
+    ]);
+    expect(await partners.read({ id: "ana" })).toEqual({ referrer: { id: "trilhas", title: "trilhas" }, referred: [{ id: "bia", title: "bia" }] });
+  });
+
+  test("leaves out a referrer that is no longer public", async () => {
+    const partners = partnersOf([business("trilhas", { contacts: [] }), business("ana", { referredBy: "trilhas" })]);
+    expect(await partners.read({ id: "ana" })).toEqual({ referred: [] });
+  });
+
+  test("shows no partners of a Business that is not public itself", async () => {
+    const partners = partnersOf([business("trilhas"), business("ana", { referredBy: "trilhas", contacts: [] }), business("bia", { referredBy: "ana" })]);
+    expect(await partners.read({ id: "ana" })).toEqual({ referred: [] });
+  });
+
+  test("shows at most the six newest public referred Businesses", async () => {
+    const referred = Array.from({ length: 8 }, (_, index) => business(`r${index}`, { referredBy: "ana", createdAt: index, ...(index === 7 ? { contacts: [] } : {}) }));
+    const partners = partnersOf([business("ana"), ...referred]);
+    expect((await partners.read({ id: "ana" })).referred.map(partner => partner.id)).toEqual(["r6", "r5", "r4", "r3", "r2", "r1"]);
   });
 });

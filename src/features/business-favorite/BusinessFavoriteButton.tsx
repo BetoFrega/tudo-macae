@@ -22,7 +22,7 @@ export function BusinessFavoriteButton({ businessId, signedIn, initialFavorited 
     const result = await setBusinessFavorite(businessId, next);
     // A stale session sends the next tap back through sign-in instead of repeating a save the server refuses.
     if (result.status === "signed-out") setHasSession(false);
-    setFailure(result.status === "saved" ? "" : result.status === "signed-out" ? "Sua sessão terminou. Toque de novo para entrar e favoritar." : "Não foi possível salvar o favorito. Tente de novo.");
+    setFailure(result.status === "saved" ? "" : result.status === "signed-out" ? "Sua sessão terminou. Toque de novo para entrar." : "Não foi possível salvar o favorito. Tente de novo.");
     if (result.status !== "saved") return false;
     setFavorited(result.favorited);
     const event = businessFavoriteEvent({ businessId, favorited: result.favorited });
@@ -44,7 +44,7 @@ export function BusinessFavoriteButton({ businessId, signedIn, initialFavorited 
             // A failed save keeps this button mounted so its error stays visible; the next tap saves without a new sign-in.
             openLoginModal(() => startTransition(async () => {
               setHasSession(true);
-              if (await save(true)) router.refresh();
+              if (await save(!favorited)) router.refresh();
             }), undefined, "favorite-business", event.currentTarget);
             return;
           }

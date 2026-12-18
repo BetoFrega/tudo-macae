@@ -77,9 +77,21 @@ test("when the session has ended, says so and sends the next tap through sign-in
   mocks.setBusinessFavorite.mockResolvedValue({ status: "signed-out" });
   renderButton({ signedIn: true, initialFavorited: false });
   await userEvent.click(screen.getByRole("button", { name: "Favoritar" }));
-  expect(await screen.findByRole("status")).toHaveTextContent("Sua sessão terminou. Toque de novo para entrar e favoritar.");
+  expect(await screen.findByRole("status")).toHaveTextContent("Sua sessão terminou. Toque de novo para entrar.");
 
   await userEvent.click(screen.getByRole("button", { name: "Favoritar" }));
   expect(mocks.openLoginModal).toHaveBeenCalledTimes(1);
   expect(mocks.setBusinessFavorite).toHaveBeenCalledTimes(1);
+});
+
+test("an unfavorite whose session had ended is the change saved after signing in again", async () => {
+  mocks.setBusinessFavorite.mockResolvedValueOnce({ status: "signed-out" }).mockResolvedValueOnce({ status: "saved", favorited: false });
+  renderButton({ signedIn: true, initialFavorited: true });
+  await userEvent.click(screen.getByRole("button", { name: "Favoritado" }));
+  await screen.findByText("Sua sessão terminou. Toque de novo para entrar.");
+  await userEvent.click(screen.getByRole("button", { name: "Favoritado" }));
+  mocks.openLoginModal.mock.calls[0]![0]();
+
+  expect(await screen.findByRole("button", { name: "Favoritar" })).toHaveAttribute("aria-pressed", "false");
+  expect(mocks.setBusinessFavorite.mock.calls).toEqual([["trilhas", false], ["trilhas", false]]);
 });

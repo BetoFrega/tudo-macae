@@ -24,11 +24,7 @@ import type { Category } from "@tudomacae/categories/model";
 import { getCategories } from "@/features/categories/actions/getCategories";
 import { resolveBusinessActivities } from "@/features/business/resolveBusinessActivities";
 import { getBusinessReferralPartnersUseCase, getBusinessUseCase } from "@/packages/classifieds-api";
-import {
-  businessCanonicalPath,
-  businessClaimPath,
-  businessMetadataDescription,
-} from "@tudomacae/advertiser-identity/businessPresentation";
+import { businessCanonicalPath, businessClaimPath, businessMetadataDescription } from "@tudomacae/advertiser-identity/businessPresentation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Loading } from "@/components/ui/loading";

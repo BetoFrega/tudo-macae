@@ -8,6 +8,14 @@ import { ACCOUNT_REMINDER_CHANGED_EVENT } from "../accountReminderEvents";
 import { readAccountReminderFromBrowser, type AccountReminderValue } from "../readAccountStatus";
 import { Button } from "@tudomacae/react-primitives/button";
 
+// Business pages go live without a confirmed e-mail; on their forms the Ad reminder is off-topic.
+const businessForm = /^\/minha-conta\/perfis\/(?:novo|[^/]+\/editar)$/u;
+
+function shownReminder(snapshot: { accountKey: string; reminder: AccountReminderValue } | undefined, accountKey: string | undefined, emailVerified: boolean, pathname: string) {
+  if (!snapshot || snapshot.accountKey !== accountKey) return null;
+  return !emailVerified && businessForm.test(pathname) ? null : snapshot.reminder;
+}
+
 export function AccountReminder() {
   const { user, verificationError } = useAuth();
   const uid = user?.uid;
@@ -41,7 +49,7 @@ export function AccountReminder() {
       window.removeEventListener(ACCOUNT_REMINDER_CHANGED_EVENT, refresh);
     };
   }, [uid, accountKey, pathname, publication]);
-  const reminder = snapshot && snapshot.accountKey === accountKey ? snapshot.reminder : null;
+  const reminder = shownReminder(snapshot, accountKey, user?.emailVerified ?? false, pathname);
   if (!user || !reminder) return null;
   return (
     <aside aria-label="Pendência da conta" className="border-b bg-muted">

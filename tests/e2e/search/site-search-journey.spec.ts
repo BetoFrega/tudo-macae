@@ -68,6 +68,15 @@ test("mantenedor busca pelo cabeçalho, filtra por tipo, compartilha a busca e a
       await expect(filters.getByRole("link", { name: "Negócios", exact: true })).toHaveAttribute("aria-current", "page");
     });
 
+    await test.step("a busca do catálogo de Negócios abre os resultados já filtrados", async () => {
+      await page.goto("/negocios");
+      const field = pageObject(page).getByRole("main").getByRole("searchbox", { name: "O que você procura?" });
+      await field.fill(title);
+      await click(pageObject(page).getByRole("main").getByRole("button", { name: "Buscar" }));
+      await expect(page).toHaveURL(url => url.pathname === "/busca" && url.searchParams.get("tipo") === "negocios" && url.searchParams.get("q") === title);
+      await expect(results.getByRole("listitem")).toHaveCount(1);
+    });
+
     await test.step("o endereço compartilhado reabre a mesma busca", async () => {
       const shared = await browser.newContext();
       try {

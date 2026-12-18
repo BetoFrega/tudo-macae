@@ -23,6 +23,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { Loading } from "@/components/ui/loading";
 import { registrationVisible } from "@/integrations/advertiser-identity/registrationVisibility";
+import { SiteSearchForm } from "@/components/site-search/SiteSearchForm";
 
 export const metadata: Metadata = {
   other: siteSearchResultTypeMeta("page"),
@@ -113,6 +114,7 @@ function CatalogHeader({ selection: { category, subcategory } }: { selection: Ca
       <p className="mt-2 text-muted-foreground">
         Explore lojas, serviços e profissionais que atendem em Macaé.
       </p>
+      <SiteSearchForm surface="catalog" filter="businesses" className="mt-4" />
       {category && (
         <p className="mt-2 text-sm font-medium text-primary">
           {category.name}

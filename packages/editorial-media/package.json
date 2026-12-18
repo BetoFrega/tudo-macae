@@ -19,7 +19,8 @@
   "dependencies": {
     "@tudomacae/editorial-access": "workspace:*",
     "@tudomacae/media": "workspace:*",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "@tudomacae/service-origin": "workspace:*"
   },
   "devDependencies": { "typescript": "^6", "vitest": "^5.1.2", "@types/node": "^26" }
 }

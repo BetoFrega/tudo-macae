@@ -15,7 +15,8 @@
     "zod": "^4.6.7",
     "@tudomacae/classifieds-persistence": "workspace:*",
     "@tudomacae/classifieds-photos": "workspace:*",
-    "@tudomacae/ads": "workspace:*"
+    "@tudomacae/ads": "workspace:*",
+    "@tudomacae/service-origin": "workspace:*"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",

@@ -24,11 +24,7 @@ import type { Category } from "@tudomacae/categories/model";
 import { getCategories } from "@/features/categories/actions/getCategories";
 import { resolveBusinessActivities } from "@/features/business/resolveBusinessActivities";
 import { getBusinessReferralPartnersUseCase, getBusinessUseCase } from "@/packages/classifieds-api";
-import {
-  businessCanonicalPath,
-  businessClaimPath,
-  businessMetadataDescription,
-} from "@tudomacae/advertiser-identity/businessPresentation";
+import { businessCanonicalPath, businessClaimPath, businessMetadataDescription } from "@tudomacae/advertiser-identity/businessPresentation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Loading } from "@/components/ui/loading";
@@ -169,9 +165,7 @@ export async function BusinessContent({ params, searchParams }: BusinessPageProp
                 isClaimable={business.isClaimable === true}
               />
             </div>
-            {claimReleased && business.isClaimable === true && (
-              <BusinessClaimInvite href={businessClaimPath(business)} Link={IdentityAppLink} />
-            )}
+            {claimReleased && business.isClaimable === true && <BusinessClaimInvite href={businessClaimPath(business)} Link={IdentityAppLink} />}
           </div>
         </header>
 
@@ -184,7 +178,6 @@ export async function BusinessContent({ params, searchParams }: BusinessPageProp
           categories={categories}
           firstActivity={firstActivity}
         />
-
         <Suspense fallback={null}><BusinessPartners businessId={id} /></Suspense>
 
         <Suspense fallback={null}><BusinessContestLink business={business} /></Suspense>

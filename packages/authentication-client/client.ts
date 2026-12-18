@@ -1,4 +1,5 @@
 import { createAuthenticationDiagnostics, type AuthenticationDiagnosticEvent } from "@tudomacae/authentication/diagnostics";
+import { parseServiceOrigin } from "@tudomacae/service-origin";
 import z from "zod";
 import type { SessionResolution } from "@tudomacae/authentication/session";
 import {
@@ -43,24 +44,8 @@ export function createAuthenticationClient(configuration: {
     write: (event: AuthenticationDiagnosticEvent) => void;
   };
 }) {
-  const origin = new URL(configuration.origin);
+  const origin = parseServiceOrigin(configuration, "Invalid authentication authority configuration");
   const publicOrigin = new URL(configuration.publicOrigin);
-  if (
-    (origin.protocol !== "https:"
-      && !(
-        configuration.allowLocal
-        && origin.protocol === "http:"
-        && ["localhost", "127.0.0.1", "authentication.test"].includes(
-          origin.hostname,
-        )
-      ))
-      || origin.username
-      || origin.password
-      || origin.pathname !== "/"
-      || origin.search
-      || origin.hash
-  )
-    throw new Error("Invalid authentication authority configuration");
   async function attachRuntimeIdentity(headers: Headers, diagnostics: ReturnType<typeof createAuthenticationDiagnostics>) {
     if (headers.has("authorization") || !configuration.runtimeIdentityToken) return;
     try {

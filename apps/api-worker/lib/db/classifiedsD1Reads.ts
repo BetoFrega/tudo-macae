@@ -10,8 +10,8 @@ type Ordering = { descending: boolean; orderColumns: string; sort: string };
 type Candidates = { sql: string; bindings: Binding[] };
 
 const columns = "kind, namespace, id, body, version, source_version";
-/** Past this many Perfis one read stops fitting a request; the catalog order then needs a stored projection. */
-export const BUSINESS_CATALOG_READ_LIMIT = 5_000;
+/** Response budget of the one-read catalog; legacy bodies near recordBytes push the rest to paged reads. */
+export const BUSINESS_CATALOG_READ_BYTES = 8 * persistenceLimits.pageBytes;
 
 function pageLimit(query: RecordQuery) {
   const limit = query.limit ?? persistenceLimits.pageItems;
@@ -255,11 +255,17 @@ export function createD1Reads({ sql, epochSql, batch }: D1Statements) {
   /** One round trip for what paged reads took one per 24 Perfis: ~360 Perfis weighed ~190 KB on 2026-12-18. */
   async function businessCatalog(filter: { activityArea?: CatalogActivityArea }): Promise<BusinessCatalogRows> {
     const area = filter.activityArea;
-    const [profiles, areas] = await batch([
-      sql(`SELECT ${columns} FROM classifieds_records WHERE kind = 'profile'${area
-        ? " AND namespace = '' AND id IN (SELECT profile_id FROM classifieds_areas WHERE category_id = ? AND subcategory_id = ?)"
-        : ""} ORDER BY normalized_title, namespace, id LIMIT ?`,
-      ...(area ? [identifier(area.categoryId), identifier(area.subcategoryId)] : []), BUSINESS_CATALOG_READ_LIMIT + 1),
+    const sort = "normalized_title ASC, namespace ASC, id ASC";
+    const [epoch, profiles, areas] = await batch([
+      epochSql(kindScope("profile")),
+      sql(`WITH candidates AS (
+        SELECT ${columns}, normalized_title FROM classifieds_records WHERE kind = 'profile'${area
+          ? " AND namespace = '' AND id IN (SELECT profile_id FROM classifieds_areas WHERE category_id = ? AND subcategory_id = ?)"
+          : ""}
+      ), sized AS (
+        SELECT *, sum(length(CAST(body AS BLOB)) + 256) OVER (ORDER BY ${sort}) bytes, count(*) OVER () total FROM candidates
+      ) SELECT kind, namespace, id, body, version, source_version, total FROM sized WHERE bytes <= ? ORDER BY ${sort}`,
+      ...(area ? [identifier(area.categoryId), identifier(area.subcategoryId)] : []), BUSINESS_CATALOG_READ_BYTES),
       // Same rule as activityAreaActive: both records carry isActive true and neither is deleting.
       sql(`SELECT s.namespace category_id, s.id subcategory_id FROM classifieds_records s
         JOIN classifieds_records c ON c.kind = 'category' AND c.namespace = '' AND c.id = s.namespace
@@ -267,12 +273,13 @@ export function createD1Reads({ sql, epochSql, batch }: D1Statements) {
           AND json_type(s.body, '$.isActive') = 'true' AND coalesce(json_type(s.body, '$.deleting'), '') <> 'true'
           AND json_type(c.body, '$.isActive') = 'true' AND coalesce(json_type(c.body, '$.deleting'), '') <> 'true'`),
     ], "page");
-    const rows = profiles!.results as Row[];
-    if (rows.length > BUSINESS_CATALOG_READ_LIMIT) throw new PersistenceLimit();
+    const rows = profiles!.results as (Row & { total: number })[];
     return {
       profiles: rows.map(stored),
       activeAreas: (areas!.results as { category_id: string; subcategory_id: string }[])
         .map(row => ({ categoryId: row.category_id, subcategoryId: row.subcategory_id })),
+      version: (epoch!.results[0] as Epoch).version,
+      complete: rows.length === (rows[0]?.total ?? 0),
     };
   }
   return { readPoint, page, adSitemap, businessCatalog };

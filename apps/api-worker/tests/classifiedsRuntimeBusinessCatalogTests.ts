@@ -57,6 +57,18 @@ test("business catalog continues past a page the byte window cut short", async (
   expect([...first.items, ...rest].map(item => item.id).sort()).toEqual(["a", "b", "c", "d"]);
 });
 
+test("business catalog pages the rest of one read the response budget cut", async () => {
+  await catalogTaxonomy();
+  // 22 legacy bodies of 400 KB overflow the one-read budget of 8 pages; the rest comes from paged reads.
+  const large = (index: number) => business(`l${String(index).padStart(2, "0")}`, `Legado ${String(index).padStart(2, "0")}`, { description: "x".repeat(400_000) });
+  for (let index = 0; index < 22; index += 2) await seed(large(index), large(index + 1));
+  await seed(business("z", "Zulu"));
+
+  const sitemap = ids.parse((await capability("business.sitemap", null, anonymous)).value);
+
+  expect(sitemap).toEqual([...Array.from({ length: 22 }, (_, index) => `l${String(index).padStart(2, "0")}`), "z"]);
+});
+
 test("business catalog sitemap, represented areas and preview read every D1 page", async () => {
   await catalogTaxonomy();
   await seed(...Array.from({ length: 30 }, (_, index) => business(`p${String(index).padStart(2, "0")}`, `Negócio ${String(index).padStart(2, "0")}`)));

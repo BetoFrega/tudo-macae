@@ -52,7 +52,8 @@ export interface RecordPage {
 /** Sitemap projection of one Anúncio; values come from its stored body unvalidated. */
 export interface AdSitemapRow { id: string; slug: unknown; lastModified: unknown }
 export interface CatalogActivityArea { categoryId: string; subcategoryId: string }
-export interface BusinessCatalogRows { profiles: StoredRecord[]; activeAreas: CatalogActivityArea[] }
+/** `complete` is false when the response budget cut the Perfis; page the rest pinned to `version`. */
+export interface BusinessCatalogRows { profiles: StoredRecord[]; activeAreas: CatalogActivityArea[]; version: number; complete: boolean }
 export interface OperationIntent {
   actorId: string;
   key: string;

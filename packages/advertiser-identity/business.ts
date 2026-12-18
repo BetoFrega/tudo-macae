@@ -116,17 +116,9 @@ export function createBusinessCatalog(dependencies: {
 
   async function collectAll(query: BusinessListQuery): Promise<BusinessPublicData[]> {
     const activityAreas = memoizedActivityAreas(dependencies.activityAreas);
-    const profiles: AdvertiserProfileData[] = [];
-    let position: BusinessCatalogPosition | undefined;
-    do {
-      const page = await dependencies.store.listCandidates({
-        ...query.candidateFilter,
-        ...(position ? { after: position } : {}),
-        limit: 50,
-      });
-      profiles.push(...page.items.map(({ profile }) => profile));
-      position = page.next;
-    } while (position);
+    const profiles = await dependencies.store.listAllCandidates(
+      query.candidateFilter.activityArea ? { activityArea: query.candidateFilter.activityArea } : {},
+    );
     // Each distinct activity area costs a store round trip; awaiting them one profile at a time made a
     // catalog read wait for every area in sequence.
     const businesses = await Promise.all(profiles.map(profile => toListedBusiness(profile, activityAreas)));
@@ -196,20 +188,12 @@ export function createBusinessCatalog(dependencies: {
     },
     async listRepresentedActivityAreas(): Promise<ActivityArea[]> {
       const represented = new Map<string, ActivityArea>();
-      let position: BusinessCatalogPosition | undefined;
-      do {
-        const page = await dependencies.store.listCandidates({
-          ...(position ? { after: position } : {}),
-          limit: 50,
-        });
-        for (const { profile } of page.items) {
-          if (profile.testFixture || !isPublicCatalogCandidate(profile)) continue;
-          for (const area of profile.activityAreas ?? []) {
-            represented.set(`${area.categoryId}:${area.subcategoryId}`, area);
-          }
+      for (const profile of await dependencies.store.listAllCandidates({})) {
+        if (profile.testFixture || !isPublicCatalogCandidate(profile)) continue;
+        for (const area of profile.activityAreas ?? []) {
+          represented.set(`${area.categoryId}:${area.subcategoryId}`, area);
         }
-        position = page.next;
-      } while (position);
+      }
       return [...represented.values()];
     },
     async list(input: BusinessListInput): Promise<BusinessListPage> {
@@ -239,28 +223,20 @@ export function createBusinessCatalog(dependencies: {
         score: number;
       }> = [];
       const activityAreas = memoizedActivityAreas(dependencies.activityAreas);
-      let position: BusinessCatalogPosition | undefined;
-      do {
-        const page = await dependencies.store.listCandidates({
-          ...(position ? { after: position } : {}),
-          limit: 50,
+      const businesses = await Promise.all((await dependencies.store.listAllCandidates({}))
+        .map(profile => categoryBusiness(profile, categoryId, activityAreas)));
+      for (const business of businesses) {
+        if (!business) continue;
+        ranked.push({
+          business,
+          score: deterministicRotationScore(
+            `${input.civilDate}:${business.id}:${categoryId}`,
+          ),
         });
-        const businesses = await Promise.all(page.items.map(({ profile }) =>
-          categoryBusiness(profile, categoryId, activityAreas)));
-        for (const business of businesses) {
-          if (!business) continue;
-          ranked.push({
-            business,
-            score: deterministicRotationScore(
-              `${input.civilDate}:${business.id}:${categoryId}`,
-            ),
-          });
-          ranked.sort((left, right) =>
-            left.score - right.score || left.business.id.localeCompare(right.business.id));
-          if (ranked.length > 6) ranked.pop();
-        }
-        position = page.next;
-      } while (position);
+      }
+      ranked.sort((left, right) =>
+        left.score - right.score || left.business.id.localeCompare(right.business.id));
+      ranked.splice(6);
 
       return ranked.map(candidate => candidate.business);
     },

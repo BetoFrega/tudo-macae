@@ -1,5 +1,5 @@
 import { AD_SITEMAP_READ_LIMIT } from "@tudomacae/ads/publicAdSitemap";
-import { PersistenceConflict, PersistenceLimit, type AdSitemapRow, type RecordKind, type RecordPage, type RecordQuery, type StoredRecord } from "@tudomacae/classifieds-persistence";
+import { PersistenceConflict, PersistenceLimit, type AdSitemapRow, type BusinessCatalogRows, type CatalogActivityArea, type RecordKind, type RecordPage, type RecordQuery, type StoredRecord } from "@tudomacae/classifieds-persistence";
 import { byteLength, persistenceLimits } from "@tudomacae/classifieds-persistence/records";
 import { normalizeBusinessName } from "@tudomacae/advertiser-identity/business";
 import { codec, identifier, identityScope, kindScope, pointScope, stored, type D1Statements, type Epoch, type Row } from "./classifiedsD1Statements";
@@ -10,6 +10,8 @@ type Ordering = { descending: boolean; orderColumns: string; sort: string };
 type Candidates = { sql: string; bindings: Binding[] };
 
 const columns = "kind, namespace, id, body, version, source_version";
+/** Past this many Perfis one read stops fitting a request; the catalog order then needs a stored projection. */
+export const BUSINESS_CATALOG_READ_LIMIT = 5_000;
 
 function pageLimit(query: RecordQuery) {
   const limit = query.limit ?? persistenceLimits.pageItems;
@@ -250,5 +252,28 @@ export function createD1Reads({ sql, epochSql, batch }: D1Statements) {
     return (result!.results as { id: string; slug: unknown; last_modified: unknown }[])
       .map(row => ({ id: row.id, slug: row.slug, lastModified: row.last_modified }));
   }
-  return { readPoint, page, adSitemap };
+  /** One round trip for what paged reads took one per 24 Perfis: ~360 Perfis weighed ~190 KB on 2026-12-18. */
+  async function businessCatalog(filter: { activityArea?: CatalogActivityArea }): Promise<BusinessCatalogRows> {
+    const area = filter.activityArea;
+    const [profiles, areas] = await batch([
+      sql(`SELECT ${columns} FROM classifieds_records WHERE kind = 'profile'${area
+        ? " AND namespace = '' AND id IN (SELECT profile_id FROM classifieds_areas WHERE category_id = ? AND subcategory_id = ?)"
+        : ""} ORDER BY normalized_title, namespace, id LIMIT ?`,
+      ...(area ? [identifier(area.categoryId), identifier(area.subcategoryId)] : []), BUSINESS_CATALOG_READ_LIMIT + 1),
+      // Same rule as activityAreaActive: both records carry isActive true and neither is deleting.
+      sql(`SELECT s.namespace category_id, s.id subcategory_id FROM classifieds_records s
+        JOIN classifieds_records c ON c.kind = 'category' AND c.namespace = '' AND c.id = s.namespace
+        WHERE s.kind = 'subcategory'
+          AND json_type(s.body, '$.isActive') = 'true' AND coalesce(json_type(s.body, '$.deleting'), '') <> 'true'
+          AND json_type(c.body, '$.isActive') = 'true' AND coalesce(json_type(c.body, '$.deleting'), '') <> 'true'`),
+    ], "page");
+    const rows = profiles!.results as Row[];
+    if (rows.length > BUSINESS_CATALOG_READ_LIMIT) throw new PersistenceLimit();
+    return {
+      profiles: rows.map(stored),
+      activeAreas: (areas!.results as { category_id: string; subcategory_id: string }[])
+        .map(row => ({ categoryId: row.category_id, subcategoryId: row.subcategory_id })),
+    };
+  }
+  return { readPoint, page, adSitemap, businessCatalog };
 }

@@ -45,6 +45,8 @@ export interface BusinessCatalogStore {
     after?: BusinessCatalogPosition;
     limit: number;
   }): Promise<BusinessCatalogCandidatePage>;
+  /** Every candidate in normalized-title order from one read; catalog-wide orderings need the whole set. */
+  listAllCandidates(input: { activityArea?: ActivityArea }): Promise<AdvertiserProfileData[]>;
 }
 
 export interface ActiveActivityAreas {

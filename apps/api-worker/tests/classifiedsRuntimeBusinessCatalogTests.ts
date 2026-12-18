@@ -132,3 +132,17 @@ test("business referral partners lists only public partners without a session, i
   expect(partners.parse(three.value).referred).toEqual([{ id: "duda" }, { id: "caio" }, { id: "bia" }]);
   expect(statements(three.metrics)).toBe(statements(one.metrics));
 });
+
+test("an uncached catalog read reaches D1 a fixed number of times, whatever the catalog's size", async () => {
+  // Each D1 batch is a round trip from the visitor's data center to the primary; a read that pages Perfis
+  // or checks Áreas one by one grows with the catalog and took ~5 s in production.
+  const areas = ["one", "two", "three", "four"].map(id => ({ categoryId: "category", subcategoryId: id }));
+  await seed(category("category"), ...areas.map(area => subcategory(area.subcategoryId, "category")));
+  await seed(...Array.from({ length: 60 }, (_, index) =>
+    business(`p${String(index).padStart(2, "0")}`, `Negócio ${index}`, { activityAreas: [areas[index % areas.length]] })));
+
+  const listed = await capability("business.list", { categoryId: "category" }, anonymous);
+
+  expect(page.parse(listed.value).items).toHaveLength(20);
+  expect(listed.metrics.length).toBeLessThanOrEqual(2);
+});

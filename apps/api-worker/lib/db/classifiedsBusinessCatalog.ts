@@ -11,8 +11,16 @@ const position = (record: StoredRecord): BusinessCatalogPosition => ({ normalize
  * store reads is pinned to its first page's version, so one catalog operation scans a single snapshot. */
 export function createClassifiedsBusinessCatalogStore(persistence: ClassifiedsPersistence, photoUrl?: (path: string) => string) {
   let version: number | undefined;
+  // Filled by listAllCandidates from the same batch as the Perfis, so a full-catalog read checks Áreas in memory.
+  let activeAreas: Set<string> | undefined;
+  const areaKey = (area: ActivityArea) => JSON.stringify([area.categoryId, area.subcategoryId]);
   return {
     store: {
+      async listAllCandidates(input: { activityArea?: ActivityArea }) {
+        const catalog = await persistence.businessCatalog(input.activityArea ? { activityArea: input.activityArea } : {});
+        activeAreas = new Set(catalog.activeAreas.map(areaKey));
+        return catalog.profiles.map(record => profileData(record, photoUrl));
+      },
       async getById(id: string) {
         const record = await persistence.read("profile", id);
         return record ? profileData(record, photoUrl) : null;
@@ -40,7 +48,9 @@ export function createClassifiedsBusinessCatalogStore(persistence: ClassifiedsPe
         };
       },
     },
-    activityAreas: { isActive: (area: ActivityArea) => activityAreaActive(persistence, area) },
+    activityAreas: {
+      isActive: async (area: ActivityArea) => activeAreas ? activeAreas.has(areaKey(area)) : activityAreaActive(persistence, area),
+    },
   };
 }
 

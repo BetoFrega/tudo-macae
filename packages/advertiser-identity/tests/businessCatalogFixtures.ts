@@ -41,6 +41,19 @@ export function fixture(
       async getById(id) {
         return records.find(record => record.id === id) ?? null;
       },
+      async listAllCandidates(input) {
+        calls.push(input);
+        return records
+          .filter(record => !input.activityArea
+            || record.activityAreas?.some(area =>
+              area.categoryId === input.activityArea?.categoryId
+              && area.subcategoryId === input.activityArea.subcategoryId,
+            ))
+          .sort((left, right) =>
+            normalizeBusinessName(left.title).localeCompare(normalizeBusinessName(right.title), "pt-BR")
+            || left.id.localeCompare(right.id),
+          );
+      },
       async listCandidates(input): Promise<BusinessCatalogCandidatePage> {
         calls.push(input);
         const filtered = records

@@ -101,6 +101,7 @@ describe("business catalog listing", () => {
       activityAreas: { isActive: async () => true },
       store: {
         async getById() { return null; },
+        async listAllCandidates() { return []; },
         async listCandidates(input) {
           calls.push(input);
           if (input.after) return { items: [] };

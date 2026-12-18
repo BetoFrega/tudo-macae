@@ -127,7 +127,9 @@ describe("not found pages", () => {
     expect(response.headers.has("x-middleware-rewrite")).toBe(false);
     const body = await response.text();
     expect(body).toContain("<html lang=\"pt-BR\">");
-    expect(body).toContain("<a href=\"/\">");
+    expect(body).toContain("<a href=\"/\"");
+    expect(body).toContain("<form action=\"/busca\" method=\"get\" role=\"search\"");
+    expect(body).toContain("<a href=\"/negocios\">");
     expect(body).not.toContain("padaria");
   });
 });

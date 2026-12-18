@@ -225,6 +225,15 @@ test("a request that reaches D1 logs its round trips under a bounded route and o
   }
 });
 
+test("a tRPC HTTP batch of procedures is not attributed to one operation", async () => {
+  await readD1Usage();
+  const operations = ["categories.list", "subcategories.list"].map((operation, index) => [index, { operation, input: operation === "categories.list" ? { limit: 10 } : { categoryId: "none", limit: 10 } }]);
+  await runtime.dispatchFetch(`https://authentication.test/api/trpc/classifiedsRead,classifiedsRead?batch=1&input=${encodeURIComponent(JSON.stringify(Object.fromEntries(operations)))}`, {
+    headers: { "authorization": `Bearer ${serviceToken}`, "x-authentication-client-ip": "203.0.113.7", "x-classifieds-protocol": "1" },
+  });
+  expect(await readD1Usage()).toEqual([expect.objectContaining({ route: "/api/trpc/:procedure", operation: "multiple" })]);
+});
+
 test("a request answered without persistence batches logs no D1 usage", async () => {
   await readD1Usage();
   await runtime.dispatchFetch("https://authentication.test/api/trpc/unknownProcedure", { headers: { "authorization": `Bearer ${serviceToken}`, "x-authentication-client-ip": "203.0.113.7" } });

@@ -116,7 +116,7 @@ export function createBusinessCatalog(dependencies: {
 
   async function collectAll(query: BusinessListQuery): Promise<BusinessPublicData[]> {
     const activityAreas = memoizedActivityAreas(dependencies.activityAreas);
-    const items: BusinessPublicData[] = [];
+    const profiles: AdvertiserProfileData[] = [];
     let position: BusinessCatalogPosition | undefined;
     do {
       const page = await dependencies.store.listCandidates({
@@ -124,13 +124,14 @@ export function createBusinessCatalog(dependencies: {
         ...(position ? { after: position } : {}),
         limit: 50,
       });
-      for (const { profile } of page.items) {
-        const business = await toListedBusiness(profile, activityAreas);
-        if (business && inCategory(business, query.categoryId)) items.push(business);
-      }
+      profiles.push(...page.items.map(({ profile }) => profile));
       position = page.next;
     } while (position);
-    return items;
+    // Each distinct activity area costs a store round trip; awaiting them one profile at a time made a
+    // catalog read wait for every area in sequence.
+    const businesses = await Promise.all(profiles.map(profile => toListedBusiness(profile, activityAreas)));
+    return businesses.filter((business): business is BusinessPublicData =>
+      business !== null && inCategory(business, query.categoryId));
   }
 
   async function rotatingPage(
@@ -244,8 +245,9 @@ export function createBusinessCatalog(dependencies: {
           ...(position ? { after: position } : {}),
           limit: 50,
         });
-        for (const { profile } of page.items) {
-          const business = await categoryBusiness(profile, categoryId, activityAreas);
+        const businesses = await Promise.all(page.items.map(({ profile }) =>
+          categoryBusiness(profile, categoryId, activityAreas)));
+        for (const business of businesses) {
           if (!business) continue;
           ranked.push({
             business,

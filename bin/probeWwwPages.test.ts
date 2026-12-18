@@ -28,3 +28,15 @@ test("recovers when a retry renders the page", async () => {
   const request = async () => ++calls === 1 ? new Response(null, { status: 503 }) : page({ "x-terms-worker-version": version });
   await expect(probeWebPages(undefined, { request, timing })).resolves.toBeUndefined();
 });
+
+test("marks a Cloudflare challenge as unmeasured instead of down", async () => {
+  const request = async () => new Response(null, { status: 403, headers: { "cf-mitigated": "challenge" } });
+  await expect(probeWebPages(undefined, { request, timing })).rejects.toMatchObject({
+    message: "Web page probe failed: GET /: Cloudflare challenged the probe", challenged: true,
+  });
+});
+
+test("keeps a plain 403 as a failure", async () => {
+  const request = async () => new Response(null, { status: 403 });
+  await expect(probeWebPages(undefined, { request, timing })).rejects.toMatchObject({ challenged: false });
+});

@@ -35,7 +35,7 @@ async function readPage(request, path, timeoutMs) {
     const version = response.headers.get(workerVersionHeader);
     if (response.status !== 200 || version === null) {
       await response.body?.cancel().catch(() => {});
-      return { status: response.status, version };
+      return { status: response.status, version, challenged: response.headers.get("cf-mitigated") === "challenge" };
     }
     return { status: response.status, version, body: await Promise.race([response.text(), expired]) };
   }
@@ -43,6 +43,11 @@ async function readPage(request, path, timeoutMs) {
     clearTimeout(timer);
   }
 }
+
+/** A Cloudflare challenge to the prober says nothing about what visitors get. */
+const challengeFailure = "Cloudflare challenged the probe";
+
+const statusFailure = page => page.challenged ? challengeFailure : `HTTP ${page.status}`;
 
 /** With no `expectedVersion`, any web Worker version serves. */
 const servesVersion = (version, expectedVersion) =>
@@ -58,7 +63,7 @@ async function pageFailure(request, path, expectedVersion, timeoutMs) {
       ? `GET ${path}: no complete response within ${timeoutMs} ms`
       : `GET ${path}: request failed`;
   }
-  if (page.status !== 200) return `GET ${path}: HTTP ${page.status}`;
+  if (page.status !== 200) return `GET ${path}: ${statusFailure(page)}`;
   if (!servesVersion(page.version, expectedVersion)) {
     return `GET ${path}: served ${page.version && versionPattern.test(page.version) ? page.version : "no web Worker version"}`;
   }
@@ -76,7 +81,9 @@ export async function probeWebPages(expectedVersion, { request = fetch, wait = d
     for (;;) {
       const failure = await pageFailure(request, path, expectedVersion, timing.responseTimeoutMs);
       if (!failure) break;
-      if (retries === 0) throw new Error(`Web page probe failed: ${failure}`);
+      if (retries === 0) {
+        throw Object.assign(new Error(`Web page probe failed: ${failure}`), { challenged: failure.endsWith(challengeFailure) });
+      }
       retries -= 1;
       await wait(timing.retryDelayMs);
     }

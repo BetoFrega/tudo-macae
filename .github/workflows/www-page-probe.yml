@@ -3,7 +3,8 @@ name: www page probe
 # Detects www failing to render outside a deploy: the delivery page gate only runs while a
 # release publishes, and the edge probe runs weekly. Exit 1 from bin/probe-www-pages.mjs means
 # /, /termos-e-condicoes or /noticias did not render a complete page from the web Worker
-# through about a minute of retries.
+# through about a minute of retries; exit 2 means Cloudflare challenged the runner, which says
+# nothing about visitors, so it warns without a ticket.
 #
 # Cost: about 96 runs a day of under a minute, free on this public repository, and 3 page
 # requests per run. Review if it raises a ticket that production did not deserve.
@@ -46,7 +47,12 @@ jobs:
         run: |
           set +e
           node bin/probe-www-pages.mjs 2>&1 | tee probe-output.txt
-          echo "status=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+          status=${PIPESTATUS[0]}
+          if [ "$status" = "2" ]; then
+            echo "::warning::Cloudflare challenged the probe; www was not measured."
+            status=0
+          fi
+          echo "status=$status" >> "$GITHUB_OUTPUT"
 
       # One open ticket at a time: a repeat failure comments on it, so the maintainer gets one
       # thread per outage. Closing the ticket re-arms the alert.

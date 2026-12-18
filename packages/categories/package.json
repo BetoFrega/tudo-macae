@@ -20,7 +20,7 @@
     "@tudomacae/react-primitives": "workspace:*",
     "@hookform/resolvers": "^7.0.20",
     "react-hook-form": "^7.93.0",
-    "lucide-react": "^1.91.0"
+    "lucide-react": "^1.92.0"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",

@@ -6,7 +6,7 @@ import { repositoryRoot } from "../../../bin/appPorts";
 import { playwrightTarget } from "../../../bin/playwrightTarget";
 import { e2eRenderer } from "../../../bin/e2eStack";
 import { expect, test } from "../_helpers/fixtures/readonly-category-test";
-import { click } from "../_helpers/click";
+import { click, waitForHydration } from "../_helpers/click";
 import { setLocalFlag } from "../_helpers/flagship";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { installUserSession } from "../_helpers/auth/helpers/authentication";
@@ -122,7 +122,10 @@ test("visitante cria a conta no pedido, confirma o e-mail pelo link e volta ao p
   });
   try {
     await page.goto(`${businessCanonicalPath({ id, title })}/reivindicar`);
-    await click(pageObject(page).getByRole("button", { name: "Criar conta ou entrar" }));
+    const signUp = pageObject(page).getByRole("button", { name: "Criar conta ou entrar" });
+    // A click before hydration opens no dialog; the first spec on a fresh vinext server hits it.
+    await waitForHydration(signUp);
+    await click(signUp);
     await expect(pageObject(page).getByText("Crie uma conta para pedir esta página. Depois, confirme o e-mail pelo link que vamos enviar.")).toBeVisible();
     await capture(page, testInfo, "18-visitante-cria-conta-no-pedido");
     await registrationPage.register(unregisteredCredentials.email, unregisteredCredentials.password);

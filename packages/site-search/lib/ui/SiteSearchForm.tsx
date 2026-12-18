@@ -14,6 +14,12 @@ import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { siteSearchSubmittedEvent, type SiteSearchSurface } from "./siteSearchAnalytics";
 
+const placeholders: Record<SiteSearchSurface, string> = {
+  header: "Buscar no site",
+  page: "Ex.: padaria, bicicleta, obras na Linha Verde",
+  catalog: "Ex.: padaria, eletricista",
+};
+
 /**
  * A plain GET form: the query lives in the shareable `/busca?q=` address and
  * works without JavaScript. A new query on the results page keeps its type filter. `ph-no-capture` keeps the field and its text out of
@@ -60,14 +66,14 @@ export function SiteSearchForm(props: {
         title="Digite o que você procura."
         maxLength={siteSearchQueryMaxLength}
         defaultValue={props.defaultQuery}
-        placeholder={props.surface === "header" ? "Buscar no site" : "Ex.: padaria, bicicleta, obras na Linha Verde"}
+        placeholder={placeholders[props.surface]}
         autoComplete="off"
         enterKeyHint="search"
         className="ph-no-capture min-h-11 min-w-0 flex-1"
       />
       <Button type="submit" className="min-h-11 min-w-11" aria-label={props.surface === "header" ? "Buscar" : undefined}>
         <Search aria-hidden="true" className="size-4" />
-        {props.surface === "page" && <span>Buscar</span>}
+        {props.surface !== "header" && <span>Buscar</span>}
       </Button>
     </form>
   );

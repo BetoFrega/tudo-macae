@@ -54,6 +54,19 @@ describe("SiteSearchForm", () => {
     expect(screen.getByRole("button", { name: "Buscar" })).toBeTruthy();
     expect(container.querySelector("input[type=hidden][name=tipo]")?.getAttribute("value")).toBe("negocios");
   });
+  test("searches businesses from the catalog with a visible button", () => {
+    const { container } = render(<SiteSearchForm surface="catalog" filter="businesses" />);
+    const form = screen.getByRole("search");
+    expect(screen.getByRole("searchbox", { name: "O que você procura?" }).getAttribute("placeholder"))
+      .toBe("Ex.: padaria, eletricista");
+    expect(screen.getByRole("button", { name: "Buscar" })).toBeTruthy();
+    expect(container.querySelector("input[type=hidden][name=tipo]")?.getAttribute("value")).toBe("negocios");
+
+    form.addEventListener("submit", event => event.preventDefault());
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "padaria" } });
+    fireEvent.submit(form);
+    expect(mocks.capture).toHaveBeenCalledExactlyOnceWith("site_search_submitted", { source_surface: "catalog" });
+  });
 });
 
 describe("SiteSearchFilters", () => {

@@ -107,6 +107,13 @@ jobs:
       - run: pnpm --filter @tudomacae/e2e exec playwright install --with-deps chromium
       - name: Check E2E journeys and harness on a disposable local stack
         run: pnpm run test:e2e:full --max-failures=1
+      # These journeys skip themselves on the Next renderer: their flags are read only through the web
+      # Worker's Flagship binding, so only the vinext bundle that production serves can run them.
+      - name: Check the vinext-only E2E journeys on the production web Worker bundle
+        run: pnpm run test:e2e tests/e2e/business/claim.spec.ts tests/e2e/business/referral.spec.ts --max-failures=1
+        env:
+          E2E_RENDERER: vinext
+          E2E_REQUIRE_FRESH_SERVER: "1"
       - name: Retain sanitized test diagnostics
         uses: actions/upload-artifact@v6
         if: always()

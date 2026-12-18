@@ -23,12 +23,10 @@ The Worker admits requests without reading `authentication_authority`. Productio
 phase is `active`, and the D1 trigger `reject_authority_regression` keeps it there;
 the phase only gates the account import in `apps/api-worker/migration.ts`. The Worker
 reads no remote flag on the request path, and no remote switch closes access; close it
-by fixing forward and redeploying the API Worker. API Worker versions released before
-the Worker stopped reading the PostHog boolean flag `authentication-api`
-([#2046](https://github.com/BetoFrega/macae-classificados/issues/2046)) fail closed
-when it is off or deleted; keep it enabled in
-[Flag 301464](https://eu.posthog.com/project/108331/feature_flags/301464) while a
-rollback to them remains possible, then archive it.
+by fixing forward and redeploying the API Worker. Do not roll back to API Worker
+versions that read the PostHog flag `authentication-api`
+([#2046](https://github.com/BetoFrega/macae-classificados/issues/2046)): the flag is
+archived, so they fail closed.
 
 ## Provision and qualify
 

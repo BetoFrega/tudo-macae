@@ -115,6 +115,7 @@ function serveTrpc(request: Request, env: Env, dependencies: RequestDependencies
     createContext: () => ({
       auth,
       request,
+      reportOperation: dependencies.reportOperation,
       authenticationDatabase: dependencies.authenticationDatabase,
       env,
       media: () => mediaContext(mediaDependencies(request, env, dependencies, auth)),

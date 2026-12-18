@@ -196,3 +196,37 @@ test("Worker deadline evidence survives a caller timeout and identifies the stil
   await new Promise(resolve => setTimeout(resolve, 600));
   expect(await readEvents()).toHaveLength(0);
 }, 8000);
+
+async function readD1Usage() {
+  const response = await runtime.dispatchFetch("https://authentication.test/__d1-usage");
+  return await response.json() as Record<string, unknown>[];
+}
+
+test("a request that reaches D1 logs its round trips under a bounded route and operation", async () => {
+  await readD1Usage();
+  const categoryId = "private-category-sentinel";
+  const canonical = await runtime.dispatchFetch(`https://authentication.test/api/classifieds/canonical/categories/${categoryId}`, { headers: { "x-request-id": requestId, "x-classifieds-canonical-fresh": "1" } });
+  expect(canonical.status).toBe(200);
+  const input = encodeURIComponent(JSON.stringify({ operation: "categories.list", input: { limit: 10 } }));
+  const procedure = await runtime.dispatchFetch(`https://authentication.test/api/trpc/classifiedsRead?input=${input}`, {
+    headers: { "authorization": `Bearer ${serviceToken}`, "x-authentication-client-ip": "203.0.113.7", "x-classifieds-protocol": "1" },
+  });
+  expect(procedure.status).toBe(200);
+  const events = await readD1Usage();
+  expect(events).toEqual([
+    expect.objectContaining({ event: "api.request.d1_usage", service: "api-worker", environment: "qualification", outcome: "succeeded",
+      route: "/api/classifieds/canonical/:target", statusClass: "2xx", requestId, d1RoundTrips: expect.any(Number) }),
+    expect.objectContaining({ route: "/api/trpc/classifiedsRead", operation: "categories.list", d1RoundTrips: expect.any(Number) }),
+  ]);
+  for (const event of events) {
+    expect(event.d1RoundTrips).toBeGreaterThan(0);
+    expect(event.d1Statements).toBeGreaterThanOrEqual(event.d1RoundTrips as number);
+    expect(JSON.stringify(event)).not.toMatch(/private-category-sentinel|SELECT/);
+  }
+});
+
+test("a request answered without persistence batches logs no D1 usage", async () => {
+  await readD1Usage();
+  await runtime.dispatchFetch("https://authentication.test/api/trpc/unknownProcedure", { headers: { "authorization": `Bearer ${serviceToken}`, "x-authentication-client-ip": "203.0.113.7" } });
+  expect(await readD1Usage()).toEqual([]);
+});

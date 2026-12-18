@@ -2,12 +2,22 @@ import { createApiWorker } from "../index";
 import { createClassifiedsPersistence } from "../classifieds";
 import type { AuthenticationDiagnosticEvent } from "@tudomacae/authentication/diagnostics";
 import { createLocalJWKSet, type JSONWebKeySet } from "jose";
+import { createD1RequestUsage } from "../lib/d1RequestUsage";
+
+const d1UsageEvents: unknown[] = [];
+const info = console.info.bind(console);
+console.info = (...values: unknown[]) => {
+  const record = typeof values[0] === "string" && values[0].startsWith("{") ? JSON.parse(values[0]) as { event?: string } : undefined;
+  if (record?.event === "api.request.d1_usage") d1UsageEvents.push(record);
+  info(...values);
+};
 
 const events: AuthenticationDiagnosticEvent[] = [];
 let identityVerifications = 0;
 const fixture = {
   async fetch(request: Request, env: Env & { TEST_SERVICE_KEYS: JSONWebKeySet }, execution: ExecutionContext) {
     if (new URL(request.url).pathname === "/__diagnostics") return Response.json(events.splice(0));
+    if (new URL(request.url).pathname === "/__d1-usage") return Response.json(d1UsageEvents.splice(0));
     if (new URL(request.url).pathname === "/__identity-verifications") {
       const count = identityVerifications;
       identityVerifications = 0;
@@ -48,8 +58,12 @@ const fixture = {
         return typeof value === "function" ? value.bind(target) : value;
       },
     });
+    const d1Usage = createD1RequestUsage();
     const response = await createApiWorker({
-      classifiedsPersistence: () => createClassifiedsPersistence({ database: env.CLASSIFIEDS_DB }),
+      d1Usage,
+      reportOperation: d1Usage.nameOperation,
+      classifiedsQualification: async () => true,
+      classifiedsPersistence: () => createClassifiedsPersistence({ database: env.CLASSIFIEDS_DB, observe: d1Usage.observe }),
       serviceKeys: async (header, token) => {
         identityVerifications++;
         if (fault === "runtime_identity_hung") await new Promise(() => {});

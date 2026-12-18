@@ -36,7 +36,7 @@ export function isGuardConflict(error: unknown) {
 export type D1PersistenceDependencies = {
   database: D1Database;
   /** Aggregate only: no identifiers, bodies or raw SQL in telemetry. */
-  observe?(metrics: PersistenceMetrics): void | Promise<void>;
+  observe?: ((metrics: PersistenceMetrics) => void | Promise<void>) | undefined;
 };
 export type D1Statements = ReturnType<typeof createD1Statements>;
 

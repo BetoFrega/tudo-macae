@@ -6,7 +6,8 @@
     "./client": "./client.ts",
     "./protocol": "./protocol.ts",
     "./photos": "./photos.ts",
-    "./canonical": "./canonical.ts"
+    "./canonical": "./canonical.ts",
+    "./validationDiagnostic": "./validationDiagnostic.ts"
   },
   "dependencies": {
     "@tudomacae/www-origin-routing": "workspace:*",

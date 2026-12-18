@@ -24,6 +24,7 @@ import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence"
 import { readAdministratorEmails, readIdentityAccount } from "./db/identityAccounts";
 import { StoredClassifiedsDataError } from "./db/classifiedsSupport";
 import { persistenceFor } from "./db/testFixtures";
+import { validationDiagnostic } from "@tudomacae/classifieds-client/validationDiagnostic";
 
 type ClassifiedsErrorShape = z.infer<typeof classifiedsErrorSchema>;
 
@@ -47,7 +48,7 @@ function profileError(error: unknown) {
 
 function persistenceOrValidationError(error: unknown) {
   if (error instanceof IdempotencyConflict || error instanceof PersistenceConflict || error instanceof PersistenceLimit) return { name: error.name, details: {} };
-  if (error instanceof z.ZodError || error instanceof TypeError || error instanceof RangeError) return { name: "ValidationError", details: {} };
+  if (error instanceof z.ZodError || error instanceof TypeError || error instanceof RangeError) return { name: "ValidationError", details: { diagnostic: validationDiagnostic(error) } };
   return undefined;
 }
 

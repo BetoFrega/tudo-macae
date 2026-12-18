@@ -73,7 +73,8 @@
         "packages/public-image-delivery",
         "packages/react-primitives",
         "packages/text-normalization",
-        "packages/www-origin-routing"
+        "packages/www-origin-routing",
+        "packages/service-identity"
       ],
       "externalDomains": [
         "https://www.googleapis.com"
@@ -85,6 +86,9 @@
       "tsconfig": "tsconfig.json",
       "externalDomains": [
         "https://www.googleapis.com"
+      ],
+      "include": [
+        "packages/service-identity"
       ]
     },
     {
@@ -104,6 +108,9 @@
       "tsconfig": "tsconfig.json",
       "externalDomains": [
         "https://www.googleapis.com"
+      ],
+      "include": [
+        "packages/service-identity"
       ]
     },
     {

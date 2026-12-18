@@ -11,6 +11,7 @@
     "migrate": "wrangler d1 migrations apply SEARCH_DB --remote --env production"
   },
   "dependencies": {
+    "@tudomacae/service-identity": "workspace:*",
     "@tudomacae/site-search": "workspace:*",
     "jose": "^6.3.1"
   },

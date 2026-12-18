@@ -1,31 +1,16 @@
-import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
+import type { JWTVerifyGetKey } from "jose";
+import { isGoogleServiceIdentity } from "@tudomacae/service-identity";
 import { hybridSearch } from "./hybridSearch";
 import { embeddingModel, ownIndexBindings } from "./ownIndex";
 
 const maximumQueryLength = 200;
 // Several chunks per page and the app-side type filter both consume results.
 const maximumChunks = 50;
-const googleKeys = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"), { timeoutDuration: 5_000 });
 
 type Outcome = "results" | "empty" | "quota" | "provider-error" | "invalid-request";
 type Provider = "ai-search" | "own-index";
 // Boolean Flagship flag: on, the own index answers visitors; off, missing or unreadable, AI Search does.
 const ownIndexFlag = "site-search-own-index";
-
-async function hasValidIdentity(request: Request, env: Env, keys: JWTVerifyGetKey) {
-  const authorization = request.headers.get("authorization") ?? "";
-  if (!authorization.startsWith("Bearer ") || authorization.length > 8192
-    || !env.OIDC_AUDIENCE || !env.OIDC_SERVICE_ACCOUNT) return false;
-  try {
-    const { payload } = await jwtVerify(authorization.slice(7), keys, {
-      algorithms: ["RS256"], audience: env.OIDC_AUDIENCE,
-      issuer: ["https://accounts.google.com", "accounts.google.com"],
-      requiredClaims: ["exp", "iat", "sub", "email"],
-    });
-    return payload.email === env.OIDC_SERVICE_ACCOUNT && payload.email_verified === true;
-  }
-  catch { return false; }
-}
 
 function json(status: number, value: unknown) {
   return Response.json(value, { status, headers: { "cache-control": "private, no-store" } });
@@ -205,7 +190,7 @@ export function createSiteSearchWorker(dependencies: { keys?: JWTVerifyGetKey; n
   }
   return {
     async fetch(request: Request, env: Env, context?: Pick<ExecutionContext, "waitUntil">): Promise<Response> {
-      if (!dependencies.boundRenderer && !await hasValidIdentity(request, env, dependencies.keys ?? googleKeys)) {
+      if (!dependencies.boundRenderer && !await isGoogleServiceIdentity(request, { audience: env.OIDC_AUDIENCE, serviceAccount: env.OIDC_SERVICE_ACCOUNT }, dependencies.keys)) {
         signalUnauthorized(env);
         return json(401, { error: "unauthorized" });
       }

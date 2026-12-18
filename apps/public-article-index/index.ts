@@ -1,4 +1,5 @@
-import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
+import type { JWTVerifyGetKey } from "jose";
+import { isGoogleServiceIdentity } from "@tudomacae/service-identity";
 
 type PublicArticleSummary = {
   id: string;
@@ -11,22 +12,6 @@ type PublicArticleSummary = {
 };
 
 const maximumSnapshotBytes = 1_500_000;
-const googleKeys = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"), { timeoutDuration: 5_000 });
-
-async function hasValidIdentity(request: Request, env: Env, keys: JWTVerifyGetKey) {
-  const authorization = request.headers.get("authorization") ?? "";
-  if (!authorization.startsWith("Bearer ") || authorization.length > 8192
-    || !env.OIDC_AUDIENCE || !env.OIDC_SERVICE_ACCOUNT) return false;
-  try {
-    const { payload } = await jwtVerify(authorization.slice(7), keys, {
-      algorithms: ["RS256"], audience: env.OIDC_AUDIENCE,
-      issuer: ["https://accounts.google.com", "accounts.google.com"],
-      requiredClaims: ["exp", "iat", "sub", "email"],
-    });
-    return payload.email === env.OIDC_SERVICE_ACCOUNT && payload.email_verified === true;
-  }
-  catch { return false; }
-}
 
 function isArticleId(id: string) {
   return id.length > 0 && id.length <= 128 && !id.includes("/");
@@ -237,7 +222,7 @@ export function createPublicArticleIndexWorker(dependencies: { keys?: JWTVerifyG
   }
   return {
     async fetch(request: Request, env: Env): Promise<Response> {
-      if (!await hasValidIdentity(request, env, dependencies.keys ?? googleKeys)) {
+      if (!await isGoogleServiceIdentity(request, { audience: env.OIDC_AUDIENCE, serviceAccount: env.OIDC_SERVICE_ACCOUNT }, dependencies.keys)) {
         signalUnauthorized(request, env);
         return json(401, { error: "unauthorized" });
       }

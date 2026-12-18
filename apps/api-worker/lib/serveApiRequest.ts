@@ -11,7 +11,7 @@ import { classifiedsActor, classifiedsContext } from "./classifiedsHttp";
 import { authentication } from "./authentication";
 import { verificationContinuationHeader } from "@tudomacae/authentication/email-verification";
 import { isMachineAuthPath, readBoundedBody, rejectRequest, requestBodyLimit, trustForwardedAddress } from "./apiRequestAdmission";
-import { isIdentityReader } from "./serviceIdentity";
+import { isGoogleServiceIdentity } from "@tudomacae/service-identity";
 import { isMediaRoute, mediaContext, serveMedia } from "./mediaHttp";
 import { blogContext } from "./blogHttp";
 import { colocationCache, isClassifiedsCanonicalRoute, serveClassifiedsCanonical } from "./classifiedsCanonical";
@@ -206,7 +206,7 @@ async function routeResponse(request: Request, env: Env, path: string, dependenc
  */
 async function withoutRuntimeToken(request: Request, env: Env, path: string, dependencies: RequestDependencies) {
   if (!isMachineAuthPath(path) || !request.headers.has("authorization")) return request;
-  if (!(await isIdentityReader(request, env, dependencies.serviceKeys))) return request;
+  if (!(await isGoogleServiceIdentity(request, { audience: env.OIDC_AUDIENCE, serviceAccount: env.OIDC_SERVICE_ACCOUNT }, dependencies.serviceKeys))) return request;
   const headers = new Headers(request.headers);
   headers.delete("authorization");
   return new Request(request, { headers });

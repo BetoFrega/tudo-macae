@@ -86,5 +86,9 @@
   {
     "id": "advertiser-profile-photo-workspace",
     "reason": "The API Worker owns profile photo upload through the Classifieds photo client; createProfilePhotoUpload had no production consumer, only its own test and probe."
+  },
+  {
+    "id": "workspace-ad-image-upload",
+    "reason": "Ad photo upload goes through the Classifieds photo client and the API Worker owns the photo lifecycle; createAdImageUpload had no production consumer, only its own test and probe."
   }
 ]

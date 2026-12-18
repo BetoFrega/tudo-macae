@@ -51,19 +51,6 @@
     ]
   },
   {
-    "id": "workspace-ad-image-upload",
-    "entry": "packages/ads/adImageUpload.ts",
-    "factory": "createAdImageUpload",
-    "operations": [
-      "upload"
-    ],
-    "probe": "packages/ads/tests/adImageUpload.probe.ts",
-    "remainingOperations": [],
-    "replaces": [
-      "ad-image-upload"
-    ]
-  },
-  {
     "id": "advertiser-profiles-workspace",
     "entry": "packages/advertiser-identity/profiles.ts",
     "factory": "createAdvertiserProfiles",

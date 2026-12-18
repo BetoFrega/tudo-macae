@@ -1,4 +1,4 @@
-import { articleLeadMediaIds } from "./articleLeadMedia";
+import { articleHeaderMediaIds } from "@/packages/editorial";
 
 interface NewsArticleJsonLd {
   "@context": "https://schema.org";
@@ -39,12 +39,9 @@ export function articleJsonLdImageUrls(params: {
   mediaUrls: Record<string, string>;
   origin: string;
 }): string[] {
-  const mediaIds = articleLeadMediaIds({
+  const mediaIds = articleHeaderMediaIds({
+    ...params.article,
     mediaIds: params.article.media.map(item => item.id),
-    ...(params.article.leadMediaId !== undefined ? { leadMediaId: params.article.leadMediaId } : {}),
-    ...(params.article.legacyHeaderMediaIds !== undefined
-      ? { legacyHeaderMediaIds: params.article.legacyHeaderMediaIds }
-      : {}),
   });
   return mediaIds.flatMap((mediaId) => {
     const path = params.mediaUrls[mediaId];

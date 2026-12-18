@@ -16,10 +16,11 @@ const candidates = 50;
 // Reciprocal rank fusion constant from Cormack et al. (2009); AI Search's `rrf` fusion uses the same default.
 const rrfK = 60;
 const maximumTerms = 12;
-// Cosine floor for vector candidates. Measured 2026-12-18 on the production index with
-// qwen3-embedding-0.6b: gibberish ("xzqwvbnm", "asdfgh") peaks at 0.34–0.35, while real queries
-// peak at 0.42–0.59. Without a floor every query returns 50 neighbours and the empty state never shows.
-const minimumSimilarity = 0.4;
+// Cosine floor for vector candidates, measured 2026-12-18 on the production index with
+// qwen3-embedding-0.6b and queries embedded as `queries` (the model's query instruction):
+// gibberish ("xzqwvbnm", "asdfgh") peaks at 0.21–0.22, weak real queries ("pão francês",
+// "advogado trabalhista") at 0.33–0.36. Embedding queries as plain `text` shifts every score up.
+const minimumSimilarity = 0.27;
 // Title matches outrank body matches; description and text weigh the same.
 const bm25Weights = [5, 1, 1];
 

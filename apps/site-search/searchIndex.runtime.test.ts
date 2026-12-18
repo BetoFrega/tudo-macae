@@ -173,6 +173,6 @@ test("vector neighbours below the similarity floor are not results, so an unrela
   });
   const keys = async (matches: Array<{ id: string; score: number }>) =>
     (await hybridSearch(scored(matches), { query: "xzqwvbnm" }, "https://www.tudomacae.com.br")).map(chunk => chunk.key);
-  expect(await keys([{ id: near, score: 0.4 }, { id: far, score: 0.39 }])).toEqual(["https://www.tudomacae.com.br/negocio/b1/padaria-clovis"]);
-  expect(await keys([{ id: far, score: 0.35 }])).toEqual([]);
+  expect(await keys([{ id: near, score: 0.27 }, { id: far, score: 0.26 }])).toEqual(["https://www.tudomacae.com.br/negocio/b1/padaria-clovis"]);
+  expect(await keys([{ id: far, score: 0.22 }])).toEqual([]);
 });

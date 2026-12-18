@@ -184,7 +184,6 @@ export async function BusinessContent({ params, searchParams }: BusinessPageProp
           categories={categories}
           firstActivity={firstActivity}
         />
-
         <Suspense fallback={null}><BusinessPartners businessId={id} /></Suspense>
 
         <Suspense fallback={null}><BusinessContestLink business={business} /></Suspense>

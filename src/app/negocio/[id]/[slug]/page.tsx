@@ -169,9 +169,7 @@ export async function BusinessContent({ params, searchParams }: BusinessPageProp
                 isClaimable={business.isClaimable === true}
               />
             </div>
-            {claimReleased && business.isClaimable === true && (
-              <BusinessClaimInvite href={businessClaimPath(business)} Link={IdentityAppLink} />
-            )}
+            {claimReleased && business.isClaimable === true && <BusinessClaimInvite href={businessClaimPath(business)} Link={IdentityAppLink} />}
           </div>
         </header>
 

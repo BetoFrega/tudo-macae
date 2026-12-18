@@ -1,5 +1,5 @@
-export { createBusinessReferralProgress, referrerIdFrom } from "./lib/businessReferrals";
-export type { BusinessReferralProgress, BusinessReferralStore } from "./lib/businessReferrals";
+export { createBusinessReferralPartners, createBusinessReferralProgress, referrerIdFrom } from "./lib/businessReferrals";
+export type { BusinessReferralPartner, BusinessReferralPartners, BusinessReferralPartnerStore, BusinessReferralProgress, BusinessReferralStore } from "./lib/businessReferrals";
 
 /** Query parameter and first-party cookie that carry the referring Business id; the first referral a visitor follows wins. */
 export const referralParameter = "indicacao";

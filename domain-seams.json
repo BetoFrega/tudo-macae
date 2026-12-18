@@ -901,6 +901,16 @@
     "remainingOperations": []
   },
   {
+    "id": "business-referral-partners",
+    "entry": "packages/advertiser-identity/businessReferral.ts",
+    "factory": "createBusinessReferralPartners",
+    "operations": [
+      "read"
+    ],
+    "probe": "packages/advertiser-identity/tests/businessReferralPartners.probe.ts",
+    "remainingOperations": []
+  },
+  {
     "id": "workspace-editorial-blog",
     "entry": "packages/editorial-blog/blog.ts",
     "factory": "createBlog",

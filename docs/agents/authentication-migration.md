@@ -26,7 +26,7 @@ reads no remote flag on the request path, and no remote switch closes access; cl
 by fixing forward and redeploying the API Worker. Do not roll back to API Worker
 versions that read the PostHog flag `authentication-api`
 ([#2046](https://github.com/BetoFrega/macae-classificados/issues/2046)): the flag is
-archived, so they fail closed.
+archived (2026-12-18), so they fail closed.
 
 ## Provision and qualify
 

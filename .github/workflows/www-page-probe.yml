@@ -1,0 +1,76 @@
+name: www page probe
+
+# Detects www failing to render outside a deploy: the delivery page gate only runs while a
+# release publishes, and the edge probe runs weekly. Exit 1 from bin/probe-www-pages.mjs means
+# /, /termos-e-condicoes or /noticias did not render a complete page from the web Worker
+# through about a minute of retries.
+#
+# Cost: about 96 runs a day of under a minute, free on this public repository, and 3 page
+# requests per run. Review if it raises a ticket that production did not deserve.
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    name: www renders its pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Setup pnpm and Node.js
+        uses: pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e # v3.1.2
+        with:
+          runtime: node@24
+          cache: true
+          install: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Probe www
+        id: probe
+        run: |
+          set +e
+          node bin/probe-www-pages.mjs 2>&1 | tee probe-output.txt
+          echo "status=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+
+      # One open ticket at a time: a repeat failure comments on it, so the maintainer gets one
+      # thread per outage. Closing the ticket re-arms the alert.
+      - name: Raise a ticket
+        if: steps.probe.outputs.status != '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create www-down --color B60205 \
+            --description "www failed to render its pages outside a deploy" 2>/dev/null || true
+          {
+            echo "O www não renderizou uma página completa pelo Worker web em \`$(date -u '+%Y-%m-%d %H:%M') UTC\` ([execução]($RUN_URL)):"
+            echo
+            echo '```'
+            cat probe-output.txt
+            echo '```'
+            echo
+            echo "Reproduza com \`node bin/probe-www-pages.mjs\`. Diagnóstico em \`docs/agents/www-origin-runbook.md\`."
+          } > report.md
+          existing=$(gh issue list --label www-down --state open --limit 1 --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body-file report.md
+          else
+            gh issue create --title "www não renderiza as páginas" --label www-down --label needs-triage --body-file report.md
+          fi
+          exit 1

@@ -31,8 +31,7 @@ import { createClassifiedsProfileStore } from "./db/classifiedsProfiles";
 import { createClassifiedsAdministrationStore } from "./db/classifiedsAdministration";
 import { activityAreaActive } from "./db/classifiedsSupport";
 import { createClassifiedsBusinessCatalogStore, readBusinessCatalogSnapshot } from "./db/classifiedsBusinessCatalog";
-import { createBusinessReferralProgress } from "@tudomacae/advertiser-identity/businessReferral";
-import { createClassifiedsBusinessReferralStore } from "./db/classifiedsBusinessReferrals";
+import { createClassifiedsBusinessReferrals } from "./db/classifiedsBusinessReferrals";
 
 /** `mcp` marks an administrator acting through the OAuth-protected MCP endpoint. */
 export type ClassifiedsChannel = "administration" | "mcp";
@@ -103,7 +102,7 @@ export function createClassifiedsCapabilities(dependencies: {
     },
     referralIgnored: ({ reason }) => console.info(JSON.stringify({ event: "business_referral_ignored", service: "api-worker", environment: dependencies.environment ?? "qualification", release: dependencies.release ?? "unknown", outcome: "ignored", correlationId: dependencies.correlationId, reason })),
   });
-  const referralProgress = createBusinessReferralProgress({ store: createClassifiedsBusinessReferralStore(persistence) });
+  const { progress: referralProgress, partners: referralPartners } = createClassifiedsBusinessReferrals(persistence);
   const identityDeletion = createAdvertiserIdentityDeletion({
     store: createClassifiedsIdentityDeletionStore({ persistence, now }), digest, ownsImagePath: isAdImagePath, now,
     reportImageCleanupSkipped: value => console.info(JSON.stringify({ event: "identity_deletion_shared_images_preserved", service: "api-worker", environment: dependencies.environment ?? "qualification", release: dependencies.release ?? "unknown", outcome: "preserved", correlationId: value.correlationId, count: value.count })),
@@ -194,6 +193,7 @@ export function createClassifiedsCapabilities(dependencies: {
         return profile;
       }));
     },
+    "business.referralPartners": input => referralPartners.read(reference.parse(input)),
     "profiles.public": input => profiles.readPublic(reference.parse(input)),
     "profiles.area": input => profiles.listForActivityArea(area.parse(input)),
     "profiles.owned": (input) => {

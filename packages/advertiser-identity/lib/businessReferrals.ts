@@ -1,5 +1,6 @@
 import type { AdvertiserProfileData } from "../model";
-import { toBusiness, type ActiveActivityAreas } from "./businessCatalogRules";
+import { toBusiness, type ActiveActivityAreas, type BusinessPublicData } from "./businessCatalogRules";
+import { memoizedActivityAreas } from "./businessCatalogRotation";
 
 const pointsPerReferral = 10;
 const referrerIdPattern = /^[\w-]{1,128}$/u;
@@ -86,6 +87,48 @@ export function createBusinessReferralProgress(dependencies: { store: BusinessRe
           points: pointsPerReferral * (validReferrals + (business.referredBy ? 1 : 0)),
         };
       }));
+    },
+  };
+}
+
+const partnerLimit = 6;
+/** Referred profiles read to fill the six slots; non-public ones among them leave slots empty. */
+const referredWindow = 24;
+
+export type BusinessReferralPartner = Pick<BusinessPublicData, "id" | "title">;
+
+export interface BusinessReferralPartners {
+  referrer?: BusinessReferralPartner;
+  /** Newest first, at most six. */
+  referred: BusinessReferralPartner[];
+}
+
+export interface BusinessReferralPartnerStore {
+  getById(id: string): Promise<AdvertiserProfileData | null>;
+  /** Profiles whose `referredBy` names this Business, newest first, in one read. */
+  newestReferred(referrerId: string, limit: number): Promise<AdvertiserProfileData[]>;
+}
+
+/** Lists only partners the public Business catalog shows, and none for a Business it does not show. */
+export function createBusinessReferralPartners(dependencies: { store: BusinessReferralPartnerStore; activityAreas: ActiveActivityAreas }) {
+  const { store } = dependencies;
+  return {
+    async read(input: { id: string }): Promise<BusinessReferralPartners> {
+      const activityAreas = memoizedActivityAreas(dependencies.activityAreas);
+      const asPartner = async (profile: AdvertiserProfileData | null): Promise<BusinessReferralPartner | null> => {
+        const business = profile && await toBusiness(profile, activityAreas);
+        return business && { id: business.id, title: business.title };
+      };
+      const [business, referred] = await Promise.all([store.getById(input.id), store.newestReferred(input.id, referredWindow)]);
+      if (!await asPartner(business)) return { referred: [] };
+      const [referrer, ...partners] = await Promise.all([
+        business?.referredBy ? store.getById(business.referredBy).then(asPartner) : null,
+        ...referred.map(asPartner),
+      ]);
+      return {
+        ...(referrer ? { referrer } : {}),
+        referred: partners.filter(partner => partner !== null).slice(0, partnerLimit),
+      };
     },
   };
 }

@@ -3,7 +3,7 @@ import { AdvertiserProfileAdministrationError } from "@tudomacae/advertiser-iden
 import type { UserCredentials } from "../auth/auth-test-utils";
 import { classifiedsFixtureClient, withClassifiedsAdministrator } from "../ads/classifiedsFixtureClient";
 
-type ProfileInput = Pick<AdvertiserProfileRecord, "title" | "description" | "activityAreas"> & Required<Pick<AdvertiserProfileRecord, "contacts">>;
+type ProfileInput = Pick<AdvertiserProfileRecord, "title" | "description" | "activityAreas" | "referredBy"> & Required<Pick<AdvertiserProfileRecord, "contacts">>;
 type ClaimableInput = ProfileInput & { activityAreas: ActivityArea[]; sourceUrl: string };
 type AdministrationResult = { profileId: string };
 

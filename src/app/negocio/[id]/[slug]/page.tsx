@@ -11,7 +11,7 @@ import { ArrowLeft, ArrowRight, UserRound } from "lucide-react";
 import { IdentityAppLink, IdentityPublicImage } from "@/integrations/advertiser-identity/rendering";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
-import { BusinessClaimInvite, IdentityAvatar } from "@tudomacae/advertiser-identity/presentation";
+import { BusinessClaimInvite, BusinessReferralPartners, IdentityAvatar } from "@tudomacae/advertiser-identity/presentation";
 import { AdGrid } from "@/features/ads/components/AdGrid";
 import { listAdsByProfilePage } from "@/features/ads/actions/listAdsByProfile";
 import { AdvertiserContactList } from "@/features/advertiser-profile/components/AdvertiserContactList";
@@ -19,10 +19,11 @@ import { BusinessNavigationFocusHeading } from "@/features/business/BusinessNavi
 import { BusinessAdministrationStatus } from "@/features/business/BusinessAdministrationStatus";
 import { BusinessContestLink } from "@/features/business-claim/BusinessContestLink";
 import { businessClaimVisible } from "@/integrations/advertiser-identity/businessClaimVisibility";
+import { businessReferralProgramVisible } from "@/integrations/advertiser-identity/businessReferralVisibility";
 import type { Category } from "@tudomacae/categories/model";
 import { getCategories } from "@/features/categories/actions/getCategories";
 import { resolveBusinessActivities } from "@/features/business/resolveBusinessActivities";
-import { getBusinessUseCase } from "@/packages/classifieds-api";
+import { getBusinessReferralPartnersUseCase, getBusinessUseCase } from "@/packages/classifieds-api";
 import {
   businessCanonicalPath,
   businessClaimPath,
@@ -184,6 +185,8 @@ export async function BusinessContent({ params, searchParams }: BusinessPageProp
           firstActivity={firstActivity}
         />
 
+        <Suspense fallback={null}><BusinessPartners businessId={id} /></Suspense>
+
         <Suspense fallback={null}><BusinessContestLink business={business} /></Suspense>
       </article>
     </main>
@@ -285,4 +288,14 @@ async function BusinessOfferings({ businessId }: { businessId: string }) {
   }
   catch { return null; }
   return catalog ? <PublicOfferingCatalog key={businessId} businessId={businessId} initial={catalog} /> : null;
+}
+
+async function BusinessPartners({ businessId }: { businessId: string }) {
+  if (!await businessReferralProgramVisible()) return null;
+  let partners;
+  try {
+    partners = await getBusinessReferralPartnersUseCase({ id: businessId });
+  }
+  catch { return null; }
+  return <BusinessReferralPartners partners={partners} Link={IdentityAppLink} />;
 }

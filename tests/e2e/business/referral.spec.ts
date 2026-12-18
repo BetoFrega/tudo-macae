@@ -8,6 +8,7 @@ import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { createProfileFixture, listProfileFixtures } from "../_helpers/advertiser-profile/profileFixtures";
 import { deleteProfileFixture } from "../../_helpers/auth/db/deleteFixtureDocuments";
 import { makeRandomString } from "../../_helpers/makeRandomString";
+import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPresentation";
 
 test.skip(e2eRenderer() !== "vinext", "The business-referral-program flag is read only through the web Worker's Flagship binding.");
 test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
@@ -74,5 +75,29 @@ test("visitante chega pelo convite de um negócio, cria o seu e recebe o próxim
   }
   finally {
     await Promise.all([referrerId, ...created].map(deleteProfileFixture));
+  }
+});
+
+test("a página pública mostra quem indicou o negócio e quem ele indicou", async ({ page, userCredentials, verifiedUserCredentials, categoryFixture }, testInfo) => {
+  const area = { categoryId: categoryFixture.category.id, subcategoryId: categoryFixture.subcategory.id };
+  const contacts = [{ number: "22999990000", isWhatsapp: true }];
+  const referrer = { title: `Trilhas ${makeRandomString()}` };
+  const referrerId = await createProfileFixture(verifiedUserCredentials, { ...referrer, description: "Guia de trilhas.", contacts, activityAreas: [area] });
+  const referred = { title: `Bolos ${makeRandomString()}` };
+  const referredId = await createProfileFixture(userCredentials, { ...referred, description: "Bolos caseiros.", contacts, activityAreas: [area], referredBy: referrerId });
+  try {
+    await page.goto(businessCanonicalPath({ id: referredId, ...referred }));
+    const partners = pageObject(page).getByRole("region", { name: "Parceiros" });
+    await expect(partners.getByRole("link", { name: referrer.title })).toHaveAttribute("href", businessCanonicalPath({ id: referrerId, ...referrer }));
+    await partners.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath("journey/05-indicado-por.png") });
+
+    await page.goto(businessCanonicalPath({ id: referrerId, ...referrer }));
+    await expect(partners.getByRole("listitem").getByRole("link", { name: referred.title })).toHaveAttribute("href", businessCanonicalPath({ id: referredId, ...referred }));
+    await partners.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath("journey/06-indicou.png") });
+  }
+  finally {
+    await Promise.all([referrerId, referredId].map(deleteProfileFixture));
   }
 });

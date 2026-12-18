@@ -117,3 +117,18 @@ test("business referral persists on creation in D1 and counts toward the referre
     .toEqual([{ businessId: created, hasWhatsapp: true, hasPublishedAd: true, validReferrals: 0, points: 10 }]);
   expect((await capability("business.referralProgress", { ids: ["trilhas"] }, owner)).error).toBe("AdvertiserProfileAccessError");
 });
+
+test("business referral partners lists only public partners without a session, in the same D1 statements however many it referred", async () => {
+  await catalogTaxonomy();
+  const referred = (id: string, createdAt: number, extra: object = {}) => business(id, id, { referredBy: "ana", createdAt, ...extra });
+  await seed(business("trilhas", "Trilhas do Sana"), business("ana", "Bolos da Ana", { referredBy: "trilhas" }), referred("bia", 1), referred("no-contact", 2, { contacts: [] }));
+  const partners = z.object({ referrer: z.object({ id: z.string(), title: z.string() }).optional(), referred: z.array(z.object({ id: z.string() })) });
+  const statements = (metrics: { statements: number }[]) => metrics.reduce((sum, metric) => sum + metric.statements, 0);
+
+  const one = await capability("business.referralPartners", { id: "ana" }, anonymous);
+  expect(partners.parse(one.value)).toEqual({ referrer: { id: "trilhas", title: "Trilhas do Sana" }, referred: [{ id: "bia" }] });
+  await seed(referred("caio", 3), referred("duda", 4));
+  const three = await capability("business.referralPartners", { id: "ana" }, anonymous);
+  expect(partners.parse(three.value).referred).toEqual([{ id: "duda" }, { id: "caio" }, { id: "bia" }]);
+  expect(statements(three.metrics)).toBe(statements(one.metrics));
+});

@@ -25,7 +25,7 @@ export function SiteFooter() {
           md:mb-0 md:flex-row
         "
         >
-          <span>&copy; Tudo Macaé 2025</span>
+          <span>&copy; Tudo Macaé</span>
           <div className="flex flex-wrap justify-center gap-4">
             <a
               href="/noticias"
@@ -36,10 +36,21 @@ export function SiteFooter() {
             >
               Blog
             </a>
-            <a href="/termos-e-condicoes" className="hover:text-foreground">Termos e Condições</a>
+            <a
+              href="/termos-e-condicoes"
+              className="
+                inline-flex min-h-11 items-center
+                hover:text-foreground
+              "
+            >
+              Termos e Condições
+            </a>
             <Link
               href="/politica-de-privacidade"
-              className="hover:text-foreground"
+              className="
+                inline-flex min-h-11 items-center
+                hover:text-foreground
+              "
             >
               Política de Privacidade
             </Link>

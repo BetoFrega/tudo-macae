@@ -184,19 +184,6 @@
     ]
   },
   {
-    "id": "advertiser-profile-photo-workspace",
-    "entry": "packages/advertiser-identity/photo.ts",
-    "factory": "createProfilePhotoUpload",
-    "operations": [
-      "upload"
-    ],
-    "probe": "packages/advertiser-identity/tests/photo.probe.ts",
-    "remainingOperations": [],
-    "replaces": [
-      "advertiser-profile-photo"
-    ]
-  },
-  {
     "id": "article-catalog",
     "entry": "src/packages/editorial/articleCatalog.ts",
     "factory": "createArticleCatalog",

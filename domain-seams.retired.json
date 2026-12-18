@@ -82,5 +82,9 @@
   {
     "id": "workspace-site-search-flag",
     "reason": "The site-search release flag was removed after full adoption on 2026-10-24; search is always on and nothing evaluates it."
+  },
+  {
+    "id": "advertiser-profile-photo-workspace",
+    "reason": "The API Worker owns profile photo upload through the Classifieds photo client; createProfilePhotoUpload had no production consumer, only its own test and probe."
   }
 ]

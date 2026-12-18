@@ -3,7 +3,7 @@ import { getCategories } from "@/features/categories/actions/getCategories";
 import {
   BusinessCatalogCursorError,
 } from "@tudomacae/advertiser-identity/business";
-import { listBusinessesUseCase } from "@/packages/classifieds-api";
+import { listBusinessCatalogPage } from "@/features/business/listBusinessCatalogPage";
 
 type Category = Awaited<ReturnType<typeof getCategories>>[number];
 type Subcategory = Category["subcategories"][number];
@@ -52,7 +52,7 @@ export async function GET(request: NextRequest) {
   if ("error" in resolved) return invalidRequest(resolved.error);
 
   try {
-    const page = await listBusinessesUseCase({
+    const page = await listBusinessCatalogPage({
       ...resolved.filter,
       ...(cursor ? { cursor } : {}),
     });

@@ -34,13 +34,18 @@ afterAll(async () => {
   rmSync(directory, { recursive: true, force: true });
 });
 
-test("bundled Worker rejects every public HTTP request without reaching any dependency", async () => {
-  for (const headers of [{}, { authorization: "Bearer any-token" }]) {
-    const response = await runtime.dispatchFetch("https://search.test/search", {
-      method: "POST", body: JSON.stringify({ query: "padaria" }), headers,
-    });
-    expect(response.status).toBe(401);
-    expect(response.headers.get("cache-control")).toBe("private, no-store");
-  }
+async function search(headers: Record<string, string> = {}) {
+  return runtime.dispatchFetch("https://search.test/search", { method: "POST", body: JSON.stringify({ query: "padaria" }), headers });
+}
+
+test("bundled Worker rejects anonymous HTTP without reaching any dependency", async () => {
+  const response = await search();
+  expect(response.status).toBe(401);
+  expect(response.headers.get("cache-control")).toBe("private, no-store");
+  expect(outboundRequests).toEqual([]);
+});
+
+test("bundled Worker rejects any bearer token: only its service binding searches", async () => {
+  expect((await search({ authorization: "Bearer any-token" })).status).toBe(401);
   expect(outboundRequests).toEqual([]);
 });

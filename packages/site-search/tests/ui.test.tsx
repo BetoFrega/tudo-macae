@@ -58,7 +58,7 @@ describe("SiteSearchForm", () => {
     const { container } = render(<SiteSearchForm surface="catalog" filter="businesses" />);
     const form = screen.getByRole("search");
     expect(screen.getByRole("searchbox", { name: "O que você procura?" }).getAttribute("placeholder"))
-      .toBe("Ex.: padaria, eletricista, salão de beleza");
+      .toBe("Ex.: padaria, eletricista");
     expect(screen.getByRole("button", { name: "Buscar" })).toBeTruthy();
     expect(container.querySelector("input[type=hidden][name=tipo]")?.getAttribute("value")).toBe("negocios");
 

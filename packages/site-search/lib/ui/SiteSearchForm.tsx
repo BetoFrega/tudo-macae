@@ -17,7 +17,7 @@ import { siteSearchSubmittedEvent, type SiteSearchSurface } from "./siteSearchAn
 const placeholders: Record<SiteSearchSurface, string> = {
   header: "Buscar no site",
   page: "Ex.: padaria, bicicleta, obras na Linha Verde",
-  catalog: "Ex.: padaria, eletricista, salão de beleza",
+  catalog: "Ex.: padaria, eletricista",
 };
 
 /**

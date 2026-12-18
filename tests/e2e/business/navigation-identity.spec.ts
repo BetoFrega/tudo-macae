@@ -1,4 +1,4 @@
-import { expect, test } from "../_helpers/fixtures/readonly-category-test";
+import { expect, test } from "../_helpers/fixtures";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 import { createClaimableProfileFixture } from "../_helpers/advertiser-profile/profileFixtures";
@@ -16,7 +16,8 @@ test("visitante abre um Negócio da listagem pelo teclado e o foco chega ao tít
   });
   try {
     const businessPath = `/negocio/${id}/${slugify(title)}`;
-    await page.goto("/negocios");
+    // Only this test's Subcategory guarantees the Business a first-page slot that the daily rotation and the cached page cannot take away.
+    await page.goto(`/negocios?categoria=${categoryFixture.category.id}&subcategoria=${categoryFixture.subcategory.id}`);
     const target = pageObject(page).getByRole("link", { name: title, exact: true });
     await expect(target).toHaveAttribute("href", businessPath);
     await test.step("teclado alcança e ativa o Negócio do link", async () => {

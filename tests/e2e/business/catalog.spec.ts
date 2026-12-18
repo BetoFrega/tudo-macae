@@ -227,7 +227,7 @@ test("visitante encontra Negócios por categoria em páginas limitadas", async (
     expect(businessBox?.y).toBeLessThan(publishBox?.y ?? 0);
 
     const syntheticQuery = `${prefix} 00`;
-    await page.goto(`/negocios?subcategoria=${categoryFixture.subcategory.id}&nome=${encodeURIComponent(syntheticQuery)}`);
+    await page.goto(`/negocios?categoria=${categoryFixture.category.id}&subcategoria=${categoryFixture.subcategory.id}&nome=${encodeURIComponent(syntheticQuery)}`);
     // The first page holds 20 of the 21 Businesses in the day's rotation, so any one of them may be the one left out.
     const firstPageResults = pageObject(page).getByRole("region", { name: "Resultados" });
     await expect(firstPageResults.locator("article")).toHaveCount(20);

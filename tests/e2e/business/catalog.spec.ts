@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import { expect, test } from "../_helpers/fixtures";
 import { click } from "../_helpers/click";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
@@ -200,15 +201,7 @@ test("visitante encontra Negócios por categoria em páginas limitadas", async (
       name: `${categoryFixture.category.name}: ${categoryFixture.subcategory.name}`,
       exact: true,
     })).toHaveCount(6);
-    let previewBusinessFixture: typeof createdBusinesses[number] | undefined;
-    for (const business of createdBusinesses) {
-      const candidateLink = categoryBusinesses.getByRole("link", { name: business.title, exact: true });
-      if (await candidateLink.count() === 1) {
-        previewBusinessFixture = business;
-        break;
-      }
-    }
-    if (!previewBusinessFixture) throw new Error("A prévia deve mostrar um dos negócios criados pelo teste");
+    const previewBusinessFixture = await firstListedBusiness(categoryBusinesses, createdBusinesses, "A prévia");
     const previewBusinessLink = categoryBusinesses.getByRole("link", {
       name: previewBusinessFixture.title,
       exact: true,
@@ -235,7 +228,11 @@ test("visitante encontra Negócios por categoria em páginas limitadas", async (
 
     const syntheticQuery = `${prefix} 00`;
     await page.goto(`/negocios?subcategoria=${categoryFixture.subcategory.id}&nome=${encodeURIComponent(syntheticQuery)}`);
-    const businessLinkWithQuery = pageObject(page).getByRole("link", { name: `${prefix} 00`, exact: true });
+    // The first page holds 20 of the 21 Businesses in the day's rotation, so any one of them may be the one left out.
+    const firstPageResults = pageObject(page).getByRole("region", { name: "Resultados" });
+    await expect(firstPageResults.locator("article")).toHaveCount(20);
+    const queryBusinessFixture = await firstListedBusiness(firstPageResults, createdBusinesses, "A primeira página");
+    const businessLinkWithQuery = firstPageResults.getByRole("link", { name: queryBusinessFixture.title, exact: true });
     await expect(businessLinkWithQuery).toBeVisible();
     /* eslint-disable-next-line local/no-raw-playwright-page-selectors -- Referrer policy is a non-visible head tag. */
     await expect(page.locator("meta[name=\"referrer\"]")).toHaveAttribute("content", "origin");
@@ -265,7 +262,8 @@ test("visitante encontra Negócios por categoria em páginas limitadas", async (
     await expect.poll(() => externalReferer).toBe(`${catalogOrigin}/`);
     await externalPage.close();
 
-    const openedBusinessWithQuery = page.waitForRequest(request => new URL(request.url()).pathname === canonicalPath);
+    const queryBusinessPath = businessCanonicalPath(queryBusinessFixture);
+    const openedBusinessWithQuery = page.waitForRequest(request => new URL(request.url()).pathname === queryBusinessPath);
     await click(businessLinkWithQuery);
     expect(await (await openedBusinessWithQuery).headerValue("referer")).toBe(`${catalogOrigin}/`);
   }
@@ -274,3 +272,14 @@ test("visitante encontra Negócios por categoria em páginas limitadas", async (
     await Promise.all(profileIds.map(deleteProfileFixture));
   }
 });
+
+async function firstListedBusiness<Business extends { title: string }>(
+  scope: Locator,
+  businesses: Business[],
+  listName: string,
+): Promise<Business> {
+  for (const business of businesses) {
+    if (await scope.getByRole("link", { name: business.title, exact: true }).count() === 1) return business;
+  }
+  throw new Error(`${listName} deve mostrar um dos negócios criados pelo teste`);
+}

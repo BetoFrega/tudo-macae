@@ -101,7 +101,7 @@ async function readOrNull<T>(read: () => Promise<unknown>) {
 
 async function businessDocument(reader: Capabilities, dependencies: IndexingDependencies, taxonomy: SearchTaxonomy, id: string) {
   const business = await readOrNull<BusinessPublicData>(() => reader.read("business.read", { id }));
-  if (!business) return undefined;
+  if (!business || business.testFixture) return undefined;
   // The public read treats an unreadable flag as "no offerings"; indexing that would drop them until the next write.
   if (await dependencies.offeringFlag?.(id).catch(() => "unavailable" as const) === "unavailable") throw new Error("Offering flag unavailable");
   const offerings = await readOrNull<{ items: Array<{ name: string; description: string }> }>(() => reader.read("offerings.public", { businessId: id }));
@@ -110,7 +110,7 @@ async function businessDocument(reader: Capabilities, dependencies: IndexingDepe
 
 async function adDocument(reader: Capabilities, taxonomy: SearchTaxonomy, id: string) {
   const ad = await readOrNull<AdData>(() => reader.read("ads.read", { id }));
-  return ad?.status === "active" ? adSearchDocument(ad, taxonomy) : undefined;
+  return ad?.status === "active" && !ad.testFixture ? adSearchDocument(ad, taxonomy) : undefined;
 }
 
 async function publicAdIds(persistence: ClassifiedsPersistence) {

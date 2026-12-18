@@ -9,14 +9,17 @@ const token = process.env.SYNTHETIC_JOURNEY_TOKEN ?? "";
 const run = process.env.GITHUB_RUN_ID ? `${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT ?? "1"}` : String(Date.now());
 const email = `jornada+${run}@tests.tudomacae.com.br`;
 const password = crypto.randomUUID();
+/** The Business this run seeded, deleted with the run's account when the run ends. */
+let seededBusinessId: string | undefined;
 
 test.beforeAll(() => {
   if (!token) throw new Error("SYNTHETIC_JOURNEY_TOKEN is required.");
 });
 
 /** Plain fetch, not Playwright's request context, whose call log would print the authorization header. */
-async function authorized(url: string, method = "GET") {
-  const response = await fetch(url, { method, headers: { authorization: `Bearer ${token}` } });
+async function authorized(url: string, method = "GET", body?: unknown) {
+  const response = await fetch(url, { method, headers: { authorization: `Bearer ${token}`, ...(body === undefined ? {} : { "content-type": "application/json" }) },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   if (!response.ok) throw new Error(`${method} ${new URL(url).pathname} answered ${response.status}`);
   return response.json() as Promise<unknown>;
 }
@@ -67,6 +70,12 @@ async function shot(page: Page, name: string) {
 
 test.describe.configure({ mode: "serial" });
 
+// Runs after a failed step too, so the run's test data leaves production as soon as the run ends. The
+// account is created after the seed, so a run that seeded nothing, like the visitor part alone, left nothing.
+test.afterAll(async () => {
+  if (seededBusinessId) await authorized(`${api}/api/jornada/limpeza`, "POST", { businessId: seededBusinessId, email });
+});
+
 test("visitante busca um negócio e encontra o contato", async ({ page }) => {
   await isolate(page);
   await page.goto("/");
@@ -91,7 +100,8 @@ test("visitante busca um negócio e encontra o contato", async ({ page }) => {
 test("dono cria a conta no pedido, confirma o e-mail e envia o pedido", async ({ page }) => {
   await isolate(page);
   await stubTurnstile(page);
-  const business = await authorized(`${api}/api/jornada/negocios`, "POST") as { title: string; path: string };
+  const business = await authorized(`${api}/api/jornada/negocios`, "POST") as { id: string; title: string; path: string };
+  seededBusinessId = business.id;
   await page.goto(`${business.path}/reivindicar`);
   await shot(page, "dono-01-pedido");
   await click(page.getByRole("button", { name: "Criar conta ou entrar" }));

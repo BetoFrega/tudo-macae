@@ -10,7 +10,7 @@ import { activityAreaActive, allRecords, parseStored, profileData } from "./clas
 const adSchema = z.object({
   status: z.enum(["active", "paused", ""]).nullish().catch(undefined), publicationState: z.string().optional(), deleting: z.boolean().optional(),
   advertiserProfileId: z.string().optional(), categoryId: z.string().optional(), subcategoryId: z.string().optional(),
-  createdAt: z.number(), updatedAt: z.number().optional(),
+  createdAt: z.number(), updatedAt: z.number().optional(), testFixture: z.literal(true).optional(),
 });
 
 /** Each kind is read on its own pinned version; a write between kinds can make the snapshot straddle it. */

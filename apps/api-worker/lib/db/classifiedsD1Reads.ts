@@ -245,6 +245,7 @@ export function createD1Reads({ sql, epochSql, batch }: D1Statements) {
       WHERE kind = 'ad' AND json_extract(body, '$.status') = 'active'
         AND coalesce(json_extract(body, '$.publicationState'), 'published') = 'published'
         AND coalesce(json_extract(body, '$.deleting'), 0) = 0
+        AND json_extract(body, '$.testFixture') IS NULL
       ORDER BY json_extract(body, '$.createdAt') DESC, namespace DESC, id DESC LIMIT ?`, limit)], "page");
     return (result!.results as { id: string; slug: unknown; last_modified: unknown }[])
       .map(row => ({ id: row.id, slug: row.slug, lastModified: row.last_modified }));

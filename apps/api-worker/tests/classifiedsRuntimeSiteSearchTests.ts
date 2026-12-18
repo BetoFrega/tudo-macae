@@ -105,6 +105,19 @@ test("the consumer indexes a page's full public content and removes pages no lon
   info.mockRestore();
 });
 
+test("a production journey's Business and Anúncio leave the index", async () => {
+  const bakery = profile("bakery");
+  const listed = ad("listed", "bakery");
+  await seed({ ...category("food"), body: { ...category("food").body, name: "Alimentação" } }, subcategory("bakeries", "food"),
+    { ...bakery, body: { ...bakery.body, activityAreas: [{ categoryId: "food", subcategoryId: "bakeries" }], testFixture: true } },
+    { ...listed, body: { ...listed.body, title: "Bolo de pote", slug: "bolo-de-pote", text: "Bolos caseiros.", categoryId: "food", subcategoryId: "bakeries", images: [], testFixture: true } });
+  const { index, consume } = await consumer();
+  vi.spyOn(console, "info").mockImplementationOnce(() => {});
+  await consume(batchOf({ kind: "business", id: "bakery" }, { kind: "ad", id: "listed" }).batch);
+  expect(index.upsert).not.toHaveBeenCalled();
+  expect(index.remove).toHaveBeenCalledWith(["business:bakery", "ad:listed"], expect.any(String));
+});
+
 test("a rebuild indexes the pages without an entity, queues every public entity past one page, and drops the rest", async () => {
   await seedCatalog();
   // One more than a discovery page, so the read must follow the page position.

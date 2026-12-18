@@ -17,6 +17,7 @@ import {
   normalizeBusinessName,
   queryKey,
   toBusiness,
+  toListedBusiness,
   type ActiveActivityAreas,
   type BusinessCatalogPosition,
   type BusinessCatalogRotationPosition,
@@ -102,7 +103,7 @@ async function categoryBusiness(
   activityAreas: ActiveActivityAreas,
 ): Promise<BusinessPublicData | null> {
   if (!profile.activityAreas?.some(area => area.categoryId === categoryId)) return null;
-  const business = await toBusiness(profile, activityAreas);
+  const business = await toListedBusiness(profile, activityAreas);
   return business && inCategory(business, categoryId) ? business : null;
 }
 
@@ -124,7 +125,7 @@ export function createBusinessCatalog(dependencies: {
         limit: 50,
       });
       for (const { profile } of page.items) {
-        const business = await toBusiness(profile, activityAreas);
+        const business = await toListedBusiness(profile, activityAreas);
         if (business && inCategory(business, query.categoryId)) items.push(business);
       }
       position = page.next;
@@ -167,7 +168,7 @@ export function createBusinessCatalog(dependencies: {
       if (candidatePage.items.length === 0) return { items };
       for (const [index, candidate] of candidatePage.items.entries()) {
         position = candidate.position;
-        const business = await toBusiness(candidate.profile, dependencies.activityAreas);
+        const business = await toListedBusiness(candidate.profile, dependencies.activityAreas);
         if (business && inCategory(business, query.categoryId)) items.push(business);
         if (items.length === limit) {
           const hasMore = index < candidatePage.items.length - 1
@@ -201,7 +202,7 @@ export function createBusinessCatalog(dependencies: {
           limit: 50,
         });
         for (const { profile } of page.items) {
-          if (!isPublicCatalogCandidate(profile)) continue;
+          if (profile.testFixture || !isPublicCatalogCandidate(profile)) continue;
           for (const area of profile.activityAreas ?? []) {
             represented.set(`${area.categoryId}:${area.subcategoryId}`, area);
           }

@@ -66,6 +66,7 @@ export async function generateMetadata(
     alternates: {
       canonical: canonicalUrl,
     },
+    ...(ad.testFixture ? { robots: { index: false, follow: false } } : {}),
   };
 }
 

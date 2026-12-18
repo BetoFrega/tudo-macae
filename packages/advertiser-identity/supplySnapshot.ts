@@ -15,6 +15,7 @@ export interface SupplySnapshotAd {
   subcategoryId?: string;
   createdAt: number;
   updatedAt?: number;
+  testFixture?: true;
 }
 
 export interface SupplySnapshotInventory {
@@ -102,7 +103,9 @@ export function createSupplySnapshotExport(dependencies: { store: SupplySnapshot
     async run(now: number): Promise<{ snapshotDate: string; written: false } | { snapshotDate: string; written: true; ads: number; identities: number }> {
       const snapshotDate = supplySnapshotDate(now);
       if (await dependencies.destination.exists(snapshotDate)) return { snapshotDate, written: false };
-      const inventory = await dependencies.store.read();
+      const read = await dependencies.store.read();
+      // A production journey's test data is not supply.
+      const inventory = { ...read, ads: read.ads.filter(ad => !ad.testFixture), identities: read.identities.filter(identity => !identity.testFixture) };
       const identities = new Map(inventory.identities.map(identity => [identity.id, identity]));
       const rows = [
         ...inventory.ads.map(ad => adRow(snapshotDate, ad, identities, inventory.internalAccounts)),

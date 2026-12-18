@@ -13,6 +13,8 @@ export interface BusinessPublicData {
   contacts?: { number: string; isWhatsapp: boolean }[];
   activityAreas: ActivityArea[];
   isClaimable?: true;
+  /** A production journey's Business: its page answers but asks search engines not to index it. */
+  testFixture?: true;
 }
 
 export type BusinessReadinessGap = "identity" | "name" | "contact" | "activityArea";
@@ -170,6 +172,14 @@ async function activeAreas(
   return active;
 }
 
+/** A Business the catalog lists: public and not a production journey's test data. */
+export async function toListedBusiness(
+  profile: AdvertiserProfileData,
+  catalog: ActiveActivityAreas,
+): Promise<BusinessPublicData | null> {
+  return profile.testFixture ? null : toBusiness(profile, catalog);
+}
+
 export async function toBusiness(
   profile: AdvertiserProfileData,
   catalog: ActiveActivityAreas,
@@ -198,6 +208,7 @@ function publicBusiness(
     ...(profile.contacts ? { contacts: profile.contacts } : {}),
     activityAreas,
     ...(isClaimableAdvertiserProfile(profile) ? { isClaimable: true as const } : {}),
+    ...(profile.testFixture ? { testFixture: true as const } : {}),
   };
 }
 

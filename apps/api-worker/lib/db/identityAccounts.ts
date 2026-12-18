@@ -64,6 +64,13 @@ export async function readExpiredSyntheticAccountIds(database: D1Database, creat
     .slice(0, limit).map(account => account.uid);
 }
 
+/** The production-journey account with this address; any other address names none. */
+export async function readSyntheticAccountId(database: D1Database, email: string): Promise<string | undefined> {
+  if (!isSyntheticJourneyEmail(email)) return undefined;
+  const row = await database.prepare("SELECT id FROM user WHERE lower(email)=lower(?) AND email LIKE ?").bind(email, `%${syntheticJourneyDomain}`).first<{ id: string }>();
+  return row?.id;
+}
+
 /** Sessions, credentials and codes cascade with the user row; the e-mail guard keeps a real account out of reach. */
 export async function deleteSyntheticAccount(database: D1Database, uid: string) {
   await database.prepare("DELETE FROM user WHERE id=? AND email LIKE ?").bind(uid, `%${syntheticJourneyDomain}`).run();

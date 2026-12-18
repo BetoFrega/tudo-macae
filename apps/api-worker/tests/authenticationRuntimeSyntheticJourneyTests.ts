@@ -60,3 +60,43 @@ test("a production journey seeds a claimable Business with its token, and hourly
   const users = await accounts.prepare("SELECT email FROM user WHERE id IN (?,?,?) ORDER BY email").bind(expired.uid, fresh.uid, person.uid).all<{ email: string }>();
   expect(users.results.map(row => row.email)).toEqual(["jornada+nova@tests.tudomacae.com.br", "pessoa@example.com"]);
 });
+
+const cleanUp = (worker: Miniflare, body: unknown, authorization = `Bearer ${journeyToken}`) =>
+  worker.dispatchFetch(`${origin}/api/jornada/limpeza`, { method: "POST", headers: { authorization, "content-type": "application/json" }, body: JSON.stringify(body) });
+
+test("a production journey's Businesses and Perfis stay out of the catalog, and its cleanup deletes only its own data", async () => {
+  const worker = await start(true, true);
+  const client = classifiedsClient(worker);
+  const accounts = await authenticationDatabase();
+  const records = await classifiedsDatabase();
+  const admin = await signUp(worker, "admin@example.com");
+  await accounts.prepare("UPDATE user SET claims=? WHERE id=?").bind(JSON.stringify({ admin: true }), admin.uid).run();
+  const category = await client.write<{ record: { id: string } }>("categories.create", { name: "Serviços", isActive: true, idempotencyKey: "category" }, admin.credential);
+  const subcategory = await client.write<{ record: { id: string } }>("subcategories.create", { categoryId: category.record.id, name: "Consultoria empresarial", isActive: true, idempotencyKey: "subcategory" }, admin.credential);
+  const areas = [{ categoryId: category.record.id, subcategoryId: subcategory.record.id }];
+  const profile = (title: string) => ({ title, contacts: [{ number: "2299999999", isWhatsapp: true }], activityAreas: areas, identityType: "personal", operationId: title });
+
+  const business = z.object({ id: z.string() }).parse(await (await seed(worker, `Bearer ${journeyToken}`)).json());
+  const journey = await signUp(worker, "jornada+1@tests.tudomacae.com.br");
+  const journeyProfile = await client.write<string>("profiles.create", profile("Jornada de Teste"), journey.credential);
+  const person = await signUp(worker, "pessoa@example.com");
+  const personProfile = await client.write<string>("profiles.create", profile("Pessoa Real"), person.credential);
+
+  const marked = await records.prepare("SELECT id FROM classifieds_records WHERE kind='profile' AND json_extract(body,'$.testFixture')=1 ORDER BY id").all<{ id: string }>();
+  expect(marked.results.map(row => row.id)).toEqual([business.id, journeyProfile].sort());
+  const listed = z.object({ items: z.array(z.object({ id: z.string() })) }).parse(await client.read("business.list", {}));
+  expect(listed.items.map(item => item.id)).toEqual([personProfile]);
+  expect(z.array(z.object({ id: z.string() })).parse(await client.read("business.sitemap", null)).map(item => item.id)).toEqual([personProfile]);
+  expect(await client.read("business.read", { id: business.id })).toMatchObject({ id: business.id, testFixture: true });
+
+  expect((await cleanUp(worker, { businessId: business.id }, "Bearer wrong-token")).status).toBe(401);
+  // Neither a real Business nor a real account can be named for deletion.
+  expect(await (await cleanUp(worker, { businessId: personProfile, email: "pessoa@example.com" })).json()).toEqual({ business: "absent", account: "absent" });
+  expect(await (await cleanUp(worker, { businessId: business.id, email: "jornada+1@tests.tudomacae.com.br" })).json()).toEqual({ business: "deleted", account: "deleted" });
+  expect(await (await cleanUp(worker, { businessId: business.id, email: "jornada+1@tests.tudomacae.com.br" })).json()).toEqual({ business: "absent", account: "absent" });
+
+  const left = await records.prepare("SELECT id FROM classifieds_records WHERE kind IN ('profile','operation') AND id IN (?,?,?) AND namespace<>'advertiser_profile_creation_operations'").bind(business.id, journeyProfile, personProfile).all<{ id: string }>();
+  expect(left.results.map(row => row.id)).toEqual([personProfile]);
+  const users = await accounts.prepare("SELECT email FROM user WHERE id IN (?,?)").bind(journey.uid, person.uid).all<{ email: string }>();
+  expect(users.results.map(row => row.email)).toEqual(["pessoa@example.com"]);
+});

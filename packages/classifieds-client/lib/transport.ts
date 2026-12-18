@@ -2,16 +2,6 @@ import { ClassifiedsRequestError, isClassifiedsRequestId } from "../protocol";
 
 export type ClassifiedsCredential = { session?: string | undefined };
 
-const localHostnames = ["localhost", "127.0.0.1", "authentication.test"];
-
-/** Accepts only a bare HTTPS origin, or plain HTTP to a local host when explicitly allowed. */
-export function parseServiceOrigin(configuration: { origin: string; allowLocal?: boolean }, message: string) {
-  const origin = new URL(configuration.origin);
-  const local = configuration.allowLocal && localHostnames.includes(origin.hostname) && origin.protocol === "http:";
-  if ((!local && origin.protocol !== "https:") || origin.username || origin.password || origin.pathname !== "/" || origin.search || origin.hash) throw new TypeError(message);
-  return origin;
-}
-
 export function classifiedsRequestId(correlationId: string) {
   return isClassifiedsRequestId(correlationId) ? correlationId : crypto.randomUUID();
 }

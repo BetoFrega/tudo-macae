@@ -1,0 +1,17 @@
+{
+  "name": "@tudomacae/service-origin",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "cd ../.. && vitest run --config vitest.unit.config.mts packages/service-origin/tests"
+  },
+  "devDependencies": {
+    "typescript": "^6",
+    "vitest": "^5.1.2",
+    "@types/node": "^26"
+  }
+}

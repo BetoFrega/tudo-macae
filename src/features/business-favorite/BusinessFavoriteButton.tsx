@@ -12,7 +12,7 @@ import { setBusinessFavorite } from "./actions";
 
 export function BusinessFavoriteButton({ businessId, signedIn, initialFavorited }: { businessId: string; signedIn: boolean; initialFavorited: boolean }) {
   const [favorited, setFavorited] = useState(initialFavorited);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState("");
   const [hasSession, setHasSession] = useState(signedIn);
   const [pending, startTransition] = useTransition();
   const { openLoginModal } = useLoginModal();
@@ -20,7 +20,9 @@ export function BusinessFavoriteButton({ businessId, signedIn, initialFavorited 
 
   async function save(next: boolean) {
     const result = await setBusinessFavorite(businessId, next);
-    setFailed(result.status !== "saved");
+    // A stale session sends the next tap back through sign-in instead of repeating a save the server refuses.
+    if (result.status === "signed-out") setHasSession(false);
+    setFailure(result.status === "saved" ? "" : result.status === "signed-out" ? "Sua sessão terminou. Toque de novo para entrar e favoritar." : "Não foi possível salvar o favorito. Tente de novo.");
     if (result.status !== "saved") return false;
     setFavorited(result.favorited);
     const event = businessFavoriteEvent({ businessId, favorited: result.favorited });
@@ -77,7 +79,7 @@ export function BusinessFavoriteButton({ businessId, signedIn, initialFavorited 
           empty:hidden
         "
       >
-        {failed ? "Não foi possível salvar o favorito. Tente de novo." : ""}
+        {failure}
       </p>
     </div>
   );

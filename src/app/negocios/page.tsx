@@ -16,7 +16,7 @@ import { BusinessCatalogGateway } from "@/features/business/BusinessCatalogGatew
 import { BusinessCreationCta } from "@/features/business/BusinessCreationCta";
 import { BusinessResults } from "@/features/business/BusinessResults";
 import { BusinessCatalogAnalytics } from "@/features/business/BusinessTracking";
-import { listBusinessesUseCase } from "@/packages/classifieds-api";
+import { listBusinessCatalogPage, type BusinessCatalogPage } from "@/features/business/listBusinessCatalogPage";
 import { normalizeBusinessAnalyticsSource } from "@/features/business/businessAnalytics";
 import { getBusinessCatalogCategories } from "@/features/business/getBusinessCatalogCategories";
 import { connection } from "next/server";
@@ -57,7 +57,7 @@ async function BusinessCatalogContent({ searchParams }: BusinessCatalogPageProps
     value(params.categoria),
     value(params.subcategoria),
   );
-  const page = await listBusinessesUseCase({
+  const page = await listBusinessCatalogPage({
     ...catalogFilter(selection),
     ...(!cursor ? {} : { cursor }),
   });
@@ -174,7 +174,7 @@ function MobileCategoryExplorer(props: CatalogGatewayProps) {
 
 interface CatalogResultsProps {
   categories: Category[];
-  page: Awaited<ReturnType<typeof listBusinessesUseCase>>;
+  page: BusinessCatalogPage;
   selection: CatalogSelection;
 }
 

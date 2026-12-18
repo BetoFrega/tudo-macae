@@ -9,6 +9,7 @@ export type OfferEvent = { actorId: string; identityType?: AdvertiserIdentityTyp
   | { name: "ad_published"; adId: string; categoryId: string; subcategoryId: string }
   | { name: "advertiser_identity_created"; identityId: string }
   | { name: "business_claimed"; identityId: string }
+  | { name: "business_referral_attributed"; identityId: string; referrerId: string }
 );
 
 const captureUrl = "https://eu.i.posthog.com/i/v0/e/";
@@ -17,7 +18,7 @@ function eventProperties(event: OfferEvent) {
   const common = { ...(event.identityType ? { identity_type: event.identityType } : {}), ...(event.internalActor ? { internal_actor: true } : {}) };
   return event.name === "ad_published"
     ? { ad_id: event.adId, category_id: event.categoryId, subcategory_id: event.subcategoryId, ...common }
-    : { identity_id: event.identityId, ...common };
+    : { identity_id: event.identityId, ...(event.name === "business_referral_attributed" ? { referrer_id: event.referrerId } : {}), ...common };
 }
 
 /**

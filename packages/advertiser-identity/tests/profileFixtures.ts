@@ -11,7 +11,8 @@ export function profileFixture(options: { identityTypes?: boolean } = {}) {
   const profilesWithAds = new Set<string>();
   const associatedAds = new Map<string, AssociatedAdImageRecord[]>();
   const cleanupSkipped: { correlationId: string; count: number }[] = [];
-  const identitiesCreated: { actorId: string; identityId: string; identityType?: string }[] = [];
+  const identitiesCreated: { actorId: string; identityId: string; identityType?: string; referredBy?: string }[] = [];
+  const referralsIgnored: { reason: string }[] = [];
   const creationRequests = new Map<string, { userId?: string | undefined; requestDigest: string }>();
   const context = () => ({
     isActive: async () => activityAreasAreActive,
@@ -29,6 +30,7 @@ export function profileFixture(options: { identityTypes?: boolean } = {}) {
     newCorrelationId: () => "profile-delete-test",
     reportImageCleanupSkipped: input => cleanupSkipped.push(input),
     recordIdentityCreated: input => identitiesCreated.push(input),
+    referralIgnored: input => referralsIgnored.push(input),
     activityAreaCatalog: { isActive: async () => activityAreasAreActive },
     store: {
       async create(record, validate, replay) {
@@ -105,6 +107,7 @@ export function profileFixture(options: { identityTypes?: boolean } = {}) {
     setAssociatedAds: (id: string, ads: AssociatedAdImageRecord[]) => associatedAds.set(id, ads),
     cleanupSkipped,
     identitiesCreated,
+    referralsIgnored,
     afterNextRead: (callback: () => Promise<void>) => { afterNextRead = callback; },
     setTime: (time: number) => {
       clock = time;

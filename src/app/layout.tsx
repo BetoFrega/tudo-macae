@@ -11,6 +11,7 @@ import Footer from "@/features/navigation/Footer";
 import Header from "@/features/navigation/Header";
 import { createOpenGraph } from "@/lib/socialMetadata";
 import { BusinessNavigationFocusRouteObserver } from "@/features/business/BusinessNavigationFocus";
+import { BusinessReferralLanding } from "@/features/business/BusinessReferral";
 
 const title = "Tudo Macaé | Negócios e classificados em Macaé";
 const description
@@ -50,6 +51,7 @@ export default function RootLayout({
           <Suspense>
             <BusinessNavigationFocusRouteObserver />
           </Suspense>
+          <BusinessReferralLanding />
           <Suspense>
             {children}
           </Suspense>

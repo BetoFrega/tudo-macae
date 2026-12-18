@@ -74,6 +74,19 @@ describe("authenticated document cache isolation", () => {
   });
 });
 
+describe("business referral link", () => {
+  test("remembers the first referral for 30 days on a private response and keeps an earlier one", async () => {
+    const first = await proxy(new NextRequest("https://www.tudomacae.com.br/negocios?indicacao=trilhas-01&utm_source=whatsapp"));
+    expect(first.headers.get("set-cookie")).toMatch(/^indicacao=trilhas-01; Path=\/; Expires=[^;]+; Max-Age=2592000; Secure; HttpOnly; SameSite=lax$/u);
+    expect(first.headers.get("cache-control")).toBe("private, no-store");
+
+    const later = await proxy(new NextRequest("https://www.tudomacae.com.br/negocios?indicacao=bolos-02", { headers: { cookie: "indicacao=trilhas-01" } }));
+    expect(later.headers.has("set-cookie")).toBe(false);
+    const malformed = await proxy(new NextRequest("https://www.tudomacae.com.br/negocios?indicacao=%3Cscript%3E"));
+    expect(malformed.headers.has("set-cookie")).toBe(false);
+  });
+});
+
 describe("RSC navigation rendering", () => {
   test("keeps component requests out of the HTML metadata bot policy without dropping session or router headers", async () => {
     const response = await proxy(new NextRequest("http://localhost/admin/categorias/category-id", {

@@ -70,3 +70,10 @@ test("a refused or failed delivery is logged without identifiers and never rejec
   const common = { severity: "WARNING", event: "offer_event_delivery_failed", service: "api-worker", environment: "production", release: "release-1", outcome: "failed", offerEvent: "ad_published" };
   expect(logged).toEqual([{ ...common, status: 503 }, common]);
 });
+
+test("names the referring Business on a referral attribution", async () => {
+  const { record, requests, settled } = harness();
+  record({ name: "business_referral_attributed", actorId: "account-uid", identityId: "profile-1", referrerId: "trilhas" });
+  await settled();
+  expect(requests[0]!.body).toMatchObject({ event: "business_referral_attributed", properties: { identity_id: "profile-1", referrer_id: "trilhas" } });
+});

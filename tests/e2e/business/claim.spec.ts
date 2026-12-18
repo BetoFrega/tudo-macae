@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Page, TestInfo } from "@playwright/test";
@@ -8,6 +7,7 @@ import { playwrightTarget } from "../../../bin/playwrightTarget";
 import { e2eRenderer } from "../../../bin/e2eStack";
 import { expect, test } from "../_helpers/fixtures/readonly-category-test";
 import { click } from "../_helpers/click";
+import { setLocalFlag } from "../_helpers/flagship";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { installUserSession } from "../_helpers/auth/helpers/authentication";
 import { createClaimableProfileFixture } from "../_helpers/advertiser-profile/profileFixtures";
@@ -16,23 +16,9 @@ import { makeRandomString } from "../../_helpers/makeRandomString";
 import { readDisposableSignUpLink } from "../../_helpers/auth/helpers/verificationAccounts";
 import { showAdministratorMail } from "../_helpers/business/administratorMail";
 
-// Only the vinext renderer evaluates Flagship flags; it reads Wrangler's local flag store.
-const flagshipApp = "bbf7fbfb-4575-410d-b948-bb1c47ef30ff";
 test.skip(e2eRenderer() !== "vinext", "The business-claim flag is read only through the web Worker's Flagship binding.");
 // The sign-up journey follows a native verification link, which must not become a trace or video artifact.
 test.use({ trace: "off", video: "off" });
-
-function setLocalFlag(flag: "business-claim" | "business-claim-photo" | "business-claim-contest", state: "on" | "off") {
-  const base = ["exec", "wrangler", "flagship", "flags"];
-  const scope = ["--local", "--persist-to", ".wrangler/state"];
-  try {
-    execFileSync("pnpm", [...base, "delete", flagshipApp, flag, "--force", ...scope], { cwd: repositoryRoot, stdio: "ignore" });
-  }
-  catch {
-    // Absent from a fresh local store.
-  }
-  execFileSync("pnpm", [...base, "create", flagshipApp, flag, "--default", state, ...scope], { cwd: repositoryRoot, stdio: "ignore" });
-}
 
 /** `installUserSession` expects the unverified-e-mail notice; a claimant must have a confirmed e-mail. */
 async function signInVerified(page: Page, credentials: { email: string; password: string }) {

@@ -3,6 +3,7 @@ import type { CanonicalLookup } from "@tudomacae/classifieds-client/canonical";
 import { edgeRequestIdHeader, requestCorrelationId, requestCorrelationIdHeader } from "@tudomacae/www-origin-routing/contract";
 import { canonicalPageResponse, type NotFoundCopy } from "./proxyCanonicalPages";
 import { isMcpHost } from "./proxyScope";
+import { referralCookieMaxAgeSeconds, referralParameter, referrerIdFrom } from "@tudomacae/advertiser-identity/businessReferral";
 
 /**
  * Loader for the canonical page lookup. Production imports it on demand, so
@@ -78,6 +79,16 @@ function forwardedResponse(request: NextRequest, home: boolean): NextResponse {
     : NextResponse.next();
 }
 
+/** Keeps the first valid referral a visitor follows; a shared cache must never replay its cookie to someone else. */
+function rememberReferral(request: NextRequest, response: NextResponse) {
+  const referrerId = referrerIdFrom(request.nextUrl.searchParams.get(referralParameter));
+  if (!referrerId || request.cookies.has(referralParameter)) return false;
+  response.cookies.set(referralParameter, referrerId, {
+    maxAge: referralCookieMaxAgeSeconds, path: "/", httpOnly: true, sameSite: "lax", secure: request.nextUrl.protocol === "https:",
+  });
+  return true;
+}
+
 export function createProxy(dependencies: ProxyDependencies) {
   return async function proxy(request: NextRequest): Promise<Response> {
     if (isMcpHost(request.headers.get("host") ?? request.nextUrl.hostname)) return mcpNotFound();
@@ -88,7 +99,8 @@ export function createProxy(dependencies: ProxyDependencies) {
     if (canonical) return canonical;
     const home = request.nextUrl.pathname === "/";
     const response = forwardedResponse(request, home);
-    if (home || request.cookies.has("session")) {
+    const rememberedReferral = rememberReferral(request, response);
+    if (home || rememberedReferral || request.cookies.has("session")) {
       response.headers.set("cache-control", home ? "private, no-store, max-age=0, must-revalidate" : "private, no-store");
       response.headers.set("cdn-cache-control", "no-store");
     }

@@ -123,10 +123,10 @@ dependencies; protected replacements retain every existing operation/probe throu
   bundled HTTP; favicon fixture is an explicit input. Separate deployment, health/revocation probes and
   [canary recovery](public-image-canary.md) remain required; build/refactor does not qualify production revocation.
 - **Site search:** `apps/site-search` and release use the same production Wrangler
-  config. Tests cover HTTP, Google OIDC and bundled Miniflare using local keys without
+  config. Tests cover the bound handler, the public 401 and bundled Miniflare without
   production credentials/AI calls. `/search`, `/providers` remain independent
   of React `/ui`. Provider injects links/bounded capture; document anchors work alone.
-  Next/PostHog/environment/Google identity/logs compose in `src/integrations/site-search`;
+  Next/PostHog/environment/logs compose in `src/integrations/site-search`;
   retain query/filter, retry, ordering and HTTP contracts. E2E declares module and Worker.
 - **Media:** `@tudomacae/media` owns rules/factories/UI; `/figure` is server-compatible,
   `/ui` injects images/navigation/operations/bounded telemetry. App composition lives

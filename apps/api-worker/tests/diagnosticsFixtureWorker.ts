@@ -1,18 +1,11 @@
 import { createApiWorker } from "../index";
 import { createClassifiedsPersistence } from "../classifieds";
 import type { AuthenticationDiagnosticEvent } from "@tudomacae/authentication/diagnostics";
-import { createLocalJWKSet, type JSONWebKeySet } from "jose";
 
 const events: AuthenticationDiagnosticEvent[] = [];
-let identityVerifications = 0;
 const fixture = {
-  async fetch(request: Request, env: Env & { TEST_SERVICE_KEYS: JSONWebKeySet }, execution: ExecutionContext) {
+  async fetch(request: Request, env: Env, execution: ExecutionContext) {
     if (new URL(request.url).pathname === "/__diagnostics") return Response.json(events.splice(0));
-    if (new URL(request.url).pathname === "/__identity-verifications") {
-      const count = identityVerifications;
-      identityVerifications = 0;
-      return Response.json({ count });
-    }
     const fault = request.headers.get("x-fixture-fault");
     const diagnosticsEnabled = request.headers.get("x-fixture-diagnostics") !== "off";
     let keepAliveJobs = 0;
@@ -50,16 +43,8 @@ const fixture = {
     });
     const response = await createApiWorker({
       classifiedsPersistence: () => createClassifiedsPersistence({ database: env.CLASSIFIEDS_DB }),
-      serviceKeys: async (header, token) => {
-        identityVerifications++;
-        if (fault === "runtime_identity_hung") await new Promise(() => {});
-        if (fault === "runtime_identity_delayed") {
-          const delayed = new Promise<void>(resolve => setTimeout(resolve, 5500));
-          execution.waitUntil(delayed);
-          await delayed;
-        }
-        return await createLocalJWKSet(env.TEST_SERVICE_KEYS)(header, token);
-      },
+      // Stands in for a call through the `WebRenderer` service binding.
+      ...(request.headers.get("x-fixture-bound-renderer") === "1" ? { boundRenderer: true } : {}),
       ...(diagnosticsEnabled ? { writeDiagnostic: (event: AuthenticationDiagnosticEvent) => events.push(event) } : {}),
       sampleDiagnosticSuccess: () => true,
     }).fetch(request, { ...env, AUTHENTICATION_DB: database, AUTHENTICATION_DIAGNOSTICS_ENABLED: diagnosticsEnabled ? "true" : "false" }, context);

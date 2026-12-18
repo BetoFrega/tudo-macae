@@ -26,10 +26,6 @@
   "env": {
     "production": {
       "name": "tudo-macae-public-article-index",
-      "vars": {
-        "OIDC_AUDIENCE": "https://tudo-macae-public-article-index.frega.workers.dev",
-        "OIDC_SERVICE_ACCOUNT": "cloud-run-www-runtime@macaetem-dev.iam.gserviceaccount.com"
-      },
       "d1_databases": [
         {
           "binding": "DB",

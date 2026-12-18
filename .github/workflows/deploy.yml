@@ -139,7 +139,6 @@ jobs:
       contents: read
     env:
       RELEASE_SHA: ${{ needs.checks.outputs.sha }}
-      RUNTIME_ACCOUNT: cloud-run-www-runtime@macaetem-dev.iam.gserviceaccount.com
     steps:
       - uses: actions/checkout@v5
         with:
@@ -195,7 +194,6 @@ jobs:
           # The hourly maintenance synchronizes the site search index through this binding.
           SITE_SEARCH_SERVICE: tudo-macae-site-search
           AUTHENTICATION_API_ORIGIN: https://tudo-macae-api-production.frega.workers.dev
-          AUTHENTICATION_RUNTIME_ACCOUNT: ${{ env.RUNTIME_ACCOUNT }}
           PUBLIC_IMAGE_PURGE_ZONE_ID: 7d4facb5dc453abcb1bf72c6508245cc
           # Empty deploys without the daily Classifieds supply snapshot; set it once the EU bucket exists.
           PDM_EXPORTS_BUCKET: ${{ vars.PDM_EXPORTS_BUCKET }}

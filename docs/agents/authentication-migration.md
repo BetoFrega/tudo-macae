@@ -45,18 +45,16 @@ disposable local identities and D1.
 3. For an authorized real qualification, create isolated D1 and Worker resources,
    apply the checked-in migrations and provision `BETTER_AUTH_SECRET` directly
    through approved tools. Never put its value in a receipt or chat. Configure
-   `AUTHENTICATION_D1_ID`, `CLASSIFIEDS_D1_ID`, `AUTHENTICATION_API_ORIGIN`,
-   `AUTHENTICATION_RUNTIME_ACCOUNT` and the qualification public origin before
+   `AUTHENTICATION_D1_ID`, `CLASSIFIEDS_D1_ID`, `AUTHENTICATION_API_ORIGIN` and the
+   qualification public origin before
    `pnpm --filter @tudomacae/api-worker run deploy qualification`.
    `EDITORIAL_D1_ID` is optional: without it the deploy drops `EDITORIAL_DB` and
    the Media routes answer 404 (`apps/api-worker/deploy.mjs`).
    `PUBLIC_ARTICLE_INDEX_SERVICE` is optional too: it names the index Worker bound as
    `ARTICLE_INDEX`; without it the binding is dropped.
-4. Set the same API origin as the Google OIDC audience and the runtime
-   service-account email (`AUTHENTICATION_RUNTIME_ACCOUNT`) as the caller. The Next
-   frontend requires `AUTHENTICATION_API_URL` and `PUBLIC_APP_ORIGIN`; a web Worker
-   reaches the API through its service binding instead of a Google identity token
-   (`web-worker/outboundRouting.ts`). The service channel is read-only and creates no
+4. The Next frontend requires `AUTHENTICATION_API_URL` and `PUBLIC_APP_ORIGIN`; a web
+   Worker reaches the API through its service binding, which is the only proof of the
+   runtime caller (`web-worker/outboundRouting.ts`). The service channel is read-only and creates no
    user session. No mode in `cloudflare.config.ts` targets a qualification API
    Worker; add a route-free one before qualifying the frontend against it. Keep its
    invocation logs disabled, because callbacks carry private query parameters, and
@@ -91,7 +89,7 @@ same immutable SHA for both artifacts. Before freezing or promoting Next:
 1. The [production workflow](production-delivery.md) applies the API Worker's D1
    migrations and publishes it before promoting Next. Outside it, for example during a
    recovery, run the same steps with
-   `AUTHENTICATION_D1_ID=<id> CLASSIFIEDS_D1_ID=<id> [EDITORIAL_D1_ID=<id>] AUTHENTICATION_API_ORIGIN=<api-origin> AUTHENTICATION_RUNTIME_ACCOUNT=<runtime-service-account> pnpm --filter @tudomacae/api-worker run deploy production --migrations-only`,
+   `AUTHENTICATION_D1_ID=<id> CLASSIFIEDS_D1_ID=<id> [EDITORIAL_D1_ID=<id>] AUTHENTICATION_API_ORIGIN=<api-origin> pnpm --filter @tudomacae/api-worker run deploy production --migrations-only`,
    then the same command without `--migrations-only`. Do not activate D1 during
    schema preparation.
 2. Read back the API's active version at 100%, exact D1 bindings, runtime environment,

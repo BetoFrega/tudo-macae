@@ -57,19 +57,19 @@ instance (#340).
 | --- | --- | --- |
 | `SITE_SEARCH_URL` | Web Worker runtime (`web-worker/productionVariables.ts`) | HTTPS origin of the search Worker, no path |
 
-HTTPS is required; an `http` loopback origin is accepted for a local provider and
-receives no runtime identity. Without `SITE_SEARCH_URL` every search reports
+HTTPS is required; an `http` loopback origin is accepted for a local provider. Without `SITE_SEARCH_URL` every search reports
 `unavailable`.
 
 ## Worker and index
 
-`apps/site-search` receives `POST /search` `{ "query": "…" }` authenticated with a
-Google-signed identity of `OIDC_SERVICE_ACCOUNT` for audience `OIDC_AUDIENCE`, the
-same scheme as [the public article index](public-article-index.md). It calls the
+`apps/site-search` receives `POST /search` `{ "query": "…" }` only through its
+`WebRenderer` service binding (`apps/site-search/entry.ts`); its public HTTP handler
+answers every request with 401, as [the public article index](public-article-index.md)
+does. It calls the
 `AI_SEARCH` instance binding with hybrid retrieval, `return_on_failure: false`, and
 no query rewriting, reranking or generation, and answers `{ chunks, durationMs }`,
 `429` for an exhausted allowance or `502` for other provider failures. The app
-applies one 15-second deadline to identity, the search and its unfiltered retry
+applies one 15-second deadline to the search and its unfiltered retry
 (`timeout`) and maps `503`/network failures to `unavailable`.
 
 Intended AI Search instance `tudo-macae-site-search` (default namespace):

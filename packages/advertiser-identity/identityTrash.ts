@@ -20,7 +20,8 @@ export interface IdentityTrashChange {
 export interface IdentityTrashStore {
   /**
    * Reads the snapshot and applies the decided change; repeats `decide` on a concurrent write. A store may apply a
-   * large ad set over several transactions, ads first and the profile last, calling `decide` again for each one.
+   * large ad set over several transactions, calling `decide` again for each one, so nothing shows while its profile
+   * is trashed: a trash pauses the ads before the profile, a restore shows the profile before the ads.
    */
   change(id: string, decide: (snapshot: IdentityTrashSnapshot) => IdentityTrashChange | null): Promise<void>;
 }
@@ -29,6 +30,20 @@ export interface IdentityTrashResult { profileId: string; trashedAt: number | nu
 
 export function identityTrashPurgeAt(trashedAt: number) {
   return trashedAt + identityTrashRetentionMs;
+}
+
+function restoredAds(ads: TrashableAd[]): IdentityTrashChange["ads"] {
+  return ads.flatMap(ad => ad.trashRestoreStatus === undefined ? [] : [{ id: ad.id, status: ad.trashRestoreStatus, trashRestoreStatus: null }]);
+}
+
+/**
+ * A restore shows the profile before its ads, so an interrupted one leaves a restored profile with ads still
+ * paused by the trash. This finishes it, for the titular's next restore and for the hourly maintenance.
+ */
+export function finishInterruptedRestore(snapshot: IdentityTrashSnapshot): IdentityTrashChange | null {
+  if (!snapshot.profile || snapshot.profile.trashedAt !== undefined) return null;
+  const ads = restoredAds(snapshot.ads);
+  return ads.length ? { trashedAt: null, purgeAt: null, ads } : null;
 }
 
 function ownProfile(snapshot: IdentityTrashSnapshot, actorId: string) {
@@ -70,13 +85,10 @@ export function createAdvertiserIdentityTrash(dependencies: { store: IdentityTra
     },
     restore(input: unknown): Promise<IdentityTrashResult> {
       return run(input, (profile, ads) => {
-        if (profile.trashedAt === undefined) return null;
+        if (profile.trashedAt === undefined) return finishInterruptedRestore({ profile, ads });
         // Past the window the identity awaits only the purge; it is as gone to the titular as a deleted one.
         if (dependencies.now() >= identityTrashPurgeAt(profile.trashedAt)) throw new AdvertiserProfileAccessError("not-found");
-        return {
-          trashedAt: null, purgeAt: null,
-          ads: ads.flatMap(ad => ad.trashRestoreStatus === undefined ? [] : [{ id: ad.id, status: ad.trashRestoreStatus, trashRestoreStatus: null }]),
-        };
+        return { trashedAt: null, purgeAt: null, ads: restoredAds(ads) };
       });
     },
   };

@@ -1,9 +1,9 @@
 import { AdvertiserProfileAdministrationError } from "@tudomacae/advertiser-identity/administration";
 import type { IdentityDeletionPreview } from "@tudomacae/advertiser-identity/identityDeletion";
-import { identityTrashPurgeAt } from "@tudomacae/advertiser-identity/identityTrash";
+import { finishInterruptedRestore, identityTrashPurgeAt } from "@tudomacae/advertiser-identity/identityTrash";
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import { createClassifiedsCapabilities, type ClassifiedsActor } from "./classifiedsCapabilities";
-import { createClassifiedsIdentityTrashRegistry } from "./db/classifiedsIdentityTrash";
+import { createClassifiedsIdentityTrashRegistry, createClassifiedsIdentityTrashStore } from "./db/classifiedsIdentityTrash";
 
 /** Identities purged per hourly run; a backlog drains over later runs. */
 const purgeBatch = 10;
@@ -29,9 +29,10 @@ async function purgeOne(capabilities: ReturnType<typeof createClassifiedsCapabil
   return true;
 }
 
-/** Deletes each due identity with its ads and catalog; a restored or absent one only leaves the registry. */
+/** Deletes each due identity with its ads and catalog, and finishes an interrupted restore; then releases the registration. */
 export async function purgeTrashedIdentities(persistence: ClassifiedsPersistence, now: number, correlationId: string) {
   const registry = createClassifiedsIdentityTrashRegistry(persistence);
+  const store = createClassifiedsIdentityTrashStore(persistence, () => now);
   const capabilities = createClassifiedsCapabilities({ persistence, actor: trashPurgeActor, correlationId, now: () => now });
   let purged = 0;
   const failures: unknown[] = [];
@@ -39,6 +40,7 @@ export async function purgeTrashedIdentities(persistence: ClassifiedsPersistence
     // A failed identity stays registered, moved behind the older due ones, so it cannot hold back the rest.
     try {
       if (await purgeOne(capabilities, persistence, id, now)) purged++;
+      else await store.change(id, finishInterruptedRestore);
       await registry.release(id);
     }
     catch (error) {

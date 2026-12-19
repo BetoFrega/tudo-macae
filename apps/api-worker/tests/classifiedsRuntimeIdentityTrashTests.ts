@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { createClassifiedsPersistence, createClassifiedsCapabilities } from "../classifieds";
 import { identityTrashRetentionMs } from "@tudomacae/advertiser-identity/identityTrash";
 import { purgeTrashedIdentities } from "../lib/identityTrashPurge";
-import { createClassifiedsIdentityTrashRegistry } from "../lib/db/classifiedsIdentityTrash";
+import { createClassifiedsIdentityTrashRegistry, createClassifiedsIdentityTrashStore } from "../lib/db/classifiedsIdentityTrash";
 import { now, profile, category, save, adminActor, classifiedsDatabase } from "./classifiedsRuntimeHarness";
 
 const owner = { ...adminActor, uid: "owner", admin: false, editor: false, emailVerified: true };
@@ -144,4 +144,31 @@ test("an identity with more ads than one transaction holds is trashed and restor
   expect((await titular.write("profiles.restore", { id: "profile" }) as { ads: string[] }).ads).toHaveLength(40);
   expect((await persistence.read("ad", "ad-0"))?.body).toMatchObject({ status: "active" });
   expect((await persistence.read("ad", "ad-39"))?.body).not.toHaveProperty("trashRestoreStatus");
+});
+
+test("an interrupted restore keeps the ads hidden and the hourly maintenance brings them back", async () => {
+  const ids = Array.from({ length: 20 }, (_, index) => `ad-${index}`);
+  await save(profile(), category("category"), subcategory);
+  for (let start = 0; start < ids.length; start += 10) await save(...ids.slice(start, start + 10).map(id => listedAd(id)));
+  const { persistence, titular, visitor } = await compose();
+  await titular.write("profiles.trash", { id: "profile" });
+  let transactions = 0;
+  const interrupted = { ...persistence, transact: (async (...args: Parameters<typeof persistence.transact>) => {
+    if (++transactions > 1) throw new Error("interrupted");
+    return persistence.transact(...args);
+  }) as typeof persistence.transact };
+
+  await expect(createClassifiedsIdentityTrashStore(interrupted, () => now).change("profile", ({ ads }) => ({
+    trashedAt: null, purgeAt: null, ads: ads.flatMap(ad => ad.trashRestoreStatus ? [{ id: ad.id, status: ad.trashRestoreStatus, trashRestoreStatus: null }] : []),
+  }))).rejects.toThrow("interrupted");
+  const statuses = await Promise.all(ids.map(async id => (await persistence.read("ad", id))?.body));
+  expect(statuses.filter(body => body?.status === "active" && body.trashRestoreStatus === undefined)).toHaveLength(14);
+  expect(statuses.filter(body => body?.trashRestoreStatus !== undefined)).toHaveLength(6);
+  expect(await visitor.read("business.read", { id: "profile" })).not.toBeNull();
+
+  await purgeTrashedIdentities(persistence, now, "finish");
+
+  const restored = await Promise.all(ids.map(async id => (await persistence.read("ad", id))?.body));
+  expect(restored.filter(body => body?.status !== "active" || body.trashRestoreStatus !== undefined)).toEqual([]);
+  expect(await createClassifiedsIdentityTrashRegistry(persistence).due(now + identityTrashRetentionMs, 10)).toEqual([]);
 });

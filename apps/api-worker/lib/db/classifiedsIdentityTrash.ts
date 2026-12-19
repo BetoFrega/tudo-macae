@@ -1,7 +1,7 @@
 import { createAdvertiserIdentityTrash, identityTrashPurgeAt, type IdentityTrashChange, type IdentityTrashStore, type TrashableAd } from "@tudomacae/advertiser-identity/identityTrash";
 import type { createAdvertiserProfiles } from "@tudomacae/advertiser-identity/profiles";
 import { hasCompletedPublication } from "@tudomacae/ads/visibility";
-import type { ClassifiedsPersistence, RecordBody, Transaction } from "@tudomacae/classifieds-persistence";
+import type { ClassifiedsPersistence, RecordBody, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import { asBody, persistenceLimits } from "@tudomacae/classifieds-persistence/records";
 import { z } from "zod";
 import { allRecords, parseStored, profileData } from "./classifiedsSupport";
@@ -29,6 +29,12 @@ async function applyAd(tx: Transaction, next: IdentityTrashChange["ads"][number]
   tx.put({ ...record, body: asBody({ ...body, status: next.status, ...(next.trashRestoreStatus === null ? {} : { trashRestoreStatus: next.trashRestoreStatus }), revision: revisionOf(body) + 1 }) });
 }
 
+function applyProfile(tx: Transaction, profile: StoredRecord, trashedAt: number | null, at: number) {
+  const { trashedAt: previous, ...rest } = profile.body;
+  if ((previous ?? null) === trashedAt) return;
+  tx.put({ ...profile, body: asBody({ ...rest, ...(trashedAt === null ? {} : { trashedAt }), revision: revisionOf(rest) + 1, updatedAt: at }) });
+}
+
 async function applyRegistration(tx: Transaction, id: string, purgeAt: number | null) {
   const registration = await tx.read("operation", id, trashNamespace);
   if (purgeAt !== null) tx.put({ kind: "operation", namespace: trashNamespace, id, body: asBody({ purgeAt }) });
@@ -39,8 +45,10 @@ async function applyRegistration(tx: Transaction, id: string, purgeAt: number | 
 const adsPerTransaction = persistenceLimits.commands - 2;
 
 /**
- * Applies the ads in batches before the profile, so an interrupted trash or restore leaves the profile in its
- * previous state and the titular can repeat it; each batch decides again and skips the ads already changed.
+ * Applies a large ad set in batches without showing an ad of a trashed profile: a trash pauses the ads before it
+ * trashes the profile, and an interrupted one leaves the profile as it was for the titular to repeat. A restore
+ * shows the profile first and keeps its purge registration, due at once, until the last ad is back, so the hourly
+ * maintenance finishes an interrupted one.
  */
 export function createClassifiedsIdentityTrashStore(persistence: ClassifiedsPersistence, now: () => number): IdentityTrashStore {
   return {
@@ -51,19 +59,19 @@ export function createClassifiedsIdentityTrashStore(persistence: ClassifiedsPers
           const profile = await tx.read("profile", id);
           const change = decide({ profile: profile ? profileData(profile) : null, ads: profile ? await trashableAds(tx, id) : [] });
           if (!profile || !change) return true;
+          const more = change.ads.length > adsPerTransaction;
           for (const next of change.ads.slice(0, adsPerTransaction)) await applyAd(tx, next);
-          if (change.ads.length > adsPerTransaction) return false;
-          const { trashedAt: _previous, ...rest } = profile.body;
-          tx.put({ ...profile, body: asBody({ ...rest, ...(change.trashedAt === null ? {} : { trashedAt: change.trashedAt }), revision: revisionOf(rest) + 1, updatedAt: now() }) });
-          await applyRegistration(tx, id, change.purgeAt);
-          return true;
+          if (more && change.trashedAt !== null) return false;
+          applyProfile(tx, profile, change.trashedAt, now());
+          await applyRegistration(tx, id, more ? now() : change.purgeAt);
+          return !more;
         }));
       }
     },
   };
 }
 
-/** The hourly purge's view of the trash: identities whose restore window has closed. */
+/** The hourly purge's view of the trash: identities whose restore window has closed, or whose restore was interrupted. */
 export function createClassifiedsIdentityTrashRegistry(persistence: ClassifiedsPersistence) {
   return {
     async due(at: number, limit: number) {

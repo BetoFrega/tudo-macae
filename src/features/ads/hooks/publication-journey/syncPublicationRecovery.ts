@@ -12,6 +12,7 @@ type PublicationRecoverySync = {
   recoveryId: string | null;
   authLoading: boolean;
   userId: string | undefined;
+  sessionConfirmed: RefObject<boolean>;
   form: UseFormReturn<AdFormSchema>;
   currentUserId: RefObject<string | undefined>;
   publicationId: RefObject<string | undefined>;
@@ -33,9 +34,18 @@ type PublicationRecoverySync = {
   setSavedPhotos: Dispatch<SetStateAction<SavedPhoto[]>>;
 };
 
+type RecoveryState = Pick<PublicationRecoverySync, "authLoading" | "userId" | "sessionConfirmed" | "publicationId" | "publicationOwner" | "recoveryReady"> & { recoveryId: string };
+
+function recoveryUnneeded({ recoveryId, authLoading, userId, sessionConfirmed, publicationId, publicationOwner, recoveryReady }: RecoveryState) {
+  if (authLoading || (recoveryReady.current && recoveryId === publicationId.current && userId === publicationOwner.current)) return true;
+  // The server loaded the draft with this request's session cookie; only a browser
+  // session that changed from a confirmed user may hide it.
+  return !userId && (!publicationOwner.current || !sessionConfirmed.current);
+}
+
 // Effect body for the `?publication=` recovery target; returns the effect cleanup.
 export function syncPublicationRecovery({
-  recoveryId, authLoading, userId, form, currentUserId, publicationId, publicationOwner, recoveryReady, recoveryTarget, recoveryEpoch, savedMetadata,
+  recoveryId, authLoading, userId, sessionConfirmed, form, currentUserId, publicationId, publicationOwner, recoveryReady, recoveryTarget, recoveryEpoch, savedMetadata,
   setProfiles, setStep, setLocked, setEditingProfileId, setRecovering, setRecoveryUnavailable, setErrorState, setSaved, setSavedPhotoCount, setPublished, setSavedPhotos,
 }: PublicationRecoverySync): (() => void) | undefined {
   const clearJourney = () => {
@@ -72,8 +82,7 @@ export function syncPublicationRecovery({
     };
   }
   recoveryTarget.current = recoveryId;
-  if (authLoading || (recoveryReady.current && recoveryId === publicationId.current && userId === publicationOwner.current)) return;
-  if (!userId && !publicationOwner.current) return;
+  if (recoveryUnneeded({ recoveryId, authLoading, userId, sessionConfirmed, publicationId, publicationOwner, recoveryReady })) return;
   let active = true;
   recoveryReady.current = false;
   recoveryEpoch.current++;

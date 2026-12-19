@@ -49,9 +49,12 @@ export async function allRecords(store: Pick<ClassifiedsPersistence | Transactio
 }
 
 export async function activityAreaActive(store: Pick<ClassifiedsPersistence | Transaction, "read">, area: { categoryId: string; subcategoryId: string }) {
-  const parent = await store.read("category", area.categoryId);
+  // Both reads leave together: in a Worker far from D1 each one is a full round trip.
+  const [parent, child] = await Promise.all([
+    store.read("category", area.categoryId),
+    store.read("subcategory", area.subcategoryId, area.categoryId),
+  ]);
   if (parent?.body.isActive !== true || parent.body.deleting === true) return false;
-  const child = await store.read("subcategory", area.subcategoryId, area.categoryId);
   return child?.body.isActive === true && child.body.deleting !== true;
 }
 

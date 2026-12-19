@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { fixture, foodArea, healthArea, profile } from "./businessCatalogFixtures";
 
 describe("business catalog reads and readiness", () => {
-  test("enumerates represented areas through bounded sequential pages", async () => {
+  test("enumerates represented areas from one candidate read", async () => {
     const records = Array.from({ length: 101 }, (_, index) =>
       profile(`id-${index}`, `Negócio ${index}`, {
         activityAreas: index === 100 ? [healthArea] : [foodArea],
@@ -13,12 +13,7 @@ describe("business catalog reads and readiness", () => {
       foodArea,
       healthArea,
     ]);
-    expect(calls).toHaveLength(3);
-    expect(calls).toEqual([
-      expect.objectContaining({ limit: 50 }),
-      expect.objectContaining({ limit: 50 }),
-      expect.objectContaining({ limit: 50 }),
-    ]);
+    expect(calls).toEqual([{}]);
   });
 
   test("reads only a catalog-eligible business", async () => {

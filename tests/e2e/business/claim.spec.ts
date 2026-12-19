@@ -73,6 +73,8 @@ test("dono pede a página, administrador aprova e o dono passa a administrar o N
     await expect(pageObject(page).getByLabel("Seu nome")).toBeVisible();
     await capture(page, testInfo, "02-dono-abre-o-pedido");
 
+    // A value typed before React hydrates the controlled form is reset, and the submit sends it empty.
+    await waitForHydration(pageObject(page).getByLabel("Seu nome"));
     await pageObject(page).getByLabel("Seu nome").fill("Ana Souza");
     await pageObject(page).getByLabel("Pelo CNPJ do negócio").check();
     await pageObject(page).getByLabel("CNPJ do negócio", { exact: true }).fill("11.222.333/0001-81");
@@ -144,6 +146,7 @@ test("visitante cria a conta no pedido, confirma o e-mail pelo link e volta ao p
     await click(pageObject(page).getByRole("link", { name: "Continuar o pedido" }).filter({ visible: true }));
 
     await expect(pageObject(page).getByRole("heading", { name: `Assumir a página de ${title}`, level: 1 })).toBeVisible();
+    await waitForHydration(pageObject(page).getByLabel("Seu nome"));
     await pageObject(page).getByLabel("Seu nome").fill("Carla Dias");
     await pageObject(page).getByLabel("Pelo CNPJ do negócio").check();
     await pageObject(page).getByLabel("CNPJ do negócio", { exact: true }).fill("11.222.333/0001-81");
@@ -173,6 +176,7 @@ test("dono sem CNPJ envia fotos e o administrador aprova conferindo as fotos", a
     await signInVerified(page, verifiedUserCredentials);
     await page.goto(businessCanonicalPath({ id, title }));
     await click(pageObject(page).getByRole("link", { name: "Assumir esta página" }));
+    await waitForHydration(pageObject(page).getByLabel("Seu nome"));
     await pageObject(page).getByLabel("Seu nome").fill("Maria Lima");
     await pageObject(page).getByLabel("Não tenho CNPJ: vou enviar a foto de um documento").check();
     await pageObject(page).getByLabel("Foto do documento com o bilhete").setInputFiles(join(repositoryRoot, "tests/e2e/fixtures/profile-photo-gradient-256.png"));
@@ -227,6 +231,7 @@ test("outra pessoa contesta um Negócio já assumido e o administrador transfere
     // Someone takes the page first, through an approved claim.
     await signInVerified(page, verifiedUserCredentials);
     await page.goto(`${publicPath}/reivindicar`);
+    await waitForHydration(pageObject(page).getByLabel("Seu nome"));
     await pageObject(page).getByLabel("Seu nome").fill("Carlos Prado");
     await pageObject(page).getByLabel("Pelo CNPJ do negócio").check();
     await pageObject(page).getByLabel("CNPJ do negócio", { exact: true }).fill("11.222.333/0001-81");
@@ -253,6 +258,7 @@ test("outra pessoa contesta um Negócio já assumido e o administrador transfere
     await click(pageObject(contenderPage).getByRole("link", { name: "Contestar" }));
     await expect(pageObject(contenderPage).getByRole("heading", { name: `Contestar a página de ${title}`, level: 1 })).toBeVisible();
     await capture(contenderPage, testInfo, "12-contestante-abre-o-pedido");
+    await waitForHydration(pageObject(contenderPage).getByLabel("Seu nome"));
     await pageObject(contenderPage).getByLabel("Seu nome").fill("Beatriz Prado");
     await pageObject(contenderPage).getByLabel("Pelo CNPJ do negócio").check();
     await pageObject(contenderPage).getByLabel("CNPJ do negócio", { exact: true }).fill("11.222.333/0001-81");

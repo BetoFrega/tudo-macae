@@ -59,8 +59,11 @@ export function createClassifiedsIdentityTrashRegistry(persistence: ClassifiedsP
       const { items } = await allRecords(persistence, { kind: "operation", namespace: trashNamespace });
       return items.filter(record => typeof record.body.purgeAt === "number" && record.body.purgeAt <= at).slice(0, limit).map(record => record.id);
     },
+    /** Keeps the registration while the profile is in the trash, so a trash that raced the purge still gets purged. */
     async release(id: string) {
       await persistence.transact(null, async (tx) => {
+        const profile = await tx.read("profile", id);
+        if (typeof profile?.body.trashedAt === "number") return null;
         if (await tx.read("operation", id, trashNamespace)) tx.remove("operation", id, trashNamespace);
         return null;
       });

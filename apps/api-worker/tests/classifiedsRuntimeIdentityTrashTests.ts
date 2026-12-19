@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { createClassifiedsPersistence, createClassifiedsCapabilities } from "../classifieds";
 import { identityTrashRetentionMs } from "@tudomacae/advertiser-identity/identityTrash";
 import { purgeTrashedIdentities } from "../lib/identityTrashPurge";
+import { createClassifiedsIdentityTrashRegistry } from "../lib/db/classifiedsIdentityTrash";
 import { now, profile, category, save, adminActor, classifiedsDatabase } from "./classifiedsRuntimeHarness";
 
 const owner = { ...adminActor, uid: "owner", admin: false, editor: false, emailVerified: true };
@@ -54,4 +55,17 @@ test("only the titular trashes, and the hourly purge deletes the identity once t
   expect(await purgeTrashedIdentities(persistence, now + identityTrashRetentionMs, "due")).toBe(1);
   expect(await persistence.manifest("profile", now)).toMatchObject({ profile: null, adCount: 0 });
   expect(await purgeTrashedIdentities(persistence, now + identityTrashRetentionMs, "again")).toBe(0);
+});
+
+test("releasing a stale purge entry keeps the one a later trash registered", async () => {
+  await save(profile(), category("category"), subcategory, listedAd("live"));
+  const { persistence, titular } = await compose();
+  await titular.write("profiles.trash", { id: "profile" });
+  await titular.write("profiles.restore", { id: "profile" });
+  await titular.write("profiles.trash", { id: "profile" });
+  const registry = createClassifiedsIdentityTrashRegistry(persistence);
+
+  await registry.release("profile");
+
+  expect(await registry.due(now + identityTrashRetentionMs, 10)).toEqual(["profile"]);
 });

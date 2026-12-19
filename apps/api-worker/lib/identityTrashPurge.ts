@@ -33,7 +33,6 @@ export async function purgeTrashedIdentities(persistence: ClassifiedsPersistence
         reason: "Prazo de 30 dias da lixeira terminou.", idempotencyKey: `identity-trash-purge-${id}-${trashedAt}` });
       purged++;
     }
-    else if (typeof trashedAt === "number") continue;
     await registry.release(id);
   }
   return purged;

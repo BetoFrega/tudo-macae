@@ -3,9 +3,10 @@ import { businessCanonicalPath } from "./businessPresentation";
 
 /**
  * Promotion materials a Business unlocks with referral points. Points are never
- * spent: crossing a threshold unlocks the material for good. A visitor who signs
- * up through an invite starts with 10 welcome points, so the story art is their
- * gift on arrival.
+ * spent, and they are derived on every read, not stored: a material stays open
+ * while the points stay at its threshold, and closes again if a referral stops
+ * counting. A visitor who signs up through an invite starts with 10 welcome
+ * points, so the story art is their gift on arrival.
  */
 export const promotionMaterials = [
   { key: "story", label: "Arte para story", points: 10 },

@@ -101,6 +101,7 @@ describe("business catalog listing", () => {
       activityAreas: { isActive: async () => true },
       store: {
         async getById() { return null; },
+        async listAllCandidates() { return []; },
         async listCandidates(input) {
           calls.push(input);
           if (input.after) return { items: [] };
@@ -230,5 +231,21 @@ describe("business catalog browsing order", () => {
     const shown = first.items.map(item => item.id);
     expect(rest.filter(id => shown.includes(id))).toEqual([]);
     expect(rest).toHaveLength(20);
+  });
+
+  test("checks every activity area of a catalog read in flight at once", async () => {
+    const areas = Array.from({ length: 3 }, (_, index) => ({ categoryId: "food", subcategoryId: `area-${index}` }));
+    const pending: Array<() => void> = [];
+    const isActive = (_area: { categoryId: string; subcategoryId: string }) =>
+      new Promise<boolean>(resolve => pending.push(() => resolve(true)));
+    const { catalog } = fixture(areas.map((area, index) => profile(`p${index}`, `Negócio ${index}`, { activityAreas: [area] })), isActive);
+
+    const listing = catalog.list({});
+    // A macrotask runs only after every queued microtask, so each check the read can start has started.
+    await new Promise(resolve => setImmediate(resolve));
+    expect(pending).toHaveLength(areas.length);
+    pending.forEach(release => release());
+
+    expect((await listing).items.map(item => item.id).sort()).toEqual(["p0", "p1", "p2"]);
   });
 });

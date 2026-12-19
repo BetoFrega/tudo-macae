@@ -11,23 +11,15 @@ const inWorkers = globalThis.navigator?.userAgent === "Cloudflare-Workers";
 
 const execute = promisify(execFile);
 
-test.skipIf(inWorkers)("issues test identity and simulates a write outage without building the Worker", async () => {
+test.skipIf(inWorkers)("simulates a write outage without building the Worker", async () => {
   // No Worker source or wrangler binary exists in this directory.
   const directory = await mkdtemp(join(tmpdir(), "article-index-preload-"));
   try {
     const result = await execute(process.execPath, [
       "--import", resolve("tests/e2e/bin/articleIndexTestPreload.mjs"),
       "--input-type=module", "--eval", `
-const endpoint = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity?audience=https://article-index.test";
-const denied = await fetch(endpoint);
-const identity = await fetch(endpoint, { headers: { "Metadata-Flavor": "Google" } });
-const token = await identity.text();
-const payload = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString());
-const write = await fetch("https://article-index.test/articles/draft", {
-  method: "DELETE", headers: { authorization: "Bearer " + token },
-});
-console.log(JSON.stringify({ denied: denied.status, identity: identity.status,
-  audience: payload.aud, outage: write.status }));
+const write = await fetch("https://article-index.test/articles/draft", { method: "DELETE" });
+console.log(JSON.stringify({ outage: write.status }));
 `,
     ], {
       cwd: directory,
@@ -36,10 +28,7 @@ console.log(JSON.stringify({ denied: denied.status, identity: identity.status,
         PUBLIC_ARTICLE_INDEX_URL: "https://article-index.test" },
       timeout: 15_000,
     });
-    expect(JSON.parse(result.stdout)).toEqual({
-      denied: 403, identity: 200,
-      audience: "https://article-index.test", outage: 503,
-    });
+    expect(JSON.parse(result.stdout)).toEqual({ outage: 503 });
   }
   finally {
     await rm(directory, { recursive: true, force: true });

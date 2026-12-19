@@ -1,4 +1,3 @@
-import type { JWTVerifyGetKey } from "jose";
 import type { createAuthenticationDiagnostics, AuthenticationDiagnosticEvent } from "@tudomacae/authentication/diagnostics";
 import type { ClassifiedsPhotos } from "./classifiedsPhotoHttp";
 import type { CatalogFlagDecision } from "@tudomacae/advertiser-identity/offeringCatalog";
@@ -23,7 +22,6 @@ export type WorkerDependencies = {
   diagnostics?: ReturnType<typeof createAuthenticationDiagnostics>;
   writeDiagnostic?: (event: AuthenticationDiagnosticEvent) => void;
   sampleDiagnosticSuccess?: () => boolean;
-  serviceKeys?: JWTVerifyGetKey;
   /** Set only by the `WebRenderer` entrypoint: a service binding already proves the caller is the web Worker. */
   boundRenderer?: boolean;
   classifiedsQualification?: () => Promise<boolean>;

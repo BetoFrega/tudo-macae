@@ -23,6 +23,9 @@ export async function run(module: {
       async listCandidates() {
         return { items: [] };
       },
+      async listAllCandidates() {
+        return [];
+      },
     },
   });
   assert.equal((await catalog.assess(business)).business?.title, "Café Macaense");

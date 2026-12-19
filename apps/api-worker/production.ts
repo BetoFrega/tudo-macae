@@ -77,9 +77,9 @@ export function createProductionClassifiedsDependencies(env: Env & { PUBLIC_IMAG
       const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
       return createHostedClassifiedsPhotos({ database, images: env.IMAGES, send, observeD1: d1Usage.observe,
         context: { environment: env.WORKERS_ENVIRONMENT, release: env.CF_VERSION_METADATA?.id ?? "unknown" },
-        purge: createClassifiedsPhotoPurge({ store, classifiedsOrigin: env.OIDC_AUDIENCE,
+        purge: createClassifiedsPhotoPurge({ store, classifiedsOrigin: env.API_ORIGIN,
           adapter: createCloudflareImagePurge({ fetchPurge: send, token: env.PUBLIC_IMAGE_PURGE_TOKEN, zoneId: env.PUBLIC_IMAGE_PURGE_ZONE_ID }), wait,
-          verifyVisibility: createHostedPhotoVisibilityVerifier({ send, sendOrigin, classifiedsOrigin: env.OIDC_AUDIENCE, imageOrigin: env.PUBLIC_IMAGE_ORIGIN, purgeToken: env.PUBLIC_IMAGE_PURGE_TOKEN, wait,
+          verifyVisibility: createHostedPhotoVisibilityVerifier({ send, sendOrigin, classifiedsOrigin: env.API_ORIGIN, imageOrigin: env.PUBLIC_IMAGE_ORIGIN, purgeToken: env.PUBLIC_IMAGE_PURGE_TOKEN, wait,
             context: { environment: env.WORKERS_ENVIRONMENT, release: env.CF_VERSION_METADATA?.id ?? "unknown" } }),
         }),
         observe: (event) => {

@@ -7,7 +7,6 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { createApiWorker } from "../index";
 import { createSiteverify } from "../lib/siteverify";
-import { createLocalJWKSet, type JSONWebKeySet } from "jose";
 import type { AuthenticationDiagnosticEvent } from "@tudomacae/authentication/diagnostics";
 const capturedDiagnostics: AuthenticationDiagnosticEvent[] = [];
 import { createHostedImagesFake, createHostedPhotoFixture, offlineImagesProcessing } from "./hostedPhotoFixture";
@@ -19,7 +18,8 @@ type FixtureEnv = Env & {
   OFFERING_FLAGS?: Fetcher;
   PHOTOS: R2Bucket;
   IMAGES: ImagesBinding;
-  TEST_SERVICE_KEYS: JSONWebKeySet;
+  /** Stands in for the `WebRenderer` service binding when the Node renderer calls over HTTP. */
+  TEST_SERVICE_TOKEN: string;
   CLASSIFIEDS_QUALIFICATION?: string;
   MEDIA_HOSTED: R2Bucket;
   MEDIA_UPLOAD_ORIGIN?: string;
@@ -40,6 +40,9 @@ function editorialMedia(env: FixtureEnv) {
   });
   return { persistence, bytes, media: createEditorialMedia({ persistence, bytes }) };
 }
+function isFixtureServiceCall(request: Request, env: FixtureEnv) {
+  return Boolean(env.TEST_SERVICE_TOKEN) && request.headers.get("authorization") === `Bearer ${env.TEST_SERVICE_TOKEN}`;
+}
 const fixtureWorker = {
   async fetch(request: Request, env: FixtureEnv) {
     if (new URL(request.url).pathname === "/__fixture/diagnostics") return Response.json(capturedDiagnostics.splice(0));
@@ -56,11 +59,17 @@ const fixtureWorker = {
           return typeof value === "function" ? value.bind(target) : value;
         } })
       : env.CLASSIFIEDS_DB;
+    const bound = request.headers.get("x-fixture-bound-renderer") === "1" || isFixtureServiceCall(request, env);
+    if (bound && request.headers.has("authorization")) {
+      const headers = new Headers(request.headers);
+      headers.delete("authorization");
+      request = new Request(request, { headers });
+    }
     const failurePhase = z.enum(["upload", "verification", "deletion", "busy"]).safeParse(request.headers.get("x-fixture-hosted-failure"));
     return createApiWorker({
       ...(request.headers.get("x-fixture-diagnostics") === "capture" ? { writeDiagnostic: (event: AuthenticationDiagnosticEvent) => capturedDiagnostics.push(event) } : {}),
       // Stands in for a call through the `WebRenderer` service binding.
-      ...(request.headers.get("x-fixture-bound-renderer") === "1" ? { boundRenderer: true } : {}),
+      ...(bound ? { boundRenderer: true } : {}),
       verifyHumanChallenge: createSiteverify(fetch),
       editorialMedia: () => editorialMedia(env),
       // The fixture has no image CDN to purge, so retiring editorial images confirms; without this, a save that
@@ -71,7 +80,6 @@ const fixtureWorker = {
       classifiedsOfferingFlag: () => createOfferingFlag({ host: "https://offering-flags.test", token: "disposable-catalog-fixture", fetch: (url, init) => env.OFFERING_FLAGS ? env.OFFERING_FLAGS.fetch(url, init) : Promise.resolve(new Response(null, { status: 503 })) }),
       classifiedsQualification: async () => env.CLASSIFIEDS_QUALIFICATION === "d1",
       classifiedsPhotoUrl: path => `/api/classifieds/photos/public/${encodeURIComponent(path)}`,
-      serviceKeys: createLocalJWKSet(env.TEST_SERVICE_KEYS),
       async sendMail(mail) {
         const response = await env.MAILBOX.fetch("https://mailbox.test/send", {
           method: "POST",

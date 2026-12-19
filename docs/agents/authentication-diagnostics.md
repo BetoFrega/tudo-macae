@@ -23,20 +23,12 @@ and also exposes `correlationId`; `x-www-request-id` carries it to the origin.
 Next extracts only that validated identifier into request-scoped OpenTelemetry
 context, independently of trace export or sampling. No request-time rendering API
 is needed to read it. Authentication calls forward the same root in
-`x-correlation-id`, accompanied by the existing Google runtime OIDC identity.
-The API Worker retains the parent only after verifying the expected audience and
-service account before the response is finalized; direct callers start with the
-API's Cloudflare ray or a fresh UUID.
-An externally supplied `x-request-id` never establishes that root. Identity
-verification is shared with the existing privileged identity/IP checks.
+`x-correlation-id`. The API Worker retains the parent only from a call through its
+`WebRenderer` service binding, the same proof the privileged identity/IP checks use;
+direct callers start with the API's Cloudflare ray or a fresh UUID.
+An externally supplied `x-request-id` never establishes that root.
 
-Next uses only an already cached runtime identity for ordinary public calls. A cold
-or expiring cache starts a shared background metadata lookup, bounded to two seconds,
-without delaying the call. Tokens expire from the cache one minute early. The API
-verifies the optional parent proof alongside the public operation, without awaiting
-it; mandatory identity/IP authorization still awaits that same verification.
-An unavailable or still pending proof preserves the public authentication outcome.
-Roots are frozen when the response or diagnostic is finalized.
+An absent proof preserves the public authentication outcome. Roots are frozen when the response or diagnostic is finalized.
 Next retains one unsampled `authentication.client.correlation_failed` event with
 `outcome=degraded`, the authentication outcome and a bounded reason. When the call
 also fails, those fields join its existing `.failed` event instead. The parent and

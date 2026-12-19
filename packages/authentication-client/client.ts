@@ -118,10 +118,10 @@ export function createAuthenticationClient(configuration: {
     },
     async identity(
       uid: string,
-      identityToken: (audience: string) => Promise<string>,
+      fixtureToken: (audience: string) => string | undefined,
     ): Promise<IdentityAccount | null> {
-      const bearer = await identityToken(origin.origin);
-      return exchange(`/internal/identities/${encodeURIComponent(uid)}`, { bearer }, async (response) => {
+      const bearer = fixtureToken(origin.origin);
+      return exchange(`/internal/identities/${encodeURIComponent(uid)}`, bearer ? { bearer } : {}, async (response) => {
         if (response.status === 404) return null;
         if (!response.ok) throw new Error("Identity reader unauthorized");
         return identityAccountSchema.parse(await response.json());

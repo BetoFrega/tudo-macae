@@ -90,5 +90,9 @@
   {
     "id": "workspace-ad-image-upload",
     "reason": "Ad photo upload goes through the Classifieds photo client and the API Worker owns the photo lifecycle; createAdImageUpload had no production consumer, only its own test and probe."
+  },
+  {
+    "id": "article-catalog",
+    "reason": "Article pages read through the Blog clients and the API Worker; createArticleCatalog had no production consumer, only its own test and probe."
   }
 ]

@@ -1,5 +1,4 @@
 import { Miniflare, Response as RuntimeResponse } from "miniflare";
-import { generateKeyPair, exportJWK, SignJWT } from "jose";
 import { execFileSync } from "node:child_process";
 import { createFixtureController } from "./testingController.mjs";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -53,7 +52,8 @@ export async function startAuthenticationFixture({
   let runtime;
   let controller;
   const messages = [];
-  const { publicKey, privateKey } = await generateKeyPair("RS256");
+  // Any HTTP caller presenting it is treated as the web Worker's service binding.
+  const serviceToken = `fixture-${crypto.randomUUID()}`;
   try {
     execFileSync(
       "pnpm",
@@ -82,23 +82,7 @@ export async function startAuthenticationFixture({
             compatibilityFlags: ["nodejs_compat"],
             env: {
               CLASSIFIEDS_QUALIFICATION: { type: "json", value: classifiedsQualification ? "d1" : "off" },
-              TEST_SERVICE_KEYS: {
-                type: "json",
-                value: {
-                  keys: [
-                    {
-                      ...(await exportJWK(publicKey)),
-                      kid: "fixture",
-                      alg: "RS256",
-                    },
-                  ],
-                },
-              },
-              OIDC_AUDIENCE: { type: "json", value: "pending" },
-              OIDC_SERVICE_ACCOUNT: {
-                type: "json",
-                value: "fixture@test.iam.gserviceaccount.com",
-              },
+              TEST_SERVICE_TOKEN: { type: "json", value: serviceToken },
               OFFERING_FLAGS: {
                 type: "fetcher",
                 handler: async (request) => {
@@ -146,9 +130,6 @@ export async function startAuthenticationFixture({
     };
     runtime = new Miniflare(options);
     const origin = (await runtime.ready).origin;
-    options.port = Number(new URL(origin).port);
-    options.workers[0].config.env.OIDC_AUDIENCE.value = origin;
-    await runtime.setOptions(options);
     await migrateDatabases(runtime, directory);
     const database = await runtime.getD1Database("AUTHENTICATION_DB");
     await database
@@ -156,19 +137,6 @@ export async function startAuthenticationFixture({
         "UPDATE authentication_authority SET phase='active' WHERE singleton=1",
       )
       .run();
-    const serviceToken = await new SignJWT({
-      email: "fixture@test.iam.gserviceaccount.com",
-      email_verified: true,
-    })
-      .setProtectedHeader({ alg: "RS256", kid: "fixture" })
-      .setIssuer("https://accounts.google.com")
-      .setAudience(origin)
-      .setSubject("fixture")
-      .setIssuedAt()
-      // The signing key exists only in this process, so the token cannot
-      // outlive the fixture; a shorter expiry would break a long `pnpm run dev`.
-      .setExpirationTime("30d")
-      .sign(privateKey);
     controller = createFixtureController({
       runtime,
       database,

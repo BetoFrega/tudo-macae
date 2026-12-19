@@ -5,14 +5,13 @@ function workerWith(fetch: typeof globalThis.fetch, origin = "https://search.exa
   return createSiteSearchWorkerProvider({
     origin,
     fetch,
-    identityToken: async audience => `token-for-${audience}`,
     timeoutMs: 50,
     correlationId: () => "trace-1",
   });
 }
 
 describe("site search Worker provider", () => {
-  test("sends the query with the runtime identity and reads chunks", async () => {
+  test("sends the query without credentials and reads chunks", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(Response.json({
       durationMs: 31,
       chunks: [{ key: "https://www.tudomacae.com.br/negocio/b1/padaria", title: "Padaria", text: "Pães" }, { key: 1 }],
@@ -29,15 +28,15 @@ describe("site search Worker provider", () => {
 
     await workerWith(fetch).search("padaria", ["ad", "business"]);
     expect(fetch.mock.calls[1]?.[1]).toMatchObject({ body: JSON.stringify({ query: "padaria", types: ["ad", "business"] }) });
-    expect(new Headers(init?.headers).get("authorization")).toBe("Bearer token-for-https://search.example.workers.dev");
+    expect(new Headers(init?.headers).has("authorization")).toBe(false);
     expect(new Headers(init?.headers).get("x-request-id")).toBe("trace-1");
   });
 
-  test("a loopback development provider receives no identity", async () => {
+  test("accepts a loopback development provider", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(Response.json({ chunks: [] }));
 
-    await workerWith(fetch, "http://127.0.0.1:4555").search("padaria");
-    expect(new Headers(fetch.mock.calls[0]?.[1]?.headers).has("authorization")).toBe(false);
+    await expect(workerWith(fetch, "http://127.0.0.1:4555").search("padaria")).resolves.toEqual({ status: "ok", chunks: [] });
+    expect(String(fetch.mock.calls[0]?.[0])).toBe("http://127.0.0.1:4555/search");
   });
 
   test.each([
@@ -96,29 +95,5 @@ describe("site search Worker provider", () => {
     await expect(provider.search("padaria", ["ad"])).resolves.toEqual({ status: "timeout" });
     await expect(provider.search("padaria")).resolves.toEqual({ status: "timeout" });
     expect(fetch).toHaveBeenCalledOnce();
-  });
-
-  test("counts identity acquisition within the same deadline", async () => {
-    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(Response.json({ chunks: [] }));
-    const provider = createSiteSearchWorkerProvider({
-      origin: "https://search.example.workers.dev",
-      fetch,
-      identityToken: () => new Promise(resolve => setTimeout(() => resolve("late-token"), 120)),
-      timeoutMs: 50,
-    });
-
-    await expect(provider.search("padaria")).resolves.toEqual({ status: "timeout" });
-    expect(fetch).not.toHaveBeenCalled();
-  });
-
-  test("reports unavailability when the runtime identity cannot be obtained", async () => {
-    const provider = createSiteSearchWorkerProvider({
-      origin: "https://search.example.workers.dev",
-      fetch: vi.fn(),
-      identityToken: () => Promise.reject(new Error("metadata server down")),
-      timeoutMs: 50,
-    });
-
-    await expect(provider.search("padaria")).resolves.toEqual({ status: "unavailable" });
   });
 });

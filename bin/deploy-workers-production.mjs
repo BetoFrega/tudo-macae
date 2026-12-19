@@ -17,8 +17,9 @@ const webGeneratedConfig = `${webBuildOutput}/worker.config.json`;
 export const workers = [
   { name: "tudo-macae-terms-workers", build: true, initial: true },
   { name: "tudo-macae-www-origin-production", config: "apps/www-origin/wrangler.jsonc" },
-  { name: "tudo-macae-site-search", config: "apps/site-search/wrangler.jsonc" },
-  { name: "tudo-macae-public-article-index", config: "apps/public-article-index/wrangler.jsonc" },
+  // `origin` is the public workers.dev URL, which must answer 401: only service bindings reach these Workers.
+  { name: "tudo-macae-site-search", config: "apps/site-search/wrangler.jsonc", origin: "https://tudo-macae-site-search.frega.workers.dev" },
+  { name: "tudo-macae-public-article-index", config: "apps/public-article-index/wrangler.jsonc", origin: "https://tudo-macae-public-article-index.frega.workers.dev" },
 ];
 
 function parseWranglerConfig(source, workerName) {
@@ -144,11 +145,9 @@ async function probeSitemap(request) {
 }
 
 async function probeAuthenticationGuards(request) {
-  for (const worker of workers.filter(({ name }) => name !== "tudo-macae-www-origin-production" && name !== "tudo-macae-terms-workers")) {
-    const config = ts.parseConfigFileTextToJson(worker.config, readFileSync(worker.config, "utf8")).config;
-    const origin = config.env.production.vars.OIDC_AUDIENCE;
+  for (const { name, origin } of workers.filter(worker => worker.origin)) {
     const response = await request(origin, { method: "POST", signal: AbortSignal.timeout(10_000) });
-    if (response.status !== 401) throw new Error(`Worker authentication probe failed: ${worker.name} HTTP ${response.status}`);
+    if (response.status !== 401) throw new Error(`Worker authentication probe failed: ${name} HTTP ${response.status}`);
   }
 }
 

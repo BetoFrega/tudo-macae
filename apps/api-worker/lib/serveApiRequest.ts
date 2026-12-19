@@ -10,8 +10,7 @@ import { MediaIngestionError } from "@tudomacae/media/ingestionPolicy";
 import { classifiedsActor, classifiedsContext } from "./classifiedsHttp";
 import { authentication } from "./authentication";
 import { verificationContinuationHeader } from "@tudomacae/authentication/email-verification";
-import { isMachineAuthPath, readBoundedBody, rejectRequest, requestBodyLimit, trustForwardedAddress } from "./apiRequestAdmission";
-import { isGoogleServiceIdentity } from "@tudomacae/service-identity";
+import { readBoundedBody, rejectRequest, requestBodyLimit, trustForwardedAddress } from "./apiRequestAdmission";
 import { isMediaRoute, mediaContext, serveMedia } from "./mediaHttp";
 import { blogContext } from "./blogHttp";
 import { colocationCache, isClassifiedsCanonicalRoute, serveClassifiedsCanonical } from "./classifiedsCanonical";
@@ -202,18 +201,6 @@ async function routeResponse(request: Request, env: Env, path: string, dependenc
   return new Response(null, { status: 404 });
 }
 
-/**
- * A web runtime that attaches its identity token to an OAuth client's request proves
- * itself, not the client; Better Auth would read that bearer as client credentials.
- */
-async function withoutRuntimeToken(request: Request, env: Env, path: string, dependencies: RequestDependencies) {
-  if (!isMachineAuthPath(path) || !request.headers.has("authorization")) return request;
-  if (!(await isGoogleServiceIdentity(request, { audience: env.OIDC_AUDIENCE, serviceAccount: env.OIDC_SERVICE_ACCOUNT }, dependencies.serviceKeys))) return request;
-  const headers = new Headers(request.headers);
-  headers.delete("authorization");
-  return new Request(request, { headers });
-}
-
 /** Canonical lookups answer before admission: they carry no session and change nothing. */
 function serveCanonicalRead(request: Request, env: Env, path: string, dependencies: RequestDependencies) {
   if (isClassifiedsCanonicalRoute(path))
@@ -239,11 +226,10 @@ export async function serveApiRequest(
   if (path.startsWith("/internal/identities/")) return serveIdentityLookup(buffered, path, requestDependencies);
   const forwarded = await trustForwardedAddress(buffered, () => requestDependencies.verifyRuntimeIdentity());
   if (!forwarded) return new Response(null, { status: 401 });
-  const trusted = await withoutRuntimeToken(forwarded, env, path, requestDependencies);
-  const auth = authentication(env, requestDependencies, await credentialEmail(trusted, path));
-  if (photoRequest) return servePhoto(trusted, env, requestDependencies, auth);
-  const response = await withSignUpVerification(trusted, env, path, requestDependencies, auth,
-    await routeResponse(trusted, env, path, requestDependencies, auth));
+  const auth = authentication(env, requestDependencies, await credentialEmail(forwarded, path));
+  if (photoRequest) return servePhoto(forwarded, env, requestDependencies, auth);
+  const response = await withSignUpVerification(forwarded, env, path, requestDependencies, auth,
+    await routeResponse(forwarded, env, path, requestDependencies, auth));
   response.headers.set("Cache-Control", "private, no-store");
   return response;
 }

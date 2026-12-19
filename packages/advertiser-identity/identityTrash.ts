@@ -18,7 +18,10 @@ export interface IdentityTrashChange {
   ads: { id: string; status: TrashAdStatus; trashRestoreStatus: TrashAdStatus | null }[];
 }
 export interface IdentityTrashStore {
-  /** Reads the snapshot and applies the decided change in one transaction; repeats `decide` on a concurrent write. */
+  /**
+   * Reads the snapshot and applies the decided change; repeats `decide` on a concurrent write. A store may apply a
+   * large ad set over several transactions, ads first and the profile last, calling `decide` again for each one.
+   */
   change(id: string, decide: (snapshot: IdentityTrashSnapshot) => IdentityTrashChange | null): Promise<void>;
 }
 /** The identity's trash state after the operation, the ads whose status it changed and the Áreas whose listings change with it. */
@@ -42,11 +45,14 @@ export function createAdvertiserIdentityTrash(dependencies: { store: IdentityTra
   async function run(input: unknown, decide: (profile: AdvertiserProfileData, ads: TrashableAd[]) => IdentityTrashChange | null) {
     const value = actorInput.parse(input);
     let outcome: IdentityTrashResult | undefined;
+    // Every decision may be applied, in whole or in part, so the result reports each ad any of them changed.
+    const changed = new Set<string>();
     await dependencies.store.change(value.id, (snapshot) => {
       const profile = ownProfile(snapshot, value.actorId);
       const change = decide(profile, snapshot.ads);
+      for (const ad of change?.ads ?? []) changed.add(ad.id);
       const trashedAt = change ? change.trashedAt : profile.trashedAt ?? null;
-      outcome = { profileId: profile.id, trashedAt, purgeAt: trashedAt === null ? null : identityTrashPurgeAt(trashedAt), ads: change?.ads.map(ad => ad.id) ?? [], activityAreas: profile.activityAreas ?? [] };
+      outcome = { profileId: profile.id, trashedAt, purgeAt: trashedAt === null ? null : identityTrashPurgeAt(trashedAt), ads: [...changed], activityAreas: profile.activityAreas ?? [] };
       return change;
     });
     return outcome!;

@@ -2,7 +2,7 @@ import { createAdvertiserIdentityTrash, identityTrashPurgeAt, type IdentityTrash
 import type { createAdvertiserProfiles } from "@tudomacae/advertiser-identity/profiles";
 import { hasCompletedPublication } from "@tudomacae/ads/visibility";
 import type { ClassifiedsPersistence, RecordBody, Transaction } from "@tudomacae/classifieds-persistence";
-import { asBody } from "@tudomacae/classifieds-persistence/records";
+import { asBody, persistenceLimits } from "@tudomacae/classifieds-persistence/records";
 import { z } from "zod";
 import { allRecords, parseStored, profileData } from "./classifiedsSupport";
 
@@ -35,19 +35,30 @@ async function applyRegistration(tx: Transaction, id: string, purgeAt: number | 
   else if (registration) tx.remove("operation", id, trashNamespace);
 }
 
+/** Ads changed per transaction, leaving room for the profile and its purge registration under the command cap. */
+const adsPerTransaction = persistenceLimits.commands - 2;
+
+/**
+ * Applies the ads in batches before the profile, so an interrupted trash or restore leaves the profile in its
+ * previous state and the titular can repeat it; each batch decides again and skips the ads already changed.
+ */
 export function createClassifiedsIdentityTrashStore(persistence: ClassifiedsPersistence, now: () => number): IdentityTrashStore {
   return {
     async change(id, decide) {
-      await persistence.transact(null, async (tx) => {
-        const profile = await tx.read("profile", id);
-        const change = decide({ profile: profile ? profileData(profile) : null, ads: profile ? await trashableAds(tx, id) : [] });
-        if (!profile || !change) return null;
-        const { trashedAt: _previous, ...rest } = profile.body;
-        tx.put({ ...profile, body: asBody({ ...rest, ...(change.trashedAt === null ? {} : { trashedAt: change.trashedAt }), revision: revisionOf(rest) + 1, updatedAt: now() }) });
-        for (const next of change.ads) await applyAd(tx, next);
-        await applyRegistration(tx, id, change.purgeAt);
-        return null;
-      });
+      let done = false;
+      while (!done) {
+        ({ value: done } = await persistence.transact(null, async (tx) => {
+          const profile = await tx.read("profile", id);
+          const change = decide({ profile: profile ? profileData(profile) : null, ads: profile ? await trashableAds(tx, id) : [] });
+          if (!profile || !change) return true;
+          for (const next of change.ads.slice(0, adsPerTransaction)) await applyAd(tx, next);
+          if (change.ads.length > adsPerTransaction) return false;
+          const { trashedAt: _previous, ...rest } = profile.body;
+          tx.put({ ...profile, body: asBody({ ...rest, ...(change.trashedAt === null ? {} : { trashedAt: change.trashedAt }), revision: revisionOf(rest) + 1, updatedAt: now() }) });
+          await applyRegistration(tx, id, change.purgeAt);
+          return true;
+        }));
+      }
     },
   };
 }

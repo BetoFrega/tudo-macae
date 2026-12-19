@@ -128,3 +128,20 @@ test("postponing a stale purge keeps the later deadline of a profile trashed aga
   expect(await registry.due(now + identityTrashRetentionMs - 1, 10)).toEqual([]);
   expect(await registry.due(now + identityTrashRetentionMs, 10)).toEqual(["profile"]);
 });
+
+test("an identity with more ads than one transaction holds is trashed and restored whole", async () => {
+  const ids = Array.from({ length: 40 }, (_, index) => `ad-${index}`);
+  await save(profile(), category("category"), subcategory);
+  for (let start = 0; start < ids.length; start += 10) await save(...ids.slice(start, start + 10).map(id => listedAd(id)));
+  const { persistence, titular, visitor } = await compose();
+
+  expect((await titular.write("profiles.trash", { id: "profile" }) as { ads: string[] }).ads).toHaveLength(40);
+  const statuses = await Promise.all(ids.map(async id => (await persistence.read("ad", id))?.body.status));
+  expect(statuses.filter(status => status !== "paused")).toEqual([]);
+  expect(await visitor.read("ads.forProfile", { profileId: "profile" })).toEqual([]);
+  expect((await persistence.read("ad", "ad-39"))?.body).toMatchObject({ status: "paused", trashRestoreStatus: "active" });
+
+  expect((await titular.write("profiles.restore", { id: "profile" }) as { ads: string[] }).ads).toHaveLength(40);
+  expect((await persistence.read("ad", "ad-0"))?.body).toMatchObject({ status: "active" });
+  expect((await persistence.read("ad", "ad-39"))?.body).not.toHaveProperty("trashRestoreStatus");
+});

@@ -39,7 +39,7 @@ pre-confirmed account hid the broken return from e-mail confirmation (#297).
 - `POST https://tudo-macae-api-production.frega.workers.dev/api/jornada/limpeza` with
   the same bearer and `{ "businessId": "<seeded id>", "email": "<run address>" }`
   deletes that seeded Business with its claim ledger, and that test-domain account with
-  its Perfis and Anúncios. It answers `{ business, account }`, each `deleted` or
+  its Perfis, Anúncios and unpublished Anúncios. It answers `{ business, account }`, each `deleted` or
   `absent`; an id the seed endpoint did not register, or an address outside the test
   domain, is `absent` and nothing is deleted. The journey calls it in `afterAll`, which
   runs after a failed step too (log event `synthetic_journey.cleanup`).

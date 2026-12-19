@@ -30,16 +30,15 @@ function journeyClassifieds(request: Request, env: Env, accounts: D1Database, de
   const persistence = dependencies.classifiedsPersistence?.(env);
   if (!persistence) return undefined;
   const database = dependencies.classifiedsDatabase?.(env);
-  return {
-    persistence, database,
-    classifieds: classifiedsCapabilitiesFor(journeyActor, {
-      request, env, accounts, persistence, database,
-      photoUrl: dependencies.classifiedsPhotoUrl, photos: dependencies.classifiedsPhotos?.(env), offeringFlag: dependencies.classifiedsOfferingFlag?.(env),
-      canonicalCache: colocationCache(), searchChanges: dependencies.siteSearchChanges?.(env),
-    }),
-  };
+  const as = (actor: ClassifiedsActor) => classifiedsCapabilitiesFor(actor, {
+    request, env, accounts, persistence, database,
+    photoUrl: dependencies.classifiedsPhotoUrl, photos: dependencies.classifiedsPhotos?.(env), offeringFlag: dependencies.classifiedsOfferingFlag?.(env),
+    canonicalCache: colocationCache(), searchChanges: dependencies.siteSearchChanges?.(env),
+  });
+  return { persistence, database, as, classifieds: as(journeyActor) };
 }
-type JourneyClassifieds = NonNullable<ReturnType<typeof journeyClassifieds>>["classifieds"];
+type ComposedJourney = NonNullable<ReturnType<typeof journeyClassifieds>>;
+type JourneyClassifieds = ComposedJourney["classifieds"];
 
 /** Fixed text only: nothing the caller sends reaches the public page. The number is unassigned (Brazilian numbers never start with 0 after the area code). */
 function businessTemplate(now: number, area: { categoryId: string; subcategoryId: string }) {
@@ -104,8 +103,19 @@ async function deleteIdentity(classifieds: JourneyClassifieds, id: string) {
 
 const ownedProfiles = z.array(z.object({ id: z.string() }));
 
-async function deleteAccountData(classifieds: JourneyClassifieds, database: D1Database | undefined, userId: string) {
+/**
+ * Only the owner may read or delete an unpublished Anúncio, so the journey deletes the account's drafts as
+ * that test account; administrators see published Anúncios only.
+ */
+async function deleteAccountDrafts({ as }: ComposedJourney, userId: string) {
+  const owner = as({ uid: userId, admin: false, editor: false, email: journeyActor.email, emailVerified: true, channel: "administration" });
+  for (const draft of ownedProfiles.parse(await owner.read("publications.mine", null))) await owner.write("publications.delete", { id: draft.id });
+}
+
+async function deleteAccountData(composed: ComposedJourney, userId: string) {
+  const { classifieds, database } = composed;
   if (!database) throw new Error("Deleting a journey account's favorites needs the Classifieds database.");
+  await deleteAccountDrafts(composed, userId);
   for (const profile of ownedProfiles.parse(await classifieds.read("profiles.forOwner", { userId }))) await deleteIdentity(classifieds, profile.id);
   for (const ad of ownedProfiles.parse(await classifieds.read("ads.forOwner", { userId }))) await classifieds.write("ads.delete", { id: ad.id });
   await deleteAccountFavorites(database, userId);
@@ -132,13 +142,14 @@ export async function expireSyntheticJourney(dependencies: WorkerDependencies, e
   const [businessIds, accountIds] = await Promise.all([fixtures.expired(now, expiryBatch), readExpiredSyntheticAccountIds(accounts, now - lifetimeMs, expiryBatch)]);
   if (!businessIds.length && !accountIds.length) return;
   const request = new Request(new URL("/", env.PUBLIC_APP_ORIGIN), { headers: { "x-request-id": crypto.randomUUID() } });
-  const { classifieds, database } = journeyClassifieds(request, env, accounts, dependencies)!;
+  const composed = journeyClassifieds(request, env, accounts, dependencies)!;
+  const { classifieds } = composed;
   const businesses = removeEach(env, "business", businessIds, async (id) => {
     await deleteIdentity(classifieds, id);
     await fixtures.release(id);
   });
   const users = removeEach(env, "account", accountIds, async (id) => {
-    await deleteAccountData(classifieds, database, id);
+    await deleteAccountData(composed, id);
     await deleteSyntheticAccount(accounts, id);
   });
   const failure = (await Promise.allSettled([businesses, users])).find(result => result.status === "rejected");
@@ -159,7 +170,7 @@ export async function serveSyntheticJourneyCleanup(request: Request, env: Journe
   if (!input.success) return new Response(null, { status: 400 });
   const composed = journeyClassifieds(request, env, dependencies.authenticationDatabase, dependencies);
   if (!composed) return new Response(null, { status: 503 });
-  const { classifieds, persistence, database } = composed;
+  const { classifieds, persistence } = composed;
   const fixtures = createSyntheticJourneyFixtureStore(persistence);
   const { businessId, email } = input.data;
   const business = businessId && await fixtures.registered(businessId)
@@ -167,7 +178,7 @@ export async function serveSyntheticJourneyCleanup(request: Request, env: Journe
     : "absent" as const;
   const accountId = email ? await readSyntheticAccountId(dependencies.authenticationDatabase, email) : undefined;
   const account = accountId
-    ? await deleteAccountData(classifieds, database, accountId).then(() => deleteSyntheticAccount(dependencies.authenticationDatabase, accountId)).then(() => "deleted" as const)
+    ? await deleteAccountData(composed, accountId).then(() => deleteSyntheticAccount(dependencies.authenticationDatabase, accountId)).then(() => "deleted" as const)
     : "absent" as const;
   console.info(JSON.stringify({ event: "synthetic_journey.cleanup", service: "api-worker", environment: env.WORKERS_ENVIRONMENT ?? "unknown", outcome: "completed", business, account }));
   return Response.json({ business, account }, { headers: { "cache-control": "private, no-store" } });

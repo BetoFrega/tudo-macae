@@ -116,6 +116,8 @@ test("visitante favorita um negócio depois de entrar e o encontra em Favoritos"
     await test.step("sem conta, Favoritar pede para entrar e volta à mesma página já favoritado", async () => {
       await page.goto(path);
       await expect(toggle("Favoritar")).toHaveAttribute("aria-pressed", "false");
+      // A streamed page can hold the button in a hidden boundary, which has no box yet.
+      await expect(toggle("Favoritar")).toBeVisible();
       expect((await toggle("Favoritar").boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await capture(page, testInfo, "07-favoritar-sem-conta");
       await click(toggle("Favoritar"));

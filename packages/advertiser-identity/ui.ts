@@ -10,3 +10,5 @@ export { OfferingCatalogManager } from "./lib/ui/OfferingCatalogManager";
 export { PublicOfferingCatalog } from "./lib/ui/PublicOfferingCatalog";
 export type { AdvertiserProfileSharedValues } from "./lib/ui/AdvertiserProfileSharedFields";
 export { IdentityTypeChoiceField, useIdentityTypeChoice } from "./lib/ui/IdentityTypeField";
+export { BusinessPromotionKit } from "./lib/ui/BusinessPromotionKit";
+export { BusinessPrintMaterials } from "./lib/ui/BusinessPrintMaterials";

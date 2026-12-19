@@ -107,5 +107,14 @@
       { "name": "Cosméticos e perfumaria", "slug": "cosmeticos-e-perfumaria", "order": 8, "isActive": true },
       { "name": "Flores e jardinagem", "slug": "flores-e-jardinagem", "order": 9, "isActive": true }
     ]
+  },
+  {
+    "name": "Passeios e turismo", "slug": "passeios-e-turismo", "order": 12, "isActive": true,
+    "subcategories": [
+      { "name": "Trilhas e cachoeiras", "slug": "trilhas-e-cachoeiras", "order": 1, "isActive": true },
+      { "name": "Passeios de barco", "slug": "passeios-de-barco", "order": 2, "isActive": true },
+      { "name": "Guias e agências", "slug": "guias-e-agencias", "order": 3, "isActive": true },
+      { "name": "Esportes de aventura", "slug": "esportes-de-aventura", "order": 4, "isActive": true }
+    ]
   }
 ]

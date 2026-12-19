@@ -9,6 +9,8 @@ import { getAdvertiserProfile } from "@/features/advertiser-profile/actions/getA
 import { assessBusinessReferralsUseCase, assessBusinessUseCase } from "@/packages/classifieds-api";
 import { businessReferralProgramVisible } from "@/integrations/advertiser-identity/businessReferralVisibility";
 import { BusinessReferralProgress } from "@/features/business/BusinessReferral";
+import { BusinessPromotionKit } from "@/features/business/BusinessPromotion";
+import { promotedBusiness } from "@tudomacae/advertiser-identity/businessPromotion";
 import { businessCanonicalPath, businessMissingRequirements } from "@tudomacae/advertiser-identity/businessPresentation";
 import { CompletionHeading } from "./CompletionHeading";
 
@@ -55,6 +57,7 @@ async function BusinessCompletion({
                 </p>
               )}
           {referral && <BusinessReferralProgress business={profile} progress={referral} source="completion" />}
+          {referral && readiness.business && <BusinessPromotionKit business={promotedBusiness(profile)} points={referral.points} />}
           <div className="
             grid gap-3
             sm:grid-cols-2

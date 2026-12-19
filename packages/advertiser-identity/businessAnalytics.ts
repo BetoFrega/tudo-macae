@@ -93,3 +93,10 @@ export function businessFavoriteEvent(input: { businessId: string; favorited: bo
     properties: { source_surface: "business_profile", business_id: input.businessId },
   } as const;
 }
+
+export function businessPromotionMaterialCreatedEvent(input: { businessId: string; material: "story" | "etiqueta" | "cardapio"; delivery: "share" | "download" | "print" }) {
+  return {
+    name: "business_promotion_material_created",
+    properties: { business_id: input.businessId, material: input.material, delivery: input.delivery },
+  } as const;
+}

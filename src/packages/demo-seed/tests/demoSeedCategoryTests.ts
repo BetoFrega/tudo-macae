@@ -16,7 +16,7 @@ export function registerCategoryTests() {
 
     expect(categories.length).toBeGreaterThan(0);
     expect(categories.find(category => category.id === demo.unrelatedCategoryId)?.isActive).toBe(true);
-    expect(categories.filter(category => INITIAL_CATEGORY_SLUGS.has(category.slug) && category.isActive)).toHaveLength(11);
+    expect(categories.filter(category => INITIAL_CATEGORY_SLUGS.has(category.slug) && category.isActive)).toHaveLength(INITIAL_CATEGORY_SLUGS.size);
   });
 
   test("makes every active seeded category visible through eligible businesses", async () => {

@@ -14,25 +14,14 @@ export interface McpEditorialCallerDetails {
   channel: "mcp";
 }
 
-export interface DelegatedEditorialCallerDetails
-  extends McpEditorialCallerDetails {
-  editorialDelegationId: string;
-}
-
-export type EditorialMutationCallerDetails
-  = FirstPartyEditorialCallerDetails | DelegatedEditorialCallerDetails;
-
 /** Inventory mutations authorize the authenticated MCP client directly. */
 export type EditorialInventoryMutationCallerDetails
   = FirstPartyEditorialCallerDetails | McpEditorialCallerDetails;
 
 const editorialCallers = new WeakMap<
   EditorialCaller,
-  | FirstPartyEditorialCallerDetails
-  | McpEditorialCallerDetails
-  | DelegatedEditorialCallerDetails
+  EditorialInventoryMutationCallerDetails
 >();
-const editorialPersonalAccessTokens = new WeakMap<EditorialCaller, string>();
 
 /** A first-party caller is derived from verified authentication, never request data. */
 export function firstPartyEditorialCaller(editorId: string): EditorialCaller {
@@ -49,7 +38,6 @@ export function firstPartyEditorialCaller(editorId: string): EditorialCaller {
 export function mcpEditorialCaller(input: {
   editorId: string;
   editorialClientId: string;
-  personalAccessTokenId?: string;
 }): EditorialCaller {
   const caller = Object.freeze({}) as EditorialCaller;
   editorialCallers.set(caller, {
@@ -57,51 +45,7 @@ export function mcpEditorialCaller(input: {
     editorialClientId: input.editorialClientId,
     channel: "mcp",
   });
-  if (input.personalAccessTokenId) {
-    editorialPersonalAccessTokens.set(caller, input.personalAccessTokenId);
-  }
   return caller;
-}
-
-export function delegatedEditorialCaller(
-  caller: McpEditorialCallerDetails,
-  editorialDelegationId: string,
-): EditorialCaller {
-  const delegated = Object.freeze({}) as EditorialCaller;
-  editorialCallers.set(delegated, { ...caller, editorialDelegationId });
-  return delegated;
-}
-
-export function mcpEditorialCallerDetails(
-  caller: EditorialCaller,
-): McpEditorialCallerDetails {
-  const details = editorialCallers.get(caller);
-  if (!details || details.channel !== "mcp") {
-    throw new TypeError("O chamador MCP deve ser verificado.");
-  }
-  return details;
-}
-
-export function delegatedEditorialCallerDetails(
-  caller: EditorialCaller,
-): DelegatedEditorialCallerDetails {
-  const details = editorialCallers.get(caller);
-  if (!details || details.channel !== "mcp"
-    || !("editorialDelegationId" in details)) {
-    throw new TypeError("A mutação MCP exige uma Delegação verificada.");
-  }
-  return details;
-}
-
-export function editorialMutationCallerDetails(
-  caller: EditorialCaller,
-): EditorialMutationCallerDetails {
-  const details = editorialCallers.get(caller);
-  if (!details) throw new TypeError("O chamador editorial deve ser verificado.");
-  if (details.channel === "mcp" && !("editorialDelegationId" in details)) {
-    throw new TypeError("A mutação MCP exige uma Delegação verificada.");
-  }
-  return details;
 }
 
 export function editorialInventoryMutationCallerDetails(
@@ -116,14 +60,4 @@ export function editorialCallerDetails(caller: EditorialCaller) {
   const details = editorialCallers.get(caller);
   if (!details) throw new TypeError("O chamador editorial deve ser verificado.");
   return details;
-}
-
-/** Publication retains the credential reference only for a live revocation check. */
-export function editorialPublicationCallerDetails(caller: EditorialCaller) {
-  const details = editorialCallerDetails(caller);
-  const personalAccessTokenId = editorialPersonalAccessTokens.get(caller);
-  return {
-    ...details,
-    ...(personalAccessTokenId ? { personalAccessTokenId } : {}),
-  };
 }

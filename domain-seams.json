@@ -941,16 +941,6 @@
     "remainingOperations": []
   },
   {
-    "id": "classifieds-photo-inventory",
-    "entry": "packages/classifieds-photos/inventory.ts",
-    "factory": "createPhotoInventory",
-    "operations": [
-      "generate"
-    ],
-    "probe": "packages/classifieds-photos/tests/inventory.probe.ts",
-    "remainingOperations": []
-  },
-  {
     "id": "workspace-ads-visibility",
     "entry": "packages/ads/visibility.ts",
     "factory": "createAdVisibility",

@@ -1,5 +1,9 @@
 [
   {
+    "id": "classifieds-photo-inventory",
+    "reason": "The Firebase photo export is over and no further transfer is planned (docs/agents/classifieds-cutover.md); createPhotoInventory generated that export and had no consumer, only its own test and probe."
+  },
+  {
     "id": "authentication-session-workspace",
     "reason": "Next resolves sessions through the API Worker (Better Auth on D1); createSessionResolver had no consumer after the Firebase Auth branch left the code."
   },

@@ -1,5 +1,5 @@
 import { expect, test } from "../_helpers/fixtures";
-import { click } from "../_helpers/click";
+import { click, waitForHydration } from "../_helpers/click";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 import { createClaimableProfileFixture } from "../_helpers/advertiser-profile/profileFixtures";
@@ -19,6 +19,7 @@ test("preferência por Negócios mantém os Anúncios visíveis na Subcategoria"
   try {
     await authentication.login(adminUserCredentials);
     await page.goto(`/admin/categorias/${category.id}`);
+    await waitForHydration(pageObject(page).getByLabel("Primeira camada pública"));
     await pageObject(page).getByLabel("Primeira camada pública").selectOption("businesses");
     await click(pageObject(page).getByRole("button", { name: "Salvar Alterações" }));
     await expect(page).toHaveURL(/\/admin\/categorias$/);

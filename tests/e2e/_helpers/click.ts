@@ -10,9 +10,13 @@ type ClickOptions = {
   ensureVisible?: () => Promise<void>;
 };
 
-/** React attaches `__reactProps` to every element it hydrates; vinext hydrates later than `next start`. */
+/**
+ * React attaches `__reactProps` to every element it hydrates; vinext hydrates later than `next start`. A value
+ * typed, a box checked or a key pressed before then is lost or does nothing. Returns `locator` for chaining.
+ */
 export async function waitForHydration(locator: Locator) {
   await expect.poll(() => locator.evaluate(element => Object.keys(element).some(key => key.startsWith("__reactProps")))).toBe(true);
+  return locator;
 }
 
 /**

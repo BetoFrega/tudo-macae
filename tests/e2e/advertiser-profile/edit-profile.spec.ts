@@ -6,7 +6,7 @@ import { playwrightTarget } from "../../../bin/playwrightTarget";
 import { CANONICAL_APP_ORIGIN } from "../../../bin/appOrigin";
 import { expect, test } from "../_helpers/fixtures";
 import { makeRandomString } from "../../_helpers/makeRandomString";
-import { click } from "../_helpers/click";
+import { click, waitForHydration } from "../_helpers/click";
 import { slugify } from "@tudomacae/text-normalization/slugify";
 import { makePng } from "../../_helpers/makePng";
 
@@ -27,6 +27,7 @@ test.describe("Edit Advertiser Profile", () => {
     await test.step("creation accepts a personal profile", async () => {
       await page.goto("/minha-conta/perfis/novo");
       await profilePage.fillProfileTitle(`Pessoal ${makeRandomString()}`);
+      await waitForHydration(profilePage.contactAt(0));
       await profilePage.contactAt(0).fill("22999999992");
       await profilePage.identityTypeChoice("Meu perfil pessoal").check();
       await profilePage.submit();
@@ -104,7 +105,7 @@ test.describe("Edit Advertiser Profile", () => {
     await profilePage.activityAreas.remove();
     await profilePage.activityAreas.add(categoryFixture.category.id, categoryFixture.subcategory.id);
     // eslint-disable-next-line local/no-raw-playwright-page-selectors -- File inputs are intentionally hidden and setInputFiles supports them directly.
-    await page.locator("input[type=\"file\"]").setInputFiles({
+    await (await waitForHydration(page.locator("input[type=\"file\"]"))).setInputFiles({
       name: "avatar.png", mimeType: "image/png",
       buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"),
     });

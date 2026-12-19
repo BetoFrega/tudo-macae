@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { waitForHydration } from "../../click";
 import { BasePage } from "../../fixtures/POMs/BasePage";
 import type { UserSidebar } from "../../fixtures/POMs/UserSidebar";
 import type { AdminDashboardPage } from "./AdminDashboardPage";
@@ -25,19 +26,19 @@ export class AdminCategoriesPage extends BasePage {
   }
 
   async fillCategoryName(name: string) {
-    await this.getByLabel("Nome").fill(name);
+    await (await waitForHydration(this.getByLabel("Nome"))).fill(name);
   }
 
   async fillCategorySlug(slug: string) {
-    await this.getByLabel("Slug").fill(slug);
+    await (await waitForHydration(this.getByLabel("Slug"))).fill(slug);
   }
 
   async fillCategoryOrder(order: string) {
-    await this.getByLabel("Ordem", { exact: true }).fill(order);
+    await (await waitForHydration(this.getByLabel("Ordem", { exact: true }))).fill(order);
   }
 
   async fillCategoryIcon(icon: string) {
-    await this.getByLabel("Ícone").fill(icon);
+    await (await waitForHydration(this.getByLabel("Ícone"))).fill(icon);
   }
 
   get categoryIconField() {
@@ -60,15 +61,15 @@ export class AdminCategoriesPage extends BasePage {
   }
 
   async fillSubcategoryName(name: string) {
-    await this.getByPlaceholder("Nome").fill(name);
+    await (await waitForHydration(this.getByPlaceholder("Nome"))).fill(name);
   }
 
   async fillSubcategorySlug(slug: string) {
-    await this.getByPlaceholder("Slug").fill(slug);
+    await (await waitForHydration(this.getByPlaceholder("Slug"))).fill(slug);
   }
 
   async fillSubcategoryOrder(order: string) {
-    await this.getByPlaceholder("0").fill(order);
+    await (await waitForHydration(this.getByPlaceholder("0"))).fill(order);
   }
 
   async saveSubcategory() {
@@ -88,18 +89,15 @@ export class AdminCategoriesPage extends BasePage {
 
   async setEditedSubcategoryActive(name: string, isActive: boolean) {
     const checkbox = this.getSubcategoryInList(name).getByRole("checkbox");
-    if (isActive) await checkbox.check();
-    else await checkbox.uncheck();
+    if (isActive) await (await waitForHydration(checkbox)).check();
+    else await (await waitForHydration(checkbox)).uncheck();
   }
 
   async deleteSubcategory(name: string) {
+    const remove = this.getSubcategoryInList(name).getByRole("button", { name: "Excluir", exact: true });
+    await waitForHydration(remove);
     this.page.once("dialog", dialog => dialog.accept());
-    await this.click(
-      this.getSubcategoryInList(name).getByRole("button", {
-        name: "Excluir",
-        exact: true,
-      }),
-    );
+    await this.click(remove);
     await expect(this.getSubcategoryInList(name)).toBeHidden();
   }
 

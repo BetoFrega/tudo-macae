@@ -1,4 +1,5 @@
 import { BasePage } from "../../fixtures/POMs/BasePage";
+import { waitForHydration } from "../../click";
 
 export class RegistrationPage extends BasePage {
   async openRegistrationDialog() {
@@ -15,15 +16,15 @@ export class RegistrationPage extends BasePage {
   }
 
   async fillEmail(email: string) {
-    await this.getByRole("textbox", { name: "Email" }).fill(email);
+    await (await waitForHydration(this.getByRole("textbox", { name: "Email" }))).fill(email);
   }
 
   async fillPassword(password: string) {
-    await this.getByRole("textbox", { name: "Senha" }).fill(password);
+    await (await waitForHydration(this.getByRole("textbox", { name: "Senha" }))).fill(password);
   }
 
   async acceptTerms() {
-    await this.getByRole("checkbox", { name: "Termos de Uso" }).check();
+    await (await waitForHydration(this.getByRole("checkbox", { name: "Termos de Uso" }))).check();
   }
 
   async submit() {

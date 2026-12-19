@@ -1,4 +1,5 @@
 import { BasePage } from "../../fixtures/POMs/BasePage";
+import { waitForHydration } from "../../click";
 
 export class ActivityAreasForm extends BasePage {
   get category() {
@@ -26,8 +27,8 @@ export class ActivityAreasForm extends BasePage {
   }
 
   async add(categoryId: string, subcategoryId: string) {
-    await this.category.selectOption(categoryId);
-    await this.subcategory.selectOption(subcategoryId);
+    await (await waitForHydration(this.category)).selectOption(categoryId);
+    await (await waitForHydration(this.subcategory)).selectOption(subcategoryId);
     await this.click(this.getByRole("button", { name: "Adicionar área", exact: true }));
   }
 

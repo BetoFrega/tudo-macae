@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { waitForHydration } from "../../click";
 import { BasePage } from "./BasePage";
 import type { UserSidebar } from "./UserSidebar";
 import { ActivityAreasForm } from "../../advertiser-profile/POMs/ActivityAreasForm";
@@ -21,7 +22,7 @@ export class ProfilePage extends BasePage {
   identityTypeChoice(label: "Meu perfil pessoal" | "Um negócio") { return this.getByRole("radio", { name: label, exact: true }); }
 
   async classifyAs(label: "Meu perfil pessoal" | "Um negócio") {
-    await this.identityTypeChoice(label).check();
+    await (await waitForHydration(this.identityTypeChoice(label))).check();
     await this.click(this.getByRole("button", { name: "Definir tipo", exact: true }));
     // The confirmed type replaces the button only after the server action succeeds.
     await expect(this.identityTypeSection.getByRole("status")).toHaveText(label);
@@ -64,12 +65,12 @@ export class ProfilePage extends BasePage {
   }
 
   async fillProfileTitle(title: string) {
-    await this.getByRole("textbox", { name: "Título do Perfil" })
+    await (await waitForHydration(this.getByRole("textbox", { name: "Título do Perfil" })))
       .fill(title);
   }
 
   async fillProfileDescription(description: string) {
-    await this.getByRole("textbox", { name: "Descrição" })
+    await (await waitForHydration(this.getByRole("textbox", { name: "Descrição" })))
       .fill(description);
   }
 

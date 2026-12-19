@@ -9,6 +9,7 @@ import { AdvertiserProfileAdministrationError } from "@tudomacae/advertiser-iden
 import { AdvertiserIdentityTypeConflict, AdvertiserProfileAccessError, AdvertiserProfileRevisionConflict, AdvertiserProfileCreationPayloadConflict } from "@tudomacae/advertiser-identity/profiles";
 import { IdempotencyConflict, PersistenceConflict, PersistenceLimit } from "@tudomacae/classifieds-persistence";
 import { classifiedsErrorSchema } from "../protocol";
+import { ClassifiedsValidationError, validationDiagnosticSchema } from "../validationDiagnostic";
 
 type ClassifiedsErrorBody = z.infer<typeof classifiedsErrorSchema>;
 type ErrorFactory = (error: ClassifiedsErrorBody, message: string) => Error;
@@ -28,7 +29,7 @@ const remoteErrors: Record<ClassifiedsErrorBody["name"], ErrorFactory> = {
   PublicationRequirementError: error => new PublicationRequirementError(z.enum(["email", "profile"]).parse(error.code), z.array(z.enum(["title", "contact"])).parse(error.details.missing)),
   AdOperationError: (error, message) => new AdOperationError(z.enum(["conflict", "forbidden", "not-found"]).parse(error.code), message),
   PhotoError: error => new PhotoError(z.enum(["invalid", "forbidden", "conflict", "retired", "unavailable", "rate_limit"]).parse(error.code), "Não foi possível confirmar as fotos. Releia a publicação antes de tentar novamente."),
-  ValidationError: (_error, message) => new TypeError(message),
+  ValidationError: (error, message) => new ClassifiedsValidationError(message, validationDiagnosticSchema.safeParse(error.details.diagnostic).data),
   IdempotencyConflict: () => new IdempotencyConflict(),
   PersistenceConflict: () => new PersistenceConflict(),
   PersistenceLimit: () => new PersistenceLimit(),

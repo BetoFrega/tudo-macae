@@ -1,5 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
+import { ClassifiedsValidationError } from "@tudomacae/classifieds-client/validationDiagnostic";
 import { AdOperationError } from "@tudomacae/ads/operationError";
 import { personalProfileExistsMessage } from "@tudomacae/ads/publicationDrafts";
 import { readPublication, savePublicationProfile as persistProfile } from "@/integrations/ads/publication";
@@ -43,6 +44,13 @@ test("a failed profile write is logged at the write stage", async () => {
   vi.mocked(persistProfile).mockRejectedValueOnce(new ClassifiedsRequestError("incompatible", "request-2", true));
   await savePublicationProfile(input);
   expect(lines).toEqual([expect.objectContaining({ stage: "write", requestId: "request-2", code: "incompatible", serverReportedFailure: true })]);
+});
+
+test("a write the API Worker rejects as invalid is logged with where it failed", async () => {
+  const diagnostic = { cause: "TypeError" as const, frames: ["command index.js:120:11"] };
+  vi.mocked(persistProfile).mockRejectedValueOnce(new ClassifiedsValidationError("Não foi possível concluir a operação de Classificados.", diagnostic));
+  await savePublicationProfile(input);
+  expect(lines).toEqual([expect.objectContaining({ stage: "write", cause: "TypeError", validation: diagnostic })]);
 });
 
 test("a domain refusal keeps its message and logs nothing", async () => {

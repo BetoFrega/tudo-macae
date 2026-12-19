@@ -171,17 +171,6 @@
     ]
   },
   {
-    "id": "article-catalog",
-    "entry": "src/packages/editorial/articleCatalog.ts",
-    "factory": "createArticleCatalog",
-    "operations": [
-      "read",
-      "list"
-    ],
-    "probe": "src/packages/editorial/tests/articleCatalog.probe.ts",
-    "remainingOperations": []
-  },
-  {
     "id": "workspace-public-article-index",
     "entry": "packages/editorial-blog/publicArticleIndex.ts",
     "factory": "createPublicArticleIndex",

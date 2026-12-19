@@ -28,7 +28,6 @@
     "site-search-worker": "workspace:*",
     "@tudomacae/authentication": "workspace:*",
     "@tudomacae/media": "workspace:*",
-    "@tudomacae/media-files": "workspace:*",
     "@tudomacae/civil-time": "workspace:*",
     "@tudomacae/ads": "workspace:*",
     "@tudomacae/text-normalization": "workspace:*",

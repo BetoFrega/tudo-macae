@@ -42,13 +42,13 @@ beforeEach(() => {
 test("shows the catalog invitation and returns a visitor to creation after login", async () => {
   renderCta();
 
-  expect(screen.getByRole("heading", { name: "Comece o cadastro do seu negócio" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Cadastre seu negócio ou serviço" })).toBeVisible();
   expect(mocks.capture).toHaveBeenCalledWith("business_creation_cta_viewed", {
     source_surface: "catalog",
     cta_variant: "create_business",
   });
 
-  await userEvent.click(screen.getByRole("button", { name: "Criar negócio" }));
+  await userEvent.click(screen.getByRole("button", { name: "Cadastre seu negócio ou serviço" }));
   expect(mocks.capture).toHaveBeenCalledWith("business_creation_cta_clicked", {
     source_surface: "catalog",
     cta_variant: "create_business",
@@ -70,7 +70,7 @@ test("shows the catalog invitation and returns a visitor to creation after login
 test("sends an authenticated person directly to business creation", async () => {
   renderCta({ user: { uid: "owner", email: null } });
 
-  await userEvent.click(screen.getByRole("button", { name: "Criar negócio" }));
+  await userEvent.click(screen.getByRole("button", { name: "Cadastre seu negócio ou serviço" }));
 
   expect(mocks.openLoginModal).not.toHaveBeenCalled();
   expect(mocks.push).toHaveBeenCalledWith("/minha-conta/perfis/novo?origem=catalogo");

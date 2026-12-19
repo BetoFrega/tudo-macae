@@ -1148,9 +1148,6 @@ importers:
       '@tudomacae/civil-time':
         specifier: workspace:*
         version: link:../civil-time
-      '@tudomacae/editorial-access':
-        specifier: workspace:*
-        version: link:../editorial-access
     devDependencies:
       '@types/node':
         specifier: ^26

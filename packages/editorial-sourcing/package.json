@@ -3,14 +3,12 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./permissions": "./permissions.ts",
     "./sourcePermissionCapabilities": "./sourcePermissionCapabilities.ts",
     "./sourcePermissionPolicy": "./sourcePermissionPolicy.ts",
     "./sourceDatePresentation": "./sourceDatePresentation.ts"
   },
   "dependencies": {
-    "@tudomacae/civil-time": "workspace:*",
-    "@tudomacae/editorial-access": "workspace:*"
+    "@tudomacae/civil-time": "workspace:*"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",

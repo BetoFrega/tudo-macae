@@ -116,3 +116,15 @@ test("a postponed purge waits behind the older due ones", async () => {
 
   expect(await registry.due(now + 5, 1)).toEqual(["b"]);
 });
+
+test("postponing a stale purge keeps the later deadline of a profile trashed again", async () => {
+  await save(profile(), category("category"), subcategory, listedAd("live"));
+  const { persistence, titular } = await compose();
+  await titular.write("profiles.trash", { id: "profile" });
+  const registry = createClassifiedsIdentityTrashRegistry(persistence);
+
+  await registry.postpone("profile", now);
+
+  expect(await registry.due(now + identityTrashRetentionMs - 1, 10)).toEqual([]);
+  expect(await registry.due(now + identityTrashRetentionMs, 10)).toEqual(["profile"]);
+});

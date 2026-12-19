@@ -1,4 +1,4 @@
-import { createAdvertiserIdentityTrash, type IdentityTrashChange, type IdentityTrashStore, type TrashableAd } from "@tudomacae/advertiser-identity/identityTrash";
+import { createAdvertiserIdentityTrash, identityTrashPurgeAt, type IdentityTrashChange, type IdentityTrashStore, type TrashableAd } from "@tudomacae/advertiser-identity/identityTrash";
 import type { createAdvertiserProfiles } from "@tudomacae/advertiser-identity/profiles";
 import { hasCompletedPublication } from "@tudomacae/ads/visibility";
 import type { ClassifiedsPersistence, RecordBody, Transaction } from "@tudomacae/classifieds-persistence";
@@ -60,9 +60,15 @@ export function createClassifiedsIdentityTrashRegistry(persistence: ClassifiedsP
       const due = items.flatMap(record => (typeof record.body.purgeAt === "number" && record.body.purgeAt <= at ? [{ id: record.id, purgeAt: record.body.purgeAt }] : []));
       return due.sort((a, b) => a.purgeAt - b.purgeAt).slice(0, limit).map(entry => entry.id);
     },
-    /** Moves a failed purge behind every older due one, so a purge that keeps failing cannot pin the batch. */
-    async postpone(id: string, purgeAt: number) {
+    /**
+     * Moves a failed purge behind every older due one, so a purge that keeps failing cannot pin the batch.
+     * A profile trashed again since keeps its later deadline.
+     */
+    async postpone(id: string, at: number) {
       await persistence.transact(null, async (tx) => {
+        const profile = await tx.read("profile", id);
+        const trashedAt = profile?.body.trashedAt;
+        const purgeAt = typeof trashedAt === "number" ? Math.max(at, identityTrashPurgeAt(trashedAt)) : at;
         if (await tx.read("operation", id, trashNamespace)) tx.put({ kind: "operation", namespace: trashNamespace, id, body: asBody({ purgeAt }) });
         return null;
       });

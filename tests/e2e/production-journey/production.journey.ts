@@ -113,11 +113,13 @@ test("dono cria a conta no pedido, confirma o e-mail e envia o pedido", async ({
   await shot(page, "dono-02-criar-conta");
   await click(dialog.getByRole("button", { name: "Criar conta" }));
   const awaitingConfirmation = page.getByText(/volte a esta página para enviar o pedido/u);
-  if (!await awaitingConfirmation.isVisible({ timeout: 5_000 }).catch(() => false)) {
+  // isVisible() checks once; the retrying assertion waits for the refresh to land.
+  const appeared = () => expect(awaitingConfirmation).toBeVisible().then(() => true, () => false);
+  if (!await appeared()) {
     // Tells a refresh that ran before the session cookie apart from a server that cannot read the session.
     await shot(page, "dono-03-sem-sessao-no-servidor");
     await page.reload();
-    const afterReload = await awaitingConfirmation.isVisible({ timeout: 5_000 }).catch(() => false);
+    const afterReload = await appeared();
     throw new Error(`O pedido não mostrou a conta criada; depois de recarregar a página, ${afterReload ? "mostrou" : "continuou sem mostrar"}.`);
   }
   await shot(page, "dono-03-espera-confirmacao");

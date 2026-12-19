@@ -4,8 +4,7 @@
   "type": "module",
   "exports": {
     "./client": "./client.ts",
-    "./server": "./server.ts",
-    "./runtime-identity": "./runtime-identity.ts"
+    "./server": "./server.ts"
   },
   "dependencies": {
     "@tudomacae/authentication": "workspace:*",

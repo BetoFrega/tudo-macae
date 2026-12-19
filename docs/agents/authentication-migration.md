@@ -45,18 +45,16 @@ disposable local identities and D1.
 3. For an authorized real qualification, create isolated D1 and Worker resources,
    apply the checked-in migrations and provision `BETTER_AUTH_SECRET` directly
    through approved tools. Never put its value in a receipt or chat. Configure
-   `AUTHENTICATION_D1_ID`, `CLASSIFIEDS_D1_ID`, `AUTHENTICATION_API_ORIGIN`,
-   `AUTHENTICATION_RUNTIME_ACCOUNT` and the qualification public origin before
+   `AUTHENTICATION_D1_ID`, `CLASSIFIEDS_D1_ID`, `AUTHENTICATION_API_ORIGIN` and the
+   qualification public origin before
    `pnpm --filter @tudomacae/api-worker run deploy qualification`.
    `EDITORIAL_D1_ID` is optional: without it the deploy drops `EDITORIAL_DB` and
    the Media routes answer 404 (`apps/api-worker/deploy.mjs`).
    `PUBLIC_ARTICLE_INDEX_SERVICE` is optional too: it names the index Worker bound as
    `ARTICLE_INDEX`; without it the binding is dropped.
-4. Set the same API origin as the Google OIDC audience and the runtime
-   service-account email (`AUTHENTICATION_RUNTIME_ACCOUNT`) as the caller. The Next
-   frontend requires `AUTHENTICATION_API_URL` and `PUBLIC_APP_ORIGIN`; a web Worker
-   reaches the API through its service binding instead of a Google identity token
-   (`web-worker/outboundRouting.ts`). The service channel is read-only and creates no
+4. The Next frontend requires `AUTHENTICATION_API_URL` and `PUBLIC_APP_ORIGIN`; a web
+   Worker reaches the API through its service binding, which is the only proof of the
+   runtime caller (`web-worker/outboundRouting.ts`). The service channel is read-only and creates no
    user session. No mode in `cloudflare.config.ts` targets a qualification API
    Worker; add a route-free one before qualifying the frontend against it. Keep its
    invocation logs disabled, because callbacks carry private query parameters, and
@@ -67,7 +65,7 @@ disposable local identities and D1.
    Preserve production resources and the recovery artifacts needed for an
    authorized cut.
 5. Verify actual email receipt, callbacks in both browser contexts, cookie/cache
-   headers, refused origins, caller/audience forgery, disabled users and existing
+   headers, refused origins, forged runtime callers, disabled users and existing
    editorial PATs. Browser qualification disables automatic capture, replay and
    person profiles, exporting only bounded login/session failure events to the
    existing PostHog project with qualification environment and release context.
@@ -91,11 +89,11 @@ same immutable SHA for both artifacts. Before freezing or promoting Next:
 1. The [production workflow](production-delivery.md) applies the API Worker's D1
    migrations and publishes it before promoting Next. Outside it, for example during a
    recovery, run the same steps with
-   `AUTHENTICATION_D1_ID=<id> CLASSIFIEDS_D1_ID=<id> [EDITORIAL_D1_ID=<id>] AUTHENTICATION_API_ORIGIN=<api-origin> AUTHENTICATION_RUNTIME_ACCOUNT=<runtime-service-account> pnpm --filter @tudomacae/api-worker run deploy production --migrations-only`,
+   `AUTHENTICATION_D1_ID=<id> CLASSIFIEDS_D1_ID=<id> [EDITORIAL_D1_ID=<id>] AUTHENTICATION_API_ORIGIN=<api-origin> pnpm --filter @tudomacae/api-worker run deploy production --migrations-only`,
    then the same command without `--migrations-only`. Do not activate D1 during
    schema preparation.
 2. Read back the API's active version at 100%, exact D1 bindings, runtime environment,
-   service audience/account, mail sender, query redaction and disabled preview URLs.
+   `API_ORIGIN`, `WebRenderer` entrypoint, mail sender, query redaction and disabled preview URLs.
    Production enforces Turnstile by default. While the serving Next does not yet send
    `x-turnstile-token`, publish with `TURNSTILE_ENFORCEMENT=off` (repository variable
    for the workflow) and remove it only after the Next that renders the widget is
@@ -108,9 +106,9 @@ Better Auth limits use atomic D1 counters shared across Worker instances. Login,
 registration and reset requests retain the endpoint's limit per normalized account
 address, independent of caller IP, plus a network limit of 100 requests in 10 seconds.
 Other auth endpoints retain their default network limits. Keys are keyed hashes;
-raw addresses and IPs are not stored. Direct requests use Cloudflare's connecting IP. Production Next forwards the edge's
-client address with its runtime OIDC identity; the Worker validates the exact caller
-and audience before choosing that address. Missing or malformed edge addresses close
+raw addresses and IPs are not stored. Direct requests use Cloudflare's connecting IP. The production web Worker forwards the
+edge's client address through its `WebRenderer` service binding; the API Worker trusts
+that address only from the binding. Missing or malformed edge addresses close
 production proxy calls, and forged forwarding assertions are refused. Proxied clients
 therefore retain independent network buckets; accounts also have independent limits. Counters expire after the endpoint's window and expired rows
 are removed in bounded batches during consumption. Verify parallel requests and

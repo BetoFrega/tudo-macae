@@ -24,7 +24,7 @@ function deploy(args: string[], wrangler: string, overrides: Record<string, stri
     chmodSync(executable, 0o755);
     const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${directory}${delimiter}${process.env.PATH}`, DIAGNOSTIC_TEST_OUTPUT: output,
       AUTHENTICATION_D1_ID: authenticationId, CLASSIFIEDS_D1_ID: classifiedsId,
-      AUTHENTICATION_API_ORIGIN: "https://api.test", AUTHENTICATION_RUNTIME_ACCOUNT: "fixture@test.iam.gserviceaccount.com" };
+      AUTHENTICATION_API_ORIGIN: "https://api.test" };
     delete env.AUTHENTICATION_DIAGNOSTICS_ENABLED;
     for (const [key, value] of Object.entries(overrides)) {
       if (value === undefined) delete env[key];

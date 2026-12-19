@@ -47,8 +47,7 @@
       "externalDomains": [
         "https://identitytoolkit.googleapis.com",
         "https://securetoken.googleapis.com",
-        "https://api.cloudflare.com",
-        "http://metadata.google.internal"
+        "https://api.cloudflare.com"
       ]
     },
     {
@@ -75,23 +74,13 @@
         "packages/public-image-delivery",
         "packages/react-primitives",
         "packages/text-normalization",
-        "packages/www-origin-routing",
-        "packages/service-identity"
-      ],
-      "externalDomains": [
-        "https://www.googleapis.com"
+        "packages/www-origin-routing"
       ]
     },
     {
       "serviceName": "public-article-index-worker",
       "directory": "apps/public-article-index",
-      "tsconfig": "tsconfig.json",
-      "externalDomains": [
-        "https://www.googleapis.com"
-      ],
-      "include": [
-        "packages/service-identity"
-      ]
+      "tsconfig": "tsconfig.json"
     },
     {
       "serviceName": "public-images-worker",
@@ -107,13 +96,7 @@
     {
       "serviceName": "site-search-worker",
       "directory": "apps/site-search",
-      "tsconfig": "tsconfig.json",
-      "externalDomains": [
-        "https://www.googleapis.com"
-      ],
-      "include": [
-        "packages/service-identity"
-      ]
+      "tsconfig": "tsconfig.json"
     },
     {
       "serviceName": "web-workers-app",

@@ -10,21 +10,19 @@ if (!["qualification", "production"].includes(environment))
   throw new Error("Choose qualification or production explicitly");
 const databaseId = process.env.AUTHENTICATION_D1_ID;
 const classifiedsDatabaseId = process.env.CLASSIFIEDS_D1_ID;
-const audience = process.env.AUTHENTICATION_API_ORIGIN;
-const serviceAccount = process.env.AUTHENTICATION_RUNTIME_ACCOUNT;
+const apiOrigin = process.env.AUTHENTICATION_API_ORIGIN;
 if (
   !databaseId
   || !/^[a-f\d-]{36}$/i.test(databaseId)
   || !classifiedsDatabaseId
   || !/^[a-f\d-]{36}$/i.test(classifiedsDatabaseId)
   || classifiedsDatabaseId === databaseId
-  || !audience
-  || new URL(audience).protocol !== "https:"
-  || new URL(audience).origin !== audience
-  || !serviceAccount?.endsWith(".iam.gserviceaccount.com")
+  || !apiOrigin
+  || new URL(apiOrigin).protocol !== "https:"
+  || new URL(apiOrigin).origin !== apiOrigin
 )
   throw new Error(
-    "API Worker deployment requires distinct authentication and Classifieds D1 ids, HTTPS audience and runtime account",
+    "API Worker deployment requires distinct authentication and Classifieds D1 ids, and its HTTPS origin",
   );
 const parsedConfiguration = ts.parseConfigFileTextToJson(join(root, "wrangler.jsonc"), await readFile(join(root, "wrangler.jsonc"), "utf8"));
 if (parsedConfiguration.error) throw new Error("Invalid Worker configuration");
@@ -52,8 +50,7 @@ delete configuration.env;
 const diagnosticsEnabled = diagnosticsSetting === "true";
 configuration.vars.AUTHENTICATION_DIAGNOSTICS_ENABLED = String(diagnosticsEnabled);
 configuration.observability.head_sampling_rate = diagnosticsEnabled ? 1 : 0.1;
-configuration.vars.OIDC_AUDIENCE = audience;
-configuration.vars.OIDC_SERVICE_ACCOUNT = serviceAccount;
+configuration.vars.API_ORIGIN = apiOrigin;
 configuration.vars.PUBLIC_IMAGE_PURGE_ZONE_ID = process.env.PUBLIC_IMAGE_PURGE_ZONE_ID || configuration.vars.PUBLIC_IMAGE_PURGE_ZONE_ID;
 configuration.vars.PUBLIC_APP_ORIGIN
   = process.env.PUBLIC_APP_ORIGIN || configuration.vars.PUBLIC_APP_ORIGIN;

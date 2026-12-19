@@ -153,7 +153,6 @@ test("publishes the API Worker after D1 readiness", () => {
   expect(recovery).toMatchObject({ if: "always()", with: { path: "${{ runner.temp }}/api-worker-recovery.json" } });
   expect(steps[publish].env).toMatchObject({
     CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}",
-    AUTHENTICATION_RUNTIME_ACCOUNT: "${{ env.RUNTIME_ACCOUNT }}",
     TURNSTILE_ENFORCEMENT: "${{ vars.TURNSTILE_ENFORCEMENT }}",
     PUBLIC_ARTICLE_INDEX_SERVICE: "tudo-macae-public-article-index",
     SITE_SEARCH_SERVICE: "tudo-macae-site-search",

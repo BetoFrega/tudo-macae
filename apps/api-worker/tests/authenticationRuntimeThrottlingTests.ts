@@ -83,7 +83,5 @@ test("authenticated proxy addresses isolate network limits and reject forged ass
   expect(attempts.filter(response => response.status === 429)).toHaveLength(1);
   expect((await login(102, "203.0.113.41")).status).toBe(400);
   expect((await login(103, "203.0.113.42", "forged")).status).toBe(401);
-  expect((await login(104, "203.0.113.42", await serviceToken({ audience: "https://other-api.test" }))).status).toBe(401);
-  expect((await login(105, "203.0.113.42", await serviceToken({ email: "other@test.iam.gserviceaccount.com" }))).status).toBe(401);
   expect((await login(106, "arbitrary")).status).toBe(401);
 });

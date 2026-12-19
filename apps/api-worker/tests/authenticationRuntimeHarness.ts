@@ -1,6 +1,5 @@
 import { afterAll, afterEach, beforeAll, vi } from "vitest";
 import z from "zod";
-import { generateKeyPair, exportJWK, SignJWT } from "jose";
 import { Miniflare, Response as RuntimeResponse } from "miniflare";
 import { execFileSync } from "node:child_process";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
@@ -10,11 +9,11 @@ import { join } from "node:path";
 let runtime: Miniflare | undefined;
 let runtimeOptions: ConstructorParameters<typeof Miniflare>[0];
 let directory: string | undefined;
-export let serviceToken: (overrides?: {
-  email?: string;
-  audience?: string;
-  expiration?: string;
-}) => Promise<string>;
+let fixtureServiceToken = "";
+/** The token the fixture treats as the `WebRenderer` service binding; any other bearer proves nothing. */
+export async function serviceToken() {
+  return fixtureServiceToken;
+}
 export function authenticationDatabase() {
   return runtime!.getD1Database("AUTHENTICATION_DB");
 }
@@ -80,33 +79,12 @@ async function applyMigrations(target: Miniflare, folder: string) {
   }
 }
 
-function serviceTokenSigner(privateKey: CryptoKey): typeof serviceToken {
-  return (overrides = {}) =>
-    new SignJWT({
-      email: overrides.email ?? "runtime@test.iam.gserviceaccount.com",
-      email_verified: true,
-    })
-      .setProtectedHeader({ alg: "RS256", kid: "service-test" })
-      .setIssuer("https://accounts.google.com")
-      .setAudience(overrides.audience ?? "http://authentication.test")
-      .setSubject("runtime-test")
-      .setIssuedAt()
-      .setExpirationTime(overrides.expiration ?? "5m")
-      .sign(privateKey);
-}
-
 export async function start(activate = true, classifiedsQualification = false, humanChallenge = false) {
   siteverifyRequests.length = 0;
   unexpectedOutboundRequests.length = 0;
   emails.length = 0;
   const generation = ++mailbox;
-  const { privateKey, publicKey } = await generateKeyPair("RS256");
-  const keys = {
-    keys: [
-      { ...(await exportJWK(publicKey)), kid: "service-test", alg: "RS256" },
-    ],
-  };
-  serviceToken = serviceTokenSigner(privateKey);
+  fixtureServiceToken = `fixture-${crypto.randomUUID()}`;
   if (!directory) throw new Error("Worker fixture missing");
   const bundle = (await readdir(directory)).find(name =>
     name.endsWith(".js"),
@@ -123,15 +101,7 @@ export async function start(activate = true, classifiedsQualification = false, h
           env: {
             CLASSIFIEDS_QUALIFICATION: { type: "json", value: classifiedsQualification ? "d1" : "off" },
             WORKERS_ENVIRONMENT: { type: "json", value: "production" },
-            TEST_SERVICE_KEYS: { type: "json", value: keys },
-            OIDC_AUDIENCE: {
-              type: "json",
-              value: "http://authentication.test",
-            },
-            OIDC_SERVICE_ACCOUNT: {
-              type: "json",
-              value: "runtime@test.iam.gserviceaccount.com",
-            },
+            TEST_SERVICE_TOKEN: { type: "json", value: fixtureServiceToken },
             MAILBOX: {
               type: "fetcher",
               handler: async (request) => {

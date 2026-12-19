@@ -1,36 +1,17 @@
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { exportJWK, generateKeyPair, SignJWT } from "jose";
-import { Miniflare, Response as MiniflareResponse } from "miniflare";
+import { Miniflare } from "miniflare";
 
 export const TEST_ARTICLE_INDEX_ORIGIN = "https://article-index.test";
-const serviceAccount = "article-index-test@example.iam.gserviceaccount.com";
 const callerScript = "export default { async fetch(request, env) { const { binding, method, args } = await request.json(); try { return Response.json({ value: await env[binding][method](...args) }); } catch (error) { return Response.json({ error: String(error) }); } } };";
-
-export async function createArticleIndexTestIdentity() {
-  const { privateKey, publicKey } = await generateKeyPair("RS256");
-  const jwks = { keys: [{ ...await exportJWK(publicKey), kid: "article-index-test", alg: "RS256" }] };
-  return {
-    jwks,
-    async identityToken(audience: string) {
-      if (audience !== TEST_ARTICLE_INDEX_ORIGIN) throw new Error("Unexpected test identity audience");
-      return new SignJWT({ email: serviceAccount, email_verified: true })
-        .setProtectedHeader({ alg: "RS256", kid: "article-index-test" })
-        .setIssuer("https://accounts.google.com").setAudience(audience)
-        .setSubject("article-index-test").setIssuedAt().setExpirationTime("5m").sign(privateKey);
-    },
-  };
-}
 
 export async function createArticleIndexTestRuntime(
   options: {
     build: (directory: string) => void;
-    identity?: Awaited<ReturnType<typeof createArticleIndexTestIdentity>>;
     withoutMigrations?: boolean;
   },
 ) {
-  const testIdentity = options.identity ?? await createArticleIndexTestIdentity();
   const directory = await mkdtemp(join(tmpdir(), "article-index-test-"));
   let runtime: Miniflare | undefined;
   try {
@@ -39,13 +20,10 @@ export async function createArticleIndexTestRuntime(
     if (!bundle) throw new Error("Article index Worker bundle missing");
     runtime = new Miniflare({ workers: [{ config: {
       name: "article-index-test", compatibilityDate: "2026-09-22",
-      env: { DB: { type: "d1", id: "article-index-test" },
-        OIDC_AUDIENCE: { type: "json", value: TEST_ARTICLE_INDEX_ORIGIN },
-        OIDC_SERVICE_ACCOUNT: { type: "json", value: serviceAccount } },
+      env: { DB: { type: "d1", id: "article-index-test" } },
       manifest: { mainModule: bundle, modules: { [bundle]: { contents: await readFile(join(directory, bundle), "utf8"), type: "esm" } }, modulesRoot: directory },
     }, dev: { outboundService: { type: "fetcher", handler: async (request) => {
-      if (request.url !== "https://www.googleapis.com/oauth2/v3/certs") throw new Error("Unexpected Worker network request");
-      return MiniflareResponse.json(testIdentity.jwks);
+      throw new Error(`Unexpected Worker network request: ${request.url}`);
     } } } }, { config: {
       // A bound caller reaches the writer entrypoint the way the API Worker's service binding does.
       name: "article-index-caller", compatibilityDate: "2026-09-22",
@@ -65,7 +43,6 @@ export async function createArticleIndexTestRuntime(
       return await response.json() as { value?: unknown; error?: string };
     }
     return {
-      identityToken: testIdentity.identityToken,
       /** Calls the writer entrypoint through a service binding; storage failures surface as `error`. */
       async rpc(method: "publish" | "retire" | "summaries", ...args: unknown[]): Promise<{ value?: unknown; error?: string }> {
         return call("INDEX", method, args);
@@ -74,14 +51,17 @@ export async function createArticleIndexTestRuntime(
       async readerRpc(method: "summaries", ...args: unknown[]): Promise<{ value?: unknown; error?: string }> {
         return call("READER", method, args);
       },
+      /**
+       * Answers the Node renderer's `GET /summaries?at=` through the reader entrypoint, as the
+       * web Worker's `ARTICLE_INDEX` binding does; the deployed Worker serves no HTTP route.
+       */
       async request(input: string | URL | Request, init?: RequestInit): Promise<Response> {
         const request = new Request(input, init);
-        if (new URL(request.url).origin !== TEST_ARTICLE_INDEX_ORIGIN) throw new Error("Unexpected test Worker origin");
-        const response = await worker.dispatchFetch(request.url, {
-          method: request.method, headers: Object.fromEntries(request.headers),
-          ...(request.body ? { body: await request.arrayBuffer() } : {}),
-        });
-        return new Response(await response.arrayBuffer(), { status: response.status, headers: Object.fromEntries(response.headers) });
+        const url = new URL(request.url);
+        if (url.origin !== TEST_ARTICLE_INDEX_ORIGIN) throw new Error("Unexpected test Worker origin");
+        if (request.method !== "GET" || url.pathname !== "/summaries") return Response.json({ error: "not_found" }, { status: 404 });
+        const result = await call("READER", "summaries", [Number(url.searchParams.get("at")), request.headers.get("x-request-id") ?? undefined]);
+        return "error" in result ? Response.json({ error: "index_unavailable" }, { status: 503 }) : Response.json(result.value);
       },
       async dispose() {
         try {

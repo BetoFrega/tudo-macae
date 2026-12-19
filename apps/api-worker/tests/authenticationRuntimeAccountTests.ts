@@ -73,24 +73,6 @@ test("the service caller can read identity but cannot grant a role or impersonat
       })
     ).status,
   ).toBe(401);
-  expect(
-    (
-      await worker.dispatchFetch(target, {
-        headers: {
-          authorization: `Bearer ${await serviceToken({ email: "other@test.iam.gserviceaccount.com" })}`,
-        },
-      })
-    ).status,
-  ).toBe(401);
-  expect(
-    (
-      await worker.dispatchFetch(target, {
-        headers: {
-          authorization: `Bearer ${await serviceToken({ audience: "https://other-api.test" })}`,
-        },
-      })
-    ).status,
-  ).toBe(401);
   const headers = { authorization: `Bearer ${await serviceToken()}` };
   const identity = await worker.dispatchFetch(target, { headers });
   expect(identity.status).toBe(200);

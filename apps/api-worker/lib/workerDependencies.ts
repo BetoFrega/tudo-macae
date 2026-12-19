@@ -9,6 +9,7 @@ import type { OfferEvent } from "./offerEvents";
 import type { createSupplySnapshotExport } from "@tudomacae/advertiser-identity/supplySnapshot";
 import type { SiteSearchChangeQueue, SiteSearchIndexWriter } from "./siteSearchChanges";
 import type { createBusinessInvitations } from "@tudomacae/advertiser-identity/businessInvitation";
+import type { D1RequestUsage } from "./d1RequestUsage";
 
 export type AuthenticationMail = {
   to: string;
@@ -49,6 +50,10 @@ export type WorkerDependencies = {
   journeyAccounts?: (env: Env) => D1Database;
   /** Deletes expired sessions and codes; absent leaves them in AUTHENTICATION_DB. */
   expireAuthentication?: (env: Env, now: number) => Promise<void>;
+  /** The invocation's persistence batches; present, each request that reached D1 logs one usage event. Compose it per invocation. */
+  d1Usage?: D1RequestUsage;
+  /** Names the operation of a multiplexed procedure (`classifiedsRead`, `mediaWrite`…) once its input is valid. */
+  reportOperation?: (operation: string) => void;
   reportClassifiedsFailure?: (error: unknown, operation?: string) => void;
   /** Names the multiplexed Media operation, and its ingestion intent when known, of an internal failure. */
   reportMediaFailure?: (operation?: string, operationId?: string) => void;

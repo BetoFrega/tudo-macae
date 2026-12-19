@@ -1,5 +1,6 @@
 import { createPhotoLifecycle, type PhotoDependencies, type PhotoObjects } from "@tudomacae/classifieds-photos";
 import { createD1ClassifiedsPersistence } from "./lib/db/classifieds";
+import type { D1PersistenceDependencies } from "./lib/db/classifiedsD1Statements";
 import { createD1PhotoStore } from "./lib/db/classifiedsPhotos";
 import { createR2PhotoObjects } from "./lib/storage/classifiedsPhotos";
 import { createHash } from "node:crypto";
@@ -7,10 +8,10 @@ import { createClassifiedsPhotoDecoder } from "./lib/storage/classifiedsPhotoDec
 
 export function createClassifiedsPhotos(input: {
   database: D1Database; images: Pick<ImagesBinding, "info" | "input">; purge: PhotoDependencies["purge"]; observe: PhotoDependencies["observe"];
-  now?: () => number; newId?: () => string;
+  observeD1?: D1PersistenceDependencies["observe"]; now?: () => number; newId?: () => string;
   normalize?: PhotoDependencies["normalize"]; normalizedMimeType?: PhotoDependencies["normalizedMimeType"];
 } & ({ bucket: R2Bucket; objects?: never } | { objects: PhotoObjects; bucket?: never })) {
-  const persistence = createD1ClassifiedsPersistence({ database: input.database });
+  const persistence = createD1ClassifiedsPersistence({ database: input.database, observe: input.observeD1 });
   return createPhotoLifecycle({
     store: createD1PhotoStore(input.database, persistence), objects: input.objects ?? createR2PhotoObjects(input.bucket!),
     decode: createClassifiedsPhotoDecoder(input.images),

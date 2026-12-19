@@ -10,7 +10,7 @@ let directory: string;
 let runtime: Miniflare;
 const gates = new Map<string, { entered(): void; wait: Promise<void> }>();
 const now = 1_800_000_000_000;
-const response = z.object({ value: z.any().optional(), error: z.string().optional(), message: z.string().optional(), metrics: z.array(z.object({ operation: z.string(), statements: z.number(), rowsRead: z.number() })) });
+const response = z.object({ value: z.any().optional(), error: z.string().optional(), message: z.string().optional(), metrics: z.array(z.object({ operation: z.string(), statements: z.number(), rowsRead: z.number(), rowsWritten: z.number(), failed: z.boolean().optional() })) });
 
 async function call(input: object) {
   const result = await runtime.dispatchFetch("http://editorial.test/", { method: "POST", body: JSON.stringify(input) });
@@ -154,7 +154,7 @@ describe("transactions", () => {
 
   test("rolls back every write when one statement of the commit fails", async () => {
     const result = await call({ action: "transaction", records: [article("post"), media("media")], intent: intent("broken"), breakCommit: true });
-    expect(result.error).toBeDefined();
+    expect(result).toMatchObject({ error: expect.any(String), metrics: expect.arrayContaining([expect.objectContaining({ operation: "commit", failed: true, rowsWritten: 0 })]) });
     expect(await ok({ action: "read", kind: "article", id: "post" })).toBeNull();
     expect(await ok({ action: "read", kind: "media", id: "media" })).toBeNull();
     expect(await ok({ action: "readReceipt", intent: intent("broken") })).toBeNull();

@@ -34,6 +34,7 @@ const t = initTRPC
   blog(): ReturnType<typeof blogContext>;
   blogPublic(): ReturnType<typeof blogPublicContext>;
   sendMail(mail: AuthenticationMail): Promise<void>;
+  reportOperation?: ((operation: string) => void) | undefined;
 }>()
   .create({
     isDev: false,
@@ -93,15 +94,21 @@ async function administrator(ctx: {
     throw new TRPCError({ code: "FORBIDDEN" });
   return account.uid;
 }
+/** Multiplexed procedures name their validated operation for request telemetry; the enum keeps it bounded. */
+const named = t.middleware(({ ctx, input, next }) => {
+  const operation = (input as { operation?: unknown }).operation;
+  if (typeof operation === "string") ctx.reportOperation?.(operation);
+  return next();
+});
 export const router = t.router({
-  classifiedsRead: t.procedure.input(classifiedsReadInput).query(({ ctx, input }) => classifiedsProcedure(async () => (await ctx.classifieds()).read(input.operation, input.input))),
-  mediaRead: t.procedure.input(mediaReadInput).query(({ ctx, input }) => mediaProcedure(async () => (await (await ctx.media()).read(input.operation, input.input, input.requestId)) ?? null)),
-  blogPublicRead: t.procedure.input(blogPublicReadInput).query(async ({ ctx, input }) => (await ctx.blogPublic()).read(input)),
-  mediaWrite: t.procedure.input(mediaWriteInput).mutation(({ ctx, input }) => mediaProcedure(async () => (await (await ctx.media()).write(input.operation, input.input)) ?? null)),
-  blogRead: t.procedure.input(blogReadInput).query(({ ctx, input }) => blogProcedure(async () => (await (await ctx.blog()).read(input.operation, input.input)) ?? null)),
-  blogWrite: t.procedure.input(blogWriteInput).mutation(({ ctx, input }) => blogProcedure(async () => (await (await ctx.blog()).write(input.operation, input.input, input.correlationId)) ?? null)),
-  classifiedsWrite: t.procedure.input(classifiedsWriteInput).mutation(({ ctx, input }) => classifiedsProcedure(async () => (await (await ctx.classifieds()).write(input.operation, input.input)) ?? null)),
-  classifiedsClaimSubmit: t.procedure.input(classifiedsClaimSubmitInput).mutation(({ ctx, input }) => classifiedsProcedure(async () => (await (await ctx.classifieds()).write(input.operation, input.input)) ?? null)),
+  classifiedsRead: t.procedure.input(classifiedsReadInput).use(named).query(({ ctx, input }) => classifiedsProcedure(async () => (await ctx.classifieds()).read(input.operation, input.input))),
+  mediaRead: t.procedure.input(mediaReadInput).use(named).query(({ ctx, input }) => mediaProcedure(async () => (await (await ctx.media()).read(input.operation, input.input, input.requestId)) ?? null)),
+  blogPublicRead: t.procedure.input(blogPublicReadInput).use(named).query(async ({ ctx, input }) => (await ctx.blogPublic()).read(input)),
+  mediaWrite: t.procedure.input(mediaWriteInput).use(named).mutation(({ ctx, input }) => mediaProcedure(async () => (await (await ctx.media()).write(input.operation, input.input)) ?? null)),
+  blogRead: t.procedure.input(blogReadInput).use(named).query(({ ctx, input }) => blogProcedure(async () => (await (await ctx.blog()).read(input.operation, input.input)) ?? null)),
+  blogWrite: t.procedure.input(blogWriteInput).use(named).mutation(({ ctx, input }) => blogProcedure(async () => (await (await ctx.blog()).write(input.operation, input.input, input.correlationId)) ?? null)),
+  classifiedsWrite: t.procedure.input(classifiedsWriteInput).use(named).mutation(({ ctx, input }) => classifiedsProcedure(async () => (await (await ctx.classifieds()).write(input.operation, input.input)) ?? null)),
+  classifiedsClaimSubmit: t.procedure.input(classifiedsClaimSubmitInput).use(named).mutation(({ ctx, input }) => classifiedsProcedure(async () => (await (await ctx.classifieds()).write(input.operation, input.input)) ?? null)),
   updateRoles: t.procedure
     .input(
       z.object({

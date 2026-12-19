@@ -279,6 +279,7 @@ export function createApiWorker(dependencies: WorkerDependencies = {}) {
       }
       state.responseFinalized = true;
       watchdog.complete();
+      dependencies.d1Usage?.log({ env, pathname, requestId, status: response.status, correlationId: state.correlationId });
       return finalizeResponse(response, context);
     },
   } satisfies ExportedHandler<Env>;

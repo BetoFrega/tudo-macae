@@ -69,6 +69,8 @@ test("Jornada: login real, navegação da conta, logout e recuperação de senha
   await test.step("Modal de acesso troca modos pelo teclado e restaura a origem", async () => {
     await page.goto("/");
     const trigger = pageObject(page).getByRole("button", { name: "Entrar", exact: true });
+    // Account buttons stay disabled until the session read settles.
+    await expect(trigger).toBeEnabled();
     await trigger.focus();
     await trigger.press("Enter");
     const dialog = pageObject(page).getByRole("dialog");

@@ -18,6 +18,8 @@ test("visitante encontra cadastro na home e menu e conclui o negócio", async ({
   await expect(homeCta).toBeVisible();
   await expect(pageObject(page).getByText("Trabalha por conta própria? Você também pode aparecer aqui.", { exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("registration-home-mobile.png"), fullPage: true });
+  // Account buttons stay disabled until the session read settles.
+  await expect(homeCta).toBeEnabled();
   await homeCta.focus();
   await page.keyboard.press("Enter");
   await expect(pageObject(page).getByRole("dialog")).toBeVisible();
@@ -44,6 +46,7 @@ test("visitante encontra cadastro na home e menu e conclui o negócio", async ({
     const header = await pageObject(page).getByRole("banner").boundingBox();
     return heading !== null && header !== null && heading.y >= header.y + header.height;
   }).toBe(true);
+  await expect(headerCta).toBeEnabled();
   await headerCta.focus();
   await page.keyboard.press("Enter");
   await expect(pageObject(page).getByRole("dialog")).toBeVisible();

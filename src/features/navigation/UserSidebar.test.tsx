@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 import {
@@ -13,8 +13,8 @@ const openLoginModal = vi.fn();
 const capture = vi.hoisted(() => vi.fn());
 vi.mock("posthog-js", () => ({ default: { capture } }));
 
-function sidebar(auth: Partial<AuthContextType>, registrationVisible = false, registrationDecision?: Promise<boolean>) {
-  return (
+function renderSidebar(auth: Partial<AuthContextType>) {
+  return render(
     <LoginModalContext.Provider
       value={{ openLoginModal, closeLoginModal: vi.fn(), registerDefaultOnSuccess: () => () => undefined }}
     >
@@ -29,14 +29,10 @@ function sidebar(auth: Partial<AuthContextType>, registrationVisible = false, re
           ...auth,
         }}
       >
-        <UserSidebar registrationVisible={registrationVisible} {...(registrationDecision ? { registrationDecision } : {})} />
+        <UserSidebar />
       </AuthContext.Provider>
-    </LoginModalContext.Provider>
+    </LoginModalContext.Provider>,
   );
-}
-
-function renderSidebar(auth: Partial<AuthContextType>, registrationVisible = false, registrationDecision?: Promise<boolean>) {
-  return render(sidebar(auth, registrationVisible, registrationDecision));
 }
 
 const openSheet = () =>
@@ -46,62 +42,9 @@ const newsroomLink = () => screen.queryByRole("link", { name: "Blog" });
 const adminLink = () => screen.queryByRole("link", { name: "Painel Admin" });
 
 describe("UserSidebar", () => {
-  test("does not reuse an enabled decision while its replacement is pending", async () => {
-    const first = Promise.resolve(true);
-    const view = renderSidebar({}, false, first);
-    await act(async () => {
-      await first;
-    });
-    await openSheet();
-    expect(screen.getByRole("link", { name: "Cadastre seu negócio ou serviço" })).toBeVisible();
-    const dialog = screen.getByRole("dialog");
-    let resolve = (_visible: boolean) => {};
-    const next = new Promise<boolean>((done) => {
-      resolve = done;
-    });
-    await act(async () => {
-      view.rerender(sidebar({}, false, next));
-    });
-    expect(screen.getByRole("dialog")).toBe(dialog);
-    expect(screen.queryByRole("link", { name: "Cadastre seu negócio ou serviço" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Criar Anúncio" })).not.toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("Carregando opções da conta");
-    expect(screen.getByRole("button", { name: "Fechar Minha conta" })).toHaveFocus();
-    await act(async () => {
-      resolve(false);
-      await next;
-    });
-    expect(screen.queryByRole("link", { name: "Cadastre seu negócio ou serviço" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Criar Anúncio" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Fechar Minha conta" })).toHaveFocus();
-  });
-  test("keeps the open account and close action focused while its options resolve", async () => {
-    let resolve = (_visible: boolean) => {};
-    const decision = new Promise<boolean>((done) => {
-      resolve = done;
-    });
-    capture.mockClear();
-    renderSidebar({}, false, decision);
-    await openSheet();
-    const dialog = screen.getByRole("dialog");
-    const close = screen.getByRole("button", { name: "Fechar Minha conta" });
-    expect(close).toHaveFocus();
-    expect(screen.queryByRole("link", { name: "Criar Anúncio" })).not.toBeInTheDocument();
-    await act(async () => {
-      resolve(true);
-      await decision;
-    });
-    expect(screen.getByRole("dialog")).toBe(dialog);
-    expect(screen.getByRole("button", { name: "Fechar Minha conta" })).toBe(close);
-    expect(close).toHaveFocus();
-    expect(screen.getByRole("link", { name: "Cadastre seu negócio ou serviço" })).toBeVisible();
-    expect(capture).toHaveBeenCalledExactlyOnceWith("business_creation_cta_viewed", {
-      source_surface: "account", cta_variant: "create_business",
-    });
-  });
-  test("focuses registration first when visible and retains the secondary ad action", async () => {
+  test("focuses registration first and retains the secondary ad action", async () => {
     const user = userEvent.setup();
-    renderSidebar({}, true);
+    renderSidebar({});
     await openSheet();
     const registration = screen.getByRole("link", { name: "Cadastre seu negócio ou serviço" });
     expect(registration).toHaveAttribute("href", "/minha-conta/perfis/novo?origem=catalogo&entrada=account");
@@ -112,7 +55,7 @@ describe("UserSidebar", () => {
   test("counts account registration exposure once per mount and records its click", async () => {
     capture.mockClear();
     const user = userEvent.setup();
-    renderSidebar({}, true);
+    renderSidebar({});
     expect(capture).not.toHaveBeenCalled();
     await openSheet();
     expect(capture).toHaveBeenCalledExactlyOnceWith("business_creation_cta_viewed", {
@@ -136,8 +79,8 @@ describe("UserSidebar", () => {
     await user.keyboard("{Enter}");
 
     const sheet = screen.getByRole("dialog");
-    const firstLink = within(sheet).getByRole("link", { name: "Criar Anúncio" });
-    const secondLink = within(sheet).getByRole("link", { name: "Meus Anúncios" });
+    const firstLink = within(sheet).getByRole("link", { name: "Cadastre seu negócio ou serviço" });
+    const secondLink = within(sheet).getByRole("link", { name: "Criar Anúncio" });
     expect(firstLink).toHaveFocus();
 
     await user.keyboard("{Tab}");
@@ -157,7 +100,7 @@ describe("UserSidebar", () => {
     screen.getByRole("button", { name: "Minha conta" }).focus();
     await user.keyboard(" ");
 
-    expect(within(screen.getByRole("dialog")).getByRole("link", { name: "Criar Anúncio" })).toHaveFocus();
+    expect(within(screen.getByRole("dialog")).getByRole("link", { name: "Cadastre seu negócio ou serviço" })).toHaveFocus();
   });
 
   test("offers the newsroom to an editor", async () => {

@@ -243,9 +243,6 @@ importers:
       '@tudomacae/editorial-media':
         specifier: workspace:*
         version: link:packages/editorial-media
-      '@tudomacae/editorial-planning':
-        specifier: workspace:*
-        version: link:packages/editorial-planning
       '@tudomacae/editorial-sourcing':
         specifier: workspace:*
         version: link:packages/editorial-sourcing

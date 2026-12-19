@@ -10,9 +10,6 @@ vi.mock("next/server", () => ({
 vi.mock("@/features/categories/actions/getCategories", () => ({
   getCategories: vi.fn(),
 }));
-vi.mock("@/integrations/advertiser-identity/registrationVisibility", () => ({
-  registrationVisible: () => new Promise<boolean>(() => {}),
-}));
 vi.mock("./NavigationIntegration", () => ({
   ContextualNavigation: ({ children }: { children: ReactNode }) => children,
 }));

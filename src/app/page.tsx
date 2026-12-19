@@ -6,7 +6,6 @@ import { Loading } from "@/components/ui/loading";
 import AdList from "@/features/ads/components/AdList";
 import { getCategories } from "@/features/categories/actions/getCategories";
 import { BusinessCreationButton } from "@/features/business/BusinessCreationCta";
-import { registrationVisible } from "@/integrations/advertiser-identity/registrationVisibility";
 import { HomepageCategoryNav } from "@/features/navigation/HomepageCategoryNav";
 
 import { siteSearchResultTypeMeta } from "@tudomacae/site-search/search";
@@ -72,19 +71,7 @@ export default function Home() {
           lg:grid-cols-12 lg:gap-10
         "
         >
-          <Suspense fallback={(
-            <aside
-              aria-busy="true"
-              aria-label="Carregando convite"
-              className="
-                min-h-80 min-w-0 rounded-xl bg-highlight-soft p-6
-                lg:order-2 lg:col-span-4 lg:mt-11
-              "
-            />
-          )}
-          >
-            <HomePublishingCta />
-          </Suspense>
+          <HomePublishingCta />
           <div className="
             min-w-0
             lg:col-span-8
@@ -107,12 +94,7 @@ async function HomeCategories() {
   return <HomepageCategoryNav categories={await getCategories()} />;
 }
 
-async function HomePublishingCta() {
-  const visible = await registrationVisible();
-  return <HomePublishingCtaContent visible={visible} />;
-}
-
-function HomePublishingCtaContent({ visible }: { visible: boolean }) {
+function HomePublishingCta() {
   return (
     <aside
       className="
@@ -126,47 +108,27 @@ function HomePublishingCtaContent({ visible }: { visible: boolean }) {
         data-homepage-publish-cta-title
         className="max-w-xs text-2xl font-semibold tracking-tight"
       >
-        {visible ? "Seu negócio pode aparecer aqui." : "Seu próximo anúncio começa aqui."}
+        Seu negócio pode aparecer aqui.
       </h3>
       <p
         data-homepage-publish-cta-description
         className="mt-3 max-w-sm text-base"
       >
-        {visible ? "Trabalha por conta própria? Você também pode aparecer aqui." : "Tem um produto, serviço ou oportunidade para divulgar? Publique gratuitamente."}
+        Trabalha por conta própria? Você também pode aparecer aqui.
       </p>
-      {visible
-        ? (
-            <div className="mt-6 flex flex-col items-start gap-3">
-              <BusinessCreationButton sourceSurface="home" />
-              <Link
-                href="/publicar"
-                className="
-                  inline-flex min-h-11 items-center font-semibold underline
-                  underline-offset-4
-                  focus-visible:outline-2 focus-visible:outline-offset-4
-                "
-              >
-                Anunciar grátis
-              </Link>
-            </div>
-          )
-        : (
-            <Link
-              href="/publicar"
-              className="
-                mt-6 inline-flex min-h-11 max-w-full min-w-0 flex-wrap
-                items-center justify-between gap-x-6 gap-y-2 rounded-md
-                bg-highlight px-4 py-3 font-semibold text-highlight-foreground
-                transition-colors
-                hover:bg-highlight-hover
-                focus-visible:outline-2 focus-visible:outline-offset-4
-                focus-visible:outline-highlight-ink
-              "
-            >
-              <span className="min-w-0">Anunciar grátis</span>
-              <ArrowUpRight aria-hidden="true" className="size-5 shrink-0" />
-            </Link>
-          )}
+      <div className="mt-6 flex flex-col items-start gap-3">
+        <BusinessCreationButton sourceSurface="home" />
+        <Link
+          href="/publicar"
+          className="
+            inline-flex min-h-11 items-center font-semibold underline
+            underline-offset-4
+            focus-visible:outline-2 focus-visible:outline-offset-4
+          "
+        >
+          Anunciar grátis
+        </Link>
+      </div>
     </aside>
   );
 }

@@ -22,7 +22,6 @@ import { getBusinessCatalogCategories } from "@/features/business/getBusinessCat
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Loading } from "@/components/ui/loading";
-import { registrationVisible } from "@/integrations/advertiser-identity/registrationVisibility";
 import { SiteSearchForm } from "@/components/site-search/SiteSearchForm";
 
 export const metadata: Metadata = {
@@ -47,7 +46,6 @@ export default function BusinessCatalogPage(props: BusinessCatalogPageProps) {
 
 async function BusinessCatalogContent({ searchParams }: BusinessCatalogPageProps) {
   await connection();
-  const visibility = registrationVisible();
   const params = await searchParams;
   const cursor = value(params.cursor);
   const source = normalizeBusinessAnalyticsSource(value(params.origem));
@@ -62,7 +60,6 @@ async function BusinessCatalogContent({ searchParams }: BusinessCatalogPageProps
     ...catalogFilter(selection),
     ...(!cursor ? {} : { cursor }),
   });
-  const visible = await visibility;
 
   return (
     <main className="
@@ -86,12 +83,11 @@ async function BusinessCatalogContent({ searchParams }: BusinessCatalogPageProps
           />
           {/* The header already offers registration on phones; a second CTA here would push the results below the fold. */}
           <CatalogResults categories={categories} page={page} selection={selection} />
-          <CatalogRegistration position="main" visible={visible} />
+          <CatalogRegistration position="main" />
         </div>
         <CatalogSidebar
           categories={catalogCategories}
           category={selection.category}
-          visible={visible}
         />
       </div>
     </main>
@@ -225,7 +221,7 @@ function CatalogResults({ categories, page, selection }: CatalogResultsProps) {
   );
 }
 
-function CatalogSidebar({ visible, ...gateway }: CatalogGatewayProps & { visible: boolean }) {
+function CatalogSidebar(gateway: CatalogGatewayProps) {
   return (
     <aside className="space-y-6">
       <section
@@ -237,7 +233,7 @@ function CatalogSidebar({ visible, ...gateway }: CatalogGatewayProps & { visible
       >
         <CatalogGateway {...gateway} />
       </section>
-      <CatalogRegistration position="sidebar" visible={visible} />
+      <CatalogRegistration position="sidebar" />
       <div className="border-t pt-6 text-sm text-muted-foreground">
         <p className="font-semibold text-foreground">Como funciona este catálogo</p>
         <p className="mt-2 leading-6">
@@ -248,27 +244,19 @@ function CatalogSidebar({ visible, ...gateway }: CatalogGatewayProps & { visible
   );
 }
 
-function CatalogRegistration({ position, visible }: { position: "main" | "sidebar"; visible: boolean }) {
-  if (position === "main") return visible
-    ? (
-        <div className="
-          mt-6
-          lg:hidden
-        "
-        >
-          <BusinessCreationCta promoted />
-        </div>
-      )
-    : null;
+function CatalogRegistration({ position }: { position: "main" | "sidebar" }) {
   return (
-    <div className={visible
+    <div className={position === "main"
       ? `
+        mt-6
+        lg:hidden
+      `
+      : `
         hidden
         lg:block
-      `
-      : undefined}
+      `}
     >
-      <BusinessCreationCta promoted={visible} />
+      <BusinessCreationCta />
     </div>
   );
 }

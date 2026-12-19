@@ -85,7 +85,7 @@ export function BusinessCreationButton({ sourceSurface = "catalog", children = "
   );
 }
 
-export function BusinessCreationCta({ promoted = false }: { promoted?: boolean }) {
+export function BusinessCreationCta() {
   const titleId = useId();
   return (
     <aside
@@ -99,7 +99,7 @@ export function BusinessCreationCta({ promoted = false }: { promoted?: boolean }
         id={titleId}
         className="text-xl font-semibold tracking-tight"
       >
-        {promoted ? "Cadastre seu negócio ou serviço" : "Comece o cadastro do seu negócio"}
+        Cadastre seu negócio ou serviço
       </h2>
       <p className="mt-2 text-sm/6">
         Adicione uma área de atuação e um contato para aparecer no catálogo de Macaé.
@@ -115,7 +115,7 @@ export function BusinessCreationCta({ promoted = false }: { promoted?: boolean }
           disabled:cursor-wait disabled:opacity-60
         "
       >
-        {promoted ? "Cadastre seu negócio ou serviço" : "Criar negócio"}
+        Cadastre seu negócio ou serviço
       </BusinessCreationButton>
     </aside>
   );

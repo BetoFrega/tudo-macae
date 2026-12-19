@@ -3,8 +3,7 @@
  * reaches. The e2e stack serves it so Playwright controls the provider without
  * depending on an external ranking.
  *
- * - PostHog: `/flags` enables `business-registration-visibility`; event capture
- *   is accepted and discarded.
+ * - PostHog: `/flags` returns no flags; event capture is accepted and discarded.
  * - Search: tests script one reply per query through `PUT /__replies`; any other
  *   query returns no chunks.
  */
@@ -46,7 +45,7 @@ type FakeRoute = (state: FakeState, request: FakeRequest) => void;
 
 function evaluateFlags(_state: FakeState, { body, send }: FakeRequest) {
   if (body.api_key !== SITE_SEARCH_FAKE_TOKEN) return send(401, {});
-  send(200, { flags: { "business-registration-visibility": { enabled: true } } });
+  send(200, { flags: {} });
 }
 
 function search(state: FakeState, { body, send }: FakeRequest) {

@@ -57,7 +57,15 @@ export function createClassifiedsIdentityTrashRegistry(persistence: ClassifiedsP
   return {
     async due(at: number, limit: number) {
       const { items } = await allRecords(persistence, { kind: "operation", namespace: trashNamespace });
-      return items.filter(record => typeof record.body.purgeAt === "number" && record.body.purgeAt <= at).slice(0, limit).map(record => record.id);
+      const due = items.flatMap(record => (typeof record.body.purgeAt === "number" && record.body.purgeAt <= at ? [{ id: record.id, purgeAt: record.body.purgeAt }] : []));
+      return due.sort((a, b) => a.purgeAt - b.purgeAt).slice(0, limit).map(entry => entry.id);
+    },
+    /** Moves a failed purge behind every older due one, so a purge that keeps failing cannot pin the batch. */
+    async postpone(id: string, purgeAt: number) {
+      await persistence.transact(null, async (tx) => {
+        if (await tx.read("operation", id, trashNamespace)) tx.put({ kind: "operation", namespace: trashNamespace, id, body: asBody({ purgeAt }) });
+        return null;
+      });
     },
     /** Keeps the registration while the profile is in the trash, so a trash that raced the purge still gets purged. */
     async release(id: string) {

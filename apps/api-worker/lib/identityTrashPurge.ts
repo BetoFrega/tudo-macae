@@ -36,13 +36,14 @@ export async function purgeTrashedIdentities(persistence: ClassifiedsPersistence
   let purged = 0;
   const failures: unknown[] = [];
   for (const id of await registry.due(now, purgeBatch)) {
-    // One identity whose deletion keeps failing stays registered for retry without holding back the rest of the batch.
+    // A failed identity stays registered, moved behind the older due ones, so it cannot hold back the rest.
     try {
       if (await purgeOne(capabilities, persistence, id, now)) purged++;
       await registry.release(id);
     }
     catch (error) {
       failures.push(error);
+      await registry.postpone(id, now);
     }
   }
   if (failures.length) throw new AggregateError(failures, `${failures.length} identity trash purges failed; ${purged} purged.`);

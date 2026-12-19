@@ -100,3 +100,19 @@ test("a profile in the trash cannot be classified", async () => {
 
   await expect(titular.write("profiles.classify", { id: "profile", identityType: "business" })).rejects.toMatchObject({ reason: "not-found" });
 });
+
+test("a postponed purge waits behind the older due ones", async () => {
+  const { persistence } = await compose();
+  const registry = createClassifiedsIdentityTrashRegistry(persistence);
+  await persistence.transact(null, async (tx) => {
+    for (const [id, purgeAt] of [["a", now + 1], ["b", now + 2]] as const) {
+      await tx.read("operation", id, "identity_trash");
+      tx.put({ kind: "operation", id, namespace: "identity_trash", body: { purgeAt } });
+    }
+    return null;
+  });
+
+  await registry.postpone("a", now + 3);
+
+  expect(await registry.due(now + 5, 1)).toEqual(["b"]);
+});

@@ -46,21 +46,36 @@ beforeEach(() => {
   readBrowserSession.mockResolvedValue(null);
 });
 
-test("an unchanged background session read leaves every consumer as rendered", async () => {
+test("stays loading until the first session read settles, then an unchanged read re-renders no consumer", async () => {
   // A consumer re-render while the page is still hydrating makes React discard the server HTML.
-  const seen: boolean[] = [];
+  const seen: string[] = [];
   function LoadingProbe() {
-    const { loading } = useAuth();
-    seen.push(loading);
+    const { loading, user } = useAuth();
+    seen.push(`${loading}:${user?.uid ?? "anonymous"}`);
     return null;
   }
+  let settle: (user: null) => void = () => {};
+  readBrowserSession.mockReturnValueOnce(new Promise((resolve) => {
+    settle = resolve;
+  }));
   render(<AuthProvider><LoadingProbe /></AuthProvider>);
   await waitFor(() => expect(readBrowserSession).toHaveBeenCalledTimes(1));
+  expect(seen).toEqual(["true:anonymous"]);
+  await act(async () => settle(null));
+  expect(seen).toEqual(["true:anonymous", "false:anonymous"]);
   await act(async () => {
     fireEvent.focus(window);
   });
   expect(readBrowserSession).toHaveBeenCalledTimes(2);
-  expect(seen).toEqual([false]);
+  expect(seen).toEqual(["true:anonymous", "false:anonymous"]);
+});
+test("a failed first session read stops loading", async () => {
+  const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+  readBrowserSession.mockRejectedValueOnce(new Error("transport failed"));
+  render(<AuthProvider><SessionProbe /></AuthProvider>);
+  expect(screen.getByText("pending")).toBeInTheDocument();
+  await screen.findByText("ready:anonymous:false:false");
+  log.mockRestore();
 });
 test("identifies a recovered mount session once despite repeated background refreshes", async () => {
   const log = vi.spyOn(console, "warn").mockImplementation(() => {});

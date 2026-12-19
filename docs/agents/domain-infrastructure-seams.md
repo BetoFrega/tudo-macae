@@ -18,6 +18,14 @@ domain values; adapters obtain those values and apply the resulting effects.
   needs. Keep SDK types and generic database query interfaces in adapters. Introduce
   a seam for a concrete substitution, such as production and in-memory adapters,
   rather than adding an interface to every helper.
+- Shape read seams so the adapter answers a request in a bounded number of round
+  trips. A use case that needs a lookup for each item of a list takes a batch
+  operation (ids in, map out) or receives the small table preloaded; it does not
+  `await` a per-item port inside a loop or scan every page to answer one. In-memory
+  adapters make each call free, so unit tests cannot show an N+1: cover the
+  production adapter with a test that counts the statements one request issues.
+  When a read is slow, reduce that count before adding cache, parallelism or a
+  placement change.
 - Preserve a small consumer interface. Routes and actions use production entry
   points; they do not assemble dependencies on each call. A focused root entry
   point may expose construction with explicit dependencies for module tests and

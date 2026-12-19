@@ -19,9 +19,6 @@ export interface DelegatedEditorialCallerDetails
   editorialDelegationId: string;
 }
 
-export type McpEditorialReadCallerDetails
-  = McpEditorialCallerDetails | DelegatedEditorialCallerDetails;
-
 export type EditorialMutationCallerDetails
   = FirstPartyEditorialCallerDetails | DelegatedEditorialCallerDetails;
 
@@ -75,32 +72,12 @@ export function delegatedEditorialCaller(
   return delegated;
 }
 
-export function firstPartyCallerDetails(
-  caller: EditorialCaller,
-): FirstPartyEditorialCallerDetails {
-  const details = editorialCallers.get(caller);
-  if (!details || details.channel !== "newsroom") {
-    throw new TypeError("O chamador editorial deve ser verificado.");
-  }
-  return details;
-}
-
 export function mcpEditorialCallerDetails(
   caller: EditorialCaller,
 ): McpEditorialCallerDetails {
   const details = editorialCallers.get(caller);
   if (!details || details.channel !== "mcp") {
     throw new TypeError("O chamador MCP deve ser verificado.");
-  }
-  return details;
-}
-
-export function mcpEditorialReadCallerDetails(
-  caller: EditorialCaller,
-): McpEditorialReadCallerDetails {
-  const details = editorialCallers.get(caller);
-  if (!details || details.channel !== "mcp") {
-    throw new TypeError("O chamador de leitura MCP deve ser verificado.");
   }
   return details;
 }

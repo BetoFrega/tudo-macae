@@ -601,17 +601,6 @@
     "remainingOperations": []
   },
   {
-    "id": "editorial-live-roles",
-    "entry": "packages/editorial-access/editorAuthorization.ts",
-    "factory": "createEditorialRoleAccess",
-    "operations": [
-      "assertRole",
-      "hasRole"
-    ],
-    "probe": "packages/editorial-access/tests/editorAuthorization.probe.ts",
-    "remainingOperations": []
-  },
-  {
     "id": "advertiser-identity-deletion",
     "entry": "packages/advertiser-identity/identityDeletion.ts",
     "factory": "createAdvertiserIdentityDeletion",
@@ -620,20 +609,6 @@
       "delete"
     ],
     "probe": "packages/advertiser-identity/tests/identityDeletion.probe.ts",
-    "remainingOperations": []
-  },
-  {
-    "id": "workspace-editorial-sourcing-permissions",
-    "entry": "packages/editorial-sourcing/permissions.ts",
-    "factory": "createSourcePermissions",
-    "operations": [
-      "grant",
-      "revoke",
-      "list",
-      "hasValid",
-      "readValidity"
-    ],
-    "probe": "packages/editorial-sourcing/tests/permissions.probe.ts",
     "remainingOperations": []
   },
   {

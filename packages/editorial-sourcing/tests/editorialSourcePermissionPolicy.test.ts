@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { GrantSourcePermissionInput } from "@tudomacae/editorial-sourcing/permissions";
+import type { GrantSourcePermissionInput } from "../lib/sourcePermissionTypes";
 import { sourcePermissionCapabilities } from "@tudomacae/editorial-sourcing/sourcePermissionCapabilities";
 import {
   sourcePermissionIsValidAt,

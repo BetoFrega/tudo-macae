@@ -29,4 +29,3 @@ What remains, each its own change:
 - **Admin cleanup:** an admin may delete the repository variable `EDITORIAL_FIREBASE_WRITES`, which no workflow reads, as well as the `editorial-transfer` GitHub environment and its transfer service account.
 - **Deployed indexes:** the deployed editorial composite indexes stay; the repository no longer deploys or deletes Firestore indexes.
 - **Firebase data:** production data and resources go with the Firebase project, not piecemeal.
-- **Unused domain seams:** `article-catalog`, `editorial-access` `editorAuthorization` and `editorial-sourcing` `permissions` lost their Firebase consumers. Retire them through `domain-seams.retired.json` or give them a Worker consumer.

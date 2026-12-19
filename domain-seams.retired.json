@@ -98,5 +98,13 @@
   {
     "id": "sanitized-media-content-workspace",
     "reason": "The API Worker reads sanitized media bytes itself and only reuses sanitizedMediaPath; createSanitizedMediaContent had no production consumer, only its own test and probe."
+  },
+  {
+    "id": "editorial-live-roles",
+    "reason": "Editorial authority is checked by the API Worker; createEditorialRoleAccess and isActiveEditor lost their Firebase consumers and had no production consumer, only their own test and probe."
+  },
+  {
+    "id": "workspace-editorial-sourcing-permissions",
+    "reason": "The API Worker persists Source permissions itself and only reuses sourcePermissionCapabilities and sourcePermissionPolicy; createSourcePermissions lost its Firebase consumer and had no production consumer, only its own test and probe."
   }
 ]

@@ -37,7 +37,6 @@
     "@tudomacae/ads": "workspace:*",
     "@tudomacae/civil-time": "workspace:*",
     "@tudomacae/media": "workspace:*",
-    "@tudomacae/public-image-delivery": "workspace:*",
     "@tudomacae/react-primitives": "workspace:*",
     "@tudomacae/text-normalization": "workspace:*",
     "lucide-react": "^1.92.0",

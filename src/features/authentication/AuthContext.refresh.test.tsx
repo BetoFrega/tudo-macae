@@ -2,7 +2,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
-import { AuthProvider } from "./AuthContext";
+import { AuthProvider, useAuth } from "./AuthContext";
 import { Boundary, ExplicitRefreshProbe, SessionProbe } from "./AuthContextProbes";
 import { ReportedSessionFailure, SessionSynchronizationFailure } from "./readBrowserSession";
 
@@ -46,6 +46,22 @@ beforeEach(() => {
   readBrowserSession.mockResolvedValue(null);
 });
 
+test("an unchanged background session read leaves every consumer as rendered", async () => {
+  // A consumer re-render while the page is still hydrating makes React discard the server HTML.
+  const seen: boolean[] = [];
+  function LoadingProbe() {
+    const { loading } = useAuth();
+    seen.push(loading);
+    return null;
+  }
+  render(<AuthProvider><LoadingProbe /></AuthProvider>);
+  await waitFor(() => expect(readBrowserSession).toHaveBeenCalledTimes(1));
+  await act(async () => {
+    fireEvent.focus(window);
+  });
+  expect(readBrowserSession).toHaveBeenCalledTimes(2);
+  expect(seen).toEqual([false]);
+});
 test("identifies a recovered mount session once despite repeated background refreshes", async () => {
   const log = vi.spyOn(console, "warn").mockImplementation(() => {});
   readBrowserSession.mockRejectedValueOnce(new Error("transport failed"));

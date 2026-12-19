@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  startTransition as startBackgroundTransition,
   useCallback,
   useEffect,
   useRef,
@@ -88,8 +89,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const synchronization = runSessionOperation(async () => {
       try {
         const currentUser = await readBrowserSession(operationId);
-        setUser(currentUser ? authUserOf(currentUser) : null);
-        setRoles(currentUser ? rolesOf(currentUser) : NO_ROLES);
+        // An urgent update here reaches consumers inside Suspense boundaries that
+        // may still be hydrating, and React then discards their server HTML.
+        startBackgroundTransition(() => {
+          setUser(currentUser ? authUserOf(currentUser) : null);
+          setRoles(currentUser ? rolesOf(currentUser) : NO_ROLES);
+        });
         const identityChanged = hasIdentityChanged(identifiedUserId.current, currentUser, posthog);
         if (identityChanged) syncTelemetryIdentity(currentUser, posthog);
         identifiedUserId.current = currentUser?.uid ?? null;
@@ -122,7 +127,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [refreshSession]);
   useEffect(() => {
     const refresh = () => {
-      startTransition(async () => {
+      // Not the hook's transition: its isPending would flip `loading` urgently.
+      startBackgroundTransition(async () => {
         try {
           await refreshSession("background_refresh");
         }

@@ -71,3 +71,32 @@ test("releasing a stale purge entry keeps the one a later trash registered", asy
 
   expect(await registry.due(now + identityTrashRetentionMs, 10)).toEqual(["profile"]);
 });
+
+test("an identity whose purge fails stays registered without holding back the rest of the batch", async () => {
+  await save(profile(), category("category"), subcategory, listedAd("live"));
+  const { persistence, titular } = await compose();
+  await persistence.transact(null, async (tx) => {
+    // No owner and no claim state: the deletion preview refuses this incoherent identity.
+    const { userId: _owner, ...unowned } = profile("broken").body;
+    await tx.read("profile", "broken");
+    await tx.read("operation", "broken", "identity_trash");
+    tx.put({ kind: "profile", id: "broken", body: { ...unowned, trashedAt: now } });
+    tx.put({ kind: "operation", id: "broken", namespace: "identity_trash", body: { purgeAt: now } });
+    return null;
+  });
+  await titular.write("profiles.trash", { id: "profile" });
+  const due = now + identityTrashRetentionMs;
+
+  await expect(purgeTrashedIdentities(persistence, due, "batch")).rejects.toThrow("1 identity trash purges failed; 1 purged.");
+
+  expect(await persistence.read("profile", "profile")).toBeNull();
+  expect(await createClassifiedsIdentityTrashRegistry(persistence).due(due, 10)).toEqual(["broken"]);
+});
+
+test("a profile in the trash cannot be classified", async () => {
+  await save(profile());
+  const { titular } = await compose();
+  await titular.write("profiles.trash", { id: "profile" });
+
+  await expect(titular.write("profiles.classify", { id: "profile", identityType: "business" })).rejects.toMatchObject({ reason: "not-found" });
+});

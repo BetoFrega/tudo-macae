@@ -13,27 +13,38 @@ const purgeBatch = 10;
  */
 const trashPurgeActor: ClassifiedsActor = { uid: "identity-trash-purge", admin: true, editor: false, channel: "administration" };
 
+async function purgeOne(capabilities: ReturnType<typeof createClassifiedsCapabilities>, persistence: ClassifiedsPersistence, id: string, now: number) {
+  let preview: IdentityDeletionPreview | undefined;
+  try {
+    preview = await capabilities.read("profiles.identity.preview", { id }) as IdentityDeletionPreview;
+  }
+  catch (error) {
+    if (!(error instanceof AdvertiserProfileAdministrationError && error.code === "notFound")) throw error;
+  }
+  // Read after the preview: a restore before it shows here, and one after it changes the version the token binds.
+  const trashedAt = (await persistence.read("profile", id))?.body.trashedAt;
+  if (!preview || typeof trashedAt !== "number" || identityTrashPurgeAt(trashedAt) > now) return false;
+  await capabilities.write("profiles.identity.delete", { id, confirmationToken: preview.confirmationToken, confirmedTitle: preview.title,
+    reason: "Prazo de 30 dias da lixeira terminou.", idempotencyKey: `identity-trash-purge-${id}-${trashedAt}` });
+  return true;
+}
+
 /** Deletes each due identity with its ads and catalog; a restored or absent one only leaves the registry. */
 export async function purgeTrashedIdentities(persistence: ClassifiedsPersistence, now: number, correlationId: string) {
   const registry = createClassifiedsIdentityTrashRegistry(persistence);
   const capabilities = createClassifiedsCapabilities({ persistence, actor: trashPurgeActor, correlationId, now: () => now });
   let purged = 0;
+  const failures: unknown[] = [];
   for (const id of await registry.due(now, purgeBatch)) {
-    let preview: IdentityDeletionPreview | undefined;
+    // One identity whose deletion keeps failing stays registered for retry without holding back the rest of the batch.
     try {
-      preview = await capabilities.read("profiles.identity.preview", { id }) as IdentityDeletionPreview;
+      if (await purgeOne(capabilities, persistence, id, now)) purged++;
+      await registry.release(id);
     }
     catch (error) {
-      if (!(error instanceof AdvertiserProfileAdministrationError && error.code === "notFound")) throw error;
+      failures.push(error);
     }
-    // Read after the preview: a restore before it shows here, and one after it changes the version the token binds.
-    const trashedAt = (await persistence.read("profile", id))?.body.trashedAt;
-    if (preview && typeof trashedAt === "number" && identityTrashPurgeAt(trashedAt) <= now) {
-      await capabilities.write("profiles.identity.delete", { id, confirmationToken: preview.confirmationToken, confirmedTitle: preview.title,
-        reason: "Prazo de 30 dias da lixeira terminou.", idempotencyKey: `identity-trash-purge-${id}-${trashedAt}` });
-      purged++;
-    }
-    await registry.release(id);
   }
+  if (failures.length) throw new AggregateError(failures, `${failures.length} identity trash purges failed; ${purged} purged.`);
   return purged;
 }

@@ -89,7 +89,7 @@ export function createClassifiedsProfileStore(dependencies: {
     async classify(id, decide) {
       await personalProfileUnique(() => store.transact(null, async (tx) => {
         const current = await tx.read("profile", id);
-        const decision = await decide(current ? map(current) : null, writeContext(tx));
+        const decision = await decide(current ? editable(current) : null, writeContext(tx));
         if (current && decision) tx.put({ ...current, body: { ...current.body, ...decision } });
         return null;
       }));

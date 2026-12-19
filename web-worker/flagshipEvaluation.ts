@@ -1,4 +1,4 @@
-import { ReleaseFlagUnavailable } from "@tudomacae/release-control/posthog";
+import { ReleaseFlagUnavailable } from "@tudomacae/release-control/unavailable";
 
 export interface FlagshipBinding {
   getBooleanDetails(flagKey: string, defaultValue: boolean): Promise<{ value: boolean; errorCode?: string }>;
@@ -12,8 +12,8 @@ export async function evaluateFlagshipFlag(flags: FlagshipBinding | undefined, f
     details = await flags.getBooleanDetails(flagKey, false);
   }
   catch (error) {
-    throw new ReleaseFlagUnavailable("network", undefined, { cause: error });
+    throw new ReleaseFlagUnavailable("network", { cause: error });
   }
-  if (details.errorCode) throw new ReleaseFlagUnavailable("evaluation", undefined, { cause: new Error(details.errorCode) });
+  if (details.errorCode) throw new ReleaseFlagUnavailable("evaluation", { cause: new Error(details.errorCode) });
   return details.value;
 }

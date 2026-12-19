@@ -2,7 +2,7 @@ import { cache } from "react";
 import { headers } from "next/headers";
 import { edgeRequestIdHeader, requestCorrelationId } from "@tudomacae/www-origin-routing/contract";
 import { connection } from "next/server";
-import { createPostHogFlagReader, ReleaseFlagUnavailable } from "@tudomacae/release-control/posthog";
+import { ReleaseFlagUnavailable } from "@tudomacae/release-control/unavailable";
 
 /** Only an explicit boolean `true` exposes the release; every other outcome keeps it hidden. */
 export async function resolveReleaseVisibility(evaluate: () => Promise<unknown>, report: (error: unknown) => void) {
@@ -15,16 +15,8 @@ export async function resolveReleaseVisibility(evaluate: () => Promise<unknown>,
   }
 }
 
-const readFlag = createPostHogFlagReader({
-  host: process.env.NEXT_PUBLIC_POSTHOG_HOST,
-  projectToken: process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN,
-  environment: process.env.NEXT_PUBLIC_APP_ENV ?? process.env.NODE_ENV,
-  decisionTtlMs: 30_000,
-  fetch: (...args) => fetch(...args),
-});
-
 /** One decision per server render keeps every surface of a release consistent. */
-export function createReleaseVisibility({ flagKey, event, context, read = readFlag }: { flagKey: string; event: string; context: string; read?: (flagKey: string) => Promise<unknown> }) {
+export function createReleaseVisibility({ flagKey, event, context, read }: { flagKey: string; event: string; context: string; read: (flagKey: string) => Promise<unknown> }) {
   let nextFailureReportAt = 0;
   return cache(async () => {
     await connection();
@@ -43,7 +35,6 @@ export function createReleaseVisibility({ flagKey, event, context, read = readFl
         ...(correlationId ? { correlationId } : {}),
         flag: flagKey, outcome: "fallback",
         failure: error instanceof ReleaseFlagUnavailable ? error.category : "unknown",
-        ...(error instanceof ReleaseFlagUnavailable && error.status ? { status: error.status } : {}),
       }));
     });
   });

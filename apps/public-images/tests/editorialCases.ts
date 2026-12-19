@@ -29,6 +29,8 @@ export function registerEditorialCases(): void {
         else {
           expect(editorialRequestIds.slice(before)).not.toHaveLength(0);
           expect(new Set(editorialRequestIds.slice(before))).toEqual(new Set([response.headers.get("x-request-id")]));
+          // The miss stores its copy after responding; the next request is a hit only once that write lands.
+          await cacheWriteSettled(runtime, url, `image/${format}`);
         }
       }
     }

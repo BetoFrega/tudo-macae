@@ -250,5 +250,15 @@
     "contacts": [{ "number": "22991230215", "isWhatsapp": true }],
     "activityAreas": [{ "categorySlug": "comercio", "subcategorySlug": "flores-e-jardinagem" }],
     "createdDaysAgo": 35
+  },
+  {
+    "key": "trilhas-do-sana",
+    "claimable": true,
+    "sourceUrl": "https://example.com/negocios/trilhas-do-sana",
+    "title": "Trilhas do Sana",
+    "description": "Trilhas guiadas até as cachoeiras do Sana, com saída da vila aos fins de semana.",
+    "contacts": [{ "number": "22991230216", "isWhatsapp": true }],
+    "activityAreas": [{ "categorySlug": "passeios-e-turismo", "subcategorySlug": "trilhas-e-cachoeiras" }],
+    "createdDaysAgo": 25
   }
 ]

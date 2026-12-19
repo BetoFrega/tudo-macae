@@ -1,12 +1,6 @@
-import { expect, test } from "vitest";
-import sharp from "sharp";
+import { expect, test, vi } from "vitest";
 import { createStaticMediaFileInspection, type StaticMediaFileDetails } from "@tudomacae/media/fileInspection";
-import { inspectStaticMediaFile } from "@tudomacae/media-files/fileInspectionProduction";
 import { mediaUploadLimits } from "@tudomacae/media";
-
-// These tests decode images with sharp, a native addon the Workers runtime
-// (quality-flare's Tests check) cannot load.
-const inWorkers = globalThis.navigator?.userAgent === "Cloudflare-Workers";
 
 const signatures = {
   "image/jpeg": new Uint8Array([0xff, 0xd8, 0xff]),
@@ -20,13 +14,12 @@ test.each(Object.entries(signatures))("accepts the real %s signature with decode
   await expect(inspection.inspect(bytes)).resolves.toMatchObject({ contentType, width: 1, height: 1 });
 });
 
-test.skipIf(inWorkers).each(["jpeg", "png", "webp", "gif"] as const)("maps a real static %s through the Sharp production decoder", async (format) => {
-  const bytes = await sharp({ create: { width: 2, height: 2, channels: 3, background: "#ffffff" } })[format]().toBuffer();
-  await expect(inspectStaticMediaFile(bytes)).resolves.toMatchObject({ contentType: `image/${format === "jpeg" ? "jpeg" : format}` });
-});
-
 test("rejects more than the public byte limit before decoding", async () => {
-  await expect(inspectStaticMediaFile(new Uint8Array(mediaUploadLimits.maxBytes + 1))).rejects.toThrow("invalid media file");
+  const decode = vi.fn(async () => ({ contentType: "image/jpeg", width: 1, height: 1, pages: 1 }) as StaticMediaFileDetails);
+  const bytes = new Uint8Array(mediaUploadLimits.maxBytes + 1);
+  bytes.set(signatures["image/jpeg"]);
+  await expect(createStaticMediaFileInspection({ decode }).inspect(bytes)).rejects.toThrow("invalid media file");
+  expect(decode).not.toHaveBeenCalled();
 });
 
 test.each([

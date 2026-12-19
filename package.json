@@ -63,7 +63,6 @@
     "@tudomacae/editorial-planning": "workspace:*",
     "@tudomacae/editorial-sourcing": "workspace:*",
     "@tudomacae/media": "workspace:*",
-    "@tudomacae/media-files": "workspace:*",
     "@tudomacae/public-image-delivery": "workspace:*",
     "@tudomacae/react-primitives": "workspace:*",
     "@tudomacae/release-control": "workspace:*",

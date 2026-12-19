@@ -8,6 +8,8 @@ import { getUserAdvertiserProfiles } from "@/features/advertiser-profile/actions
 import { assessBusinessReferralsUseCase, assessBusinessesUseCase } from "@/packages/classifieds-api";
 import { businessReferralProgramVisible } from "@/integrations/advertiser-identity/businessReferralVisibility";
 import { BusinessReferralProgress } from "@/features/business/BusinessReferral";
+import { BusinessPromotionKit } from "@/features/business/BusinessPromotion";
+import { promotedBusiness } from "@tudomacae/advertiser-identity/businessPromotion";
 import { businessCanonicalPath, businessMissingRequirements } from "@tudomacae/advertiser-identity/businessPresentation";
 
 export default async function AdvertiserProfilesPage() {
@@ -149,6 +151,7 @@ function ProfileCard({ profile, business, missing, referral }: {
           {profile.description || "Sem descrição"}
         </p>
         {referral && <BusinessReferralProgress business={{ id: profile.id, title }} progress={referral} source="account" />}
+        {referral && business && <BusinessPromotionKit business={promotedBusiness({ ...profile, title })} points={referral.points} />}
       </CardContent>
       <CardFooter className="mx-6 flex-col gap-2 border-t px-0 pt-4">
         {business && <BusinessLink business={business} title={title} />}

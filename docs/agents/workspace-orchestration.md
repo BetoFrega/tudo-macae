@@ -131,9 +131,7 @@ dependencies; protected replacements retain every existing operation/probe throu
 - **Media:** `@tudomacae/media` owns rules/factories/UI; `/figure` is server-compatible,
   `/ui` injects images/navigation/operations/bounded telemetry. App composition lives
   in `src/integrations/media`; the API Worker persists Media in the editorial D1.
-  `media-files` shares Sharp inspection/sanitization with editorial clients;
-  `/fileInspectionProduction` initializes no persistence client; `civil-time` owns
-  São Paulo conversion.
+  `civil-time` owns São Paulo conversion.
 - **Ads:** rules expose focused factories/values/cleanup contracts, importing no
   Next, persistence or app-private types. Consume text-normalization and public-image
   contracts. App composition supplies transactions, Storage, live categories, time

@@ -252,9 +252,6 @@ importers:
       '@tudomacae/media':
         specifier: workspace:*
         version: link:packages/media
-      '@tudomacae/media-files':
-        specifier: workspace:*
-        version: link:packages/media-files
       '@tudomacae/public-image-delivery':
         specifier: workspace:*
         version: link:packages/public-image-delivery
@@ -766,6 +763,9 @@ importers:
       react-hook-form:
         specifier: ^7.93.0
         version: 7.93.0(@types/react@19.3.4)(react@19.3.1)
+      uqr:
+        specifier: 0.1.3
+        version: 0.1.3
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -1214,25 +1214,6 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(jsdom@31.3.0(@noble/hashes@2.4.0))(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
 
-  packages/media-files:
-    dependencies:
-      '@tudomacae/media':
-        specifier: workspace:*
-        version: link:../media
-      sharp:
-        specifier: 0.35.6
-        version: 0.35.6(@types/node@26.6.12)
-    devDependencies:
-      '@types/node':
-        specifier: ^26
-        version: 26.6.12
-      typescript:
-        specifier: ^6
-        version: 6.0.3
-      vitest:
-        specifier: ^5.1.2
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(jsdom@31.3.0(@noble/hashes@2.4.0))(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
-
   packages/public-image-delivery:
     devDependencies:
       '@types/node':
@@ -1525,9 +1506,6 @@ importers:
       '@tudomacae/media':
         specifier: workspace:*
         version: link:../../packages/media
-      '@tudomacae/media-files':
-        specifier: workspace:*
-        version: link:../../packages/media-files
       '@tudomacae/site-search':
         specifier: workspace:*
         version: link:../../packages/site-search
@@ -6912,6 +6890,9 @@ packages:
     hasBin: true
     peerDependencies:
       browserslist: '>= 4.21.0'
+
+  uqr@0.1.3:
+    resolution: {integrity: sha512-0rjE8iEJe4YmT9TOhwsZtqCMRLc5DXZUI2UEYUUg63ikBkqqE5EYWaI0etFe/5KUcmcYwLih2RND1kq+hrUJXA==}
 
   uri-js@4.4.1:
     resolution: {integrity: sha512-7rKUyy33Q1yc98pQ1DAmLtwX109F7TIfWlW1Ydo8Wl1ii1SeHieeh0HHfPeL2fMXK6z0s8ecKs9frCuLJvndBg==}
@@ -12838,6 +12819,8 @@ snapshots:
       browserslist: 4.28.8
       escalade: 3.2.0
       picocolors: 1.1.1
+
+  uqr@0.1.3: {}
 
   uri-js@4.4.1:
     dependencies:

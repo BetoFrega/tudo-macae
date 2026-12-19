@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  startTransition as startBackgroundTransition,
   useCallback,
   useEffect,
   useRef,
@@ -63,6 +64,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [verificationError, setVerificationError] = useState("");
   const [logoutError, setLogoutError] = useState("");
   const [roles, setRoles] = useState<UserRoles>(NO_ROLES);
+  // Until the first read settles, `user: null` means "unknown", not "signed out".
+  const [sessionKnown, setSessionKnown] = useState(false);
   const identifiedUserId = useRef<string | null>(null);
   const synchronizedOnce = useRef(false);
   const [isPending, startTransition] = useTransition();
@@ -88,8 +91,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const synchronization = runSessionOperation(async () => {
       try {
         const currentUser = await readBrowserSession(operationId);
-        setUser(currentUser ? authUserOf(currentUser) : null);
-        setRoles(currentUser ? rolesOf(currentUser) : NO_ROLES);
+        // An urgent update here reaches consumers inside Suspense boundaries that
+        // may still be hydrating, and React then discards their server HTML.
+        startBackgroundTransition(() => {
+          setUser(currentUser ? authUserOf(currentUser) : null);
+          setRoles(currentUser ? rolesOf(currentUser) : NO_ROLES);
+          setSessionKnown(true);
+        });
         const identityChanged = hasIdentityChanged(identifiedUserId.current, currentUser, posthog);
         if (identityChanged) syncTelemetryIdentity(currentUser, posthog);
         identifiedUserId.current = currentUser?.uid ?? null;
@@ -102,6 +110,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return currentUser;
       }
       catch (error) {
+        startBackgroundTransition(() => setSessionKnown(true));
         reportSessionFailure(error, operationId, trigger);
         throw error;
       }
@@ -122,7 +131,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [refreshSession]);
   useEffect(() => {
     const refresh = () => {
-      startTransition(async () => {
+      // Not the hook's transition: its isPending would flip `loading` urgently.
+      startBackgroundTransition(async () => {
         try {
           await refreshSession("background_refresh");
         }
@@ -218,7 +228,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user,
         isAdmin: roles.isAdmin,
         isEditor: roles.isEditor,
-        loading: isPending,
+        loading: isPending || !sessionKnown,
         logout,
         logoutError,
         refreshSession: refreshSessionFresh,

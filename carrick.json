@@ -23,7 +23,6 @@
         "packages/editorial-planning",
         "packages/editorial-sourcing",
         "packages/media",
-        "packages/media-files",
         "packages/public-image-delivery",
         "packages/react-primitives",
         "packages/release-control",

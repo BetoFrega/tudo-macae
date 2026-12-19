@@ -1,14 +1,16 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import type { Page, TestInfo } from "@playwright/test";
+import type { Locator, Page, TestInfo } from "@playwright/test";
 import { e2eRenderer } from "../../../bin/e2eStack";
 import { expect, test } from "../_helpers/fixtures";
 import { click } from "../_helpers/click";
 import { setLocalFlag } from "../_helpers/flagship";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
+import { createAdFixture } from "../_helpers/ads/createAdFixture";
 import { createProfileFixture, listProfileFixtures } from "../_helpers/advertiser-profile/profileFixtures";
 import { deleteProfileFixture } from "../../_helpers/auth/db/deleteFixtureDocuments";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPresentation";
+import type { AdvertiserProfileData } from "@tudomacae/advertiser-identity/model";
 
 test.skip(e2eRenderer() !== "vinext", "The business-referral-program flag is read only through the web Worker's Flagship binding.");
 test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
@@ -79,6 +81,8 @@ test("visitante chega pelo convite de um negócio, cria o seu e recebe o próxim
 });
 
 test("a página pública mostra quem indicou o negócio e quem ele indicou", async ({ page, userCredentials, verifiedUserCredentials, categoryFixture }, testInfo) => {
+  // Streaming can swap the region for its resolved copy between resolving and scrolling it.
+  const scrollToPartners = (partners: Locator) => expect(async () => partners.scrollIntoViewIfNeeded({ timeout: 2_000 })).toPass();
   const area = { categoryId: categoryFixture.category.id, subcategoryId: categoryFixture.subcategory.id };
   const contacts = [{ number: "22999990000", isWhatsapp: true }];
   const referrer = { title: `Trilhas ${makeRandomString()}` };
@@ -89,12 +93,12 @@ test("a página pública mostra quem indicou o negócio e quem ele indicou", asy
     await page.goto(businessCanonicalPath({ id: referredId, ...referred }));
     const partners = pageObject(page).getByRole("region", { name: "Parceiros" });
     await expect(partners.getByRole("link", { name: referrer.title })).toHaveAttribute("href", businessCanonicalPath({ id: referrerId, ...referrer }));
-    await partners.scrollIntoViewIfNeeded();
+    await scrollToPartners(partners);
     await page.screenshot({ path: testInfo.outputPath("journey/05-indicado-por.png") });
 
     await page.goto(businessCanonicalPath({ id: referrerId, ...referrer }));
     await expect(partners.getByRole("listitem").getByRole("link", { name: referred.title })).toHaveAttribute("href", businessCanonicalPath({ id: referredId, ...referred }));
-    await partners.scrollIntoViewIfNeeded();
+    await scrollToPartners(partners);
     await page.screenshot({ path: testInfo.outputPath("journey/06-indicou.png") });
   }
   finally {
@@ -116,7 +120,8 @@ test("visitante favorita um negócio depois de entrar e o encontra em Favoritos"
     await test.step("sem conta, Favoritar pede para entrar e volta à mesma página já favoritado", async () => {
       await page.goto(path);
       await expect(toggle("Favoritar")).toHaveAttribute("aria-pressed", "false");
-      expect((await toggle("Favoritar").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      // Streaming can swap the button for its resolved copy, which has no box until it is laid out.
+      await expect(async () => expect((await toggle("Favoritar").boundingBox())?.height).toBeGreaterThanOrEqual(44)).toPass();
       await capture(page, testInfo, "07-favoritar-sem-conta");
       await click(toggle("Favoritar"));
       const dialog = pageObject(page).getByRole("dialog");
@@ -147,5 +152,52 @@ test("visitante favorita um negócio depois de entrar e o encontra em Favoritos"
   }
   finally {
     await deleteProfileFixture(businessId);
+  }
+});
+
+test("dono com 20 pontos cria a arte para story e imprime etiquetas e cardápio com QR", async ({
+  page, authentication, userCredentials, verifiedUserCredentials, categoryFixture,
+}, testInfo) => {
+  const area = { categoryId: categoryFixture.category.id, subcategoryId: categoryFixture.subcategory.id };
+  const contacts = [{ number: "22999990000", isWhatsapp: true }];
+  const journey = testInfo.outputPath("journey");
+  mkdirSync(journey, { recursive: true });
+  const referrerId = await createProfileFixture(verifiedUserCredentials, { title: `Trilhas ${makeRandomString()}`, description: "Guia de trilhas.", contacts, activityAreas: [area] });
+  const owner = { title: `Bolos ${makeRandomString()}` };
+  const ownerId = await createProfileFixture(userCredentials, { ...owner, description: "Bolos caseiros por encomenda, entregues no Centro.", contacts, activityAreas: [area], referredBy: referrerId });
+  const invitedId = await createProfileFixture(verifiedUserCredentials, { title: `Pães ${makeRandomString()}`, description: "Pães.", contacts, activityAreas: [area], referredBy: ownerId });
+  try {
+    await createAdFixture(verifiedUserCredentials, categoryFixture, { id: invitedId } as AdvertiserProfileData, { title: "Pão de queijo", text: "Fornada diária." }, true);
+    await createAdFixture(userCredentials, categoryFixture, { id: ownerId } as AdvertiserProfileData, { title: "Bolo de cenoura com chocolate", text: "Inteiro, 20 fatias." }, true);
+    await authentication.login(userCredentials);
+
+    await test.step("Meus negócios libera a arte e o material impresso com 20 pontos", async () => {
+      await page.goto("/minha-conta/perfis");
+      const kit = pageObject(page).getByRole("article", { name: owner.title }).getByRole("region", { name: `Divulgação de ${owner.title}` });
+      await expect(kit.getByRole("link", { name: "Abrir etiquetas e cardápio" })).toHaveAttribute("href", `/minha-conta/perfis/${ownerId}/divulgacao`);
+      await kit.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${journey}/10-material-liberado.png` });
+
+      const download = page.waitForEvent("download");
+      await click(kit.getByRole("button", { name: "Criar arte para story" }));
+      const story = await download;
+      await story.saveAs(`${journey}/11-arte-para-story.png`);
+      await expect(kit.getByRole("status")).toContainText("Arte pronta");
+    });
+
+    await test.step("a página de divulgação mostra 12 etiquetas e o cardápio, cada um com QR", async () => {
+      await click(pageObject(page).getByRole("article", { name: owner.title }).getByRole("link", { name: "Abrir etiquetas e cardápio" }));
+      await expect(page).toHaveURL(new RegExp(`/minha-conta/perfis/${ownerId}/divulgacao$`, "u"));
+      await expect(pageObject(page).getByRole("region", { name: "Etiquetas para embalagem" }).getByText("(22) 99999-0000", { exact: true })).toHaveCount(12);
+      await expect(pageObject(page).getByRole("img", { name: `QR da página de ${owner.title}` })).toHaveCount(13);
+      await expect(pageObject(page).getByRole("region", { name: "Cardápio" }).getByRole("listitem")).toHaveText(["Bolo de cenoura com chocolate"]);
+      await page.screenshot({ path: `${journey}/12-etiquetas-e-cardapio.png`, fullPage: true });
+      await page.emulateMedia({ media: "print" });
+      await page.screenshot({ path: `${journey}/13-etiquetas-impressao.png`, fullPage: true });
+      await page.emulateMedia({ media: "screen" });
+    });
+  }
+  finally {
+    await Promise.all([referrerId, ownerId, invitedId].map(deleteProfileFixture));
   }
 });

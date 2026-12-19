@@ -1,4 +1,4 @@
-import { ReleaseFlagUnavailable } from "@tudomacae/release-control/posthog";
+import { ReleaseFlagUnavailable } from "@tudomacae/release-control/unavailable";
 
 /**
  * Flagship flags reach the app only through the web Worker's `FLAGS` binding.

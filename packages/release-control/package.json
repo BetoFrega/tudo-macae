@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./posthog": "./posthog.ts"
+    "./unavailable": "./unavailable.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json"

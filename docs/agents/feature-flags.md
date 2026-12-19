@@ -24,9 +24,8 @@ is the app seam, and outside the Worker build it resolves every flag to its safe
 Wrangler's local flag store starts empty, so local runs and E2E see the safe default
 unless a test adds the flag with `wrangler flagship flags create --local`.
 
-Flags created before that date still live in PostHog
-(`grep -rn createPostHogFlagReader src`); migrate one by recreating it in Flagship with
-its current state before switching its reader.
+No app flag reads PostHog anymore
+(`grep -rn "read: readFlagshipFlag" src` lists every release flag).
 
 ## Choose the control type
 

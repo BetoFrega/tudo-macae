@@ -23,8 +23,8 @@ function CreationIntegration({ children, returnFocusTargetId }: { children: Reac
   );
 }
 
-export function BusinessCreationCta(props: { promoted?: boolean }) {
-  return <CreationIntegration><View {...props} /></CreationIntegration>;
+export function BusinessCreationCta() {
+  return <CreationIntegration><View /></CreationIntegration>;
 }
 
 export function BusinessCreationButton({ returnFocusTargetId, ...props }: BusinessCreationButtonProps & { returnFocusTargetId?: string }) {

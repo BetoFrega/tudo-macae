@@ -187,7 +187,7 @@ export default function Header() {
           >
             Negócios
           </Link>
-          <UserSidebar registrationVisible />
+          <UserSidebar />
           <div className="lg:hidden">
             <Suspense fallback={(
               <Button

@@ -53,12 +53,10 @@ function SheetContent({
   children,
   side = "right",
   closeLabel = "Close",
-  closeButtonRef,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left";
   closeLabel?: string;
-  closeButtonRef?: React.Ref<HTMLButtonElement>;
 }) {
   return (
     <SheetPortal>
@@ -104,7 +102,6 @@ function SheetContent({
       >
         {children}
         <SheetPrimitive.Close
-          ref={closeButtonRef}
           className={`
             absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background
             transition-opacity

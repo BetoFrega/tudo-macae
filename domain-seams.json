@@ -560,19 +560,6 @@
     ]
   },
   {
-    "id": "sanitized-media-content-workspace",
-    "entry": "packages/media/sanitizedContent.ts",
-    "factory": "createSanitizedMediaContent",
-    "operations": [
-      "read"
-    ],
-    "probe": "packages/media/tests/sanitizedContent.probe.ts",
-    "remainingOperations": [],
-    "replaces": [
-      "sanitized-media-content"
-    ]
-  },
-  {
     "id": "media-publication-grants-workspace",
     "entry": "packages/media/publicationGrants.ts",
     "factory": "createGrantedMediaContent",

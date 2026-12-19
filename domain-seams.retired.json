@@ -94,5 +94,9 @@
   {
     "id": "article-catalog",
     "reason": "Article pages read through the Blog clients and the API Worker; createArticleCatalog had no production consumer, only its own test and probe."
+  },
+  {
+    "id": "sanitized-media-content-workspace",
+    "reason": "The API Worker reads sanitized media bytes itself and only reuses sanitizedMediaPath; createSanitizedMediaContent had no production consumer, only its own test and probe."
   }
 ]

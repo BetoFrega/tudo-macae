@@ -296,19 +296,6 @@
     ]
   },
   {
-    "id": "workspace-ad-pending-publication-images",
-    "entry": "packages/ads/syncPendingPublicationImages.ts",
-    "factory": "createPendingPublicationImageSync",
-    "operations": [
-      "sync"
-    ],
-    "probe": "packages/ads/tests/syncPendingPublicationImages.probe.ts",
-    "remainingOperations": [],
-    "replaces": [
-      "ad-pending-publication-images"
-    ]
-  },
-  {
     "id": "workspace-ad-pending-publication-transitions",
     "entry": "packages/ads/pendingPublicationTransitions.ts",
     "factory": "createPendingPublicationTransitions",

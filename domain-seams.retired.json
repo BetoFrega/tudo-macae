@@ -106,5 +106,9 @@
   {
     "id": "workspace-editorial-sourcing-permissions",
     "reason": "The API Worker persists Source permissions itself and only reuses sourcePermissionCapabilities and sourcePermissionPolicy; createSourcePermissions lost its Firebase consumer and had no production consumer, only its own test and probe."
+  },
+  {
+    "id": "workspace-ad-pending-publication-images",
+    "reason": "Pending Ad photos are saved through the Classifieds photo client and the API Worker; createPendingPublicationImageSync had no production consumer, only its own tests and probe. The module keeps PendingPhoto and PendingPhotoConflict, which the app still uses."
   }
 ]

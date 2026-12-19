@@ -1,6 +1,6 @@
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { expect, test } from "../_helpers/fixtures";
-import { click } from "../_helpers/click";
+import { click, waitForHydration } from "../_helpers/click";
 import { readDisposablePasswordResetLink } from "../../_helpers/auth/helpers/verificationAccounts";
 import { makeTestPassword } from "../../_helpers/auth/helpers/makeTestPassword";
 import { SITE_SEARCH_FAKE_TOKEN } from "../bin/siteSearchFake";
@@ -69,8 +69,8 @@ test("Jornada: login real, navegação da conta, logout e recuperação de senha
   await test.step("Modal de acesso troca modos pelo teclado e restaura a origem", async () => {
     await page.goto("/");
     const trigger = pageObject(page).getByRole("button", { name: "Entrar", exact: true });
-    // Account buttons stay disabled until the session read settles.
-    await expect(trigger).toBeEnabled();
+    // Enter before React hydrates the button opens no dialog.
+    await waitForHydration(trigger);
     await trigger.focus();
     await trigger.press("Enter");
     const dialog = pageObject(page).getByRole("dialog");

@@ -64,8 +64,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [verificationError, setVerificationError] = useState("");
   const [logoutError, setLogoutError] = useState("");
   const [roles, setRoles] = useState<UserRoles>(NO_ROLES);
-  // Until the first read settles, `user: null` means "unknown", not "signed out".
-  const [sessionKnown, setSessionKnown] = useState(false);
   const identifiedUserId = useRef<string | null>(null);
   const synchronizedOnce = useRef(false);
   const [isPending, startTransition] = useTransition();
@@ -96,7 +94,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         startBackgroundTransition(() => {
           setUser(currentUser ? authUserOf(currentUser) : null);
           setRoles(currentUser ? rolesOf(currentUser) : NO_ROLES);
-          setSessionKnown(true);
         });
         const identityChanged = hasIdentityChanged(identifiedUserId.current, currentUser, posthog);
         if (identityChanged) syncTelemetryIdentity(currentUser, posthog);
@@ -110,7 +107,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return currentUser;
       }
       catch (error) {
-        startBackgroundTransition(() => setSessionKnown(true));
         reportSessionFailure(error, operationId, trigger);
         throw error;
       }
@@ -228,7 +224,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user,
         isAdmin: roles.isAdmin,
         isEditor: roles.isEditor,
-        loading: isPending || !sessionKnown,
+        loading: isPending,
         logout,
         logoutError,
         refreshSession: refreshSessionFresh,

@@ -1,5 +1,5 @@
 import { expect, test } from "../_helpers/fixtures";
-import { click } from "../_helpers/click";
+import { click, waitForHydration } from "../_helpers/click";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 
@@ -18,8 +18,8 @@ test("visitante encontra cadastro na home e menu e conclui o negócio", async ({
   await expect(homeCta).toBeVisible();
   await expect(pageObject(page).getByText("Trabalha por conta própria? Você também pode aparecer aqui.", { exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("registration-home-mobile.png"), fullPage: true });
-  // Account buttons stay disabled until the session read settles.
-  await expect(homeCta).toBeEnabled();
+  // Enter before React hydrates the button opens no dialog.
+  await waitForHydration(homeCta);
   await homeCta.focus();
   await page.keyboard.press("Enter");
   await expect(pageObject(page).getByRole("dialog")).toBeVisible();
@@ -46,7 +46,7 @@ test("visitante encontra cadastro na home e menu e conclui o negócio", async ({
     const header = await pageObject(page).getByRole("banner").boundingBox();
     return heading !== null && header !== null && heading.y >= header.y + header.height;
   }).toBe(true);
-  await expect(headerCta).toBeEnabled();
+  await waitForHydration(headerCta);
   await headerCta.focus();
   await page.keyboard.press("Enter");
   await expect(pageObject(page).getByRole("dialog")).toBeVisible();

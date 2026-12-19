@@ -1,6 +1,6 @@
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { test, expect } from "../_helpers/fixtures/readonly-category-test";
-import { click } from "../_helpers/click";
+import { click, waitForHydration } from "../_helpers/click";
 import { readDisposableVerificationLink } from "../../_helpers/auth/helpers/verificationAccounts";
 
 // Native action links must not become trace, screenshot or video artifacts.
@@ -17,6 +17,7 @@ test("cadastro confirma por link nativo e retoma a publicação sem publicar aut
   await registrationPage.switchToRegistration();
   await registrationPage.register(unregisteredCredentials.email, unregisteredCredentials.password);
   await expect(pageObject(page).getByRole("textbox", { name: "Nome do anunciante" }).filter({ visible: true })).toBeVisible();
+  await waitForHydration(pageObject(page).getByRole("textbox", { name: "Nome do anunciante" }).filter({ visible: true }));
   await pageObject(page).getByRole("textbox", { name: "Nome do anunciante" }).filter({ visible: true }).fill("Ana de Macaé");
   await pageObject(page).getByRole("textbox", { name: "Telefone 1" }).filter({ visible: true }).fill("22999999999");
   await pageObject(page).getByRole("radio", { name: "Meu perfil pessoal", exact: true }).filter({ visible: true }).check();

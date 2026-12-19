@@ -7,7 +7,7 @@ import { createWorkerAccount, deleteWorkerAccount } from "../../_helpers/auth/he
 import { createProfileFixture } from "../_helpers/advertiser-profile/profileFixtures";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { expect, test } from "../_helpers/fixtures";
-import { click } from "../_helpers/click";
+import { click, waitForHydration } from "../_helpers/click";
 import { readDisposablePasswordResetLink } from "../../_helpers/auth/helpers/verificationAccounts";
 
 // Native one-use recovery links must stay out of traces and media artifacts.
@@ -54,10 +54,9 @@ test("conta migrada preserva titularidade e papéis após recuperação", async 
     const link = await readDisposablePasswordResetLink(account.email);
     await page.goto("/minha-conta/acao");
     await page.evaluate(url => window.location.assign(url), link);
-    await pageObject(page)
-      .getByLabel("Nova Senha", { exact: true })
-      .filter({ visible: true })
-      .fill("abc123");
+    const newPassword = pageObject(page).getByLabel("Nova Senha", { exact: true }).filter({ visible: true });
+    await waitForHydration(newPassword);
+    await newPassword.fill("abc123");
     await click(
       pageObject(page)
         .getByRole("button", { name: "Redefinir senha", exact: true })

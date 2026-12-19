@@ -1,4 +1,5 @@
 import { createAdRecordFixture, publishPublicationFixture, savePublicationFixture, savePublicationProfileFixture } from "../_helpers/ads/publicationFixtures";
+import { waitForHydration } from "../_helpers/click";
 import { deleteProfileFixture } from "../../_helpers/auth/db/deleteFixtureDocuments";
 import { expect, test } from "../_helpers/fixtures";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
@@ -59,6 +60,7 @@ test("public category, subcategory and profile links reach ads beyond the first 
       const navigation = pageObject(page).getByRole("navigation", { name: "Páginas de anúncios", exact: true }).filter({ visible: true });
       await expect(navigation.getByRole("link", { name: "Mais anúncios", exact: true })).toBeVisible();
       const more = navigation.getByRole("link", { name: "Mais anúncios", exact: true });
+      await waitForHydration(more);
       await more.focus();
       await more.press("Enter");
       await expect(page).toHaveURL(/adCursor=/);

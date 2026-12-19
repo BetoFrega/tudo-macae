@@ -1,7 +1,7 @@
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { expect, test } from "../_helpers/fixtures/readonly-category-test";
 import { makeRandomString } from "../../_helpers/makeRandomString";
-import { click } from "../_helpers/click";
+import { click, waitForHydration } from "../_helpers/click";
 import { createProfileFixture, listProfileFixtures } from "../_helpers/advertiser-profile/profileFixtures";
 import { deleteProfileFixture } from "../../_helpers/auth/db/deleteFixtureDocuments";
 import { makePng } from "../../_helpers/makePng";
@@ -83,12 +83,14 @@ test.describe("Edit Ad Permissions", () => {
 
     const editedTitle = `Anúncio revisado ${makeRandomString()}`;
     const editedText = `Texto revisado ${makeRandomString()} com detalhes suficientes.`;
+    await waitForHydration(pageObject(page).getByRole("textbox", { name: "Título do Anúncio" }));
     await pageObject(page).getByRole("textbox", { name: "Título do Anúncio" }).fill(editedTitle);
     await pageObject(page).getByRole("textbox", { name: "Texto do Anúncio" }).fill(editedText);
     await click(pageObject(page).getByRole("button", { name: "Salvar Alterações" }));
     await expect(page).not.toHaveURL(new RegExp(`${editUrl}$`, "u"));
     await expect(pageObject(page).getByRole("heading", { name: editedTitle }).filter({ visible: true })).toBeVisible();
     await page.goto(editUrl);
+    await waitForHydration(contactLink);
     await contactLink.focus();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(new RegExp(`/minha-conta/perfis/[^/]+/editar\\?returnTo=%2Fanuncio%2F${adFixture.id}%2Feditar$`, "u"));

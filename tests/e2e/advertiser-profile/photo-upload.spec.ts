@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { expect, test } from "../_helpers/fixtures";
 import { makeRandomString } from "../../_helpers/makeRandomString";
-import { click } from "../_helpers/click";
+import { click, waitForHydration } from "../_helpers/click";
 import { createAdThroughApp } from "../_helpers/ads/createAdThroughApp";
 import { readProfileFixture } from "../_helpers/advertiser-profile/profileFixtures";
 import { deleteAdFixture } from "../../_helpers/auth/db/deleteFixtureDocuments";
@@ -66,6 +66,7 @@ test.describe("Business Profile Photo Upload", () => {
       ).toBeVisible();
 
       const fileInput = form.locator("input[type=\"file\"]");
+      await waitForHydration(fileInput);
       await fileInput.setInputFiles({
         name: "test-image.png",
         mimeType: "image/png",

@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import { waitForHydration } from "../../click";
 import { BasePage } from "../../fixtures/POMs/BasePage";
 
 export class CreateAdPage extends BasePage {
@@ -14,7 +15,7 @@ export class CreateAdPage extends BasePage {
     const input = this.getByRole("textbox", { name: /Título do anúncio/i });
     // A value typed before hydration is reset when React attaches; vinext hydrates later than `next start`.
     await expect.poll(() => input.evaluate(element => Object.keys(element).some(key => key.startsWith("__reactProps")))).toBe(true);
-    await input.fill(title);
+    await (await waitForHydration(input)).fill(title);
   }
 
   async selectCategory(categoryName: string) {
@@ -31,7 +32,7 @@ export class CreateAdPage extends BasePage {
   }
 
   async fillAdText(text: string) {
-    await this.getByRole("textbox", { name: /Texto do anúncio/i })
+    await (await waitForHydration(this.getByRole("textbox", { name: /Texto do anúncio/i })))
       .fill(text);
   }
 
@@ -44,7 +45,7 @@ export class CreateAdPage extends BasePage {
     const input = this.getByRole("button", { name: /Adicionar foto JPEG, PNG/ });
     // A file chosen before hydration fires no React change event; vinext hydrates after `load`.
     await expect.poll(() => input.evaluate(element => Object.keys(element).some(key => key.startsWith("__reactProps")))).toBe(true);
-    await input.setInputFiles({ name, mimeType, buffer });
+    await (await waitForHydration(input)).setInputFiles({ name, mimeType, buffer });
   }
 
   photoTitleField(index = 0) {
@@ -98,12 +99,12 @@ export class CreateAdPage extends BasePage {
     }
     const profileName = this.getByRole("textbox", { name: "Nome do anunciante" });
     if (await profileName.isVisible()) {
-      if (!await profileName.inputValue()) await profileName.fill(advertiserProfile ?? "Anunciante de teste");
+      if (!await profileName.inputValue()) await (await waitForHydration(profileName)).fill(advertiserProfile ?? "Anunciante de teste");
       const phone = this.getByRole("textbox", { name: "Telefone 1", exact: true });
-      if (!await phone.inputValue()) await phone.fill("22999999999");
+      if (!await phone.inputValue()) await (await waitForHydration(phone)).fill("22999999999");
       // Only the API Worker composition asks for a type when the journey creates the profile.
       const businessType = this.getByRole("radio", { name: "Um negócio", exact: true });
-      if (await businessType.isVisible()) await businessType.check();
+      if (await businessType.isVisible()) await (await waitForHydration(businessType)).check();
       await this.click(this.getByRole("button", { name: /^(Criar|Salvar) perfil$/ }));
       await expect(this.getByRole("button", { name: "Publicar anúncio", exact: true })).toBeVisible();
     }

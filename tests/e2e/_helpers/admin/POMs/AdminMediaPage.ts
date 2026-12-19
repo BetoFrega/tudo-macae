@@ -1,4 +1,5 @@
 import { pageObject } from "../../fixtures/POMs/pageObject";
+import { waitForHydration } from "../../click";
 import type { Locator, Page } from "@playwright/test";
 import { BasePage } from "../../fixtures/POMs/BasePage";
 
@@ -86,7 +87,7 @@ export class AdminMediaPage extends BasePage {
   }
 
   async chooseFile(name: string, mimeType: string, buffer: Buffer) {
-    await this.fileField.setInputFiles({ name, mimeType, buffer });
+    await (await waitForHydration(this.fileField)).setInputFiles({ name, mimeType, buffer });
   }
 
   async submit() {
@@ -158,7 +159,7 @@ export class AdminMediaPage extends BasePage {
   }
 
   async choosePickerFile(name: string, mimeType: string, buffer: Buffer) {
-    await this.pickerFileField.setInputFiles({ name, mimeType, buffer });
+    await (await waitForHydration(this.pickerFileField)).setInputFiles({ name, mimeType, buffer });
   }
 
   async submitPickerForm() {
@@ -201,7 +202,7 @@ export class AdminMediaPage extends BasePage {
   }
 
   async saveEdit(reason?: string) {
-    if (reason !== undefined) await this.editReasonField.fill(reason);
+    if (reason !== undefined) await (await waitForHydration(this.editReasonField)).fill(reason);
     await this.click(this.saveEditButton);
   }
 }

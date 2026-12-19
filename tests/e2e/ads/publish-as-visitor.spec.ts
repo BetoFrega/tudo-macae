@@ -1,7 +1,7 @@
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { confirmDisposableEmail } from "../../_helpers/auth/helpers/verificationAccounts";
 import { expect, test } from "../_helpers/fixtures/readonly-category-test";
-import { click } from "../_helpers/click";
+import { click, waitForHydration } from "../_helpers/click";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 import { loginUser } from "../_helpers/auth/helpers/authentication";
 import { makePng } from "../../_helpers/makePng";
@@ -49,6 +49,7 @@ test("visitante deslogado publica anúncio registrando-se no modal", async ({
     await createAdPage.fillAdText(adText);
     await createAdPage.choosePhoto("bicicleta.png", "image/png", makePng(48, 32));
     await expect(createAdPage.photoCounter).toHaveText("1/3");
+    await waitForHydration(createAdPage.photoTitleField());
     await createAdPage.photoTitleField().fill("Bicicleta vista de frente");
     await createAdPage.choosePhoto("bicicleta-lado.png", "image/png", makePng(32, 48));
     await expect(createAdPage.photoCounter).toHaveText("2/3");

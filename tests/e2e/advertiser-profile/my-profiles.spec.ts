@@ -2,7 +2,7 @@ import { expect, test } from "../_helpers/fixtures/readonly-category-test";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { createProfileFixture } from "../_helpers/advertiser-profile/profileFixtures";
 import { makeRandomString } from "../../_helpers/makeRandomString";
-import { click } from "../_helpers/click";
+import { click, waitForHydration } from "../_helpers/click";
 import { slugify } from "@tudomacae/text-normalization/slugify";
 
 // The card's title and status must reflow without hiding its actions.
@@ -50,6 +50,7 @@ test("Meus Perfis reflows long content and keeps catalogue and edit actions keyb
   await page.evaluate(() => {
     document.documentElement.style.fontSize = "";
   });
+  await waitForHydration(publicLink);
   await publicLink.focus();
   await page.keyboard.press("Tab");
   await expect(completeCard.getByRole("link", { name: `Editar: ${adProfileFixture.title}`, exact: true })).toBeFocused();
@@ -70,6 +71,7 @@ test("Meus Perfis empty state keeps the create action available on mobile", asyn
   const createLink = surface.getByRole("link", { name: "Criar Novo Perfil", exact: true }).filter({ visible: true });
   await expect(createLink).toHaveAttribute("href", "/minha-conta/perfis/novo");
   await page.screenshot({ path: test.info().outputPath("profiles-empty-mobile.png"), fullPage: true });
+  await waitForHydration(createLink);
   await createLink.focus();
   await expect(createLink).toBeFocused();
   await page.keyboard.press("Enter");

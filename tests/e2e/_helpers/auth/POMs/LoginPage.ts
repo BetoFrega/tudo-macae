@@ -1,12 +1,13 @@
 import { BasePage } from "../../fixtures/POMs/BasePage";
+import { waitForHydration } from "../../click";
 
 export class LoginPage extends BasePage {
   private async fillEmail(email: string) {
-    await this.getByRole("textbox", { name: "Email" }).fill(email);
+    await (await waitForHydration(this.getByRole("textbox", { name: "Email" }))).fill(email);
   }
 
   private async fillPassword(password: string) {
-    await this.getByRole("textbox", { name: "Senha" }).fill(password);
+    await (await waitForHydration(this.getByRole("textbox", { name: "Senha" }))).fill(password);
   }
 
   private async submit() {

@@ -1,6 +1,6 @@
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { expect, test } from "../_helpers/fixtures";
-import { click } from "../_helpers/click";
+import { click, waitForHydration } from "../_helpers/click";
 import { readDisposablePasswordResetLink } from "../../_helpers/auth/helpers/verificationAccounts";
 import { makeTestPassword } from "../../_helpers/auth/helpers/makeTestPassword";
 import { SITE_SEARCH_FAKE_TOKEN } from "../bin/siteSearchFake";
@@ -71,6 +71,7 @@ test("Jornada: login real, navegação da conta, logout e recuperação de senha
     const trigger = pageObject(page).getByRole("button", { name: "Entrar", exact: true });
     // Account buttons stay disabled until the session read settles.
     await expect(trigger).toBeEnabled();
+    await waitForHydration(trigger);
     await trigger.focus();
     await trigger.press("Enter");
     const dialog = pageObject(page).getByRole("dialog");
@@ -224,6 +225,7 @@ test("Jornada: login real, navegação da conta, logout e recuperação de senha
       name: "Email",
       exact: true,
     });
+    await waitForHydration(email);
     await email.fill(userCredentials.email);
     await email.press("Enter");
     await expect(pageObject(page).getByRole("status")).toContainText(
@@ -233,10 +235,9 @@ test("Jornada: login real, navegação da conta, logout e recuperação de senha
     await page.goto("/minha-conta/acao");
     await page.evaluate(url => window.location.assign(url), link);
     const password = makeTestPassword();
-    await pageObject(page)
-      .getByLabel("Nova Senha", { exact: true })
-      .filter({ visible: true })
-      .fill(password);
+    const newPassword = pageObject(page).getByLabel("Nova Senha", { exact: true }).filter({ visible: true });
+    await waitForHydration(newPassword);
+    await newPassword.fill(password);
     await click(
       pageObject(page)
         .getByRole("button", { name: "Redefinir senha", exact: true })

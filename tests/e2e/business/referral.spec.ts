@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import type { Locator, Page, TestInfo } from "@playwright/test";
 import { e2eRenderer } from "../../../bin/e2eStack";
 import { expect, test } from "../_helpers/fixtures";
-import { click } from "../_helpers/click";
+import { click, waitForHydration } from "../_helpers/click";
 import { setLocalFlag } from "../_helpers/flagship";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { createAdFixture } from "../_helpers/ads/createAdFixture";
@@ -47,6 +47,7 @@ test("visitante chega pelo convite de um negócio, cria o seu e recebe o próxim
     await test.step("o negócio criado pela pessoa indicada vê 2 de 5 passos e 10 pontos", async () => {
       await authentication.login(userCredentials);
       await page.goto("/minha-conta/perfis/novo?origem=catalogo");
+      await waitForHydration(pageObject(page).getByLabel("Nome do negócio", { exact: true }));
       await pageObject(page).getByLabel("Nome do negócio", { exact: true }).fill(businessName);
       await pageObject(page).getByRole("textbox", { name: "Número de contato 1" }).fill("22988887777");
       await pageObject(page).getByRole("checkbox", { name: "WhatsApp para contato 1" }).check();
@@ -142,6 +143,7 @@ test("visitante favorita um negócio depois de entrar e o encontra em Favoritos"
 
     await test.step("desfavoritar pelo teclado tira o negócio de Favoritos", async () => {
       await page.goto(path);
+      await waitForHydration(toggle("Favoritado"));
       await toggle("Favoritado").focus();
       await page.keyboard.press("Enter");
       await expect(toggle("Favoritar")).toHaveAttribute("aria-pressed", "false");

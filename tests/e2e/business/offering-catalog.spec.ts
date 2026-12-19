@@ -1,7 +1,7 @@
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { expect } from "@playwright/test";
 import { test } from "../_helpers/fixtures/readonly-category-test";
-import { click } from "../_helpers/click";
+import { click, waitForHydration } from "../_helpers/click";
 import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPresentation";
 
 // Run with node tests/e2e/_helpers/offering-catalog-runner.mjs test:e2e -- <spec>.
@@ -22,6 +22,7 @@ test("owner prepares, administrator enables and revokes, visitor cannot bypass c
     await page.goto(management);
     await expect(pageObject(page).getByText("Catálogo não habilitado pelo administrador.", { exact: false })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("offering-catalog-owner-empty-desktop.png"), fullPage: true });
+    await waitForHydration(pageObject(page).getByLabel("Nome do item", { exact: true }));
     await pageObject(page).getByLabel("Nome do item", { exact: true }).fill("Consulta inicial");
     await pageObject(page).getByLabel("Descrição (opcional)", { exact: true }).fill("Conversa inicial para entender suas necessidades e orientar os próximos passos.");
     await pageObject(page).getByLabel("Modalidade de preço", { exact: true }).selectOption("from");
@@ -82,6 +83,7 @@ test("owner prepares, administrator enables and revokes, visitor cannot bypass c
     await page.goto(management);
     const retained = pageObject(page).getByRole("article");
     const edit = retained.getByText("Editar item", { exact: false });
+    await waitForHydration(edit);
     await edit.focus();
     await expect(edit).toBeFocused();
     await edit.press("Enter");

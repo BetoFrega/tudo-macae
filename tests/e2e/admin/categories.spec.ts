@@ -1,7 +1,7 @@
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { expect, test } from "../_helpers/fixtures";
 import { makeRandomString } from "../../_helpers/makeRandomString";
-import { click } from "../_helpers/click";
+import { click, waitForHydration } from "../_helpers/click";
 
 // Note: Access control for non-admin users is covered in access-control.spec.ts
 test.describe("Admin Categories", () => {
@@ -26,6 +26,7 @@ test.describe("Admin Categories", () => {
       await adminCategoriesPage.fillCategoryName(categoryName);
       await adminCategoriesPage.fillCategorySlug(categorySlug);
       await adminCategoriesPage.fillCategoryOrder("-1.5");
+      await waitForHydration(pageObject(adminCategoriesPage.page).getByLabel("Ordem em Negócios"));
       await pageObject(adminCategoriesPage.page).getByLabel("Ordem em Negócios").fill("3.5");
       await pageObject(adminCategoriesPage.page).getByLabel("Primeira camada pública").selectOption("businesses");
       await adminCategoriesPage.fillCategoryIcon("star");

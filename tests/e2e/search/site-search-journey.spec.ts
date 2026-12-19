@@ -1,5 +1,5 @@
 import { expect, test } from "../_helpers/fixtures";
-import { click } from "../_helpers/click";
+import { click, waitForHydration } from "../_helpers/click";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 import { installUserSession } from "../_helpers/auth/helpers/authentication";
@@ -47,6 +47,7 @@ test("mantenedor busca pelo cabeçalho, filtra por tipo, compartilha a busca e a
     await test.step("a busca do cabeçalho abre /busca sem expor a consulta", async () => {
       await page.goto("/");
       const field = headerSearch(page).getByRole("searchbox", { name: "O que você procura?" });
+      await waitForHydration(field);
       await field.fill(title);
       await field.press("Enter");
       await expect(page).toHaveURL(url => url.pathname === "/busca" && url.searchParams.get("q") === title);
@@ -71,6 +72,7 @@ test("mantenedor busca pelo cabeçalho, filtra por tipo, compartilha a busca e a
     await test.step("a busca do catálogo de Negócios abre os resultados já filtrados", async () => {
       await page.goto("/negocios");
       const field = pageObject(page).getByRole("main").getByRole("searchbox", { name: "O que você procura?" });
+      await waitForHydration(field);
       await field.fill(title);
       await click(pageObject(page).getByRole("main").getByRole("button", { name: "Buscar" }));
       await expect(page).toHaveURL(url => url.pathname === "/busca" && url.searchParams.get("tipo") === "negocios" && url.searchParams.get("q") === title);

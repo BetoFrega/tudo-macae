@@ -22,7 +22,7 @@ const profileSchema = z.object({
   source: z.object({ url: z.string(), checkedAt: z.number() }).optional(),
   contacts: z.array(z.object({ number: z.string(), isWhatsapp: z.boolean() })).default([]),
   activityAreas: z.array(z.object({ categoryId: z.string(), subcategoryId: z.string() })).default([]),
-  photoPath: z.string().optional(), referredBy: z.string().optional(), testFixture: z.literal(true).optional(), revision: z.number().int().positive().default(1),
+  photoPath: z.string().optional(), referredBy: z.string().optional(), testFixture: z.literal(true).optional(), trashedAt: z.number().optional(), revision: z.number().int().positive().default(1),
   createdAt: z.number(), updatedAt: z.number().optional(),
 });
 

@@ -23,6 +23,8 @@ export interface AdvertiserProfileRecord {
   referredBy?: string;
   /** Created by a production journey: readable by its id, never listed, searched or counted as supply. */
   testFixture?: true;
+  /** Set while the titular keeps the identity in the trash; it is absent from every public surface. */
+  trashedAt?: number;
   revision?: number;
 }
 

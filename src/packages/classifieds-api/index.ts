@@ -3,6 +3,7 @@ import type { createBusinessReferralPartners, createBusinessReferralProgress } f
 import type { createAdvertiserProfiles } from "@tudomacae/advertiser-identity/profiles";
 import type { createAdvertiserProfileAdministration } from "@tudomacae/advertiser-identity/administration";
 import type { createAdvertiserIdentityDeletion } from "@tudomacae/advertiser-identity/identityDeletion";
+import type { createAdvertiserIdentityTrash } from "@tudomacae/advertiser-identity/identityTrash";
 import type { BusinessPublicData } from "@tudomacae/advertiser-identity/business";
 import type { ActivityArea } from "@tudomacae/advertiser-identity/model";
 import type { createCategoryCatalog } from "@tudomacae/categories/categoryCatalog";
@@ -15,6 +16,7 @@ type Business = ReturnType<typeof createBusinessCatalog>;
 type Profiles = ReturnType<typeof createAdvertiserProfiles>;
 type Administration = ReturnType<typeof createAdvertiserProfileAdministration>;
 type IdentityDeletion = ReturnType<typeof createAdvertiserIdentityDeletion>;
+type IdentityTrash = ReturnType<typeof createAdvertiserIdentityTrash>;
 type Categories = ReturnType<typeof createCategoryManagement>;
 type Maintenance = ReturnType<typeof createCategoryMaintenance>;
 
@@ -61,6 +63,7 @@ export const classifyAdvertiserProfileUseCase = route<Profiles["classify"]>("pro
 export const getAdvertiserProfileUseCase = route<Profiles["read"]>("profiles.private", first);
 export const getPublicAdvertiserProfileUseCase = route<Profiles["readPublic"]>("profiles.public", first);
 export const verifyAdvertiserProfileOwnershipUseCase = route<Profiles["verifyOwnership"]>("profiles.owned", input => ({ id: input.id }));
+export const getTrashedAdvertiserProfilesUseCase = route<() => ReturnType<Profiles["listTrashedForUser"]>>("profiles.trashed", () => null);
 export const getUserAdvertiserProfilesUseCase = route<Profiles["listForUser"]>("profiles.forOwner", userId => ({ userId }));
 export const getAllAdvertiserProfilesUseCase = route<Profiles["listAll"]>("profiles.all", () => null);
 const getActivityAreaAdvertiserProfilesUseCase = route<Profiles["listForActivityArea"]>("profiles.area", first);
@@ -73,3 +76,5 @@ export const deleteAdvertiserProfileAdministrationUseCase = route<Administration
 
 export const previewAdvertiserIdentityDeletionUseCase = route<IdentityDeletion["preview"]>("profiles.identity.preview", first);
 export const deleteAdvertiserIdentityUseCase = route<IdentityDeletion["delete"]>("profiles.identity.delete", first, true);
+export const trashAdvertiserIdentityUseCase = route<IdentityTrash["trash"]>("profiles.trash", first, true);
+export const restoreAdvertiserIdentityUseCase = route<IdentityTrash["restore"]>("profiles.restore", first, true);

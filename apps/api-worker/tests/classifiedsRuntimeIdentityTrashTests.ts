@@ -1,0 +1,57 @@
+import { expect, test } from "vitest";
+import { createClassifiedsPersistence, createClassifiedsCapabilities } from "../classifieds";
+import { identityTrashRetentionMs } from "@tudomacae/advertiser-identity/identityTrash";
+import { purgeTrashedIdentities } from "../lib/identityTrashPurge";
+import { now, profile, category, save, adminActor, classifiedsDatabase } from "./classifiedsRuntimeHarness";
+
+const owner = { ...adminActor, uid: "owner", admin: false, editor: false, emailVerified: true };
+const listedAd = (id: string, profileId = "profile", status = "active") => ({ kind: "ad", id, body: {
+  userId: "owner", advertiserProfileId: profileId, title: "Anúncio", text: "Texto", slug: id, categoryId: "category", subcategoryId: "subcategory", status, createdAt: now, images: [],
+} });
+const subcategory = { kind: "subcategory", id: "subcategory", namespace: "category", body: { name: "Subcategoria", slug: "subcategory", order: 1, isActive: true, categoryId: "category" } };
+
+async function compose(at = now) {
+  const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
+  const as = (actor?: typeof owner) => createClassifiedsCapabilities({ persistence, ...(actor ? { actor } : {}), correlationId: crypto.randomUUID(), now: () => at, offeringFlag: async () => "enabled" as const });
+  return { persistence, titular: as(owner), visitor: as() };
+}
+
+test("a trashed identity leaves every public read with its ads and comes back as it was on restore", async () => {
+  await save(profile(), category("category"), subcategory, listedAd("live"), listedAd("held", "profile", "paused"), profile("other"), listedAd("foreign", "other"));
+  const { persistence, titular, visitor } = await compose();
+  expect(await visitor.read("business.read", { id: "profile" })).not.toBeNull();
+
+  expect(await titular.write("profiles.trash", { id: "profile" })).toMatchObject({ profileId: "profile", trashedAt: now, purgeAt: now + identityTrashRetentionMs, ads: expect.arrayContaining(["live", "held"]) });
+  expect(await visitor.read("business.read", { id: "profile" })).toBeNull();
+  expect(await visitor.read("profiles.public", { id: "profile" })).toBeNull();
+  expect(await visitor.read("ads.read", { id: "live" })).toBeNull();
+  expect(await visitor.read("ads.forProfile", { profileId: "profile" })).toEqual([]);
+  expect(await visitor.read("ads.read", { id: "foreign" })).not.toBeNull();
+  expect((await persistence.read("ad", "live"))?.body).toMatchObject({ status: "paused", trashRestoreStatus: "active" });
+  await expect(titular.write("ads.status", { id: "live", status: "active" })).rejects.toMatchObject({ code: "conflict" });
+  await expect(titular.write("profiles.update", { id: "profile", title: "Outro", expectedRevision: 2 })).rejects.toMatchObject({ reason: "not-found" });
+  expect(await titular.read("profiles.mine", null)).toEqual([expect.objectContaining({ id: "other" })]);
+  expect(await titular.read("profiles.trashed", null)).toEqual([expect.objectContaining({ id: "profile", trashedAt: now })]);
+
+  expect(await titular.write("profiles.restore", { id: "profile" })).toMatchObject({ trashedAt: null, ads: expect.arrayContaining(["live", "held"]) });
+  expect(await visitor.read("business.read", { id: "profile" })).not.toBeNull();
+  expect(await visitor.read("ads.read", { id: "live" })).toMatchObject({ status: "active" });
+  expect((await persistence.read("ad", "held"))?.body).toMatchObject({ status: "paused" });
+  expect((await persistence.read("ad", "held"))?.body).not.toHaveProperty("trashRestoreStatus");
+});
+
+test("only the titular trashes, and the hourly purge deletes the identity once the window closes", async () => {
+  await save(profile(), category("category"), subcategory, listedAd("live"));
+  const { persistence, titular } = await compose();
+  const stranger = createClassifiedsCapabilities({ persistence, actor: { ...owner, uid: "stranger" }, correlationId: crypto.randomUUID(), now: () => now });
+  await expect(stranger.write("profiles.trash", { id: "profile" })).rejects.toMatchObject({ reason: "not-found" });
+  await titular.write("profiles.trash", { id: "profile" });
+
+  expect(await purgeTrashedIdentities(persistence, now + identityTrashRetentionMs - 1, "early")).toBe(0);
+  expect(await persistence.read("profile", "profile")).not.toBeNull();
+  const late = await compose(now + identityTrashRetentionMs);
+  await expect(late.titular.write("profiles.restore", { id: "profile" })).rejects.toMatchObject({ reason: "not-found" });
+  expect(await purgeTrashedIdentities(persistence, now + identityTrashRetentionMs, "due")).toBe(1);
+  expect(await persistence.manifest("profile", now)).toMatchObject({ profile: null, adCount: 0 });
+  expect(await purgeTrashedIdentities(persistence, now + identityTrashRetentionMs, "again")).toBe(0);
+});

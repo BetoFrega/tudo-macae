@@ -117,6 +117,13 @@ async function removedTargets(capabilities: Capabilities, operation: Classifieds
   return [{ kind: "profile", id: preview?.profileId ?? id }, ...(preview?.ads ?? []).map(ad => ({ kind: "ad" as const, id: ad.id }))];
 }
 
+/** Trash and restore flip whether the profile and the ads they changed exist publicly; either stored answer is stale. */
+function trashedTargets(operation: ClassifiedsWriteOperation, result: unknown): CanonicalTarget[] {
+  if (operation !== "profiles.trash" && operation !== "profiles.restore") return [];
+  const changed = z.object({ profileId: z.string(), ads: z.array(z.string()) }).safeParse(result).data;
+  return changed ? [{ kind: "profile", id: changed.profileId }, ...changed.ads.map(id => ({ kind: "ad" as const, id }))] : [];
+}
+
 /**
  * The proxy renders on a stored `exists: true`, and a streamed page answers its own
  * not-found with status 200. Writes that remove a public ad or profile therefore drop
@@ -128,8 +135,9 @@ export function purgingCanonicalAnswers(capabilities: Capabilities, request: Req
   return {
     ...capabilities,
     async write(operation, input) {
-      const targets = await removedTargets(capabilities, operation, input);
+      const removed = await removedTargets(capabilities, operation, input);
       const result = await capabilities.write(operation, input);
+      const targets = [...removed, ...trashedTargets(operation, result)];
       const purges = await Promise.allSettled(targets.map(target => cache.delete(new Request(new URL(canonicalLookupPath(target), request.url), { method: "GET" }))));
       const failed = purges.filter(purge => purge.status === "rejected").length;
       // The write already succeeded; a rejected purge only leaves that answer to expire.

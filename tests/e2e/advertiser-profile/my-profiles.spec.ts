@@ -3,6 +3,7 @@ import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { createProfileFixture } from "../_helpers/advertiser-profile/profileFixtures";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 import { click } from "../_helpers/click";
+import { slugify } from "@tudomacae/text-normalization/slugify";
 
 // The card's title and status must reflow without hiding its actions.
 test("Meus Perfis reflows long content and keeps catalogue and edit actions keyboard accessible", async ({
@@ -87,4 +88,56 @@ test("Meus Perfis empty state keeps the create action available on mobile", asyn
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/minha-conta\/perfis\/[^/]+\/editar$/);
   await expect(surface.getByLabel("Título do Perfil").filter({ visible: true })).toHaveValue(title);
+});
+
+// One journey: trashing and restoring change the same profile, ad and public pages in sequence.
+test("Meus Perfis moves a profile with its ads to the trash and restores both", async ({
+  page, authentication, userCredentials, adProfileFixture, adFixture,
+}) => {
+  const title = adProfileFixture.title;
+  const businessPath = `/negocio/${adProfileFixture.id}/${slugify(title)}`;
+  const adPath = `/anuncio/${adFixture.id}/${adFixture.slug}`;
+  const surface = pageObject(page);
+  const notFound = surface.getByRole("heading", { name: "Página não encontrada", exact: true }).filter({ visible: true });
+  await authentication.login(userCredentials);
+  await page.goto("/minha-conta/perfis");
+  // The trash lists the same title as a level-3 card; the active list's card has the level-2 heading.
+  const card = surface.getByRole("article", { name: title, exact: true }).filter({ visible: true, has: surface.getByRole("heading", { name: title, level: 2, exact: true }) });
+  const trash = surface.getByRole("region", { name: "Lixeira", exact: true });
+
+  await test.step("the titular trashes the profile", async () => {
+    await click(card.getByRole("button", { name: `Apagar perfil: ${title}`, exact: true }));
+    const dialog = surface.getByRole("dialog", { name: `Apagar “${title}”?`, exact: true });
+    await expect(dialog).toContainText("ficam na lixeira por 30 dias");
+    await dialog.evaluate(element => Promise.all(element.getAnimations({ subtree: true }).map(animation => animation.finished)));
+    await page.screenshot({ path: test.info().outputPath("01-confirmar-apagar.png") });
+    await click(dialog.getByRole("button", { name: "Apagar perfil", exact: true }));
+    await expect(dialog).toHaveCount(0);
+    await expect(card).toHaveCount(0);
+    const trashed = trash.getByRole("article", { name: title, exact: true });
+    await expect(trashed).toContainText(/Apagado de vez em \d{2}\/\d{2}\/\d{4}/u);
+    await page.screenshot({ path: test.info().outputPath("02-lixeira.png"), fullPage: true });
+  });
+
+  await test.step("the profile and its ad leave the site", async () => {
+    await page.goto(businessPath);
+    await expect(notFound).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("03-negocio-fora-do-site.png") });
+    await page.goto(adPath);
+    await expect(surface.getByRole("heading", { name: "Anúncio não encontrado", level: 1, exact: true }).filter({ visible: true })).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("04-anuncio-fora-do-site.png") });
+  });
+
+  await test.step("restoring brings both back", async () => {
+    await page.goto("/minha-conta/perfis");
+    await click(trash.getByRole("button", { name: `Restaurar perfil: ${title}`, exact: true }));
+    await expect(card).toBeVisible();
+    await expect(trash).toHaveCount(0);
+    await page.screenshot({ path: test.info().outputPath("05-restaurado.png"), fullPage: true });
+    await page.goto(adPath);
+    await expect(surface.getByRole("heading", { name: adFixture.title, level: 1, exact: true }).filter({ visible: true })).toBeVisible();
+    await page.goto(businessPath);
+    await expect(surface.getByRole("heading", { name: title, level: 1, exact: true }).filter({ visible: true })).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("06-negocio-de-volta.png") });
+  });
 });

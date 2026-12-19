@@ -43,6 +43,10 @@ _Evitar_: expandir o termo para novas capacidades públicas
 Remoção definitiva de uma Identidade anunciante, distinta da Ocultação por moderação e da remoção de titularidade. A Conta de acesso tem existência independente.
 _Evitar_: Exclusão de conta, ocultação, remoção de titularidade
 
+**Lixeira de identidade anunciante / Advertiser Identity Trash**:
+Estado em que o titular põe a própria Identidade anunciante: ela e seus Anúncios saem de toda exibição pública, e o titular pode restaurá-la como estava por 30 dias; depois disso, a Exclusão de identidade anunciante a remove definitivamente. Não se aplica a Perfis reivindicáveis.
+_Evitar_: Ocultação, Anúncio pausado, exclusão como nome do estado reversível
+
 **Catálogo de ofertas / Offering Catalog**:
 Conjunto de itens cadastrados para apresentar o que uma Identidade anunciante oferece, incluindo produtos e serviços. Distingue-se das listagens locais de Pessoas e Negócios; um cardápio é sua apresentação para ofertas de alimentação.
 _Evitar_: Catálogo do negócio como nome da capacidade compartilhada, catálogo de negócios, pedido, loja virtual

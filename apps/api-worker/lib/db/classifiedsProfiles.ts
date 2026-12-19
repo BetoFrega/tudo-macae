@@ -43,6 +43,12 @@ export function createClassifiedsProfileStore(dependencies: {
 }): ProfileStore {
   const store = dependencies.persistence;
   const map = (record: Parameters<typeof profileData>[0]) => profileData(record, dependencies.photoUrl);
+  // A trashed profile is restored before it is edited, as on every other titular surface.
+  const editable = (record: Parameters<typeof profileData>[0]) => {
+    const profile = map(record);
+    if (profile.trashedAt !== undefined) throw new AdvertiserProfileAccessError("not-found");
+    return profile;
+  };
   return {
     async create(record, validate, replay) {
       const id = replay?.id ?? dependencies.newId();
@@ -71,7 +77,7 @@ export function createClassifiedsProfileStore(dependencies: {
       await store.transact(null, async (tx) => {
         const current = await tx.read("profile", id);
         if (!current) throw new AdvertiserProfileAccessError("not-found");
-        const profile = map(current);
+        const profile = editable(current);
         // The owner is immutable in this slice; it must still match at commit.
         if (!isOwnedAdvertiserProfile(profile) || (profile.userId !== dependencies.actorId && !dependencies.admin)) throw new AdvertiserProfileAccessError("forbidden");
         if (expectedRevision !== undefined && expectedRevision !== profile.revision) throw new AdvertiserProfileRevisionConflict(profile.revision ?? 1);

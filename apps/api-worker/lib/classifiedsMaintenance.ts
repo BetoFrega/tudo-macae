@@ -2,6 +2,7 @@ import { classifiedsFailureCause } from "../diagnostics";
 import type { BusinessInvitationStage } from "@tudomacae/advertiser-identity/businessInvitation";
 import type { WorkerDependencies } from "./workerDependencies";
 import { businessInvitationRemindersReleased, businessInvitationsReleased } from "./businessClaimRelease";
+import { purgeTrashedIdentities } from "./identityTrashPurge";
 
 /** Invitations per hourly run; a small batch keeps a new sender's volume gradual. */
 const businessInvitationsPerRun = 10;
@@ -78,11 +79,21 @@ function sendBusinessInvitationStage(dependencies: WorkerDependencies, env: Env,
   });
 }
 
+/** Deletes for good, with their ads and catalog, the identities whose 30-day trash window closed. */
+function purgeTrash(dependencies: WorkerDependencies, env: Env, operationId: string, now: number) {
+  const persistence = dependencies.classifiedsPersistence;
+  if (!persistence) return;
+  return runTask(env, "classifieds.identity_trash.purge", operationId, async () => {
+    const purged = await purgeTrashedIdentities(persistence(env), now, operationId);
+    return purged ? { purged } : undefined;
+  });
+}
+
 /** One hourly trigger qualifies once and runs every task under one operation id; a failure in one never skips the others. */
 export async function runClassifiedsMaintenance(dependencies: WorkerDependencies, env: Env, now: number) {
   const operationId = crypto.randomUUID();
   if (!(await isQualified(dependencies))) return;
-  const failure = (await Promise.allSettled([sweepPhotos(dependencies, env, operationId), expireAudits(dependencies, env, operationId, now), exportSupplySnapshot(dependencies, env, operationId, now), sendBusinessInvitationStage(dependencies, env, operationId, "invitation"), sendBusinessInvitationStage(dependencies, env, operationId, "reminder")]))
+  const failure = (await Promise.allSettled([sweepPhotos(dependencies, env, operationId), expireAudits(dependencies, env, operationId, now), exportSupplySnapshot(dependencies, env, operationId, now), sendBusinessInvitationStage(dependencies, env, operationId, "invitation"), sendBusinessInvitationStage(dependencies, env, operationId, "reminder"), purgeTrash(dependencies, env, operationId, now)]))
     .find(result => result.status === "rejected");
   if (failure) throw failure.reason;
 }

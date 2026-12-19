@@ -12,3 +12,4 @@ import "./classifiedsRuntimeIdentityTypeTests";
 import "./classifiedsRuntimeBusinessClaimTests";
 import "./classifiedsRuntimeBusinessInvitationTests";
 import "./classifiedsRuntimeSiteSearchTests";
+import "./classifiedsRuntimeIdentityTrashTests";

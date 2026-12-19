@@ -57,7 +57,7 @@ describe("business catalog category browsing", () => {
     expect(first).not.toContainEqual(expect.objectContaining({ id: "inactive" }));
   });
 
-  test("continues through candidate pages to find category businesses", async () => {
+  test("finds a category business past the first page of candidates in one read", async () => {
     const earlierCandidates = Array.from({ length: 50 }, (_, index) =>
       profile(
         `health-${String(index).padStart(2, "0")}`,
@@ -73,11 +73,7 @@ describe("business catalog category browsing", () => {
       categoryId: "food",
       civilDate: "2026-09-20",
     })).resolves.toMatchObject([{ id: "late-food" }]);
-    expect(calls).toHaveLength(2);
-    expect(calls[1]).toEqual(expect.objectContaining({
-      after: expect.objectContaining({ id: "health-49" }),
-      limit: 50,
-    }));
+    expect(calls).toEqual([{}]);
   });
 
   test.each([

@@ -1,35 +1,21 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
-import { createSiteSearchWorker, serveBoundRenderer } from "./index";
+import { createPublicSiteSearchWorker, createSiteSearchWorker, serveBoundRenderer } from "./index";
 import { hybridSearch } from "./hybridSearch";
 
 vi.mock("./hybridSearch", () => ({ hybridSearch: vi.fn() }));
 
-const { privateKey, publicKey } = await generateKeyPair("RS256");
-const keys = createLocalJWKSet({ keys: [{ ...await exportJWK(publicKey), kid: "google-test", alg: "RS256" }] });
-const account = "runtime@example.iam.gserviceaccount.com";
-
 function environment(search: AiSearchInstance["search"]) {
   return {
     AI_SEARCH: { search } as AiSearchInstance,
-    OIDC_AUDIENCE: "https://search.test",
-    OIDC_SERVICE_ACCOUNT: account,
     WORKER_VERSION: { id: "version-1" },
   } satisfies Env;
 }
 
-async function token(overrides: Record<string, unknown> = {}) {
-  return new SignJWT({ email: account, email_verified: true, ...overrides })
-    .setProtectedHeader({ alg: "RS256", kid: "google-test" }).setIssuer("https://accounts.google.com")
-    .setAudience("https://search.test").setSubject("123456").setIssuedAt().setExpirationTime("1h")
-    .sign(privateKey);
-}
-
-async function search(env: Env, body: unknown, bearer?: string) {
+async function search(env: Env, body: unknown) {
   let clock = 0;
-  return createSiteSearchWorker({ keys, now: () => (clock += 15) }).fetch(new Request("https://search.test/search", {
+  return createSiteSearchWorker({ now: () => (clock += 15) }).fetch(new Request("https://search.test/search", {
     method: "POST",
-    headers: { "authorization": `Bearer ${bearer ?? await token()}`, "x-request-id": "trace-1" },
+    headers: { "x-request-id": "trace-1" },
     body: JSON.stringify(body),
   }), env);
 }
@@ -65,17 +51,23 @@ test("retrieves hybrid chunks without generation and returns only key, title and
   });
 });
 
-test("denies requests without the runtime identity before touching AI Search", async () => {
-  vi.spyOn(console, "error").mockImplementation(() => {});
+test("denies every public HTTP request before touching AI Search, logging at most once a minute", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const aiSearch = vi.fn<AiSearchInstance["search"]>();
+  const worker = createPublicSiteSearchWorker();
 
-  for (const bearer of ["static-secret", await token({ email: "other@example.iam.gserviceaccount.com" }), await token({ email_verified: false })]) {
-    expect((await search(environment(aiSearch), { query: "padaria" }, bearer)).status).toBe(401);
+  for (const authorization of [undefined, "Bearer static-secret"]) {
+    const response = await worker.fetch(new Request("https://search.test/search", {
+      method: "POST", ...(authorization ? { headers: { authorization } } : {}), body: JSON.stringify({ query: "padaria" }),
+    }), environment(aiSearch));
+    expect(response.status).toBe(401);
   }
   expect(aiSearch).not.toHaveBeenCalled();
+  expect(log).toHaveBeenCalledOnce();
+  expect(JSON.parse(String(log.mock.calls[0]![0]))).toMatchObject({ event: "site_search_worker", outcome: "unauthorized", statusClass: "4xx" });
 });
 
-test("serves the web renderer binding without a Google token", async () => {
+test("serves the web renderer binding", async () => {
   vi.spyOn(console, "log").mockImplementation(() => {});
   const aiSearch = vi.fn<AiSearchInstance["search"]>().mockResolvedValue({ search_query: "padaria", chunks: [] });
   const response = await serveBoundRenderer(new Request("https://search.test/search", {
@@ -146,8 +138,8 @@ async function shadowed(ownIndex: () => Promise<Array<{ key: string; title: stri
   const env = { ...environment(vi.fn().mockResolvedValue({ search_query: "padaria", chunks: [aiChunk("/negocio/b1/padaria"), aiChunk("/negocio/b1/padaria"), aiChunk("/negocio/b2/forno"), aiChunk("/negocios")] })),
     SEARCH_DB: {} as D1Database, SEARCH_VECTORS: {} as VectorizeIndex, AI: { run: vi.fn().mockResolvedValue({ data: [[1, 0]] }) } as unknown as Ai };
   let clock = 0;
-  const response = await createSiteSearchWorker({ keys, now: () => (clock += 15) }).fetch(new Request("https://search.test/search", {
-    method: "POST", headers: { authorization: `Bearer ${await token()}` }, body: JSON.stringify({ query: "padaria" }),
+  const response = await createSiteSearchWorker({ now: () => (clock += 15) }).fetch(new Request("https://search.test/search", {
+    method: "POST", body: JSON.stringify({ query: "padaria" }),
   }), env, { waitUntil: promise => pending.push(promise) });
   await Promise.all(pending);
   return { response, pending };
@@ -179,8 +171,8 @@ test("a failing own index never changes the visitor's answer", async () => {
 test("skips the comparison where the own index is not bound", async () => {
   vi.spyOn(console, "log").mockImplementation(() => {});
   const pending: Promise<unknown>[] = [];
-  await createSiteSearchWorker({ keys }).fetch(new Request("https://search.test/search", {
-    method: "POST", headers: { authorization: `Bearer ${await token()}` }, body: JSON.stringify({ query: "padaria" }),
+  await createSiteSearchWorker().fetch(new Request("https://search.test/search", {
+    method: "POST", body: JSON.stringify({ query: "padaria" }),
   }), environment(vi.fn().mockResolvedValue({ search_query: "padaria", chunks: [] })), { waitUntil: promise => pending.push(promise) });
   await Promise.all(pending);
   expect(hybridSearch).not.toHaveBeenCalled();
@@ -192,8 +184,8 @@ async function flagged(flag: Partial<Flagship> | undefined, ownIndex: () => Prom
   const env = { ...environment(aiSearch), SEARCH_DB: {} as D1Database, SEARCH_VECTORS: {} as VectorizeIndex,
     AI: { run: vi.fn().mockResolvedValue({ data: [[1, 0]] }) } as unknown as Ai, ...(flag ? { FLAGS: flag as Flagship } : {}) };
   const pending: Promise<unknown>[] = [];
-  const response = await createSiteSearchWorker({ keys }).fetch(new Request("https://search.test/search", {
-    method: "POST", headers: { authorization: `Bearer ${await token()}` }, body: JSON.stringify({ query: "padaria" }),
+  const response = await createSiteSearchWorker().fetch(new Request("https://search.test/search", {
+    method: "POST", body: JSON.stringify({ query: "padaria" }),
   }), env, { waitUntil: promise => pending.push(promise) });
   await Promise.all(pending);
   return { aiSearch, keys: (await response.json() as { chunks: Array<{ key: string }> }).chunks.map(chunk => chunk.key) };

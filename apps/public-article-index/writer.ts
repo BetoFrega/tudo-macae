@@ -3,8 +3,8 @@ import { applyArticleChange, readSummaries, type ArticleChangeResult } from "./i
 
 /**
  * Article changes from Workers bound to this entrypoint. A service binding is the
- * caller's identity, so it skips the Google OIDC check the HTTP routes require;
- * only Workers whose configuration names this entrypoint can reach it.
+ * caller's identity: only Workers whose configuration names this entrypoint can
+ * reach it, and the public HTTP handler answers 401 to everyone else.
  */
 export class ArticleIndexWriter extends WorkerEntrypoint<Env> {
   publish(summary: unknown, correlationId?: unknown): Promise<ArticleChangeResult> {

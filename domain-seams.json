@@ -171,17 +171,6 @@
     ]
   },
   {
-    "id": "article-catalog",
-    "entry": "src/packages/editorial/articleCatalog.ts",
-    "factory": "createArticleCatalog",
-    "operations": [
-      "read",
-      "list"
-    ],
-    "probe": "src/packages/editorial/tests/articleCatalog.probe.ts",
-    "remainingOperations": []
-  },
-  {
     "id": "workspace-public-article-index",
     "entry": "packages/editorial-blog/publicArticleIndex.ts",
     "factory": "createPublicArticleIndex",
@@ -304,19 +293,6 @@
     "remainingOperations": [],
     "replaces": [
       "site-search"
-    ]
-  },
-  {
-    "id": "workspace-ad-pending-publication-images",
-    "entry": "packages/ads/syncPendingPublicationImages.ts",
-    "factory": "createPendingPublicationImageSync",
-    "operations": [
-      "sync"
-    ],
-    "probe": "packages/ads/tests/syncPendingPublicationImages.probe.ts",
-    "remainingOperations": [],
-    "replaces": [
-      "ad-pending-publication-images"
     ]
   },
   {
@@ -571,19 +547,6 @@
     ]
   },
   {
-    "id": "sanitized-media-content-workspace",
-    "entry": "packages/media/sanitizedContent.ts",
-    "factory": "createSanitizedMediaContent",
-    "operations": [
-      "read"
-    ],
-    "probe": "packages/media/tests/sanitizedContent.probe.ts",
-    "remainingOperations": [],
-    "replaces": [
-      "sanitized-media-content"
-    ]
-  },
-  {
     "id": "media-publication-grants-workspace",
     "entry": "packages/media/publicationGrants.ts",
     "factory": "createGrantedMediaContent",
@@ -625,17 +588,6 @@
     "remainingOperations": []
   },
   {
-    "id": "editorial-live-roles",
-    "entry": "packages/editorial-access/editorAuthorization.ts",
-    "factory": "createEditorialRoleAccess",
-    "operations": [
-      "assertRole",
-      "hasRole"
-    ],
-    "probe": "packages/editorial-access/tests/editorAuthorization.probe.ts",
-    "remainingOperations": []
-  },
-  {
     "id": "advertiser-identity-deletion",
     "entry": "packages/advertiser-identity/identityDeletion.ts",
     "factory": "createAdvertiserIdentityDeletion",
@@ -644,20 +596,6 @@
       "delete"
     ],
     "probe": "packages/advertiser-identity/tests/identityDeletion.probe.ts",
-    "remainingOperations": []
-  },
-  {
-    "id": "workspace-editorial-sourcing-permissions",
-    "entry": "packages/editorial-sourcing/permissions.ts",
-    "factory": "createSourcePermissions",
-    "operations": [
-      "grant",
-      "revoke",
-      "list",
-      "hasValid",
-      "readValidity"
-    ],
-    "probe": "packages/editorial-sourcing/tests/permissions.probe.ts",
     "remainingOperations": []
   },
   {
@@ -987,16 +925,6 @@
       "retire"
     ],
     "probe": "packages/classifieds-photos/tests/objectReservations.probe.ts",
-    "remainingOperations": []
-  },
-  {
-    "id": "classifieds-photo-inventory",
-    "entry": "packages/classifieds-photos/inventory.ts",
-    "factory": "createPhotoInventory",
-    "operations": [
-      "generate"
-    ],
-    "probe": "packages/classifieds-photos/tests/inventory.probe.ts",
     "remainingOperations": []
   },
   {

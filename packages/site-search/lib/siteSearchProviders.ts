@@ -6,11 +6,7 @@ const loopbackHosts = new Set(["127.0.0.1", "localhost", "[::1]"]);
 // Workers reject `redirect: "error"`; with "manual" a redirect fails the `ok` checks instead of being followed.
 const redirect = "manual";
 
-/**
- * HTTPS in every deployed runtime. A loopback origin is a local provider the
- * machine itself serves; it cannot answer from Cloud Run, and it carries no
- * runtime identity because Google cannot mint one for it.
- */
+/** HTTPS in every deployed runtime; a loopback origin is a local provider the machine itself serves. */
 function endpoint(origin: string | undefined, path: string) {
   if (!origin) return undefined;
   let url: URL;
@@ -22,7 +18,7 @@ function endpoint(origin: string | undefined, path: string) {
   }
   const loopback = url.protocol === "http:" && loopbackHosts.has(url.hostname);
   if (url.protocol !== "https:" && !loopback) return undefined;
-  return { url, loopback };
+  return url;
 }
 
 function isChunk(value: unknown): value is SiteSearchChunk {
@@ -37,15 +33,6 @@ function requestHeaders(correlationId: string | undefined) {
   const headers = new Headers({ "content-type": "application/json" });
   if (correlationId) headers.set("x-request-id", correlationId);
   return headers;
-}
-
-/** Rejects with the deadline's reason once it aborts; never rejects unobserved. */
-function deadlineExpiry(signal: AbortSignal) {
-  const expired = new Promise<never>((_resolve, reject) => {
-    signal.addEventListener("abort", () => reject(signal.reason), { once: true });
-  });
-  expired.catch(() => {});
-  return expired;
 }
 
 function isTimeout(error: unknown) {
@@ -83,8 +70,6 @@ async function replyFromResponse(response: Response): Promise<SiteSearchProvider
 export function createSiteSearchWorkerProvider(dependencies: {
   origin: string | undefined;
   fetch: Fetch;
-  /** Google-signed identity whose audience is the Worker origin. */
-  identityToken(audience: string): Promise<string>;
   timeoutMs: number;
   correlationId?(): string | undefined;
 }): SiteSearchProvider {
@@ -97,18 +82,13 @@ export function createSiteSearchWorkerProvider(dependencies: {
       if (!target) return { status: "unavailable" };
       const headers = requestHeaders(dependencies.correlationId?.());
 
-      // The deadline covers identity acquisition and every Worker call.
+      // The deadline covers every Worker call.
       deadline ??= AbortSignal.timeout(dependencies.timeoutMs);
       if (deadline.aborted) return { status: "timeout" };
       const signal = deadline;
-      const expired = deadlineExpiry(signal);
       let response: Response;
       try {
-        if (!target.loopback) {
-          const token = await Promise.race([dependencies.identityToken(target.url.origin), expired]);
-          headers.set("authorization", `Bearer ${token}`);
-        }
-        response = await dependencies.fetch(target.url, {
+        response = await dependencies.fetch(target, {
           method: "POST",
           headers,
           body: JSON.stringify(types ? { query, types } : { query }),

@@ -1,5 +1,3 @@
-import type { JWTVerifyGetKey } from "jose";
-import { isGoogleServiceIdentity } from "@tudomacae/service-identity";
 import { hybridSearch } from "./hybridSearch";
 import { embeddingModel, ownIndexBindings } from "./ownIndex";
 
@@ -139,8 +137,11 @@ function searchOwnIndex(env: Env, searchRequest: SearchRequest) {
   } }, searchRequest, siteOrigin);
 }
 
-export function createSiteSearchWorker(dependencies: { keys?: JWTVerifyGetKey; now?: () => number; boundRenderer?: boolean } = {}) {
-  const now = dependencies.now ?? (() => performance.now());
+/**
+ * Answers every public HTTP request with 401: only the `WebRenderer` service binding in
+ * `entry.ts` searches, so the workers.dev URL has no legitimate caller.
+ */
+export function createPublicSiteSearchWorker() {
   let lastAuthorizationSignalAt = -Infinity;
   // Unauthenticated traffic cannot create unbounded diagnostic logs.
   function signalUnauthorized(env: Env) {
@@ -150,6 +151,17 @@ export function createSiteSearchWorker(dependencies: { keys?: JWTVerifyGetKey; n
     console.error(JSON.stringify({ event: "site_search_worker", service: "cloudflare-worker", environment: "production",
       release: env.WORKER_VERSION?.id ?? "unknown", outcome: "unauthorized", statusClass: "4xx" }));
   }
+  return {
+    async fetch(_request: Request, env: Env): Promise<Response> {
+      signalUnauthorized(env);
+      return json(401, { error: "unauthorized" });
+    },
+  };
+}
+
+/** Serves a caller that a service binding already proved. */
+export function createSiteSearchWorker(dependencies: { now?: () => number } = {}) {
+  const now = dependencies.now ?? (() => performance.now());
 
   /** The own index's answer, or null when it failed and AI Search must answer instead. */
   async function answerFromOwnIndex(request: Request, env: Env, searchRequest: SearchRequest, startedAt: number) {
@@ -190,10 +202,6 @@ export function createSiteSearchWorker(dependencies: { keys?: JWTVerifyGetKey; n
   }
   return {
     async fetch(request: Request, env: Env, context?: Pick<ExecutionContext, "waitUntil">): Promise<Response> {
-      if (!dependencies.boundRenderer && !await isGoogleServiceIdentity(request, { audience: env.OIDC_AUDIENCE, serviceAccount: env.OIDC_SERVICE_ACCOUNT }, dependencies.keys)) {
-        signalUnauthorized(env);
-        return json(401, { error: "unauthorized" });
-      }
       if (request.method !== "POST" || new URL(request.url).pathname !== "/search") return json(404, { error: "not_found" });
 
       const searchRequest = await readRequest(request);
@@ -209,8 +217,7 @@ export function createSiteSearchWorker(dependencies: { keys?: JWTVerifyGetKey; n
   };
 }
 
-const worker = createSiteSearchWorker();
 /** Serves the `WebRenderer` entrypoint in `entry.ts`: the service binding already proves the caller. */
-export const serveBoundRenderer = createSiteSearchWorker({ boundRenderer: true }).fetch;
+export const serveBoundRenderer = createSiteSearchWorker().fetch;
 
-export default { fetch: worker.fetch } satisfies ExportedHandler<Env>;
+export default { fetch: createPublicSiteSearchWorker().fetch } satisfies ExportedHandler<Env>;

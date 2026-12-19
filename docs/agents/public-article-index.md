@@ -15,23 +15,15 @@ flag state before rollback.
 
 ## Runtime and Worker configuration
 
-`PUBLIC_ARTICLE_INDEX_URL` must be the HTTPS origin of the index Worker, without a
-path, query, credentials or fragment. Configure only the runtime identity verified
-for release. Each mutation runtime needs an independent metadata identity probe
-before its runtime is configured or its mutations are qualified; one runtime's probe
-does not verify another. There is no static bearer credential. The Worker audience
-is exactly its HTTPS origin.
+Workers reach the index only through service bindings; its public HTTP handler answers
+every request with 401 and logs `public_article_index_worker` (`failure: "authorization"`)
+at most once a minute, and `bin/deploy-workers-production.mjs` probes that 401 after
+each deploy. The Worker requires only the `DB` D1 binding.
 
-The Worker requires the `DB` D1 binding, `OIDC_AUDIENCE` and
-`OIDC_SERVICE_ACCOUNT` (the verified email of its permitted runtime account). If
-mutation runtimes use different identities, verify and qualify their access separately
-before release; a Worker accepts only its one explicitly configured account.
-
-Workers reach the index through the `ArticleIndexWriter` entrypoint
-(`apps/public-article-index/writer.ts`) instead of HTTP, because they cannot mint the
-Google identity token. Only a Worker whose configuration binds that entrypoint can
-call it, so the binding is the caller's identity. `publish` and `retire` apply the same
-version and tombstone rules as the HTTP routes and answer `confirmed`, `stale` or
+Writers use the `ArticleIndexWriter` entrypoint (`apps/public-article-index/writer.ts`);
+the web Worker's sitemap reads through `ArticleIndexReader`. Only a Worker whose
+configuration binds an entrypoint can call it, so the binding is the caller's identity.
+`publish` and `retire` apply the version and tombstone rules and answer `confirmed`, `stale` or
 `invalid`; a storage failure logs `public_article_index_worker` with the caller's
 `correlationId` and rejects. The API
 Worker binds it as `ARTICLE_INDEX` only when its deploy sets `PUBLIC_ARTICLE_INDEX_SERVICE`
@@ -40,7 +32,7 @@ Verify with `pnpm --filter public-article-index-worker run test` and
 `pnpm exec vitest run --config vitest.worker.config.mts apps/api-worker/tests/editorialBlogDistribution.runtime.test.ts`.
 
 `apps/public-article-index/wrangler.jsonc` keeps local defaults and declares the
-production D1 binding and permitted runtime identity under `env.production`.
+production D1 binding under `env.production`.
 Production commands require `--env production`. Apply both migrations and verify the deployed
 Worker through [Production delivery](production-delivery.md) before configuring application runtimes. Read promotion belongs to the release
 ticket; reconcile and verify every mutation runtime before promoting a read revision.
@@ -79,32 +71,26 @@ and field names.
 ## Local and E2E verification
 
 `pnpm --filter public-article-index-worker run test` bundles the actual Worker and runs
-its handlers against Miniflare's D1. Tests supply a generated signing key through the
-JWKS network boundary; production always uses Google's JWKS and has no test-mode
-bypass or configurable issuer/key endpoint.
+its entrypoints against Miniflare's D1 through a bound caller Worker.
 
 The root consumer checks run with `pnpm run test:worker bin/articleIndexConsumer.runtime.test.ts`.
-They exercise the build artifact over HTTP without importing Worker implementation.
+They exercise the build artifact through its reader binding without importing Worker implementation.
 `@tudomacae/article-index-test-runtime` is test infrastructure shared by runtime tests
 and the E2E preload; its controlled build callback receives a temporary output directory.
 `pnpm --filter public-article-index-worker run build` produces the Worker bundle and
 ordered SQL migrations in `dist/`. The root preload uses that workspace command.
 
-Worker runtime tests prove SQL and OIDC contracts. The E2E stack explicitly
-preloads `bin/articleIndexTestPreload.mjs` into its server processes, connecting the
-production HTTP client to the actual Worker bundle and disposable Miniflare D1.
-Reads use that Worker; write requests receive a controlled HTTP 503 at the network
-boundary so existing Newsroom journeys retain their warning and retry coverage.
-Worker runtime tests separately prove successful writes and their D1 effects.
-Generated test identities and keys enter only at the metadata and JWKS network
-boundaries. The preload requires the test environment, a loopback `AUTHENTICATION_API_URL`
-(the API Worker fixture) and the test Worker origin; production does not load it. Live identity, IAM and D1 parity remain
-release evidence.
+Worker runtime tests prove the SQL contracts. The Node renderer's sitemap still reads
+`GET /summaries?at=` from `PUBLIC_ARTICLE_INDEX_URL`, a route no deployed Worker
+serves: the E2E stack preloads `bin/articleIndexTestPreload.mjs` into its server
+processes, and the test runtime answers that read through the actual Worker bundle's
+reader entrypoint and disposable Miniflare D1. Write requests receive a controlled
+HTTP 503 at the network boundary. The preload requires the test environment, a loopback `AUTHENTICATION_API_URL`
+(the API Worker fixture) and the test Worker origin; production does not load it. Live D1 parity remains release evidence.
 
-Editorial confirmation deliberately waits for the post-commit current-state read,
-metadata identity acquisition (5-second timeout) and Worker response (10-second
-timeout). During degradation this can add up to roughly 15 seconds plus the canonical
-read, with unknown normal latency and concurrency impact. The synchronous confirmation
+Editorial confirmation deliberately waits for the post-commit current-state read
+and Worker response (10-second timeout). During degradation this can add up to
+roughly 10 seconds plus the canonical read, with unknown normal latency and concurrency impact. The synchronous confirmation
 makes a failed distribution visible without the queue prohibited by the spec. Verify
 mutation latency and timeout rates before release; a repeated distribution never
 repeats the canonical write.

@@ -2,8 +2,6 @@ import { requestCorrelationContextKey } from "@tudomacae/www-origin-routing/corr
 import { requestCorrelationId } from "@tudomacae/www-origin-routing/contract";
 import { context, trace } from "@opentelemetry/api";
 import { createAuthenticationClient, type IdentityAccount } from "./client";
-import { createRuntimeIdentityReader } from "./runtime-identity";
-const runtimeIdentity = createRuntimeIdentityReader({ fetch: (...args) => fetch(...args) });
 export class IdentityAccountMissing extends Error {
   readonly code = "identity/account-not-found";
   constructor() {
@@ -16,9 +14,7 @@ export function configuredAuthenticationClient() {
   return createAuthenticationClient({
     origin: process.env.AUTHENTICATION_API_URL,
     publicOrigin: process.env.PUBLIC_APP_ORIGIN,
-    ...((process.env.K_SERVICE || process.env.AUTHENTICATION_TEST_SERVICE_TOKEN)
-      ? { runtimeIdentityToken: cachedServiceIdentityToken }
-      : {}),
+    ...(process.env.AUTHENTICATION_TEST_SERVICE_TOKEN ? { runtimeIdentityToken: requiredFixtureServiceToken } : {}),
     diagnostics: {
       context() {
         const span = trace.getSpanContext(context.active());
@@ -47,29 +43,23 @@ export function configuredAuthenticationClient() {
       || process.env.NODE_ENV === "development",
   });
 }
-/** The e2e build and `next dev` reach the loopback API Worker fixture, which signs no runtime identity. */
-function presentsFixtureToken(audience: string) {
-  return (process.env.NEXT_PUBLIC_APP_ENV === "test" || process.env.NODE_ENV === "development")
-    && Boolean(process.env.AUTHENTICATION_TEST_SERVICE_TOKEN)
+/**
+ * The e2e build and `next dev` reach the loopback API Worker fixture over HTTP; the fixture
+ * treats this token as the web Worker's service binding. Every other runtime presents nothing:
+ * the deployed web Worker reaches the API Worker through its binding.
+ */
+export function fixtureServiceToken(audience: string): string | undefined {
+  const local = (process.env.NEXT_PUBLIC_APP_ENV === "test" || process.env.NODE_ENV === "development")
     && ["localhost", "127.0.0.1"].includes(new URL(audience).hostname);
+  return local ? process.env.AUTHENTICATION_TEST_SERVICE_TOKEN || undefined : undefined;
 }
-export async function serviceIdentityToken(audience: string) {
-  if (presentsFixtureToken(audience))
-    return process.env.AUTHENTICATION_TEST_SERVICE_TOKEN!;
-  return runtimeIdentity.read(audience);
-}
-async function cachedServiceIdentityToken(audience: string) {
-  if (presentsFixtureToken(audience))
-    return process.env.AUTHENTICATION_TEST_SERVICE_TOKEN!;
-  const token = runtimeIdentity.cached(audience);
-  if (!token) throw new Error("Runtime identity unavailable");
+async function requiredFixtureServiceToken(audience: string) {
+  const token = fixtureServiceToken(audience);
+  if (!token) throw new Error("Fixture service token unavailable");
   return token;
 }
 async function readBetterAuthIdentity(uid: string): Promise<IdentityAccount> {
-  const account = await configuredAuthenticationClient().identity(
-    uid,
-    serviceIdentityToken,
-  );
+  const account = await configuredAuthenticationClient().identity(uid, fixtureServiceToken);
   if (!account) throw new IdentityAccountMissing();
   return account;
 }

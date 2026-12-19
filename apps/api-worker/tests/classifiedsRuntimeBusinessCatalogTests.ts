@@ -57,6 +57,18 @@ test("business catalog continues past a page the byte window cut short", async (
   expect([...first.items, ...rest].map(item => item.id).sort()).toEqual(["a", "b", "c", "d"]);
 });
 
+test("business catalog pages the rest of one read the response budget cut", async () => {
+  await catalogTaxonomy();
+  // 22 legacy bodies of 400 KB overflow the one-read budget of 8 pages; the rest comes from paged reads.
+  const large = (index: number) => business(`l${String(index).padStart(2, "0")}`, `Legado ${String(index).padStart(2, "0")}`, { description: "x".repeat(400_000) });
+  for (let index = 0; index < 22; index += 2) await seed(large(index), large(index + 1));
+  await seed(business("z", "Zulu"));
+
+  const sitemap = ids.parse((await capability("business.sitemap", null, anonymous)).value);
+
+  expect(sitemap).toEqual([...Array.from({ length: 22 }, (_, index) => `l${String(index).padStart(2, "0")}`), "z"]);
+});
+
 test("business catalog sitemap, represented areas and preview read every D1 page", async () => {
   await catalogTaxonomy();
   await seed(...Array.from({ length: 30 }, (_, index) => business(`p${String(index).padStart(2, "0")}`, `Negócio ${String(index).padStart(2, "0")}`)));
@@ -131,4 +143,18 @@ test("business referral partners lists only public partners without a session, i
   const three = await capability("business.referralPartners", { id: "ana" }, anonymous);
   expect(partners.parse(three.value).referred).toEqual([{ id: "duda" }, { id: "caio" }, { id: "bia" }]);
   expect(statements(three.metrics)).toBe(statements(one.metrics));
+});
+
+test("an uncached catalog read reaches D1 a fixed number of times, whatever the catalog's size", async () => {
+  // Each D1 batch is a round trip from the visitor's data center to the primary; a read that pages Perfis
+  // or checks Áreas one by one grows with the catalog and took ~5 s in production.
+  const areas = ["one", "two", "three", "four"].map(id => ({ categoryId: "category", subcategoryId: id }));
+  await seed(category("category"), ...areas.map(area => subcategory(area.subcategoryId, "category")));
+  await seed(...Array.from({ length: 60 }, (_, index) =>
+    business(`p${String(index).padStart(2, "0")}`, `Negócio ${index}`, { activityAreas: [areas[index % areas.length]] })));
+
+  const listed = await capability("business.list", { categoryId: "category" }, anonymous);
+
+  expect(page.parse(listed.value).items).toHaveLength(20);
+  expect(listed.metrics.length).toBeLessThanOrEqual(2);
 });

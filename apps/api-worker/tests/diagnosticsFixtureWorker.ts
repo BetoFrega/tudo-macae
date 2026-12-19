@@ -1,18 +1,21 @@
 import { createApiWorker } from "../index";
 import { createClassifiedsPersistence } from "../classifieds";
 import type { AuthenticationDiagnosticEvent } from "@tudomacae/authentication/diagnostics";
-import { createLocalJWKSet, type JSONWebKeySet } from "jose";
+import { createD1RequestUsage } from "../lib/d1RequestUsage";
+
+const d1UsageEvents: unknown[] = [];
+const info = console.info.bind(console);
+console.info = (...values: unknown[]) => {
+  const record = typeof values[0] === "string" && values[0].startsWith("{") ? JSON.parse(values[0]) as { event?: string } : undefined;
+  if (record?.event === "api.request.d1_usage") d1UsageEvents.push(record);
+  info(...values);
+};
 
 const events: AuthenticationDiagnosticEvent[] = [];
-let identityVerifications = 0;
 const fixture = {
-  async fetch(request: Request, env: Env & { TEST_SERVICE_KEYS: JSONWebKeySet }, execution: ExecutionContext) {
+  async fetch(request: Request, env: Env, execution: ExecutionContext) {
     if (new URL(request.url).pathname === "/__diagnostics") return Response.json(events.splice(0));
-    if (new URL(request.url).pathname === "/__identity-verifications") {
-      const count = identityVerifications;
-      identityVerifications = 0;
-      return Response.json({ count });
-    }
+    if (new URL(request.url).pathname === "/__d1-usage") return Response.json(d1UsageEvents.splice(0));
     const fault = request.headers.get("x-fixture-fault");
     const diagnosticsEnabled = request.headers.get("x-fixture-diagnostics") !== "off";
     let keepAliveJobs = 0;
@@ -48,18 +51,14 @@ const fixture = {
         return typeof value === "function" ? value.bind(target) : value;
       },
     });
+    const d1Usage = createD1RequestUsage();
     const response = await createApiWorker({
-      classifiedsPersistence: () => createClassifiedsPersistence({ database: env.CLASSIFIEDS_DB }),
-      serviceKeys: async (header, token) => {
-        identityVerifications++;
-        if (fault === "runtime_identity_hung") await new Promise(() => {});
-        if (fault === "runtime_identity_delayed") {
-          const delayed = new Promise<void>(resolve => setTimeout(resolve, 5500));
-          execution.waitUntil(delayed);
-          await delayed;
-        }
-        return await createLocalJWKSet(env.TEST_SERVICE_KEYS)(header, token);
-      },
+      d1Usage,
+      reportOperation: d1Usage.nameOperation,
+      classifiedsQualification: async () => true,
+      classifiedsPersistence: () => createClassifiedsPersistence({ database: env.CLASSIFIEDS_DB, observe: d1Usage.observe }),
+      // Stands in for a call through the `WebRenderer` service binding.
+      ...(request.headers.get("x-fixture-bound-renderer") === "1" ? { boundRenderer: true } : {}),
       ...(diagnosticsEnabled ? { writeDiagnostic: (event: AuthenticationDiagnosticEvent) => events.push(event) } : {}),
       sampleDiagnosticSuccess: () => true,
     }).fetch(request, { ...env, AUTHENTICATION_DB: database, AUTHENTICATION_DIAGNOSTICS_ENABLED: diagnosticsEnabled ? "true" : "false" }, context);

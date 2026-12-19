@@ -4,7 +4,6 @@ import { isClassifiedsPhotoRoute } from "./lib/classifiedsPhotoHttp";
 import { isClassifiedsCanonicalRoute } from "./lib/classifiedsCanonical";
 import { isEdgeRequestId, requestCorrelationId, requestCorrelationIdHeader } from "@tudomacae/www-origin-routing/contract";
 import { authenticationRequestId, createAuthenticationDiagnostics, type AuthenticationDiagnosticEvent } from "@tudomacae/authentication/diagnostics";
-import { isGoogleServiceIdentity } from "@tudomacae/service-identity";
 import { isClassifiedsRequestId } from "@tudomacae/classifieds-client/protocol";
 import { classifiedsFailureCause } from "./diagnostics";
 import { serveApiRequest } from "./lib/serveApiRequest";
@@ -197,10 +196,8 @@ export function createApiWorker(dependencies: WorkerDependencies = {}) {
       const requestId = resolveRequestId(request, classifiedsRequest);
       const state: RequestState = { correlationId: edgeCorrelationId(request), responseFinalized: false };
       const parentCorrelationId = requestCorrelationId(request.headers.get(requestCorrelationIdHeader));
-      let runtimeIdentity: Promise<boolean> | undefined;
-      const verifyRuntimeIdentity = () => runtimeIdentity ??= dependencies.boundRenderer
-        ? Promise.resolve(true)
-        : isGoogleServiceIdentity(request, { audience: env.OIDC_AUDIENCE, serviceAccount: env.OIDC_SERVICE_ACCOUNT }, dependencies.serviceKeys);
+      // Only the `WebRenderer` service binding proves the web runtime; public HTTP never does.
+      const verifyRuntimeIdentity = () => Promise.resolve(dependencies.boundRenderer === true);
       const diagnostics = createAuthenticationDiagnostics({
         service: "api-worker", environment: env.WORKERS_ENVIRONMENT,
         release: env.CF_VERSION_METADATA?.id, requestId, correlationId: state.correlationId,
@@ -282,6 +279,7 @@ export function createApiWorker(dependencies: WorkerDependencies = {}) {
       }
       state.responseFinalized = true;
       watchdog.complete();
+      dependencies.d1Usage?.log({ env, pathname, requestId, status: response.status, correlationId: state.correlationId });
       return finalizeResponse(response, context);
     },
   } satisfies ExportedHandler<Env>;

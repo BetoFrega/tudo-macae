@@ -1,11 +1,10 @@
 import { createSiteSearch, type SiteSearchFilter, type SiteSearchRecord, type SiteSearchResponse } from "@tudomacae/site-search/search";
 import { createSiteSearchWorkerProvider } from "@tudomacae/site-search/providers";
-import { metadataIdentityToken } from "./runtimeIdentity";
 
 /** The origin AI Search crawls; results elsewhere are discarded. */
 const crawledSiteOrigin = "https://www.tudomacae.com.br";
 // AI Search took 0.6–6.4 s (median 3.5 s) on 2026-09-27 while reindexing; one
-// deadline covers identity, the filtered search and its unfiltered retry.
+// deadline covers the filtered search and its unfiltered retry.
 const providerTimeoutMs = 15_000;
 
 function operationalContext() {
@@ -41,7 +40,6 @@ export function searchSite(
     provider: createSiteSearchWorkerProvider({
       origin: process.env.SITE_SEARCH_URL,
       fetch: (...args) => fetch(...args),
-      identityToken: metadataIdentityToken,
       timeoutMs: providerTimeoutMs,
       correlationId: () => request.traceId,
     }),

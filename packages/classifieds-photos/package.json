@@ -5,8 +5,7 @@
   "exports": {
     ".": "./index.ts",
     "./transfer": "./transfer.ts",
-    "./paths": "./paths.ts",
-    "./inventory": "./inventory.ts"
+    "./paths": "./paths.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",

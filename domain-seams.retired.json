@@ -1,5 +1,9 @@
 [
   {
+    "id": "classifieds-photo-inventory",
+    "reason": "The Firebase photo export is over and no further transfer is planned (docs/agents/classifieds-cutover.md); createPhotoInventory generated that export and had no consumer, only its own test and probe."
+  },
+  {
     "id": "authentication-session-workspace",
     "reason": "Next resolves sessions through the API Worker (Better Auth on D1); createSessionResolver had no consumer after the Firebase Auth branch left the code."
   },
@@ -90,5 +94,25 @@
   {
     "id": "workspace-ad-image-upload",
     "reason": "Ad photo upload goes through the Classifieds photo client and the API Worker owns the photo lifecycle; createAdImageUpload had no production consumer, only its own test and probe."
+  },
+  {
+    "id": "article-catalog",
+    "reason": "Article pages read through the Blog clients and the API Worker; createArticleCatalog had no production consumer, only its own test and probe."
+  },
+  {
+    "id": "sanitized-media-content-workspace",
+    "reason": "The API Worker reads sanitized media bytes itself and only reuses sanitizedMediaPath; createSanitizedMediaContent had no production consumer, only its own test and probe."
+  },
+  {
+    "id": "editorial-live-roles",
+    "reason": "Editorial authority is checked by the API Worker; createEditorialRoleAccess and isActiveEditor lost their Firebase consumers and had no production consumer, only their own test and probe."
+  },
+  {
+    "id": "workspace-editorial-sourcing-permissions",
+    "reason": "The API Worker persists Source permissions itself and only reuses sourcePermissionCapabilities and sourcePermissionPolicy; createSourcePermissions lost its Firebase consumer and had no production consumer, only its own test and probe."
+  },
+  {
+    "id": "workspace-ad-pending-publication-images",
+    "reason": "Pending Ad photos are saved through the Classifieds photo client and the API Worker; createPendingPublicationImageSync had no production consumer, only its own tests and probe. The module keeps PendingPhoto and PendingPhotoConflict, which the app still uses."
   }
 ]

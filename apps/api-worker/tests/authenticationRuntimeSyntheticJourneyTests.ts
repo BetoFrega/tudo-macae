@@ -81,6 +81,8 @@ test("a production journey's Businesses and Perfis stay out of the catalog, and 
   const business = z.object({ id: z.string() }).parse(await (await seed(worker, `Bearer ${journeyToken}`)).json());
   const journey = await signUp(worker, "jornada+1@tests.tudomacae.com.br");
   const journeyProfile = await client.write<string>("profiles.create", profile("Jornada de Teste"), journey.credential);
+  // A run that stops before publishing leaves an unpublished Anúncio, which only its owner can see.
+  await client.write("publications.save", { id: "journey-draft", title: "Teste Jornada", text: "Anúncio fictício do teste automático.", categoryId: category.record.id, subcategoryId: subcategory.record.id }, journey.credential);
   const person = await signUp(worker, "pessoa@example.com");
   const personProfile = await client.write<string>("profiles.create", profile("Pessoa Real"), person.credential);
 
@@ -97,7 +99,7 @@ test("a production journey's Businesses and Perfis stay out of the catalog, and 
   expect(await (await cleanUp(worker, { businessId: business.id, email: "jornada+1@tests.tudomacae.com.br" })).json()).toEqual({ business: "deleted", account: "deleted" });
   expect(await (await cleanUp(worker, { businessId: business.id, email: "jornada+1@tests.tudomacae.com.br" })).json()).toEqual({ business: "absent", account: "absent" });
 
-  const left = await records.prepare("SELECT id FROM classifieds_records WHERE kind IN ('profile','operation') AND id IN (?,?,?) AND namespace<>'advertiser_profile_creation_operations'").bind(business.id, journeyProfile, personProfile).all<{ id: string }>();
+  const left = await records.prepare("SELECT id FROM classifieds_records WHERE kind IN ('profile','ad','operation') AND id IN (?,?,?,'journey-draft') AND namespace<>'advertiser_profile_creation_operations'").bind(business.id, journeyProfile, personProfile).all<{ id: string }>();
   expect(left.results.map(row => row.id)).toEqual([personProfile]);
   const users = await accounts.prepare("SELECT email FROM user WHERE id IN (?,?)").bind(journey.uid, person.uid).all<{ email: string }>();
   expect(users.results.map(row => row.email)).toEqual(["pessoa@example.com"]);

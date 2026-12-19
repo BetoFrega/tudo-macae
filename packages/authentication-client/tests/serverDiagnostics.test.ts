@@ -1,4 +1,4 @@
-import { RequestCorrelationPropagator, requestCorrelationContextKey } from "@tudomacae/www-origin-routing/correlation";
+import { RequestCorrelationPropagator } from "@tudomacae/www-origin-routing/correlation";
 import { createWwwOriginRouter } from "@tudomacae/www-origin-routing/router";
 import { afterEach, expect, test, vi } from "vitest";
 import { context, propagation, ROOT_CONTEXT, trace, type TextMapPropagator } from "@opentelemetry/api";
@@ -44,80 +44,6 @@ test("SSR calls join the active Next trace even when that trace is unsampled", a
     expect(log).toHaveBeenCalledOnce();
     expect(JSON.parse(String(log.mock.calls[0][0]))).toMatchObject({ traceId, parentSpanId: spanId, failureCategory: "http_5xx" });
     expect(String(log.mock.calls[0][0])).not.toContain("private-cookie-sentinel");
-  }
-  finally { await provider.shutdown(); }
-});
-
-async function settlesWithin(call: Promise<unknown>, milliseconds: number): Promise<"completed" | "timed-out"> {
-  let timeoutId: ReturnType<typeof setTimeout> | undefined;
-  const outcome = await Promise.race([
-    call.then(() => "completed" as const),
-    new Promise<"timed-out">((resolve) => {
-      timeoutId = setTimeout(() => resolve("timed-out"), milliseconds);
-    }),
-  ]);
-  clearTimeout(timeoutId);
-  return outcome;
-}
-
-function expectCorrelationFailure(call: unknown[] | undefined, correlationFailure: string) {
-  expect(JSON.parse(String(call?.[0]))).toMatchObject({
-    event: "authentication.client.correlation_failed",
-    outcome: "degraded",
-    severity: "ERROR",
-    correlationFailure,
-  });
-}
-
-test("Cloud Run SSR fails open while identity warms, then attaches cached identity and correlation", async () => {
-  vi.stubEnv("AUTHENTICATION_API_URL", "https://api.test");
-  vi.stubEnv("PUBLIC_APP_ORIGIN", "https://www.test");
-  vi.stubEnv("AUTHENTICATION_DIAGNOSTICS_ENABLED", "true");
-  vi.stubEnv("K_SERVICE", "www-production");
-  const correlationId = "8f1e2d3c-4b5a-4978-8a9b-123456789abc";
-  const payload = btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 120 }))
-    .replace(/=/gu, "").replace(/\+/gu, "-").replace(/\//gu, "_");
-  const token = `header.${payload}.signature`;
-  const metadataRequests: { url: URL; headers: Headers }[] = [];
-  const requests: { url: string; headers: Headers }[] = [];
-  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-  const info = vi.spyOn(console, "log").mockImplementation(() => {});
-  let finishMetadata!: (response: Response) => void;
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, options) => {
-    const url = String(input);
-    if (url.startsWith("http://metadata.google.internal/")) {
-      metadataRequests.push({ url: new URL(url), headers: new Headers(options?.headers) });
-      return new Promise<Response>((resolve) => {
-        finishMetadata = resolve;
-      });
-    }
-    requests.push({ url, headers: new Headers(options?.headers) });
-    return new Response(null, { status: 401, headers: { "x-authentication-protocol": "1" } });
-  });
-  const provider = registerTracing();
-  try {
-    const publicCall = () => context.with(context.active().setValue(requestCorrelationContextKey, correlationId), async () => {
-      await expect(configuredAuthenticationClient().session("session-fixture"))
-        .rejects.toThrow("Authentication operation refused");
-    });
-    expect(await settlesWithin(publicCall(), 100)).toBe("completed");
-    expect(metadataRequests).toHaveLength(1);
-    expect(metadataRequests[0]?.url.searchParams.get("audience")).toBe("https://api.test");
-    expect(metadataRequests[0]?.headers.get("Metadata-Flavor")).toBe("Google");
-    expect(requests).toHaveLength(1);
-    expect(requests[0]?.headers.has("authorization")).toBe(false);
-    expect(requests[0]?.headers.get("x-correlation-id")).toBe(correlationId);
-    finishMetadata(new Response(token));
-    await new Promise(resolve => setTimeout(resolve, 0));
-    await publicCall();
-    expect(metadataRequests).toHaveLength(1);
-    expect(requests).toHaveLength(2);
-    expect(requests[1]?.url).toBe("https://api.test/api/trpc/session?input=null");
-    expect(requests[1]?.headers.get("authorization")).toBe(`Bearer ${token}`);
-    expect(requests[1]?.headers.get("x-correlation-id")).toBe(correlationId);
-    expectCorrelationFailure(errors.mock.calls[0], "identity_unavailable");
-    expectCorrelationFailure(errors.mock.calls[1], "parent_not_retained");
-    expect(info).not.toHaveBeenCalled();
   }
   finally { await provider.shutdown(); }
 });

@@ -3,6 +3,7 @@
 import { AdOperationError } from "@tudomacae/ads/operationError";
 import { PhotoError } from "@tudomacae/classifieds-photos";
 import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
+import { ClassifiedsValidationError } from "@tudomacae/classifieds-client/validationDiagnostic";
 import { assertEmailAllowsPublication } from "@tudomacae/ads/publicationEligibility";
 import type { PublicationReview } from "@tudomacae/ads/client";
 
@@ -69,7 +70,10 @@ function isExpectedFailure(error: unknown): boolean {
   return expectedFailureMessages.has(error.message) || expectedFailurePrefixes.some(prefix => error.message.startsWith(prefix));
 }
 type PublicationOperation = "publish" | "delete" | "save_draft" | "save_profile";
-/** `requestId` and `code` join a Classifieds failure to the API Worker's own log line for the same call. */
+/**
+ * `requestId` and `code` join a Classifieds failure to the API Worker's own log line for the same call. A request the
+ * API Worker rejected as invalid has no such line, so its `validation` diagnostic names the failing field or code frame.
+ */
 function logMutationFailure(event: string, outcome: string, operation: PublicationOperation, operationId: string, error: unknown, stage?: string) {
   console.error(JSON.stringify({
     event, service: process.env.K_SERVICE ?? "next",
@@ -77,6 +81,7 @@ function logMutationFailure(event: string, outcome: string, operation: Publicati
     outcome, operation, operationId, ...(stage ? { stage } : {}),
     route: "server-action:ads.pending-publication", cause: error instanceof Error ? error.name : "UnknownError",
     ...(error instanceof ClassifiedsRequestError ? { requestId: error.requestId, code: error.code, serverReportedFailure: error.serverReportedFailure } : {}),
+    ...(error instanceof ClassifiedsValidationError ? { validation: error.diagnostic ?? null } : {}),
   }));
 }
 const photoUnavailableMessage = "A foto salva não está disponível. Remova ou substitua a foto e tente publicar novamente.";

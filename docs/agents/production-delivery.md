@@ -13,8 +13,7 @@ run typecheck, the web Worker build when present and its bundle smoke
 (`node bin/web-bundle-smoke.mjs`, below), typecheck, build and tests of
 every Worker app (PR checks cover only affected apps), lint, Worker contracts,
 both Vitest tiers plus `build:check`, and the complete E2E collection
-(`pnpm run test:e2e:full`) on a disposable local stack. Test jobs receive no production secrets or
-Google identity.
+(`pnpm run test:e2e:full`) on a disposable local stack. Test jobs receive no production secrets.
 
 The bundle smoke serves the Build Output (`.cloudflare/output`) with `vite preview` and requires one page per
 route family (`PAGES` in `bin/web-bundle-smoke.mjs`) to answer 200 with a closed document

@@ -12,8 +12,7 @@ interface __BaseEnv_Env {
 	CF_VERSION_METADATA: WorkerVersionMetadata;
 	PUBLIC_APP_ORIGIN: string;
 	EMAIL_FROM: string;
-	OIDC_AUDIENCE: string;
-	OIDC_SERVICE_ACCOUNT: string;
+	API_ORIGIN: string;
 	WORKERS_ENVIRONMENT: string;
 	AUTHENTICATION_DIAGNOSTICS_ENABLED: string;
 	TURNSTILE_ENFORCEMENT: string;
@@ -36,5 +35,5 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "PUBLIC_APP_ORIGIN" | "EMAIL_FROM" | "OIDC_AUDIENCE" | "OIDC_SERVICE_ACCOUNT" | "WORKERS_ENVIRONMENT" | "AUTHENTICATION_DIAGNOSTICS_ENABLED" | "TURNSTILE_ENFORCEMENT" | "PUBLIC_IMAGE_PURGE_ZONE_ID" | "PUBLIC_IMAGE_ORIGIN" | "POSTHOG_PROJECT_TOKEN" | "BETTER_AUTH_SECRET">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "PUBLIC_APP_ORIGIN" | "EMAIL_FROM" | "API_ORIGIN" | "WORKERS_ENVIRONMENT" | "AUTHENTICATION_DIAGNOSTICS_ENABLED" | "TURNSTILE_ENFORCEMENT" | "PUBLIC_IMAGE_PURGE_ZONE_ID" | "PUBLIC_IMAGE_ORIGIN" | "POSTHOG_PROJECT_TOKEN" | "BETTER_AUTH_SECRET">> {}
 }

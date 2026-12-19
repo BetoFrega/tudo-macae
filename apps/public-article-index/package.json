@@ -10,10 +10,6 @@
     "deploy": "wrangler deploy --env production",
     "migrate": "wrangler d1 migrations apply DB --remote --env production"
   },
-  "dependencies": {
-    "@tudomacae/service-identity": "workspace:*",
-    "jose": "^6.3.1"
-  },
   "devDependencies": {
     "@tudomacae/article-index-test-runtime": "workspace:*",
     "@cloudflare/workers-types": "^5.20261214.1",

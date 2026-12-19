@@ -51,6 +51,9 @@ export interface RecordPage {
 }
 /** Sitemap projection of one Anúncio; values come from its stored body unvalidated. */
 export interface AdSitemapRow { id: string; slug: unknown; lastModified: unknown }
+export interface CatalogActivityArea { categoryId: string; subcategoryId: string }
+/** `complete` is false when the response budget cut the Perfis; page the rest pinned to `version`. */
+export interface BusinessCatalogRows { profiles: StoredRecord[]; activeAreas: CatalogActivityArea[]; version: number; complete: boolean }
 export interface OperationIntent {
   actorId: string;
   key: string;
@@ -86,6 +89,8 @@ export interface PersistenceMetrics {
   durationMs: number;
   maxParameters: number;
   maxSqlBytes: number;
+  /** The batch reached D1 and threw; it reports no rows. */
+  failed?: boolean;
 }
 export interface ClassifiedsPersistence {
   transferVersion(): Promise<number>;
@@ -102,6 +107,8 @@ export interface ClassifiedsPersistence {
   page(query: RecordQuery, expectedVersion?: number): Promise<RecordPage>;
   /** Newest active, published, non-deleting Anúncios in one statement; `limit` is at most `AD_SITEMAP_READ_LIMIT`. */
   adSitemap(limit: number): Promise<AdSitemapRow[]>;
+  /** Every Perfil in normalized-title order (optionally one Área's) and every active Área, in one batch. */
+  businessCatalog(filter: { activityArea?: CatalogActivityArea }): Promise<BusinessCatalogRows>;
   /** Decision may repeat on a verified concurrent write; no external effects. */
   transact<T extends Json>(intent: OperationIntent | null, decide: (tx: Transaction) => Promise<T>): Promise<{ value: T; replayed: boolean }>;
   /** Constant-size confirmation evidence; full associated contents are paged. */

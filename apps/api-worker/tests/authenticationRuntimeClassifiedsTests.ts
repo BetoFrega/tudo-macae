@@ -7,16 +7,13 @@ import { start, serviceToken, authenticationDatabase, classifiedsDatabase } from
 
 const sessionCookie = (response: { headers: { getSetCookie(): string[] } }) => response.headers.getSetCookie().find(item => item.startsWith("session="))!.split(";")[0]!;
 
-test("public authentication accepts parent correlation only from the verified runtime service", async () => {
+test("public authentication accepts parent correlation only from the bound web renderer", async () => {
   const worker = await start();
   const parent = "8f1e2d3c4b5a6978-GRU";
   const native = "0123456789abcdef-GRU";
   const requestId = "ffffffff-0000-4000-8000-000000000001";
   const tokens = [
     [await serviceToken(), parent],
-    [await serviceToken({ audience: "https://other-api.test" }), native],
-    [await serviceToken({ email: "other@test.iam.gserviceaccount.com" }), native],
-    [await serviceToken({ expiration: "-1s" }), native],
     ["forged", native],
     [undefined, native],
   ] as const;
@@ -49,7 +46,7 @@ test("public authentication accepts parent correlation only from the verified ru
   expect(direct.headers.get("x-correlation-id")).toBe(native);
 });
 
-test("a call through the web renderer binding is the runtime service without a Google token", async () => {
+test("a call through the web renderer binding is the runtime service", async () => {
   const worker = await start();
   const parent = "8f1e2d3c4b5a6978-GRU";
   const response = await worker.dispatchFetch("http://authentication.test/api/trpc/session", {

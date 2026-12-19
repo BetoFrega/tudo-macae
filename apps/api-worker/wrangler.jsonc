@@ -21,8 +21,7 @@
   "vars": {
     "PUBLIC_APP_ORIGIN": "https://www.tudomacae.com.br",
     "EMAIL_FROM": "conta@tudomacae.com.br",
-    "OIDC_AUDIENCE": "",
-    "OIDC_SERVICE_ACCOUNT": "",
+    "API_ORIGIN": "",
     "WORKERS_ENVIRONMENT": "qualification",
     "AUTHENTICATION_DIAGNOSTICS_ENABLED": "false",
     "TURNSTILE_ENFORCEMENT": "off",

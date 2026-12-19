@@ -6,6 +6,7 @@ import type {
   SourcePermissionState,
   SourcePermissionValidityReadInput,
 } from "./lib/sourcePermissionTypes";
+export type { GrantSourcePermissionInput } from "./lib/sourcePermissionTypes";
 import {
   sourcePermissionCapabilities,
   type SourcePermissionCapability,

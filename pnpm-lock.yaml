@@ -748,9 +748,6 @@ importers:
       '@tudomacae/media':
         specifier: workspace:*
         version: link:../media
-      '@tudomacae/public-image-delivery':
-        specifier: workspace:*
-        version: link:../public-image-delivery
       '@tudomacae/react-primitives':
         specifier: workspace:*
         version: link:../react-primitives

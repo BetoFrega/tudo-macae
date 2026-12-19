@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { editorialInventoryMutationCallerDetails, type EditorialCaller } from "@tudomacae/editorial-access/caller";
+import { editorialCallerDetails, type EditorialCaller } from "@tudomacae/editorial-access/caller";
 import type { EditorialPersistence } from "@tudomacae/editorial-persistence";
 import { createMediaCorrection } from "@tudomacae/editorial-media/mediaCorrection";
 import type { CorrectMediaMetadataInput } from "@tudomacae/editorial-media/mediaCorrectionPolicy";
@@ -74,7 +74,7 @@ export function createEditorialMediaOperations(dependencies: { persistence: Edit
     correction: {
       /** Correction details are plain objects, so only a verified caller with a live editor role reaches the D1. */
       async correct(caller: EditorialCaller, input: CorrectMediaMetadataInput) {
-        const details = editorialInventoryMutationCallerDetails(caller);
+        const details = editorialCallerDetails(caller);
         await access.authorize(details);
         return correction.correct(details, input);
       },

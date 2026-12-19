@@ -36,9 +36,9 @@ const businessOperations = new Set<ClassifiedsWriteOperation>([
 const adOperations = new Set<ClassifiedsWriteOperation>([
   "ads.create", "ads.update", "ads.status", "ads.delete", "publications.publish", "publications.delete", "publications.photos",
 ]);
-// Renaming or retiring a Category changes every page labelled with it. Identity deletion removes a
-// Business with all its Ads; rebuilding finds them all even when the deletion preview is unavailable.
-const taxonomyOperations = new Set<ClassifiedsWriteOperation>(["profiles.identity.delete",
+// Renaming or retiring a Category changes every page labelled with it. Identity deletion, trash and
+// restore change a Business with all its Ads; rebuilding finds them all without listing them first.
+const taxonomyOperations = new Set<ClassifiedsWriteOperation>(["profiles.identity.delete", "profiles.trash", "profiles.restore",
   "categories.create", "categories.update", "categories.delete", "categories.seed",
   "subcategories.create", "subcategories.update", "subcategories.delete",
 ]);

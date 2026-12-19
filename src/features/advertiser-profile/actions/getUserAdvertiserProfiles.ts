@@ -2,7 +2,7 @@
 
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import type { AdvertiserProfileData } from "@tudomacae/advertiser-identity/model";
-import { getUserAdvertiserProfilesUseCase } from "@/packages/classifieds-api";
+import { getTrashedAdvertiserProfilesUseCase, getUserAdvertiserProfilesUseCase } from "@/packages/classifieds-api";
 
 export async function getUserAdvertiserProfiles(): Promise<
   AdvertiserProfileData[]
@@ -17,6 +17,18 @@ export async function getUserAdvertiserProfiles(): Promise<
   }
   catch (error) {
     console.error("Error fetching/creating advertiser profiles:", error);
+    return [];
+  }
+}
+
+/** The account's profiles in the trash; an empty list when signed out or when the read fails. */
+export async function getTrashedAdvertiserProfiles(): Promise<AdvertiserProfileData[]> {
+  if (!(await getCurrentUser())) return [];
+  try {
+    return await getTrashedAdvertiserProfilesUseCase();
+  }
+  catch (error) {
+    console.error("Error fetching trashed advertiser profiles:", error);
     return [];
   }
 }

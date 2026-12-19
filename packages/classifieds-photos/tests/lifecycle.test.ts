@@ -145,3 +145,12 @@ test("HEAD of a delivered variant asks the provider, so it fails wherever GET fa
   expect(await f.lifecycle.readAd("ad", linked.id, actor, true, delivery)).toMatchObject({ mimeType: "image/webp", delivered: true });
   expect(await f.lifecycle.readAd("ad", linked.id, actor, false, delivery)).toMatchObject({ bytes: new Uint8Array([1]) });
 });
+test.each(["ad", "profile"] as const)("a trashed identity's %s photo leaves public delivery and stays readable to its titular", async (kind) => {
+  const f = fixture();
+  f.owner(kind);
+  const linked = await f.lifecycle.upload(actor, upload(kind));
+  f.owners.set(`${kind}:${kind}`, { ...f.owners.get(`${kind}:${kind}`)!, publicationState: kind === "ad" ? "published" : undefined, trashed: true });
+
+  expect(await f.lifecycle.read(linked.path)).toBeNull();
+  expect(await f.lifecycle.read(linked.path, actor)).not.toBeNull();
+});

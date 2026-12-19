@@ -599,6 +599,17 @@
     "remainingOperations": []
   },
   {
+    "id": "advertiser-identity-trash",
+    "entry": "packages/advertiser-identity/identityTrash.ts",
+    "factory": "createAdvertiserIdentityTrash",
+    "operations": [
+      "trash",
+      "restore"
+    ],
+    "probe": "packages/advertiser-identity/tests/identityTrash.probe.ts",
+    "remainingOperations": []
+  },
+  {
     "id": "authentication-account-recovery-workspace",
     "entry": "packages/authentication/accountRecovery.ts",
     "factory": "createAccountRecovery",

@@ -1,11 +1,14 @@
-import { Eye, LoaderCircle, Pencil, Plus, User, Users } from "lucide-react";
+import { Eye, LoaderCircle, Pencil, Plus, Trash2, User, Users } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@tudomacae/react-primitives/avatar";
 import { Button } from "@tudomacae/react-primitives/button";
 import { Card, CardContent, CardFooter, CardHeader } from "@tudomacae/react-primitives/card";
-import { getUserAdvertiserProfiles } from "@/features/advertiser-profile/actions/getUserAdvertiserProfiles";
+import { getTrashedAdvertiserProfiles, getUserAdvertiserProfiles } from "@/features/advertiser-profile/actions/getUserAdvertiserProfiles";
+import { RestoreProfileButton, TrashProfileButton } from "@/features/advertiser-profile/components/ProfileTrashControls";
 import { assessBusinessReferralsUseCase, assessBusinessesUseCase } from "@/packages/classifieds-api";
+import { identityTrashPurgeAt } from "@tudomacae/advertiser-identity/identityTrash";
+import { formatSaoPauloDate } from "@tudomacae/civil-time";
 import { businessReferralProgramVisible } from "@/integrations/advertiser-identity/businessReferralVisibility";
 import { BusinessReferralProgress } from "@/features/business/BusinessReferral";
 import { BusinessPromotionKit } from "@/features/business/BusinessPromotion";
@@ -64,6 +67,7 @@ export default async function AdvertiserProfilesPage() {
       )}
       >
         <UserProfiles />
+        <TrashedProfiles />
       </Suspense>
     </main>
   );
@@ -104,6 +108,63 @@ const UserProfiles = async () => {
         </div>
       )}
     </div>
+  );
+};
+
+/** Profiles the account trashed, restorable until the purge date shown. Absent when the trash is empty. */
+const TrashedProfiles = async () => {
+  const trashed = await getTrashedAdvertiserProfiles();
+  if (trashed.length === 0) return null;
+  return (
+    <section
+      aria-labelledby="profile-trash-heading"
+      className="mt-12 border-t pt-8"
+    >
+      <h2
+        id="profile-trash-heading"
+        className="flex items-center gap-2 text-xl font-semibold"
+      >
+        <Trash2 aria-hidden="true" className="size-5" />
+        Lixeira
+      </h2>
+      <p className="mt-2 max-w-2xl text-sm/relaxed text-muted-foreground">
+        Estes perfis e os anúncios deles não aparecem no site. Restaure um perfil para ele voltar como estava.
+      </p>
+      <ul className="
+        mt-6 grid gap-6
+        md:grid-cols-2
+        lg:grid-cols-3
+      "
+      >
+        {trashed.map((profile) => {
+          const title = profile.title || "Perfil Padrão";
+          return (
+            <li key={profile.id}>
+              <Card
+                role="article"
+                aria-label={title}
+                className="min-w-0 gap-4 bg-muted/40"
+              >
+                <CardHeader>
+                  <h3 className="text-lg/snug font-semibold wrap-anywhere">{title}</h3>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm/relaxed">
+                    Apagado de vez em
+                    {" "}
+                    <strong>{formatSaoPauloDate(identityTrashPurgeAt(profile.trashedAt!))}</strong>
+                    , com os anúncios e o catálogo.
+                  </p>
+                </CardContent>
+                <CardFooter className="mx-6 border-t px-0 pt-4">
+                  <RestoreProfileButton profileId={profile.id} title={title} />
+                </CardFooter>
+              </Card>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 };
 
@@ -156,6 +217,7 @@ function ProfileCard({ profile, business, missing, referral }: {
       <CardFooter className="mx-6 flex-col gap-2 border-t px-0 pt-4">
         {business && <BusinessLink business={business} title={title} />}
         <EditProfileLink profileId={profile.id} title={title} listed={Boolean(business)} />
+        <TrashProfileButton profileId={profile.id} title={title} />
       </CardFooter>
     </Card>
   );

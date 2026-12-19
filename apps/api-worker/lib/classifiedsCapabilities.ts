@@ -2,6 +2,7 @@ import { createBusinessCatalog } from "@tudomacae/advertiser-identity/business";
 import { createAdvertiserIdentityDeletion } from "@tudomacae/advertiser-identity/identityDeletion";
 import { isAdImagePath } from "@tudomacae/ads/imagePath";
 import { createClassifiedsIdentityDeletionStore } from "./db/classifiedsIdentityDeletion";
+import { createClassifiedsIdentityTrashOperations } from "./db/classifiedsIdentityTrash";
 import { createClassifiedsOfferings } from "./classifiedsOfferings";
 import { createClassifiedsBusinessClaims } from "./classifiedsBusinessClaims";
 import { createClassifiedsBusinessInvitationStore } from "./db/classifiedsBusinessInvitations";
@@ -109,11 +110,10 @@ export function createClassifiedsCapabilities(dependencies: {
     store: createClassifiedsIdentityDeletionStore({ persistence, now }), digest, ownsImagePath: isAdImagePath, now,
     reportImageCleanupSkipped: value => console.info(JSON.stringify({ event: "identity_deletion_shared_images_preserved", service: "api-worker", environment: dependencies.environment ?? "qualification", release: dependencies.release ?? "unknown", outcome: "preserved", correlationId: value.correlationId, count: value.count })),
   });
+  const identityTrash = createClassifiedsIdentityTrashOperations({ persistence, now, titular: () => authenticated().uid, profiles });
   const businessCatalog = () => createBusinessCatalog(createClassifiedsBusinessCatalogStore(persistence, dependencies.photoUrl));
   const business = businessCatalog();
-  function snapshot<T>(read: (catalog: ReturnType<typeof createBusinessCatalog>) => Promise<T>) {
-    return readBusinessCatalogSnapshot(() => read(businessCatalog()));
-  }
+  const snapshot = <T>(read: (catalog: ReturnType<typeof createBusinessCatalog>) => Promise<T>) => readBusinessCatalogSnapshot(() => read(businessCatalog()));
   const offerings = createClassifiedsOfferings({ persistence, now, newId, flag: dependencies.offeringFlag, observe: dependencies.observeOffering, isPublicBusiness: async id => Boolean(await business.read({ id })) });
   // The claim event belongs to the claimant who now owns the Business, never to the reviewing administrator.
   const businessClaims = createClassifiedsBusinessClaims({ persistence, now, newId,
@@ -202,9 +202,8 @@ export function createClassifiedsCapabilities(dependencies: {
       authenticated();
       return profiles.verifyOwnership({ ...reference.parse(input), userId: authenticated().uid });
     },
-    "profiles.mine": () => {
-      return profiles.listForUser(authenticated().uid);
-    },
+    "profiles.mine": () => profiles.listForUser(authenticated().uid),
+    ...identityTrash.reads,
     "profiles.forOwner": (input) => {
       authenticated();
       const { userId } = z.object({ userId: z.string().min(1).max(128) }).parse(input);
@@ -250,6 +249,7 @@ export function createClassifiedsCapabilities(dependencies: {
       return profiles.classify({ ...fields.parse(input), userId: authenticated().uid } as Parameters<typeof profiles.classify>[0]);
     },
     "profiles.identity.delete": input => identityDeletion.delete(adminInput(input)),
+    ...identityTrash.writes,
     "profiles.admin.create": input => administration.create(adminInput(input)),
     "profiles.admin.update": input => administration.update(adminInput(input)),
     "profiles.admin.delete": input => administration.delete(adminInput(input)),

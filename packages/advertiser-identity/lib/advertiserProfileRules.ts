@@ -131,6 +131,7 @@ export function isPubliclyEligible(profile: AdvertiserProfileData): boolean {
     || isClaimableAdvertiserProfile(profile);
   return hasCoherentOwnership
     && profile.testFixture !== true
+    && profile.trashedAt === undefined
     && profile.title.trim().length > 0
     && (profile.contacts?.length ?? 0) > 0;
 }

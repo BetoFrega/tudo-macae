@@ -64,7 +64,7 @@ export function createAdvertiserProfiles(dependencies: {
     dependencies.store.getById(getAdvertiserProfileSchema.parse({ id }).id);
   const verifyOwnership = async (input: { id: string; userId: string }) => {
     const profile = await read(input);
-    if (!profile || !isOwnedAdvertiserProfile(profile)) throw new AdvertiserProfileAccessError("not-found");
+    if (!profile || !isOwnedAdvertiserProfile(profile) || profile.trashedAt !== undefined) throw new AdvertiserProfileAccessError("not-found");
     if (profile.userId !== input.userId)
       throw new AdvertiserProfileAccessError("forbidden");
     return profile;
@@ -163,7 +163,7 @@ export function createAdvertiserProfiles(dependencies: {
       id: string;
     }): Promise<PublicAdvertiserProfileData | null> {
       const profile = await read(input);
-      if (!profile) return null;
+      if (!profile || profile.trashedAt !== undefined) return null;
       if (
         !isOwnedAdvertiserProfile(profile)
         && !isClaimableAdvertiserProfile(profile)
@@ -172,7 +172,12 @@ export function createAdvertiserProfiles(dependencies: {
     },
     async listForUser(userId: string) {
       return (await dependencies.store.getByUserId(userId))
-        .filter(isOwnedAdvertiserProfile);
+        .filter(profile => isOwnedAdvertiserProfile(profile) && profile.trashedAt === undefined);
+    },
+    /** The titular's identities in the trash, still restorable until the hourly purge removes them. */
+    async listTrashedForUser(userId: string) {
+      return (await dependencies.store.getByUserId(userId))
+        .filter(profile => isOwnedAdvertiserProfile(profile) && profile.trashedAt !== undefined);
     },
     listAll: () => dependencies.store.getAll(),
     async findDuplicateCandidates(input: {

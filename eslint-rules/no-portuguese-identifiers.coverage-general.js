@@ -6,6 +6,7 @@ export const glossaryCoverageGeneral = [
   { glossaryTerm: "Anunciante", enforcedBy: [["anunciante", "advertiser"]] },
   { glossaryTerm: "Identidade anunciante", enforcedBy: [["anunciante", "advertiser"]] },
   { glossaryTerm: "Exclusão de identidade anunciante", enforcedBy: [["anunciante", "advertiser"]] },
+  { glossaryTerm: "Lixeira de identidade anunciante", enforcedBy: [["anunciante", "advertiser"]] },
   { glossaryTerm: "Perfil público pessoal", enforcedBy: [["perfil", "Profile"]] },
   { glossaryTerm: "Interessado", enforcedBy: [["interessado", "interestedParty"]] },
   {

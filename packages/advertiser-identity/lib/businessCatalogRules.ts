@@ -154,7 +154,7 @@ export function isCompleteBusiness(business: BusinessPublicData): boolean {
 }
 
 function hasCoherentPublicIdentity(profile: AdvertiserProfileData) {
-  return isOwnedAdvertiserProfile(profile) || isClaimableAdvertiserProfile(profile);
+  return profile.trashedAt === undefined && (isOwnedAdvertiserProfile(profile) || isClaimableAdvertiserProfile(profile));
 }
 
 export function isPublicCatalogCandidate(profile: AdvertiserProfileData) {

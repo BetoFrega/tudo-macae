@@ -24,6 +24,7 @@
     "./filterBusinessCatalogCategories": "./filterBusinessCatalogCategories.ts",
     "./phonePresentation": "./phonePresentation.ts",
     "./identityDeletion": "./identityDeletion.ts",
+    "./identityTrash": "./identityTrash.ts",
     "./supplySnapshot": "./supplySnapshot.ts",
     "./businessClaim": "./businessClaim.ts",
     "./businessInvitation": "./businessInvitation.ts",

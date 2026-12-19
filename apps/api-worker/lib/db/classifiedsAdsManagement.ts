@@ -36,6 +36,7 @@ export function createManagementStore(context: ClassifiedsAdContext): AdManageme
         const values = [];
         for (const record of records) if (hasCompletedPublication(data(record))) {
           const value = await authorize(record, reader);
+          if (value.trashRestoreStatus !== undefined) continue;
           values.push({ ...value, advertiserProfileId: value.advertiserProfileId ?? "", images: await urls(record.id, visibleAdImages(value.images)) });
         }
         return values;
@@ -59,6 +60,7 @@ export function createManagementStore(context: ClassifiedsAdContext): AdManageme
         if (record) {
           const value = await authorize(record, tx);
           authority.completed(value);
+          authority.untrashed(value);
           await cleanup(tx, id, [...value.images.map(image => image.path), ...value.pendingImageCleanupPaths ?? [], ...value.pendingImageCleanupClaims ?? [], ...(value.pendingImageUploadReservations ?? []).map(item => item.path)]);
           await tx.read("retirement", id, "ad_deletions");
           tx.put({ kind: "retirement", id, namespace: "ad_deletions", body: { userId: actorId, deletedAt: now() } });

@@ -51,7 +51,7 @@ export function createPublicAdReads(context: ClassifiedsAdContext) {
       const record = await persistence.read("ad", id);
       if (!record) return null;
       const value = data(record);
-      if (!hasCompletedPublication(value) || value.deleting) return null;
+      if (!hasCompletedPublication(value) || value.deleting || value.trashRestoreStatus) return null;
       return publicAd(value, await urls(id, visibleAdImages(value.images)));
     },
     async publicPage(input: PublicPageInput) {

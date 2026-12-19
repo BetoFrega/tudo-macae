@@ -30,8 +30,12 @@ export function createAdAuthority(actor: { id: string; admin: boolean; emailVeri
   function completed(ad: AdAuthorityRecord) {
     if (!hasCompletedPublication(ad.publicationState === undefined ? {} : { publicationState: ad.publicationState })) throw new AdOperationError("conflict", "Conclua a publicação antes de editar o anúncio.");
   }
+  /** A trashed profile's ads wait unchanged for restore; editing or deleting one would break that promise. */
+  function untrashed(ad: AdAuthorityRecord) {
+    if (ad.trashRestoreStatus !== undefined) throw new AdOperationError("conflict", trashedProfileMessage);
+  }
   return {
-    owner, profile, authorize, completed,
+    owner, profile, authorize, completed, untrashed,
     canListForProfile(value: ProfileAuthorityRecord | null) { return !!value && !value.deleting && value.trashedAt === undefined; },
     administrator() { if (!actor.admin) deny(); },
     create(value: ProfileAuthorityRecord | null) {
@@ -41,7 +45,7 @@ export function createAdAuthority(actor: { id: string; admin: boolean; emailVeri
     },
     mutate(ad: AdAuthorityRecord, nextStatus: string | undefined) {
       completed(ad);
-      if (ad.trashRestoreStatus !== undefined) throw new AdOperationError("conflict", trashedProfileMessage);
+      untrashed(ad);
       assertEmailAllowsPublication(actor.emailVerified, ad.status, nextStatus);
     },
     publish(ad: AdAuthorityRecord, revision: number | undefined) {

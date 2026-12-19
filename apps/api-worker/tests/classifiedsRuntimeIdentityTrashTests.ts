@@ -30,6 +30,8 @@ test("a trashed identity leaves every public read with its ads and comes back as
   expect(await visitor.read("ads.read", { id: "foreign" })).not.toBeNull();
   expect((await persistence.read("ad", "live"))?.body).toMatchObject({ status: "paused", trashRestoreStatus: "active" });
   await expect(titular.write("ads.status", { id: "live", status: "active" })).rejects.toMatchObject({ code: "conflict" });
+  await expect(titular.write("ads.delete", { id: "live" })).rejects.toMatchObject({ code: "conflict" });
+  expect(await titular.read("ads.forOwner", { userId: "owner" })).toEqual([expect.objectContaining({ id: "foreign" })]);
   await expect(titular.write("profiles.update", { id: "profile", title: "Outro", expectedRevision: 2 })).rejects.toMatchObject({ reason: "not-found" });
   expect(await titular.read("profiles.mine", null)).toEqual([expect.objectContaining({ id: "other" })]);
   expect(await titular.read("profiles.trashed", null)).toEqual([expect.objectContaining({ id: "profile", trashedAt: now })]);

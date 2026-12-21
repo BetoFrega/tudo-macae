@@ -46,16 +46,7 @@ function reportedDigest(digest: unknown) {
 }
 
 function requestTraceId(request: Request) {
-  const trace = header(request, "x-cloud-trace-context")?.match(/^([a-f0-9]{32})\/(\d{1,20})(?:;o=[01])?$/u);
-  const traceParent = header(request, "traceparent")?.match(/^00-([a-f0-9]{32})-[a-f0-9]{16}-[a-f0-9]{2}$/u);
-  return trace?.[1] ?? traceParent?.[1];
-}
-
-function cloudTrace(traceId: string | undefined) {
-  const project = process.env.GOOGLE_CLOUD_PROJECT ?? process.env.GCLOUD_PROJECT;
-  return traceId && project && /^[a-z][a-z0-9-]{4,61}[a-z0-9]$/u.test(project)
-    ? { "logging.googleapis.com/trace": `projects/${project}/traces/${traceId}` }
-    : {};
+  return header(request, "traceparent")?.match(/^00-([a-f0-9]{32})-[a-f0-9]{16}-[a-f0-9]{2}$/u)?.[1];
 }
 
 function correlationId(request: Request) {
@@ -68,7 +59,6 @@ export function reportRequestError(error: unknown, request: Request, context: Co
   const digest = property(error, "digest");
   const code = property(error, "code");
   const authenticationId = property(error, "authenticationRequestId");
-  const traceId = requestTraceId(request);
   console.error(JSON.stringify({
     severity: "ERROR",
     event: "next.request.error",
@@ -92,7 +82,6 @@ export function reportRequestError(error: unknown, request: Request, context: Co
     messageHash: fingerprint(message),
     stackHash: fingerprint(stack),
     frames: codeFrames(stack),
-    traceId,
-    ...cloudTrace(traceId),
+    traceId: requestTraceId(request),
   }));
 }

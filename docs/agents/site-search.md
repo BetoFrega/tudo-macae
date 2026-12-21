@@ -112,7 +112,7 @@ one is pending.
 
 - Server: one `site_search` log per answered search with `outcome`, `filter`, `resultCount`,
   `durationMs` (app → Worker round trip), `providerDurationMs` (Worker index query),
-  `service`, `environment`, `release` and the Cloud trace. Failures are
+  `service`, `environment`, `release` and `correlationId` (the Cloudflare ray). Failures are
   `ERROR` (`WARNING` for `quota`); `empty` is `INFO`.
 - Worker: `site_search_worker` with outcome, status class, chunk count, latency,
   `errorName` on `provider-error`, release and propagated `correlationId`; invocation

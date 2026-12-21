@@ -28,12 +28,7 @@ export function configuredAuthenticationClient() {
         if (process.env.AUTHENTICATION_DIAGNOSTICS_ENABLED !== "true") return;
         const failed = event.outcome === "failed" || event.outcome === "degraded";
         const severity = failed ? "ERROR" : "INFO";
-        const project = process.env.GOOGLE_CLOUD_PROJECT ?? process.env.GCLOUD_PROJECT;
-        const record = { severity, ...event,
-          ...(event.traceId && project && /^[a-z][a-z0-9-]{4,61}[a-z0-9]$/u.test(project)
-            ? { "logging.googleapis.com/trace": `projects/${project}/traces/${event.traceId}` }
-            : {}),
-        };
+        const record = { severity, ...event };
         if (failed) console.error(JSON.stringify(record));
         else console.log(JSON.stringify(record));
       },

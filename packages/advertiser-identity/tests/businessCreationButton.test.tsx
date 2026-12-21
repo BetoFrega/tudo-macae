@@ -5,14 +5,14 @@ import { expect, test, vi } from "vitest";
 import { BusinessCreationButton, businessCreationSurface } from "../discovery";
 import { IdentityProvider, type IdentityIntegrations } from "../ui";
 
-function setup(signedIn: boolean, loading = false) {
+function setup(signedIn: boolean, afterSessionRead = (action: (signedIn: boolean) => void) => action(signedIn)) {
   const navigate = vi.fn();
   const requestSignIn = vi.fn();
   const capture = vi.fn();
   const integrations: IdentityIntegrations = {
     Link: props => <a {...props} />, Image: () => null, origin: "https://example.test",
     capture, readBusinesses: async () => ({ items: [] }), readPublicOfferings: async () => null,
-    creationCta: { signedIn, loading, navigate, requestSignIn },
+    creationCta: { afterSessionRead, navigate, requestSignIn },
   };
   render(<IdentityProvider integrations={integrations}><BusinessCreationButton sourceSurface="home" /></IdentityProvider>);
   return { navigate, requestSignIn, capture, button: screen.getByRole("button", { name: "Cadastre seu negócio ou serviço" }) };
@@ -37,12 +37,19 @@ test("an authenticated visitor proceeds directly", async () => {
   expect(requestSignIn).not.toHaveBeenCalled();
 });
 
-test("session loading prevents a premature sign-in or navigation", async () => {
-  const { button, navigate, requestSignIn } = setup(false, true);
-  expect(button).toBeDisabled();
+test("a click before the session is read stays enabled and follows the session once it is known", async () => {
+  let settle!: (signedIn: boolean) => void;
+  const { button, navigate, requestSignIn, capture } = setup(true, (action) => {
+    settle = action;
+  });
+  expect(button).toBeEnabled();
   await userEvent.click(button);
   expect(requestSignIn).not.toHaveBeenCalled();
   expect(navigate).not.toHaveBeenCalled();
+  settle(true);
+  expect(navigate).toHaveBeenCalledExactlyOnceWith("/minha-conta/perfis/novo?origem=catalogo&entrada=home");
+  expect(requestSignIn).not.toHaveBeenCalled();
+  expect(capture).toHaveBeenCalledWith("business_creation_cta_clicked", { source_surface: "home", cta_variant: "create_business", authentication_state: "authenticated" });
 });
 
 test.each([undefined, "private-value", ["home"], {}])("does not forward unknown entry data to telemetry (%s)", (value) => {

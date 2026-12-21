@@ -4,8 +4,8 @@ import { Button } from "@tudomacae/react-primitives/button";
 import { useSiteNavigation } from "./navigationIntegration";
 
 type AccountEntryProps =
-  | { onLogin: () => void; disabled?: boolean; href?: never }
-  | { href: string; onLogin?: never; disabled?: never };
+  | { onLogin: () => void; href?: never }
+  | { href: string; onLogin?: never };
 
 export function AccountEntry(props: AccountEntryProps) {
   const className = `
@@ -16,7 +16,7 @@ export function AccountEntry(props: AccountEntryProps) {
     return <AccountLink href={props.href} className={className} />;
   }
   return (
-    <Button variant="ghost" onClick={props.onLogin} disabled={props.disabled} className={className}>
+    <Button variant="ghost" onClick={props.onLogin} className={className}>
       Entrar
     </Button>
   );

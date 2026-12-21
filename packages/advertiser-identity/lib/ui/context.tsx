@@ -38,8 +38,8 @@ export interface AdminCommands {
   adminDeleteClaimableAdvertiserProfile(id: string, revision: number, key: string): Promise<{ success: true } | { success: false; error: string }>;
 }
 export interface CreationCta {
-  signedIn: boolean;
-  loading: boolean;
+  /** Runs `action` once it is known whether the person is signed in. */
+  afterSessionRead(action: (signedIn: boolean) => void): void;
   navigate(path: string): void;
   requestSignIn(continuation: () => void): void;
 }

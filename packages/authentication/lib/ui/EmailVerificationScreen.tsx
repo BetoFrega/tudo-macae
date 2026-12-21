@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { Button } from "@tudomacae/react-primitives/button";
 import { Input } from "@tudomacae/react-primitives/input";
 import { Label } from "@tudomacae/react-primitives/label";
-import { useAuth, type AuthContextType } from "./authState";
+import { useAfterSessionRead, useAuth, type AuthContextType } from "./authState";
 import { useLoginModal } from "./LoginModalContext";
 import type { VerificationResult } from "../../emailVerification";
 import { useAuthenticationIntegration, type EmailVerificationValue } from "./integration";
@@ -37,11 +37,11 @@ function sendButtonLabel(busy: boolean, remaining: number, nextSendAt: number | 
   return nextSendAt ? "Reenviar e-mail" : "Enviar e-mail";
 }
 
-function SignedOutPanel({ loading, onLogin }: { loading: boolean; onLogin: () => void }) {
+function SignedOutPanel({ consulting, onLogin }: { consulting: boolean; onLogin: () => void }) {
   return (
     <>
-      <p>{loading ? "Consultando sua conta..." : "Entre na sua conta para consultar ou enviar a verificação de e-mail."}</p>
-      <Button disabled={loading} onClick={onLogin}>Entrar na minha conta</Button>
+      <p>{consulting ? "Consultando sua conta..." : "Entre na sua conta para consultar ou enviar a verificação de e-mail."}</p>
+      <Button onClick={onLogin}>Entrar na minha conta</Button>
     </>
   );
 }
@@ -163,7 +163,8 @@ function Feedback({ error, message }: { error: string; message: string }) {
 
 export function EmailVerificationScreen({ operations, content }: { operations: EmailVerificationOperations; content: EmailVerificationContent }) {
   const { correct: correctEmailAddress, send: sendEmailVerification, read: readEmailVerificationFromBrowser } = operations;
-  const { user, loading, refreshSession, clearVerificationError } = useAuth();
+  const { user, refreshSession, clearVerificationError } = useAuth();
+  const afterSessionRead = useAfterSessionRead();
   const { openLoginModal } = useLoginModal();
   const [state, setState] = useState<EmailVerificationValue>(null);
   const [busy, startTransition] = useTransition();
@@ -241,7 +242,12 @@ export function EmailVerificationScreen({ operations, content }: { operations: E
     >
       <h1 id="verification-title" className="text-2xl font-bold tracking-tight">{verified ? "E-mail confirmado" : "Confirme seu e-mail"}</h1>
       {!user
-        ? <SignedOutPanel loading={loading} onLogin={() => openLoginModal()} />
+        ? (
+            <SignedOutPanel
+              consulting={busy || Boolean(state?.uid)}
+              onLogin={() => afterSessionRead(signedIn => signedIn || openLoginModal())}
+            />
+          )
         : verified
           ? <VerifiedPanel state={state} content={content} />
           : (

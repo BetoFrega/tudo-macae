@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  startTransition as startBackgroundTransition,
   useCallback,
   useEffect,
   useRef,
@@ -12,7 +13,7 @@ import { useAuthenticationIntegration, type AuthenticationIntegration, type Auth
 import type { SessionUser, UserRoles } from "../../session";
 
 import { AuthContext, type AuthContextType } from "./authState";
-export { AuthContext, useAuth } from "./authState";
+export { AuthContext, useAfterSessionRead, useAuth } from "./authState";
 export type { AuthContextType } from "./authState";
 
 const NO_ROLES: UserRoles = { isAdmin: false, isEditor: false };
@@ -88,8 +89,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const synchronization = runSessionOperation(async () => {
       try {
         const currentUser = await readBrowserSession(operationId);
-        setUser(currentUser ? authUserOf(currentUser) : null);
-        setRoles(currentUser ? rolesOf(currentUser) : NO_ROLES);
+        const applySession = () => {
+          setUser(currentUser ? authUserOf(currentUser) : null);
+          setRoles(currentUser ? rolesOf(currentUser) : NO_ROLES);
+        };
+        // An urgent context update, `isPending` included, makes React discard the
+        // server HTML of every Suspense boundary that has not hydrated yet.
+        if (trigger === "background_refresh") startBackgroundTransition(applySession);
+        else applySession();
         const identityChanged = hasIdentityChanged(identifiedUserId.current, currentUser, posthog);
         if (identityChanged) syncTelemetryIdentity(currentUser, posthog);
         identifiedUserId.current = currentUser?.uid ?? null;
@@ -98,7 +105,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // client state under vinext and loops on forbidden/unauthorized pages.
         const firstSignedInRead = !synchronizedOnce.current && currentUser !== null;
         synchronizedOnce.current = true;
-        if (identityChanged && !firstSignedInRead) startTransition(() => router.refresh());
+        if (identityChanged && !firstSignedInRead) startBackgroundTransition(() => router.refresh());
         return currentUser;
       }
       catch (error) {
@@ -120,17 +127,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (pending) await pending.catch(() => {});
     return refreshSession("explicit_refresh");
   }, [refreshSession]);
+  const waitingAction = useRef<((signedIn: boolean) => void) | null>(null);
+  const afterSessionRead = useCallback((action: (signedIn: boolean) => void) => {
+    const pending = refreshInFlight.current;
+    if (synchronizedOnce.current || !pending) {
+      action(identifiedUserId.current !== null);
+      return;
+    }
+    // Repeated clicks during the first read act once; the latest one wins.
+    const alreadyWaiting = waitingAction.current !== null;
+    waitingAction.current = action;
+    if (alreadyWaiting) return;
+    const run = () => {
+      const waiting = waitingAction.current;
+      waitingAction.current = null;
+      waiting?.(identifiedUserId.current !== null);
+    };
+    void pending.then(run, run);
+  }, []);
   useEffect(() => {
     const refresh = () => {
-      startTransition(async () => {
-        try {
-          await refreshSession("background_refresh");
-        }
-        catch {
-          // Background failures preserve the last confirmed identity. Explicit
-          // callers still receive refreshSession's rejection and can show recovery.
-        }
-      });
+      // Background failures preserve the last confirmed identity. Explicit
+      // callers still receive refreshSession's rejection and can show recovery.
+      refreshSession("background_refresh").catch(() => {});
     };
     refresh();
     const onFocus = () => {
@@ -219,6 +238,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isAdmin: roles.isAdmin,
         isEditor: roles.isEditor,
         loading: isPending,
+        afterSessionRead,
         logout,
         logoutError,
         refreshSession: refreshSessionFresh,

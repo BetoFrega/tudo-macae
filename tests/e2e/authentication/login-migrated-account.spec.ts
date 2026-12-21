@@ -25,9 +25,11 @@ test("conta migrada preserva titularidade e papéis após recuperação", async 
     await giveProfileTo(account.uid);
     await page.goto("/");
     await click(
-      pageObject(page)
-        .getByRole("button", { name: "Entrar", exact: true })
-        .filter({ visible: true }),
+      await waitForHydration(
+        pageObject(page)
+          .getByRole("button", { name: "Entrar", exact: true })
+          .filter({ visible: true }),
+      ),
     );
     const dialog = pageObject(page)
       .getByRole("dialog")

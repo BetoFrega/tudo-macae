@@ -15,18 +15,19 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@tudomacae/react-primitives/sheet";
-import { useAuth } from "@/features/authentication/AuthContext";
+import { useAfterSessionRead, useAuth } from "@/features/authentication/AuthContext";
 import { useLoginModal } from "../authentication/LoginModalContext";
 import { AccountEntry } from "@tudomacae/site-layout/account-entry";
 import { businessCreationDestination } from "@tudomacae/advertiser-identity/discovery";
 
 export default function UserSidebar() {
-  const { user, isAdmin, isEditor, logout, loading, logoutError } = useAuth();
+  const { user, isAdmin, isEditor, logout, logoutError } = useAuth();
   const [loggingOut, setLoggingOut] = useState(false);
   const firstNavigationLinkRef = useRef<HTMLAnchorElement>(null);
   const registrationViewedRef = useRef(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const { openLoginModal } = useLoginModal();
+  const afterSessionRead = useAfterSessionRead();
 
   useEffect(() => {
     if (sheetOpen && !registrationViewedRef.current) {
@@ -38,7 +39,7 @@ export default function UserSidebar() {
   }, [sheetOpen]);
 
   if (!user) {
-    return <AccountEntry onLogin={() => openLoginModal()} disabled={loading} />;
+    return <AccountEntry onLogin={() => afterSessionRead(signedIn => signedIn || openLoginModal())} />;
   }
 
   return (

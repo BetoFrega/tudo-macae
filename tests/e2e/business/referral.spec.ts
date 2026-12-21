@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import type { Locator, Page, TestInfo } from "@playwright/test";
+import type { Page, TestInfo } from "@playwright/test";
 import { e2eRenderer } from "../../../bin/e2eStack";
 import { expect, test } from "../_helpers/fixtures";
 import { click, waitForHydration } from "../_helpers/click";
@@ -82,8 +82,6 @@ test("visitante chega pelo convite de um negócio, cria o seu e recebe o próxim
 });
 
 test("a página pública mostra quem indicou o negócio e quem ele indicou", async ({ page, userCredentials, verifiedUserCredentials, categoryFixture }, testInfo) => {
-  // Streaming can swap the region for its resolved copy between resolving and scrolling it.
-  const scrollToPartners = (partners: Locator) => expect(async () => partners.scrollIntoViewIfNeeded({ timeout: 2_000 })).toPass();
   const area = { categoryId: categoryFixture.category.id, subcategoryId: categoryFixture.subcategory.id };
   const contacts = [{ number: "22999990000", isWhatsapp: true }];
   const referrer = { title: `Trilhas ${makeRandomString()}` };
@@ -94,12 +92,12 @@ test("a página pública mostra quem indicou o negócio e quem ele indicou", asy
     await page.goto(businessCanonicalPath({ id: referredId, ...referred }));
     const partners = pageObject(page).getByRole("region", { name: "Parceiros" });
     await expect(partners.getByRole("link", { name: referrer.title })).toHaveAttribute("href", businessCanonicalPath({ id: referrerId, ...referrer }));
-    await scrollToPartners(partners);
+    await partners.scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath("journey/05-indicado-por.png") });
 
     await page.goto(businessCanonicalPath({ id: referrerId, ...referrer }));
     await expect(partners.getByRole("listitem").getByRole("link", { name: referred.title })).toHaveAttribute("href", businessCanonicalPath({ id: referredId, ...referred }));
-    await scrollToPartners(partners);
+    await partners.scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath("journey/06-indicou.png") });
   }
   finally {
@@ -121,8 +119,7 @@ test("visitante favorita um negócio depois de entrar e o encontra em Favoritos"
     await test.step("sem conta, Favoritar pede para entrar e volta à mesma página já favoritado", async () => {
       await page.goto(path);
       await expect(toggle("Favoritar")).toHaveAttribute("aria-pressed", "false");
-      // Streaming can swap the button for its resolved copy, which has no box until it is laid out.
-      await expect(async () => expect((await toggle("Favoritar").boundingBox())?.height).toBeGreaterThanOrEqual(44)).toPass();
+      expect((await toggle("Favoritar").boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await capture(page, testInfo, "07-favoritar-sem-conta");
       await click(toggle("Favoritar"));
       const dialog = pageObject(page).getByRole("dialog");

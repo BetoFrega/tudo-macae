@@ -10,7 +10,13 @@ export interface AuthContextType {
   } | null;
   isAdmin: boolean;
   isEditor: boolean;
+  /** A login or logout is being applied to the page. Background session reads do not set it. */
   loading: boolean;
+  /**
+   * Runs `action` with the signed-in state, after the first session read when it is still pending.
+   * Until then `user: null` means "unknown", so a control that depends on it stays enabled and acts through here.
+   */
+  afterSessionRead?: (action: (signedIn: boolean) => void) => void;
   verificationError?: string;
   logoutError?: string;
   clearVerificationError?: () => void;
@@ -43,3 +49,8 @@ export const AuthContext = createContext<AuthContextType>({
 });
 
 export const useAuth = () => useContext(AuthContext);
+
+export function useAfterSessionRead(): NonNullable<AuthContextType["afterSessionRead"]> {
+  const { user, afterSessionRead } = useAuth();
+  return afterSessionRead ?? (action => action(user !== null));
+}

@@ -27,9 +27,12 @@ export function usePublicationJourney(initial?: PendingAdPublication) {
   const userId = user?.uid;
   const currentUserId = useRef(userId);
   const ownershipEpoch = useRef(0);
+  // Before the first browser session read, `user: null` means "unknown", not "signed out".
+  const sessionConfirmed = useRef(!!userId);
   useLayoutEffect(() => {
     if (currentUserId.current && currentUserId.current !== userId) ownershipEpoch.current++;
     currentUserId.current = userId;
+    if (userId) sessionConfirmed.current = true;
   }, [userId]);
   const recoveryId = useSearchParams().get("publication");
   const { openLoginModal } = useLoginModal();
@@ -133,7 +136,7 @@ export function usePublicationJourney(initial?: PendingAdPublication) {
     }
   }
   useEffect(() => syncPublicationRecovery({
-    recoveryId, authLoading, userId, form, currentUserId, publicationId, publicationOwner, recoveryReady, recoveryTarget, recoveryEpoch, savedMetadata,
+    recoveryId, authLoading, userId, sessionConfirmed, form, currentUserId, publicationId, publicationOwner, recoveryReady, recoveryTarget, recoveryEpoch, savedMetadata,
     setProfiles, setStep, setLocked, setEditingProfileId, setRecovering, setRecoveryUnavailable, setErrorState, setSaved, setSavedPhotoCount, setPublished, setSavedPhotos,
   }), [authLoading, form, recoveryId, userId]);
   async function persist() {

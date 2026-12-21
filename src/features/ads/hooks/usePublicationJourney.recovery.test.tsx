@@ -162,6 +162,21 @@ describe("publication journey recovery", () => {
     expect(result.current.profiles).toEqual([]);
     expect(result.current.recoveryUnavailable).toBe(true);
   });
+  it("keeps the server-loaded draft until the browser confirms a session, even if that read fails", async () => {
+    const initial = { id: "draft", userId: "user", title: "Rascunho privado", text: "Em bom estado", categoryId: "category", subcategoryId: "subcategory", createdAt: 1, images: [] };
+    window.history.replaceState(null, "", "/publicar?publication=draft");
+    mocks.authenticated = false;
+    const { result, rerender } = renderHook(() => usePublicationJourney(initial));
+    rerender();
+    expect(result.current.form.getValues("title")).toBe("Rascunho privado");
+    expect(result.current.error).toBe("");
+    mocks.authenticated = true;
+    mocks.uid = "user";
+    rerender();
+    expect(result.current.form.getValues("title")).toBe("Rascunho privado");
+    expect(result.current.recoveryUnavailable).toBe(false);
+    expect(mocks.recover).not.toHaveBeenCalled();
+  });
   it("clears private draft data and blocks saving after logout", async () => {
     const initial = { id: "draft", userId: "user", title: "Rascunho privado", text: "Em bom estado", categoryId: "category", subcategoryId: "subcategory", createdAt: 1, images: [] };
     window.history.replaceState(null, "", "/publicar?publication=draft");

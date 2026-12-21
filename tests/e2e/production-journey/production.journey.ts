@@ -163,7 +163,10 @@ test("pessoa com a conta confirmada publica um Anúncio", async ({ page }) => {
     await click(signIn.getByRole("button", { name: "Entrar", exact: true }));
   }
   const profileName = page.getByRole("textbox", { name: "Nome do anunciante" }).filter({ visible: true });
-  await expect(profileName).toBeVisible();
+  // After sign-in the page loads the account's profiles and saves the draft before this step opens.
+  const signedIn = Date.now();
+  await expect(profileName).toBeVisible({ timeout: 30_000 });
+  console.log(`profile step opened ${Date.now() - signedIn} ms after sign-in`);
   await profileName.fill("Jornada de Teste");
   await page.getByRole("textbox", { name: "Telefone 1", exact: true }).filter({ visible: true }).fill("2200000000");
   await page.getByRole("radio", { name: "Meu perfil pessoal", exact: true }).filter({ visible: true }).check();

@@ -36,7 +36,8 @@ export function createOfferEvents(dependencies: {
   log(line: string): void;
   now(): number;
 }) {
-  const { projectToken } = dependencies;
+  // workerd's `fetch` throws `Illegal invocation` when called as a method of `dependencies`.
+  const { projectToken, fetch: send } = dependencies;
   const reportFailure = (event: OfferEvent, status?: number) => dependencies.log(JSON.stringify({
     severity: "WARNING", event: "offer_event_delivery_failed", service: "api-worker",
     environment: dependencies.environment ?? "unknown", release: dependencies.release ?? "unknown",
@@ -44,7 +45,7 @@ export function createOfferEvents(dependencies: {
   }));
   return (event: OfferEvent) => {
     if (!projectToken?.startsWith("phc_")) return;
-    const delivery = dependencies.fetch(captureUrl, {
+    const delivery = send(captureUrl, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({

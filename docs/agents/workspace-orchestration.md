@@ -12,7 +12,6 @@ Package tests use public entries; adapter tests belong with their composition.
 pnpm install --frozen-lockfile
 pnpm exec turbo run build typecheck test --dry=json
 pnpm exec turbo run build --graph=task-graph.html
-RELEASE_SHA=$(git rev-parse HEAD) pnpm exec turbo run build --filter=web-workers-app
 pnpm exec turbo run typecheck test build --filter=www-origin-worker
 TURBO_SCM_BASE=origin/main TURBO_SCM_HEAD=HEAD pnpm exec turbo run typecheck test build --affected --filter='!//'
 ```
@@ -57,14 +56,14 @@ retains PR-base protection.
 `design-foundations` owns reset, themes, tokens and SVG brand. Its stylesheet uses
 `source(none)`; each app scans its own sources and shared physical `lib` directories,
 since Tailwind does not scan them through workspace symlinks. Declared dependencies propagate
-Turbo edges/hashes. Web app and Terms need no extra-workspace inputs.
+Turbo edges/hashes. The web app needs no extra-workspace inputs.
 
 `react-primitives` owns Button, NavigationMenu and Sheet; `site-layout` owns document,
 header/footer, account entry and public navigation. These modules contain no app
 contexts, loaders or Server Actions. Apps inject fonts, brand, links and pathname.
 Next uses next/link, with pathname reads inside existing header Suspense boundaries
-for prerendering; Cloudflare uses document anchors for destination ownership.
-Auth, loading, navigation fetch/fallback logs and image/font adapters remain in apps.
+for prerendering. Auth, loading, navigation fetch/fallback logs and image/font
+adapters remain in apps.
 
 No persistence adapter accompanies this extraction.
 

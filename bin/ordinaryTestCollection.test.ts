@@ -7,14 +7,13 @@ import type ordinaryConfig from "../vitest.config.mts";
 // Loading the Vitest configs starts Vite's native bundler, which the Workers runtime
 // (quality-flare's Tests check) cannot load, so only Node imports them.
 const inWorkers = globalThis.navigator?.userAgent === "Cloudflare-Workers";
-const [ordinary, unit, integration, worker, webWorkersApp]: (typeof ordinaryConfig)[] = inWorkers
+const [ordinary, unit, integration, worker]: (typeof ordinaryConfig)[] = inWorkers
   ? []
   : await Promise.all([
       import("../vitest.config.mts"),
       import("../vitest.unit.config.mts"),
       import("../vitest.integration.config.mts"),
       import("../vitest.worker.config.mts"),
-      import("../apps/web-workers/vitest.config.mts"),
     ].map(async config => (await config).default));
 
 // The unit tier splits its files between an isolated and a shared project.
@@ -44,7 +43,6 @@ it.skipIf(inWorkers)("gives every test file to exactly one suite a pull-request 
     "pnpm run test:unit --shard=${{ matrix.shard }}/2": files(unit),
     "pnpm test --tier=integration": files(integration),
     "pnpm run test:worker": files(worker),
-    "pnpm --filter web-workers-app test": files(webWorkersApp, "apps/web-workers"),
     "node --test apps/public-images/deploy.test.mjs": ["apps/public-images/deploy.test.mjs"],
   };
   const tracked = globSync("**/*.{test,spec}.{ts,tsx,js,mjs}", {

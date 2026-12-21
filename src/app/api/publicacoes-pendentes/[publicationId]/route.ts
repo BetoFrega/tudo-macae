@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser
 import { readPublication } from "@/integrations/ads/publication";
 import { publicationIdentifier } from "@tudomacae/ads/validation";
 import { getUserAdvertiserProfilesUseCase } from "@/packages/classifieds-api";
+import { operationalContext } from "@/lib/operationalContext";
 
 const privateHeaders = { "Cache-Control": "private, no-store", "Vary": "Cookie" };
 
@@ -13,8 +14,7 @@ function isHiddenPublication(error: unknown) {
 
 function reportReadFailure(error: unknown, operationId: string) {
   console.error(JSON.stringify({
-    event: "ads.pending_publication.read_failed", service: process.env.K_SERVICE ?? "next",
-    environment: process.env.NODE_ENV, release: process.env.K_REVISION ?? process.env.GITHUB_SHA ?? "unknown",
+    event: "ads.pending_publication.read_failed", ...operationalContext(),
     outcome: "unexpected_failure", route: "/api/publicacoes-pendentes/[publicationId]", statusClass: "5xx", operationId,
     cause: error instanceof Error ? error.name : "UnknownError",
   }));

@@ -2,6 +2,7 @@ import { classifiedsPhotos } from "@/packages/classifieds-api/photos";
 import { publicImageDeviceSizes, publicImageSizes } from "@tudomacae/public-image-delivery/contract";
 import { publicationIdentifier } from "@tudomacae/ads/validation";
 import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
+import { operationalContext } from "@/lib/operationalContext";
 
 const headers = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Vary": "Accept" };
 const widths = new Set<number>([...publicImageDeviceSizes, ...publicImageSizes]);
@@ -18,8 +19,7 @@ async function readPublishedPhoto(adId: string, imageId: string, width: number |
 function reportReadFailure(error: unknown, operationId: string) {
   if (error instanceof ClassifiedsRequestError && error.serverReportedFailure) return;
   console.error(JSON.stringify({
-    event: "ads.published_photo.read_failed", service: process.env.K_SERVICE ?? "next",
-    environment: process.env.NODE_ENV, release: process.env.K_REVISION ?? process.env.GITHUB_SHA ?? "unknown",
+    event: "ads.published_photo.read_failed", ...operationalContext(),
     outcome: "unexpected_failure", route: "/api/anuncios/[adId]/fotos/[imageId]",
     statusClass: "5xx", operationId, cause: error instanceof Error ? error.name : "UnknownError",
   }));

@@ -1,3 +1,5 @@
+import { operationalContext } from "@/lib/operationalContext";
+
 export function accountStatusHeaders(requestId: string) {
   return { "Cache-Control": "private, no-store", "Vary": "Cookie", "x-request-id": requestId };
 }
@@ -5,9 +7,7 @@ export function accountStatusHeaders(requestId: string) {
 export function reportAccountStatusFailure(event: string, route: string, requestId: string, error: unknown) {
   console.error(JSON.stringify({
     event,
-    service: process.env.K_SERVICE ?? "next",
-    environment: process.env.NEXT_PUBLIC_APP_ENV ?? process.env.NODE_ENV,
-    release: process.env.K_REVISION ?? process.env.GITHUB_SHA ?? "unknown",
+    ...operationalContext(),
     outcome: "failed",
     route,
     statusClass: "5xx",

@@ -7,6 +7,7 @@ import {
   type ProductRoleClaimName,
 } from "@tudomacae/authentication/claims";
 import { updateCustomClaims } from "@/integrations/authentication/claims";
+import { operationalContext } from "@/lib/operationalContext";
 
 export async function setRoleClaim(
   targetUid: string,
@@ -27,9 +28,7 @@ export async function setRoleClaim(
     console.error(
       JSON.stringify({
         event: "authentication.roles.failed",
-        service: process.env.K_SERVICE ?? "next",
-        environment: process.env.NODE_ENV,
-        release: process.env.K_REVISION ?? "unknown",
+        ...operationalContext(),
         outcome: "failed",
       }),
     );

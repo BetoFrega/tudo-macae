@@ -3,6 +3,7 @@ import { edgeRequestIdHeader, requestCorrelationId, requestCorrelationIdHeader }
 import { authenticationNetworkHeaders } from "./clientNetwork";
 import { readBoundedForm, readBoundedJson } from "@/lib/sameOriginMutation";
 import { configuredAuthenticationClient } from "@tudomacae/authentication-client/server";
+import { operationalContext } from "@/lib/operationalContext";
 
 function emptyResponse(status: number) {
   return new Response(null, {
@@ -100,9 +101,7 @@ function proxyRoute(pathname: string) {
 function reportProxyFailure(request: Request, error: unknown, requestId: string, correlationId: string) {
   console.error(JSON.stringify({
     event: "authentication.proxy.failed",
-    service: process.env.K_SERVICE ?? "next",
-    environment: process.env.NEXT_PUBLIC_APP_ENV ?? process.env.NODE_ENV,
-    release: process.env.K_REVISION ?? process.env.GITHUB_SHA ?? "unknown",
+    ...operationalContext(),
     outcome: "failed",
     failureCategory: error instanceof TypeError ? "type_error" : "dependency_or_runtime",
     route: proxyRoute(new URL(request.url).pathname),

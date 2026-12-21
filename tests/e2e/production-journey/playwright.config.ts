@@ -9,6 +9,8 @@ export default defineConfig({
   testDir: fileURLToPath(new URL(".", import.meta.url)),
   testMatch: "*.journey.ts",
   timeout: 180_000,
+  // Sign-up and sign-in chain several production round trips and have taken more than 5 s.
+  expect: { timeout: 30_000 },
   retries: 0,
   workers: 1,
   reporter: [["list"]],

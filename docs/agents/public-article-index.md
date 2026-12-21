@@ -2,12 +2,11 @@
 
 The canonical source is the editorial D1 (see [Reconciliation](#reconciliation)). The projection stores discovery summaries, not article
 bodies or publication grants. `packages/editorial-blog/articleDistribution.ts` owns the
-seven-field summary and the distribution contract; `src/packages/editorial/publicArticleIndex.ts`
-owns the order. The sitemap reads Article URLs directly from D1 at
-`articleSitemapProduction.ts`, without a release-flag evaluation or Firestore fallback.
+seven-field summary and the distribution contract; `packages/editorial-blog/publicArticleIndex.ts`
+owns the order. The web Worker's sitemap reads Article URLs through its `ARTICLE_INDEX`
+binding at `web-worker/articleSitemapProduction.ts`, without a release-flag evaluation or fallback.
 A Worker failure records `public_article_index_failure` and fails the sitemap request.
-An authenticated Worker failure shares the read's bounded `correlationId`, propagated
-as `x-request-id`. Restore service by repairing the dependency or rolling back the
+An index Worker failure shares the read's `correlationId`. Restore service by repairing the dependency or rolling back the
 application revision through [Production delivery](production-delivery.md#manual-recovery).
 After release verification, archive `public-article-index-sitemap`; never reuse its key.
 An older revision may still evaluate that flag, so inspect its behavior and the live
@@ -75,18 +74,14 @@ its entrypoints against Miniflare's D1 through a bound caller Worker.
 
 The root consumer checks run with `pnpm run test:worker bin/articleIndexConsumer.runtime.test.ts`.
 They exercise the build artifact through its reader binding without importing Worker implementation.
-`@tudomacae/article-index-test-runtime` is test infrastructure shared by runtime tests
-and the E2E preload; its controlled build callback receives a temporary output directory.
+`@tudomacae/article-index-test-runtime` is test infrastructure for runtime tests; its
+controlled build callback receives a temporary output directory.
 `pnpm --filter public-article-index-worker run build` produces the Worker bundle and
-ordered SQL migrations in `dist/`. The root preload uses that workspace command.
+ordered SQL migrations in `dist/`.
 
-Worker runtime tests prove the SQL contracts. The Node renderer's sitemap still reads
-`GET /summaries?at=` from `PUBLIC_ARTICLE_INDEX_URL`, a route no deployed Worker
-serves: the E2E stack preloads `bin/articleIndexTestPreload.mjs` into its server
-processes, and the test runtime answers that read through the actual Worker bundle's
-reader entrypoint and disposable Miniflare D1. Write requests receive a controlled
-HTTP 503 at the network boundary. The preload requires the test environment, a loopback `AUTHENTICATION_API_URL`
-(the API Worker fixture) and the test Worker origin; production does not load it. Live D1 parity remains release evidence.
+Worker runtime tests prove the SQL contracts. The Node renderer (`next dev` and E2E) has
+no index, so its sitemap lists no Articles; under `E2E_RENDERER=vinext` the sitemap reads
+the local index through the binding. Live D1 parity remains release evidence.
 
 Editorial confirmation deliberately waits for the post-commit current-state read
 and Worker response (10-second timeout). During degradation this can add up to

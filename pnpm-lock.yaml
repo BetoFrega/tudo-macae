@@ -1415,9 +1415,6 @@ importers:
       '@tudomacae/advertiser-identity':
         specifier: workspace:*
         version: link:../../packages/advertiser-identity
-      '@tudomacae/article-index-test-runtime':
-        specifier: workspace:*
-        version: link:../../packages/article-index-test-runtime
       '@tudomacae/authentication':
         specifier: workspace:*
         version: link:../../packages/authentication

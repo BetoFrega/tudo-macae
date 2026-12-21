@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Miniflare } from "miniflare";
 
-export const TEST_ARTICLE_INDEX_ORIGIN = "https://article-index.test";
 const callerScript = "export default { async fetch(request, env) { const { binding, method, args } = await request.json(); try { return Response.json({ value: await env[binding][method](...args) }); } catch (error) { return Response.json({ error: String(error) }); } } };";
 
 export async function createArticleIndexTestRuntime(
@@ -50,18 +49,6 @@ export async function createArticleIndexTestRuntime(
       /** Calls the read-only entrypoint the web Worker binds for its sitemap. */
       async readerRpc(method: "summaries", ...args: unknown[]): Promise<{ value?: unknown; error?: string }> {
         return call("READER", method, args);
-      },
-      /**
-       * Answers the Node renderer's `GET /summaries?at=` through the reader entrypoint, as the
-       * web Worker's `ARTICLE_INDEX` binding does; the deployed Worker serves no HTTP route.
-       */
-      async request(input: string | URL | Request, init?: RequestInit): Promise<Response> {
-        const request = new Request(input, init);
-        const url = new URL(request.url);
-        if (url.origin !== TEST_ARTICLE_INDEX_ORIGIN) throw new Error("Unexpected test Worker origin");
-        if (request.method !== "GET" || url.pathname !== "/summaries") return Response.json({ error: "not_found" }, { status: 404 });
-        const result = await call("READER", "summaries", [Number(url.searchParams.get("at")), request.headers.get("x-request-id") ?? undefined]);
-        return "error" in result ? Response.json({ error: "index_unavailable" }, { status: 503 }) : Response.json(result.value);
       },
       async dispose() {
         try {

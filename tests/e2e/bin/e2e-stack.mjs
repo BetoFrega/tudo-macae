@@ -220,11 +220,7 @@ try {
         vinext
           ? ["exec", "vite", "preview", "-c", "vite.vinext.config.ts", "--strictPort", "--port", String(appPort())]
           : ["bin/start-app.mjs", "-p", String(appPort())],
-        {
-          ...appEnv,
-          PUBLIC_ARTICLE_INDEX_URL: "https://article-index.test",
-          NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --import=${new URL("articleIndexTestPreload.mjs", import.meta.url).href}`,
-        },
+        appEnv,
         { path: E2E_SERVER_LOG_PATH, source: "server" },
       ),
       "production server",

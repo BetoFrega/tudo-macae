@@ -34,7 +34,6 @@
       ],
       "internalEnvVars": [
         "AUTHENTICATION_API_URL",
-        "PUBLIC_ARTICLE_INDEX_URL",
         "SITE_SEARCH_URL"
       ],
       "externalEnvVars": [

@@ -12,7 +12,6 @@ export const productionWebWorkerVariables = {
   AUTHENTICATION_API_URL: "https://tudo-macae-api-production.frega.workers.dev",
   AUTHENTICATION_DIAGNOSTICS_ENABLED: "true",
   PUBLIC_APP_ORIGIN: "https://www.tudomacae.com.br",
-  PUBLIC_ARTICLE_INDEX_URL: "https://tudo-macae-public-article-index.frega.workers.dev",
   SITE_SEARCH_URL: "https://tudo-macae-site-search.frega.workers.dev",
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: "0x4AAAAAAFUPX0zOHT6VJ_1g",
   NEXT_PUBLIC_POSTHOG_HOST: "https://t.tudomacae.com.br",

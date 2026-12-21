@@ -6,6 +6,7 @@ import { AdOperationError } from "@tudomacae/ads/operationError";
 import { authenticationRequestId } from "@tudomacae/authentication/diagnostics";
 import { requestCorrelationId } from "@tudomacae/www-origin-routing/contract";
 import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
+import { operationalContext } from "@/lib/operationalContext";
 
 export async function canManageAd(adId: string): Promise<{ status: "allowed" | "denied" | "unavailable" }> {
   try {
@@ -40,9 +41,7 @@ function logPermissionFailure(error: unknown) {
   console.error(JSON.stringify({
     event: "ad-management-permission",
     outcome: "failed",
-    service: process.env.K_SERVICE ?? "next",
-    environment: process.env.NEXT_PUBLIC_APP_ENV ?? process.env.NODE_ENV,
-    release: process.env.K_REVISION ?? process.env.GITHUB_SHA ?? "unknown",
+    ...operationalContext(),
     route: "server-action:ad-management-permission",
     cause: failureCause(error),
     ...failureReference(error),

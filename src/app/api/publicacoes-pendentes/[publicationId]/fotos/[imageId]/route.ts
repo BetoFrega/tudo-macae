@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser
 import { publicationIdentifier } from "@tudomacae/ads/validation";
 import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
 import { PhotoError } from "@tudomacae/classifieds-photos";
+import { operationalContext } from "@/lib/operationalContext";
 
 const privateHeaders = {
   "Cache-Control": "private, no-store, max-age=0",
@@ -52,9 +53,7 @@ function reportImageFailure(outcome: string, operationId: string, error?: unknow
   if (error instanceof ClassifiedsRequestError && error.serverReportedFailure) return;
   console.error(JSON.stringify({
     event: "ads.pending_photo.read_failed",
-    service: process.env.K_SERVICE ?? "next",
-    environment: process.env.NODE_ENV,
-    release: process.env.K_REVISION ?? process.env.GITHUB_SHA ?? "unknown",
+    ...operationalContext(),
     outcome,
     route: "/api/publicacoes-pendentes/[publicationId]/fotos/[imageId]",
     statusClass: "5xx",

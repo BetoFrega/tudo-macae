@@ -2,6 +2,7 @@
 
 import { configuredAuthenticationClient } from "@tudomacae/authentication-client/server";
 import { cookies } from "next/headers";
+import { operationalContext } from "@/lib/operationalContext";
 
 export async function clearSessionCookie() {
   const requestId = crypto.randomUUID();
@@ -28,9 +29,7 @@ export async function clearSessionCookie() {
       JSON.stringify({
         event: "authentication.logout.failed",
         outcome: "failed",
-        service: process.env.K_SERVICE ?? "next",
-        environment: process.env.NEXT_PUBLIC_APP_ENV ?? process.env.NODE_ENV,
-        release: process.env.K_REVISION ?? process.env.GITHUB_SHA ?? "unknown",
+        ...operationalContext(),
         route: "/api/auth/sign-out",
         requestId,
         statusClass,

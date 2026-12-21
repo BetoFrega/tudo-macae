@@ -1,5 +1,6 @@
 import { loginPassword } from "@/integrations/authentication/passwordLoginCommand";
 import { isSameOriginMutation, readBoundedJson } from "@/lib/sameOriginMutation";
+import { operationalContext } from "@/lib/operationalContext";
 
 const headers = { "Cache-Control": "private, no-store", "Vary": "Cookie" };
 const operationIdPattern = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/u;
@@ -29,9 +30,7 @@ export async function POST(request: Request) {
   catch (error) {
     console.error(JSON.stringify({
       event: "authentication.login.failed",
-      service: process.env.K_SERVICE ?? "next",
-      environment: process.env.NEXT_PUBLIC_APP_ENV ?? process.env.NODE_ENV,
-      release: process.env.K_REVISION ?? process.env.GITHUB_SHA ?? "unknown",
+      ...operationalContext(),
       outcome: "failed",
       failureCategory: failureCategory(error),
       route: "/api/autenticacao/entrar",

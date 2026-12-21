@@ -7,6 +7,7 @@ import { PendingPhotoConflict } from "@tudomacae/ads/syncPendingPublicationImage
 import { publicationIdentifier } from "@tudomacae/ads/validation";
 import { isSameOriginMutation } from "@/lib/sameOriginMutation";
 import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
+import { operationalContext } from "@/lib/operationalContext";
 
 const expectedFailureMessages = ["Publicação pendente não encontrada nesta conta.", "Fotos duplicadas.", "Escolha uma foto válida de até 1 MB para continuar.", "Use uma foto JPEG, PNG, WebP ou GIF para continuar.", "Esta foto mudou em outra sessão. Recarregue a página e tente novamente.", "Esta foto está sendo limpa. Selecione-a novamente e tente salvar.", "Identificador de publicação inválido para fotos.", "O envio desta foto expirou. Selecione-a novamente e tente salvar."];
 
@@ -41,8 +42,7 @@ function isExpectedFailure(error: unknown): error is Error {
 function reportUnexpectedFailure(error: unknown, operationId: string) {
   if (error instanceof ClassifiedsRequestError && error.serverReportedFailure) return;
   console.error(JSON.stringify({
-    event: "ads.pending_photo.sync_failed", service: process.env.K_SERVICE ?? "next",
-    environment: process.env.NODE_ENV, release: process.env.K_REVISION ?? process.env.GITHUB_SHA ?? "unknown",
+    event: "ads.pending_photo.sync_failed", ...operationalContext(),
     outcome: "unexpected_failure", route: "/api/publicacoes-pendentes/[publicationId]/fotos",
     statusClass: "5xx", operationId,
     cause: error instanceof Error ? error.name : "UnknownError",

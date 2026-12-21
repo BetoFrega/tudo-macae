@@ -4,10 +4,10 @@ import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol"
 import { cacheTag } from "next/cache";
 import type { PublicAdvertiserProfileData } from "@tudomacae/advertiser-identity/model";
 import { getPublicAdvertiserProfileUseCase } from "@/packages/classifieds-api";
+import { operationalContext } from "@/lib/operationalContext";
 
 function reportPublicReadFailure(details: Record<string, unknown>) {
-  console.error(JSON.stringify({ event: "advertiser_profile.public_read.failed", service: process.env.K_SERVICE ?? "next",
-    environment: process.env.NODE_ENV, release: process.env.K_REVISION ?? process.env.GITHUB_SHA ?? "unknown",
+  console.error(JSON.stringify({ event: "advertiser_profile.public_read.failed", ...operationalContext(),
     route: "server-action:advertiser-profile.public-read", ...details }));
 }
 

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { act, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Suspense, use } from "react";
+import { Suspense, use, useEffect } from "react";
 import { hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, expect, test, vi } from "vitest";
@@ -96,4 +96,22 @@ test.each([
   expect(action).toHaveBeenCalledExactlyOnceWith(signedIn);
   await userEvent.click(button);
   expect(action).toHaveBeenCalledTimes(2);
+});
+
+test("an action requested before the provider starts the first session read waits for it", async () => {
+  const read = deferred<SessionUser | null>();
+  const readSession = vi.fn(() => read.promise);
+  const action = vi.fn();
+  // A child's mount effect runs before the provider's, like a click right after hydration.
+  function EarlyClick() {
+    const afterSessionRead = useAfterSessionRead();
+    useEffect(() => afterSessionRead(action), [afterSessionRead]);
+    return null;
+  }
+  render(<UI integration={integrationFixture({ readSession })}><AuthProvider><EarlyClick /></AuthProvider></UI>);
+  await act(async () => {});
+  expect(action).not.toHaveBeenCalled();
+  await act(async () => read.resolve(ana));
+  expect(action).toHaveBeenCalledExactlyOnceWith(true);
+  expect(readSession).toHaveBeenCalledOnce();
 });

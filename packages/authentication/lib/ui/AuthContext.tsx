@@ -129,8 +129,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [refreshSession]);
   const waitingAction = useRef<((signedIn: boolean) => void) | null>(null);
   const afterSessionRead = useCallback((action: (signedIn: boolean) => void) => {
-    const pending = refreshInFlight.current;
-    if (synchronizedOnce.current || !pending) {
+    if (synchronizedOnce.current) {
       action(identifiedUserId.current !== null);
       return;
     }
@@ -143,8 +142,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       waitingAction.current = null;
       waiting?.(identifiedUserId.current !== null);
     };
-    void pending.then(run, run);
-  }, []);
+    // Joins the read in flight, or starts one when none has started or the last one failed.
+    refreshSession("background_refresh").then(run, run);
+  }, [refreshSession]);
   useEffect(() => {
     const refresh = () => {
       // Background failures preserve the last confirmed identity. Explicit

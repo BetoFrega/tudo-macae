@@ -47,7 +47,7 @@
     "@opentelemetry/resources": "^3.1.2",
     "@opentelemetry/sdk-trace": "^3.1.2",
     "@opentelemetry/semantic-conventions": "^1.45.0",
-    "@radix-ui/react-dropdown-menu": "^2.2.4",
+    "@radix-ui/react-dropdown-menu": "^2.3.1",
     "@radix-ui/react-switch": "^1.4.4",
     "@tudomacae/ads": "workspace:*",
     "@tudomacae/advertiser-identity": "workspace:*",

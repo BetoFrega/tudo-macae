@@ -112,16 +112,7 @@ test("dono cria a conta no pedido, confirma o e-mail e envia o pedido", async ({
   await dialog.getByRole("checkbox").check();
   await shot(page, "dono-02-criar-conta");
   await click(dialog.getByRole("button", { name: "Criar conta" }));
-  const awaitingConfirmation = page.getByText(/volte a esta página para enviar o pedido/u);
-  // isVisible() checks once; the retrying assertion waits for the refresh to land.
-  const appeared = () => expect(awaitingConfirmation).toBeVisible().then(() => true, () => false);
-  if (!await appeared()) {
-    // Tells a refresh that ran before the session cookie apart from a server that cannot read the session.
-    await shot(page, "dono-03-sem-sessao-no-servidor");
-    await page.reload();
-    const afterReload = await appeared();
-    throw new Error(`O pedido não mostrou a conta criada; depois de recarregar a página, ${afterReload ? "mostrou" : "continuou sem mostrar"}.`);
-  }
+  await expect(page.getByText(/volte a esta página para enviar o pedido/u)).toBeVisible();
   await shot(page, "dono-03-espera-confirmacao");
 
   const link = await confirmationLink();
@@ -165,13 +156,15 @@ test("pessoa com a conta confirmada publica um Anúncio", async ({ page }) => {
   const profileName = page.getByRole("textbox", { name: "Nome do anunciante" }).filter({ visible: true });
   // After sign-in the page loads the account's profiles and saves the draft before this step opens.
   const signedIn = Date.now();
-  await expect(profileName).toBeVisible({ timeout: 30_000 });
+  await expect(profileName).toBeVisible();
   console.log(`profile step opened ${Date.now() - signedIn} ms after sign-in`);
   await profileName.fill("Jornada de Teste");
   await page.getByRole("textbox", { name: "Telefone 1", exact: true }).filter({ visible: true }).fill("2200000000");
   await page.getByRole("radio", { name: "Meu perfil pessoal", exact: true }).filter({ visible: true }).check();
   await shot(page, "anuncio-02-perfil");
   await click(page.getByRole("button", { name: /^(Criar|Salvar) perfil$/u }).filter({ visible: true }));
+  // A refused profile save keeps this button away; click() alone would wait out the whole test.
+  await expect(page.getByRole("button", { name: "Publicar anúncio", exact: true }).filter({ visible: true })).toBeVisible();
   await click(page.getByRole("button", { name: "Publicar anúncio", exact: true }).filter({ visible: true }));
   await expect(page.getByRole("heading", { name: "Seu anúncio está publicado" }).filter({ visible: true })).toBeVisible();
   await shot(page, "anuncio-03-publicado");

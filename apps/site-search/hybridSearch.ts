@@ -11,9 +11,9 @@ export interface HybridSearchChunk {
   text: string;
 }
 
-/** Candidates each retriever contributes before fusion; matches `max_num_results` of the AI Search call. */
+/** Candidates each retriever contributes before fusion, and the most chunks one search returns. */
 const candidates = 50;
-// Reciprocal rank fusion constant from Cormack et al. (2009); AI Search's `rrf` fusion uses the same default.
+// Reciprocal rank fusion constant from Cormack et al. (2009).
 const rrfK = 60;
 const maximumTerms = 12;
 // Cosine floor for vector candidates, measured 2026-12-18 on the production index with
@@ -67,7 +67,7 @@ async function vectorRanking(ports: HybridSearchPorts, query: string, types: str
 
 /**
  * Ranks the site's own index for one query. Chunks carry the page URL as `key` and the meta
- * description as YAML front matter, the shape `presentSiteSearchChunks` reads from AI Search.
+ * description as YAML front matter, the shape `presentSiteSearchChunks` reads.
  */
 export async function hybridSearch(ports: HybridSearchPorts, request: { query: string; types?: string[] }, origin: string): Promise<HybridSearchChunk[]> {
   const [keyword, vector] = await Promise.all([

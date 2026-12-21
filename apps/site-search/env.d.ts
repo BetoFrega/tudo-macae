@@ -1,12 +1,9 @@
 /* eslint-disable */
 interface __BaseEnv_Env {
-  AI_SEARCH: AiSearchInstance;
-  // Production only; the local configuration has no own index.
+  // Production only; without them every search answers 502.
   SEARCH_DB?: D1Database;
   SEARCH_VECTORS?: VectorizeIndex;
   AI?: Ai;
-  // Production only; absent, AI Search answers.
-  FLAGS?: Flagship;
   WORKER_VERSION?: { id: string };
 }
 declare namespace Cloudflare {

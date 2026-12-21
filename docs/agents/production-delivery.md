@@ -78,7 +78,7 @@ with a canonical Article URL, both answered with `x-www-origin: terms-workers`,
 and anonymous rejection by both machine Workers. Logs contain bounded names/version IDs/status
 codes, not raw Wrangler output. Failed/skipped Worker delivery keeps the correction
 issue open; inspect the recovery artifact and provider state before retrying.
-AI Search retrieval needs the
+Site search retrieval needs the
 [search release gate](site-search.md#release-gate).
 
 Recovery uses revisions/versions under the [Worker runbook](www-origin-runbook.md#deploy-and-recovery).

@@ -8,9 +8,9 @@ const applicationRobots = [
   "Sitemap: https://www.tudomacae.com.br/sitemap.xml",
   "Sitemap: https://www.tudomacae.com.br/sitemaps/anuncios.xml",
 ].join("\n");
-const expectedRobotsMeasurement = "200 served-by=cloud-run cloudflare-policy=no cloudflare-managed=no crawler-directives=yes application-policy=yes";
+const expectedRobotsMeasurement = "200 served-by=terms-workers cloudflare-policy=no cloudflare-managed=no crawler-directives=yes application-policy=yes";
 
-function robotsResponse(status = 200, origin = "cloud-run") {
+function robotsResponse(status = 200, origin = "terms-workers") {
   return new Response(null, { status, headers: { "x-www-origin": origin, "content-type": "text/plain; charset=utf-8" } });
 }
 

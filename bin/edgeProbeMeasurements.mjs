@@ -13,7 +13,6 @@ function hasOriginTiming(headers) {
 }
 
 function respondingLayer(headers) {
-  if (headers.get("x-www-origin") === "cloud-run") return "cloud-run";
   if (headers.get("x-www-origin") === "terms-workers") return "terms-workers";
   if (headers.get("via")?.includes("google") || headers.has("x-fah-adapter")
     || hasOriginTiming(headers)) {
@@ -62,27 +61,14 @@ function documentCacheState(headers) {
   ) && !directives.has("private") && !directives.has("no-store");
   const privateNoStore = directives.has("private") && directives.has("no-store")
     && !directives.has("public") && headers.get("cdn-cache-control") === "no-store";
-  // The www edge Worker stamps the origin on every response, so only the
-  // revision, which Cloud Run's gateway adds, proves the document came from it.
   const origin = headers.get("x-www-origin");
-  const revision = headers.get("x-origin-revision");
-  const nextCache = headers.get("x-nextjs-cache");
 
   return {
     cloudflare: headers.get("cf-cache-status"),
-    cloudRun: origin === "cloud-run" && /^[a-z][a-z0-9-]{0,62}$/u.test(revision ?? ""),
     worker: origin === "terms-workers",
     revalidationRequired,
     privateNoStore,
-    detail: `cache-control: ${cacheControl}, cdn-cache-control: ${headers.get("cdn-cache-control")}, x-www-origin: ${origin}, x-origin-revision: ${revision}, x-nextjs-cache: ${nextCache}`,
-  };
-}
-
-export function measureDocumentCache(headers) {
-  const state = documentCacheState(headers);
-  return {
-    value: `cf=${state.cloudflare} origin=${state.cloudRun ? "cloud-run" : "other"} revalidation=${state.revalidationRequired ? "required" : "not-required"}`,
-    detail: state.detail,
+    detail: `cache-control: ${cacheControl}, cdn-cache-control: ${headers.get("cdn-cache-control")}, x-www-origin: ${origin}`,
   };
 }
 
@@ -95,13 +81,12 @@ export function measurePublicDocumentCaches(documents) {
   const cloudflare = states.every(([, state]) => state.cloudflare === "DYNAMIC" || state.cloudflare === null)
     ? "uncached"
     : "cached";
-  const cloudRun = states.every(([, state]) => state.cloudRun);
   const worker = states.every(([, state]) => state.worker);
   const homePrivate = states.find(([name]) => name === "home")?.[1].privateNoStore;
   const newsRevalidated = states.find(([name]) => name === "newsIndex")?.[1].revalidationRequired;
 
   return {
-    value: `cf=${cloudflare} origin=${cloudRun ? "cloud-run" : worker ? "terms-workers" : "other"} home=${homePrivate ? "private-no-store" : "unsafe"} news=revalidation-${newsRevalidated ? "required" : "not-required"}`,
+    value: `cf=${cloudflare} origin=${worker ? "terms-workers" : "other"} home=${homePrivate ? "private-no-store" : "unsafe"} news=revalidation-${newsRevalidated ? "required" : "not-required"}`,
     detail: states.map(([name, state]) => `${name}: ${state.detail}`).join("; "),
   };
 }

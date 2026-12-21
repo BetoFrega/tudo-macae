@@ -13,13 +13,17 @@ run typecheck, the web Worker build when present and its bundle smoke
 (`node bin/web-bundle-smoke.mjs`, below), typecheck, build and tests of
 every Worker app (PR checks cover only affected apps), lint, Worker contracts,
 both Vitest tiers plus `build:check`, and the complete E2E collection
-(`pnpm run test:e2e:full`) on a disposable local stack. Test jobs receive no production secrets.
+(`pnpm run test:e2e:full`) on a disposable local stack. That collection serves the Next
+renderer; a last step repeats one journey per capability a vinext shim or binding can
+break with `E2E_RENDERER=vinext` (list in `.github/workflows/deploy.yml`). Test jobs
+receive no production secrets.
 
 The bundle smoke serves the Build Output (`.cloudflare/output`) with `vite preview` and requires one page per
 route family (`PAGES` in `bin/web-bundle-smoke.mjs`) to answer 200 with a closed document
-and its markers within 20 s. It proves GET rendering only; no journey runs on the bundle.
-Neither `next build` nor the Next-renderer E2E runs the vinext bundle, so a renderer
-regression that hangs every page (a recursive `<Image>` did) reaches no other gate. The
+and its markers within 20 s. It proves GET rendering only, on the production-env build; the
+vinext journeys above run on a local-env build of the same renderer. On a PR no other gate
+runs vinext, so only the smoke sees a renderer regression that hangs every page (a
+recursive `<Image>` did) before merge. The
 `Web Workers` PR job runs the same production-env build and smoke without secrets; the
 variables in `web-worker/productionVariables.ts` and a 40-hex `WEB_ASSET_RELEASE` are all the
 build needs. The smoke reports a bounded log tail on failure and always stops `vite preview`.

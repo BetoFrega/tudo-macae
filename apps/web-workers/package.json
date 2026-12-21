@@ -20,7 +20,7 @@
     "@tudomacae/site-layout": "workspace:*"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "2.0.3",
+    "@cloudflare/vite-plugin": "2.2.0",
     "@vinext/cloudflare": "1.5.1",
     "@vitejs/plugin-rsc": "^0.5.41",
     "cf": "1.1.0",

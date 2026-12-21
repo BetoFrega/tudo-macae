@@ -75,8 +75,6 @@ jobs:
           CLOUDFLARE_ENV=production WEB_ASSET_RELEASE="$RELEASE_SHA" pnpm exec vite build --config vite.vinext.config.ts --logLevel warn
           node bin/web-bundle-smoke.mjs
       # Worker runtime tests and the unit tier already run every other Worker test.
-      - name: Test the web-workers app pages
-        run: pnpm --filter web-workers-app test
       - name: Test the public-images deployment configuration
         run: node --test apps/public-images/deploy.test.mjs
 

@@ -17,7 +17,6 @@
     "@types/node": "^26",
     "typescript": "^6",
     "@playwright/test": "^1.66.0",
-    "web-workers-app": "workspace:*",
     "www-origin-worker": "workspace:*",
     "@tudomacae/terms-page": "workspace:*",
     "@tudomacae/www-origin-routing": "workspace:*",

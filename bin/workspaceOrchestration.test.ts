@@ -39,7 +39,7 @@ beforeAll(() => {
     "packages/ads/package.json", "packages/text-normalization/package.json",
     "apps/public-article-index/package.json", "apps/public-article-index/turbo.json", "packages/article-index-test-runtime/package.json",
     "apps/site-search/package.json", "packages/site-search/package.json", "packages/authentication/package.json", "apps/public-images/package.json", "apps/public-images/turbo.json", "packages/public-image-delivery/package.json",
-    "apps/www-origin/package.json", "apps/web-workers/package.json",
+    "apps/www-origin/package.json",
     "packages/www-origin-routing/package.json", "packages/terms-page/package.json",
     ...["design-foundations", "react-primitives", "site-layout"].map(name => `packages/${name}/package.json`)]) {
     mkdirSync(path.dirname(path.join(directory, file)), { recursive: true });
@@ -47,7 +47,7 @@ beforeAll(() => {
   }
   for (const file of ["apps/public-article-index/index.ts", "apps/public-article-index/migrations/0001_public_article_summaries.sql",
     "packages/editorial-planning/stories.ts", "packages/editorial-planning/ui.ts", "packages/editorial-sourcing/sourcePolicy.ts", "packages/editorial-sourcing/ui.ts", "packages/editorial-access/credentialPolicy.ts", "packages/editorial-access/ui.ts", "packages/categories/categoryCatalog.ts", "packages/categories/ui.ts", "packages/ads/adUpdate.ts", "packages/text-normalization/slugify.ts", "src/integrations/ads/publication.ts", "packages/advertiser-identity/deletionCleanup.ts", "packages/advertiser-identity/ui.ts", "src/integrations/advertiser-identity/upload.ts",
-    "packages/article-index-test-runtime/index.ts", "apps/site-search/index.ts", "packages/site-search/search.ts", "packages/site-search/ui.ts", "packages/authentication/session.ts", "packages/authentication/ui.ts", "packages/media/model.ts", "packages/media/ui.ts", "packages/civil-time/index.ts", "apps/public-images/index.ts", "packages/public-image-delivery/worker.ts", "public/favicon-32x32.png", "apps/www-origin/index.ts", "apps/web-workers/app/layout.tsx", "packages/www-origin-routing/contract.ts",
+    "packages/article-index-test-runtime/index.ts", "apps/site-search/index.ts", "packages/site-search/search.ts", "packages/site-search/ui.ts", "packages/authentication/session.ts", "packages/authentication/ui.ts", "packages/media/model.ts", "packages/media/ui.ts", "packages/civil-time/index.ts", "apps/public-images/index.ts", "packages/public-image-delivery/worker.ts", "public/favicon-32x32.png", "apps/www-origin/index.ts", "packages/www-origin-routing/contract.ts",
     "packages/terms-page/terms-and-conditions.md", "src/lib/normalizedWords.ts",
     "packages/design-foundations/styles.css", "packages/react-primitives/button.ts", "packages/site-layout/navigation.ts", "src/app/termos-e-condicoes/page.tsx", "vitest.unit.config.mts"]) write(file, "// initial\n");
   for (const file of rootRuntimeInputs) write(file, file.endsWith(".json") ? "{}\n" : "// initial\n");
@@ -61,7 +61,7 @@ beforeAll(() => {
 afterAll(() => rmSync(directory, { recursive: true, force: true }));
 
 const allWorkspaces = ["@tudomacae/editorial-planning", "@tudomacae/editorial-sourcing", "@tudomacae/editorial-access", "@tudomacae/categories", "@tudomacae/authentication", "@tudomacae/ads", "@tudomacae/text-normalization",
-  ...["media", "civil-time", "advertiser-identity"].map(name => `@tudomacae/${name}`), "site-search-worker", "@tudomacae/site-search", "public-article-index-worker", "@tudomacae/article-index-test-runtime", "//", "@tudomacae/terms-page", "@tudomacae/www-origin-routing", "web-workers-app", "www-origin-worker",
+  ...["media", "civil-time", "advertiser-identity"].map(name => `@tudomacae/${name}`), "site-search-worker", "@tudomacae/site-search", "public-article-index-worker", "@tudomacae/article-index-test-runtime", "//", "@tudomacae/terms-page", "@tudomacae/www-origin-routing", "www-origin-worker",
   "public-images-worker", "@tudomacae/public-image-delivery",
   "@tudomacae/design-foundations", "@tudomacae/react-primitives", "@tudomacae/site-layout"];
 
@@ -72,7 +72,7 @@ beforeAll(() => {
 
 // One representative per input class: app-local, shared package, root-only, cross-workspace asset, D1 migration, root config.
 for (const [file, expected] of [
-  ["apps/web-workers/app/layout.tsx", ["web-workers-app"]],
+  ["apps/www-origin/index.ts", ["www-origin-worker"]],
   ["packages/www-origin-routing/contract.ts", allWorkspaces],
   ["src/integrations/ads/publication.ts", ["//"]],
   ["public/favicon-32x32.png", ["//", "public-images-worker"]],
@@ -91,11 +91,11 @@ for (const [file, expected] of [
   });
 }
 
-test("changes web asset build identity with the release and never caches root side effects", () => {
+test("changes Worker build identity with the release and never caches root side effects", () => {
   git("reset", "--hard", base);
   const first = defaultGraph;
   const second = graph([], "b".repeat(40));
-  const build = (tasks: Task[]) => tasks.find(task => task.taskId === "web-workers-app#build")!;
+  const build = (tasks: Task[]) => tasks.find(task => task.taskId === "www-origin-worker#build")!;
   expect(build(first.tasks).hash).not.toBe(build(second.tasks).hash);
   expect(build(first.tasks).hash).not.toBe(build(graph([], "a".repeat(40), "production").tasks).hash);
   expect(build(first.tasks).dependencies).toContain("@tudomacae/www-origin-routing#build");
@@ -138,14 +138,12 @@ test("image delivery deploy cannot be suppressed by cache", () => {
   expect(result.tasks[0].resolvedTaskDefinition.cache).toBe(false);
 });
 
-test("both web apps have task edges to each shared UI workspace", () => {
+test("the web app has task edges to each shared UI workspace", () => {
   const tasks = defaultGraph.tasks;
-  for (const consumer of ["//", "web-workers-app"]) {
-    for (const task of ["build", "typecheck", "test"]) {
-      const dependencies = tasks.find(item => item.taskId === `${consumer}#${task}`)!.dependencies;
-      for (const workspace of ["design-foundations", "react-primitives", "site-layout"]) {
-        expect(dependencies).toContain(`@tudomacae/${workspace}#${task}`);
-      }
+  for (const task of ["build", "typecheck", "test"]) {
+    const dependencies = tasks.find(item => item.taskId === `//#${task}`)!.dependencies;
+    for (const workspace of ["design-foundations", "react-primitives", "site-layout"]) {
+      expect(dependencies).toContain(`@tudomacae/${workspace}#${task}`);
     }
   }
 });

@@ -18,6 +18,7 @@ import {
   pendingPublicationInput, publicationProfileInput, publicationReviewInput,
   type PendingPublicationInput, type PublicationProfileInput,
 } from "@/integrations/ads/publication";
+import { operationalContext } from "@/lib/operationalContext";
 
 async function account() {
   const user = await getCurrentUser();
@@ -76,8 +77,7 @@ type PublicationOperation = "publish" | "delete" | "save_draft" | "save_profile"
  */
 function logMutationFailure(event: string, outcome: string, operation: PublicationOperation, operationId: string, error: unknown, stage?: string) {
   console.error(JSON.stringify({
-    event, service: process.env.K_SERVICE ?? "next",
-    environment: process.env.NODE_ENV, release: process.env.K_REVISION ?? process.env.GITHUB_SHA ?? "unknown",
+    event, ...operationalContext(),
     outcome, operation, operationId, ...(stage ? { stage } : {}),
     route: "server-action:ads.pending-publication", cause: error instanceof Error ? error.name : "UnknownError",
     ...(error instanceof ClassifiedsRequestError ? { requestId: error.requestId, code: error.code, serverReportedFailure: error.serverReportedFailure } : {}),

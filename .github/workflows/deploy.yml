@@ -70,12 +70,10 @@ jobs:
         run: |
           if test -f cloudflare.config.ts; then
             CLOUDFLARE_ENV=production WEB_ASSET_RELEASE="$RELEASE_SHA" SOURCE_SHA="$RELEASE_SHA" pnpm exec vite build --config vite.vinext.config.ts --logLevel warn
-          elif test -f wrangler.web.jsonc; then
+          else
             CLOUDFLARE_ENV=production WEB_ASSET_RELEASE="$RELEASE_SHA" pnpm exec vite build --config vite.vinext.config.ts --logLevel warn
             # The build's Wrangler redirect makes later Wrangler runs in apps/* refuse their own config.
             rm -rf .wrangler/deploy
-          elif test -f apps/web-workers/package.json; then
-            pnpm exec turbo run build --filter=web-workers-app
           fi
       # The bundle that production will serve must answer pages before anything is published.
       - name: Smoke the web Worker bundle before production mutation
@@ -107,10 +105,21 @@ jobs:
       - run: pnpm --filter @tudomacae/e2e exec playwright install --with-deps chromium
       - name: Check E2E journeys and harness on a disposable local stack
         run: pnpm run test:e2e:full --max-failures=1
-      # These journeys skip themselves on the Next renderer: their flags are read only through the web
-      # Worker's Flagship binding, so only the vinext bundle that production serves can run them.
-      - name: Check the vinext-only E2E journeys on the production web Worker bundle
-        run: pnpm run test:e2e tests/e2e/business/claim.spec.ts tests/e2e/business/referral.spec.ts --max-failures=1
+      # The full collection above runs on the Next renderer; production serves the vinext one. This step
+      # runs one journey per capability a vinext shim or binding can break: Flagship flags (claim and
+      # referral, which skip themselves on Next), sign-in, image upload with an Ad write, client
+      # navigation, search and session-dependent buttons.
+      - name: Check the essential E2E journeys on the vinext renderer
+        run: >-
+          pnpm run test:e2e
+          tests/e2e/business/claim.spec.ts
+          tests/e2e/business/referral.spec.ts
+          tests/e2e/authentication/login.spec.ts
+          tests/e2e/ads/ad-with-photo.spec.ts
+          tests/e2e/navigation/category-navigation.spec.ts
+          tests/e2e/search/site-search-journey.spec.ts
+          tests/e2e/business/creation-cta.spec.ts
+          --max-failures=1
         env:
           E2E_RENDERER: vinext
           E2E_REQUIRE_FRESH_SERVER: "1"

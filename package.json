@@ -18,7 +18,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "pnpm run check:harness && pnpm run lint:boundaries && eslint . --cache --cache-strategy content --cache-location node_modules/.cache/eslint/",
     "lint:diagnostic": "eslint --format ./bin/eslint-compact-formatter.mjs",
-    "lint:boundaries": "depcruise src/packages packages apps/www-origin apps/web-workers apps/public-images apps/public-article-index apps/site-search apps/api-worker && node bin/domain-seams.mjs",
+    "lint:boundaries": "depcruise src/packages packages apps/www-origin apps/public-images apps/public-article-index apps/site-search apps/api-worker && node bin/domain-seams.mjs",
     "build:check": "node bin/build-check.mjs",
     "test:mutation": "node bin/run-mutation-tiers.mjs",
     "test:mutation:pure": "stryker run stryker.pure.config.mjs",

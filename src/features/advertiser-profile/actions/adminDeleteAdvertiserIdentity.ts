@@ -7,6 +7,7 @@ import { deleteAdvertiserIdentityUseCase, previewAdvertiserIdentityDeletionUseCa
 import { deleteAdvertiserIdentitySchema } from "@tudomacae/advertiser-identity/identityDeletion";
 import { invalidateActivityAreaAdvertisers } from "./invalidateActivityAreaAdvertisers";
 import { AdvertiserProfileAdministrationError } from "@tudomacae/advertiser-identity/administration";
+import { operationalContext } from "@/lib/operationalContext";
 
 async function administrator() {
   const user = await getCurrentUser();
@@ -30,7 +31,7 @@ export async function adminDeleteAdvertiserIdentity(input: unknown) {
   }
   catch (error) {
     if (error instanceof AdvertiserProfileAdministrationError) return { success: false as const, error: error.message };
-    console.error(JSON.stringify({ event: "advertiser_identity_deletion", service: process.env.K_SERVICE ?? "next", environment: process.env.NODE_ENV, release: process.env.K_REVISION ?? "unknown", outcome: "failed", cause: "unexpected", correlationId }));
+    console.error(JSON.stringify({ event: "advertiser_identity_deletion", ...operationalContext(), outcome: "failed", cause: "unexpected", correlationId }));
     return { success: false as const, error: "Não foi possível excluir o perfil. Tente novamente." };
   }
   invalidateActivityAreaAdvertisers(result.effects.previousActivityAreas);

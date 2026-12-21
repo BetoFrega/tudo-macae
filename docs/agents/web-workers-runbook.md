@@ -2,8 +2,7 @@
 
 [Spec #1406](https://github.com/BetoFrega/macae-classificados/issues/1406) defines the
 boundary: one application build/deployment, the vinext build of the root app in the
-`tudo-macae-terms-workers` Worker (ADR 0046; `apps/web-workers` is its Terms-only
-predecessor). `apps/www-origin` sends every `www` request to it through the
+`tudo-macae-terms-workers` Worker (ADR 0046). `apps/www-origin` sends every `www` request to it through the
 `WEB_WORKER` binding ([router runbook](www-origin-runbook.md)); no journey flag or
 second origin remains. Specialized Workers retain independent lifecycles.
 

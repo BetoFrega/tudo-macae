@@ -121,7 +121,8 @@ test("visitante favorita um negócio depois de entrar e o encontra em Favoritos"
       await expect(toggle("Favoritar")).toHaveAttribute("aria-pressed", "false");
       expect((await toggle("Favoritar").boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await capture(page, testInfo, "07-favoritar-sem-conta");
-      await click(toggle("Favoritar"));
+      // A click before hydration opens no dialog.
+      await click(await waitForHydration(toggle("Favoritar")));
       const dialog = pageObject(page).getByRole("dialog");
       await dialog.getByLabel("Email", { exact: true }).fill(userCredentials.email);
       await dialog.getByLabel("Senha", { exact: true }).fill(userCredentials.password);

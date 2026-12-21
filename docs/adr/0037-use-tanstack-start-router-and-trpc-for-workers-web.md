@@ -12,8 +12,8 @@ decided: 2026-10-05
 The [Workers migration spec #1406](https://github.com/BetoFrega/macae-classificados/issues/1406)
 owns the journey-by-journey migration and its delivery evidence. Its initial
 renderer is vinext, using Next APIs. Public pages need server-rendered content
-and route metadata. Inspect the existing composition with
-`cat apps/web-workers/package.json apps/web-workers/vite.config.ts apps/web-workers/app/termos-e-condicoes/page.tsx`;
+and route metadata. Inspect that initial composition with
+`git show 22cb962:apps/web-workers/app/termos-e-condicoes/page.tsx`;
 inspect other public metadata with `rg -n 'generateMetadata|metadataBase' src/app`.
 
 The package extraction in [#1585](https://github.com/BetoFrega/macae-classificados/issues/1585)

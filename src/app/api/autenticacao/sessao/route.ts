@@ -1,5 +1,6 @@
 import { synchronizeSessionRequest } from "@/features/authentication/synchronizeSessionRequest";
 import { hasEmptyBody, isSameOriginMutation } from "@/lib/sameOriginMutation";
+import { operationalContext } from "@/lib/operationalContext";
 
 const headers = { "Cache-Control": "private, no-store", "Vary": "Cookie" };
 
@@ -22,9 +23,7 @@ async function synchronizeSession(operationId: string) {
   catch (error) {
     console.error(JSON.stringify({
       event: "authentication.session.synchronize_failed",
-      service: process.env.K_SERVICE ?? "next",
-      environment: process.env.NEXT_PUBLIC_APP_ENV ?? process.env.NODE_ENV,
-      release: process.env.K_REVISION ?? process.env.GITHUB_SHA ?? "unknown",
+      ...operationalContext(),
       outcome: "failed",
       failureCategory: failureCategory(error),
       route: "/api/autenticacao/sessao",

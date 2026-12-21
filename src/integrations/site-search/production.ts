@@ -1,19 +1,12 @@
 import { createSiteSearch, type SiteSearchFilter, type SiteSearchRecord, type SiteSearchResponse } from "@tudomacae/site-search/search";
 import { createSiteSearchWorkerProvider } from "@tudomacae/site-search/providers";
+import { operationalContext } from "@/lib/operationalContext";
 
 /** The origin AI Search crawls; results elsewhere are discarded. */
 const crawledSiteOrigin = "https://www.tudomacae.com.br";
 // AI Search took 0.6–6.4 s (median 3.5 s) on 2026-09-27 while reindexing; one
 // deadline covers the filtered search and its unfiltered retry.
 const providerTimeoutMs = 15_000;
-
-function operationalContext() {
-  return {
-    service: process.env.K_SERVICE ?? "next",
-    environment: process.env.NEXT_PUBLIC_APP_ENV ?? process.env.NODE_ENV,
-    release: process.env.K_REVISION ?? process.env.NEXT_PUBLIC_APP_RELEASE ?? "unknown",
-  };
-}
 
 function traceFields(traceId: string | undefined) {
   if (!traceId) return {};

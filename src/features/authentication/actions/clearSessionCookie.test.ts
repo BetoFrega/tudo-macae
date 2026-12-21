@@ -20,7 +20,7 @@ test.each(["test", "qualification"])("a refused remote logout retains the sessio
   vi.stubEnv("NEXT_PUBLIC_APP_ENV", environment);
   vi.stubEnv("K_SERVICE", undefined);
   vi.stubEnv("K_REVISION", undefined);
-  vi.stubEnv("GITHUB_SHA", "ci-test-source-sha");
+  vi.stubEnv("NEXT_PUBLIC_APP_RELEASE", "ci-test-source-sha");
   ports.request.mockResolvedValue(new Response(null, { status: 403 }));
   const reported = vi
     .spyOn(console, "error")

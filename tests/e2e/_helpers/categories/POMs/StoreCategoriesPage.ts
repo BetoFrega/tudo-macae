@@ -1,3 +1,4 @@
+import { waitForHydration } from "../../click";
 import { BasePage } from "../../fixtures/POMs/BasePage";
 
 export class StoreCategoriesPage extends BasePage {
@@ -35,7 +36,8 @@ export class StoreCategoriesPage extends BasePage {
   async clickHeaderCategory(name: string) {
     const navigation = this.getByRole("navigation", { name: "Navegação principal" });
     const openClassifieds = async () => {
-      const trigger = navigation.getByRole("button", { name: "Classificados" });
+      // A click before hydration opens no menu.
+      const trigger = await waitForHydration(navigation.getByRole("button", { name: "Classificados" }));
       if (await trigger.getAttribute("aria-expanded") !== "true") await this.click(trigger);
     };
     await openClassifieds();

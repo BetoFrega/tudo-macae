@@ -98,18 +98,6 @@
       "tsconfig": "tsconfig.json"
     },
     {
-      "serviceName": "web-workers-app",
-      "directory": "apps/web-workers",
-      "tsconfig": "tsconfig.json",
-      "include": [
-        "packages/design-foundations",
-        "packages/react-primitives",
-        "packages/site-layout",
-        "packages/terms-page",
-        "packages/www-origin-routing"
-      ]
-    },
-    {
       "serviceName": "www-origin-worker",
       "directory": "apps/www-origin",
       "tsconfig": "tsconfig.json",

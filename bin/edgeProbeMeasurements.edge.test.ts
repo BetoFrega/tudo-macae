@@ -1,6 +1,5 @@
 import { expect, test } from "vitest";
 import {
-  measureDocumentCache,
   measurePublicDocumentCaches,
   measureApexRedirects,
 } from "./edgeProbeMeasurements.mjs";
@@ -69,20 +68,6 @@ test("Cloudflare request timing alone does not indicate an App Hosting origin", 
   ])).toMatchObject({ value: "301 canonical=yes by cloudflare app-hosting=absent" });
 });
 
-test("document cache accepts revalidated public HTML from Cloud Run without a Next.js cache marker", () => {
-  const headers = new Headers({
-    "cache-control": "public, no-cache, max-age=0, must-revalidate",
-    "cf-cache-status": "DYNAMIC",
-    "x-origin-revision": "tudo-macae-www-r-1-1",
-    "x-www-origin": "cloud-run",
-  });
-
-  expect(measureDocumentCache(headers)).toEqual({
-    value: "cf=DYNAMIC origin=cloud-run revalidation=required",
-    detail: "cache-control: public, no-cache, max-age=0, must-revalidate, cdn-cache-control: null, x-www-origin: cloud-run, x-origin-revision: tudo-macae-www-r-1-1, x-nextjs-cache: null",
-  });
-});
-
 test.each([
   "no-cache",
   "max-age=0",
@@ -99,24 +84,22 @@ test.each([
     "cache-control": "private, no-store, max-age=0, must-revalidate",
     "cdn-cache-control": "no-store",
     "cf-cache-status": "DYNAMIC",
-    "x-origin-revision": "tudo-macae-www-r-1-1",
-    "x-www-origin": "cloud-run",
+    "x-www-origin": "terms-workers",
   });
   const newsIndex = new Headers({
     "cache-control": requiredDirectives
       .filter(directive => directive !== missingDirective)
       .join(", "),
     "cf-cache-status": "DYNAMIC",
-    "x-origin-revision": "tudo-macae-www-r-1-1",
-    "x-www-origin": "cloud-run",
+    "x-www-origin": "terms-workers",
   });
 
   expect(measurePublicDocumentCaches({ home, newsIndex })).toMatchObject({
-    value: "cf=uncached origin=cloud-run home=private-no-store news=revalidation-not-required",
+    value: "cf=uncached origin=terms-workers home=private-no-store news=revalidation-not-required",
   });
 });
 
-test("a document that skipped the edge Worker is not reported as Cloud Run", () => {
+test("a document that skipped the edge Worker is not reported as the web Worker", () => {
   const appHosting = new Headers({
     "cache-control": "public, no-cache, max-age=0, must-revalidate",
     "cdn-cache-status": "miss",
@@ -140,25 +123,12 @@ test("Web Worker documents carry no cf-cache-status and report their origin", ()
   }).value).toBe("cf=cached origin=terms-workers home=private-no-store news=revalidation-required");
 });
 
-test("the Worker's origin marker without a Cloud Run revision is not proof of Cloud Run", () => {
-  const unproven = new Headers({
-    "cache-control": "public, no-cache, max-age=0, must-revalidate",
-    "cf-cache-status": "DYNAMIC",
-    "x-www-origin": "cloud-run",
-  });
-
-  expect(measureDocumentCache(unproven)).toMatchObject({
-    value: "cf=DYNAMIC origin=other revalidation=required",
-  });
-});
-
 function documentHeaders(cacheControl: string) {
   return new Headers({
     "cache-control": cacheControl,
     "cdn-cache-control": "no-store",
     "cf-cache-status": "DYNAMIC",
-    "x-origin-revision": "tudo-macae-www-r-1-1",
-    "x-www-origin": "cloud-run",
+    "x-www-origin": "terms-workers",
   });
 }
 
@@ -166,7 +136,7 @@ test("document cache accepts private home HTML and revalidated news HTML", () =>
   expect(measurePublicDocumentCaches({
     home: documentHeaders("private, no-store, max-age=0, must-revalidate"),
     newsIndex: documentHeaders("public, no-cache, max-age=0, must-revalidate"),
-  }).value).toBe("cf=uncached origin=cloud-run home=private-no-store news=revalidation-required");
+  }).value).toBe("cf=uncached origin=terms-workers home=private-no-store news=revalidation-required");
 });
 
 test.each([
@@ -178,7 +148,7 @@ test.each([
   expect(measurePublicDocumentCaches({
     home: documentHeaders(cacheControl),
     newsIndex: documentHeaders("public, no-cache, max-age=0, must-revalidate"),
-  }).value).toBe("cf=uncached origin=cloud-run home=unsafe news=revalidation-required");
+  }).value).toBe("cf=uncached origin=terms-workers home=unsafe news=revalidation-required");
 });
 
 test("document cache requires the home's CDN no-store policy", () => {
@@ -187,5 +157,5 @@ test("document cache requires the home's CDN no-store policy", () => {
   expect(measurePublicDocumentCaches({
     home,
     newsIndex: documentHeaders("public, no-cache, max-age=0, must-revalidate"),
-  }).value).toBe("cf=uncached origin=cloud-run home=unsafe news=revalidation-required");
+  }).value).toBe("cf=uncached origin=terms-workers home=unsafe news=revalidation-required");
 });

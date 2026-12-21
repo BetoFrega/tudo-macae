@@ -5,8 +5,7 @@
   "exports": {
     "./page-frame": "./PageFrame.tsx",
     "./renderer": "./MarkdownRenderer.tsx",
-    "./external-web-link": "./externalWebLink.ts",
-    "./terms-and-conditions.md": "./terms-and-conditions.md"
+    "./external-web-link": "./externalWebLink.ts"
   },
   "peerDependencies": {
     "react": "^19.3.0",

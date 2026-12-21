@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { edgeRequestIdHeader, requestCorrelationId } from "@tudomacae/www-origin-routing/contract";
 import { connection } from "next/server";
 import { ReleaseFlagUnavailable } from "@tudomacae/release-control/unavailable";
+import { operationalContext } from "@/lib/operationalContext";
 
 /** Only an explicit boolean `true` exposes the release; every other outcome keeps it hidden. */
 export async function resolveReleaseVisibility(evaluate: () => Promise<unknown>, report: (error: unknown) => void) {
@@ -28,9 +29,7 @@ export function createReleaseVisibility({ flagKey, event, context, read }: { fla
       nextFailureReportAt = now + 30_000;
       console.warn(JSON.stringify({
         severity: "WARNING", event,
-        service: process.env.K_SERVICE ?? "next",
-        environment: process.env.NEXT_PUBLIC_APP_ENV ?? process.env.NODE_ENV,
-        release: process.env.K_REVISION ?? process.env.NEXT_PUBLIC_APP_RELEASE ?? "unknown",
+        ...operationalContext(),
         context,
         ...(correlationId ? { correlationId } : {}),
         flag: flagKey, outcome: "fallback",

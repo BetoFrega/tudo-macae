@@ -1,3 +1,5 @@
+import { readBounded } from "./boundedStream";
+
 function expectedHost(request: Request, forwardedHost: string | null): string | null {
   const hostHeader = request.headers.get("host");
   if (forwardedHost && hostHeader && forwardedHost !== hostHeader) return null;
@@ -43,41 +45,12 @@ function hasAcceptableJsonHeaders(request: Request): boolean {
   return !length || (/^\d+$/u.test(length) && Number(length) <= maxJsonBytes);
 }
 
-async function readBoundedChunks(body: NonNullable<Request["body"]>, maxBytes: number) {
-  const reader = body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
+/** Returns the body as text, or null when it is absent, too large or interrupted. */
+async function readBoundedText(request: Request, maxBytes: number): Promise<string | null> {
+  if (!request.body) return null;
   try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > maxBytes) {
-        await reader.cancel();
-        return null;
-      }
-      chunks.push(value);
-    }
-  }
-  catch {
-    return null;
-  }
-  return { chunks, size };
-}
-
-function decodeChunks(chunks: Uint8Array[], size: number): string {
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder().decode(bytes);
-}
-
-function parseJsonChunks(chunks: Uint8Array[], size: number): unknown | null {
-  try {
-    return JSON.parse(decodeChunks(chunks, size));
+    const bytes = await readBounded(request.body, maxBytes);
+    return bytes && new TextDecoder().decode(bytes);
   }
   catch {
     return null;
@@ -86,18 +59,21 @@ function parseJsonChunks(chunks: Uint8Array[], size: number): unknown | null {
 
 export async function readBoundedJson(request: Request): Promise<unknown | null> {
   if (!hasAcceptableJsonHeaders(request)) return null;
-  if (!request.body) return null;
-  const read = await readBoundedChunks(request.body, maxJsonBytes);
-  if (!read) return null;
-  return parseJsonChunks(read.chunks, read.size);
+  const text = await readBoundedText(request, maxJsonBytes);
+  if (text === null) return null;
+  try {
+    return JSON.parse(text);
+  }
+  catch {
+    return null;
+  }
 }
 
 /** Reads an `application/x-www-form-urlencoded` body as text, or null when it is another type or too large. */
 export async function readBoundedForm(request: Request): Promise<string | null> {
   const contentType = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
-  if (contentType !== "application/x-www-form-urlencoded" || !request.body) return null;
-  const read = await readBoundedChunks(request.body, maxFormBytes);
-  return read && decodeChunks(read.chunks, read.size);
+  if (contentType !== "application/x-www-form-urlencoded") return null;
+  return readBoundedText(request, maxFormBytes);
 }
 
 export async function hasEmptyBody(request: Request): Promise<boolean> {

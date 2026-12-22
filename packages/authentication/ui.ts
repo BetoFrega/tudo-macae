@@ -1,6 +1,6 @@
 "use client";
 
-export { AuthContext, AuthProvider, useAuth } from "./lib/ui/AuthContext";
+export { AuthContext, AuthProvider, useAfterSessionRead, useAuth } from "./lib/ui/AuthContext";
 export type { AuthContextType } from "./lib/ui/AuthContext";
 export { LoginModalContext, LoginModalProvider, useLoginModal } from "./lib/ui/LoginModalContext";
 export { LoginModal } from "./lib/ui/LoginModal";

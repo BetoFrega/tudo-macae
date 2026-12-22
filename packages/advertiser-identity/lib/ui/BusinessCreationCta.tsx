@@ -12,7 +12,7 @@ export type BusinessCreationButtonProps = ComponentProps<"button"> & {
 
 export function BusinessCreationButton({ sourceSurface = "catalog", children = "Cadastre seu negócio ou serviço", onClick, className, ...props }: BusinessCreationButtonProps) {
   const { capture } = useIdentityIntegrations();
-  const { signedIn: user, loading, navigate, requestSignIn } = useCreationCta();
+  const { afterSessionRead, navigate, requestSignIn } = useCreationCta();
   const containerRef = useRef<HTMLButtonElement>(null);
   const viewedRef = useRef(false);
 
@@ -41,18 +41,18 @@ export function BusinessCreationButton({ sourceSurface = "catalog", children = "
     return () => observer.disconnect();
   }, [capture, sourceSurface]);
 
-  const handleClick = () => {
+  const handleClick = () => afterSessionRead((signedIn) => {
     capture("business_creation_cta_clicked", {
       source_surface: sourceSurface, cta_variant: "create_business",
-      authentication_state: user ? "authenticated" : "visitor",
+      authentication_state: signedIn ? "authenticated" : "visitor",
     });
 
-    if (user) {
+    if (signedIn) {
       navigate(businessCreationDestination(sourceSurface));
       return;
     }
     requestSignIn(() => navigate(businessCreationDestination(sourceSurface)));
-  };
+  });
 
   return (
     <button
@@ -63,7 +63,6 @@ export function BusinessCreationButton({ sourceSurface = "catalog", children = "
         onClick?.(event);
         if (!event.defaultPrevented) handleClick();
       }}
-      disabled={loading || props.disabled}
       className={className
         ? `
           inline-flex items-center justify-between gap-3

@@ -27,12 +27,8 @@ export function createClassifiedsAds(dependencies: {
   const management = createAdManagement({
     store: stores.management,
     canReadOwned: ({ userId, isAdmin }) => userId === actor?.uid || (isAdmin && actor?.admin === true),
-    removeDirectory: async () => {},
   });
-  const update = createAdUpdate({ read: stores.management.getById, update: mutations.update,
-    pendingCleanup: async () => [], remove: async () => "deferred", acknowledge: async () => {},
-    correlationId: dependencies.newId, jobId: path => path, report: () => {},
-  });
+  const update = createAdUpdate({ read: stores.management.getById, update: mutations.update });
   function human() {
     if (!actor) throw new AdvertiserProfileAccessError("forbidden");
     return actor;
@@ -40,7 +36,7 @@ export function createClassifiedsAds(dependencies: {
   async function create(owner: ClassifiedsActor, input: unknown) {
     const id = z.object({ id: publicationIdentifier }).parse(input).id;
     const creation = createClassifiedsAdStores({ ...dependencies, newId: () => id, actorId: owner.uid, admin: owner.admin, emailVerified: owner.emailVerified === true });
-    return createAdManagement({ store: creation.management, removeDirectory: async () => {} }).create({ ...createAdInput.parse(input), userId: owner.uid });
+    return createAdManagement({ store: creation.management }).create({ ...createAdInput.parse(input), userId: owner.uid });
   }
   async function publish(owner: ClassifiedsActor, input: unknown) {
     const value = reference.extend({ reviewed: publicationReviewInput.optional() }).parse(input);

@@ -50,10 +50,6 @@ export function createManagementStore(context: ClassifiedsAdContext): AdManageme
         .map(ad => publicAd(ad, visibleAdImages(ad.images)));
       return Promise.all(ads.map(async ad => ({ ...ad, images: await urls(ad.id, ad.images) })));
     },
-    async getPendingImageCleanupPaths(id) {
-      const record = await persistence.read("ad", id);
-      return record ? (await authorize(record, persistence)).pendingImageCleanupPaths ?? [] : [];
-    },
     async delete(id) {
       await persistence.transact(null, async (tx) => {
         const record = await tx.read("ad", id);

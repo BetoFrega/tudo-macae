@@ -52,26 +52,7 @@ function imageUpdateFields({ finalImages, cancelledImages }: ReturnType<typeof p
 export function createAdUpdate(dependencies: {
   read(id: string, includePending: boolean): Promise<AdUpdateRecord | null>;
   update(id: string, fields: AdMutationFields): Promise<void>;
-  pendingCleanup(id: string): Promise<string[]>;
-  remove(input: { adId: string; path: string; correlationId: string }): Promise<void | "deferred">;
-  acknowledge(id: string, path: string, removalConfirmed: boolean): Promise<void>;
-  correlationId(): string;
-  jobId(path: string): string;
-  report(event: { correlationId: string; jobId: string; cause: string }): void;
 }) {
-  async function removePendingCleanup(adId: string) {
-    for (const path of await dependencies.pendingCleanup(adId)) {
-      const correlationId = dependencies.correlationId();
-      try {
-        const outcome = await dependencies.remove({ adId, path, correlationId });
-        await dependencies.acknowledge(adId, path, outcome !== "deferred");
-      }
-      catch (error) {
-        dependencies.report({ correlationId, jobId: dependencies.jobId(path), cause: error instanceof Error ? error.name : "UnknownError" });
-      }
-    }
-  }
-
   const update = async function updateAdUseCase(
     params: UpdateAdInput,
   ): Promise<UpdateAdResult> {
@@ -99,8 +80,6 @@ export function createAdUpdate(dependencies: {
       ...(validatedParams.status && { status: validatedParams.status }),
       ...imageUpdateFields(imageChanges, observedImageIds),
     });
-
-    await removePendingCleanup(validatedParams.id);
 
     return { slug };
   };

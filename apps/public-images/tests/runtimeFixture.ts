@@ -109,10 +109,10 @@ export function startRuntime(): void {
 
 /**
  * Waits for the cache write a miss on `url` deferred through `waitUntil`; `dispatchFetch` resolves
- * before deferred work, so a warm read issued right away races it. `accept` defaults to the
- * any-type range undici sends when the request names none.
+ * before deferred work, so a warm read issued right away races it. `accept` must match the
+ * request's header; `dispatchFetch` sends none unless the request names one.
  */
-export async function cacheWriteSettled(worker: Miniflare, url: string, accept = "*/*"): Promise<void> {
+export async function cacheWriteSettled(worker: Miniflare, url: string, accept: string | null = null): Promise<void> {
   const key = new URL(url.replace("/v1/remaining/", "/v1/"));
   key.searchParams.set("generation", publicImageCacheGeneration);
   key.searchParams.set("format", negotiatedImageFormat(accept));

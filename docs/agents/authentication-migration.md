@@ -9,8 +9,7 @@ The repository maintainer owns qualification, release and recovery.
 ## Authority and compatibility
 
 Next always authenticates through the API Worker; no code selects another provider.
-`web-worker/productionVariables.ts` still declares `AUTHENTICATION_AUTHORITY=better-auth`, which
-nothing reads. Outages close access; they never select Firebase.
+Outages close access; they never select Firebase.
 
 Deploy Next and API artifacts from the same reviewed commit. They implement HTTP
 protocol `1`, checked through `x-authentication-protocol`. An incompatible response

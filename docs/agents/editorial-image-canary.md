@@ -12,15 +12,12 @@ owns application and rendering configuration; the production [image Worker manif
 owns the canonical origin and service binding. Read deployed configuration and version
 back from providers before claiming delivery.
 
-The application serves the granted public origin only when
-`EDITORIAL_IMAGE_ORIGIN_ENABLED=1`; otherwise it answers 404. It never checks an
+The application's public origin serves only granted Media. It never checks an
 Editor session or offers a preview branch. Rendering uses
 `NEXT_PUBLIC_EDITORIAL_IMAGE_TRANSFORM_ORIGIN` at build time. The Worker transforms
 eligible lead images for every visitor, including requests without cookies, with no
 PostHog dependency. Transformation failure delivers the authorized original.
 Open Graph and structured-data destinations remain independent of Worker delivery.
-The authentication qualification overlay leaves both editorial settings empty so
-its isolated database cannot render production image URLs.
 
 Publish the image Worker before an application build first introduces transformed
 lead URLs. The [production workflow](production-delivery.md) does not publish this

@@ -2,14 +2,11 @@ import { fileURLToPath } from "node:url";
 import { harnessTests } from "./bin/playwrightCollections";
 import { defineConfig, devices } from "@playwright/test";
 import { appUrl as localAppUrl, repositoryRoot } from "../../bin/appPorts";
-import { setTestEnvVars } from "../../bin/setTestEnvVars";
 import { reusePlaywrightServer } from "./bin/playwrightProcessEnvironment";
 
 // Terminal hosts can set both variables. Keep the harness's color choice
 // without propagating a contradictory opt-out to every child process.
 if (process.env.FORCE_COLOR !== undefined) delete process.env.NO_COLOR;
-
-setTestEnvVars();
 
 // Derived from this worktree's path, so `reuseExistingServer` can stay on:
 // outside CI, "reuse the server already answering here" now means reusing your

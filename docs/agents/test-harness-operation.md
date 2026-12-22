@@ -13,7 +13,7 @@ reason about the test harness. For choosing a tier, see
 
 `pnpm run test:integration` starts the API Worker fixture (`apps/api-worker/testing.mjs`), because the test
 environment defaults to the production authorities, Better Auth and D1
-Classifieds (`bin/setTestEnvVars.ts`). A fixture that cannot start fails the run
+Classifieds. A fixture that cannot start fails the run
 as a `Falha ambiental`. Create accounts and sessions through
 `tests/_helpers/auth/helpers/workerSession.ts`.
 

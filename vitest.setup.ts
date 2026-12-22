@@ -1,7 +1,4 @@
 import { afterEach } from "vitest";
-import { setTestEnvVars } from "./bin/setTestEnvVars";
-
-setTestEnvVars();
 
 if (typeof document !== "undefined") {
   await import("@testing-library/jest-dom/vitest");

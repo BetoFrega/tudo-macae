@@ -3,9 +3,6 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { CANONICAL_APP_ORIGIN } from "./appOrigin.ts";
 import { repositoryRoot } from "./appPorts.ts";
-import { setTestEnvVars } from "./setTestEnvVars.ts";
-
-setTestEnvVars();
 
 // Production reads Classifieds and authenticates through the API Worker, so this
 // tier always starts its fixture. A fixture that cannot start fails the run.

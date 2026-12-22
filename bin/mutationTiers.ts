@@ -60,7 +60,6 @@ export const unitMutationTierByName = {
       "packages/editorial-sourcing/tests/editorialSourcePermissionPolicy.test.ts",
       "packages/ads/tests/adListingTags.test.ts",
       "packages/media/tests/model.test.ts",
-      "bin/setTestEnvVars.test.ts",
     ],
   },
   component: {

@@ -24,9 +24,11 @@ test.each([0, 10, 100, 1000])("set deletion scales at %i ads including old reser
   await save(profile());
   expect((await call({ action: "seed", id: "profile", count })).error).toBeUndefined();
   const manifest = await call({ action: "manifest", id: "profile" });
-  const value = z.object({ version: z.number(), adCount: z.number(), imageCount: z.number() }).parse(manifest.value);
-  expect(value.adCount).toBe(count);
-  expect(value.imageCount).toBe(count * 13);
+  const value = z.object({ version: z.number() }).parse(manifest.value);
+  const database = await classifiedsDatabase();
+  const rows = (table: string) => database.prepare(`SELECT count(*) total FROM ${table}`).first<number>("total");
+  expect(await rows("classifieds_records WHERE kind = 'ad'")).toBe(count);
+  expect(await rows("classifieds_artifacts")).toBe(count * 13);
   const result = await call({ action: "delete", id: "profile", version: value.version, intent: intent(`scale-${count}`), result: { deletedAds: count } });
   expect(result.error, result.message).toBeUndefined();
   const commit = result.metrics.find(metric => metric.operation === "deleteIdentity")!;
@@ -54,8 +56,7 @@ test("maximum catalog, enablement audit and profile evidence commit consistently
   const sourced = { ...items[0]!, source: { url: "https://example.com/item", checkedAt: now } };
   await save({ kind: "catalog", id: "profile", body: { enabled: true, revision: 2, items: [sourced, ...items.slice(1)] } });
   expect((await call({ action: "read", kind: "catalog", id: "profile" })).value).toMatchObject({ body: { items: [sourced, ...items.slice(1)] } });
-  const current = z.object({ version: z.number(), catalogItemCount: z.number() }).parse((await call({ action: "manifest", id: "profile" })).value);
-  expect(current.catalogItemCount).toBe(100);
+  const current = z.object({ version: z.number() }).parse((await call({ action: "manifest", id: "profile" })).value);
   expect((await call({ action: "delete", id: "profile", version: current.version, intent: intent("max-catalog"), result: { catalogItems: 100 } })).error).toBeUndefined();
   expect((await call({ action: "read", kind: "audit", id: "catalog-enabled" })).value).not.toBeNull();
 });

@@ -72,12 +72,8 @@ export interface Transaction {
 export interface IdentityManifest {
   profile: StoredRecord | null;
   version: number;
-  adCount: number;
-  catalogItemCount: number;
-  imageCount: number;
   activeReservations: number;
   legacyImages: number;
-  skippedImages: number;
 }
 export interface PersistenceMetrics {
   operation: "read" | "page" | "commit" | "manifest" | "deleteIdentity" | "expireAudits";

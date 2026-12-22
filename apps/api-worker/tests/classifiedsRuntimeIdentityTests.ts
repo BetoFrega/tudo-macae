@@ -35,7 +35,9 @@ test("identity factory deletes the complete associated set and replays after res
   const input = { id: "profile", confirmedTitle: preview.title, confirmationToken: preview.confirmationToken, reason: "Solicitação do titular", idempotencyKey: "identity-delete" };
   const result = await capabilities().write("profiles.identity.delete", input);
   expect(result).toMatchObject({ outcome: "deleted", replayed: false, deletedAds: 3, photoCleanup: { status: "scheduled" } });
-  expect((await persistence.manifest("profile", now))).toMatchObject({ profile: null, adCount: 0, catalogItemCount: 0 });
+  expect(await persistence.read("profile", "profile")).toBeNull();
+  expect(await persistence.read("catalog", "profile")).toBeNull();
+  expect((await persistence.page({ kind: "ad", profileId: "profile" })).items).toEqual([]);
   expect(await persistence.read("ad", "foreign")).not.toBeNull();
   expect(await persistence.read("ad", "unassociated")).not.toBeNull();
   expect(await persistence.read("profile", "other")).not.toBeNull();
@@ -55,10 +57,14 @@ test("identity confirmation cannot authorize another profile with the same title
   const input = { id: "other", confirmedTitle: preview.title, confirmationToken: preview.confirmationToken, reason: "Solicitado", idempotencyKey: "distinct-identity" };
   await expect(core.write("profiles.identity.delete", input)).rejects.toMatchObject({ code: "revisionConflict" });
   expect(await persistence.readReceipt("admin", input.idempotencyKey)).toBeNull();
-  for (const id of ["profile", "other"]) expect((await persistence.manifest(id, now))).toMatchObject({ profile: expect.anything(), adCount: 1 });
+  for (const id of ["profile", "other"]) {
+    expect(await persistence.read("profile", id)).not.toBeNull();
+    expect((await persistence.page({ kind: "ad", profileId: id })).items).toHaveLength(1);
+  }
   const correct = previewSchema.parse(await core.read("profiles.identity.preview", { id: "other" }));
   expect(await core.write("profiles.identity.delete", { ...input, confirmationToken: correct.confirmationToken })).toMatchObject({ outcome: "deleted", deletedAds: 1 });
-  expect((await persistence.manifest("profile", now))).toMatchObject({ profile: expect.anything(), adCount: 1 });
+  expect(await persistence.read("profile", "profile")).not.toBeNull();
+  expect((await persistence.page({ kind: "ad", profileId: "profile" })).items).toHaveLength(1);
 });
 
 for (const change of ["profile", "catalog", "membership", "photos"] as const) {
@@ -118,7 +124,8 @@ test("identity aggregate rollback preserves all contents and retry commits one d
   // Provider fault after removal statements verifies the real SQL batch rollback.
   await database.exec("CREATE TRIGGER fixture_reject_audit BEFORE INSERT ON classifieds_records WHEN NEW.kind = 'audit' BEGIN SELECT RAISE(ABORT, 'fixture audit failure'); END;");
   await expect(core.write("profiles.identity.delete", input)).rejects.toThrow("fixture audit failure");
-  expect((await persistence.manifest("profile", now))).toMatchObject({ adCount: 1, profile: expect.anything() });
+  expect(await persistence.read("profile", "profile")).not.toBeNull();
+  expect((await persistence.page({ kind: "ad", profileId: "profile" })).items).toHaveLength(1);
   expect(await persistence.readReceipt("admin", "rollback")).toBeNull();
   expect((await persistence.page({ kind: "adCleanup" })).items).toEqual([]);
   await database.exec("DROP TRIGGER fixture_reject_audit;");
@@ -137,5 +144,5 @@ test("identity factory confirms and removes a set larger than the CRUD envelope 
   const result = z.object({ deletedAds: z.number(), cacheTags: z.array(z.string()) }).parse(await core.write("profiles.identity.delete", { id: "profile", confirmedTitle: preview.title, confirmationToken: preview.confirmationToken, reason: "Solicitado", idempotencyKey: "large-identity" }));
   expect(result.deletedAds).toBe(150);
   expect(result.cacheTags).toHaveLength(4);
-  expect((await persistence.manifest("profile", now)).adCount).toBe(0);
+  expect((await persistence.page({ kind: "ad", profileId: "profile" })).items).toEqual([]);
 });

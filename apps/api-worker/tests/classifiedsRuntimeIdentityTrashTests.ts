@@ -55,7 +55,8 @@ test("only the titular trashes, and the hourly purge deletes the identity once t
   const late = await compose(now + identityTrashRetentionMs);
   await expect(late.titular.write("profiles.restore", { id: "profile" })).rejects.toMatchObject({ reason: "not-found" });
   expect(await purgeTrashedIdentities(persistence, now + identityTrashRetentionMs, "due")).toBe(1);
-  expect(await persistence.manifest("profile", now)).toMatchObject({ profile: null, adCount: 0 });
+  expect(await persistence.read("profile", "profile")).toBeNull();
+  expect((await persistence.page({ kind: "ad", profileId: "profile" })).items).toEqual([]);
   expect(await purgeTrashedIdentities(persistence, now + identityTrashRetentionMs, "again")).toBe(0);
 });
 

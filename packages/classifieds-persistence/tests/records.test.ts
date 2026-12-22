@@ -88,7 +88,7 @@ test.each([
 });
 test("deletion decisions use the shared cleanup policy without a database", async () => {
   const policy = createClassifiedsDeletionPolicy();
-  const manifest: IdentityManifest = { profile: { kind: "profile", id: "p", version: "v", body: { photoPath: "profile-photos/p/photo.jpg" } }, version: 1, adCount: 10000, catalogItemCount: 0, imageCount: 10000, activeReservations: 0, legacyImages: 0, skippedImages: 2 };
+  const manifest: IdentityManifest = { profile: { kind: "profile", id: "p", version: "v", body: { photoPath: "profile-photos/p/photo.jpg" } }, version: 1, activeReservations: 0, legacyImages: 0 };
   expect(await policy.plan(manifest, 1000)).toEqual({ dueAt: 1000, pendingDueAt: 1_201_000, auditExpiresAt: 31_536_001_000, writerCompleted: true, ownedPhotoPath: "profile-photos/p/photo.jpg" });
   await expect(policy.plan({ ...manifest, activeReservations: 1 }, 1000)).rejects.toBeInstanceOf(IdentityCleanupBlocked);
   await expect(policy.plan({ ...manifest, legacyImages: 1 }, 1000)).rejects.toBeInstanceOf(IdentityCleanupBlocked);

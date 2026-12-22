@@ -5,21 +5,13 @@ export interface NavigationCategory {
   isActive: boolean;
 }
 
-export interface NavigationSection {
-  id: string;
-  name: string;
-  slug: string;
-}
-
 export interface EditorialNavigationProps {
   categories: NavigationCategory[];
-  sections: NavigationSection[];
 }
 
-type NavigationArea = "news" | "business" | "classifieds" | "general";
+type NavigationArea = "business" | "classifieds" | "general";
 
 export function navigationSectionForPathname(pathname: string): NavigationArea {
-  if (/^\/(?:noticia|noticias|assunto|editoria)(?:\/|$)/u.test(pathname)) return "news";
   if (/^\/(?:negocio|negocios)(?:\/|$)/u.test(pathname)) return "business";
   if (/^\/(?:anuncio|anunciante|categoria|publicar)(?:\/|$)/u.test(pathname)) return "classifieds";
   return "general";

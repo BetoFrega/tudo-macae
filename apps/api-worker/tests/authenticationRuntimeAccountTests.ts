@@ -192,3 +192,21 @@ test("role administration keeps unrelated claims and revokes sessions on removal
     ).status,
   ).toBe(403);
 });
+
+test("a body without a declared length is refused once it passes the limit", async () => {
+  const worker = await start();
+  const signIn = (size: number) => worker.dispatchFetch("http://authentication.test/api/auth/sign-in/email", {
+    method: "POST",
+    headers: { "content-type": "application/json", "origin": "http://authentication.test" },
+    body: new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("{}".padEnd(size - 1)));
+        controller.enqueue(new TextEncoder().encode(" "));
+        controller.close();
+      },
+    }),
+    duplex: "half",
+  });
+  expect((await signIn(65_536)).status).toBe(400);
+  expect((await signIn(65_537)).status).toBe(413);
+});

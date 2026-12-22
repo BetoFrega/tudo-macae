@@ -36,7 +36,7 @@ export async function readAccount(accounts: D1Database, uid: string) {
   }
 }
 
-/** The same live-role rule as the Firestore composition: administration needs `admin`, every other channel `editor`. */
+/** The live-role rule: administration needs `admin`, every other channel `editor`. */
 function liveAccess(accounts: D1Database, persistence: EditorialPersistence): EditorialMediaAccess {
   const permissions = createLegacySourcePermissions(persistence);
   return {
@@ -151,7 +151,7 @@ export async function mediaProcedure<T>(operation: () => Promise<T>) {
 
 const privateHeaders = { "cache-control": "private, no-store", "x-content-type-options": "nosniff" };
 const uploadRoute = /^\/api\/media\/uploads\/([a-f0-9]{64})$/;
-// Media ids keep the 1,500-byte bound of their Firestore source; the segment allows every such id percent-encoded.
+// Stored Media ids can take up to 1,500 bytes; the segment allows every such id percent-encoded.
 const mediaIdBytes = 1500;
 const contentRoute = new RegExp(`^/api/media/content/([^/]{1,${mediaIdBytes * 3}})$`);
 export const isMediaRoute = (path: string) => uploadRoute.test(path) || contentRoute.test(path);

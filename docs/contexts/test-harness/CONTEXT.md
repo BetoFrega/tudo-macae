@@ -6,10 +6,6 @@ negócio criados pelos testes.
 
 ## Linguagem
 
-**Bloco de emuladores / Emulator Block**:
-Conjunto determinístico e exclusivo de portas derivado para um worktree, usado em conjunto por Firestore, Storage, UI e serviços coordenados.
-_Evitar_: Porta aleatória, emulador isolado
-
 **Coleção de testes / Test Collection**:
 Membership canônico de casos executados juntos por uma entrada pública do harness, como as coleções standalone e application do Playwright.
 _Evitar_: Pasta de testes, glob avulso

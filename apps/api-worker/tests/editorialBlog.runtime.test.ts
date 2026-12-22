@@ -35,7 +35,7 @@ describe("drafts and publication", () => {
     expect((await record("publicationReceipt", "blog-new-post")).body).toMatchObject({ articleId: "new-post", status: "completed", grants: [grant], publishedAt: now + 1 });
     expect((await record("article", "new-post")).body).toMatchObject({ blog: true, publicationReceiptId: "blog-new-post", slug: "praia", pendingMediaPurges: [] });
     expect((await record("article", "new-post")).body).not.toHaveProperty("body");
-    // The receipt's empty correction list reaches the reader, as in the Firestore store.
+    // The receipt's empty correction list reaches the reader.
     expect(await ok("read", "new-post", { now: now + 1 })).toEqual({ ...published.post, content: { ...published.post.content, corrections: [] } });
     expect(await ok("list", undefined, { now: now + 1 })).toEqual({ items: [{ id: "new-post", title: "Praia", status: "published", publishedAt: now + 1 }] });
     expect((await ok("list")).items[0].scheduled).toBe(true);

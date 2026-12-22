@@ -46,9 +46,8 @@ sed -n '1,80p' src/app/robots.ts
 ## Anúncios sitemap
 
 [`/sitemaps/anuncios.xml`](../../src/app/sitemaps/anuncios.xml/route.ts) is one
-`<urlset>` rendered on request from `ads.sitemap`, read through the Classifieds
-authority router (Firestore before promotion, the API Worker's D1 after). It lists
-active, published, non-deleting Anúncios newest first, with `lastmod` from
+`<urlset>` rendered on request from `ads.sitemap`, read from the API
+Worker's D1. It lists active, published, non-deleting Anúncios newest first, with `lastmod` from
 `updatedAt`, else `createdAt`. With no such Anúncio it returns `404`.
 
 | Concern | Rule |

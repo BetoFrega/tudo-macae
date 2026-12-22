@@ -99,7 +99,6 @@ would reduce comparison evidence and requires revisiting the accepted success sc
 a new external exporter adds an operational dependency. Neither is silently selected.
 
 Read current [Cloudflare log pricing and limits](https://developers.cloudflare.com/workers/observability/logs/workers-logs/#pricing)
-and [Cloud Logging pricing](https://cloud.google.com/stackdriver/pricing#logging-costs)
 at activation. Repository configuration does not establish actual provider retention,
 plan, account usage or billing. Stop expansion at the approved cost/review condition;
 retain an explicit diagnostic-coverage exception if reducing evidence is necessary.
@@ -138,9 +137,9 @@ timeout does not identify Worker overload, proxy blocking or memory exhaustion.
    provider head sampling and invocation-log settings. Use bounded credential-free
    probes. Inject dependency failures only through an explicitly authorized isolated
    qualification fixture; never add public fault switches to production.
-4. Query Cloud Logging for `jsonPayload.event="authentication.client.failed"`, then
-   find the matching Worker event by `correlationId`, then `requestId` or `traceId` in Cloudflare Workers
-   Logs. Compare stages, duration, status and releases. Include `.completed` events
+4. Query the Workers Logs of the web Worker `tudo-macae-terms-workers` for
+   `event="authentication.client.failed"`, then find the matching API Worker event by
+   `correlationId`, then `requestId` or `traceId`. Compare stages, duration, status and releases. Include `.completed` events
    when comparing success and `.correlation_failed` when the roots differ. A missing Worker event may mean the call never arrived,
    context/export was lost or retention/sampling intervened; it does not identify
    which condition occurred.

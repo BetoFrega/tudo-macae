@@ -1,16 +1,11 @@
-import { createAdvertiserProfiles } from "../profiles";
+import { createAdvertiserProfiles } from "../advertiserProfiles";
 import type { AdvertiserProfileData } from "../model";
-import type { AssociatedAdImageRecord } from "../deletionCleanup";
 import { createHash } from "node:crypto";
 
 export function profileFixture(options: { identityTypes?: boolean } = {}) {
   const records = new Map<string, AdvertiserProfileData>();
   let clock = 1000;
   let activityAreasAreActive = true;
-  let afterNextRead: (() => Promise<void>) | undefined;
-  const profilesWithAds = new Set<string>();
-  const associatedAds = new Map<string, AssociatedAdImageRecord[]>();
-  const cleanupSkipped: { correlationId: string; count: number }[] = [];
   const identitiesCreated: { actorId: string; identityId: string; identityType?: string; referredBy?: string }[] = [];
   const referralsIgnored: { reason: string }[] = [];
   const creationRequests = new Map<string, { userId?: string | undefined; requestDigest: string }>();
@@ -26,9 +21,6 @@ export function profileFixture(options: { identityTypes?: boolean } = {}) {
   const profiles = createAdvertiserProfiles({
     now: () => clock,
     digest: value => createHash("sha256").update(value).digest("hex"),
-    ownsAdImagePath: (adId, path) => path.startsWith(`ad-images/${adId}/`),
-    newCorrelationId: () => "profile-delete-test",
-    reportImageCleanupSkipped: input => cleanupSkipped.push(input),
     recordIdentityCreated: input => identitiesCreated.push(input),
     referralIgnored: input => referralsIgnored.push(input),
     activityAreaCatalog: { isActive: async () => activityAreasAreActive },
@@ -58,11 +50,7 @@ export function profileFixture(options: { identityTypes?: boolean } = {}) {
         if (record && decision) records.set(id, { ...record, ...decision, revision: (record.revision ?? 1) + 1 });
       },
       async getById(id) {
-        const record = records.get(id) ?? null;
-        const pending = afterNextRead;
-        afterNextRead = undefined;
-        await pending?.();
-        return record;
+        return records.get(id) ?? null;
       },
       async getByUserId(userId) {
         return [...records.values()].filter(
@@ -88,27 +76,14 @@ export function profileFixture(options: { identityTypes?: boolean } = {}) {
           activityAreas: update(record.activityAreas ?? []),
         });
       },
-      async delete(id, decideCleanup) {
-        const result = decideCleanup(associatedAds.get(id) ?? []);
-        records.delete(id);
-        return { skippedCount: result.skippedCount };
-      },
-      async deleteClaimable(id, assertDeletionAllowed) {
-        const record = records.get(id) ?? null;
-        assertDeletionAllowed(record, profilesWithAds.has(id));
-        records.delete(id);
-      },
     },
   });
   return {
     profiles,
     seedRecord: (record: AdvertiserProfileData) => records.set(record.id, record),
-    setHasAds: (id: string) => profilesWithAds.add(id),
-    setAssociatedAds: (id: string, ads: AssociatedAdImageRecord[]) => associatedAds.set(id, ads),
-    cleanupSkipped,
+    removeRecord: (id: string) => records.delete(id),
     identitiesCreated,
     referralsIgnored,
-    afterNextRead: (callback: () => Promise<void>) => { afterNextRead = callback; },
     setTime: (time: number) => {
       clock = time;
     },

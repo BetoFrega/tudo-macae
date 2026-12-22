@@ -23,7 +23,7 @@ import { createCategoryMaintenance } from "@tudomacae/categories/maintenance";
 import { createCategoryLifecycle } from "@tudomacae/categories/categoryLifecycle";
 import { createSubcategoryLifecycle } from "@tudomacae/categories/subcategoryLifecycle";
 import initialCategories from "@tudomacae/categories/initialCategories";
-import { createAdvertiserProfiles, AdvertiserProfileAccessError } from "@tudomacae/advertiser-identity/profiles";
+import { createAdvertiserProfiles, AdvertiserProfileAccessError } from "@tudomacae/advertiser-identity/advertiserProfiles";
 import { createAdvertiserProfileAdministration } from "@tudomacae/advertiser-identity/administration";
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import type { ClassifiedsReadOperation, ClassifiedsWriteOperation } from "@tudomacae/classifieds-client/protocol";
@@ -96,8 +96,7 @@ export function createClassifiedsCapabilities(dependencies: {
   const profiles = createAdvertiserProfiles({
     store: createClassifiedsProfileStore({ persistence, actorId: actor?.uid ?? "", admin: actor?.admin === true, now, newId, photoUrl: dependencies.photoUrl }),
     activityAreaCatalog: { isActive: value => activityAreaActive(persistence, value) },
-    now, digest, ownsAdImagePath: () => false, newCorrelationId: newId,
-    reportImageCleanupSkipped: () => { throw new Error("Identity deletion requires its aggregate composition."); },
+    now, digest,
     recordIdentityCreated: ({ actorId, identityId, identityType, referredBy }) => {
       recordOfferEvent({ name: "advertiser_identity_created", actorId, identityId, ...(identityType ? { identityType } : {}) });
       if (referredBy) recordOfferEvent({ name: "business_referral_attributed", actorId, identityId, referrerId: referredBy });

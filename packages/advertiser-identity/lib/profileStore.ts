@@ -1,6 +1,5 @@
 import type { ActivityArea, AdvertiserIdentityType, AdvertiserProfileData, AdvertiserProfileRecord } from "../model";
 import type { ProfileCreationReplay, ProfileWriteContext, ValidateProfileWrite } from "./advertiserProfileRules";
-import type { AssociatedAdImageRecord } from "../deletionCleanup";
 
 export interface ProfileStore {
   create(
@@ -31,18 +30,5 @@ export interface ProfileStore {
   updateActivityAreas(
     id: string,
     update: (current: ActivityArea[]) => ActivityArea[],
-  ): Promise<void>;
-  delete(
-    id: string,
-    decideCleanup: (records: readonly AssociatedAdImageRecord[]) => { jobs: { adId: string; path: string; dueAt?: number; writerCompleted?: true }[]; skippedCount: number },
-    now: number,
-    correlationId: string,
-  ): Promise<{ skippedCount: number } | void>;
-  deleteClaimable(
-    id: string,
-    assertDeletionAllowed: (
-      profile: AdvertiserProfileData | null,
-      hasAssociatedAds: boolean,
-    ) => void,
   ): Promise<void>;
 }

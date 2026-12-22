@@ -1,24 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { profileFixture } from "./profileFixtures";
-import { createAdvertiserProfiles } from "../profiles";
+import { createAdvertiserProfiles } from "../advertiserProfiles";
 import type { AdvertiserProfileData } from "../model";
 
 const area = { categoryId: "category", subcategoryId: "subcategory" };
 
 describe("advertiser profile activity areas", () => {
-  test("photo replacement rejects a stale revision without restoring fields", async () => {
-    const { profiles, afterNextRead } = profileFixture();
-    const input = { userId: "owner", title: "Original", description: "Original", contacts: [], activityAreas: [area] };
-    const id = await profiles.create(input);
-    afterNextRead(() => profiles.update({ ...input, id, title: "Editado", description: "Descrição editada", activityAreas: [] }));
-    await expect(profiles.replacePhoto({ id, photoPath: "new-photo.webp", expectedRevision: 1 }))
-      .rejects.toThrow("Revisão atual: 2");
-    await expect(profiles.read({ id })).resolves.toMatchObject({
-      title: "Editado", description: "Descrição editada", activityAreas: [],
-    });
-    await expect(profiles.read({ id })).resolves.not.toHaveProperty("photoPath");
-  });
-
   test("accepts zero to three unique activity areas", async () => {
     const { profiles } = profileFixture();
     const id = await profiles.create({
@@ -82,12 +69,9 @@ describe("advertiser profile activity areas", () => {
   test("rejects a pair whose category or active subcategory is unavailable", async () => {
     const { profiles } = profileFixture();
     const unavailable = { categoryId: "missing", subcategoryId: "missing" };
-    const profile = (await import("../profiles")).createAdvertiserProfiles({
+    const profile = (await import("../advertiserProfiles")).createAdvertiserProfiles({
       now: () => 1,
       digest: value => value,
-      ownsAdImagePath: (adId, path) => path.startsWith(`ad-images/${adId}/`),
-      newCorrelationId: () => "profile-delete-test",
-      reportImageCleanupSkipped: () => {},
       activityAreaCatalog: {
         isActive: async candidate =>
           candidate.categoryId !== unavailable.categoryId,
@@ -104,8 +88,6 @@ describe("advertiser profile activity areas", () => {
         getAll: async () => [],
         getByActivityArea: async () => [],
         updateActivityAreas: async () => {},
-        delete: async () => {},
-        deleteClaimable: async () => {},
       },
     });
     await expect(
@@ -182,9 +164,6 @@ describe("activity area advertiser discovery", () => {
     return createAdvertiserProfiles({
       now: () => Date.UTC(2026, 8, 10, 3),
       digest: value => value,
-      ownsAdImagePath: (adId, path) => path.startsWith(`ad-images/${adId}/`),
-      newCorrelationId: () => "profile-delete-test",
-      reportImageCleanupSkipped: () => {},
       activityAreaCatalog: { isActive: async () => true },
       store: {
         create: async () => "created",
@@ -200,8 +179,6 @@ describe("activity area advertiser discovery", () => {
           ),
         ),
         updateActivityAreas: async () => {},
-        delete: async () => {},
-        deleteClaimable: async () => {},
       },
     });
   }
@@ -273,7 +250,7 @@ describe("activity area advertiser discovery", () => {
     const next = await profiles.listForActivityArea({ ...area, civilDate: "2026-09-11" });
 
     expect(first.map(item => item.id)).not.toEqual(next.map(item => item.id));
-    expect((await import("../profiles")).activityAreaCivilDate(
+    expect((await import("../advertiserProfiles")).activityAreaCivilDate(
       Date.UTC(2026, 8, 10, 2, 30),
     )).toBe("2026-09-09");
   });

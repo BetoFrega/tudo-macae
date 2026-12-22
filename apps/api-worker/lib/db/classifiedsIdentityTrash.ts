@@ -1,5 +1,5 @@
 import { createAdvertiserIdentityTrash, identityTrashPurgeAt, type IdentityTrashChange, type IdentityTrashStore, type TrashableAd } from "@tudomacae/advertiser-identity/identityTrash";
-import type { createAdvertiserProfiles } from "@tudomacae/advertiser-identity/profiles";
+import type { createAdvertiserProfiles } from "@tudomacae/advertiser-identity/advertiserProfiles";
 import { hasCompletedPublication } from "@tudomacae/ads/visibility";
 import type { ClassifiedsPersistence, RecordBody, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import { asBody, persistenceLimits } from "@tudomacae/classifieds-persistence/records";

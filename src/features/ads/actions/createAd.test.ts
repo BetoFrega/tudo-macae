@@ -1,4 +1,4 @@
-import { AdvertiserProfileAccessError } from "@tudomacae/advertiser-identity/profiles";
+import { AdvertiserProfileAccessError } from "@tudomacae/advertiser-identity/advertiserProfiles";
 import { revalidatePath, revalidateTag, updateTag } from "next/cache";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";

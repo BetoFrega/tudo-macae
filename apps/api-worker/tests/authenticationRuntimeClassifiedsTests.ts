@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import z from "zod";
 import { createClassifiedsClient } from "@tudomacae/classifieds-client/client";
-import { AdvertiserProfileRevisionConflict } from "@tudomacae/advertiser-identity/profiles";
+import { AdvertiserProfileRevisionConflict } from "@tudomacae/advertiser-identity/advertiserProfiles";
 import { createClassifiedsPersistence } from "../classifieds";
 import { start, serviceToken, authenticationDatabase, classifiedsDatabase } from "./authenticationRuntimeHarness";
 

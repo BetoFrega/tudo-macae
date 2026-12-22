@@ -6,7 +6,7 @@ import { createAdUpdate } from "@tudomacae/ads/adUpdate";
 import { createPublicationPhotos, publicationPhotosInput } from "@tudomacae/ads/publicationPhotos";
 import { createPublicationDrafts } from "@tudomacae/ads/publicationDrafts";
 import { publicationIdentifier, publicationReviewInput, pendingPublicationInput, publicationProfileInput, createAdInput, updateAdInput, updateAdStatusSchema } from "@tudomacae/ads/validation";
-import { AdvertiserProfileAccessError } from "@tudomacae/advertiser-identity/profiles";
+import { AdvertiserProfileAccessError } from "@tudomacae/advertiser-identity/advertiserProfiles";
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import type { ClassifiedsPhotos } from "./classifiedsPhotoHttp";
 import type { ClassifiedsActor } from "./classifiedsCapabilities";

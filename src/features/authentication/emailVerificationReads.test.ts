@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
-import { AdvertiserProfileAccessError } from "@tudomacae/advertiser-identity/profiles";
+import { AdvertiserProfileAccessError } from "@tudomacae/advertiser-identity/advertiserProfiles";
 import { AdOperationError } from "@tudomacae/ads/operationError";
 const reads = vi.hoisted(() => ({ user: vi.fn(), publications: vi.fn(), profiles: vi.fn(), ownership: vi.fn(), business: vi.fn(), claimReleased: vi.fn(), contestOpen: vi.fn() }));
 vi.mock("./actions/getCurrentUser", () => ({ getCurrentUser: reads.user }));
@@ -8,7 +8,7 @@ vi.mock("@/integrations/authentication/verification", () => ({ readEmailVerifica
 vi.mock("@/integrations/ads/publication", () => ({ listPublications: reads.publications, readPublication: vi.fn() }));
 vi.mock("@/integrations/ads/use-cases/verifyAdOwnershipUseCase", () => ({ verifyAdOwnershipUseCase: reads.ownership }));
 vi.mock("@/packages/classifieds-api", async () => ({
-  ...await vi.importActual("@tudomacae/advertiser-identity/profiles"), getUserAdvertiserProfilesUseCase: reads.profiles, getBusinessUseCase: reads.business,
+  ...await vi.importActual("@tudomacae/advertiser-identity/advertiserProfiles"), getUserAdvertiserProfilesUseCase: reads.profiles, getBusinessUseCase: reads.business,
 }));
 vi.mock("@/integrations/advertiser-identity/businessClaimVisibility", () => ({ businessClaimVisible: reads.claimReleased }));
 vi.mock("@/features/business-claim/BusinessContestLink", () => ({ businessContestOpen: reads.contestOpen }));

@@ -1,7 +1,7 @@
 import type { AdData, AdImage } from "@tudomacae/ads/types";
 import { z } from "zod";
 import type { StoredRecord } from "@tudomacae/classifieds-persistence";
-import { AdvertiserProfileAccessError } from "@tudomacae/advertiser-identity/profiles";
+import { AdvertiserProfileAccessError } from "@tudomacae/advertiser-identity/advertiserProfiles";
 import { asBody } from "@tudomacae/classifieds-persistence/records";
 import { jsonValue, parseStored } from "./classifiedsSupport";
 

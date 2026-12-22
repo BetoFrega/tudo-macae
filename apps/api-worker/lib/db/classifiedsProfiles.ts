@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createAdvertiserProfiles, AdvertiserIdentityTypeConflict, AdvertiserProfileAccessError, AdvertiserProfileRevisionConflict, type ProfileWriteContext } from "@tudomacae/advertiser-identity/profiles";
+import { createAdvertiserProfiles, AdvertiserIdentityTypeConflict, AdvertiserProfileAccessError, AdvertiserProfileRevisionConflict, type ProfileWriteContext } from "@tudomacae/advertiser-identity/advertiserProfiles";
 import { isOwnedAdvertiserProfile } from "@tudomacae/advertiser-identity/model";
 import type { ActivityArea } from "@tudomacae/advertiser-identity/model";
 import { PersistenceConflict, type ClassifiedsPersistence, type Transaction } from "@tudomacae/classifieds-persistence";
@@ -109,32 +109,6 @@ export function createClassifiedsProfileStore(dependencies: {
         const previous = map(current).activityAreas ?? [];
         const activityAreas = update(previous);
         if (JSON.stringify(activityAreas) !== JSON.stringify(previous)) tx.put({ ...current, body: { ...current.body, activityAreas: activityAreas.map(area => ({ ...area })), updatedAt: now } });
-        return null;
-      });
-    },
-    async delete(id, decideCleanup, now, correlationId) {
-      const manifest = await store.manifest(id, now);
-      if (!manifest.profile) throw new AdvertiserProfileAccessError("not-found");
-      const ads = await allRecords(store, { kind: "ad", profileId: id }, manifest.version);
-      const imageRecord = z.object({
-        id: z.string(), images: z.array(z.object({ path: z.string().optional(), pending: z.boolean().optional() })).optional(),
-        pendingImageCleanupPaths: z.array(z.string()).optional(), pendingImageCleanupClaims: z.array(z.string()).optional(),
-        pendingImageUploadReservations: z.array(z.object({ path: z.string(), expiresAt: z.number().optional() })).optional(),
-      });
-      const cleanup = decideCleanup(ads.items.map(record => parseStored(imageRecord, { ...record.body, id: record.id })));
-      await store.deleteIdentity({ profileId: id, expectedVersion: manifest.version, now,
-        intent: { actorId: dependencies.actorId, key: correlationId, operation: "profile.deleteOwned", input: { id } },
-        audit: { reason: "Exclusão solicitada pelo titular.", channel: "administration" }, result: { skippedCount: cleanup.skippedCount }, correlationId });
-      return { skippedCount: cleanup.skippedCount };
-    },
-    async deleteClaimable(id, assertDeletionAllowed) {
-      await store.transact(null, async (tx) => {
-        const current = await tx.read("profile", id);
-        const ads = await tx.page({ kind: "ad", profileId: id, limit: 1 });
-        assertDeletionAllowed(current ? map(current) : null, ads.items.length > 0);
-        await tx.read("catalog", id);
-        tx.remove("profile", id);
-        tx.remove("catalog", id);
         return null;
       });
     },

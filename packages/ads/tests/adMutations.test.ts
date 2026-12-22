@@ -5,7 +5,7 @@ import {
   type AdMutationStore,
 } from "../adMutations";
 
-function setup(record: AdMutationRecord | null, profile: unknown, retiredPaths: string[] = [], profiles: Record<string, unknown> = {}, authorityMode: "legacy" | "identity" = "legacy") {
+function setup(record: AdMutationRecord | null, profile: unknown, retiredPaths: string[] = [], profiles: Record<string, unknown> = {}) {
   const writes: unknown[] = [];
   const profileReads: string[] = [];
   const store: AdMutationStore = {
@@ -21,7 +21,7 @@ function setup(record: AdMutationRecord | null, profile: unknown, retiredPaths: 
       });
     },
   };
-  return { mutations: createAdMutations({ store, now: () => 1000, authorityMode }), writes, profileReads };
+  return { mutations: createAdMutations({ store, now: () => 1000 }), writes, profileReads };
 }
 
 test("an edit cannot reattach a retired storage key under another image ID", async () => {
@@ -134,7 +134,6 @@ test("uses the current identity owner when an ad has a historical creator UID", 
     ownerProfile,
     [],
     { "current-profile": ownerProfile, "next-profile": ownerProfile },
-    "identity",
   );
 
   await mutations.update("ad", { status: "active", advertiserProfileId: "next-profile" });
@@ -196,17 +195,15 @@ test.each([false, true, "unknown"] as const)("classifies completed cleanup write
   else expect(writes[0]).not.toHaveProperty("completedWriterPaths");
 });
 
-test("legacy pause and text edits keep their original profile-read cost, activation reads once", async () => {
-  const { mutations, profileReads } = setup({ userId: "owner", advertiserProfileId: "profile" }, { userId: "owner", title: "Ana", contacts: [{ number: "22999999999" }] });
+test("pause and text edits of an ad without a profile read none", async () => {
+  const { mutations, profileReads } = setup({ userId: "owner" }, null);
   await mutations.update("ad", { status: "paused" });
   await mutations.update("ad", { text: "Texto atualizado" });
   expect(profileReads).toEqual([]);
-  await mutations.update("ad", { status: "active" });
-  expect(profileReads).toEqual(["profile"]);
 });
 
-test("identity activation reuses the current profile inside its transaction", async () => {
-  const { mutations, profileReads } = setup({ userId: "former-owner", advertiserProfileId: "profile" }, { userId: "holder", title: "Ana", contacts: [{ number: "22999999999" }] }, [], {}, "identity");
+test("activation reuses the current profile inside its transaction", async () => {
+  const { mutations, profileReads } = setup({ userId: "former-owner", advertiserProfileId: "profile" }, { userId: "holder", title: "Ana", contacts: [{ number: "22999999999" }] });
   await mutations.update("ad", { status: "active", advertiserProfileId: "profile" });
   expect(profileReads).toEqual(["profile"]);
 });

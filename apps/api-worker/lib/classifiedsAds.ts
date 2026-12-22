@@ -22,8 +22,8 @@ export function createClassifiedsAds(dependencies: {
   const stores = createClassifiedsAdStores({ ...dependencies, actorId: actor?.uid ?? "", admin: actor?.admin === true, emailVerified: actor?.emailVerified === true });
   const discovery = createPublicAdDiscovery({ store: { read: stores.publicPage }, taxonomy: async () => [] });
   const metadata = createPublicationPhotos({ transact: stores.syncPhotos });
-  const drafts = createPublicationDrafts({ store: stores.drafts, now: dependencies.now, authorityMode: "identity" });
-  const mutations = createAdMutations({ store: stores.mutations, now: dependencies.now, authorityMode: "identity" });
+  const drafts = createPublicationDrafts({ store: stores.drafts, now: dependencies.now });
+  const mutations = createAdMutations({ store: stores.mutations, now: dependencies.now });
   const management = createAdManagement({
     store: stores.management,
     canReadOwned: ({ userId, isAdmin }) => userId === actor?.uid || (isAdmin && actor?.admin === true),

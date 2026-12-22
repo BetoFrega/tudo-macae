@@ -5,8 +5,9 @@ import { pendingPublicationInput, publicationIdentifier, type PendingPublication
 import { slugify } from "@tudomacae/text-normalization/slugify";
 import { hasPendingPublication } from "../visibility";
 
-function owned(record: PublicationRecord, userId: string, authorityMode: "legacy" | "identity"): PendingAdPublication {
-  if (!(authorityMode === "identity" && record.advertiserProfileId) && record.userId !== userId) throw new AdOperationError("conflict", "Publicação não encontrada nesta conta.");
+/** With a profile, the profile owner holds the publication and the store checks that owner on every read. */
+function owned(record: PublicationRecord, userId: string): PendingAdPublication {
+  if (!record.advertiserProfileId && record.userId !== userId) throw new AdOperationError("conflict", "Publicação não encontrada nesta conta.");
   if (!["pending", "publishing", "published", "deleting"].includes(record.publicationState ?? "")) throw new AdOperationError("conflict", "Este anúncio não tem uma publicação pendente.");
   return {
     id: record.id, userId: record.userId, title: record.title, text: record.text,
@@ -109,7 +110,7 @@ function assertImagesSettled(record: PublicationRecord) {
   if (record.pendingImageCleanupPaths?.length || record.pendingImageCleanupClaims?.length) throw new AdOperationError("conflict", "A limpeza das fotos ainda não terminou. Tente publicar novamente.");
 }
 
-export function buildPublicationDrafts({ store, now, authorityMode = "legacy" }: PublicationDraftDependencies) {
+export function buildPublicationDrafts({ store, now }: PublicationDraftDependencies) {
   /** `created` is true only for the call whose transaction wrote a profile that did not exist. */
   async function saveProfileOutcome(userId: string, input: PublicationProfileInput) {
     const ownerId = publicationIdentifier.parse(userId);
@@ -117,7 +118,7 @@ export function buildPublicationDrafts({ store, now, authorityMode = "legacy" }:
     return store.transact(parsed.publicationId, async (transaction) => {
       const record = await transaction.read();
       if (!record) throw new AdOperationError("conflict", "Publicação não encontrada nesta conta.");
-      const publication = owned(record, ownerId, authorityMode);
+      const publication = owned(record, ownerId);
       if (publication.published) throw new AdOperationError("conflict", "Este anúncio já foi publicado.");
       assertNotDeleting(publication);
       const profileId = parsed.profileId ?? publication.advertiserProfileId ?? `publication-${parsed.publicationId}`;
@@ -135,7 +136,7 @@ export function buildPublicationDrafts({ store, now, authorityMode = "legacy" }:
       const parsed = pendingPublicationInput.parse(input);
       return store.transact(parsed.id, async (transaction) => {
         const record = await transaction.read();
-        const existing = record ? owned(record, ownerId, authorityMode) : undefined;
+        const existing = record ? owned(record, ownerId) : undefined;
         if (existing?.published) return existing;
         if (existing) assertNotDeleting(existing);
         await assertDraftProfileOwner(transaction, parsed.advertiserProfileId, ownerId);
@@ -156,7 +157,7 @@ export function buildPublicationDrafts({ store, now, authorityMode = "legacy" }:
       return store.transact(publicationIdentifier.parse(id), async (transaction) => {
         const record = await transaction.read();
         if (!record) throw new AdOperationError("conflict", "Publicação não encontrada nesta conta.");
-        const publication = owned(record, ownerId, authorityMode);
+        const publication = owned(record, ownerId);
         assertNotDeleting(publication);
         assertDraftReviewed(publication, reviewed);
         if (publication.published) return alreadyPublishedResult(record, publication, id);
@@ -176,7 +177,7 @@ export function buildPublicationDrafts({ store, now, authorityMode = "legacy" }:
       return store.transact(publicationIdentifier.parse(id), async (transaction) => {
         const record = await transaction.read();
         if (!record) throw new AdOperationError("conflict", "Publicação não encontrada nesta conta.");
-        const publication = owned(record, ownerId, authorityMode);
+        const publication = owned(record, ownerId);
         if (!publication.published) throw new AdOperationError("conflict", "A publicação ainda não foi concluída.");
         if (record.publicationState === "published") return false;
         if (publication.advertiserProfileId) {
@@ -194,7 +195,7 @@ export function buildPublicationDrafts({ store, now, authorityMode = "legacy" }:
       await store.transact(publicationIdentifier.parse(id), async (transaction) => {
         const record = await transaction.read();
         if (!record) throw new AdOperationError("conflict", "Publicação não encontrada nesta conta.");
-        owned(record, ownerId, authorityMode);
+        owned(record, ownerId);
         if (record.publicationState === "publishing") {
           transaction.updatePublication({ publicationState: "pending", status: "paused", updatedAt: now() });
         }
@@ -205,7 +206,7 @@ export function buildPublicationDrafts({ store, now, authorityMode = "legacy" }:
       await store.transact(publicationIdentifier.parse(id), async (transaction) => {
         const record = await transaction.read();
         if (!record) throw new AdOperationError("conflict", "Publicação não encontrada nesta conta.");
-        const publication = owned(record, ownerId, authorityMode);
+        const publication = owned(record, ownerId);
         if (publication.completed) throw new AdOperationError("conflict", "Use a exclusão do anúncio publicado.");
         if (record.pendingImageUploadReservations?.length) throw new AdOperationError("conflict", "Aguarde o envio das fotos terminar antes de excluir.");
         if (!publication.deleting) transaction.updatePublication({ publicationState: "deleting" });
@@ -216,7 +217,7 @@ export function buildPublicationDrafts({ store, now, authorityMode = "legacy" }:
       await store.transact(publicationIdentifier.parse(id), async (transaction) => {
         const record = await transaction.read();
         if (!record) throw new AdOperationError("conflict", "Publicação não encontrada nesta conta.");
-        const publication = owned(record, ownerId, authorityMode);
+        const publication = owned(record, ownerId);
         if (publication.published) throw new AdOperationError("conflict", "Use a exclusão do anúncio publicado.");
         if (!publication.deleting) throw new AdOperationError("conflict", "Inicie a exclusão da publicação antes de remover o registro.");
         transaction.deletePublication();
@@ -225,12 +226,12 @@ export function buildPublicationDrafts({ store, now, authorityMode = "legacy" }:
     async read(userId: string, id: string) {
       const ownerId = publicationIdentifier.parse(userId);
       const record = await store.read(publicationIdentifier.parse(id));
-      return record ? owned(record, ownerId, authorityMode) : null;
+      return record ? owned(record, ownerId) : null;
     },
     async list(userId: string) {
       const ownerId = publicationIdentifier.parse(userId);
       const records = await store.list(ownerId);
-      return records.filter(hasPendingPublication).map(record => owned(record, ownerId, authorityMode));
+      return records.filter(hasPendingPublication).map(record => owned(record, ownerId));
     },
   };
 }

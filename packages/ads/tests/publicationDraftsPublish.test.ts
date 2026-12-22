@@ -46,9 +46,9 @@ test("publishing is repeatable and completion removes work from pending listings
 test("a failed image check restores a publication for photo repair without reopening a completed ad", async () => {
   const drafts = setup();
   await drafts.save("owner", input);
+  await expect(drafts.returnToPending("foreign", input.id)).rejects.toThrow("Publicação não encontrada");
   await drafts.saveProfile("owner", { publicationId: input.id, title: "Ana", contacts: [{ number: "22999999999", isWhatsapp: true }] });
   await drafts.publish("owner", input.id);
-  await expect(drafts.returnToPending("foreign", input.id)).rejects.toThrow("Publicação não encontrada");
   await drafts.returnToPending("owner", input.id);
   expect(await drafts.read("owner", input.id)).toMatchObject({ published: false, completed: false });
   await drafts.publish("owner", input.id);

@@ -61,7 +61,6 @@ export interface PublicationDraftStore {
 export interface PublicationDraftDependencies {
   store: PublicationDraftStore;
   now(): number;
-  authorityMode?: "legacy" | "identity";
 }
 
 export function createPublicationDrafts(dependencies: PublicationDraftDependencies) {

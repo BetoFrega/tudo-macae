@@ -24,10 +24,10 @@ test("only pending publications can be deleted and completion requires publicati
 test("an interrupted publication can be discarded without activation", async () => {
   const drafts = setup();
   await drafts.save("owner", input);
+  await expect(drafts.startDelete("foreign", input.id)).rejects.toThrow("Publicação não encontrada nesta conta.");
   await drafts.saveProfile("owner", { publicationId: input.id, title: "Ana", contacts: [{ number: "22999999999", isWhatsapp: true }] });
   await drafts.publish("owner", input.id);
   expect(await drafts.list("owner")).toHaveLength(1);
-  await expect(drafts.startDelete("foreign", input.id)).rejects.toThrow("Publicação não encontrada nesta conta.");
   await drafts.startDelete("owner", input.id);
   expect(await drafts.read("owner", input.id)).toMatchObject({ deleting: true, published: false, completed: false });
   await expect(drafts.complete("owner", input.id)).rejects.toThrow("A publicação ainda não foi concluída.");

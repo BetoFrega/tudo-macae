@@ -21,7 +21,6 @@
     "@tudomacae/terms-page": "workspace:*",
     "@tudomacae/www-origin-routing": "workspace:*",
     "public-article-index-worker": "workspace:*",
-    "@tudomacae/article-index-test-runtime": "workspace:*",
     "public-images-worker": "workspace:*",
     "@tudomacae/site-search": "workspace:*",
     "site-search-worker": "workspace:*",

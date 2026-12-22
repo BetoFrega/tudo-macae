@@ -2,8 +2,6 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { createArticleIndexTestRuntime as createRuntime } from "@tudomacae/article-index-test-runtime";
 
-export { TEST_ARTICLE_INDEX_ORIGIN } from "@tudomacae/article-index-test-runtime";
-
 export function createArticleIndexTestRuntime(withoutMigrations = false) {
   return createRuntime({
     withoutMigrations,

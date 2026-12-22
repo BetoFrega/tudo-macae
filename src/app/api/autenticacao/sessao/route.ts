@@ -1,12 +1,12 @@
 import { synchronizeSessionRequest } from "@/features/authentication/synchronizeSessionRequest";
 import { hasEmptyBody, isSameOriginMutation } from "@/lib/sameOriginMutation";
 import { operationalContext } from "@/lib/operationalContext";
-import { failureCategory, resolveCorrelationId } from "@/lib/requestDiagnostics";
+import { failureCategory, uuidOrNew } from "@/lib/requestDiagnostics";
 
 const headers = { "Cache-Control": "private, no-store", "Vary": "Cookie" };
 
 function resolveOperationId(request: Request) {
-  return resolveCorrelationId(request.headers.get("x-session-operation-id"));
+  return uuidOrNew(request.headers.get("x-session-operation-id"));
 }
 
 async function synchronizeSession(operationId: string) {

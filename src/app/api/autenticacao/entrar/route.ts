@@ -1,12 +1,12 @@
 import { loginPassword } from "@/integrations/authentication/passwordLoginCommand";
 import { isSameOriginMutation, readBoundedJson } from "@/lib/sameOriginMutation";
 import { operationalContext } from "@/lib/operationalContext";
-import { failureCategory, resolveCorrelationId } from "@/lib/requestDiagnostics";
+import { failureCategory, uuidOrNew } from "@/lib/requestDiagnostics";
 
 const headers = { "Cache-Control": "private, no-store", "Vary": "Cookie" };
 
 export async function POST(request: Request) {
-  const operationId = resolveCorrelationId(request.headers.get("x-auth-operation-id"));
+  const operationId = uuidOrNew(request.headers.get("x-auth-operation-id"));
   if (!isSameOriginMutation(request)) {
     return Response.json({ success: false, error: "Não foi possível entrar. Tente novamente." }, { status: 403, headers });
   }

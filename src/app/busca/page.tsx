@@ -7,6 +7,7 @@ import { SiteSearchResults } from "@/components/site-search/SiteSearchResults";
 import { SiteSearchFilters } from "@/components/site-search/SiteSearchFilters";
 import { SiteSearchLoading } from "@/components/site-search/SiteSearchLoading";
 import { normalizeSiteSearchFilter, normalizeSiteSearchQuery } from "@tudomacae/site-search/search";
+import { edgeRequestIdHeader, requestCorrelationId } from "@tudomacae/www-origin-routing/contract";
 import { searchSite } from "@/integrations/site-search/production";
 
 // The title never carries the query: PostHog reports it on every pageview. The
@@ -61,16 +62,12 @@ export default async function SiteSearchPage({ searchParams }: PageProps<"/busca
   );
 }
 
-function traceIdOf(value: string | null) {
-  return value?.match(/^([a-f0-9]{32})\//u)?.[1];
-}
-
 async function SiteSearchResultsContent({ query, filter }: {
   query: string;
   filter?: NonNullable<ReturnType<typeof normalizeSiteSearchFilter>>;
 }) {
-  const traceId = traceIdOf((await headers()).get("x-cloud-trace-context"));
-  const response = await searchSite(query, filter, traceId ? { traceId } : {});
+  const correlationId = requestCorrelationId((await headers()).get(edgeRequestIdHeader));
+  const response = await searchSite(query, filter, correlationId ? { correlationId } : {});
 
   return <SiteSearchResults query={query} response={response} {...(filter ? { filter } : {})} />;
 }

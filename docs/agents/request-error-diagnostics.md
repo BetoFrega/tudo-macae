@@ -9,9 +9,7 @@ Raw request paths, query strings, cookies, authorization, action payloads and
 exception messages are not copied into this record. Existing framework logs are
 separate and retain their own behavior.
 
-Valid incoming trace IDs are retained. When a project environment variable is
-available, `logging.googleapis.com/trace` associates the record with Cloud Logging
-request logs, following the [Cloud Run structured logging contract](https://docs.cloud.google.com/run/docs/logging#using-json).
+A valid incoming `traceparent` supplies `traceId`.
 Correlation and code locations may be absent; absence is not proof that a request
 never reached the application. In production, the web Worker version
 (`x-terms-worker-version`) identifies the deployed build.

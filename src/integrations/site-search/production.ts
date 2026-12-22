@@ -2,20 +2,10 @@ import { createSiteSearch, type SiteSearchFilter, type SiteSearchRecord, type Si
 import { createSiteSearchWorkerProvider } from "@tudomacae/site-search/providers";
 import { operationalContext } from "@/lib/operationalContext";
 
-/** The origin AI Search crawls; results elsewhere are discarded. */
-const crawledSiteOrigin = "https://www.tudomacae.com.br";
-// AI Search took 0.6–6.4 s (median 3.5 s) on 2026-09-27 while reindexing; one
-// deadline covers the filtered search and its unfiltered retry.
+/** The origin the index covers; results elsewhere are discarded. */
+const indexedSiteOrigin = "https://www.tudomacae.com.br";
+// One deadline covers the filtered search and its unfiltered retry.
 const providerTimeoutMs = 15_000;
-
-function traceFields(traceId: string | undefined) {
-  if (!traceId) return {};
-  const project = process.env.GOOGLE_CLOUD_PROJECT;
-  return {
-    traceId,
-    ...(project ? { "logging.googleapis.com/trace": `projects/${project}/traces/${traceId}` } : {}),
-  };
-}
 
 function severityOf(outcome: SiteSearchRecord["outcome"]) {
   if (outcome === "results" || outcome === "empty") return "INFO";
@@ -26,15 +16,15 @@ function severityOf(outcome: SiteSearchRecord["outcome"]) {
 export function searchSite(
   query: string,
   filter: SiteSearchFilter | undefined,
-  request: { traceId?: string } = {},
+  request: { correlationId?: string } = {},
 ): Promise<SiteSearchResponse> {
   return createSiteSearch({
-    siteOrigin: crawledSiteOrigin,
+    siteOrigin: indexedSiteOrigin,
     provider: createSiteSearchWorkerProvider({
       origin: process.env.SITE_SEARCH_URL,
       fetch: (...args) => fetch(...args),
       timeoutMs: providerTimeoutMs,
-      correlationId: () => request.traceId,
+      correlationId: () => request.correlationId,
     }),
     now: () => performance.now(),
     record: (record) => {
@@ -49,7 +39,7 @@ export function searchSite(
         resultCount: record.resultCount,
         durationMs: Math.round(record.durationMs),
         ...(record.providerDurationMs === undefined ? {} : { providerDurationMs: Math.round(record.providerDurationMs) }),
-        ...traceFields(request.traceId),
+        correlationId: request.correlationId,
       });
       if (severity === "INFO") console.info(line);
       else console.error(line);

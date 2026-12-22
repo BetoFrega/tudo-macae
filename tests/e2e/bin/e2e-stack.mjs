@@ -176,8 +176,8 @@ try {
   });
   // Classifieds always reads the Worker; only authentication follows the opt-in.
   Object.assign(appEnv, authenticationFixture.env);
-  // The site search and PostHog reach a loopback fake instead of AI Search and
-  // PostHog; see `bin/siteSearchFake.ts`.
+  // The site search and PostHog reach a loopback fake instead of the search
+  // Worker and PostHog; see `bin/siteSearchFake.ts`.
   Object.assign(appEnv, (await startSiteSearchFake()).env);
   // Catalog evaluation requires an HTTPS origin.
   if (process.env.NEXT_PUBLIC_POSTHOG_HOST?.startsWith("https://localhost:")) {

@@ -1,5 +1,5 @@
 /**
- * Loopback stand-in for the AI Search Worker and the PostHog endpoints the app
+ * Loopback stand-in for the site search Worker and the PostHog endpoints the app
  * reaches. The e2e stack serves it so Playwright controls the provider without
  * depending on an external ranking.
  *

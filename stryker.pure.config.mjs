@@ -119,10 +119,9 @@ const config = {
   // and the validation branches now exercised by those contract tests;
   // `saoPauloDateTime.ts:10-79` consists of Intl locale/option literals that
   // produce the same result under the explicit Sao Paulo zone, plus the hour
-  // padding rule now covered directly. `mediaSearchPolicy.ts` and
-  // `mediaTransitionPolicy.ts` were measured in #569's integration pass;
-  // normalization, bounds, cursor binding, blank evidence and duplicate-id
-  // rules are observed through that package's public search/transition seam.
+  // padding rule now covered directly. `mediaSearchPolicy.ts`
+  // was measured in #569's integration pass; normalization, bounds and cursor
+  // binding are observed through that package's public search seam.
   thresholds: {
     high: 80,
     low: 40,

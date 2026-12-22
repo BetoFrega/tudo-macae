@@ -573,19 +573,19 @@
     ]
   },
   {
-    "id": "media-catalog-workspace",
-    "entry": "packages/media/catalog.ts",
-    "factory": "createMediaCatalog",
+    "id": "media-reader-workspace",
+    "entry": "packages/media/reader.ts",
+    "factory": "createMediaReader",
     "operations": [
-      "register",
       "get",
       "byIds",
-      "listRevisions",
-      "ensureDemo",
-      "transitionLegacy"
+      "listRevisions"
     ],
-    "probe": "packages/media/tests/catalog.probe.ts",
-    "remainingOperations": []
+    "probe": "packages/media/tests/reader.probe.ts",
+    "remainingOperations": [],
+    "replaces": [
+      "media-catalog-workspace"
+    ]
   },
   {
     "id": "advertiser-identity-deletion",

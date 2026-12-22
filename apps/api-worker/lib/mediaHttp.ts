@@ -94,9 +94,9 @@ export async function mediaContext(dependencies: ContextDependencies) {
   };
   const reads: Record<MediaReadOperation, (input: never, requestId?: string) => Promise<unknown>> = {
     "search": input => media.search.search(input),
-    "get": input => media.catalog.get(input),
-    "byIds": input => media.catalog.byIds(input),
-    "revisions": input => media.catalog.listRevisions(input),
+    "get": input => media.reader.get(input),
+    "byIds": input => media.reader.byIds(input),
+    "revisions": input => media.reader.listRevisions(input),
     "unreferenced": (input) => {
       requireAdministrator(account);
       return media.search.reportUnreferenced(input, { hasReference: async id => (await persistence.page({ kind: "article", mediaId: id, limit: 1 })).items.length > 0 });
@@ -190,7 +190,7 @@ async function receiveUpload(request: Request, dependencies: ContextDependencies
 async function deliverContent(request: Request, dependencies: ContextDependencies, mediaId: string) {
   if (request.method !== "GET") return new Response(null, { status: 405, headers: { ...privateHeaders, allow: "GET" } });
   const { service } = await manager(dependencies);
-  const media = await service.media.catalog.get(mediaId);
+  const media = await service.media.reader.get(mediaId);
   // Only staged or active Media with its canonical sanitized path has previewable bytes.
   if (!media?.digest || !sanitizedMediaPath(media, media.digest)) return new Response(null, { status: 404, headers: privateHeaders });
   const bytes = await service.bytes.readMedia(media.digest);

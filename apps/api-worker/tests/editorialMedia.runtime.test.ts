@@ -3,23 +3,12 @@ import { barrier, call, metadata, now, ok, prepared, provenance, register, reser
 
 setupEditorialMediaRuntime();
 
-describe("catalog", () => {
-  test("registers, reads and reads in batch, skipping absent Media", async () => {
+describe("reader", () => {
+  test("reads one and a batch, skipping absent Media", async () => {
     const id = await register("Praia");
     expect(await ok("get", id)).toMatchObject({ id, status: "staged", revision: 1, alt: "Praia", createdAt: now, updatedAt: now });
     expect((await ok("byIds", [id, "missing"])).map((item: { id: string }) => item.id)).toEqual([id]);
     expect(await ok("get", "missing")).toBeNull();
-  });
-
-  test("ensures demo Media idempotently and refuses a divergent record", async () => {
-    const demo = { id: "demo-1", status: "active", metadata: metadata("Demo"), storagePath: "media/demo.webp", mimeType: "image/webp" };
-    expect(await ok("ensure", demo)).toBe("demo-1");
-    expect(await ok("ensure", demo, { now: now + 1 })).toBe("demo-1");
-    expect((await call("ensure", { ...demo, metadata: metadata("Outra") })).message).toMatch(/diverge/);
-  });
-
-  test("leaves legacy transitions to the source", async () => {
-    expect((await call("transition", [])).message).toMatch(/acontece na fonte/);
   });
 });
 
@@ -58,7 +47,7 @@ describe("search", () => {
   test("filters by status and text and reports unreferenced staged Media", async () => {
     await register("Praia ensolarada", now, "active");
     const staged = await register("Praia à noite", now + 1);
-    await ok("ensure", { id: "staged-used", status: "staged", metadata: metadata("Praia usada"), storagePath: "media/used.webp", mimeType: "image/webp" }, { now: now + 2 });
+    await ok("seed", { id: "staged-used", status: "staged", metadata: metadata("Praia usada"), storagePath: "media/used.webp", mimeType: "image/webp" }, { now: now + 2 });
     expect((await ok("search", { status: "active" })).media.map((item: { alt: string }) => item.alt)).toEqual(["Praia ensolarada"]);
     expect((await ok("search", { text: "praia a noite" })).media.map((item: { id: string }) => item.id)).toEqual([staged]);
     expect((await ok("unreferenced", {})).media.map((item: { id: string }) => item.id)).toEqual([staged]);

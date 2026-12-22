@@ -18,12 +18,11 @@
     "./figure": "./figure.ts",
     "./uploadFinalization": "./uploadFinalization.ts",
     "./uploadPreparation": "./uploadPreparation.ts",
-    "./transitionPolicy": "./transitionPolicy.ts",
     "./uploadQueries": "./uploadQueries.ts",
     "./ui": "./ui.ts",
     ".": "./index.ts",
     "./options": "./options.ts",
-    "./catalog": "./catalog.ts",
+    "./reader": "./reader.ts",
     "./image": "./image.ts"
   },
   "dependencies": {

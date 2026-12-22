@@ -37,7 +37,7 @@ export function barrier(id: string) {
 
 export const provenance = { origin: "own-production", creator: "Maria Souza", credit: "Foto: Maria Souza/Tudo Macaé", displayBasis: "own-production", acquiredAt: now };
 export const metadata = (alt = "Orla dos Cavaleiros", caption = "") => ({ kind: "article-image", alt, caption, provenance });
-export const register = (alt: string, at = now, status = "staged") => ok("register", { status, metadata: metadata(alt), storagePath: `media/${alt}.webp`, mimeType: "image/webp" }, { now: at });
+export const register = (alt: string, at = now, status = "staged") => ok("seed", { status, metadata: metadata(alt), storagePath: `media/${alt}.webp`, mimeType: "image/webp" }, { now: at });
 export const upload = (key: string, size = 100, alt = "Orla dos Cavaleiros") => ({ idempotencyKey: key, size, contentType: "image/webp", metadata: metadata(alt) });
 export const reservationOf = (operationId: string) => createHash("sha256").update(operationId).digest("hex");
 export async function prepared(operationId: string, size = 100, alt?: string) {

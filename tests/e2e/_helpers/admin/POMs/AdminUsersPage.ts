@@ -5,16 +5,6 @@ import { BasePage } from "../../fixtures/POMs/BasePage";
  * @link /src/app/admin/usuarios/page.tsx
  */
 export class AdminUsersPage extends BasePage {
-  /**
-   * Navigate to users page via sidebar (open sidebar -> admin panel -> users link).
-   * Useful when already logged in as admin but not on admin pages.
-   */
-  async gotoViaAdminSidebar() {
-    await this.click(this.getByRole("button", { name: "Minha conta" }));
-    await this.click(this.getByRole("link", { name: "Painel Admin" }));
-    await this.click(this.getByRole("navigation").getByRole("link", { name: "Usuários" }));
-  }
-
   get heading() {
     return this.getByRole("heading", { name: "Usuários" });
   }
@@ -47,10 +37,6 @@ export class AdminUsersPage extends BasePage {
     return this.getByRole("row").filter({ hasText: email });
   }
 
-  getUserEmailCell(email: string) {
-    return this.getByRole("cell", { name: email, exact: true });
-  }
-
   getGrantAdminButton(email: string) {
     return this.getUserRow(email).getByRole("button", {
       name: /Tornar.*admin/i,
@@ -61,30 +47,6 @@ export class AdminUsersPage extends BasePage {
     return this.getUserRow(email).getByRole("button", {
       name: /Remover admin/i,
     });
-  }
-
-  get editorColumnHeader() {
-    return this.getByRole("columnheader", { name: "Editor" });
-  }
-
-  getGrantEditorButton(email: string) {
-    return this.getUserRow(email).getByRole("button", {
-      name: /Tornar.*editor/i,
-    });
-  }
-
-  getRemoveEditorButton(email: string) {
-    return this.getUserRow(email).getByRole("button", {
-      name: /Remover editor/i,
-    });
-  }
-
-  get addEditorDialogTitle() {
-    return this.getByText("Adicionar Editor");
-  }
-
-  get removeEditorDialogTitle() {
-    return this.getByText("Remover Editor");
   }
 
   get dialog() {

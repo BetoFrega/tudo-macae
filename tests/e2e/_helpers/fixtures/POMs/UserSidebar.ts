@@ -17,10 +17,6 @@ export class UserSidebar extends BasePage {
     await this.clickNavLink("Painel Admin");
   }
 
-  async clickAdminLink() {
-    await this.click(this.getByRole("link", { name: "Admin" }));
-  }
-
   private async clickNavLink(name: string) {
     await this.click(this.getByRole("link", { name, exact: true }), {
       ensureVisible: () => this.open(),

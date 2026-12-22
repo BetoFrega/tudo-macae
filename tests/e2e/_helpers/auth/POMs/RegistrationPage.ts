@@ -2,11 +2,6 @@ import { BasePage } from "../../fixtures/POMs/BasePage";
 import { waitForHydration } from "../../click";
 
 export class RegistrationPage extends BasePage {
-  async openRegistrationDialog() {
-    await this.click(this.getByRole("button", { name: "Entrar" }));
-    await this.switchToRegistration();
-  }
-
   /**
    * Switches an already-open login modal into registration mode — the modal
    * the publish form opens on its own when a visitor submits while logged out.

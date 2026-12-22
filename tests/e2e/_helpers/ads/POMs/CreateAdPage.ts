@@ -3,14 +3,6 @@ import { waitForHydration } from "../../click";
 import { BasePage } from "../../fixtures/POMs/BasePage";
 
 export class CreateAdPage extends BasePage {
-  get titleCharacterCount() {
-    return this.locator("span").filter({ hasText: /^\s*\d+\s*\/\s*140\s*$/ });
-  }
-
-  get textCharacterCount() {
-    return this.locator("span").filter({ hasText: /^\s*\d+\s*\/\s*1000\s*$/ });
-  }
-
   async fillTitle(title: string) {
     const input = this.getByRole("textbox", { name: /Título do anúncio/i });
     // A value typed before hydration is reset when React attaches; vinext hydrates later than `next start`.

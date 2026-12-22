@@ -25,10 +25,6 @@ export const categoryRecordSchema = subcategoryRecordSchema.extend({
 });
 
 // Extended schemas for use-cases
-export const updateCategorySchema = categoryRecordSchema.extend({
-  id: z.string().min(1, "Category ID is required"),
-});
-
 export const createSubcategorySchema = subcategoryRecordSchema.extend({
   categoryId: z.string().min(1, "Category ID is required"),
 });

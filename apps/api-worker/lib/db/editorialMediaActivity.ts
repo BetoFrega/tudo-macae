@@ -11,7 +11,7 @@ import { finalizeMediaUploadSchema, MediaIngestionError, prepareMediaUploadSchem
 import { mediaRevisionTransaction, parseStoredMedia, recordBody, StoredMediaDataError, toMedia, transactMedia } from "./editorialMedia";
 
 type ActivityCaller = Pick<EditorialActivity, "editorId" | "channel"> & Partial<Pick<EditorialActivity, "administratorId" | "editorialClientId" | "editorialDelegationId">>;
-type IntentStore = Pick<EditorialMediaIngestionDependencies, "begin" | "complete" | "read" | "recordFailure" | "recordSearch">;
+type IntentStore = Pick<EditorialMediaIngestionDependencies, "begin" | "complete" | "read" | "recordFailure">;
 
 const sha256 = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
@@ -117,13 +117,6 @@ export function createMediaIngestionIntents(persistence: EditorialPersistence, n
       const value = intent(id, record.body);
       if (value.ownerId !== mediaOwnerId(caller)) throw new MediaIngestionError("forbidden", "A operação pertence a outro chamador.");
       return value;
-    },
-    async recordSearch(caller, requestId) {
-      if (!requestId) throw new MediaIngestionError("validationFailed", "A consulta MCP exige correlação.");
-      await transactMedia(persistence, async (tx) => {
-        await readFreshActivity(tx, requestId);
-        putActivity(tx, requestId, caller, "media.searchRead", "media", now());
-      });
     },
     complete: (id, targetId) => transactMedia(persistence, async (tx) => {
       const current = await tx.read("ingestionIntent", id);

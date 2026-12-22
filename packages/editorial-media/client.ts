@@ -76,8 +76,8 @@ export function createEditorialMediaClient(configuration: { origin: string; publ
     return result.data.result.data as T;
   }
   return {
-    read<T>(operation: MediaReadOperation, input: unknown, session: string | undefined, requestId?: string) {
-      const body = JSON.stringify({ operation, input: input ?? null, ...(requestId ? { requestId } : {}) });
+    read<T>(operation: MediaReadOperation, input: unknown, session: string | undefined) {
+      const body = JSON.stringify({ operation, input: input ?? null });
       return procedure<T>(`/api/trpc/mediaRead?input=${encodeURIComponent(body)}`, { method: "GET", headers: headers(session) });
     },
     write<T>(operation: MediaWriteOperation, input: unknown, session: string | undefined) {

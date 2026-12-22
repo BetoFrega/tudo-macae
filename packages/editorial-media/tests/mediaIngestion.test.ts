@@ -4,7 +4,7 @@ import {
   type EditorialMediaIngestionDependencies,
   type MediaIngestionIntent,
 } from "../mediaIngestion";
-import { firstPartyEditorialCaller, mcpEditorialCaller } from "@tudomacae/editorial-access/caller";
+import { firstPartyEditorialCaller } from "@tudomacae/editorial-access/caller";
 import { MediaIngestionError } from "@tudomacae/media/ingestionPolicy";
 
 const operationId = "a".repeat(64);
@@ -40,7 +40,6 @@ function controlledDependencies({
   prepareFailure?: Error;
 } = {}) {
   const intents = new Map<string, MediaIngestionIntent>();
-  const searches: Array<{ channel: string; requestId?: string }> = [];
   let prepareAttempts = 0;
   const dependencies: EditorialMediaIngestionDependencies = {
     async authorize() {
@@ -99,11 +98,8 @@ function controlledDependencies({
         }],
       };
     },
-    async recordSearch(caller, requestId) {
-      searches.push({ channel: caller.channel, ...(requestId ? { requestId } : {}) });
-    },
   };
-  return { dependencies, intents, searches };
+  return { dependencies, intents };
 }
 
 describe("editorial media ingestion factory", () => {
@@ -167,18 +163,13 @@ describe("editorial media ingestion factory", () => {
     });
   });
 
-  test("validates input and sanitizes MCP searches while recording only that channel", async () => {
-    const controlled = controlledDependencies();
-    const ingestion = createEditorialMediaIngestion(controlled.dependencies);
-    await expect(ingestion.prepare(firstPartyEditorialCaller("editor-1"), { ...uploadInput(), size: 0 }))
+  test("validates input and removes storage paths from searches", async () => {
+    const ingestion = createEditorialMediaIngestion(controlledDependencies().dependencies);
+    const caller = firstPartyEditorialCaller("editor-1");
+    await expect(ingestion.prepare(caller, { ...uploadInput(), size: 0 }))
       .rejects.toMatchObject({ code: "validationFailed" });
 
-    const mcp = mcpEditorialCaller({ editorId: "editor-1", editorialClientId: "client-1" });
-    const page = await ingestion.search(mcp, { text: "Imbetiba" }, "request-1");
+    const page = await ingestion.search(caller, { text: "Imbetiba" });
     expect(page.media[0]).not.toHaveProperty("storagePath");
-    expect(controlled.searches).toEqual([{ channel: "mcp", requestId: "request-1" }]);
-
-    await ingestion.search(firstPartyEditorialCaller("editor-1"), { text: "Imbetiba" });
-    expect(controlled.searches).toHaveLength(1);
   });
 });

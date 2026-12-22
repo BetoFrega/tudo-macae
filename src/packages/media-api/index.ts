@@ -11,7 +11,7 @@ export async function workerMedia() {
   const client = createEditorialMediaClient({ origin, publicOrigin, allowLocal: true });
   const session = (await cookies()).get("session")?.value;
   return {
-    read: <T>(operation: MediaReadOperation, input: unknown, requestId?: string) => client.read<T>(operation, input, session, requestId),
+    read: <T>(operation: MediaReadOperation, input: unknown) => client.read<T>(operation, input, session),
     write: <T>(operation: MediaWriteOperation, input: unknown) => client.write<T>(operation, input, session),
     content: (mediaId: string) => client.content(mediaId, session),
     upload: (reservationId: string, body: ArrayBuffer, contentType: string) => client.upload(reservationId, body, contentType, session),

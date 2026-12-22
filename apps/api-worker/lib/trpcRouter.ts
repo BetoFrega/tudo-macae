@@ -102,7 +102,7 @@ const named = t.middleware(({ ctx, input, next }) => {
 });
 export const router = t.router({
   classifiedsRead: t.procedure.input(classifiedsReadInput).use(named).query(({ ctx, input }) => classifiedsProcedure(async () => (await ctx.classifieds()).read(input.operation, input.input))),
-  mediaRead: t.procedure.input(mediaReadInput).use(named).query(({ ctx, input }) => mediaProcedure(async () => (await (await ctx.media()).read(input.operation, input.input, input.requestId)) ?? null)),
+  mediaRead: t.procedure.input(mediaReadInput).use(named).query(({ ctx, input }) => mediaProcedure(async () => (await (await ctx.media()).read(input.operation, input.input)) ?? null)),
   blogPublicRead: t.procedure.input(blogPublicReadInput).use(named).query(async ({ ctx, input }) => (await ctx.blogPublic()).read(input)),
   mediaWrite: t.procedure.input(mediaWriteInput).use(named).mutation(({ ctx, input }) => mediaProcedure(async () => (await (await ctx.media()).write(input.operation, input.input)) ?? null)),
   blogRead: t.procedure.input(blogReadInput).use(named).query(({ ctx, input }) => blogProcedure(async () => (await (await ctx.blog()).read(input.operation, input.input)) ?? null)),

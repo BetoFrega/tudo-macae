@@ -1,6 +1,5 @@
 import { isClassifiedsPhotoRoute, serveClassifiedsPhoto } from "./classifiedsPhotoHttp";
 import { workerEmailVerification } from "./emailVerification";
-import { readIdentityAccount } from "./db/identityAccounts";
 import z from "zod";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { classifiedsReadInput, classifiedsWriteInput } from "@tudomacae/classifieds-client/protocol";
@@ -24,33 +23,6 @@ import { serveSyntheticJourneyBusiness, serveSyntheticJourneyCleanup, syntheticJ
 
 type RequestDependencies = WorkerDependencies & { verifyRuntimeIdentity(): Promise<boolean>; authenticationDatabase: D1Database };
 type Authentication = ReturnType<typeof authentication>;
-
-async function serveIdentityLookup(request: Request, path: string, dependencies: RequestDependencies) {
-  if (!(await dependencies.verifyRuntimeIdentity()))
-    return Response.json(
-      { error: "Unauthorized" },
-      { status: 401, headers: { "cache-control": "private, no-store" } },
-    );
-  if (request.method !== "GET")
-    return new Response(null, {
-      status: 405,
-      headers: { "cache-control": "private, no-store", "allow": "GET" },
-    });
-  let uid;
-  try {
-    uid = decodeURIComponent(path.slice("/internal/identities/".length));
-  }
-  catch {
-    return new Response(null, { status: 400 });
-  }
-  if (!uid || uid.length > 128 || uid.includes("/"))
-    return new Response(null, { status: 400 });
-  const identity = await readIdentityAccount(dependencies.authenticationDatabase, uid);
-  return Response.json(identity ?? { error: "Account missing" }, {
-    status: identity ? 200 : 404,
-    headers: { "cache-control": "private, no-store" },
-  });
-}
 
 const credentialPaths = new Set([
   "/api/auth/sign-in/email", "/api/auth/sign-up/email", "/api/auth/request-password-reset",
@@ -223,7 +195,6 @@ export async function serveApiRequest(
   const buffered = await readBoundedBody(request, requestBodyLimit(path, photoRequest));
   if (!buffered) return new Response(null, { status: 413 });
   requestDependencies.diagnostics?.start("handler");
-  if (path.startsWith("/internal/identities/")) return serveIdentityLookup(buffered, path, requestDependencies);
   const forwarded = await trustForwardedAddress(buffered, () => requestDependencies.verifyRuntimeIdentity());
   if (!forwarded) return new Response(null, { status: 401 });
   const auth = authentication(env, requestDependencies, await credentialEmail(forwarded, path));

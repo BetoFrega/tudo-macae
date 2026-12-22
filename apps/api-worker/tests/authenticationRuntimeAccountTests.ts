@@ -44,55 +44,11 @@ test("creates an account with the existing six-character password and reads the 
   });
 });
 
-test("the service caller can read identity but cannot grant a role or impersonate a user", async () => {
-  const worker = await start(false);
-  const { importAuthenticationAccounts } = await import("../migration");
-  await importAuthenticationAccounts(await authenticationDatabase(), [
-    {
-      uid: "editor",
-      email: "editor@example.com",
-      emailVerified: true,
-      disabled: true,
-      claims: { editor: true, other: "retained" },
-      createdAt: 1000,
-    },
-  ]);
-  await (
-    await authenticationDatabase()
-  )
-    .prepare(
-      "UPDATE authentication_authority SET phase='active' WHERE singleton=1",
-    )
-    .run();
-  const target = "http://authentication.test/internal/identities/editor";
-  expect((await worker.dispatchFetch(target)).status).toBe(401);
-  expect(
-    (
-      await worker.dispatchFetch(target, {
-        headers: { authorization: "Bearer pat-untrusted" },
-      })
-    ).status,
-  ).toBe(401);
-  const headers = { authorization: `Bearer ${await serviceToken()}` };
-  const identity = await worker.dispatchFetch(target, { headers });
-  expect(identity.status).toBe(200);
-  expect(await identity.json()).toMatchObject({
-    uid: "editor",
-    disabled: true,
-    claims: { editor: true, other: "retained" },
-  });
-  expect(
-    (
-      await worker.dispatchFetch(target, {
-        method: "PUT",
-        headers,
-        body: JSON.stringify({ admin: true }),
-      })
-    ).status,
-  ).toBe(405);
+test("the service token does not stand in for a user session", async () => {
+  const worker = await start();
   const session = await worker.dispatchFetch(
     "http://authentication.test/api/trpc/session",
-    { headers },
+    { headers: { authorization: `Bearer ${await serviceToken()}` } },
   );
   expect(await session.json()).toMatchObject({
     result: { data: { status: "missing" } },

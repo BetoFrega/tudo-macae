@@ -37,11 +37,9 @@ function label(value: string | undefined) {
   return value && /^[a-z\d_.-]{1,128}$/iu.test(value) ? value : "unknown";
 }
 export function authenticationRoute(path: string) {
-  return path.startsWith("/internal/")
-    ? "/internal/identities/:uid"
-    : path.startsWith("/api/trpc/")
-      ? "/api/trpc/:procedure"
-      : path.startsWith("/api/auth/") ? "/api/auth/:operation" : "other";
+  return path.startsWith("/api/trpc/")
+    ? "/api/trpc/:procedure"
+    : path.startsWith("/api/auth/") ? "/api/auth/:operation" : "other";
 }
 
 type AuthenticationOutcome = "completed" | "failed";

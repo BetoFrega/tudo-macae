@@ -6,17 +6,6 @@ import {
   applyRequestCredentials, authorityHeaders, authorityRequestInit, correlateRequest, exchangeFailure, readDiagnosticContext,
   receiveAuthorityResponse, reportExchangeSuccess, verifyRemoteCorrelation, type ExchangeAttempt, type ExchangeOptions,
 } from "./lib/exchange";
-export const identityAccountSchema = z.object({
-  uid: z.string(),
-  email: z.string().optional(),
-  emailVerified: z.boolean(),
-  disabled: z.boolean(),
-  displayName: z.string().optional(),
-  claims: z.record(z.string(), z.unknown()),
-  createdAt: z.number(),
-  lastSignIn: z.number().optional(),
-});
-export type IdentityAccount = z.infer<typeof identityAccountSchema>;
 const sessionSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("missing") }),
   z.object({ status: z.literal("invalid") }),
@@ -115,17 +104,6 @@ export function createAuthenticationClient(configuration: {
       return value.status === "valid"
         ? { ...value, user: { ...value.user, email: value.user.email } }
         : value;
-    },
-    async identity(
-      uid: string,
-      fixtureToken: (audience: string) => string | undefined,
-    ): Promise<IdentityAccount | null> {
-      const bearer = fixtureToken(origin.origin);
-      return exchange(`/internal/identities/${encodeURIComponent(uid)}`, bearer ? { bearer } : {}, async (response) => {
-        if (response.status === 404) return null;
-        if (!response.ok) throw new Error("Identity reader unauthorized");
-        return identityAccountSchema.parse(await response.json());
-      });
     },
     sessionCredential(response: Response) {
       const match = response.headers

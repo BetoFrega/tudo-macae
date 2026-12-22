@@ -1,13 +1,7 @@
 import { requestCorrelationContextKey } from "@tudomacae/www-origin-routing/correlation";
 import { requestCorrelationId } from "@tudomacae/www-origin-routing/contract";
 import { context, trace } from "@opentelemetry/api";
-import { createAuthenticationClient, type IdentityAccount } from "./client";
-export class IdentityAccountMissing extends Error {
-  readonly code = "identity/account-not-found";
-  constructor() {
-    super("Identity account missing");
-  }
-}
+import { createAuthenticationClient } from "./client";
 export function configuredAuthenticationClient() {
   if (!process.env.AUTHENTICATION_API_URL || !process.env.PUBLIC_APP_ORIGIN)
     throw new Error("Authentication authority configuration missing");
@@ -57,14 +51,4 @@ async function requiredFixtureServiceToken(audience: string) {
   const token = fixtureServiceToken(audience);
   if (!token) throw new Error("Fixture service token unavailable");
   return token;
-}
-async function readBetterAuthIdentity(uid: string): Promise<IdentityAccount> {
-  const account = await configuredAuthenticationClient().identity(uid, fixtureServiceToken);
-  if (!account) throw new IdentityAccountMissing();
-  return account;
-}
-export async function readAuthenticationIdentity(
-  uid: string,
-): Promise<IdentityAccount> {
-  return readBetterAuthIdentity(uid);
 }

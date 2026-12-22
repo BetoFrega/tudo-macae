@@ -4,19 +4,13 @@ import { authenticationNetworkHeaders } from "./clientNetwork";
 import { readBoundedForm, readBoundedJson } from "@/lib/sameOriginMutation";
 import { configuredAuthenticationClient } from "@tudomacae/authentication-client/server";
 import { operationalContext } from "@/lib/operationalContext";
+import { uuidOrNew } from "@/lib/requestDiagnostics";
 
 function emptyResponse(status: number) {
   return new Response(null, {
     status,
     headers: { "cache-control": "private, no-store" },
   });
-}
-
-function requestIdOf(request: Request) {
-  const suppliedId = request.headers.get("x-request-id");
-  return suppliedId && /^[a-f\d-]{36}$/i.test(suppliedId)
-    ? suppliedId
-    : crypto.randomUUID();
 }
 
 /** OAuth clients call these from their own servers: no browser origin, no session cookie. */
@@ -111,7 +105,7 @@ function reportProxyFailure(request: Request, error: unknown, requestId: string,
 }
 
 export async function proxyAuthenticationRequest(request: Request) {
-  const requestId = requestIdOf(request);
+  const requestId = uuidOrNew(request.headers.get("x-request-id"));
   const correlationId = requestCorrelationId(request.headers.get(edgeRequestIdHeader)) ?? requestId;
   try {
     return await forwardAuthenticationRequest(request, requestId, correlationId);
@@ -130,7 +124,7 @@ export async function proxyAuthenticationRequest(request: Request) {
  * bearer-authenticated or public, so the session cookie never travels with them.
  */
 export async function proxyMachineRequest(request: Request, path: string) {
-  const requestId = requestIdOf(request);
+  const requestId = uuidOrNew(request.headers.get("x-request-id"));
   const correlationId = requestCorrelationId(request.headers.get(edgeRequestIdHeader)) ?? requestId;
   try {
     const headers = new Headers({ "x-request-id": requestId, [requestCorrelationIdHeader]: correlationId });

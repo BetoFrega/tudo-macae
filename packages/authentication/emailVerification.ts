@@ -13,8 +13,8 @@ export interface EmailVerificationDependencies {
   now(): number;
   provider: {
     readAccount(uid: string): Promise<VerificationAccount>;
-    send(uid: string, continueUrl?: string, idToken?: string, attemptRevision?: number): Promise<void>;
-    correct(uid: string, email: string, password: string, continueUrl?: string, attemptRevision?: number): Promise<void>;
+    send(uid: string, attemptRevision: number, continueUrl?: string): Promise<void>;
+    correct(uid: string, email: string, password: string, attemptRevision: number, continueUrl?: string): Promise<void>;
     confirm(code: string): Promise<{ email: string }>;
   };
   attempts: {

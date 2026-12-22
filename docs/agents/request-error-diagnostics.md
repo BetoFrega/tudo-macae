@@ -20,7 +20,7 @@ The shared Playwright fixture observes responses from the configured application
 origin in every browser context it creates, including temporary administrator
 contexts. A 5xx fails the test even when the UI recovers. The fixture preserves up
 to 50 sanitized response records per test: timestamp, status, method, masked route,
-RSC/prefetch flags, available trace ID, body type/hash/size and numeric Next digest.
+RSC/prefetch flags, request ID, body type/hash/size and numeric Next digest.
 Response bodies remain in process memory only. A missing body does not erase the
 observed HTTP failure. This does not observe requests made outside those browser
 contexts or failures that occur only after their teardown.

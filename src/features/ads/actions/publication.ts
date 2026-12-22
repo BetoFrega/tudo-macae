@@ -89,13 +89,13 @@ const photoUnavailableMessage = "A foto salva não está disponível. Remova ou 
 function isPhotoUnavailable(operation: PublicationOperation, error: unknown) {
   return operation === "publish" && error instanceof PhotoError && error.code === "unavailable";
 }
-function mutationFailure(operation: PublicationOperation, error: unknown, operationId: string, stage?: string) {
+function mutationFailure(operation: PublicationOperation, error: unknown, operationId: string) {
   if (isPhotoUnavailable(operation, error)) {
     logMutationFailure("ads.pending_publication.linked_photo_missing", "media_missing", operation, operationId, error);
     return { success: false as const, error: photoUnavailableMessage, photoUnavailable: true };
   }
   if (isExpectedFailure(error)) return { ...failure(error), photoUnavailable: false };
-  logMutationFailure("ads.pending_publication.mutation_failed", "unexpected_failure", operation, operationId, error, stage);
+  logMutationFailure("ads.pending_publication.mutation_failed", "unexpected_failure", operation, operationId, error);
   return { success: false as const, error: `Não foi possível concluir esta etapa. Tente novamente. Código: ${operationId}`, photoUnavailable: false };
 }
 /** Draft and profile saves keep the domain message; only an unexpected failure is logged and gets a support code. */

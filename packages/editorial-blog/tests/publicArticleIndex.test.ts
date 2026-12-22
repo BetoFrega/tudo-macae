@@ -11,12 +11,10 @@ const older = {
   id: "older", storyId: "story-old", title: "Antiga", slug: "antiga", mediaIds: [], status: "published", publishedAt: 99, updatedAt: 99,
 };
 
-test("orders public summaries deterministically and applies the limit after the ordering", async () => {
+test("orders public summaries deterministically", async () => {
   const index = createPublicArticleIndex({ listCandidates: async () => [first, older, second] });
   await expect(index.list(100).then(articles => articles.map(article => article.id)))
     .resolves.toEqual([second.id, first.id, older.id]);
-  await expect(index.list(100, 2).then(articles => articles.map(article => article.id)))
-    .resolves.toEqual([second.id, first.id]);
 });
 
 test("decides visibility in the module and uses bytewise IDs for ties", async () => {

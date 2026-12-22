@@ -19,7 +19,7 @@
     "@tudomacae/advertiser-identity": "workspace:*",
     "@tudomacae/react-primitives": "workspace:*",
     "@hookform/resolvers": "^7.0.20",
-    "react-hook-form": "^7.93.0",
+    "react-hook-form": "^7.94.0",
     "lucide-react": "^1.92.0"
   },
   "scripts": {

@@ -4,7 +4,7 @@ import { publicImageCacheGeneration } from "@tudomacae/public-image-delivery/cac
 import { publicImageDeviceSizes, publicImageSizes } from "@tudomacae/public-image-delivery/contract";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { PhotoError, PhotoUploadLimited, type createPhotoLifecycle, type PhotoActor } from "@tudomacae/classifieds-photos";
+import { PhotoError, PhotoUploadLimited, photoMimeType, type createPhotoLifecycle, type PhotoActor } from "@tudomacae/classifieds-photos";
 import { PersistenceConflict, PersistenceLimit } from "@tudomacae/classifieds-persistence";
 
 export type ClassifiedsPhotos = ReturnType<typeof createPhotoLifecycle>;
@@ -85,7 +85,7 @@ async function uploadPhoto({ request, photos }: PhotoRequest, actor: PhotoActor)
   const encoded = request.headers.get("x-classifieds-photo");
   if (!encoded || encoded.length > 32768) throw new PhotoError("invalid", "Envio inválido.");
   const value = z.object({ ownerKind: z.enum(["ad", "profile"]), ownerId: z.string(), operationId: z.string(), expectedRevision: z.number(), pendingPublication: z.literal(true).optional(),
-    mimeType: z.enum(["image/jpeg", "image/png", "image/webp", "image/gif"]), title: z.string().optional(), description: z.string().optional() }).parse(JSON.parse(decodeURIComponent(encoded)));
+    mimeType: photoMimeType, title: z.string().optional(), description: z.string().optional() }).parse(JSON.parse(decodeURIComponent(encoded)));
   return Response.json(await photos.upload(actor, { ...value, bytes: new Uint8Array(await request.arrayBuffer()) }), { headers });
 }
 

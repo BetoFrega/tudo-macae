@@ -1,7 +1,7 @@
-import { InvalidPhotoBytes, PhotoUploadTooLarge } from "./sanitizeAdPhoto";
-import { prepareAdPhoto } from "./prepareAdPhoto";
+import { InvalidPhotoBytes, prepareAdPhoto } from "./prepareAdPhoto";
 
-export { InvalidPhotoBytes, PhotoUploadTooLarge } from "./sanitizeAdPhoto";
+export { InvalidPhotoBytes } from "./prepareAdPhoto";
+export class PhotoUploadTooLarge extends Error {}
 
 const MAX_PHOTO_REQUEST_BYTES = 4 * 1024 * 1024;
 

@@ -1,6 +1,6 @@
-import { z } from "zod";
+import type { z } from "zod";
 import { publicationPhotosInput } from "@tudomacae/ads/publicationPhotos";
-import { PhotoError } from "@tudomacae/classifieds-photos";
+import { PhotoError, photoMimeType } from "@tudomacae/classifieds-photos";
 import { readPublication } from "./publication";
 import { route } from "@/packages/classifieds-api/route";
 import { classifiedsPhotos, classifiedsPhotoCredential } from "@/packages/classifieds-api/photos";
@@ -37,7 +37,7 @@ async function uploadPendingPhoto(
   if (existing && !existing.pending) return;
   const file = photoFile(formData, index);
   await client.upload({ ...(!existing ? { pendingPublication: true as const } : {}), ownerKind: "ad", ownerId: id, operationId: image.id, expectedRevision: existing?.uploadRevision ?? current.revision,
-    title: image.title, description: image.description, mimeType: z.enum(["image/jpeg", "image/png", "image/webp", "image/gif"]).parse(file.type), bytes: new Uint8Array(await file.arrayBuffer()) }, credential, operationId);
+    title: image.title, description: image.description, mimeType: photoMimeType.parse(file.type), bytes: new Uint8Array(await file.arrayBuffer()) }, credential, operationId);
 }
 
 export async function syncPendingPublicationImages(userId: string, id: string, formData: FormData, operationId: string) {

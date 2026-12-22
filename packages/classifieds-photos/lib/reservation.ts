@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { PhotoError, photoByteLimit, photoLeaseMs, photoOwnerIdentifier, type PhotoActor, type PhotoOwner, type PhotoRecord, type PhotoTransaction } from "./contracts";
+import { PhotoError, photoByteLimit, photoLeaseMs, photoMimeType, photoOwnerIdentifier, type PhotoActor, type PhotoOwner, type PhotoRecord, type PhotoTransaction } from "./contracts";
 import { changed, hasLiveReservation, linked } from "./rules";
 
 const inputSchema = z.object({ ownerKind: z.enum(["ad", "profile"]), ownerId: photoOwnerIdentifier,
   operationId: z.uuid(), expectedRevision: z.number().int().positive(),
-  mimeType: z.enum(["image/jpeg", "image/png", "image/webp", "image/gif"]),
+  mimeType: photoMimeType,
   pendingPublication: z.literal(true).optional(),
   title: z.string().max(500).default(""), description: z.string().max(5000).default(""),
 });

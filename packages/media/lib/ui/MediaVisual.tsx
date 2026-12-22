@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { cn } from "./classNames";
 import styles from "./MediaFigure.module.css";
 
 export function MediaVisual({ children, credit, creditFocusable = true, className }: {
@@ -39,7 +38,7 @@ export function MediaVisual({ children, credit, creditFocusable = true, classNam
   return (
     <span
       ref={visual}
-      className={cn(styles.visual, className)}
+      className={[styles.visual, className].filter(Boolean).join(" ")}
       data-media-visual
       data-credit-dismissed={dismissed || undefined}
       tabIndex={hasCredit ? (creditFocusable ? 0 : -1) : undefined}

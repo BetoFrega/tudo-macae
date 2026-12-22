@@ -1106,9 +1106,6 @@ importers:
       '@tudomacae/react-primitives':
         specifier: workspace:*
         version: link:../react-primitives
-      clsx:
-        specifier: ^2.1.1
-        version: 2.1.1
       react:
         specifier: ^19.3.0
         version: 19.3.1
@@ -1118,9 +1115,6 @@ importers:
       react-hook-form:
         specifier: ^7.94.0
         version: 7.94.0(@types/react@19.3.4)(react@19.3.1)
-      tailwind-merge:
-        specifier: ^3.7.3
-        version: 3.7.3
       zod:
         specifier: ^4.6.7
         version: 4.6.7

@@ -12,11 +12,11 @@ import { httpFailureAttachment, httpFailureSchema, observeHttpFailures, type Htt
 import { withHttpDiagnostics, type HttpDiagnosticsTestInfo } from "../_helpers/httpDiagnosticsTest";
 
 test("a real browser captures a 500 and its digest without retaining private body, URL or headers", async ({ browser }) => {
-  const secret = "private-sentinel";
+  const sentinel = "private-sentinel";
   const requestId = "11111111-1111-4111-8111-111111111111";
   const server = createServer((_request, response) => {
-    response.writeHead(500, { "content-type": "text/x-component", "x-request-id": requestId, "set-cookie": `session=${secret}` });
-    response.end(JSON.stringify({ digest: "98765", message: secret }));
+    response.writeHead(500, { "content-type": "text/x-component", "x-request-id": requestId, "set-cookie": `session=${sentinel}` });
+    response.end(JSON.stringify({ digest: "98765", message: sentinel }));
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -28,17 +28,17 @@ test("a real browser captures a 500 and its digest without retaining private bod
     const pending: Promise<void>[] = [];
     observeHttpFailures(context, failures, pending, `http://127.0.0.1:${address.port}`);
     const page = await context.newPage();
-    await page.goto(`http://127.0.0.1:${address.port}/admin/categorias/${secret}?token=${secret}`);
-    await page.evaluate(async ({ actionId, secret }) => {
-      await fetch("/", { method: "POST", headers: { "next-action": actionId }, body: secret });
-    }, { actionId: "a".repeat(40), secret });
+    await page.goto(`http://127.0.0.1:${address.port}/admin/categorias/${sentinel}?token=${sentinel}`);
+    await page.evaluate(async ({ actionId, sentinel }) => {
+      await fetch("/", { method: "POST", headers: { "next-action": actionId }, body: sentinel });
+    }, { actionId: "a".repeat(40), sentinel });
     await Promise.all(pending);
     expect(failures).toHaveLength(2);
     expect(failures[0]).toMatchObject({ status: 500, path: "/admin/categorias/<id>", bodyKind: "rsc", digest: "98765", requestId });
-    expect(failures[1]).toMatchObject({ status: 500, path: "/", actionId: "a".repeat(40), requestBodyBytes: Buffer.byteLength(secret) });
+    expect(failures[1]).toMatchObject({ status: 500, path: "/", actionId: "a".repeat(40), requestBodyBytes: Buffer.byteLength(sentinel) });
     expect(failures[0]?.durationMs).toEqual(expect.any(Number));
     expect(failures[0]?.durationMs).toBeGreaterThanOrEqual(0);
-    expect(JSON.stringify(failures)).not.toContain(secret);
+    expect(JSON.stringify(failures)).not.toContain(sentinel);
     expect(httpFailureSchema.parse(failures[0])).toEqual(failures[0]);
   }
   finally {

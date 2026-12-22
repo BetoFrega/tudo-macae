@@ -1,10 +1,10 @@
 import { z } from "zod";
 import type { EditorialPersistence } from "@tudomacae/editorial-persistence";
+import type { Media } from "@tudomacae/media/model";
+import { mediaRecord, transactMedia } from "../lib/db/editorialMedia";
 import { createEditorialPersistence } from "../editorial";
 import { createEditorialMedia, createEditorialMediaOperations, type MediaBytes } from "../lib/editorialMedia";
 import { firstPartyEditorialCaller, mcpEditorialCaller } from "@tudomacae/editorial-access/caller";
-import type { Media } from "@tudomacae/media/model";
-import { mediaRecord, transactMedia } from "../lib/db/editorialMedia";
 import { administrativeMediaCaller } from "@tudomacae/editorial-media/caller";
 
 const inputSchema = z.object({

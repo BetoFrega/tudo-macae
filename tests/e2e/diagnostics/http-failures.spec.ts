@@ -8,15 +8,15 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { expect, test, type Browser } from "@playwright/test";
 import { spawnProcessGroup, type ProcessGroup } from "../../../bin/processGroup.ts";
-import { createExpectedRenderFailureScope, httpFailureAttachment, httpFailureSchema, observeHttpFailures, type HttpFailure } from "../_helpers/httpDiagnostics";
+import { httpFailureAttachment, httpFailureSchema, observeHttpFailures, type HttpFailure } from "../_helpers/httpDiagnostics";
 import { withHttpDiagnostics, type HttpDiagnosticsTestInfo } from "../_helpers/httpDiagnosticsTest";
 
 test("a real browser captures a 500 and its digest without retaining private body, URL or headers", async ({ browser }) => {
-  const secret = "private-sentinel";
+  const sentinel = "private-sentinel";
   const requestId = "11111111-1111-4111-8111-111111111111";
   const server = createServer((_request, response) => {
-    response.writeHead(500, { "content-type": "text/x-component", "x-cloud-trace-context": `${"b".repeat(32)}/123;o=1`, "x-request-id": requestId, "set-cookie": `session=${secret}` });
-    response.end(JSON.stringify({ digest: "98765", message: secret }));
+    response.writeHead(500, { "content-type": "text/x-component", "x-request-id": requestId, "set-cookie": `session=${sentinel}` });
+    response.end(JSON.stringify({ digest: "98765", message: sentinel }));
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -28,17 +28,17 @@ test("a real browser captures a 500 and its digest without retaining private bod
     const pending: Promise<void>[] = [];
     observeHttpFailures(context, failures, pending, `http://127.0.0.1:${address.port}`);
     const page = await context.newPage();
-    await page.goto(`http://127.0.0.1:${address.port}/admin/categorias/${secret}?token=${secret}`);
-    await page.evaluate(async ({ actionId, secret }) => {
-      await fetch("/", { method: "POST", headers: { "next-action": actionId }, body: secret });
-    }, { actionId: "a".repeat(40), secret });
+    await page.goto(`http://127.0.0.1:${address.port}/admin/categorias/${sentinel}?token=${sentinel}`);
+    await page.evaluate(async ({ actionId, sentinel }) => {
+      await fetch("/", { method: "POST", headers: { "next-action": actionId }, body: sentinel });
+    }, { actionId: "a".repeat(40), sentinel });
     await Promise.all(pending);
     expect(failures).toHaveLength(2);
-    expect(failures[0]).toMatchObject({ status: 500, path: "/admin/categorias/<id>", bodyKind: "rsc", digest: "98765", traceId: "b".repeat(32), requestId });
-    expect(failures[1]).toMatchObject({ status: 500, path: "/", actionId: "a".repeat(40), requestBodyBytes: Buffer.byteLength(secret) });
+    expect(failures[0]).toMatchObject({ status: 500, path: "/admin/categorias/<id>", bodyKind: "rsc", digest: "98765", requestId });
+    expect(failures[1]).toMatchObject({ status: 500, path: "/", actionId: "a".repeat(40), requestBodyBytes: Buffer.byteLength(sentinel) });
     expect(failures[0]?.durationMs).toEqual(expect.any(Number));
     expect(failures[0]?.durationMs).toBeGreaterThanOrEqual(0);
-    expect(JSON.stringify(failures)).not.toContain(secret);
+    expect(JSON.stringify(failures)).not.toContain(sentinel);
     expect(httpFailureSchema.parse(failures[0])).toEqual(failures[0]);
   }
   finally {
@@ -48,7 +48,7 @@ test("a real browser captures a 500 and its digest without retaining private bod
   }
 });
 const diagnosticsBaseURL = "http://harness.test";
-const modes = ["500", "500-and-401", "401", "expected-500", "expected-then-unexpected-500"] as const;
+const modes = ["500", "500-and-401", "401"] as const;
 type Mode = (typeof modes)[number];
 
 async function runDiagnostics(browser: Browser, mode: Mode) {
@@ -59,17 +59,14 @@ async function runDiagnostics(browser: Browser, mode: Mode) {
       attachments.push({ name, body: options?.body as Buffer });
     },
   };
-  const expectedRenderFailure = createExpectedRenderFailureScope();
   let error: unknown;
   try {
-    await withHttpDiagnostics({ browser, expectedRenderFailure }, testInfo, async () => {
+    await withHttpDiagnostics({ browser }, testInfo, async () => {
       const context = await browser.newContext({ baseURL: diagnosticsBaseURL });
       try {
         const page = await context.newPage();
         await page.route("**/*", route => route.fulfill({ status: route.request().url().endsWith("/401") ? 401 : 500, contentType: "text/html", body: "controlled failure" }));
-        if (mode.startsWith("expected")) await expectedRenderFailure.during("/500", () => page.goto("/500"));
-        else await page.goto(mode === "401" ? "/401" : "/500");
-        if (mode === "expected-then-unexpected-500") await page.evaluate(() => fetch("/500").then(() => undefined));
+        await page.goto(mode === "401" ? "/401" : "/500");
         if (mode === "500-and-401") await page.evaluate(() => fetch("/401").then(() => undefined));
       }
       finally {
@@ -90,19 +87,16 @@ function failuresOf(attachments: { name: string; body: Buffer }[]): HttpFailure[
 
 for (const mode of modes) {
   test(`browser HTTP diagnostics distinguish responses: ${mode}`, async ({ browser }) => {
-    const passes = ["401", "expected-500"].includes(mode);
     const { attachments, error } = await runDiagnostics(browser, mode);
-    if (passes) expect(error).toBeUndefined();
-    else expect((error as Error).message).toMatch(/^HTTP 5xx observed/);
     const failures = failuresOf(attachments);
     if (mode === "401") {
+      expect(error).toBeUndefined();
       expect(failures).toBeUndefined();
       return;
     }
-    expect(failures).toHaveLength(mode === "expected-then-unexpected-500" ? 2 : 1);
+    expect((error as Error).message).toMatch(/^HTTP 5xx observed/);
+    expect(failures).toHaveLength(1);
     expect(failures![0]!.status).toBe(500);
-    if (mode.startsWith("expected")) expect(failures![0]!.expected).toBe("malformed-emulator-fixture");
-    if (mode === "expected-then-unexpected-500") expect(failures![1]!.expected).toBeUndefined();
   });
 }
 

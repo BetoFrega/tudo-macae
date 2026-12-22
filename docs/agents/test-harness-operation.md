@@ -81,11 +81,6 @@ fixture startup and the production build. Plan both costs. Match any reused
 server to the current revision and configuration; require a fresh stack when
 that match cannot be established.
 
-Trace each selected fixture's writers and dependent readers to their actual
-authority. A qualification environment variable does not reroute a directly imported
-Firestore writer; cross-provider fixtures need compatible preparation or a separate
-invocation, even when the browser journeys share a build and authentication mode.
-
 To replace an unverified server, stop this worktree's existing stack through its
 owning invocation, then require a fresh one with the selected Playwright filters:
 

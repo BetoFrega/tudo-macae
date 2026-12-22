@@ -135,10 +135,6 @@ export const glossaryCoverageEditorial = [
     excludedBecause: "The compound is context-specific and its component words have no safe global suggestion.",
   },
   {
-    glossaryTerm: "Bloco de emuladores",
-    excludedBecause: "The compound is specific to Test Harness; its component words are too general for global bans.",
-  },
-  {
     glossaryTerm: "Coleção de testes",
     excludedBecause: "Coleção also names persisted data, so Test Collection cannot become a global suggestion.",
   },

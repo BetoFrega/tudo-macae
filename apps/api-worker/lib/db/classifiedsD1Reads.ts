@@ -94,7 +94,7 @@ function addAdFilters(filter: Filter, query: RecordQuery) {
 
 function addProfileFilters(filter: Filter, query: RecordQuery) {
   if (query.normalizedTitlePrefix !== undefined) {
-    // Same upper bound as the Firestore catalog range, so both authorities match the same names.
+    // The U+F8FF upper bound turns the range into a prefix match.
     filter.where.push("normalized_title >= ? AND normalized_title <= ?");
     filter.bindings.push(identifier(query.normalizedTitlePrefix), `${query.normalizedTitlePrefix}\uf8ff`);
   }

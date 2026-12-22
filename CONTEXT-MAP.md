@@ -106,7 +106,7 @@ Carregue para mudanças em `AGENTS.md`, `.agents/`, `.claude/`, `.codex/`,
 Governa preparação, isolamento, execução e diagnóstico do ambiente compartilhado de
 testes. Estratégia de cobertura e autoria de testes continuam em suas fontes próprias.
 
-Carregue para emuladores, portas derivadas, coleções Playwright, fixtures, preflight,
+Carregue para portas derivadas, coleções Playwright, fixtures, preflight,
 supervisão de processos ou logs do harness.
 
 ## Relações

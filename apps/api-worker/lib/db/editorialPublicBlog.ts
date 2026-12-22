@@ -27,7 +27,7 @@ const articleSchema = z.looseObject({
 const grantId = (grant: { operationId: string; mediaId: string }) => `${grant.operationId.length}-${grant.operationId}${grant.mediaId}`;
 
 type ArticleData = z.infer<typeof articleSchema>;
-/** The legacy header fallback of the Firestore catalog: without a lead, the stored gallery or every Media. */
+/** The legacy header fallback: without a lead, the stored gallery or every Media. */
 function headerFields(data: ArticleData) {
   const legacyHeaderMediaIds = data.legacyHeaderMediaIds?.filter((id): id is string => typeof id === "string")
     ?? (data.leadMediaId === undefined ? data.mediaIds ?? [] : undefined);
@@ -39,7 +39,6 @@ function publicationFields(data: ArticleData) {
     ...(typeof data.publicationReceiptId === "string" ? { publicationReceiptId: data.publicationReceiptId } : {}) };
 }
 
-/** The same fields the Firestore catalog maps, so both sources render one page. */
 function publicArticle(record: StoredRecord): PublicArticle {
   const data = parseStoredMedia(articleSchema, record.body);
   return { id: record.id, storyId: data.storyId ?? record.id, title: data.title, slug: data.slug, body: data.blogContent?.body ?? data.body!,

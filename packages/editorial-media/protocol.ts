@@ -6,7 +6,7 @@ export const mediaReadOperations = ["search", "get", "byIds", "revisions", "unre
 export const mediaWriteOperations = ["ingestion.prepare", "ingestion.finalize", "ingestion.reconcile", "correct", "update"] as const;
 export type MediaReadOperation = typeof mediaReadOperations[number];
 export type MediaWriteOperation = typeof mediaWriteOperations[number];
-export const mediaReadInput = z.strictObject({ operation: z.enum(mediaReadOperations), input: z.json().default(null), requestId: z.string().min(1).max(128).optional() });
+export const mediaReadInput = z.strictObject({ operation: z.enum(mediaReadOperations), input: z.json().default(null) });
 export const mediaWriteInput = z.strictObject({ operation: z.enum(mediaWriteOperations), input: z.json().default(null) });
 export const mediaErrorSchema = z.object({
   name: z.enum(["MediaIngestionError", "MediaNotFoundError", "MediaRevisionConflictError", "ValidationError"]),

@@ -15,11 +15,11 @@ const failure = (status: number, message: string, media?: object) => Response.js
 describe("Media procedures", () => {
   test("reads travel as a query with the session, writes as a POST from the app origin", async () => {
     const { request, media } = client(() => Response.json({ result: { data: { media: [] } } }));
-    expect(await media.read("search", { limit: 5 }, "token value", "request-1")).toEqual({ media: [] });
+    expect(await media.read("search", { limit: 5 }, "token value")).toEqual({ media: [] });
     await media.write("ingestion.prepare", { size: 1 }, "token value");
     const [read, write] = request.mock.calls.map(([url, init]) => new Request(url, init));
     expect(new URL(read!.url).pathname).toBe("/api/trpc/mediaRead");
-    expect(JSON.parse(new URL(read!.url).searchParams.get("input")!)).toEqual({ operation: "search", input: { limit: 5 }, requestId: "request-1" });
+    expect(JSON.parse(new URL(read!.url).searchParams.get("input")!)).toEqual({ operation: "search", input: { limit: 5 } });
     expect(read!.headers.get("cookie")).toBe("session=token%20value");
     expect(write!.method).toBe("POST");
     expect(write!.headers.get("origin")).toBe(publicOrigin);

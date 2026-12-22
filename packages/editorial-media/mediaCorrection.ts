@@ -6,8 +6,7 @@ import type { Media, MediaMetadata } from "@tudomacae/media/model";
 
 export interface MediaCorrectionCaller {
   editorId: string;
-  editorialClientId?: string;
-  channel: "mcp" | "newsroom";
+  channel: "newsroom";
   origin?: "manual";
 }
 

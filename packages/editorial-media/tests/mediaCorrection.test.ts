@@ -39,8 +39,7 @@ const input = {
 };
 const caller = {
   editorId: "editor-1",
-  editorialClientId: "client-1",
-  channel: "mcp" as const,
+  channel: "newsroom" as const,
 };
 
 describe("canonical Media metadata correction", () => {

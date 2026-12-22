@@ -11,15 +11,13 @@ import {
 } from "@tudomacae/media/ingestionPolicy";
 import type { Media, MediaMetadata } from "@tudomacae/media/model";
 import type { EditorialMediaCaller } from "./lib/editorialMediaCaller";
-import { mediaMutationCallerDetails, mediaReadCallerDetails } from "./lib/editorialMediaCaller";
+import { mediaMutationCallerDetails } from "./lib/editorialMediaCaller";
 
 export interface EditorialMediaMutationCallerDetails {
   editorId: string;
   channel: "newsroom" | "mcp" | "administration";
   editorialClientId?: string;
 }
-
-export type EditorialMediaReadCallerDetails = EditorialMediaMutationCallerDetails;
 
 export interface MediaIngestionIntent {
   id: string;
@@ -57,7 +55,6 @@ export interface EditorialMediaIngestionDependencies {
   metadata(ownerId: string, reservationId: string): Promise<MediaMetadata>;
   finalize(ownerId: string, operationId: string, input: FinalizeMediaUploadInput): Promise<FinalizedMediaUpload>;
   search(input: SearchMediaUploadInput): Promise<EditorialMediaSearchPage>;
-  recordSearch(caller: EditorialMediaReadCallerDetails, requestId?: string): Promise<void>;
 }
 
 export function createEditorialMediaIngestion(dependencies: EditorialMediaIngestionDependencies) {
@@ -123,8 +120,8 @@ export function createEditorialMediaIngestion(dependencies: EditorialMediaIngest
       : finalizeWithDetails(details, intent.input as FinalizeMediaUploadInput);
   }
 
-  async function search(caller: EditorialMediaCaller, input: SearchMediaUploadInput, requestId?: string) {
-    const details = readDetails(caller);
+  async function search(caller: EditorialMediaCaller, input: SearchMediaUploadInput) {
+    const details = mutationDetails(caller);
     await dependencies.authorize(details);
     const parsed = searchMediaUploadSchema.safeParse(input);
     if (!parsed.success) throw new MediaIngestionError("validationFailed", "Informe filtros e paginação válidos para Mídia.");
@@ -132,7 +129,6 @@ export function createEditorialMediaIngestion(dependencies: EditorialMediaIngest
       if (error instanceof TypeError) throw new MediaIngestionError("validationFailed", error.message);
       throw error;
     });
-    if (details.channel === "mcp") await dependencies.recordSearch(details, requestId);
     return {
       ...page,
       media: page.media.map(({ storagePath: _storagePath, ...media }) => media),
@@ -159,8 +155,4 @@ export function createEditorialMediaIngestion(dependencies: EditorialMediaIngest
 
 function mutationDetails(caller: EditorialMediaCaller): EditorialMediaMutationCallerDetails {
   return mediaMutationCallerDetails(caller);
-}
-
-function readDetails(caller: EditorialMediaCaller): EditorialMediaReadCallerDetails {
-  return mediaReadCallerDetails(caller);
 }

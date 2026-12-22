@@ -92,7 +92,7 @@ export async function mediaContext(dependencies: ContextDependencies) {
     if (account.claims.editor !== true) throw new TRPCError({ code: "FORBIDDEN" });
     return firstPartyEditorialCaller(account.uid);
   };
-  const reads: Record<MediaReadOperation, (input: never, requestId?: string) => Promise<unknown>> = {
+  const reads: Record<MediaReadOperation, (input: never) => Promise<unknown>> = {
     "search": input => media.search.search(input),
     "get": input => media.reader.get(input),
     "byIds": input => media.reader.byIds(input),
@@ -102,7 +102,7 @@ export async function mediaContext(dependencies: ContextDependencies) {
       return media.search.reportUnreferenced(input, { hasReference: async id => (await persistence.page({ kind: "article", mediaId: id, limit: 1 })).items.length > 0 });
     },
     "ingestion.get": input => operations.ingestion.get(caller, input),
-    "ingestion.search": (input, requestId) => operations.ingestion.search(caller, input, requestId),
+    "ingestion.search": input => operations.ingestion.search(caller, input),
   };
   const writes: Record<MediaWriteOperation, (input: never) => Promise<unknown>> = {
     "ingestion.prepare": input => operations.ingestion.prepare(caller, input),
@@ -117,7 +117,7 @@ export async function mediaContext(dependencies: ContextDependencies) {
     },
   };
   return {
-    read: (operation: MediaReadOperation, input: unknown, requestId?: string) => reads[operation](input as never, requestId),
+    read: (operation: MediaReadOperation, input: unknown) => reads[operation](input as never),
     write: (operation: MediaWriteOperation, input: unknown) => writes[operation](input as never),
   };
 }

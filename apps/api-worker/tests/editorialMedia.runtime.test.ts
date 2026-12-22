@@ -150,14 +150,11 @@ describe("editorial ingestion", () => {
     expect(await ok("ingestPrepare", permitted, { ...admin, permissions: ["permission-1"] })).toMatchObject({ reservationId: expect.any(String) });
   });
 
-  test("records MCP searches under their request correlation without storage paths", async () => {
+  test("searches Media without exposing storage paths", async () => {
     await register("Praia");
-    const mcp = { caller: { channel: "mcp", editorId: "editor", editorialClientId: "client" } };
-    expect((await call("ingestSearch", {}, mcp)).code).toBe("validationFailed");
-    const page = await ok("ingestSearch", { text: "praia" }, { ...mcp, requestId: "request-1" });
+    const page = await ok("ingestSearch", { text: "praia" }, { caller: { channel: "newsroom", editorId: "editor" } });
     expect(page.media).toHaveLength(1);
     expect(page.media[0].storagePath).toBeUndefined();
-    expect(await ok("record", { kind: "activity", id: "request-1" })).toMatchObject({ body: { operation: "media.searchRead", editorialClientId: "client", targetId: "media" } });
   });
 });
 

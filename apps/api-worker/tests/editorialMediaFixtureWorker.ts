@@ -4,7 +4,7 @@ import type { Media } from "@tudomacae/media/model";
 import { mediaRecord, transactMedia } from "../lib/db/editorialMedia";
 import { createEditorialPersistence } from "../editorial";
 import { createEditorialMedia, createEditorialMediaOperations, type MediaBytes } from "../lib/editorialMedia";
-import { firstPartyEditorialCaller, mcpEditorialCaller } from "@tudomacae/editorial-access/caller";
+import { firstPartyEditorialCaller } from "@tudomacae/editorial-access/caller";
 import { administrativeMediaCaller } from "@tudomacae/editorial-media/caller";
 
 const inputSchema = z.object({
@@ -16,8 +16,7 @@ const inputSchema = z.object({
   barrier: z.string().optional(),
   now: z.number().default(1_800_000_000_000),
   /** Editorial caller of the ingestion and correction actions. */
-  caller: z.object({ channel: z.enum(["administration", "newsroom", "mcp"]), editorId: z.string(), editorialClientId: z.string().default("client") }).default({ channel: "administration", editorId: "admin", editorialClientId: "client" }),
-  requestId: z.string().optional(),
+  caller: z.object({ channel: z.enum(["administration", "newsroom"]), editorId: z.string() }).default({ channel: "administration", editorId: "admin" }),
   /** Source Permissions that authorize Media use. */
   permissions: z.array(z.string()).default([]),
   /** Refuses the live editor role of every caller. */
@@ -60,9 +59,8 @@ function held(persistence: EditorialPersistence, barrier: string | undefined, en
   };
 }
 
-function editorialCaller({ channel, editorId, editorialClientId }: FixtureInput["caller"]) {
-  if (channel === "administration") return administrativeMediaCaller(editorId);
-  return channel === "mcp" ? mcpEditorialCaller({ editorId, editorialClientId }) : firstPartyEditorialCaller(editorId);
+function editorialCaller({ channel, editorId }: FixtureInput["caller"]) {
+  return channel === "administration" ? administrativeMediaCaller(editorId) : firstPartyEditorialCaller(editorId);
 }
 
 /** Stores Media directly, without an upload. */
@@ -105,7 +103,7 @@ async function run(input: FixtureInput, env: FixtureEnv) {
     ingestFinalize: () => operations.ingestion.finalize(caller, value),
     ingestGet: () => operations.ingestion.get(caller, value),
     ingestReconcile: () => operations.ingestion.reconcile(caller, value),
-    ingestSearch: () => operations.ingestion.search(caller, value, input.requestId),
+    ingestSearch: () => operations.ingestion.search(caller, value),
     correct: () => operations.correction.correct(firstPartyEditorialCaller(input.caller.editorId), value),
   };
   return actions[input.action]();

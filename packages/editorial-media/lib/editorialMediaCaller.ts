@@ -24,8 +24,3 @@ export function mediaMutationCallerDetails(caller: EditorialMediaCaller): MediaM
   return administrators.get(caller as MediaAdministratorCaller)
     ?? editorialCallerDetails(caller as EditorialCaller);
 }
-
-export function mediaReadCallerDetails(caller: EditorialMediaCaller) {
-  return administrators.get(caller as MediaAdministratorCaller)
-    ?? editorialCallerDetails(caller as EditorialCaller);
-}

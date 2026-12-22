@@ -30,7 +30,6 @@ export async function run(module: typeof entry) {
     async metadata() { return uploadInput().metadata; },
     async finalize() { return { status: "created", mediaId: "media-1", digest: "digest" }; },
     async search() { return { media: [] }; },
-    recordSearch: async () => {},
   });
   const caller = firstPartyEditorialCaller("editor-1");
   const prepared = await ingestion.prepare(caller, uploadInput());

@@ -4,16 +4,16 @@ import type { EditorialPersistence } from "@tudomacae/editorial-persistence";
 import { createMediaCorrection } from "@tudomacae/editorial-media/mediaCorrection";
 import type { CorrectMediaMetadataInput } from "@tudomacae/editorial-media/mediaCorrectionPolicy";
 import { createEditorialMediaIngestion, type EditorialMediaIngestionDependencies } from "@tudomacae/editorial-media/mediaIngestion";
-import { createMediaCatalog } from "@tudomacae/media/catalog";
 import type { PreparedMediaUpload } from "@tudomacae/media/ingestionPolicy";
 import { createMediaMetadataRevision } from "@tudomacae/media/metadataRevision";
 import { createQuarantineCleanup } from "@tudomacae/media/quarantineCleanup";
+import { createMediaReader } from "@tudomacae/media/reader";
 import { createMediaSearch } from "@tudomacae/media/search";
 import { createMediaUploadFinalization } from "@tudomacae/media/uploadFinalization";
 import { createMediaUploadPreparation } from "@tudomacae/media/uploadPreparation";
 import { createMediaUploadQueries } from "@tudomacae/media/uploadQueries";
 import type { MediaUploadReservation } from "@tudomacae/media/uploadReservation";
-import { createMediaCatalogStore, createMediaRevisionStore, createMediaScan, createMediaUploadQueryReader } from "./db/editorialMedia";
+import { createMediaReaderStore, createMediaRevisionStore, createMediaScan, createMediaUploadQueryReader } from "./db/editorialMedia";
 import { createMediaCorrectionTransact, createMediaIngestionIntents } from "./db/editorialMediaActivity";
 import { createMediaFinalizationStore, createMediaUploadReservationStore, createQuarantineCleanupStore } from "./db/editorialMediaUploads";
 
@@ -34,7 +34,7 @@ export function createEditorialMedia(dependencies: { persistence: EditorialPersi
   const now = dependencies.now ?? Date.now;
   const newId = dependencies.newId ?? randomUUID;
   return {
-    catalog: createMediaCatalog({ now, store: createMediaCatalogStore(persistence, newId) }),
+    reader: createMediaReader({ store: createMediaReaderStore(persistence) }),
     revisions: createMediaMetadataRevision({ now, store: createMediaRevisionStore(persistence) }),
     search: createMediaSearch({ scan: createMediaScan(persistence) }),
     preparation: createMediaUploadPreparation({

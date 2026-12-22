@@ -1,13 +1,12 @@
 import { z } from "zod";
 import { PersistenceConflict, type EditorialPersistence, type Json, type RecordBody, type StoredRecord, type Transaction } from "@tudomacae/editorial-persistence";
-import { asBody, persistenceLimits, stableJson } from "@tudomacae/editorial-persistence/records";
-import type { MediaCatalogDependencies } from "@tudomacae/media/catalog";
+import { asBody, persistenceLimits } from "@tudomacae/editorial-persistence/records";
 import { prepareMediaUploadSchema } from "@tudomacae/media/ingestionPolicy";
 import type { MediaMetadataRevisionDependencies, MediaRevisionTransaction } from "@tudomacae/media/metadataRevision";
-import { mediaMetadataSchema, type Media, type MediaRevision } from "@tudomacae/media/model";
+import { mediaDocumentSchema, mediaMetadataSchema, type Media, type MediaRevision } from "@tudomacae/media/model";
+import type { MediaReaderDependencies } from "@tudomacae/media/reader";
 import { sanitizedMediaPath } from "@tudomacae/media/sanitizedContent";
 import type { MediaSearchDependencies } from "@tudomacae/media/search";
-import { mediaDocumentSchema } from "@tudomacae/media/transitionPolicy";
 import type { MediaUploadQueryDependencies } from "@tudomacae/media/uploadQueries";
 import type { MediaUploadReservation } from "@tudomacae/media/uploadReservation";
 
@@ -121,25 +120,8 @@ export function createMediaRevisionStore(persistence: EditorialPersistence): Med
   return { transact: decide => transactMedia(persistence, tx => decide(mediaRevisionTransaction(tx))) };
 }
 
-export function createMediaCatalogStore(persistence: EditorialPersistence, newId: () => string): MediaCatalogDependencies["store"] {
+export function createMediaReaderStore(persistence: EditorialPersistence): MediaReaderDependencies["store"] {
   return {
-    create: record => transactMedia(persistence, async (tx) => {
-      const id = newId();
-      if (await tx.read("media", id)) throw new PersistenceConflict();
-      tx.put(mediaRecord({ id, ...record } as Media));
-      return id;
-    }),
-    ensure: (id, record) => transactMedia(persistence, async (tx) => {
-      const existing = await tx.read("media", id);
-      if (!existing) {
-        tx.put(mediaRecord({ id, ...record } as Media));
-        return id;
-      }
-      const { revision: _revision, createdAt: _createdAt, updatedAt: _updatedAt, ...stable } = existing.body;
-      const { revision: _expected, createdAt: _expectedCreated, updatedAt: _expectedUpdated, ...expected } = recordBody(record);
-      if (stableJson(stable) !== stableJson(expected)) throw new Error(`A Mídia ${id} diverge do registro canônico esperado.`);
-      return id;
-    }),
     read: async (id) => {
       const record = await persistence.read("media", id);
       return record ? toMedia(record) : null;
@@ -147,10 +129,6 @@ export function createMediaCatalogStore(persistence: EditorialPersistence, newId
     // A revision stored under another Media's namespace or slot would join the wrong history.
     revisions: async mediaId => (await readPages(persistence, { kind: "mediaRevision", namespace: mediaId, order: "revision" }))
       .map(record => parseStoredMedia(revisionSchema.refine(value => value.mediaId === mediaId && String(value.revision) === record.id), record.body) as MediaRevision),
-    // D1 receives only canonical Media: the transfer requires the source transition to finish first.
-    transition: async () => {
-      throw new Error("A transição de Mídias legadas acontece na fonte, antes da transferência.");
-    },
   };
 }
 

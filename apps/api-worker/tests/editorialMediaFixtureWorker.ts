@@ -1,12 +1,14 @@
 import { z } from "zod";
 import type { EditorialPersistence } from "@tudomacae/editorial-persistence";
+import type { Media } from "@tudomacae/media/model";
+import { mediaRecord, transactMedia } from "../lib/db/editorialMedia";
 import { createEditorialPersistence } from "../editorial";
 import { createEditorialMedia, createEditorialMediaOperations, type MediaBytes } from "../lib/editorialMedia";
 import { firstPartyEditorialCaller, mcpEditorialCaller } from "@tudomacae/editorial-access/caller";
 import { administrativeMediaCaller } from "@tudomacae/editorial-media/caller";
 
 const inputSchema = z.object({
-  action: z.enum(["register", "ensure", "get", "byIds", "revisions", "update", "search", "unreferenced", "prepare", "finalize", "metadata", "readFinalized", "sweep", "plan", "transition", "record", "ingestPrepare", "ingestFinalize", "ingestGet", "ingestReconcile", "ingestSearch", "correct"]),
+  action: z.enum(["seed", "get", "byIds", "revisions", "update", "search", "unreferenced", "prepare", "finalize", "metadata", "readFinalized", "sweep", "plan", "record", "ingestPrepare", "ingestFinalize", "ingestGet", "ingestReconcile", "ingestSearch", "correct"]),
   input: z.any().optional(),
   ownerId: z.string().default("a".repeat(64)),
   operationId: z.string().default("operation"),
@@ -63,6 +65,15 @@ function editorialCaller({ channel, editorId, editorialClientId }: FixtureInput[
   return channel === "mcp" ? mcpEditorialCaller({ editorId, editorialClientId }) : firstPartyEditorialCaller(editorId);
 }
 
+/** Stores Media directly, without an upload. */
+function seedMedia(persistence: EditorialPersistence, { id = crypto.randomUUID(), metadata, ...fields }: Pick<Media, "status" | "storagePath" | "mimeType"> & { id?: string; metadata: Pick<Media, "kind" | "alt" | "caption" | "provenance"> }, now: number) {
+  return transactMedia(persistence, async (tx) => {
+    await tx.read("media", id);
+    tx.put(mediaRecord({ id, ...metadata, ...fields, revision: 1, createdAt: now, updatedAt: now }));
+    return id;
+  });
+}
+
 async function run(input: FixtureInput, env: FixtureEnv) {
   const removed: string[] = [];
   const persistence = held(createEditorialPersistence({ database: env.EDITORIAL_DB }), input.barrier, env);
@@ -76,12 +87,10 @@ async function run(input: FixtureInput, env: FixtureEnv) {
   const caller = editorialCaller(input.caller);
   const value = input.input;
   const actions: Record<FixtureInput["action"], () => Promise<unknown>> = {
-    register: () => media.catalog.register(value),
-    ensure: () => media.catalog.ensureDemo(value),
-    get: () => media.catalog.get(value),
-    byIds: () => media.catalog.byIds(value),
-    revisions: () => media.catalog.listRevisions(value),
-    transition: () => media.catalog.transitionLegacy(value),
+    seed: () => seedMedia(persistence, value, input.now),
+    get: () => media.reader.get(value),
+    byIds: () => media.reader.byIds(value),
+    revisions: () => media.reader.listRevisions(value),
     update: () => media.revisions.update(value),
     search: () => media.search.search(value),
     unreferenced: () => media.search.reportUnreferenced(value, { hasReference: async id => id.endsWith("used") }),

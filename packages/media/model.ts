@@ -88,6 +88,17 @@ export const mediaMetadataSchema = z.discriminatedUnion("kind", [
   articleImageSchema,
 ]);
 
+/** The body of a stored Media record, without its id. */
+export const mediaDocumentSchema = mediaMetadataSchema.and(z.strictObject({
+  status: z.enum(mediaStatuses),
+  revision: z.number().int().positive(),
+  storagePath: z.string().min(1),
+  mimeType: z.string().min(1),
+  createdAt: z.number().int().positive(),
+  updatedAt: z.number().int().positive(),
+  digest: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+}));
+
 export const generatedMediaCreditSchema = z.string()
   .regex(/\bIA\b|inteligência\s+artificial|\bTudo Macaé AI\b/i, "Identifique a geração por IA no crédito.");
 

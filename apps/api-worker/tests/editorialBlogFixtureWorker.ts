@@ -122,7 +122,9 @@ function racingIndex(index: ArticleIndexReconciler, persistence: EditorialPersis
 function cleanup(input: FixtureInput, persistence: EditorialPersistence, purged: string[][]) {
   if (input.cleanup === "confirmed" || input.cleanup === "unconfirmed") return async () => input.cleanup as "confirmed" | "unconfirmed";
   const succeeds = input.cleanup === "purge";
-  const media = createEditorialMediaCleanup({ persistence, context: { environment: "test", release: "test" }, now: () => input.now, budgetMs: 50,
+  const media = createEditorialMediaCleanup({ persistence, context: { environment: "test", release: "test" }, now: () => input.now,
+    // Only the stalled purge may expire, and its budget must outlast the D1 reads before it on a loaded runner.
+    ...(input.cleanup === "purgeStalled" ? { budgetMs: 1_000 } : {}),
     purge: async (keys) => {
       purged.push(keys);
       if (input.cleanup === "purgeStalled") return new Promise(() => {});

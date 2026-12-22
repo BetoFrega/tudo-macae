@@ -1,5 +1,6 @@
 import { readPublicMediaContent } from "@/packages/editorial/publicMediaProduction";
 import { publicImageRuntimeContext } from "@/integrations/public-images/runtimeContext";
+import { uuidOrNew } from "@/lib/requestDiagnostics";
 import { PublicMediaReadFailure } from "@tudomacae/editorial-blog/publicMediaContent";
 
 type Context = { params: Promise<{ mediaId: string; digest: string }> };
@@ -15,8 +16,7 @@ function reportFailure(error: unknown, requestId: string) {
 }
 
 async function respond(request: Request, context: Context, head: boolean) {
-  const suppliedId = request.headers.get("x-request-id");
-  const requestId = suppliedId && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(suppliedId) ? suppliedId : crypto.randomUUID();
+  const requestId = uuidOrNew(request.headers.get("x-request-id"));
   const headers = { "Cache-Control": "private, no-store", "CDN-Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "x-request-id": requestId };
   const { mediaId, digest } = await context.params;
   let content;

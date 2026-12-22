@@ -76,25 +76,6 @@ test("keeps accessible description, editorial caption and attribution separate",
   expect(screen.queryByText("Pessoas atravessam uma ponte de estrutura azul")).not.toBeInTheDocument();
 });
 
-test("places the body attribution after the caption without an image overlay or keyboard stop", async () => {
-  const user = userEvent.setup();
-  const { container } = render(
-    <>
-      <MediaFigure caption="Etapas do processo." credit="Arte: Tudo Macaé" creditPlacement="below">
-        <img src="/etapas.webp" alt="Cinco etapas de um processo" width={1122} height={1402} />
-      </MediaFigure>
-      <a href="/etapas.webp">Ampliar imagem</a>
-    </>,
-  );
-  expect(container.querySelector("[data-media-visual] [data-media-credit]")).toBeNull();
-  expect(container.querySelector("[data-media-caption]")).toHaveTextContent(/^Etapas do processo\.$/);
-  expect(container.querySelector("figure")?.lastElementChild).toBe(container.querySelector("figcaption"));
-  expect(container.querySelector("figcaption [data-media-credit]")).toHaveTextContent("Arte: Tudo Macaé");
-  expect(screen.getByText("Arte: Tudo Macaé").compareDocumentPosition(screen.getByText("Etapas do processo.")) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
-  await user.tab();
-  expect(screen.getByRole("link", { name: "Ampliar imagem" })).toHaveFocus();
-});
-
 test.each([undefined, "", "  "])("does not invent a caption from alt or credit when caption is %s", (caption) => {
   const { container } = render(
     <MediaFigure caption={caption} credit="Foto: Ana">

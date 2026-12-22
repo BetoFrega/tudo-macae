@@ -6,8 +6,7 @@ import { PhotoError } from "@tudomacae/classifieds-photos";
 import { PendingPhotoConflict } from "@tudomacae/ads/syncPendingPublicationImages";
 import { publicationIdentifier } from "@tudomacae/ads/validation";
 import { isSameOriginMutation } from "@/lib/sameOriginMutation";
-import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
-import { operationalContext } from "@/lib/operationalContext";
+import { reportPhotoRouteFailure } from "@/integrations/ads/photoRouteFailure";
 
 const expectedFailureMessages = ["Publicação pendente não encontrada nesta conta.", "Fotos duplicadas.", "Escolha uma foto válida de até 1 MB para continuar.", "Use uma foto JPEG, PNG, WebP ou GIF para continuar.", "Esta foto mudou em outra sessão. Recarregue a página e tente novamente.", "Esta foto está sendo limpa. Selecione-a novamente e tente salvar.", "Identificador de publicação inválido para fotos.", "O envio desta foto expirou. Selecione-a novamente e tente salvar."];
 
@@ -39,16 +38,6 @@ function isExpectedFailure(error: unknown): error is Error {
   return error.name === "ZodError" || error.name === "SyntaxError" || expectedFailureMessages.includes(error.message);
 }
 
-function reportUnexpectedFailure(error: unknown, operationId: string) {
-  if (error instanceof ClassifiedsRequestError && error.serverReportedFailure) return;
-  console.error(JSON.stringify({
-    event: "ads.pending_photo.sync_failed", ...operationalContext(),
-    outcome: "unexpected_failure", route: "/api/publicacoes-pendentes/[publicationId]/fotos",
-    statusClass: "5xx", operationId,
-    cause: error instanceof Error ? error.name : "UnknownError",
-  }));
-}
-
 export async function POST(request: Request, { params }: { params: Promise<{ publicationId: string }> }) {
   const operationId = crypto.randomUUID();
   const { publicationId } = await params;
@@ -64,7 +53,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ pub
     const typedFailure = typedFailureResponse(error, operationId);
     if (typedFailure) return typedFailure;
     if (isExpectedFailure(error)) return Response.json({ error: error.message }, { status: 400, headers: operationHeaders(operationId) });
-    reportUnexpectedFailure(error, operationId);
+    reportPhotoRouteFailure({
+      event: "ads.pending_photo.sync_failed", outcome: "unexpected_failure",
+      route: "/api/publicacoes-pendentes/[publicationId]/fotos", operationId,
+    }, error);
     return Response.json({ error: "Não foi possível salvar as fotos. Tente novamente." }, { status: 503, headers: operationHeaders(operationId) });
   }
 }

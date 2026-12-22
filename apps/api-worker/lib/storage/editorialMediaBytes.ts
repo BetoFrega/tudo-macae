@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { parseStoredMedia, recordBody, StoredMediaDataError, toReservation, transactMedia } from "../db/editorialMedia";
 import type { MediaBytes } from "../editorialMedia";
+import { readBounded } from "./boundedStream";
 import { byteStream } from "./classifiedsPhotoDecoder";
 import { createHostedPhotoObjects } from "./hostedPhotos";
 
@@ -68,27 +69,6 @@ function uploadFailure(error: unknown) {
     : new MediaIngestionError("validationFailed", "O arquivo divergiu da reserva ou o envio expirou.");
 }
 
-async function readOutput(stream: ReadableStream<Uint8Array>) {
-  const reader = stream.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  try {
-    for (let part = await reader.read(); !part.done; part = await reader.read()) {
-      size += part.value.byteLength;
-      if (size > mediaUploadLimits.maxBytes) throw invalidImage();
-      chunks.push(part.value);
-    }
-  }
-  finally { await reader.cancel(); }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return bytes;
-}
-
 const decodeFailureCodes = [9412, 9413];
 /** The Images binding refuses malformed bytes with these codes; any other failure is the binding's. */
 function sanitizeFailure(error: unknown) {
@@ -113,7 +93,7 @@ function createHostedMediaSanitizer(images: MediaImages): MediaBytes["sanitize"]
       await inspection.inspect(bytes);
       const output = await images.input(byteStream(bytes)).transform({}).output({ format: "image/webp", quality: 85, anim: false });
       if (output.contentType() !== "image/webp") throw invalidImage();
-      const sanitized = await readOutput(output.image());
+      const sanitized = await readBounded(output.image(), mediaUploadLimits.maxBytes, invalidImage);
       if (!sanitized.byteLength) throw invalidImage();
       return { bytes: sanitized, digest: sha256(sanitized) };
     }

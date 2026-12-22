@@ -7,7 +7,6 @@
     "./contract": "./contract.ts",
     "./router": "./router.ts",
     "./webAssets": "./webAssets.ts",
-    "./release": "./release.ts",
     "./correlation": "./correlation.ts"
   },
   "scripts": {

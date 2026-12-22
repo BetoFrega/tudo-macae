@@ -7,7 +7,7 @@ describe("www is served by the Web Worker", () => {
     const requests = [
       visit("/noticias", { cookie: "session=a" }),
       visit("/favicon.ico", { accept: "image/*" }),
-      visit("/api/navegacao-publica", { accept: "application/json" }),
+      visit("/api/negocios", { accept: "application/json" }),
       visit("/_next/static/chunks/old.js", { accept: "*/*" }),
       visit("/anuncio/1/carro", { "x-rsc-action": "abc123#createAd" }, { method: "POST", body: "[]" }),
       visit("/anuncio/1/carro", { "next-action": "7f".repeat(21) }, { method: "POST", body: "[1]" }),

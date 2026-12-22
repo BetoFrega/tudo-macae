@@ -1,6 +1,7 @@
 import z from "zod";
 import { isEditorialImageRoute } from "./editorialImageHttp";
 import { isMediaRoute, mediaUploadBodyLimit } from "./mediaHttp";
+import { readBounded } from "./storage/boundedStream";
 import type { WorkerDependencies } from "./workerDependencies";
 import { syntheticJourneyBusinessPath, syntheticJourneyCleanupPath } from "./syntheticJourney";
 
@@ -77,41 +78,20 @@ export function requestBodyLimit(path: string, photoRequest: boolean) {
   return path.startsWith("/api/media/uploads/") ? mediaUploadBodyLimit : 65536;
 }
 
-function concatenate(chunks: Uint8Array[], size: number) {
-  const body = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    body.set(chunk, offset);
-    offset += chunk.length;
-  }
-  return body;
-}
-
-async function readChunks(stream: ReadableStream<Uint8Array>, bodyLimit: number) {
-  const reader = stream.getReader();
-  let size = 0;
-  const chunks: Uint8Array[] = [];
-  try {
-    while (true) {
-      const part = await reader.read();
-      if (part.done) return concatenate(chunks, size);
-      size += part.value.length;
-      if (size > bodyLimit) return null;
-      chunks.push(part.value);
-    }
-  }
-  finally {
-    await reader.cancel();
-  }
-}
+class BodyTooLarge extends Error {}
 
 /** Returns the request with its body buffered, or null when the body exceeds the limit. */
 export async function readBoundedBody(request: Request, bodyLimit: number) {
   const contentLength = request.headers.get("content-length");
   if (contentLength && Number(contentLength) > bodyLimit) return null;
   if (!request.body) return request;
-  const body = await readChunks(request.body, bodyLimit);
-  return body && new Request(request, { body });
+  try {
+    return new Request(request, { body: await readBounded(request.body, bodyLimit, () => new BodyTooLarge()) });
+  }
+  catch (error) {
+    if (error instanceof BodyTooLarge) return null;
+    throw error;
+  }
 }
 
 /** Returns the request carrying the verified forwarded client address, or null when it cannot be trusted. */

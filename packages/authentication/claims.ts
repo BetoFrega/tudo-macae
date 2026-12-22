@@ -47,34 +47,23 @@ export function roleChangeError(
     return "Você não pode remover seu próprio status de admin";
   return undefined;
 }
-export type RoleAdministrationDependencies =
-  | {
-    updateClaims(
-      uid: string,
-      apply: (claims: CustomClaims | undefined) => CustomClaims,
-      revoke: boolean,
-    ): Promise<void>;
-  }
-  | {
-    updateClaims?: undefined;
-    readClaims(uid: string): Promise<CustomClaims | undefined>;
-    writeClaims(uid: string, claims: CustomClaims): Promise<void>;
-    revokeSessions(uid: string): Promise<void>;
-  };
+export type RoleAdministrationDependencies = {
+  /** Stores the result of `apply` over the current claims; `revoke` also ends the account's sessions. */
+  updateClaims(
+    uid: string,
+    apply: (claims: CustomClaims | undefined) => CustomClaims,
+    revoke: boolean,
+  ): Promise<void>;
+};
 export function createRoleAdministration(
   dependencies: RoleAdministrationDependencies,
 ) {
-  async function update(uid: string, patch: ClaimPatch) {
-    if (dependencies.updateClaims)
-      return dependencies.updateClaims(
-        uid,
-        current => mergeClaims(current, patch),
-        Object.values(patch).includes(false),
-      );
-    const current = await dependencies.readClaims(uid);
-    await dependencies.writeClaims(uid, mergeClaims(current, patch));
-    if (Object.values(patch).includes(false))
-      await dependencies.revokeSessions(uid);
+  function update(uid: string, patch: ClaimPatch) {
+    return dependencies.updateClaims(
+      uid,
+      current => mergeClaims(current, patch),
+      Object.values(patch).includes(false),
+    );
   }
   return {
     update,

@@ -303,9 +303,6 @@ importers:
       remark-parse:
         specifier: ^11.0.0
         version: 11.0.0(supports-color@10.2.2)
-      sharp:
-        specifier: 0.35.6
-        version: 0.35.6(@types/node@26.6.12)
       tailwind-merge:
         specifier: ^3.7.3
         version: 3.7.3
@@ -421,6 +418,9 @@ importers:
       react-server-dom-webpack:
         specifier: ^19.3.1
         version: 19.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(webpack@5.111.1(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.31)(sharp@0.35.6(@types/node@26.6.12)))
+      sharp:
+        specifier: 0.35.6
+        version: 0.35.6(@types/node@26.6.12)
       tailwind-csstree:
         specifier: ^0.4.4
         version: 0.4.4(@eslint/css@2.0.1)

@@ -1,4 +1,5 @@
 import { PhotoError, photoByteLimit, type PhotoDependencies } from "@tudomacae/classifieds-photos";
+import { readBounded } from "./boundedStream";
 
 export class ClassifiedsPhotoDecodeUnavailable extends Error {
   readonly causeCode: string;
@@ -36,28 +37,10 @@ function transformation(images: DecoderImages, bytes: Uint8Array, sanitize: bool
   const background = sanitize && format === "image/jpeg" ? { background: "#ffffff" } : {};
   return transformed.output({ format, anim: !sanitize, ...background });
 }
-async function readOutput(output: ImageTransformationResult, keep: boolean) {
-  const reader = output.image().getReader();
-  let size = 0;
-  const chunks: Uint8Array[] = [];
-  try {
-    while (true) {
-      const part = await reader.read();
-      if (part.done) break;
-      size += part.value.byteLength;
-      if (size > photoByteLimit) throw new PhotoError("invalid", "A imagem processada excede o limite de 1MB.");
-      if (keep) chunks.push(part.value);
-    }
-    if (!size) throw new PhotoError("invalid", "Imagem vazia.");
-  }
-  finally { await reader.cancel(); }
-  const result = new Uint8Array(keep ? size : 0);
-  let offset = 0;
-  for (const chunk of chunks) {
-    result.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return result;
+async function readOutput(output: ImageTransformationResult) {
+  const bytes = await readBounded(output.image(), photoByteLimit, () => new PhotoError("invalid", "A imagem processada excede o limite de 1MB."));
+  if (!bytes.byteLength) throw new PhotoError("invalid", "Imagem vazia.");
+  return bytes;
 }
 function decodeFailure(error: unknown) {
   if (error instanceof PhotoError) return error;
@@ -70,7 +53,7 @@ function processor(images: DecoderImages, sanitize: boolean) {
       const dimensions = await readDimensions(images, bytes, maxPixels);
       const output = await transformation(images, bytes, sanitize, format);
       if (output.contentType() !== format) throw new PhotoError("invalid", "A imagem não pôde ser decodificada.");
-      return { bytes: await readOutput(output, sanitize), ...dimensions };
+      return { bytes: await readOutput(output), ...dimensions };
     }
     catch (error) {
       throw decodeFailure(error);

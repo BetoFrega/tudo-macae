@@ -1,6 +1,7 @@
 import { createReservedPhotoObjects, PhotoObjectUnavailable, photoByteLimit, photoDeliveryByteLimit, photoLeaseMs, type PhotoObjectJournal, type PhotoRecord, type ReservedObjectRecord } from "@tudomacae/classifieds-photos";
 import { createHash } from "node:crypto";
 import { hostedPhotoVariant } from "../../hostedPhotoVariants";
+import { readBounded } from "./boundedStream";
 
 // In production `image(id)` returns a JSRPC stub; workerd warns "An RPC stub was not disposed properly" when one is collected undisposed.
 type HostedImage = Pick<ImageHandle, "details" | "bytes" | "delete" | "signedUrl"> & { [Symbol.dispose]?(): void };
@@ -29,30 +30,6 @@ async function withImage<T>(images: HostedImages, context: DeploymentContext & {
       console.warn(JSON.stringify({ event: releaseEvent, service: "api-worker", ...deployment, outcome: "failed", errorName: error instanceof Error ? error.name : "unknown" }));
     }
   }
-}
-
-/** Reads the whole stream, calling `fail` as soon as it exceeds `limit`. */
-async function readBounded(stream: ReadableStream<Uint8Array>, limit: number, fail: () => Error) {
-  const reader = stream.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  try {
-    for (;;) {
-      const part = await reader.read();
-      if (part.done) break;
-      size += part.value.byteLength;
-      if (size > limit) throw fail();
-      chunks.push(part.value);
-    }
-  }
-  finally { await reader.cancel(); }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return bytes;
 }
 
 /** Accepts only a successful image response whose declared size, if any, fits the delivery bound. */

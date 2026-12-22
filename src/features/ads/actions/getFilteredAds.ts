@@ -5,11 +5,7 @@ import { identityDeletionCacheTag } from "@tudomacae/advertiser-identity/identit
 import { cacheLife, cacheTag } from "next/cache";
 import { adListingTags } from "@tudomacae/ads";
 import { publicAdDiscovery } from "@/integrations/ads/publicDiscoveryProduction";
-import { transformAdWithImages } from "../utils/adTransformations";
-async function readPage(input: Awaited<ReturnType<typeof publicAdDiscovery.filtered>>) {
-  const page = await publicAdDiscovery.read(input);
-  return { ...page, items: page.items.map(transformAdWithImages) };
-}
+import { readAdPage } from "@/integrations/ads/use-cases/readAdPage";
 
 async function cachedPage(input: Awaited<ReturnType<typeof publicAdDiscovery.filtered>>) {
   "use cache";
@@ -18,7 +14,7 @@ async function cachedPage(input: Awaited<ReturnType<typeof publicAdDiscovery.fil
   if (input.scope.kind === "category" || input.scope.kind === "subcategory") {
     cacheTag(identityDeletionCacheTag, ...adListingTags(input.scope));
   }
-  return readPage(input);
+  return readAdPage(input);
 }
 
 export async function getFilteredAdsPage(params: {
@@ -27,7 +23,7 @@ export async function getFilteredAdsPage(params: {
   cursor?: unknown;
 }) {
   const input = await publicAdDiscovery.filtered(params);
-  return input.after ? readPage(input) : cachedPage(input);
+  return input.after ? readAdPage(input) : cachedPage(input);
 }
 
 export async function getFilteredAds(params: {

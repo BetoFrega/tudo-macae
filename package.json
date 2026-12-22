@@ -44,7 +44,7 @@
     "@opentelemetry/context-async-hooks": "^3.1.2",
     "@opentelemetry/core": "^3.2.0",
     "@opentelemetry/exporter-trace-otlp-proto": "^0.302.0",
-    "@opentelemetry/resources": "^3.1.2",
+    "@opentelemetry/resources": "^3.2.0",
     "@opentelemetry/sdk-trace": "^3.2.0",
     "@opentelemetry/semantic-conventions": "^1.45.0",
     "@radix-ui/react-dropdown-menu": "^2.3.1",

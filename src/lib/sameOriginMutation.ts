@@ -33,11 +33,14 @@ export function isSameOriginMutation(request: Request): boolean {
   return origin.origin === expected.origin && suppliedOrigin === origin.origin;
 }
 
-function hasAcceptableJsonHeaders(request: Request, maxBytes: number): boolean {
+const maxJsonBytes = 1024 * 1024;
+const maxFormBytes = 64 * 1024;
+
+function hasAcceptableJsonHeaders(request: Request): boolean {
   const contentType = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
   if (contentType !== "application/json") return false;
   const length = request.headers.get("content-length");
-  return !length || (/^\d+$/u.test(length) && Number(length) <= maxBytes);
+  return !length || (/^\d+$/u.test(length) && Number(length) <= maxJsonBytes);
 }
 
 async function readBoundedChunks(body: NonNullable<Request["body"]>, maxBytes: number) {
@@ -81,19 +84,19 @@ function parseJsonChunks(chunks: Uint8Array[], size: number): unknown | null {
   }
 }
 
-export async function readBoundedJson(request: Request, maxBytes = 1024 * 1024): Promise<unknown | null> {
-  if (!hasAcceptableJsonHeaders(request, maxBytes)) return null;
+export async function readBoundedJson(request: Request): Promise<unknown | null> {
+  if (!hasAcceptableJsonHeaders(request)) return null;
   if (!request.body) return null;
-  const read = await readBoundedChunks(request.body, maxBytes);
+  const read = await readBoundedChunks(request.body, maxJsonBytes);
   if (!read) return null;
   return parseJsonChunks(read.chunks, read.size);
 }
 
 /** Reads an `application/x-www-form-urlencoded` body as text, or null when it is another type or too large. */
-export async function readBoundedForm(request: Request, maxBytes = 65536): Promise<string | null> {
+export async function readBoundedForm(request: Request): Promise<string | null> {
   const contentType = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
   if (contentType !== "application/x-www-form-urlencoded" || !request.body) return null;
-  const read = await readBoundedChunks(request.body, maxBytes);
+  const read = await readBoundedChunks(request.body, maxFormBytes);
   return read && decodeChunks(read.chunks, read.size);
 }
 

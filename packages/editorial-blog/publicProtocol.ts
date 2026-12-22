@@ -1,11 +1,9 @@
 import { z } from "zod";
 
-/** Public Blog reads: no session, open only while the Worker owns editorial writes. */
-export const blogPublicReadOperations = ["article", "page"] as const;
-export type BlogPublicReadOperation = typeof blogPublicReadOperations[number];
 /** The shape of a public article ID; anything else names no public article and reaches no Worker. */
 export const publicArticleIdPattern = /^[a-zA-Z0-9_-]{1,128}$/;
 const articleId = z.string().min(1).max(128);
+/** Public Blog reads: no session, open only while the Worker owns editorial writes. */
 export const blogPublicReadInput = z.discriminatedUnion("operation", [
   z.strictObject({ operation: z.literal("article"), input: z.strictObject({ id: articleId }) }),
   z.strictObject({ operation: z.literal("page"), input: z.strictObject({ cursor: articleId.optional() }) }),

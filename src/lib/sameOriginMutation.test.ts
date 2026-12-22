@@ -19,14 +19,14 @@ test("bounds JSON stream bytes even when length is omitted", async () => {
     headers: { "content-type": "application/json" },
     body: new ReadableStream({
       start(controller) {
-        controller.enqueue(new Uint8Array(9));
+        controller.enqueue(new TextEncoder().encode(`"${"x".repeat(1024 * 1024)}"`));
         controller.close();
       },
     }),
     duplex: "half",
   } as RequestInit & { duplex: "half" });
-  expect(await readBoundedJson(tooLarge, 8)).toBeNull();
-  expect(await readBoundedJson(mutationRequest({ "content-type": "application/json" }), 8)).toBeNull();
+  expect(await readBoundedJson(tooLarge)).toBeNull();
+  expect(await readBoundedJson(mutationRequest({ "content-type": "application/json" }))).toBeNull();
 });
 
 test("allows only a truly empty synchronization body", async () => {

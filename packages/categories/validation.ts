@@ -49,7 +49,6 @@ export const deleteSubcategorySchema = z.object({
 
 // Type exports
 export type CreateCategoryInput = z.infer<typeof categoryRecordSchema>;
-export type UpdateCategoryInput = z.infer<typeof updateCategorySchema>;
 export type CreateSubcategoryInput = z.infer<typeof createSubcategorySchema>;
 export type UpdateSubcategoryInput = z.infer<typeof updateSubcategorySchema>;
 export type DeleteCategoryInput = z.infer<typeof deleteCategorySchema>;

@@ -9,7 +9,7 @@ export interface PublicArticleIndexDependencies {
 
 const encoder = new TextEncoder();
 
-/** Matches Firestore document-ID ordering and SQLite's explicit BINARY collation. */
+/** Matches SQLite's explicit BINARY collation. */
 function compareIdsDescending(left: string, right: string) {
   const leftBytes = encoder.encode(left);
   const rightBytes = encoder.encode(right);
@@ -30,12 +30,11 @@ function comparePublicArticles(left: PublicArticleSummary, right: PublicArticleS
  */
 export function createPublicArticleIndex(dependencies: PublicArticleIndexDependencies) {
   return {
-    async list(at: number, limit?: number): Promise<PublicArticleSummary[]> {
-      const articles = (await dependencies.listCandidates(at))
+    async list(at: number): Promise<PublicArticleSummary[]> {
+      return (await dependencies.listCandidates(at))
         .filter((article): article is PublicArticleIndexCandidate & { publishedAt: number } => articleIsVisible(article, at))
-        .map(({ status: _status, ...summary }) => summary);
-      const ordered = [...articles].sort(comparePublicArticles);
-      return limit === undefined ? ordered : ordered.slice(0, limit);
+        .map(({ status: _status, ...summary }) => summary)
+        .sort(comparePublicArticles);
     },
   };
 }

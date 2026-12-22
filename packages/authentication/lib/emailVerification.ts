@@ -30,9 +30,9 @@ export function buildEmailVerification({ provider, attempts, now }: EmailVerific
       const account = await provider.readAccount(uid);
       return { ...account, ...await attempts.read(uid) };
     },
-    async send(uid: string, continueUrl?: string, idToken?: string): Promise<VerificationResult> {
+    async send(uid: string, continueUrl?: string): Promise<VerificationResult> {
       if ((await provider.readAccount(uid)).emailVerified) return { status: "verified" };
-      return deliver(uid, revision => provider.send(uid, continueUrl, idToken, revision));
+      return deliver(uid, revision => provider.send(uid, revision, continueUrl));
     },
     async correct(uid: string, input: { email: string; password: string }, continueUrl?: string): Promise<VerificationResult> {
       const parsed = correctionInput.safeParse(input);
@@ -40,7 +40,7 @@ export function buildEmailVerification({ provider, attempts, now }: EmailVerific
       const account = await provider.readAccount(uid);
       if (account.emailVerified) return { status: "error", error: "Este e-mail já foi confirmado. A correção só está disponível antes da confirmação." };
       if (account.email.toLowerCase() === parsed.data.email.toLowerCase()) return { status: "error", error: "Informe o endereço corrigido, diferente do atual." };
-      return deliver(uid, revision => provider.correct(uid, parsed.data.email, parsed.data.password, continueUrl, revision), parsed.data.email);
+      return deliver(uid, revision => provider.correct(uid, parsed.data.email, parsed.data.password, revision, continueUrl), parsed.data.email);
     },
     async confirm(code: string): Promise<{ status: "confirmed"; email: string } | { status: "error"; error: string }> {
       try {

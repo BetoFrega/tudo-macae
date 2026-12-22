@@ -56,13 +56,11 @@ export function workerEmailVerification(configuration: {
     attempts: verificationAttempts(configuration.database),
     provider: {
       readAccount,
-      async send(uid, continueUrl, _idToken, attemptRevision) {
-        if (!attemptRevision) throw new Error("Verification reservation missing");
+      async send(uid, attemptRevision, continueUrl) {
         const account = await readAccount(uid);
         await deliver(uid, account.email, attemptRevision, continueUrl);
       },
-      async correct(uid, email, password, continueUrl, attemptRevision) {
-        if (!attemptRevision) throw new Error("Verification reservation missing");
+      async correct(uid, email, password, attemptRevision, continueUrl) {
         await configuration.verifyPassword(password);
         await deliver(uid, email.toLowerCase(), attemptRevision, continueUrl);
       },

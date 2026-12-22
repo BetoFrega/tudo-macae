@@ -1,14 +1,14 @@
 import { publicImageRuntimeContext } from "@/integrations/public-images/runtimeContext";
 import { classifiedsPhotos, classifiedsPhotoCredential } from "@/packages/classifieds-api/photos";
-import { PhotoError } from "@tudomacae/classifieds-photos";
+import { PhotoError, photoByteLimit, photoMimeType } from "@tudomacae/classifieds-photos";
 import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
 import { z } from "zod";
 const failed = (error: string) => ({ success: false as const, error });
 
 function validatePhotoFile(file: unknown) {
   if (!(file instanceof File)) return failed("Escolha uma foto para enviar.");
-  if (!file.size || file.size > 1024 * 1024) return failed("A foto deve ter no máximo 1MB.");
-  const mimeType = z.enum(["image/jpeg", "image/png", "image/webp", "image/gif"]).safeParse(file.type);
+  if (!file.size || file.size > photoByteLimit) return failed("A foto deve ter no máximo 1MB.");
+  const mimeType = photoMimeType.safeParse(file.type);
   if (!mimeType.success) return failed("Tipo de arquivo inválido. Use JPEG, PNG, WebP ou GIF.");
   return { file, mimeType: mimeType.data };
 }

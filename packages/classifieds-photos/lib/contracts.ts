@@ -2,6 +2,8 @@ import { z } from "zod";
 import { isPublicAdProfileId } from "@tudomacae/ads/publicDiscovery";
 
 export const photoByteLimit = 1024 * 1024;
+/** Formats a person may upload; delivery can emit others. */
+export const photoMimeType = z.enum(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 /** Bounds a delivered variant in memory. The provider re-encodes the original, so a variant may exceed `photoByteLimit`; lossy output at most 1920 px wide stays well under this. */
 export const photoDeliveryByteLimit = 4 * 1024 * 1024;
 export const photoLeaseMs = 20 * 60_000;
@@ -9,14 +11,14 @@ export const photoOwnerIdentifier = z.string().refine(isPublicAdProfileId, "Iden
 export const photoRecordSchema = z.object({
   path: z.string(), id: z.string(), ownerKind: z.enum(["ad", "profile"]), ownerId: photoOwnerIdentifier,
   operationId: z.uuid(), digest: z.string().regex(/^[a-f0-9]{64}$/), size: z.number().int().nonnegative().max(photoByteLimit),
-  mimeType: z.enum(["image/jpeg", "image/png", "image/webp", "image/gif"]),
+  mimeType: photoMimeType,
   status: z.enum(["reserved", "linked", "retiring", "retired"]),
   createdAt: z.number(), updatedAt: z.number(), expiresAt: z.number(), retryAt: z.number(), attempts: z.number().int().nonnegative(),
   pendingPublication: z.literal(true).optional(),
   sourceGeneration: z.string().optional(),
   processingAttempts: z.number().int().nonnegative().max(3).optional(), decodedAt: z.number().int().nonnegative().optional(),
   admissionOnly: z.literal(true).optional(),
-  input: z.object({ digest: z.string().regex(/^[a-f0-9]{64}$/), size: z.number().int().positive().max(photoByteLimit), mimeType: z.enum(["image/jpeg", "image/png", "image/webp", "image/gif"]) }).optional(),
+  input: z.object({ digest: z.string().regex(/^[a-f0-9]{64}$/), size: z.number().int().positive().max(photoByteLimit), mimeType: photoMimeType }).optional(),
   reservedRevision: z.number().int().positive(), generation: z.string().optional(), claimToken: z.string().optional(), claimUntil: z.number().optional(),
   purgeSources: z.array(z.url()).max(2).optional(), purgeTag: z.string().optional(),
   title: z.string().max(500), description: z.string().max(5000),

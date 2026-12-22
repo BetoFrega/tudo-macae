@@ -1,14 +1,13 @@
 "use server";
 
 import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
-import { PhotoError } from "@tudomacae/classifieds-photos";
+import { PhotoError, photoByteLimit } from "@tudomacae/classifieds-photos";
 import { AdOperationError } from "@tudomacae/ads/operationError";
 import { updateTag } from "next/cache";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { adListingTags } from "@tudomacae/ads";
 import { publicImageRuntimeContext } from "@/integrations/public-images/runtimeContext";
-import { InvalidPhotoBytes, PhotoUploadTooLarge } from "../../../integrations/ads/use-cases/sanitizeAdPhoto";
-import { prepareAdPhoto } from "../../../integrations/ads/use-cases/prepareAdPhoto";
+import { InvalidPhotoBytes, prepareAdPhoto } from "../../../integrations/ads/use-cases/prepareAdPhoto";
 import { uploadAdImageUseCase } from "../../../integrations/ads/use-cases/uploadAdImageUseCase";
 
 type UploadAdImageResult =
@@ -84,7 +83,7 @@ function acceptedUploadFile(requestedUploadId: FormDataEntryValue | null, file: 
   if (!(file instanceof File)) {
     return { success: false, error: "Escolha uma imagem válida (JPEG, PNG, WebP ou GIF)." };
   }
-  if (file.size > 1 * 1024 * 1024) {
+  if (file.size > photoByteLimit) {
     return { success: false, reason: "invalid_photo", error: "A imagem deve ter no máximo 1MB." };
   }
   return file;
@@ -100,7 +99,6 @@ function expectedRejection(error: unknown): UploadRejection | undefined {
   if (error instanceof PhotoError && error.code !== "unavailable") return photoRejection(error);
   if (error instanceof AdOperationError) return { success: false, error: error.message };
   if (error instanceof InvalidPhotoBytes) return { success: false, reason: "invalid_photo", error: "Escolha uma imagem válida (JPEG, PNG, WebP ou GIF)." };
-  if (error instanceof PhotoUploadTooLarge) return { success: false, reason: "invalid_photo", error: "A imagem deve ter no máximo 1MB." };
   return undefined;
 }
 

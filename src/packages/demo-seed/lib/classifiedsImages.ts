@@ -1,7 +1,7 @@
-import sharp from "sharp";
+import sharp, { type Sharp } from "sharp";
 import type { AdData } from "@tudomacae/ads/types";
 import type { AdvertiserProfileData } from "@tudomacae/advertiser-identity/model";
-import { encodeWithinPhotoLimit } from "@/integrations/ads/use-cases/sanitizeAdPhoto";
+import { photoByteLimit } from "@tudomacae/classifieds-photos";
 import type { DemoImageSource } from "../image-source";
 import { accountEmail, DEMO_PASSWORD } from "./accounts";
 import { businessKeyForAd } from "./ads";
@@ -37,6 +37,15 @@ async function photoTarget(image: CuratedDemoImage): Promise<PhotoTarget> {
     .find(candidate => candidate.title === business.title);
   if (!profile) throw new Error(`Demo image "${image.key}" names missing business target "${businessKey}".`);
   return { owner, ownerKind: "profile", ownerId: profile.id, revision: profile.revision ?? 1, hasPhoto: Boolean(profile.photoPath) };
+}
+
+/** Re-encodes as WebP, shrinking until it fits the Classifieds photo limit. */
+async function encodeWithinPhotoLimit(image: Sharp): Promise<Buffer> {
+  for (const [width, quality] of [[1920, 75], [1920, 55], [1920, 35], [1280, 35], [960, 25]] as const) {
+    const encoded = await image.clone().rotate().resize({ width, height: width, fit: "inside", withoutEnlargement: true }).webp({ quality }).toBuffer();
+    if (encoded.byteLength <= photoByteLimit) return encoded;
+  }
+  throw new Error("Demo image stays above the Classifieds photo limit.");
 }
 
 /**

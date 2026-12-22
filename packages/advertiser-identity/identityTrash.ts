@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AdvertiserProfileAccessError } from "./profiles";
+import { AdvertiserProfileAccessError } from "./advertiserProfiles";
 import { isOwnedAdvertiserProfile, type ActivityArea, type AdvertiserProfileData } from "./model";
 
 /** How long the titular can restore a trashed identity before the hourly maintenance deletes it for good. */

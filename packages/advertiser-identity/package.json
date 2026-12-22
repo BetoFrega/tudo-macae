@@ -14,7 +14,7 @@
     "./offeringDiagnostics": "./offeringDiagnostics.ts",
     "./offeringFlag": "./offeringFlag.ts",
     "./photo": "./photo.ts",
-    "./profiles": "./profiles.ts",
+    "./advertiserProfiles": "./advertiserProfiles.ts",
     "./ui": "./ui.ts",
     "./discovery": "./discovery.ts",
     "./presentation": "./presentation.ts",

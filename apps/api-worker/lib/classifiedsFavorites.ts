@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AdvertiserProfileAccessError } from "@tudomacae/advertiser-identity/profiles";
+import { AdvertiserProfileAccessError } from "@tudomacae/advertiser-identity/advertiserProfiles";
 import { createBusinessFavorites } from "@tudomacae/advertiser-identity/businessFavorite";
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import { createClassifiedsFavoriteStore } from "./db/classifiedsFavorites";

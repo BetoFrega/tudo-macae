@@ -74,17 +74,6 @@ export const classifyAdvertiserProfileSchema = z.object({
   identityType: advertiserIdentityTypeSchema,
 });
 
-export const claimableAdvertiserProfileSchema = advertiserProfileRecordSchema.extend({
-  contacts: advertiserProfileContactsSchema.min(1, "Informe pelo menos um contato"),
-  activityAreas: activityAreasSchema.min(1, "Informe pelo menos uma área de atuação"),
-  sourceUrl: publicSourceUrlSchema,
-});
-
-export const updateClaimableAdvertiserProfileSchema
-  = claimableAdvertiserProfileSchema.extend({
-    id: z.string().min(1, "Profile ID is required"),
-  });
-
 export const updateAdvertiserProfileSchema
   = advertiserProfileRecordSchema.extend({
     id: z.string().min(1, "Profile ID is required"),
@@ -104,12 +93,6 @@ export const deleteAdvertiserProfileSchema = z.object({
 // Type exports
 export type CreateAdvertiserProfileInput = z.infer<
   typeof createAdvertiserProfileSchema
->;
-export type ClaimableAdvertiserProfileInput = z.infer<
-  typeof claimableAdvertiserProfileSchema
->;
-export type UpdateClaimableAdvertiserProfileInput = z.infer<
-  typeof updateClaimableAdvertiserProfileSchema
 >;
 export type UpdateAdvertiserProfileInput = z.infer<
   typeof updateAdvertiserProfileSchema

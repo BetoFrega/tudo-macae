@@ -51,30 +51,24 @@
     ]
   },
   {
-    "id": "advertiser-profiles-workspace",
-    "entry": "packages/advertiser-identity/profiles.ts",
+    "id": "advertiser-identity-profiles",
+    "entry": "packages/advertiser-identity/advertiserProfiles.ts",
     "factory": "createAdvertiserProfiles",
     "operations": [
       "create",
-      "createClaimable",
       "update",
-      "updateClaimable",
       "read",
       "readPublic",
       "listForUser",
       "listAll",
-      "findDuplicateCandidates",
       "listForActivityArea",
       "verifyOwnership",
-      "delete",
-      "deleteClaimable",
-      "replacePhoto",
       "removeActivityArea"
     ],
-    "probe": "packages/advertiser-identity/tests/profiles.probe.ts",
+    "probe": "packages/advertiser-identity/tests/advertiserProfiles.probe.ts",
     "remainingOperations": [],
     "replaces": [
-      "advertiser-profiles"
+      "advertiser-profiles-workspace"
     ]
   },
   {

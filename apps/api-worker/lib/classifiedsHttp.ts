@@ -12,7 +12,7 @@ import type { ClassifiedsPhotos } from "./classifiedsPhotoHttp";
 import { TRPCError } from "@trpc/server";
 import { CategoryManagementError } from "@tudomacae/categories/categoryManagement";
 import { AdvertiserProfileAdministrationError } from "@tudomacae/advertiser-identity/administration";
-import { AdvertiserIdentityTypeConflict, AdvertiserProfileAccessError, AdvertiserProfileRevisionConflict, AdvertiserProfileCreationPayloadConflict } from "@tudomacae/advertiser-identity/profiles";
+import { AdvertiserIdentityTypeConflict, AdvertiserProfileAccessError, AdvertiserProfileRevisionConflict, AdvertiserProfileCreationPayloadConflict } from "@tudomacae/advertiser-identity/advertiserProfiles";
 import { IdempotencyConflict, PersistenceConflict, PersistenceLimit } from "@tudomacae/classifieds-persistence";
 import { classifiedsErrorSchema } from "@tudomacae/classifieds-client/protocol";
 import { createClassifiedsCapabilities, type ClassifiedsActor, type ClassifiedsChannel } from "./classifiedsCapabilities";

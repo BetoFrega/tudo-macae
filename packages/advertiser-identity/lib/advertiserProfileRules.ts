@@ -118,14 +118,6 @@ export function activityAreaCivilDate(timestamp: number): string {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
-export function normalizedName(value: string): string {
-  return value.trim().toLocaleLowerCase("pt-BR");
-}
-
-export function normalizedContact(value: string): string {
-  return value.replace(/\D/g, "");
-}
-
 export function isPubliclyEligible(profile: AdvertiserProfileData): boolean {
   const hasCoherentOwnership = isOwnedAdvertiserProfile(profile)
     || isClaimableAdvertiserProfile(profile);

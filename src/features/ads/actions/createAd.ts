@@ -1,6 +1,6 @@
 "use server";
 
-import { AdvertiserProfileAccessError } from "@tudomacae/advertiser-identity/profiles";
+import { AdvertiserProfileAccessError } from "@tudomacae/advertiser-identity/advertiserProfiles";
 
 import { assertEmailAllowsPublication } from "@tudomacae/ads/publicationEligibility";
 

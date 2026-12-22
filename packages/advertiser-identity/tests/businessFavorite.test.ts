@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { createBusinessFavorites } from "../businessFavorite";
-import { AdvertiserProfileAccessError } from "../profiles";
+import { AdvertiserProfileAccessError } from "../advertiserProfiles";
 import type { AdvertiserProfileData } from "../model";
 
 function business(id: string, fields: Partial<AdvertiserProfileData> = {}): AdvertiserProfileData {

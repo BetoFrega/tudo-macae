@@ -1,7 +1,7 @@
 "use server";
 
 import { cacheLife, cacheTag } from "next/cache";
-import { activityAreaCivilDate } from "@tudomacae/advertiser-identity/profiles";
+import { activityAreaCivilDate } from "@tudomacae/advertiser-identity/advertiserProfiles";
 import { listActivityAreaBusinessPreviewUseCase } from "@/packages/classifieds-api";
 import type { BusinessPublicData } from "@tudomacae/advertiser-identity/business";
 import type { ActivityArea } from "@tudomacae/advertiser-identity/model";

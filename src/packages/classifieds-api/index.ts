@@ -1,6 +1,6 @@
 import type { createBusinessCatalog } from "@tudomacae/advertiser-identity/business";
 import type { createBusinessReferralPartners, createBusinessReferralProgress } from "@tudomacae/advertiser-identity/businessReferral";
-import type { createAdvertiserProfiles } from "@tudomacae/advertiser-identity/profiles";
+import type { createAdvertiserProfiles } from "@tudomacae/advertiser-identity/advertiserProfiles";
 import type { createAdvertiserProfileAdministration } from "@tudomacae/advertiser-identity/administration";
 import type { createAdvertiserIdentityDeletion } from "@tudomacae/advertiser-identity/identityDeletion";
 import type { createAdvertiserIdentityTrash } from "@tudomacae/advertiser-identity/identityTrash";
@@ -21,7 +21,7 @@ type Categories = ReturnType<typeof createCategoryManagement>;
 type Maintenance = ReturnType<typeof createCategoryMaintenance>;
 
 export { CategoryManagementError } from "@tudomacae/categories/categoryManagement";
-export { AdvertiserIdentityTypeConflict, AdvertiserProfileAccessError, AdvertiserProfileRevisionConflict, AdvertiserProfileCreationPayloadConflict, activityAreaCivilDate } from "@tudomacae/advertiser-identity/profiles";
+export { AdvertiserIdentityTypeConflict, AdvertiserProfileAccessError, AdvertiserProfileRevisionConflict, AdvertiserProfileCreationPayloadConflict, activityAreaCivilDate } from "@tudomacae/advertiser-identity/advertiserProfiles";
 export { AdvertiserProfileAdministrationError } from "@tudomacae/advertiser-identity/administration";
 const first = (input: unknown = {}) => input;
 export const getBusinessUseCase = route<Business["read"]>("business.read", first);

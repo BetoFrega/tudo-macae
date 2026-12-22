@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { createClassifiedsClient } from "../client";
 import { AdvertiserProfileAdministrationError } from "@tudomacae/advertiser-identity/administration";
-import { AdvertiserProfileRevisionConflict } from "@tudomacae/advertiser-identity/profiles";
+import { AdvertiserProfileRevisionConflict } from "@tudomacae/advertiser-identity/advertiserProfiles";
 import { ClassifiedsRequestError, type ClassifiedsReadOperation, type ClassifiedsWriteOperation } from "../protocol";
 
 test.each<ClassifiedsWriteOperation>(["categories.seed", "categories.delete", "subcategories.delete"])("%s can complete beyond the CRUD deadline while stalled calls remain bounded", async (operation) => {

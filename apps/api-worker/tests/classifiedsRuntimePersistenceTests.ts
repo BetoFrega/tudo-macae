@@ -107,8 +107,7 @@ test("audit expiry avoids scanning unexpired historical audits", async () => {
 test("profile revision, associated membership and duplicate indices advance together", async () => {
   await save(profile(), ad());
   const first = await call({ action: "manifest", id: "profile" });
-  const parsed = z.object({ version: z.number(), adCount: z.number(), profile: z.object({ body: z.object({ revision: z.number() }) }) }).parse(first.value);
-  expect(parsed.adCount).toBe(1);
+  const parsed = z.object({ version: z.number(), profile: z.object({ body: z.object({ revision: z.number() }) }) }).parse(first.value);
   expect(parsed.profile.body.revision).toBe(1);
   await save({ ...profile(), body: { ...profile().body, title: "Novo título", revision: 900 } });
   const updated = await call({ action: "read", kind: "profile", id: "profile" });

@@ -29,20 +29,15 @@ export function createD1IdentityDeletion(
     const results = await batch([
       epochSql(identityScope(profileId)),
       sql("SELECT kind, namespace, id, body, version, source_version FROM classifieds_records WHERE kind = 'profile' AND namespace = '' AND id = ?", profileId),
-      sql(`SELECT count(*) adCount FROM classifieds_records WHERE kind = 'ad' AND profile_id = ?`, profileId),
-      sql("SELECT coalesce(json_array_length(body, '$.items'), 0) itemCount FROM classifieds_records WHERE kind = 'catalog' AND namespace = '' AND id = ?", profileId),
-      sql(`SELECT count(*) imageCount,
-        coalesce(sum(reserved = 1 AND linked = 0 AND (expires_at IS NULL OR expires_at > ?)), 0) activeReservations,
-        coalesce(sum(ownership = 'legacy'), 0) legacyImages, coalesce(sum(ownership = 'foreign'), 0) skippedImages
+      sql(`SELECT coalesce(sum(reserved = 1 AND linked = 0 AND (expires_at IS NULL OR expires_at > ?)), 0) activeReservations,
+        coalesce(sum(ownership = 'legacy'), 0) legacyImages
         FROM classifieds_artifacts WHERE ad_id IN (SELECT id FROM classifieds_records WHERE kind = 'ad' AND profile_id = ?)`, now, profileId),
     ], "manifest");
     const profile = results[1]!.results[0] as Row | undefined;
-    const artifacts = results[4]!.results[0] as Pick<IdentityManifest, "imageCount" | "activeReservations" | "legacyImages" | "skippedImages">;
+    const artifacts = results[2]!.results[0] as Pick<IdentityManifest, "activeReservations" | "legacyImages">;
     return {
       profile: profile ? stored(profile) : null, version: (results[0]!.results[0] as Epoch).version,
-      adCount: (results[2]!.results[0] as { adCount: number }).adCount,
-      catalogItemCount: (results[3]!.results[0] as { itemCount: number } | undefined)?.itemCount ?? 0,
-      ...artifacts,
+      legacyImages: artifacts.legacyImages,
       activeReservations: artifacts.activeReservations + (profile ? profileReservations(stored(profile).body, now) : 0),
     };
   }

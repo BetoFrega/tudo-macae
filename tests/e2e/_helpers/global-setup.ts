@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { E2E_RENDERER_PATH, e2eRenderer, reusedRendererMismatch } from "../../../bin/e2eStack";
 import { prepareTestLfsAssets } from "../../../bin/testLfsAssets";
 import { appUrl as localAppUrl } from "../../../bin/appPorts";
-import { setTestEnvVars } from "../../../bin/setTestEnvVars";
 import { extractStaticAssetUrls, firstBrokenAsset } from "../../../bin/staticAssetsCheck";
 
 /**
@@ -13,7 +12,6 @@ import { extractStaticAssetUrls, firstBrokenAsset } from "../../../bin/staticAss
  * fine.
  */
 export default async function globalSetup() {
-  setTestEnvVars();
   await prepareTestLfsAssets();
   assertServedRenderer();
   await assertServedBuildIsOnDisk();

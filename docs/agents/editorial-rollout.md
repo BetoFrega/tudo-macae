@@ -24,9 +24,8 @@ moves to the new model.
 
 Deliver usable vertical capabilities and exercise each in production after its
 separate activation. An earlier read or pre-publication pilot does not prove publication,
-Media delivery, correction or another capability that was absent. Use the current
-readOnly/disabled incident mode to contain mutations; rollback must be compatible with
-the additive schema. Correct forward when no compatible previous version is proved.
+Media delivery, correction or another capability that was absent. Rollback must be
+compatible with the additive schema. Correct forward when no compatible previous version is proved.
 
 ## Verification and evidence
 
@@ -36,12 +35,12 @@ publication reconciliation. Integrated journeys exercise creation, editing, Subm
 reopening/resubmission, publication, adjustment, evidence-backed update, correction,
 withdrawal, off-air editing and republication through the actual MCP path and manual
 interface. Verify canonical URL, original time, history, future-time visibility,
-lazy normalization, stale-write refusal and incident controls. No test holds a
+lazy normalization and stale-write refusal. No test holds a
 production token or deliberately floods the limiter.
 
 Record timestamp, exact deployed revision, non-secret domain identifiers, edge probe,
-negative checks, observed final states and final incident mode in the applicable issue.
-Probe idempotent replay, stale revision, revoked credentials and refusal in readOnly.
+negative checks and observed final states in the applicable issue.
+Probe idempotent replay, stale revision and revoked credentials.
 Reusable work survives an interrupted run; quarantine expiry is not registered Media
 deletion. Automation remains a separately specified caller, not an implicit rollout step.
 

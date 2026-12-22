@@ -8,7 +8,6 @@
 export const productionWebWorkerVariables = {
   K_SERVICE: "tudo-macae-terms-workers",
   FORWARD_CLIENT_ADDRESS: "1",
-  AUTHENTICATION_AUTHORITY: "better-auth",
   AUTHENTICATION_API_URL: "https://tudo-macae-api-production.frega.workers.dev",
   AUTHENTICATION_DIAGNOSTICS_ENABLED: "true",
   PUBLIC_APP_ORIGIN: "https://www.tudomacae.com.br",
@@ -17,8 +16,4 @@ export const productionWebWorkerVariables = {
   NEXT_PUBLIC_POSTHOG_HOST: "https://t.tudomacae.com.br",
   NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: "phc_hsJ53t7erFJXLbu8InsQxr85MWzQtkGksfmQMR27mDi",
   NEXT_PUBLIC_EDITORIAL_IMAGE_TRANSFORM_ORIGIN: "https://images.tudomacae.com.br",
-  EDITORIAL_IMAGE_ORIGIN_ENABLED: "1",
-  EDITORIAL_MCP_MODE: "enabled",
-  EDITORIAL_MCP_READS_PER_MINUTE: "120",
-  EDITORIAL_MCP_MUTATIONS_PER_MINUTE: "30",
 } as const satisfies Record<string, string>;

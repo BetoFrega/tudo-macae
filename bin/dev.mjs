@@ -8,15 +8,12 @@ import { join } from "node:path";
 import { CANONICAL_APP_ORIGIN } from "./appOrigin.ts";
 import { appPort, appUrl, linkedWorktreePath, repositoryRoot } from "./appPorts.ts";
 import { devAppEnvironment } from "./devEnvironment.ts";
-import { disableMetadataServerDetection } from "./metadataServerDetection.ts";
 import { conflictReport, findPortConflicts, inspectPort } from "./portGuard.ts";
 import {
   forwardProcessGroupSignals,
   processGroupExitCode,
   spawnProcessGroup,
 } from "./processGroup.ts";
-
-disableMetadataServerDetection(process.env);
 
 const port = appPort();
 const conflicts = await findPortConflicts([port], inspectPort);

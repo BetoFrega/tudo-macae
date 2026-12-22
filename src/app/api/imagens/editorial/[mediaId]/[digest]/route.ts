@@ -18,7 +18,6 @@ async function respond(request: Request, context: Context, head: boolean) {
   const suppliedId = request.headers.get("x-request-id");
   const requestId = suppliedId && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(suppliedId) ? suppliedId : crypto.randomUUID();
   const headers = { "Cache-Control": "private, no-store", "CDN-Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "x-request-id": requestId };
-  if (process.env.EDITORIAL_IMAGE_ORIGIN_ENABLED !== "1") return new Response(null, { status: 404, headers });
   const { mediaId, digest } = await context.params;
   let content;
   try {

@@ -8,7 +8,7 @@ describe("devAppEnvironment", () => {
     expect(devAppEnvironment({
       NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: "phc_example",
       NEXT_PUBLIC_POSTHOG_HOST: "https://t.example.test",
-      EDITORIAL_MCP_MODE: "enabled",
+      AUTHENTICATION_API_URL: "https://api.example.test",
     })).toEqual({
       PUBLIC_APP_ORIGIN: CANONICAL_APP_ORIGIN,
       NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: "phc_example",

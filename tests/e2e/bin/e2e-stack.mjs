@@ -15,7 +15,6 @@ import {
 import { createTestLogSink } from "../../../bin/testLogBudget.ts";
 import { appPort, appUrl } from "../../../bin/appPorts.ts";
 import { spawnProcessGroup } from "../../../bin/processGroup.ts";
-import { setTestEnvVars } from "../../../bin/setTestEnvVars.ts";
 import { startSiteSearchFake } from "./siteSearchFake.ts";
 import { prepareTestLfsAssets } from "../../../bin/testLfsAssets.ts";
 
@@ -140,8 +139,6 @@ async function completion(group, label, logPath) {
   groups.delete(group);
   if (primaryError !== undefined) throw primaryError;
 }
-
-setTestEnvVars();
 
 // One environment for both children, mirroring what Cloud Run gives the
 // deployed app.

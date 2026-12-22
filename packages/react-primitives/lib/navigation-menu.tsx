@@ -8,26 +8,19 @@ import { cn } from "./classNames";
 function NavigationMenu({
   className,
   children,
-  viewport = true,
   ...props
-}: React.ComponentProps<typeof NavigationMenuPrimitive.Root> & {
-  viewport?: boolean;
-}) {
+}: React.ComponentProps<typeof NavigationMenuPrimitive.Root>) {
   return (
     <NavigationMenuPrimitive.Root
       data-slot="navigation-menu"
-      data-viewport={viewport}
       className={cn(
-        `
-          group/navigation-menu relative flex max-w-max flex-1 items-center
-          justify-center
-        `,
+        `relative flex max-w-max flex-1 items-center justify-center`,
         className,
       )}
       {...props}
     >
       {children}
-      {viewport && <NavigationMenuViewport />}
+      <NavigationMenuViewport />
     </NavigationMenuPrimitive.Root>
   );
 }
@@ -119,23 +112,8 @@ function NavigationMenuContent({
           md:absolute md:w-auto
         `,
         `
-          group-data-[viewport=false]/navigation-menu:top-full
-          group-data-[viewport=false]/navigation-menu:mt-1.5
-          group-data-[viewport=false]/navigation-menu:overflow-hidden
-          group-data-[viewport=false]/navigation-menu:rounded-md
-          group-data-[viewport=false]/navigation-menu:border
-          group-data-[viewport=false]/navigation-menu:bg-popover
-          group-data-[viewport=false]/navigation-menu:text-popover-foreground
-          group-data-[viewport=false]/navigation-menu:shadow-sm
-          group-data-[viewport=false]/navigation-menu:duration-200
           **:data-[slot=navigation-menu-link]:focus:ring-0
           **:data-[slot=navigation-menu-link]:focus:outline-none
-          group-data-[viewport=false]/navigation-menu:data-[state=closed]:animate-out
-          group-data-[viewport=false]/navigation-menu:data-[state=closed]:fade-out-0
-          group-data-[viewport=false]/navigation-menu:data-[state=closed]:zoom-out-95
-          group-data-[viewport=false]/navigation-menu:data-[state=open]:animate-in
-          group-data-[viewport=false]/navigation-menu:data-[state=open]:fade-in-0
-          group-data-[viewport=false]/navigation-menu:data-[state=open]:zoom-in-95
         `,
         className,
       )}
@@ -204,32 +182,6 @@ function NavigationMenuLink({
   );
 }
 
-function NavigationMenuIndicator({
-  className,
-  ...props
-}: React.ComponentProps<typeof NavigationMenuPrimitive.Indicator>) {
-  return (
-    <NavigationMenuPrimitive.Indicator
-      data-slot="navigation-menu-indicator"
-      className={cn(
-        `
-          top-full z-1 flex h-1.5 items-end justify-center overflow-hidden
-          data-[state=hidden]:animate-out data-[state=hidden]:fade-out
-          data-[state=visible]:animate-in data-[state=visible]:fade-in
-        `,
-        className,
-      )}
-      {...props}
-    >
-      <div
-        className={`
-          relative top-[60%] size-2 rotate-45 rounded-tl-sm bg-border shadow-md
-        `}
-      />
-    </NavigationMenuPrimitive.Indicator>
-  );
-}
-
 export {
   NavigationMenu,
   NavigationMenuList,
@@ -237,7 +189,4 @@ export {
   NavigationMenuContent,
   NavigationMenuTrigger,
   NavigationMenuLink,
-  NavigationMenuIndicator,
-  NavigationMenuViewport,
-  navigationMenuTriggerStyle,
 };

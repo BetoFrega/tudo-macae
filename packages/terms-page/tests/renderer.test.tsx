@@ -45,19 +45,4 @@ Texto com **ênfase**.
     expect(within(table).getByRole("link", { name: "Praia" }))
       .toHaveAttribute("href", "https://example.com");
   });
-
-  it("opens external article links in a new tab and keeps internal links in the same tab", () => {
-    render(
-      <MarkdownRenderer
-        content="[Fonte](https://example.com/fonte) [Outra fonte](//example.org/fonte) [Outra matéria](/noticia/123/outra)"
-        externalLinksInNewTab
-      />,
-    );
-
-    for (const name of ["Fonte", "Outra fonte"]) {
-      expect(screen.getByRole("link", { name })).toHaveAttribute("target", "_blank");
-      expect(screen.getByRole("link", { name })).toHaveAttribute("rel", "noopener noreferrer");
-    }
-    expect(screen.getByRole("link", { name: "Outra matéria" })).not.toHaveAttribute("target");
-  });
 });

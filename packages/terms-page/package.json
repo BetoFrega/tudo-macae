@@ -4,8 +4,7 @@
   "type": "module",
   "exports": {
     "./page-frame": "./PageFrame.tsx",
-    "./renderer": "./MarkdownRenderer.tsx",
-    "./external-web-link": "./externalWebLink.ts"
+    "./renderer": "./MarkdownRenderer.tsx"
   },
   "peerDependencies": {
     "react": "^19.3.0",

@@ -39,21 +39,6 @@
   white-space: pre-wrap;
 }
 
-.belowCredit {
-  display: block;
-  margin-top: 0.5rem;
-  padding-inline: 0.25rem;
-  color: var(--muted-foreground);
-  font-size: 0.75rem;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-
-.caption .belowCredit {
-  padding-inline: 0;
-}
-
 @media (hover: hover) {
   .visual:hover .credit {
     opacity: 1;

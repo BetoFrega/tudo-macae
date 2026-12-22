@@ -97,7 +97,7 @@ export function createPublicationWrites(context: ClassifiedsAdContext, drafts: P
         const value = await authorize(existing, tx, false);
         authority.publish(value, revision);
         const adapter = draftTransaction(context, tx, id);
-        const scoped = createPublicationDrafts({ now, authorityMode: "identity", store: { ...drafts, transact: async (_id, decide) => decide(adapter.port) } });
+        const scoped = createPublicationDrafts({ now, store: { ...drafts, transact: async (_id, decide) => decide(adapter.port) } });
         const result = await scoped.publish(actorId, id, reviewed);
         const firstPublication = await scoped.complete(actorId, id, reviewed);
         await adapter.flush();
@@ -113,7 +113,7 @@ export function createPublicationWrites(context: ClassifiedsAdContext, drafts: P
         if (!existing) return null;
         await authorize(existing, tx, false);
         const adapter = draftTransaction(context, tx, id);
-        const scoped = createPublicationDrafts({ now, authorityMode: "identity", store: { ...drafts, transact: async (_id, decide) => decide(adapter.port) } });
+        const scoped = createPublicationDrafts({ now, store: { ...drafts, transact: async (_id, decide) => decide(adapter.port) } });
         await scoped.startDelete(actorId, id);
         await scoped.delete(actorId, id);
         await adapter.flush();

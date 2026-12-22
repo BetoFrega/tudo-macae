@@ -80,15 +80,13 @@ function reconcileImages(submitted: unknown[], snapshotIds: string[], current: u
   return result;
 }
 
-type AuthorityMode = "legacy" | "identity";
-
 interface AdOwnership {
   currentProfile: unknown;
   currentOwnerId: string | undefined;
 }
 
-async function readAdOwnership(transaction: AdMutationTransaction, ad: AdMutationRecord, authorityMode: AuthorityMode | undefined): Promise<AdOwnership> {
-  if (authorityMode !== "identity" || !ad.advertiserProfileId) return { currentProfile: undefined, currentOwnerId: ad.userId };
+async function readAdOwnership(transaction: AdMutationTransaction, ad: AdMutationRecord): Promise<AdOwnership> {
+  if (!ad.advertiserProfileId) return { currentProfile: undefined, currentOwnerId: ad.userId };
   const currentProfile = await transaction.readProfile(ad.advertiserProfileId);
   return { currentProfile, currentOwnerId: profileOwnerId(currentProfile) };
 }
@@ -154,7 +152,7 @@ function cancellationFields(ad: AdMutationRecord, cancelled: Set<string>, cancel
   };
 }
 
-export function createAdMutations(dependencies: { store: AdMutationStore; now(): number; authorityMode?: AuthorityMode }) {
+export function createAdMutations(dependencies: { store: AdMutationStore; now(): number }) {
   const update = async (id: string, fields: AdMutationFields) => {
     const validatedId = adIdentifier.parse(id);
     await dependencies.store.transact(validatedId, async (transaction) => {
@@ -163,7 +161,7 @@ export function createAdMutations(dependencies: { store: AdMutationStore; now():
         throw new AdOperationError("conflict", "Conclua a publicação pela página de publicação.");
       }
 
-      const ownership = await readAdOwnership(transaction, ad, dependencies.authorityMode);
+      const ownership = await readAdOwnership(transaction, ad);
       const selectedProfile = fields.advertiserProfileId
         ? await readSelectedProfile(transaction, ad, fields.advertiserProfileId, ownership)
         : undefined;

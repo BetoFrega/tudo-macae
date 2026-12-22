@@ -1,4 +1,5 @@
 import { operationalContext } from "@/lib/operationalContext";
+import { failureCategory } from "@/lib/requestDiagnostics";
 
 export function accountStatusHeaders(requestId: string) {
   return { "Cache-Control": "private, no-store", "Vary": "Cookie", "x-request-id": requestId };
@@ -12,6 +13,6 @@ export function reportAccountStatusFailure(event: string, route: string, request
     route,
     statusClass: "5xx",
     requestId,
-    failureCategory: error instanceof TypeError ? "type_error" : error instanceof SyntaxError ? "syntax_error" : "unexpected",
+    failureCategory: failureCategory(error),
   }));
 }

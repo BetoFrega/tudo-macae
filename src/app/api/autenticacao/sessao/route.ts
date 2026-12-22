@@ -1,19 +1,12 @@
 import { synchronizeSessionRequest } from "@/features/authentication/synchronizeSessionRequest";
 import { hasEmptyBody, isSameOriginMutation } from "@/lib/sameOriginMutation";
 import { operationalContext } from "@/lib/operationalContext";
+import { failureCategory, resolveCorrelationId } from "@/lib/requestDiagnostics";
 
 const headers = { "Cache-Control": "private, no-store", "Vary": "Cookie" };
 
 function resolveOperationId(request: Request) {
-  const suppliedId = request.headers.get("x-session-operation-id");
-  return suppliedId && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/u.test(suppliedId)
-    ? suppliedId
-    : crypto.randomUUID();
-}
-
-function failureCategory(error: unknown) {
-  if (error instanceof TypeError) return "type_error";
-  return error instanceof SyntaxError ? "syntax_error" : "unexpected";
+  return resolveCorrelationId(request.headers.get("x-session-operation-id"));
 }
 
 async function synchronizeSession(operationId: string) {

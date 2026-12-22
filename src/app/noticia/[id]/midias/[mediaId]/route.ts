@@ -1,8 +1,7 @@
 import { readPublishedArticleMedia } from "@/packages/editorial/articleLifecycleProduction";
 import { publicImageRuntimeContext } from "@/integrations/public-images/runtimeContext";
 import { PublicBlogRequestError } from "@tudomacae/editorial-blog/publicClient";
-
-const requestIdPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+import { resolveCorrelationId } from "@/lib/requestDiagnostics";
 
 async function read(id: string, mediaId: string, requestId: string) {
   try {
@@ -24,8 +23,7 @@ async function read(id: string, mediaId: string, requestId: string) {
 export async function GET(request: Request, { params }: { params: Promise<{ id: string; mediaId: string }> }) {
   const { id, mediaId } = await params;
   // The same request ID reaches the API Worker's Blog signal and comes back to the caller.
-  const supplied = request.headers.get("x-request-id");
-  const requestId = supplied && requestIdPattern.test(supplied) ? supplied : crypto.randomUUID();
+  const requestId = resolveCorrelationId(request.headers.get("x-request-id"));
   const headers = { "Cache-Control": "private, no-store", "x-request-id": requestId };
   const result = await read(id, mediaId, requestId);
   if ("failed" in result) return new Response(null, { status: 502, headers });

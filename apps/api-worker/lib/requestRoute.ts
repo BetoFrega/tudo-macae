@@ -20,7 +20,6 @@ const templates: [(pathname: string) => boolean, (pathname: string) => string | 
   [pathname => exactRoutes.has(pathname), pathname => pathname],
   [pathname => pathname.startsWith("/api/trpc/"), trpcRoute],
   [pathname => pathname.startsWith("/api/auth/"), () => "/api/auth/:operation"],
-  [pathname => pathname.startsWith("/internal/identities/"), () => "/internal/identities/:uid"],
   [isClassifiedsCanonicalRoute, () => "/api/classifieds/canonical/:target"],
   [isClassifiedsPhotoRoute, () => "/api/classifieds/photos/:operation"],
   [() => true, pathname => mediaFailureRoute(pathname) ?? blogFailureRoute(pathname) ?? blogPublicFailureRoute(pathname)],

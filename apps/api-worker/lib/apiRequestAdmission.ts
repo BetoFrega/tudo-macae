@@ -34,7 +34,7 @@ function unsupportedProtocol(request: Request) {
 
 function isServedPath(path: string, photoRequest: boolean) {
   if (path.startsWith("/api/auth/")) return servedAuthPaths.has(path);
-  return photoRequest || path === "/api/mcp" || path === syntheticJourneyBusinessPath || path === syntheticJourneyCleanupPath || path === "/.well-known/oauth-protected-resource/api/mcp" || isMediaRoute(path) || isEditorialImageRoute(path) || path.startsWith("/api/trpc/") || path.startsWith("/internal/identities/");
+  return photoRequest || path === "/api/mcp" || path === syntheticJourneyBusinessPath || path === syntheticJourneyCleanupPath || path === "/.well-known/oauth-protected-resource/api/mcp" || isMediaRoute(path) || isEditorialImageRoute(path) || path.startsWith("/api/trpc/");
 }
 
 function isForeignOriginMutation(request: Request, env: Env, path: string) {

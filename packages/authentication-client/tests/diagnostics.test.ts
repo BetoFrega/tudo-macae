@@ -66,7 +66,7 @@ test("authentication failure and correlation loss share one retained event", asy
   expect(JSON.stringify(events)).not.toContain("sentinel");
 });
 
-test("an explicit service proof is reused without a metadata lookup", async () => {
+test("a caller authorization header is kept and replaces the runtime proof", async () => {
   const identity = vi.fn(async () => "unused");
   let authorization: string | null = null;
   const client = createAuthenticationClient({
@@ -76,7 +76,7 @@ test("an explicit service proof is reused without a metadata lookup", async () =
       return new Response(null, { headers: { "x-authentication-protocol": "1" } });
     },
   });
-  await client.request("/api/auth/get-session", { bearer: "existing-proof" });
+  await client.request("/api/auth/get-session", { headers: new Headers({ authorization: "Bearer existing-proof" }) });
   expect(authorization).toBe("Bearer existing-proof");
   expect(identity).not.toHaveBeenCalled();
 });

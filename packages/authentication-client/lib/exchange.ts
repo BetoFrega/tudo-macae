@@ -6,7 +6,6 @@ export type ExchangeOptions = {
   /** An `application/x-www-form-urlencoded` body, as OAuth token requests send it. */
   form?: string;
   credential?: string;
-  bearer?: string;
   headers?: Headers;
   method?: string;
   forwardUnavailable?: boolean;
@@ -55,7 +54,6 @@ export function correlateRequest(headers: Headers, context: DiagnosticContext) {
 
 export function applyRequestCredentials(headers: Headers, options: ExchangeOptions): void {
   if (options.credential) headers.set("cookie", `session=${encodeURIComponent(options.credential)}`);
-  if (options.bearer) headers.set("authorization", `Bearer ${options.bearer}`);
   if (options.body !== undefined) headers.set("content-type", "application/json");
   if (options.form !== undefined) headers.set("content-type", "application/x-www-form-urlencoded");
 }

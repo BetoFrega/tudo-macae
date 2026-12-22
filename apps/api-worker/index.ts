@@ -127,7 +127,6 @@ function failureRoute(pathname: string) {
   if (mediaRoute) return mediaRoute;
   if (isClassifiedsCanonicalRoute(pathname)) return "/api/classifieds/canonical/:target";
   if (isClassifiedsPhotoRoute(pathname)) return "/api/classifieds/photos/:operation";
-  if (pathname.startsWith("/internal/")) return "/internal/identities/:uid";
   return pathname.startsWith("/api/trpc/") ? "/api/trpc/:procedure" : "/api/auth/:operation";
 }
 

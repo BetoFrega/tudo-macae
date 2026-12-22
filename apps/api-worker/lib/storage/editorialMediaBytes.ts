@@ -122,8 +122,6 @@ export function createHostedMediaBytes(input: HostedInput & {
     storeUpload(reservationId: string, bytes: Uint8Array): Promise<void>;
     readMedia(digest: string): Promise<Uint8Array | null>;
   } = {
-    // Hosted objects are created with `requireSignedURLs`; there is no public bucket setting to verify.
-    assertPrivate: async () => {},
     async sign(reservation) {
       const upload = await input.signUpload(reservation);
       return { reservationId: reservation.id, expiresAt: reservation.expiresAt, upload: { ...upload, method: "PUT" } };

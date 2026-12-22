@@ -76,10 +76,3 @@ export function identityTypeOf(
 ): AdvertiserIdentityType | undefined {
   return profile.identityType ?? (isClaimableAdvertiserProfile(profile) ? "business" : undefined);
 }
-
-/** A personal profile never changes owner; an untyped one needs classification first. */
-export function isTransferableAdvertiserProfile(
-  profile: AdvertiserProfileData,
-): boolean {
-  return identityTypeOf(profile) === "business";
-}

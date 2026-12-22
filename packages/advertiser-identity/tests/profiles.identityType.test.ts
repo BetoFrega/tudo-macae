@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { identityTypeOf, isTransferableAdvertiserProfile, type AdvertiserProfileData } from "../model";
+import { identityTypeOf, type AdvertiserProfileData } from "../model";
 import { profileFixture } from "./profileFixtures";
 
 const fields = { title: "Ana", description: "", contacts: [{ number: "22999999999", isWhatsapp: true }] };
@@ -97,11 +97,5 @@ describe("derived identity type", () => {
     expect(identityTypeOf(profile({ claimable: true, source: { url: "https://example.com", checkedAt: 1 } }))).toBe("business");
     expect(identityTypeOf(profile({ userId: "owner" }))).toBeUndefined();
     expect(identityTypeOf(profile({ userId: "owner", identityType: "personal" }))).toBe("personal");
-  });
-
-  test("allows ownership transfer only for businesses", () => {
-    expect(isTransferableAdvertiserProfile(profile({ userId: "owner", identityType: "business" }))).toBe(true);
-    expect(isTransferableAdvertiserProfile(profile({ userId: "owner", identityType: "personal" }))).toBe(false);
-    expect(isTransferableAdvertiserProfile(profile({ userId: "owner" }))).toBe(false);
   });
 });

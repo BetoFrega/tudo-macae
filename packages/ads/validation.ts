@@ -63,15 +63,6 @@ export type UpdateAdInput = z.infer<typeof updateAdInput>;
 export type PendingPublicationInput = z.infer<typeof pendingPublicationInput>;
 
 export { createAdInput as createAdSchema, updateAdInput as updateAdSchema };
-export const adRecordSchema = z.object({
-  categoryId: z.string().min(1, "Category ID is required"),
-  subcategoryId: z.string().min(1, "Subcategory ID is required"),
-  advertiserProfileId: z.string().min(1, "Advertiser profile ID is required"),
-  title: adTitleSchema,
-  text: createAdInput.shape.text,
-  userId: z.string().min(1, "User ID is required"),
-  status: adStatusSchema,
-});
 
 export const updateAdStatusSchema = z.object({
   id: z.string().min(1, "Ad ID is required"),

@@ -7,17 +7,6 @@ import {
 } from "@tudomacae/ads/validation";
 import { accept, omit, reject, validCreateInput, validUpdateInput } from "./validationFixtures";
 
-/**
- * `adRecordSchema` is deliberately absent from this file. Nothing imports it,
- * and it does not even describe the record `adDb.create` writes — `slug` and
- * `images` are missing from it. So its 13 mutants sit inside dead code, which
- * `.claude/skills/kill-mutants/SKILL.md` says to leave rather than cover:
- * tests there would move the score without protecting anything a caller can
- * observe. Finding F10 in the Notion Achados database carries the decision it is waiting for —
- * delete it, or derive the schemas below from it as the sibling features do,
- * which would keep this compatibility entry point aligned with the package.
- */
-
 describe("adStatusSchema", () => {
   it("accepts the two statuses an ad can be in", () => {
     expect(accept(adStatusSchema, "paused")).toBe("paused");

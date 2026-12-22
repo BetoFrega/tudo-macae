@@ -54,10 +54,6 @@ export class AdminMediaPage extends BasePage {
     return this.form.getByLabel("Arquivo");
   }
 
-  get fileErrorAlert() {
-    return this.form.getByRole("alert");
-  }
-
   get altField() {
     return this.form.getByLabel("Texto alternativo");
   }

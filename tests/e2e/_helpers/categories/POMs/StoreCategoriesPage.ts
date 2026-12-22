@@ -53,18 +53,6 @@ export class StoreCategoriesPage extends BasePage {
     await this.click(category.getByRole("link", { name: `Ver tudo em ${name}`, exact: true }));
   }
 
-  async clickHomepageSubcategory(name: string) {
-    const category = this.getByRole("navigation", { name: "Categorias de negócios e anúncios" })
-      .locator("details").filter({
-      // eslint-disable-next-line local/no-raw-playwright-page-selectors -- The closed disclosure exposes this link only through the accessibility tree.
-        has: this.page.getByRole("link", { name, exact: true, includeHidden: true }),
-      });
-    if (await category.getAttribute("open") === null) {
-      await this.click(category.locator("summary"));
-    }
-    await this.click(category.getByRole("link", { name, exact: true }));
-  }
-
   getHeading(name: string) {
     return this.getByRole("heading", { name: name, level: 1 });
   }
@@ -78,12 +66,5 @@ export class StoreCategoriesPage extends BasePage {
 
   getPublishAdLink() {
     return this.getByRole("link", { name: "Publicar anúncio grátis" });
-  }
-
-  breadcrumbsHas(name: string) {
-    // Assuming breadcrumbs are implemented or utilizing a specific selector if not standard
-    // If no breadcrumbs, we verify page content.
-    // For now, let's verify text on page.
-    return this.getByText(name);
   }
 }

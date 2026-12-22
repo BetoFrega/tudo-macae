@@ -68,10 +68,6 @@ export class AdminProfilesPage extends BasePage {
       .filter({ has: this.getByText("Reivindicável", { exact: true }) });
   }
 
-  get emptyMessage() {
-    return this.getByText("Nenhum perfil de anunciante encontrado.", { exact: true });
-  }
-
   // Edit page elements
   get editPageHeading() {
     return this.getByRole("heading", {
@@ -111,9 +107,5 @@ export class AdminProfilesPage extends BasePage {
 
   get saveButton() {
     return this.getByRole("button", { name: "Salvar Alterações", exact: true });
-  }
-
-  get backButton() {
-    return this.getByRole("link", { name: "Voltar", exact: true });
   }
 }

@@ -69,8 +69,4 @@ export class AdminAdsPage extends BasePage {
   getAdLink(text: string) {
     return this.getByRole("link", { name: text });
   }
-
-  get noAdsMessage() {
-    return this.getByText("Nenhum anúncio encontrado.");
-  }
 }

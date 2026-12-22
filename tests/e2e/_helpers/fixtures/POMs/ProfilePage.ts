@@ -17,7 +17,6 @@ export class ProfilePage extends BasePage {
   get lastContact() { return this.contactInputs.last(); }
   removeContactAt(index: number) { return this.removeContactButtons.nth(index); }
   get lastRemoveContactButton() { return this.removeContactButtons.last(); }
-  get lastWhatsappCheckbox() { return this.whatsappCheckboxes.last(); }
   get identityTypeSection() { return this.getByRole("region", { name: "Tipo do perfil", exact: true }); }
   identityTypeChoice(label: "Meu perfil pessoal" | "Um negócio") { return this.getByRole("radio", { name: label, exact: true }); }
 
@@ -58,20 +57,9 @@ export class ProfilePage extends BasePage {
     await this.sidebar.clickMyProfiles();
   }
 
-  async clickCreateNewProfile() {
-    const link = this.getByRole("link", { name: "Criar Novo Perfil" });
-    await link.waitFor({ state: "visible" });
-    await this.click(link);
-  }
-
   async fillProfileTitle(title: string) {
     await (await waitForHydration(this.getByRole("textbox", { name: "Título do Perfil" })))
       .fill(title);
-  }
-
-  async fillProfileDescription(description: string) {
-    await (await waitForHydration(this.getByRole("textbox", { name: "Descrição" })))
-      .fill(description);
   }
 
   async submit() {

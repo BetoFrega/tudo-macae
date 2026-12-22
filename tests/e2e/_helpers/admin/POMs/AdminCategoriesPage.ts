@@ -101,10 +101,6 @@ export class AdminCategoriesPage extends BasePage {
     await expect(this.getSubcategoryInList(name)).toBeHidden();
   }
 
-  get categoriesHeading() {
-    return this.getByRole("heading", { name: "Categorias", exact: true });
-  }
-
   getCategoryHeading(categoryName: string) {
     return this.getByRole("heading", { name: categoryName });
   }

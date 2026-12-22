@@ -3,10 +3,8 @@ import { getCategories } from "@/features/categories/actions/getCategories";
 import {
   BusinessCatalogCursorError,
 } from "@tudomacae/advertiser-identity/business";
+import { catalogFilter, resolveCatalogSelection } from "@/features/business/businessCatalogSelection";
 import { listBusinessCatalogPage } from "@/features/business/listBusinessCatalogPage";
-
-type Category = Awaited<ReturnType<typeof getCategories>>[number];
-type Subcategory = Category["subcategories"][number];
 
 function invalidRequest(message: string) {
   return Response.json({ error: message }, { status: 400 });
@@ -22,23 +20,11 @@ function invalidQueryMessage(categoryId?: string, subcategoryId?: string, cursor
   return null;
 }
 
-function catalogFilter(category?: Category, subcategory?: Subcategory) {
-  if (category && subcategory) return { activityArea: { categoryId: category.id, subcategoryId: subcategory.id } };
-  return category ? { categoryId: category.id } : {};
-}
-
 async function resolveCatalogFilter(categoryId?: string, subcategoryId?: string) {
-  const categories = await getCategories();
-  const category = categoryId
-    ? categories.find(candidate => candidate.id === categoryId && candidate.isActive)
-    : undefined;
-  if (categoryId && !category) return { error: "Categoria inválida." };
-  const subcategory = subcategoryId
-    ? category?.subcategories.find(candidate =>
-        candidate.id === subcategoryId && candidate.isActive)
-    : undefined;
-  if (subcategoryId && !subcategory) return { error: "Subcategoria inválida." };
-  return { filter: catalogFilter(category, subcategory) };
+  const selection = resolveCatalogSelection(await getCategories(), categoryId, subcategoryId);
+  if (categoryId && !selection.category) return { error: "Categoria inválida." };
+  if (subcategoryId && !selection.subcategory) return { error: "Subcategoria inválida." };
+  return { filter: catalogFilter(selection) };
 }
 
 export async function GET(request: NextRequest) {

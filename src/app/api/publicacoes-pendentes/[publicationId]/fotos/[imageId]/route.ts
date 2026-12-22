@@ -1,9 +1,8 @@
 import { classifiedsPhotos, classifiedsPhotoCredential } from "@/packages/classifieds-api/photos";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { publicationIdentifier } from "@tudomacae/ads/validation";
-import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
 import { PhotoError } from "@tudomacae/classifieds-photos";
-import { operationalContext } from "@/lib/operationalContext";
+import { reportPhotoRouteFailure } from "@/integrations/ads/photoRouteFailure";
 
 const privateHeaders = {
   "Cache-Control": "private, no-store, max-age=0",
@@ -49,15 +48,9 @@ function isHiddenPublication(error: unknown) {
   return error instanceof Error && error.message.includes("não encontrada");
 }
 
-function reportImageFailure(outcome: string, operationId: string, error?: unknown) {
-  if (error instanceof ClassifiedsRequestError && error.serverReportedFailure) return;
-  console.error(JSON.stringify({
-    event: "ads.pending_photo.read_failed",
-    ...operationalContext(),
-    outcome,
-    route: "/api/publicacoes-pendentes/[publicationId]/fotos/[imageId]",
-    statusClass: "5xx",
-    operationId,
-    cause: error instanceof Error ? error.name : "UnknownError",
-  }));
+function reportImageFailure(outcome: string, operationId: string, error: unknown) {
+  reportPhotoRouteFailure({
+    event: "ads.pending_photo.read_failed", outcome,
+    route: "/api/publicacoes-pendentes/[publicationId]/fotos/[imageId]", operationId,
+  }, error);
 }

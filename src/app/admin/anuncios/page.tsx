@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import type { AdvertiserProfile } from "@tudomacae/advertiser-identity/model";
-import type { Ad } from "@tudomacae/ads/types";
+import type { AdvertiserProfileData } from "@tudomacae/advertiser-identity/model";
+import type { AdData } from "@tudomacae/ads/types";
 import type { Category } from "@tudomacae/categories/model";
 import { ownerAccounts } from "@/components/admin-list/ownerAccount";
 import { listAllAds } from "@/features/ads/actions/listAllAds";
@@ -12,10 +12,10 @@ import { listUsers } from "@/features/users/actions/listUsers";
 
 export const metadata: Metadata = { title: "Anúncios na administração | Tudo Macaé" };
 
-const contactNumbers = (profile: AdvertiserProfile | undefined) => (profile?.contacts ?? []).map(contact => contact.number);
+const contactNumbers = (profile: AdvertiserProfileData | undefined) => (profile?.contacts ?? []).map(contact => contact.number);
 
 /** The names of an Ad's activity area, or what to show when the taxonomy no longer has it. */
-function areaNames(ad: Ad, categories: Category[]) {
+function areaNames(ad: AdData, categories: Category[]) {
   const category = categories.find(({ id }) => id === ad.categoryId);
   const subcategory = category?.subcategories.find(({ id }) => id === ad.subcategoryId);
   return { categoryName: category?.name || "Sem categoria", subcategoryName: subcategory?.name || "Sem subcategoria" };

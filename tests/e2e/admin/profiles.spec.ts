@@ -13,6 +13,8 @@ test.describe("Admin Advertiser Profiles", () => {
     page,
   }) => {
     const profileName = `Negócio público ${makeRandomString()}`;
+    // A telephone another test's profile also holds would stop the creation as a possible duplicate.
+    const uniquePhone = `229${Date.now().toString().slice(-8)}`;
 
     await authentication.login(adminUserCredentials);
     await adminProfilesPage.goto();
@@ -22,7 +24,7 @@ test.describe("Admin Advertiser Profiles", () => {
     await adminProfilesPage.titleInput.fill(profileName);
     await adminProfilesPage.descriptionInput.fill("Informações de atendimento em Macaé.");
     await click(adminProfilesPage.addContactButton);
-    await adminProfilesPage.contactInput.fill("22999999999");
+    await adminProfilesPage.contactInput.fill(uniquePhone);
     await adminProfilesPage.activityAreas.add(
       categoryFixture.category.id,
       categoryFixture.subcategory.id,

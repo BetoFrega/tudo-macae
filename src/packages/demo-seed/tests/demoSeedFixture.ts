@@ -154,13 +154,20 @@ async function createHandMadeRecords() {
   return { uid, profileId, adId };
 }
 
+/**
+ * A declined seed leaves no accounts, so the setup stops there and the tests report it. An error thrown
+ * from a hook belongs to no test, and Stryker leaves that mutant out of the score.
+ */
 export function registerDemoSeedFixture() {
   beforeAll(async () => {
+    // Stryker runs this file once per mutant against one fixture, inside the same attempt window.
+    await fixture("/clear-sign-in-attempts", {});
     vi.stubEnv("NEXT_RUNTIME", "nodejs");
     vi.stubEnv("NODE_ENV", "development");
 
     demo.bootTime = Date.now();
     demo.firstRun = await seedDemoData();
+    if (!demo.firstRun.seeded) return;
 
     demo.handMade = await createHandMadeRecords();
 
@@ -178,6 +185,8 @@ export function registerDemoSeedFixture() {
 
   afterAll(async () => {
     vi.unstubAllEnvs();
+    // A seed that failed midway has no summary and still left records to remove.
+    if (demo.firstRun?.seeded === false) return;
     if (demo.unrelatedCategoryId) await fixture("/delete-category", { id: demo.unrelatedCategoryId });
 
     // Owned ads and profiles go with their account; claimable profiles have none.

@@ -107,6 +107,12 @@ async function deleteAccount({ database, classifiedsDatabase }, input) {
   return { success: true };
 }
 
+/** Lets a suite that runs again on the same fixture sign in without waiting for the attempt window. */
+async function clearSignInAttempts({ database }) {
+  await database.prepare("DELETE FROM authentication_rate_limit").run();
+  return { success: true };
+}
+
 function latestMail({ messages }, input) {
   const recipient = input.newEmail ?? input.email;
   if (typeof input.subject === "string") return messages.findLast(mail => mail.to === recipient && mail.subject === input.subject) ?? null;
@@ -189,6 +195,7 @@ function fixtureRoutes(fixture) {
     ["/verify", input => verifyAccount(fixture, input)],
     ["/delete", input => deleteAccount(fixture, input)],
     ["/mail", input => latestMail(fixture, input)],
+    ["/clear-sign-in-attempts", () => clearSignInAttempts(fixture)],
   ]);
   if (fixture.editorialDatabase) routes.set("/backdate-post", input => backdatePost(fixture, input));
   routes.set("/set-profile-owner", input => setProfileOwner(fixture, input));

@@ -9,13 +9,7 @@ export async function run(module: { createAdUpdate: typeof createAdUpdate }) {
       assert.deepEqual(fields.cancelImagePaths, ["ad-images/ad/photo.webp"]);
       calls.push("update");
     },
-    pendingCleanup: async () => ["ad-images/ad/photo.webp"],
-    remove: async () => { calls.push("remove"); },
-    acknowledge: async () => { calls.push("acknowledge"); },
-    correlationId: () => "operation",
-    jobId: () => "job",
-    report: () => { throw new Error("Unexpected cleanup failure"); },
   });
   assert.deepEqual(await edit.update({ id: "ad", categoryId: "cat", subcategoryId: "sub", title: "Bicicleta", text: "Bicicleta em bom estado", images: [], observedImageIds: ["photo"] }), { slug: "bicicleta" });
-  assert.deepEqual(calls, ["update", "remove", "acknowledge"]);
+  assert.deepEqual(calls, ["update"]);
 }

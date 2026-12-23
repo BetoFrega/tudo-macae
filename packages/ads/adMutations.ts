@@ -36,7 +36,7 @@ export interface AdMutationTransaction {
   read(): Promise<AdMutationRecord | null>;
   readProfile(profileId: string): Promise<unknown>;
   readRetiredPaths(paths: readonly string[]): Promise<string[]>;
-  update(fields: AdMutationFields & { completedWriterPaths?: string[]; publicationState?: string; updatedAt: number }): void;
+  update(fields: AdMutationFields & { publicationState?: string; updatedAt: number }): void;
 }
 
 export interface AdMutationStore {
@@ -126,11 +126,6 @@ async function assertImagesReusable(transaction: AdMutationTransaction, images: 
   assertAdImagePathsReusable(paths, await transaction.readRetiredPaths(paths));
 }
 
-function completedWriterPathsFor(ad: AdMutationRecord, cancelImagePaths: readonly string[]) {
-  const images = ad.images ?? [];
-  return cancelImagePaths.filter(path => images.some(image => imagePath(image) === path && !isPendingImage(image)));
-}
-
 function nextImages(fields: AdMutationFields, ad: AdMutationRecord, cancelled: Set<string>) {
   return fields.images && fields.imageSnapshotIds
     ? reconcileImages(fields.images, fields.imageSnapshotIds, ad.images ?? [], cancelled)
@@ -144,9 +139,7 @@ function pausedPublicationFields(fields: AdMutationFields, ad: AdMutationRecord)
 }
 
 function cancellationFields(ad: AdMutationRecord, cancelled: Set<string>, cancelImageIds: string[] | undefined, cancelImagePaths: string[] | undefined) {
-  const completedWriterPaths = completedWriterPathsFor(ad, cancelImagePaths ?? []);
   return {
-    ...(completedWriterPaths.length ? { completedWriterPaths } : {}),
     ...(cancelImageIds?.length ? { cancelledImageIds: [...cancelled] } : {}),
     ...(cancelImagePaths?.length ? { pendingImageCleanupPaths: [...new Set([...(ad.pendingImageCleanupPaths ?? []), ...cancelImagePaths])] } : {}),
   };

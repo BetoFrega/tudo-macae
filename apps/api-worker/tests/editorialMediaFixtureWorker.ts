@@ -32,7 +32,6 @@ async function sha256(bytes: Uint8Array) {
 /** Uploads hold their declared size as text, so equal sizes sanitize to one digest. */
 function bytes(removed: string[]): MediaBytes {
   return {
-    assertPrivate: async () => {},
     sign: async reservation => ({ reservationId: reservation.id, expiresAt: reservation.expiresAt, upload: { url: `https://upload.test/${reservation.id}`, headers: {} } }) as never,
     readUpload: async reservation => new TextEncoder().encode(String(reservation.input.size)),
     sanitize: async content => ({ bytes: content, digest: await sha256(content) }),

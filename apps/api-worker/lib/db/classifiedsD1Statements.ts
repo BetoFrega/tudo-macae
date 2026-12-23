@@ -33,14 +33,14 @@ export type D1PersistenceDependencies = {
 };
 export type D1Statements = ReturnType<typeof createD1Statements>;
 
-/** Statement sizes are tracked per persistence instance; create one per D1 binding. */
+/** Bound bytes are tracked per persistence instance; create one per D1 binding. */
 export function createD1Statements(dependencies: D1PersistenceDependencies) {
   const db = dependencies.database;
-  const sizes = new WeakMap<D1PreparedStatement, { bytes: number; parameters: number; sqlBytes: number }>();
+  const sizes = new WeakMap<D1PreparedStatement, number>();
   function sql(statement: string, ...bindings: (string | number | null)[]) {
     if (byteLength(statement) > 100_000 || bindings.length > 100) throw new PersistenceLimit();
     const prepared = db.prepare(statement).bind(...bindings);
-    sizes.set(prepared, { bytes: bindings.reduce<number>((total, value) => total + (typeof value === "string" ? byteLength(value) : 8), 0), parameters: bindings.length, sqlBytes: byteLength(statement) });
+    sizes.set(prepared, bindings.reduce<number>((total, value) => total + (typeof value === "string" ? byteLength(value) : 8), 0));
     return prepared;
   }
   const epochSql = (scope: string) => sql("SELECT coalesce((SELECT version FROM classifieds_epochs WHERE scope = ?), 0) version", scope);
@@ -54,26 +54,21 @@ export function createD1Statements(dependencies: D1PersistenceDependencies) {
   }
   async function batch(statements: D1PreparedStatement[], operation: PersistenceMetrics["operation"]) {
     if (statements.length > persistenceLimits.statements) throw new PersistenceLimit();
-    const boundBytes = statements.reduce((total, statement) => total + sizes.get(statement)!.bytes, 0);
+    const boundBytes = statements.reduce((total, statement) => total + sizes.get(statement)!, 0);
     if (boundBytes > 12_000_000) throw new PersistenceLimit();
     const start = performance.now();
-    const shape = {
-      operation, statements: statements.length, boundBytes,
-      maxParameters: Math.max(0, ...statements.map(statement => sizes.get(statement)!.parameters)),
-      maxSqlBytes: Math.max(0, ...statements.map(statement => sizes.get(statement)!.sqlBytes)),
-    };
+    const shape = { operation, statements: statements.length };
     let results: D1Result[];
     try {
       results = await db.batch(statements);
     }
     catch (error) {
       // A failed batch still made the round trip; it reports no rows.
-      report({ ...shape, returnedBytes: 0, rowsRead: 0, rowsWritten: 0, durationMs: performance.now() - start, failed: true });
+      report({ ...shape, rowsRead: 0, rowsWritten: 0, durationMs: performance.now() - start, failed: true });
       throw error;
     }
     report({
       ...shape,
-      returnedBytes: results.reduce((total, result) => total + byteLength(JSON.stringify(result.results)), 0),
       rowsRead: results.reduce((total, result) => total + result.meta.rows_read, 0),
       rowsWritten: results.reduce((total, result) => total + result.meta.rows_written, 0),
       durationMs: performance.now() - start,

@@ -8,18 +8,17 @@ import type { EditorialNavigationProps } from "./navigationModel";
 
 export { DesktopContextRail } from "./DesktopContextRail";
 export { DesktopProductNavigation } from "./DesktopProductNavigation";
-export type { EditorialNavigationProps, NavigationCategory, NavigationSection } from "./navigationModel";
+export type { EditorialNavigationProps, NavigationCategory } from "./navigationModel";
 
 export function MobileEditorialNavigation({
   categories,
   registrationAction,
   triggerId,
   publishingAction,
-}: EditorialNavigationProps & { registrationAction?: ReactNode; triggerId?: string; publishingAction?: ReactNode }) {
+}: EditorialNavigationProps & { registrationAction: ReactNode; triggerId: string; publishingAction: ReactNode }) {
   return (
     <EditorialNavigationSheet
       categories={categories}
-      sections={[]}
       registrationAction={registrationAction}
       publishingAction={publishingAction}
       trigger={(

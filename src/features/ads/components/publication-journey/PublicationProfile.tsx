@@ -69,14 +69,13 @@ function identityTypeField(value: AdvertiserIdentityType | null) {
   return value ? { identityType: value } : {};
 }
 
-/** `identityTypes` is true only where the composition guarantees one personal profile per account. */
-export function PublicationProfile({ journey, identityTypes }: { journey: Journey; identityTypes: boolean }) {
+export function PublicationProfile({ journey }: { journey: Journey }) {
   const profile = journey.profile;
   const [editing, setEditing] = useState(!profile || !hasPublishableProfile(profile));
   const [title, setTitle] = useState(profile?.title ?? "");
   const [contacts, setContacts] = useState(() => initialContacts(profile));
   const activityArea = useActivityAreaSuggestion(journey);
-  const identityType = useIdentityTypeChoice({ enabled: identityTypes && !profile, personalAvailable: !journey.profiles.some(candidate => candidate.identityType === "personal") });
+  const identityType = useIdentityTypeChoice({ enabled: !profile, personalAvailable: !journey.profiles.some(candidate => candidate.identityType === "personal") });
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!identityType.confirm()) return;

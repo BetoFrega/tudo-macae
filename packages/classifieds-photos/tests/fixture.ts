@@ -54,6 +54,7 @@ export function fixture() {
       },
       head: async record => bytes.has(record.path),
       read: async record => bytes.has(record.path) ? { bytes: bytes.get(record.path)!.bytes, mimeType: record.mimeType } : null,
+      deliver: async record => bytes.has(record.path) ? { bytes: bytes.get(record.path)!.bytes, mimeType: record.mimeType } : null,
       retire: async (record) => {
         bytes.delete(record.path);
         markers.add(record.path);

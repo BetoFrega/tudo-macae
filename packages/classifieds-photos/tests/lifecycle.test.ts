@@ -141,8 +141,8 @@ test("HEAD of a delivered variant asks the provider, so it fails wherever GET fa
   };
   await expect(f.lifecycle.readAd("ad", linked.id, actor, true, delivery)).rejects.toMatchObject({ code: "unavailable" });
   expect(requests).toEqual([{ requested: delivery, probe: true }]);
-  f.dependencies.objects.deliver = async (_record, _requested, probe) => ({ bytes: new Uint8Array(probe ? [] : [1]), mimeType: "image/webp", delivered: true });
-  expect(await f.lifecycle.readAd("ad", linked.id, actor, true, delivery)).toMatchObject({ mimeType: "image/webp", delivered: true });
+  f.dependencies.objects.deliver = async (_record, _requested, probe) => ({ bytes: new Uint8Array(probe ? [] : [1]), mimeType: "image/webp" });
+  expect(await f.lifecycle.readAd("ad", linked.id, actor, true, delivery)).toMatchObject({ mimeType: "image/webp" });
   expect(await f.lifecycle.readAd("ad", linked.id, actor, false, delivery)).toMatchObject({ bytes: new Uint8Array([1]) });
 });
 test.each(["ad", "profile"] as const)("a trashed identity's %s photo leaves public delivery and stays readable to its titular", async (kind) => {

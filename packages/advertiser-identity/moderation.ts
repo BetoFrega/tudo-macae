@@ -56,8 +56,8 @@ export interface ModerationTarget {
   moderation?: ModerationHide;
   /** The Negócio itself, or the identity an ad belongs to. */
   profileId?: string;
-  /** The Negócio of this ad was hidden without telling its owner, and a notice about the ad would reveal that. */
-  noticeWithheld?: true;
+  /** The hide of the Negócio an ad belongs to. Never copied to the ad: what it forbids telling ends with it. */
+  businessModeration?: ModerationHide;
   /** Where the public lists the target. */
   areas: ActivityArea[];
 }
@@ -100,6 +100,11 @@ export interface ModerationResult {
   ads: string[];
 }
 
+/** Whether the owner must not learn of this hide. An ad's hide decided while its Negócio was already hidden without notice would reveal that one; an earlier hide was already told. */
+export function isHideConcealed(hide: ModerationHide, business: ModerationHide | undefined) {
+  return hide.noticeWithheld === true || (business?.noticeWithheld === true && hide.hiddenAt >= business.hiddenAt);
+}
+
 /**
  * An administrator hides and restores Negócios and Anúncios; the owner may ask for a review, which never restores by
  * itself. Hiding is separate from active/paused, and a Negócio's hide reaches its ads when they are read, so restoring
@@ -126,7 +131,7 @@ export function createModeration(dependencies: { store: ModerationStore; now(): 
     return result;
   }
   function decision(ref: { kind: ModerationTargetKind; id: string }, subject: ModerationTarget, operation: "hide" | "restore" | "keep", actorId: string, reason: string, moderation: ModerationHide | null) {
-    const { rule, noticeWithheld = subject.noticeWithheld } = (moderation ?? subject.moderation)!;
+    const { rule, noticeWithheld = subject.businessModeration?.noticeWithheld } = (moderation ?? subject.moderation)!;
     const told = noticeWithheld ? undefined : subject.ownerId;
     const event = { hide: "hidden", restore: "restored", keep: "kept" } as const;
     return {
@@ -148,7 +153,7 @@ export function createModeration(dependencies: { store: ModerationStore; now(): 
         if (subject.personal) throw new ModerationError("personal");
         // Two administrators hiding at once would otherwise replace the reason the owner already received.
         if (subject.moderation) return null;
-        return decision(ref, subject, "hide", actorId, reason, { hiddenAt: now(), rule, reason, ...(withholdNotice || subject.noticeWithheld ? { noticeWithheld: true } : {}) });
+        return decision(ref, subject, "hide", actorId, reason, { hiddenAt: now(), rule, reason, ...(withholdNotice ? { noticeWithheld: true } : {}) });
       }, true);
     },
     async restore(actor: { uid: string; admin: boolean }, input: unknown) {
@@ -170,7 +175,7 @@ export function createModeration(dependencies: { store: ModerationStore; now(): 
       const { message, ...ref } = moderationReviewSchema.parse(input);
       return run(ref, (subject) => {
         if (subject.ownerId !== actor.uid) throw new ModerationError("not-found");
-        if (!subject.moderation || subject.moderation.noticeWithheld) throw new ModerationError("not-hidden");
+        if (!subject.moderation || isHideConcealed(subject.moderation, subject.businessModeration)) throw new ModerationError("not-hidden");
         if (subject.moderation.review) throw new ModerationError("review-pending");
         return {
           change: { moderation: { ...subject.moderation, review: { requestedAt: now(), message } },

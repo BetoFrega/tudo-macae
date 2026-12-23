@@ -1,13 +1,14 @@
-import type { AdImage } from "@tudomacae/ads/types";
+import type { AdImage, ModerationHide } from "@tudomacae/ads/types";
 import { createHash } from "node:crypto";
 import { createAdAuthority } from "@tudomacae/ads/authority";
+import { isHideConcealed } from "@tudomacae/advertiser-identity/moderation";
 import { createPhotoPathPolicy } from "@tudomacae/classifieds-photos/paths";
 import { hasCompletedPublication, visibleAdImages } from "@tudomacae/ads/visibility";
 import type { ClassifiedsPersistence, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import { PersistenceConflict } from "@tudomacae/classifieds-persistence";
 import { allRecords, StoredClassifiedsDataError } from "./classifiedsSupport";
 import { data } from "./classifiedsAdsRecords";
-import { isNoticeWithheld } from "./classifiedsModeration";
+import { isNoticeWithheld, storedModeration } from "./classifiedsModeration";
 import { scheduleAdPhotoCleanup } from "./classifiedsAdCleanupJobs";
 
 export type ClassifiedsAdDependencies = {
@@ -16,6 +17,11 @@ export type ClassifiedsAdDependencies = {
   moderationReleased?: (() => Promise<boolean>) | undefined;
 };
 export type ClassifiedsAdContext = ReturnType<typeof createClassifiedsAdContext>;
+
+/** Marks a hide the owner must not learn of, so the owner's reads omit it while its Negócio stays hidden without notice. */
+function concealing<T extends { moderation?: ModerationHide | undefined }>(ad: T, business: unknown): T {
+  return ad.moderation && isHideConcealed(ad.moderation, storedModeration(business)) ? { ...ad, moderation: { ...ad.moderation, noticeWithheld: true } } : ad;
+}
 
 /** Actor-scoped authorization, reads and cleanup intents shared by every ad store. */
 export function createClassifiedsAdContext(dependencies: ClassifiedsAdDependencies) {
@@ -28,7 +34,7 @@ export function createClassifiedsAdContext(dependencies: ClassifiedsAdDependenci
     authority.authorize(ad, profile?.body ?? null, allowAdmin);
     const moderation = profile?.body.moderation;
     // Read from the Negócio, never stored on the ad, so restoring it cannot leave ads behind.
-    return { ...ad, ...(moderation === undefined || (!admin && isNoticeWithheld(moderation)) ? {} : { businessHidden: true }) };
+    return { ...(admin ? ad : concealing(ad, moderation)), ...(moderation === undefined || (!admin && isNoticeWithheld(moderation)) ? {} : { businessHidden: true }) };
   }
   async function readAll(query: Parameters<typeof persistence.page>[0]) {
     for (let attempt = 0; ; attempt++) {

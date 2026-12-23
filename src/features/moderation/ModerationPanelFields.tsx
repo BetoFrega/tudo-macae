@@ -56,7 +56,7 @@ export function HideFields({ value, onChange, invalid, canNotify, id }: { value:
   );
 }
 
-export function HiddenDetails({ moderation }: { moderation: ModerationHide }) {
+export function HiddenDetails({ moderation, concealed }: { moderation: ModerationHide; concealed: boolean }) {
   return (
     <dl className="
       grid gap-x-4 gap-y-1
@@ -69,7 +69,7 @@ export function HiddenDetails({ moderation }: { moderation: ModerationHide }) {
       <dd>{moderationRules[moderation.rule]}</dd>
       <dt className="font-medium">Motivo</dt>
       <dd className="wrap-anywhere whitespace-pre-line">{moderation.reason}</dd>
-      {moderation.noticeWithheld && (
+      {concealed && (
         <>
           <dt className="font-medium">Aviso</dt>
           <dd>O dono não foi avisado, porque a lei proíbe o aviso.</dd>

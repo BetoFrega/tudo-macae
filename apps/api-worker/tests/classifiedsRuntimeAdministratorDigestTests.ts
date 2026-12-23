@@ -9,6 +9,7 @@ import { ad, classifiedsDatabase, now as fiveInMacae, profile, save } from "./cl
 const hour = 60 * 60 * 1000;
 const eight = fiveInMacae + 3 * hour;
 const actor = { uid: "claimant", admin: false, editor: false, email: "dono@example.test", emailVerified: true, channel: "administration" as const };
+const hidden = { hiddenAt: fiveInMacae, rule: "misleading", reason: "Golpe" };
 const claimable = (id: string, title: string) => {
   const { userId: _, ...body } = profile(id).body;
   return { kind: "profile", id, body: { ...body, title, claimable: true, source: { url: `https://source.test/${id}`, checkedAt: fiveInMacae } } };
@@ -22,6 +23,9 @@ test("the daily digest reports new Businesses, new Ads and the claim notices tha
   await save(
     { ...ad("trashed"), body: { ...ad("trashed").body, status: "paused", trashRestoreStatus: "active" } },
     { ...ad("staff"), body: { ...ad("staff").body, userId: "staff" } },
+    { ...ad("hidden"), body: { ...ad("hidden").body, moderation: hidden } },
+    { ...profile("closed"), body: { ...profile("closed").body, createdAt: eight - 40 * hour, moderation: hidden } },
+    { ...ad("of-hidden"), body: { ...ad("of-hidden").body, advertiserProfileId: "closed" } },
   );
   const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
   const administrators = ["a@tudomacae.test", "b@tudomacae.test"];

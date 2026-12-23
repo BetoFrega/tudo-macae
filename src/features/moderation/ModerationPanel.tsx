@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import type { ModerationHide } from "@tudomacae/ads/types";
-import type { ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
+import { isHideConcealed, type ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
 import { Button } from "@tudomacae/react-primitives/button";
 import { moderate } from "./actions";
 import { ModerationBadge } from "./ModerationBadge";
@@ -23,8 +23,8 @@ function decisions(noun: string, moderation: ModerationHide | undefined): { valu
   ];
 }
 
-const canNotify = (hasOwner: boolean, noticeWithheld: boolean | undefined) => hasOwner && !noticeWithheld;
-const isWithheld = (noticeWithheld: boolean | undefined, moderation: ModerationHide | undefined, hide: HideChoice) => noticeWithheld === true || (moderation ? moderation.noticeWithheld === true : hide.withholdNotice);
+const isNoticeWithheld = (moderation: ModerationHide | undefined) => moderation?.noticeWithheld === true;
+const isWithheld = (moderation: ModerationHide | undefined, hide: HideChoice) => (moderation ? isNoticeWithheld(moderation) : hide.withholdNotice);
 
 function reasonHint(noun: string, hasOwner: boolean, withheld: boolean, hiding: boolean) {
   if (!hasOwner) return `Este ${noun} não tem dono, então ninguém será avisado. O motivo fica no histórico.`;
@@ -32,14 +32,15 @@ function reasonHint(noun: string, hasOwner: boolean, withheld: boolean, hiding: 
   return `O dono recebe este motivo por e-mail. ${hiding ? "Diga qual parte do conteúdo violou a regra e não cite" : "Não cite"} quem denunciou.`;
 }
 
-/** Every decision needs a reason because the owner receives it and the history keeps it. `noticeWithheld`: the ad's Negócio was hidden without telling the owner. */
-export function ModerationPanel({ kind, id, moderation, canHide, hasOwner, noticeWithheld }: { kind: ModerationTargetKind; id: string; moderation?: ModerationHide | undefined; canHide: boolean; hasOwner: boolean; noticeWithheld?: boolean }) {
+/** Every decision needs a reason because the owner receives it and the history keeps it. `businessModeration`: the hide of the ad's Negócio, which may forbid telling the owner about the ad too. */
+export function ModerationPanel({ kind, id, moderation, canHide, hasOwner, businessModeration }: { kind: ModerationTargetKind; id: string; moderation?: ModerationHide | undefined; canHide: boolean; hasOwner: boolean; businessModeration?: ModerationHide | undefined }) {
   const { pending, error, confirmation, confirmationRef, submit } = useModerationForm();
   const [reason, setReason] = useState("");
   const [hide, setHide] = useState<HideChoice>({ rule: "", withholdNotice: false });
   const [invalid, setInvalid] = useState<"rule" | "reason">();
   const fieldId = useId();
   const { noun, hint } = copy[kind];
+  const businessWithheld = isNoticeWithheld(businessModeration);
 
   function missingField(decision: Decision) {
     if (decision === "hide" && !hide.rule) return "rule";
@@ -87,7 +88,7 @@ export function ModerationPanel({ kind, id, moderation, canHide, hasOwner, notic
       </div>
       {moderation
         ? (
-            <HiddenDetails moderation={moderation} />
+            <HiddenDetails moderation={moderation} concealed={isHideConcealed(moderation, businessModeration)} />
           )
         : (
             <p className="max-w-prose text-muted-foreground">
@@ -105,7 +106,7 @@ export function ModerationPanel({ kind, id, moderation, canHide, hasOwner, notic
           id={`${fieldId}-rule`}
           value={hide}
           invalid={invalid === "rule"}
-          canNotify={canNotify(hasOwner, noticeWithheld)}
+          canNotify={hasOwner && !businessWithheld}
           onChange={(value) => {
             setHide(value);
             setInvalid(undefined);
@@ -116,7 +117,7 @@ export function ModerationPanel({ kind, id, moderation, canHide, hasOwner, notic
         id={fieldId}
         value={reason}
         invalid={invalid === "reason"}
-        hint={reasonHint(noun, hasOwner, isWithheld(noticeWithheld, moderation, hide), !moderation)}
+        hint={reasonHint(noun, hasOwner, businessWithheld || isWithheld(moderation, hide), !moderation)}
         onChange={(value) => {
           setReason(value);
           setInvalid(undefined);

@@ -83,9 +83,12 @@ test("the owner reads the reason and asks for a review once", async () => {
 });
 
 test("an ad of a Negócio hidden without notice says that its owner is not told either", () => {
-  render(<ModerationPanel canHide kind="ad" id="ad-1" hasOwner noticeWithheld />);
+  const withheld = { ...hidden, noticeWithheld: true as const };
+  const { rerender } = render(<ModerationPanel canHide kind="ad" id="ad-1" hasOwner businessModeration={withheld} />);
   expect(screen.getByLabelText("Motivo")).toHaveAccessibleDescription("O dono não será avisado. O motivo fica só no histórico.");
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  rerender(<ModerationPanel canHide kind="ad" id="ad-1" moderation={hidden} hasOwner businessModeration={withheld} />);
+  expect(screen.getByText("O dono não foi avisado, porque a lei proíbe o aviso.")).toBeVisible();
 });
 
 test("without the release only hidden content keeps the panel", () => {

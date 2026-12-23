@@ -139,25 +139,29 @@ test("a hide the law forbids telling is invisible to the owner and stays on the 
 });
 
 test("an ad hidden under a Negócio hidden without notice can be contested once the Negócio returns", async () => {
-  await save(profile(), category("category"), subcategory, listedAd("live"), listedAd("own"));
+  await save(profile(), category("category"), subcategory, listedAd("live"), listedAd("own"), listedAd("gone"));
   const { titular, admin, mails } = await compose();
   const mine = async () => Object.fromEntries((await titular.read("ads.forOwner", { userId: "owner" }) as { id: string; moderation?: unknown }[]).map(ad => [ad.id, ad.moderation]));
   const told = expect.objectContaining({ reason: "Preço falso" });
   const contest = { kind: "ad", id: "live", message: "O preço está certo" };
   await admin.write("moderation.hide", { kind: "ad", id: "own", rule: "misleading", reason: "Preço falso" });
+  await admin.write("moderation.hide", { kind: "ad", id: "gone", rule: "misleading", reason: "Preço falso" });
   await admin.write("moderation.hide", { kind: "business", id: "profile", rule: "legal_order", reason: "Ordem judicial", withholdNotice: true });
   await admin.write("moderation.hide", { kind: "ad", id: "live", rule: "misleading", reason: "Preço falso" });
   // The owner already knew of the hide that came before the Negócio's.
-  expect(await mine()).toEqual({ live: undefined, own: told });
+  expect(await mine()).toEqual({ live: undefined, own: told, gone: told });
   await expect(titular.write("moderation.requestReview", contest)).rejects.toMatchObject({ message: expect.stringContaining("não está mais oculta") });
 
   await titular.write("moderation.requestReview", { ...contest, id: "own" });
   await admin.write("moderation.keep", { kind: "ad", id: "own", reason: "Falta prova" });
   await admin.write("moderation.restore", { kind: "ad", id: "own", reason: "Preço corrigido" });
-  const answers = mails.filter(mail => mail.to === "dono@example.com").slice(1);
-  expect(answers.map(mail => mail.subject)).toEqual(["Mantivemos o anúncio “Anúncio own” oculto no Tudo Macaé", "Retiramos a ocultação do anúncio “Anúncio own” no Tudo Macaé"]);
-  expect(answers[1]!.text).not.toMatch(/aparecer|negócio|Ordem judicial/u);
-  expect(await admin.read("moderation.history", {})).toMatchObject({ items: [{ operation: "restore", ownerNotified: true }, { operation: "keep", ownerNotified: true }, {}, {}, {}, {}] });
+  await titular.write("moderation.requestReview", { ...contest, id: "gone" });
+  await expect(admin.write("ads.delete", { id: "gone" })).rejects.toMatchObject({ message: expect.stringContaining("O dono recebe este texto por e-mail") });
+  await admin.write("ads.delete", { id: "gone", reason: "Anúncio repetido" });
+  const answers = mails.filter(mail => mail.to === "dono@example.com").slice(2);
+  expect(answers.map(mail => mail.subject)).toEqual(["Mantivemos o anúncio “Anúncio own” oculto no Tudo Macaé", "Retiramos a ocultação do anúncio “Anúncio own” no Tudo Macaé", "Excluímos o anúncio “Anúncio gone” do Tudo Macaé"]);
+  for (const { text } of answers.slice(1)) expect(text).not.toMatch(/aparecer|negócio|Ordem judicial/u);
+  expect(await admin.read("moderation.history", {})).toMatchObject({ items: expect.arrayContaining(["restore", "keep", "delete_ad"].map(operation => expect.objectContaining({ operation, ownerNotified: true }))) });
 
   await admin.write("moderation.restore", { kind: "business", id: "profile", reason: "Ordem encerrada" });
   expect(await mine()).toEqual({ live: told, own: undefined });

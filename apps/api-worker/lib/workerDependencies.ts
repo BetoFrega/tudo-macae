@@ -34,6 +34,8 @@ export type WorkerDependencies = {
   classifiedsPhotos?: (env: Env, context?: { requestId?: string; sweepOperationId?: string }) => ClassifiedsPhotos;
   /** Clears the image CDN when content is hidden; absent, a cached photo of it keeps opening by its address. */
   classifiedsCachedPhotoPurge?: (env: Env) => ReturnType<typeof createCachedPhotoPurge>;
+  /** The invocation's `waitUntil`; absent, work that may end after the response is awaited. */
+  waitUntil?: (work: Promise<unknown>) => void;
   classifiedsOfferingFlag?: (env: Env) => (id: string) => Promise<CatalogFlagDecision>;
   classifiedsPhotoUrl?: (path: string) => string;
   /** Records committed Classifieds supply; absent, each request composes PostHog delivery from the Worker's own token. */

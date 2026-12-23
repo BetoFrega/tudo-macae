@@ -1,17 +1,18 @@
 import type { AdManagementStore, AdRemoval } from "@tudomacae/ads/management";
+import { isHideConcealed } from "@tudomacae/advertiser-identity/moderation";
 import { AdOperationError } from "@tudomacae/ads/operationError";
 import { hasCompletedPublication, visibleAdImages } from "@tudomacae/ads/visibility";
 import { PersistenceConflict, type Transaction } from "@tudomacae/classifieds-persistence";
-import { isNoticeWithheld, recordModerationAudit } from "./classifiedsModeration";
+import { isNoticeWithheld, recordModerationAudit, storedModeration } from "./classifiedsModeration";
 import { jsonValue } from "./classifiedsSupport";
 import { body, data, forbidden, publicAd } from "./classifiedsAdsRecords";
 import type { ClassifiedsAdContext } from "./classifiedsAdsContext";
 
-/** Whom a deletion would tell. A notice about an ad would also reveal its Negócio's hide, which the law may forbid telling. */
+/** Whom a deletion would tell. A notice about an ad would also reveal its Negócio's hide, which the law may forbid telling, unless the owner already knew of the ad's own hide. */
 async function noticeTarget(tx: Transaction, ad: ReturnType<typeof data>) {
-  if (!ad.advertiserProfileId) return { accountId: ad.userId, withheld: isNoticeWithheld(ad.moderation) };
-  const profile = (await tx.read("profile", ad.advertiserProfileId))?.body;
-  return { accountId: profile?.userId, withheld: isNoticeWithheld(ad.moderation) || isNoticeWithheld(profile?.moderation) };
+  const profile = ad.advertiserProfileId ? (await tx.read("profile", ad.advertiserProfileId))?.body : { userId: ad.userId };
+  const business = storedModeration(profile?.moderation);
+  return { accountId: profile?.userId, withheld: ad.moderation ? isHideConcealed(ad.moderation, business) : isNoticeWithheld(business) };
 }
 const reasonReader = (withheld: boolean) => withheld ? "O dono não será avisado. O motivo fica só no histórico." : "O dono recebe este texto por e-mail. Não cite quem denunciou.";
 

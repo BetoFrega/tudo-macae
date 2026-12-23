@@ -6,7 +6,8 @@ import { isHideConcealed, type ModerationTargetKind } from "@tudomacae/advertise
 import { Button } from "@tudomacae/react-primitives/button";
 import { clearHiddenPhotos, moderate } from "./actions";
 import { ModerationBadge } from "./ModerationBadge";
-import { CachedPhotos, HiddenDetails, HideFields, ReasonField, type HideChoice } from "./ModerationPanelFields";
+import { HiddenDetails, HideFields, ReasonField, type HideChoice } from "./ModerationPanelFields";
+import { PhotoPurgeStatus } from "./PhotoPurgeStatus";
 import { useModerationForm } from "./useModerationForm";
 
 const copy = {
@@ -105,9 +106,7 @@ export function ModerationPanel({ kind, id, moderation, canHide, hasOwner, busin
               {hint}
             </p>
           )}
-      {moderation && (
-        <CachedPhotos shown={moderation.photosCached === true} pending={pending} onRetry={() => submit("photos", () => clearHiddenPhotos({ kind, id }), "As fotos foram limpas.")} />
-      )}
+      <PhotoPurgeStatus moderation={moderation} pending={pending} onRetry={() => submit("photos", () => clearHiddenPhotos({ kind, id }), "Nova tentativa iniciada.")} />
       {!moderation && (
         <HideFields
           id={`${fieldId}-rule`}

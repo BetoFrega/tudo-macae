@@ -7,7 +7,7 @@ import type { ClassifiedsReadOperation, ClassifiedsWriteOperation } from "@tudom
 import type { BusinessClaimMail } from "./businessClaimMail";
 import type { ClassifiedsActor } from "./classifiedsCapabilities";
 import { recordNoticeFailures } from "./db/classifiedsAdministratorDigest";
-import { createClassifiedsHistorySource, createClassifiedsModerationStore, deletionHistoryId, isNoticeWithheld, markNoticesFailed, markPhotosCached, publicPhotosOf } from "./db/classifiedsModeration";
+import { createClassifiedsHistorySource, createClassifiedsModerationStore, deletionHistoryId, isNoticeWithheld, markNoticesFailed, publicPhotosOf, setPhotoPurge } from "./db/classifiedsModeration";
 import { isSyntheticJourneyEmail } from "./humanChallenge";
 import { moderationMails } from "./moderationMail";
 import { noticeCause } from "./noticeCause";
@@ -19,6 +19,8 @@ export interface ModerationAccounts {
 }
 export type PurgeCachedPhotos = (photos: { ownerKind: "ad" | "profile"; path: string }[]) => Promise<string[]>;
 type ModerationDependencies = {
+  /** Keeps the invocation alive for work that ends after the response; absent, the response waits. */
+  waitUntil?: ((work: Promise<unknown>) => void) | undefined;
   purgeCachedPhotos?: PurgeCachedPhotos | undefined;
   persistence: ClassifiedsPersistence; now(): number; correlationId: string; environment?: string | undefined; release?: string | undefined;
   sendMail?: ((mail: BusinessClaimMail) => Promise<void>) | undefined; publicOrigin?: string | undefined;
@@ -27,22 +29,22 @@ type ModerationDependencies = {
 
 const moderationWarning = (dependencies: ModerationDependencies) => (event: string, details: Record<string, unknown>) => console.warn(JSON.stringify({ severity: "WARNING", event, service: "api-worker", environment: dependencies.environment ?? "unknown", release: dependencies.release ?? "unknown", correlationId: dependencies.correlationId, outcome: "failed", ...details }));
 
-/** The hide already committed and the origin already refuses its photos; what the CDN still holds is cleared here. Resolves with whether nothing stayed cached; a failure is reported and kept on the hide. */
-async function clearCachedPhotos(dependencies: ModerationDependencies, target: ModerationTargetInput) {
-  const { persistence, purgeCachedPhotos } = dependencies;
-  if (!purgeCachedPhotos) return true;
-  const report = (causeCode: string) => moderationWarning(dependencies)("moderation_photo_purge_failed", { targetKind: target.kind, targetId: target.id, causeCode });
-  try {
-    const causes = await purgeCachedPhotos(await publicPhotosOf(persistence, target))
-      .catch((error: unknown) => [error instanceof Error ? error.name : "unknown"]);
-    if (causes.length > 0) report([...new Set(causes)].sort().join(","));
-    await markPhotosCached(persistence, target, causes.length > 0);
-    return causes.length === 0;
-  }
-  catch (error) {
-    report(error instanceof Error ? error.name : "unknown");
-    return false;
-  }
+/** The origin already refuses the photos of hidden content; this clears what the CDN still holds. A failure is reported and kept on the hide, which already carries the pending purge. */
+async function purgeHiddenPhotos(dependencies: ModerationDependencies, target: ModerationTargetInput) {
+  const { persistence, now, purgeCachedPhotos = async () => [] } = dependencies;
+  const warn = (event: string, causeCode: string) => moderationWarning(dependencies)(event, { targetKind: target.kind, targetId: target.id, causeCode });
+  const causeOf = (error: unknown) => error instanceof Error ? error.name : "unknown";
+  const causes = await publicPhotosOf(persistence, target).then(purgeCachedPhotos).catch((error: unknown) => [causeOf(error)]);
+  if (causes.length > 0) warn("moderation_photo_purge_failed", [...new Set(causes)].sort().join(","));
+  await setPhotoPurge(persistence, target, causes.length > 0 ? { startedAt: now(), failed: true } : undefined)
+    .catch((error: unknown) => warn("moderation_photo_purge_unrecorded", causeOf(error)));
+}
+
+/** Cloudflare may take longer than the web client waits, and a hide without an answer leaves the public pages cached; so the purge outlives the request. */
+async function startPhotoPurge(dependencies: ModerationDependencies, target: ModerationTargetInput) {
+  const purge = purgeHiddenPhotos(dependencies, target);
+  if (dependencies.waitUntil) dependencies.waitUntil(purge);
+  else await purge;
 }
 
 /** The decision already committed; a failed notice is reported, kept for the daily digest and marked in the history, never retried by repeating the decision. */
@@ -112,7 +114,7 @@ const noRoleChanges: HistorySource = { read: async () => ({ items: [], more: fal
 
 export function createClassifiedsModeration(dependencies: ModerationDependencies & { notify: ReturnType<typeof createModerationNotifier> }) {
   const { persistence, now, notify, moderationAccounts } = dependencies;
-  const moderation = createModeration({ store: createClassifiedsModerationStore(persistence), now, notify, clearPhotos: target => clearCachedPhotos(dependencies, target), released: async () => await dependencies.moderationReleased?.() === true });
+  const moderation = createModeration({ store: createClassifiedsModerationStore(persistence), now, notify, clearPhotos: target => startPhotoPurge(dependencies, target), released: async () => await dependencies.moderationReleased?.() === true });
   const history = createAdministrativeHistory({
     sources: { classifieds: createClassifiedsHistorySource(persistence), roles: moderationAccounts?.roleChanges ?? noRoleChanges },
     accounts: async ids => moderationAccounts?.find(ids) ?? new Map<string, HistoryAccount>(),
@@ -129,7 +131,10 @@ export function createClassifiedsModeration(dependencies: ModerationDependencies
         case "moderation.keep": return moderation.keep(actor, input);
         case "moderation.clearPhotos": {
           if (!actor.admin) throw new ModerationError("forbidden");
-          return { cleared: await clearCachedPhotos(dependencies, moderationTargetSchema.parse(input)) };
+          const target = moderationTargetSchema.parse(input);
+          if (!await setPhotoPurge(persistence, target, { startedAt: now() })) throw new ModerationError("not-hidden");
+          await startPhotoPurge(dependencies, target);
+          return null;
         }
         case "moderation.requestReview": return moderation.requestReview(actor, input);
       }

@@ -53,6 +53,15 @@ test("a notice charges 10 points once per press, reaches only consenting confirm
   expect(quote.parse((await capability("offerNotices.quote", { adId: "bolo" }, { ...owner, accounts, now: now + 15 * day })).value)).toMatchObject({ balance: 0, refusal: "insufficient-points" });
 });
 
+test("a notice the mail service refused entirely returns its points and week in D1", async () => {
+  await seedStore();
+  const refused = await capability("offerNotices.send", { adId: "bolo", idempotencyKey: crypto.randomUUID() }, { ...owner, accounts, refusedMail: ["bia@example.test"] });
+  expect(refused.value).toEqual({ outcome: "undelivered", failed: 1 });
+  expect(await (await classifiedsDatabase()).prepare("SELECT count(*) AS spends FROM classifieds_point_spends").first()).toEqual({ spends: 0 });
+  expect(quote.parse((await capability("offerNotices.quote", { adId: "bolo" }, { ...owner, accounts })).value))
+    .toEqual({ businessId: "bolos", businessTitle: "Bolos da Ana", adId: "bolo", adTitle: "Bolo de pote", price: 10, balance: 20, recipients: 1 });
+});
+
 test("a notice that only part of the mail service accepted logs how many failed, without addresses", async () => {
   await seedStore();
   const confirmed = accounts.map(account => ({ ...account, emailVerified: true }));

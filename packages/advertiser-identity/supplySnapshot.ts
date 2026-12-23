@@ -1,6 +1,6 @@
 import type { AdStatus } from "@tudomacae/ads/types";
 import { adStatus, canDiscoverAd } from "@tudomacae/ads/visibility";
-import { formatSaoPauloDateTimeInput } from "@tudomacae/civil-time";
+import { saoPauloDayAndHour } from "@tudomacae/civil-time";
 import { toBusiness, type ActiveActivityAreas } from "./lib/businessCatalogRules";
 import { identityTypeOf, isClaimableAdvertiserProfile, type AdvertiserProfileData } from "./model";
 
@@ -51,7 +51,7 @@ type SupplySnapshotRow = Record<typeof supplySnapshotColumns[number], string | n
 
 /** The calendar day in Macaé, `YYYY-MM-DD`, that names one snapshot. */
 export function supplySnapshotDate(now: number): string {
-  return formatSaoPauloDateTimeInput(now).slice(0, 10);
+  return saoPauloDayAndHour(now).day;
 }
 
 /** Empty without an owning account, so a Negócio reivindicável is neither internal nor external supply. */

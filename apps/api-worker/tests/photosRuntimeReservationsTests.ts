@@ -5,7 +5,7 @@ import { createClassifiedsPersistence } from "../classifieds";
 import { createD1PhotoStore } from "../classifiedsPhotos";
 import { photoLeaseMs } from "@tudomacae/classifieds-photos";
 import { now, runtime, options, gates, call, startRuntime, upload, photo, png, classifiedsDatabase } from "./photosRuntimeHarness";
-test("scheduled entrypoint retires bounded expired reservations across events while qualification off preserves them", async () => {
+test("scheduled entrypoint retires bounded expired reservations across events", async () => {
   const paths: string[] = [];
   for (let index = 0; index < 26; index++) {
     const id = `expired-${index}`;
@@ -24,13 +24,12 @@ test("scheduled entrypoint retires bounded expired reservations across events wh
     return (await store.transact(tx => tx.photo(path)))?.status;
   };
   const env = options.workers![0]!.config.env!;
-  for (const value of ["production", "off", "unavailable"]) {
-    Object.assign(env, { QUALIFICATION: { type: "json", value } });
-    await runtime.setOptions(options);
-    expect(await (await runtime.getWorker()).scheduled({ scheduledTime })).toMatchObject({ outcome: "ok" });
-    expect(await Promise.all(paths.map(status))).toEqual(Array.from({ length: 26 }, () => "reserved"));
-  }
-  Object.assign(env, { QUALIFICATION: { type: "json", value: "d1" } });
+  // The production composition reads the real clock, which these reservations outlive.
+  Object.assign(env, { PRODUCTION_WORKER: { type: "json", value: true } });
+  await runtime.setOptions(options);
+  expect(await (await runtime.getWorker()).scheduled({ scheduledTime })).toMatchObject({ outcome: "ok" });
+  expect(await Promise.all(paths.map(status))).toEqual(Array.from({ length: 26 }, () => "reserved"));
+  Object.assign(env, { PRODUCTION_WORKER: { type: "json", value: false } });
   await runtime.setOptions(options);
   expect(await (await runtime.getWorker()).scheduled({ scheduledTime })).toMatchObject({ outcome: "ok" });
   expect((await Promise.all(paths.map(status))).filter(value => value === "retired")).toHaveLength(25);

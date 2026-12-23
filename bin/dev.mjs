@@ -45,7 +45,6 @@ try {
   const { startAuthenticationFixture } = await import("../apps/api-worker/testing.mjs");
   workerFixture = await startAuthenticationFixture({
     publicOrigin: CANONICAL_APP_ORIGIN,
-    classifiedsQualification: true,
     mediaUploadOrigin: appUrl(),
     configurationFile,
   });

@@ -14,16 +14,6 @@ function maintenanceEvent(env: Env, event: string, operationId: string) {
   };
 }
 
-async function isQualified(dependencies: WorkerDependencies) {
-  try {
-    return (await dependencies.classifiedsQualification?.()) === true;
-  }
-  catch {
-    // An unavailable preparation control keeps maintenance closed.
-    return false;
-  }
-}
-
 /** Logs a task's failure under its own event and rethrows it; `run` returns the fields of a completion worth logging. */
 async function runTask(env: Env, event: string, operationId: string, run: () => Promise<Record<string, unknown> | undefined>) {
   try {
@@ -89,10 +79,9 @@ function purgeTrash(dependencies: WorkerDependencies, env: Env, operationId: str
   });
 }
 
-/** One hourly trigger qualifies once and runs every task under one operation id; a failure in one never skips the others. */
+/** One hourly trigger runs every task under one operation id; a failure in one never skips the others. */
 export async function runClassifiedsMaintenance(dependencies: WorkerDependencies, env: Env, now: number) {
   const operationId = crypto.randomUUID();
-  if (!(await isQualified(dependencies))) return;
   const failure = (await Promise.allSettled([sweepPhotos(dependencies, env, operationId), expireAudits(dependencies, env, operationId, now), exportSupplySnapshot(dependencies, env, operationId, now), sendBusinessInvitationStage(dependencies, env, operationId, "invitation"), sendBusinessInvitationStage(dependencies, env, operationId, "reminder"), purgeTrash(dependencies, env, operationId, now)]))
     .find(result => result.status === "rejected");
   if (failure) throw failure.reason;

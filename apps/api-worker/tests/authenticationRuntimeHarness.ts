@@ -60,11 +60,6 @@ export function restartRuntime() {
   return runtime;
 }
 
-export async function disposeRuntime() {
-  await runtime?.dispose();
-  runtime = undefined;
-}
-
 export const siteverifyRequests: URLSearchParams[] = [];
 /** Every outbound request other than siteverify; the fixture answers each with 503. */
 export const unexpectedOutboundRequests: string[] = [];
@@ -79,7 +74,7 @@ async function applyMigrations(target: Miniflare, folder: string) {
   }
 }
 
-export async function start(activate = true, classifiedsQualification = false, humanChallenge = false) {
+export async function start(activate = true, humanChallenge = false) {
   siteverifyRequests.length = 0;
   unexpectedOutboundRequests.length = 0;
   emails.length = 0;
@@ -99,7 +94,6 @@ export async function start(activate = true, classifiedsQualification = false, h
           compatibilityDate: "2026-09-25",
           compatibilityFlags: ["nodejs_compat"],
           env: {
-            CLASSIFIEDS_QUALIFICATION: { type: "json", value: classifiedsQualification ? "d1" : "off" },
             WORKERS_ENVIRONMENT: { type: "json", value: "production" },
             TEST_SERVICE_TOKEN: { type: "json", value: fixtureServiceToken },
             MAILBOX: {

@@ -18,15 +18,15 @@ test("every Hosted image handle is released after reads, deliveries, probes, che
   const generation = await objects.create(record, bytes);
   const stored = { ...record, generation };
   await expectReleased(p, () => objects.read(stored));
-  await expectReleased(p, () => objects.deliver!(stored, { width: 640, format: "webp" }));
-  await expectReleased(p, () => objects.deliver!(stored, { width: 640, format: "webp" }, true));
+  await expectReleased(p, () => objects.deliver(stored, { width: 640, format: "webp" }));
+  await expectReleased(p, () => objects.deliver(stored, { width: 640, format: "webp" }, true));
   await expectReleased(p, () => objects.head(stored));
   p.items.get(generation)!.metadata.requireSignedURLs = false;
   await expectReleased(p, () => expect(objects.read(stored)).rejects.toMatchObject({ code: "unavailable" }));
   await expectReleased(p, () => expect(objects.head(stored)).rejects.toMatchObject({ code: "unavailable" }));
   p.items.get(generation)!.metadata.draft = true;
   await expectReleased(p, async () => expect(await objects.read(stored)).toBeNull());
-  await expectReleased(p, async () => expect(await objects.deliver!(stored, { width: 640, format: "webp" })).toBeNull());
+  await expectReleased(p, async () => expect(await objects.deliver(stored, { width: 640, format: "webp" })).toBeNull());
   await expectReleased(p, () => objects.retire(stored));
   expect(p.items.has(generation)).toBe(false);
 });
@@ -49,7 +49,7 @@ test("a provider failure still releases its handle and surfaces the failure inst
   p.reply(() => {
     throw new Error("variant fetch failed");
   });
-  await expectReleased(p, () => expect(objects.deliver!(stored, { width: 640, format: "webp" })).rejects.toMatchObject({ code: "unavailable" }));
+  await expectReleased(p, () => expect(objects.deliver(stored, { width: 640, format: "webp" })).rejects.toMatchObject({ code: "unavailable" }));
 });
 
 test("a release failure names the capability that composed the adapter", async () => {

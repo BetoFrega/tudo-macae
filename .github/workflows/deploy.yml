@@ -22,40 +22,15 @@ jobs:
       cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 75
-    outputs:
-      sha: ${{ steps.candidate.outputs.sha }}
+    env:
+      RELEASE_SHA: ${{ github.sha }}
     steps:
-      - name: Fix the candidate for this run
-        id: candidate
-        env:
-          DEFAULT_SHA: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-
-          candidate="$DEFAULT_SHA"
-          if ! [[ "$candidate" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "::error::Informe um SHA completo de 40 caracteres."
-            exit 1
-          fi
-
-          echo "sha=$candidate" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
           lfs: true
           persist-credentials: false
-      - name: Require a SHA already on main
-        env:
-          SHA: ${{ steps.candidate.outputs.sha }}
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$SHA"
-          git merge-base --is-ancestor "$SHA" origin/main
-      - name: Require Worker delivery support in the selected SHA
-        run: test -f bin/deploy-workers-production.mjs
-      - name: Require API Worker delivery support in the selected SHA
-        run: test -f bin/deploy-api-worker-production.mjs
       - uses: pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e # v3.1.2
         with:
           runtime: node@24
@@ -63,39 +38,25 @@ jobs:
           install: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
-      # The selected SHA builds the web Worker the way its own delivery script will.
+      # The same build that the delivery script publishes.
       - name: Build web Worker before production mutation
-        env:
-          RELEASE_SHA: ${{ steps.candidate.outputs.sha }}
-        run: |
-          if test -f cloudflare.config.ts; then
-            CLOUDFLARE_ENV=production WEB_ASSET_RELEASE="$RELEASE_SHA" SOURCE_SHA="$RELEASE_SHA" pnpm exec vite build --config vite.vinext.config.ts --logLevel warn
-          else
-            CLOUDFLARE_ENV=production WEB_ASSET_RELEASE="$RELEASE_SHA" pnpm exec vite build --config vite.vinext.config.ts --logLevel warn
-            # The build's Wrangler redirect makes later Wrangler runs in apps/* refuse their own config.
-            rm -rf .wrangler/deploy
-          fi
+        run: CLOUDFLARE_ENV=production WEB_ASSET_RELEASE="$RELEASE_SHA" SOURCE_SHA="$RELEASE_SHA" pnpm exec vite build --config vite.vinext.config.ts --logLevel warn
       # The bundle that production will serve must answer pages before anything is published.
       - name: Smoke the web Worker bundle before production mutation
         env:
           XDG_CONFIG_HOME: /tmp/wrangler-config
-        run: |
-          if { test -f cloudflare.config.ts || test -f wrangler.web.jsonc; } && test -f bin/web-bundle-smoke.mjs; then
-            node bin/web-bundle-smoke.mjs
-          else
-            echo "::notice::The selected SHA predates the web Worker bundle smoke."
-          fi
+        run: node bin/web-bundle-smoke.mjs
       # The PR Checks run turbo only on affected apps; delivery checks every app at this SHA.
-      - name: Type-check, build and test every Worker app
+      # The Worker contracts and unit tier steps below run every app's tests.
+      - name: Type-check and build every Worker app
         env:
-          RELEASE_SHA: ${{ steps.candidate.outputs.sha }}
           XDG_CONFIG_HOME: /tmp/wrangler-config
-        run: pnpm exec turbo run typecheck build test --filter='!//' --filter='!@tudomacae/e2e' --filter='!./packages/*' --only --concurrency=2
+        run: pnpm exec turbo run typecheck build --filter='!//' --filter='!@tudomacae/e2e' --filter='!./packages/*' --only --concurrency=2
       - name: Check the public images delivery script
         run: node --test apps/public-images/deploy.test.mjs
       - run: pnpm run lint
         env:
-          DOMAIN_SEAMS_BASE: ${{ steps.candidate.outputs.sha }}^
+          DOMAIN_SEAMS_BASE: ${{ github.sha }}^
       - name: Check Worker HTTP, authorization and persistence contracts
         run: pnpm run test:worker
       - name: Check Vitest unit tier
@@ -154,7 +115,7 @@ jobs:
     permissions:
       contents: read
     env:
-      RELEASE_SHA: ${{ needs.checks.outputs.sha }}
+      RELEASE_SHA: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -241,7 +202,7 @@ jobs:
     permissions:
       contents: read
     env:
-      RELEASE_SHA: ${{ needs.checks.outputs.sha }}
+      RELEASE_SHA: ${{ github.sha }}
       CLOUDFLARE_ACCOUNT_ID: abd87961a304b923acbc329f0b0d1919
       CLOUDFLARE_ZONE_ID: 7d4facb5dc453abcb1bf72c6508245cc
     steps:
@@ -285,7 +246,7 @@ jobs:
       - name: Update the delivery correction ticket
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_SHA: ${{ needs.checks.outputs.sha || github.sha }}
+          RELEASE_SHA: ${{ github.sha }}
           CHECKS_RESULT: ${{ needs.checks.result }}
           PRODUCTION_RESULT: ${{ needs.production.result }}
           WORKERS_RESULT: ${{ needs.workers.result }}

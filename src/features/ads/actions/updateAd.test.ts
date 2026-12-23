@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser
 import { updateAdUseCase } from "../../../integrations/ads/use-cases/updateAdUseCase";
 import { verifyAdOwnershipUseCase } from "../../../integrations/ads/use-cases/verifyAdOwnershipUseCase";
 import { updateAd } from "./updateAd";
+import { AdOperationError } from "@tudomacae/ads/operationError";
 import { PublicationRequirementError } from "@tudomacae/ads/publicationEligibility";
 
 vi.mock("next/cache", () => ({
@@ -203,6 +204,14 @@ describe("updateAd", () => {
       adId: "ad-1",
     });
     expect(updateAdUseCase).not.toHaveBeenCalled();
+  });
+
+  test("tells the owner what stops an ad from leaving a hidden Negócio, without logging a failure", async () => {
+    vi.mocked(updateAdUseCase).mockRejectedValue(new AdOperationError("conflict", "A administração ocultou este negócio."));
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(updateAd("ad-1", adFormData())).resolves.toEqual({ success: false, reason: "technical", error: "A administração ocultou este negócio.", adId: "ad-1" });
+    expect(consoleError).not.toHaveBeenCalled();
   });
 
   test("logs an ownership or update failure and returns only generic copy", async () => {

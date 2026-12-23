@@ -2,35 +2,10 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
+import { categories, mocks } from "./AdvertiserProfileFormMocks";
 import AdvertiserProfileForm from "./AdvertiserProfileForm";
-import { categories, installResizeObserver } from "./AdvertiserProfileForm.fixtures";
-
-const mocks = vi.hoisted(() => ({ push: vi.fn(), update: vi.fn(), create: vi.fn(), upload: vi.fn(), capture: vi.fn(), reminder: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
-vi.mock("../actions/updateAdvertiserProfile", () => ({
-  updateAdvertiserProfile: mocks.update,
-}));
-vi.mock("../actions/createAdvertiserProfile", () => ({
-  createAdvertiserProfile: mocks.create,
-}));
-vi.mock("../actions/classifyAdvertiserProfile", () => ({
-  classifyAdvertiserProfile: vi.fn(),
-}));
-vi.mock("../actions/uploadProfilePhoto", () => ({
-  uploadProfilePhoto: mocks.upload,
-}));
-vi.mock("@tudomacae/media/imageProcessing", () => ({
-  validateImageFile: vi.fn(),
-  processImage: vi.fn(),
-  VALID_IMAGE_TYPES_ACCEPT: "image/*",
-}));
-vi.mock("posthog-js", () => ({ default: { capture: mocks.capture } }));
-vi.mock("@/features/authentication/accountReminderEvents", () => ({ notifyAccountReminderChanged: mocks.reminder }));
-
-installResizeObserver();
 
 beforeEach(() => {
-  vi.clearAllMocks();
   mocks.create.mockResolvedValue({ success: true, profileId: "profile-1", revision: 1 });
   mocks.update.mockResolvedValue({ success: true, revision: 2 });
 });

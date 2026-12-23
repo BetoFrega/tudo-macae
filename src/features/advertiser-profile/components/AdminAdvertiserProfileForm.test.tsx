@@ -16,12 +16,6 @@ vi.mock("@tudomacae/media/imageProcessing", () => ({ validateImageFile: vi.fn(),
 const categories = [{ id: "services", name: "Serviços", isActive: true, subcategories: [{ id: "repair", name: "Reparos", isActive: true }] }];
 const initialData = { title: "Oficina", contacts: [{ number: "22999999999", isWhatsapp: true }], activityAreas: [{ categoryId: "services", subcategoryId: "repair" }], revision: 2 };
 
-global.ResizeObserver = class ResizeObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-};
-
 beforeEach(() => {
   vi.clearAllMocks();
 });

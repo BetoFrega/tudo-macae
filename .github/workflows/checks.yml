@@ -106,3 +106,22 @@ jobs:
           lfs: true
       - uses: ./.github/actions/install-dependencies
       - run: pnpm run test:unit --shard=${{ matrix.shard }}/2
+
+  integration:
+    name: Integration tests
+    if: >-
+      !github.event.pull_request.draft
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/install-dependencies
+      - run: pnpm test --tier=integration --bail=1
+      - name: Retain sanitized test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: vitest-${{ github.run_id }}-${{ github.job }}-${{ github.run_attempt }}
+          path: test-results/vitest-logs/
+          retention-days: 7
+          if-no-files-found: error

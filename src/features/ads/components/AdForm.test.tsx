@@ -2,7 +2,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi, describe, it, expect, beforeEach, Mock } from "vitest";
-import { installDomPolyfills, mockActions, renderAdForm } from "./AdForm.fixtures";
+import { mockActions, renderAdForm } from "./AdForm.fixtures";
 
 // Mocks
 vi.mock("next/navigation", () => ({
@@ -23,7 +23,6 @@ vi.mock("@tudomacae/media/imageProcessing", () => ({
 describe("AdForm Component", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    installDomPolyfills();
   });
 
   it("renders correctly and auto-selects the first profile", async () => {

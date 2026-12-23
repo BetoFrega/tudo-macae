@@ -36,9 +36,10 @@ interface AdFormProps {
     images?: (AdImage & { url: string })[];
   };
   adId?: string;
+  savedHref?: string | undefined;
 }
 
-export default function AdForm({ initialData, adId }: AdFormProps) {
+export default function AdForm({ initialData, adId, savedHref }: AdFormProps) {
   const { user } = useAuth();
   const { profiles, profileManagementHref } = useAdFormContext();
 
@@ -56,6 +57,7 @@ export default function AdForm({ initialData, adId }: AdFormProps) {
   } = useAdFormLogic({
     initialData,
     adId,
+    savedHref,
   });
 
   const isEditing = !!adId;

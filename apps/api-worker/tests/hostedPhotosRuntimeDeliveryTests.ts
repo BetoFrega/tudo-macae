@@ -31,12 +31,12 @@ test("native delivery reads the reserved private variant without downloading ori
   const reads = p.originalReads();
   const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
   const version = await persistence.transferVersion();
-  expect(await objects.deliver!({ ...record, generation }, { width: 3840, format: "webp" })).toEqual({ bytes, mimeType: "image/webp", delivered: true });
+  expect(await objects.deliver({ ...record, generation }, { width: 3840, format: "webp" })).toEqual({ bytes, mimeType: "image/webp" });
   expect(p.deliveries).toEqual([{ url: expect.stringContaining(`/w1920?token=`), accept: "image/webp" }]);
   expect(p.originalReads()).toBe(reads);
   expect(await persistence.transferVersion()).toBe(version);
   p.items.get(generation)!.metadata.requireSignedURLs = false;
-  await expect(objects.deliver!({ ...record, generation }, { width: 128, format: "webp" })).rejects.toMatchObject({ code: "unavailable" });
+  await expect(objects.deliver({ ...record, generation }, { width: 128, format: "webp" })).rejects.toMatchObject({ code: "unavailable" });
   expect(p.deliveries).toHaveLength(1);
 });
 
@@ -46,7 +46,7 @@ test("native delivery accepts a variant larger than the upload limit", async () 
   const generation = await objects.create(record, bytes);
   const variant = new Uint8Array(photoByteLimit + 1);
   p.reply(() => new Response(variant, { headers: { "content-type": "image/jpeg" } }));
-  expect(await objects.deliver!({ ...record, generation }, { width: 1920, format: "jpeg" })).toEqual({ bytes: variant, mimeType: "image/jpeg", delivered: true });
+  expect(await objects.deliver({ ...record, generation }, { width: 1920, format: "jpeg" })).toEqual({ bytes: variant, mimeType: "image/jpeg" });
 });
 
 test("a delivery probe checks the signed variant without reading past its first chunk", async () => {
@@ -64,7 +64,7 @@ test("a delivery probe checks the signed variant without reading past its first 
       cancelled = true;
     },
   }), { headers: { "content-type": "image/avif" } }));
-  expect(await objects.deliver!({ ...record, generation }, { width: 1920, format: "avif" }, true)).toEqual({ bytes: new Uint8Array(), mimeType: "image/avif", delivered: true });
+  expect(await objects.deliver({ ...record, generation }, { width: 1920, format: "avif" }, true)).toEqual({ bytes: new Uint8Array(), mimeType: "image/avif" });
   expect(p.deliveries).toEqual([{ url: expect.stringContaining(`/w1920?token=`), accept: "image/avif" }]);
   expect(pulls).toBeLessThanOrEqual(2);
   expect(cancelled).toBe(true);
@@ -78,7 +78,7 @@ test.each(["declared oversized", "empty", "html", "failed"])("a delivery probe f
     status: failure === "failed" ? 403 : 200,
     headers: { "content-type": failure === "html" ? "text/html" : "image/webp", ...(failure === "declared oversized" ? { "content-length": String(photoDeliveryByteLimit + 1) } : {}) },
   }));
-  await expect(objects.deliver!({ ...record, generation }, { width: 128, format: "webp" }, true)).rejects.toMatchObject({ code: "unavailable" });
+  await expect(objects.deliver({ ...record, generation }, { width: 128, format: "webp" }, true)).rejects.toMatchObject({ code: "unavailable" });
 });
 
 test.each(["oversized", "empty", "html", "failed"])("native delivery fails closed on %s provider responses", async (failure) => {
@@ -88,7 +88,7 @@ test.each(["oversized", "empty", "html", "failed"])("native delivery fails close
   p.reply(() => new Response(failure === "oversized" ? new Uint8Array(photoDeliveryByteLimit + 1) : failure === "empty" ? new Uint8Array() : bytes, {
     status: failure === "failed" ? 403 : 200, headers: { "content-type": failure === "html" ? "text/html" : "image/webp" },
   }));
-  await expect(objects.deliver!({ ...record, generation }, { width: 128, format: "webp" })).rejects.toMatchObject({ code: "unavailable" });
+  await expect(objects.deliver({ ...record, generation }, { width: 128, format: "webp" })).rejects.toMatchObject({ code: "unavailable" });
   expect(p.deliveries).toHaveLength(1);
 });
 
@@ -108,7 +108,7 @@ test("native delivery rechecks publication after provider fetch and never serves
   const png = new Uint8Array(await sharp({ create: { width: 2, height: 2, channels: 3, background: "white" } }).png().toBuffer());
   const linked = await photos.upload(actor, { ownerKind: "ad", ownerId: "ad", operationId: record.operationId, expectedRevision: 1, mimeType: "image/png", bytes: png });
   const delivery = { width: 128, format: "webp" as const };
-  expect(await photos.readAd("ad", linked.id, undefined, false, delivery)).toMatchObject({ delivered: true });
+  expect(await photos.readAd("ad", linked.id, undefined, false, delivery)).toMatchObject({ mimeType: "image/webp" });
   p.beforeDelivery(async () => {
     await persistence.transact(null, async (tx) => {
       const ad = (await tx.read("ad", "ad"))!;

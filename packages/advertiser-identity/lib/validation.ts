@@ -86,10 +86,6 @@ export const getAdvertiserProfileSchema = z.object({
   id: z.string().min(1, "Profile ID is required"),
 });
 
-export const deleteAdvertiserProfileSchema = z.object({
-  id: z.string().min(1, "Profile ID is required"),
-});
-
 // Type exports
 export type CreateAdvertiserProfileInput = z.infer<
   typeof createAdvertiserProfileSchema
@@ -99,12 +95,6 @@ export type UpdateAdvertiserProfileInput = z.infer<
 >;
 export type ClassifyAdvertiserProfileInput = z.infer<
   typeof classifyAdvertiserProfileSchema
->;
-export type GetAdvertiserProfileInput = z.infer<
-  typeof getAdvertiserProfileSchema
->;
-export type DeleteAdvertiserProfileInput = z.infer<
-  typeof deleteAdvertiserProfileSchema
 >;
 
 export const advertiserProfileFormSchema = z.object({

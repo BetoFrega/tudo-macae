@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, it, expect, vi, beforeAll } from "vitest";
+import { describe, it, expect } from "vitest";
 import { useForm } from "react-hook-form";
 import { Form } from "@tudomacae/react-primitives/form";
 import { AdFormProfileSelect } from "./AdFormProfileSelect";
@@ -12,18 +12,6 @@ const mockProfiles = [
 ];
 
 describe("AdFormProfileSelect", () => {
-  beforeAll(() => {
-    global.ResizeObserver = class ResizeObserver {
-      observe() { }
-      unobserve() { }
-      disconnect() { }
-    };
-    window.HTMLElement.prototype.scrollIntoView = vi.fn();
-    window.HTMLElement.prototype.hasPointerCapture = vi.fn();
-    window.HTMLElement.prototype.setPointerCapture = vi.fn();
-    window.HTMLElement.prototype.releasePointerCapture = vi.fn();
-  });
-
   it("renders with profiles", async () => {
     const TestComponent = () => {
       const form = useForm({ defaultValues: { advertiserProfileId: "" } });

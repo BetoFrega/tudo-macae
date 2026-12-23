@@ -1,4 +1,5 @@
 import { saoPauloDayAndHour } from "@tudomacae/civil-time";
+import type { ModerationTargetKind } from "./moderation";
 import { identityTypeOf, isClaimableAdvertiserProfile, type AdvertiserProfileData } from "./model";
 
 /** The hour of the Macaé day from which the digest may go out. */
@@ -25,12 +26,21 @@ export interface DigestAd {
 }
 
 /** A claim notice that did not reach at least one of its recipients. */
-export interface NoticeFailure {
+export interface ClaimNoticeFailure {
   businessId: string;
   businessTitle: string;
   audience: "administrators" | "claimant" | "owner";
   at: number;
 }
+
+/** The same for a notice about hidden, restored or deleted content, which may no longer have a page of its own. */
+export interface ModerationNoticeFailure {
+  moderated: { kind: ModerationTargetKind; title: string };
+  audience: "administrators" | "owner";
+  at: number;
+}
+
+export type NoticeFailure = ClaimNoticeFailure | ModerationNoticeFailure;
 
 export interface AdministratorDigestNews {
   /** Perfis created after `since`; the digest itself keeps only Negócios. */

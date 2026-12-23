@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@tudomacae/react-primitives/button";
-import { identityTypeOf, isClaimableAdvertiserProfile } from "@tudomacae/advertiser-identity/model";
+import { isClaimableAdvertiserProfile } from "@tudomacae/advertiser-identity/model";
 import { ownerAccounts } from "@/components/admin-list/ownerAccount";
 import { getAllAdvertiserProfiles } from "@/features/advertiser-profile/actions/getAllAdvertiserProfiles";
 import { AdminAdvertiserProfileList, type AdminProfile } from "@/features/advertiser-profile/components/AdminAdvertiserProfileList";
@@ -13,12 +13,11 @@ export default async function AdminProfilesPage() {
   const [profiles, users] = await Promise.all([getAllAdvertiserProfiles(), listUsers()]);
   const ownerOf = ownerAccounts(users);
   const rows = profiles.map((profile): AdminProfile => {
-    const identityType = identityTypeOf(profile);
     const owner = ownerOf(profile.userId);
     return {
       id: profile.id, title: profile.title, claimable: isClaimableAdvertiserProfile(profile), trashed: profile.trashedAt !== undefined,
       phones: (profile.contacts ?? []).map(contact => contact.number), createdAt: profile.createdAt, updatedAt: profile.updatedAt,
-      ...(identityType ? { identityType } : {}), ...(owner ? { owner } : {}),
+      ...(owner ? { owner } : {}),
     };
   });
 

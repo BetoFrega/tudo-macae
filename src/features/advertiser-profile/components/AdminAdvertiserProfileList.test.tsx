@@ -8,10 +8,10 @@ vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(w
 
 const base = { claimable: false, trashed: false, phones: [], createdAt: Date.UTC(2026, 9, 8) };
 const profiles: AdminProfile[] = [
-  { ...base, id: "claimable", title: "Oficina Central", identityType: "business", claimable: true, phones: ["2227591234"] },
-  { ...base, id: "owned", title: "Padaria São João", identityType: "business", owner: { email: "joana@example.com" } },
-  { ...base, id: "person", title: "Pedro", identityType: "personal", owner: {} },
-  { ...base, id: "trashed", title: "Mercado antigo", identityType: "business", claimable: true, trashed: true },
+  { ...base, id: "claimable", title: "Oficina Central", claimable: true, phones: ["2227591234"] },
+  { ...base, id: "owned", title: "Padaria São João", owner: { email: "joana@example.com" } },
+  { ...base, id: "person", title: "Pedro", owner: {} },
+  { ...base, id: "trashed", title: "Mercado antigo", claimable: true, trashed: true },
 ];
 
 const listedTitles = () => screen.getAllByRole("link", { name: "Editar" }).map(link => link.getAttribute("href")?.split("/").at(-1));
@@ -21,8 +21,7 @@ beforeEach(() => window.history.replaceState(null, "", "/admin/perfis"));
 test.each([
   ["Todos (4)", ["claimable", "owned", "person", "trashed"]],
   ["Reivindicáveis (1)", ["claimable"]],
-  ["Negócios com dono (1)", ["owned"]],
-  ["Pessoas (1)", ["person"]],
+  ["Com dono (2)", ["owned", "person"]],
   ["Na lixeira (1)", ["trashed"]],
 ])("the filter %s lists only its profiles", async (filter, expected) => {
   render(<AdminAdvertiserProfileList profiles={profiles} />);

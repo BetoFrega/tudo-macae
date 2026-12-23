@@ -21,8 +21,6 @@ import { useAdminList, type AdminListFilter } from "@/components/admin-list/useA
 export interface AdminProfile {
   id: string;
   title: string;
-  /** Absent on an owned Perfil its owner never classified. */
-  identityType?: "personal" | "business";
   claimable: boolean;
   trashed: boolean;
   owner?: OwnerAccount;
@@ -34,8 +32,7 @@ export interface AdminProfile {
 const filters: [AdminListFilter<AdminProfile>, ...AdminListFilter<AdminProfile>[]] = [
   { value: "todos", label: "Todos", includes: () => true },
   { value: "reivindicaveis", label: "Reivindicáveis", includes: profile => profile.claimable && !profile.trashed },
-  { value: "negocios", label: "Negócios com dono", includes: profile => profile.identityType === "business" && !profile.claimable && !profile.trashed },
-  { value: "pessoas", label: "Pessoas", includes: profile => profile.identityType === "personal" && !profile.trashed },
+  { value: "com-dono", label: "Com dono", includes: profile => !profile.claimable && !profile.trashed },
   { value: "lixeira", label: "Na lixeira", includes: profile => profile.trashed },
 ];
 

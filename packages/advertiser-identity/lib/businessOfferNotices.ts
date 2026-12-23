@@ -50,6 +50,8 @@ export interface BusinessOfferNoticeStore {
   spend(spend: OfferNoticeSpend, guard: { earned: number; notBefore: number }): Promise<boolean>;
   /** Removes a spend whose notice reached nobody, returning its points and its weekly slot. */
   refund(id: string): Promise<void>;
+  /** Keeps on the spend how many messages the mail service accepted, so a repeated press reports that count. */
+  recordAccepted(id: string, recipients: number): Promise<void>;
 }
 
 export interface OfferNoticeMessage {
@@ -160,6 +162,7 @@ export function createBusinessOfferNotices(dependencies: {
         await store.refund(spend.id);
         return { outcome: "undelivered" };
       }
+      if (accepted < recipients.length) await store.recordAccepted(spend.id, accepted);
       return { outcome: "sent", businessId: business.id, recipients: accepted, balance: Math.max(0, quote.balance - offerNoticePrice), replayed: false };
     },
   };

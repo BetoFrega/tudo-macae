@@ -63,5 +63,8 @@ export function createClassifiedsOfferNoticeStore(dependencies: { persistence: C
     async refund(id) {
       await database.prepare("DELETE FROM classifieds_point_spends WHERE id = ?").bind(id).run();
     },
+    async recordAccepted(id, recipients) {
+      await database.prepare("UPDATE classifieds_point_spends SET recipients = ? WHERE id = ?").bind(recipients, id).run();
+    },
   };
 }

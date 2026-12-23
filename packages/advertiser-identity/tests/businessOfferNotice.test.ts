@@ -36,6 +36,9 @@ function notices(options: { earned?: number; favoriters?: OfferNoticeCandidate[]
       refund: async (id) => {
         spends.delete(id);
       },
+      recordAccepted: async (id, recipients) => {
+        spends.set(id, { ...spends.get(id)!, recipients });
+      },
     },
   });
   return { module: subject, sent, spends, later: (ms: number) => (now += ms) };
@@ -91,6 +94,12 @@ describe("new-ad notice", () => {
     const { module, spends } = notices({ favoriters: [consented("bia")], failing: ["bia@example.test"] });
     expect(await module.send({ ...owner, idempotencyKey: "k" })).toEqual({ outcome: "undelivered" });
     expect(spends.size).toBe(0);
+  });
+
+  test("a repeated press reports only the messages the mail service accepted", async () => {
+    const { module } = notices({ failing: ["caio@example.test"] });
+    expect(await module.send({ ...owner, idempotencyKey: "k" })).toMatchObject({ outcome: "sent", recipients: 1 });
+    expect(await module.send({ ...owner, idempotencyKey: "k" })).toMatchObject({ outcome: "sent", recipients: 1, replayed: true });
   });
 
   test("hides the notice of an Ad that is paused or owned by someone else", async () => {

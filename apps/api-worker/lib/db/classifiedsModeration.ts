@@ -61,7 +61,7 @@ export function createClassifiedsModerationStore(persistence: ClassifiedsPersist
 
 const moderationAudit = z.object({
   operation: z.enum(["hide", "restore", "keep", "request_review", "delete"]), actorId: z.string(), targetKind: z.enum(["business", "ad"]),
-  targetId: z.string(), title: z.string(), reason: z.string(), createdAt: z.number(),
+  targetId: z.string(), title: z.string(), reason: z.string(), ownerNotified: z.boolean(), createdAt: z.number(),
 });
 const claimAudit = z.object({ actorId: z.string(), businessId: z.string(), title: z.string().optional(), outcome: z.enum(["approved", "rejected"]), reason: z.string().optional(), createdAt: z.number() });
 const profileDeletionAudit = z.object({ actorId: z.string(), profileId: z.string(), title: z.string().optional(), reason: z.string().optional(), createdAt: z.number() });
@@ -70,7 +70,7 @@ function historyRecord(record: StoredRecord): AdministrativeHistoryRecord {
   const id = `${record.namespace ?? ""}:${record.id}`;
   if (record.namespace === moderationAuditNamespace) {
     const audit = parseStored(moderationAudit, record.body);
-    return { id, at: audit.createdAt, operation: audit.operation === "delete" ? "delete_ad" : audit.operation, actorId: audit.actorId, reason: audit.reason,
+    return { id, at: audit.createdAt, operation: audit.operation === "delete" ? "delete_ad" : audit.operation, actorId: audit.actorId, reason: audit.reason, ownerNotified: audit.ownerNotified,
       target: { kind: audit.targetKind, id: audit.targetId, title: audit.title } };
   }
   const claim = record.namespace === "business_claim_review" ? parseStored(claimAudit, record.body) : undefined;

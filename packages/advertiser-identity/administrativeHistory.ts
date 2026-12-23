@@ -12,6 +12,8 @@ export interface AdministrativeHistoryRecord {
   actorId: string;
   target: { kind: "business" | "ad" | "account"; id: string; title?: string };
   reason?: string;
+  /** Present for moderation: whether there was an owner to tell. */
+  ownerNotified?: boolean;
   /** Present for role changes: only the roles the change named. */
   roles?: { admin?: boolean; editor?: boolean };
 }

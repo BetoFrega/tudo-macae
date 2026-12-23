@@ -5,6 +5,7 @@ import { forbidden, unauthorized } from "next/navigation";
 import { adListingTags } from "@tudomacae/ads";
 import { identityDeletionCacheTag } from "@tudomacae/advertiser-identity/identityDeletion";
 import { ModerationError, moderationDecisionSchema, moderationReviewSchema, type ModerationResult } from "@tudomacae/advertiser-identity/moderation";
+import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
 import type { ModerationOutcome } from "./moderationOutcome";
 import { invalidateActivityAreaAdvertisers } from "@/features/advertiser-profile/actions/invalidateActivityAreaAdvertisers";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
@@ -21,17 +22,24 @@ function refreshPublicPages(result: ModerationResult) {
   revalidatePath("/");
 }
 
+function reportFailure(details: Record<string, unknown>) {
+  console.error(JSON.stringify({ event: "content_moderation.failed", ...operationalContext(), route: "server-action:content-moderation", ...details }));
+}
+
 async function run(operation: string, execute: () => Promise<ModerationResult>): Promise<ModerationOutcome> {
   try {
     const result = await execute();
-    if (result.ads.length > 0 || (result.kind === "business" && result.changed)) refreshPublicPages(result);
+    if (operation === "hide" || operation === "restore") refreshPublicPages(result);
     revalidatePath(result.kind === "ad" ? "/minha-conta/anuncios" : "/minha-conta/perfis");
     revalidatePath(result.kind === "ad" ? "/admin/anuncios" : "/admin/perfis");
     return { success: true };
   }
   catch (error) {
     if (error instanceof ModerationError) return { success: false, error: error.message };
-    console.error(JSON.stringify({ event: "content_moderation", ...operationalContext(), operation, outcome: "failed", cause: "unexpected", correlationId: crypto.randomUUID() }));
+    if (error instanceof ClassifiedsRequestError) {
+      if (!error.serverReportedFailure) reportFailure({ operation, outcome: "authority_failure", requestId: error.requestId, cause: error.code });
+    }
+    else reportFailure({ operation, outcome: "unexpected_failure", operationId: crypto.randomUUID(), cause: error instanceof Error ? error.name : "UnknownError" });
     return { success: false, error: "Não foi possível concluir. Tente novamente." };
   }
 }

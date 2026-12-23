@@ -2,11 +2,10 @@ import {
   createRoleAdministration,
   type ClaimPatch,
 } from "@tudomacae/authentication/claims";
+import { advertiserProfileAuditRetentionMs } from "@tudomacae/advertiser-identity/administration";
 import type { HistorySource } from "@tudomacae/advertiser-identity/administrativeHistory";
 import { TRPCError } from "@trpc/server";
 import z from "zod";
-/** Role changes are kept as long as every other administrative audit. */
-const roleChangeRetentionMs = 365 * 24 * 60 * 60 * 1000;
 
 type RoleChangeRow = { id: string; actorId: string; targetId: string; admin: number | null; editor: number | null; createdAt: number };
 const role = (name: "admin" | "editor", value: number | null) => (value === null ? {} : { [name]: value === 1 });
@@ -67,7 +66,7 @@ export async function updateIdentityRoles(
           statements.push(
             database
               .prepare("INSERT INTO role_change (id,actorId,targetId,admin,editor,createdAt,expiresAt) SELECT ?,?,?,?,?,?,? WHERE changes()=1")
-              .bind(crypto.randomUUID(), actor, target, admin, editor, now, now + roleChangeRetentionMs),
+              .bind(crypto.randomUUID(), actor, target, admin, editor, now, now + advertiserProfileAuditRetentionMs),
           );
         if (revoke)
           statements.push(

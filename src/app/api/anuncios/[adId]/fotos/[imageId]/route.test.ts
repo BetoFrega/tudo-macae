@@ -2,7 +2,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ read: vi.fn() }));
-vi.mock("@/packages/classifieds-api/photos", () => ({ classifiedsPhotos: () => ({ readAd: mocks.read }) }));
+vi.mock("@/packages/classifieds-api/photos", () => ({ classifiedsPhotoCredential: async () => ({ session: "session" }), classifiedsPhotos: () => ({ readAd: mocks.read }) }));
 
 import { GET } from "./route";
 import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
@@ -29,14 +29,14 @@ test("serves a photo only when the access use case authorizes it", async () => {
   expect(await response.text()).toBe("photo");
   mocks.read.mockResolvedValue(null);
   expect((await GET(request, { params })).status).toBe(404);
-  expect(mocks.read).toHaveBeenCalledWith(adId, imageId, false, {}, expect.any(String), undefined, undefined);
+  expect(mocks.read).toHaveBeenCalledWith(adId, imageId, false, { session: "session" }, expect.any(String), undefined, undefined);
 });
 
 test("bounded responsive width reaches the media reader", async () => {
   mocks.read.mockResolvedValue({ bytes: Buffer.from("photo"), mimeType: "image/webp" });
   const response = await GET(new Request(`${request.url}?w=384`), { params });
   expect(response.status).toBe(200);
-  expect(mocks.read).toHaveBeenCalledWith(adId, imageId, false, {}, expect.any(String), 384, undefined);
+  expect(mocks.read).toHaveBeenCalledWith(adId, imageId, false, { session: "session" }, expect.any(String), 384, undefined);
   expect((await GET(new Request(`${request.url}?w=9999`), { params })).status).toBe(400);
 });
 

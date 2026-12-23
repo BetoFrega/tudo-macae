@@ -7,7 +7,7 @@ test("hides with a reason, tells the owner once and keeps the first reason when 
   const moderation = createModeration(dependencies);
 
   expect(await moderation.hide(admin, { ...business, reason: " Golpe " })).toMatchObject({ changed: true, hidden: true, ads: ["ad-1", "ad-2"] });
-  expect(await moderation.hide(admin, { ...business, reason: "Outro" })).toMatchObject({ changed: false, hidden: true, ads: [] });
+  expect(await moderation.hide(admin, { ...business, reason: "Outro" })).toMatchObject({ changed: false, hidden: true, ads: ["ad-1", "ad-2"] });
 
   expect(state.target?.moderation).toEqual({ hiddenAt: 10, reason: "Golpe" });
   expect(state.audits).toEqual([{ operation: "hide", actorId: "admin", targetKind: "business", targetId: "oficina", title: "Oficina", reason: "Golpe", ownerNotified: true, at: 10 }]);
@@ -52,4 +52,13 @@ test("refuses anyone but an administrator, a missing reason, a personal profile 
   state.target = null;
   await expect(moderation.restore(admin, { ...business, reason: "Ok" })).rejects.toMatchObject({ code: "not-found" });
   expect(state.audits).toHaveLength(1);
+});
+
+test("nothing is decided when the Negócio's ads cannot be read", async () => {
+  const { state, dependencies } = moderationFixture();
+  dependencies.store.adsOf = async () => {
+    throw new Error("D1 unavailable");
+  };
+  await expect(createModeration(dependencies).hide(admin, { ...business, reason: "Golpe" })).rejects.toThrow("D1 unavailable");
+  expect(state.audits).toEqual([]);
 });

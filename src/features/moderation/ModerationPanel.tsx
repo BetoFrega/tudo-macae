@@ -27,7 +27,7 @@ function decisions(noun: string, moderation: ModerationHide | undefined): { valu
 
 /** Every decision needs a reason because the owner receives it and the history keeps it. */
 export function ModerationPanel({ kind, id, moderation, hasOwner }: { kind: ModerationTargetKind; id: string; moderation?: ModerationHide | undefined; hasOwner: boolean }) {
-  const { pending, error, confirmation, submit } = useModerationForm();
+  const { pending, error, confirmation, confirmationRef, submit } = useModerationForm();
   const [reason, setReason] = useState("");
   const [invalid, setInvalid] = useState(false);
   const fieldId = useId();
@@ -114,6 +114,8 @@ export function ModerationPanel({ kind, id, moderation, hasOwner }: { kind: Mode
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <p
+        ref={confirmationRef}
+        tabIndex={-1}
         role="status"
         className="
           text-sm font-medium text-primary

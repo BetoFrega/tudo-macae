@@ -74,7 +74,7 @@ export interface ModerationResult {
   hidden: boolean;
   profileId?: string;
   areas: ActivityArea[];
-  /** Every ad whose public page the operation changed. */
+  /** Every ad whose public page a hide or restore moves, also when repeated, so a retry repairs stale caches. */
   ads: string[];
 }
 
@@ -85,7 +85,9 @@ export interface ModerationResult {
  */
 export function createModeration(dependencies: { store: ModerationStore; now(): number; notify(notices: ModerationNotice[]): Promise<void> }) {
   const { store, now } = dependencies;
-  async function run(ref: { kind: ModerationTargetKind; id: string }, decide: (target: ModerationTarget) => { change: ModerationChange; notice?: ModerationNotice } | null) {
+  async function run(ref: { kind: ModerationTargetKind; id: string }, decide: (target: ModerationTarget) => { change: ModerationChange; notice?: ModerationNotice } | null, movesPages = false) {
+    // Read before the commit: a failure after it would leave the decision made with the owner and the caches untold.
+    const ads = !movesPages ? [] : ref.kind === "ad" ? [ref.id] : await store.adsOf(ref.id);
     let outcome: { target: ModerationTarget; change: ModerationChange | null; notice?: ModerationNotice | undefined } | undefined;
     await store.change(ref, (target) => {
       if (!target) throw new ModerationError("not-found");
@@ -94,11 +96,9 @@ export function createModeration(dependencies: { store: ModerationStore; now(): 
       return outcome.change;
     });
     const { target, change, notice } = outcome!;
-    const visibilityChanged = change?.audit.operation === "hide" || change?.audit.operation === "restore";
     const result: ModerationResult = {
       kind: ref.kind, id: ref.id, changed: change !== null, hidden: (change ? change.moderation : target.moderation ?? null) !== null,
-      ...(target.profileId ? { profileId: target.profileId } : {}), areas: target.areas,
-      ads: !visibilityChanged ? [] : ref.kind === "ad" ? [ref.id] : await store.adsOf(ref.id),
+      ...(target.profileId ? { profileId: target.profileId } : {}), areas: target.areas, ads,
     };
     if (notice) await dependencies.notify([notice]);
     return result;
@@ -122,12 +122,12 @@ export function createModeration(dependencies: { store: ModerationStore; now(): 
         // Two administrators hiding at once would otherwise replace the reason the owner already received.
         if (subject.moderation) return null;
         return decision(ref, subject, "hide", actorId, reason, { hiddenAt: now(), reason }, "hidden");
-      });
+      }, true);
     },
     async restore(actor: { uid: string; admin: boolean }, input: unknown) {
       const actorId = administrator(actor);
       const { reason, ...ref } = moderationDecisionSchema.parse(input);
-      return run(ref, subject => subject.moderation ? decision(ref, subject, "restore", actorId, reason, null, "restored") : null);
+      return run(ref, subject => subject.moderation ? decision(ref, subject, "restore", actorId, reason, null, "restored") : null, true);
     },
     /** Answers a review request without restoring; the owner may ask again later. */
     async keep(actor: { uid: string; admin: boolean }, input: unknown) {

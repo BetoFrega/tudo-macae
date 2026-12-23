@@ -51,7 +51,7 @@ const AsyncComponent: React.FC<{
       <Suspense fallback={null}>
         <OfferingCatalogEntry businessId={profile.id} />
       </Suspense>
-      {identityTypeOf(profile) === "personal"
+      {identityTypeOf(profile) === "personal" && !profile.moderation
         ? <p className="rounded-md bg-muted px-3 py-2 text-sm">Um perfil pessoal não pode ser ocultado. Oculte os anúncios dele um a um.</p>
         : <ModerationPanel kind="business" id={profile.id} moderation={profile.moderation} hasOwner={Boolean(profile.userId)} />}
       <AdminAdvertiserProfileForm

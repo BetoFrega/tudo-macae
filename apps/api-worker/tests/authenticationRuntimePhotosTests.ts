@@ -93,6 +93,21 @@ test("qualified photo HTTP binds uploads to the session, preserves private/publi
   });
   expect((await send()).status).toBe(200);
   expect((await worker.dispatchFetch(publicPath)).status).toBe(200);
+  // A hidden ad keeps its photos for its owner, who still sees and edits it, and for nobody else.
+  const moderate = (moderation?: { hiddenAt: number; reason: string }) => store.transact(null, async (tx) => {
+    const ad = (await tx.read("ad", "photo-ad"))!;
+    const { moderation: _previous, ...body } = ad.body;
+    tx.put({ ...ad, body: { ...body, ...(moderation ? { moderation } : {}) } });
+    return null;
+  });
+  await moderate({ hiddenAt: 1, reason: "Golpe" });
+  const stranger = (await worker.dispatchFetch("http://authentication.test/api/auth/sign-up/email", { method: "POST", headers: { "content-type": "application/json", "origin": "http://authentication.test" }, body: JSON.stringify({ email: "stranger@example.com", password: "abc123", name: "" }) })).headers.getSetCookie().find(item => item.startsWith("session="))!.split(";")[0]!;
+  for (const path of [publicPath, `http://authentication.test/api/classifieds/photos/public/${encodeURIComponent(record.path)}`]) {
+    expect((await worker.dispatchFetch(path)).status).toBe(404);
+    expect((await worker.dispatchFetch(path, { headers: { cookie: stranger } })).status).toBe(404);
+    expect((await worker.dispatchFetch(path, { headers: { cookie } })).status).toBe(200);
+  }
+  await moderate();
   expect((await remove()).status).toBe(200);
   expect((await worker.dispatchFetch(publicPath)).status).toBe(404);
   expect((await store.read("ad", "photo-ad"))?.body.publicationState).toBe("published");

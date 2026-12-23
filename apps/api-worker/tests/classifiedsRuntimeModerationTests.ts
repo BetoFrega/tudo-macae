@@ -93,6 +93,7 @@ test("the owner may edit and ask for a review, but only an administrator brings 
 
 test("the history lists moderation and deletions newest first, and a deletion by an administrator needs a reason", async () => {
   await save(profile(), category("category"), subcategory, listedAd("live"), listedAd("own"),
+    { kind: "audit", id: "unordered", body: { actorId: "admin", operation: "deleteIdentity", profileId: "gone", at: now } },
     { kind: "audit", id: "notice", namespace: "administrator_notice_failure", body: { createdAt: now } },
     { kind: "audit", id: "edit", namespace: "advertiser_profile_administrative_activity", body: { actorId: "admin", operation: "update", profileId: "profile", createdAt: now } });
   const { titular, admin, persistence, mails } = await compose();
@@ -106,7 +107,7 @@ test("the history lists moderation and deletions newest first, and a deletion by
 
   expect(await admin.read("moderation.history", {})).toEqual({ items: [
     expect.objectContaining({ operation: "delete_profile", actor: { email: "admin@example.com" }, target: { kind: "business", id: "profile", title: "Negócio" }, reason: "Golpe confirmado" }),
-    expect.objectContaining({ operation: "hide", target: { kind: "business", id: "profile", title: "Negócio" }, reason: "Golpe" }),
+    expect.objectContaining({ operation: "hide", target: { kind: "business", id: "profile", title: "Negócio" }, reason: "Golpe", ownerNotified: true }),
     expect.objectContaining({ operation: "delete_ad", target: { kind: "ad", id: "live", title: "Anúncio live" }, reason: "Duplicado" }),
   ] });
   expect(mails.map(mail => mail.subject)).toEqual(["Excluímos o anúncio “Anúncio live” do Tudo Macaé", "Ocultamos o negócio “Negócio” no Tudo Macaé", "Excluímos o perfil “Negócio” do Tudo Macaé"]);

@@ -29,7 +29,7 @@ test("an administrator hides only with a reason and keeps it on failure", async 
   expect(reason).toHaveValue("Golpe");
   await user.click(screen.getByRole("button", { name: "Ocultar negócio" }));
 
-  expect(await screen.findByText("O negócio foi ocultado.")).toBeVisible();
+  expect(await screen.findByText("O negócio foi ocultado.")).toHaveFocus();
   expect(mocks.moderate).toHaveBeenLastCalledWith("hide", { kind: "business", id: "oficina", reason: "Golpe" });
   expect(mocks.refresh).toHaveBeenCalledOnce();
 });
@@ -56,12 +56,15 @@ test("the owner reads the reason and asks for a review once", async () => {
   expect(screen.getByText("Motivo: Golpe")).toBeVisible();
 
   await user.click(screen.getByRole("button", { name: "Pedir revisão: Oficina" }));
+  await user.click(screen.getByRole("button", { name: "Cancelar" }));
+  expect(screen.getByRole("button", { name: "Pedir revisão: Oficina" })).toHaveFocus();
+  await user.click(screen.getByRole("button", { name: "Pedir revisão: Oficina" }));
   await user.click(screen.getByRole("button", { name: "Enviar pedido" }));
   expect(screen.getByRole("alert")).toHaveTextContent("Explique por que");
   await user.type(screen.getByLabelText("Por que deve voltar para o site?"), "Sou eu");
   await user.click(screen.getByRole("button", { name: "Enviar pedido" }));
   expect(mocks.requestModerationReview).toHaveBeenCalledWith({ kind: "business", id: "oficina", message: "Sou eu" });
-  expect(await screen.findByText(/Pedido enviado/u)).toBeVisible();
+  expect(await screen.findByText(/Pedido enviado/u)).toHaveFocus();
 
   rerender(<ModerationNotice kind="business" id="oficina" title="Oficina" moderation={{ ...hidden, review: { message: "Sou eu", requestedAt: hidden.hiddenAt } }} />);
   expect(screen.getByText(/Você pediu revisão em/u)).toBeVisible();

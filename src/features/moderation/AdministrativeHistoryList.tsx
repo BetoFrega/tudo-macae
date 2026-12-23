@@ -50,6 +50,11 @@ export function AdministrativeHistoryList({ items }: { items: AdministrativeHist
             <Target entry={entry} />
           </p>
           {entry.reason && <p className="whitespace-pre-line">{`${entry.operation === "request_review" ? "Mensagem" : "Motivo"}: ${entry.reason}`}</p>}
+          {entry.ownerNotified === false && entry.operation !== "request_review" && (
+            <p className="text-sm">
+              Ninguém foi avisado, porque não havia dono.
+            </p>
+          )}
           <p className="text-sm text-muted-foreground">
             <time dateTime={new Date(entry.at).toISOString()}>{formatSaoPauloDateTime(entry.at)}</time>
             {` · ${accountName(entry.actor, entry.actorId)}`}

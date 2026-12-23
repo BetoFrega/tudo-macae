@@ -60,29 +60,32 @@ function ReviewForm({ sending, onSend, onCancel }: { sending: boolean; onSend: (
   );
 }
 
-function ReviewRequest({ kind, id, title }: { kind: ModerationTargetKind; id: string; title: string }) {
-  const { pending, error, confirmation, submit } = useModerationForm();
-  const [open, setOpen] = useState(false);
+function ReviewRequest({ kind, id, title, review }: { kind: ModerationTargetKind; id: string; title: string; review: ModerationHide["review"] }) {
+  const { pending, error, confirmation, confirmationRef, submit } = useModerationForm();
+  const [step, setStep] = useState<"closed" | "open" | "cancelled">("closed");
+  const status = review ? `Você pediu revisão em ${formatSaoPauloDate(review.requestedAt)}. Vamos responder por e-mail.` : confirmation;
   async function send(message: string) {
-    if (await submit("review", () => requestModerationReview({ kind, id, message }), "Pedido enviado. Você vai receber a resposta por e-mail.")) setOpen(false);
+    if (await submit("review", () => requestModerationReview({ kind, id, message }), "Pedido enviado. Você vai receber a resposta por e-mail.")) setStep("closed");
   }
   return (
     <>
-      {open && <ReviewForm sending={pending !== undefined} onSend={send} onCancel={() => setOpen(false)} />}
-      {!open && !confirmation && (
-        <Button type="button" variant="outline" className="min-h-11" aria-label={`Pedir revisão: ${title}`} onClick={() => setOpen(true)}>
+      {step === "open" && <ReviewForm sending={pending !== undefined} onSend={send} onCancel={() => setStep("cancelled")} />}
+      {step !== "open" && !status && (
+        <Button type="button" variant="outline" className="min-h-11" autoFocus={step === "cancelled"} aria-label={`Pedir revisão: ${title}`} onClick={() => setStep("open")}>
           Pedir revisão
         </Button>
       )}
       {error && <p role="alert" className="text-destructive">{error}</p>}
       <p
+        ref={confirmationRef}
+        tabIndex={-1}
         role="status"
         className="
           font-medium
           empty:hidden
         "
       >
-        {confirmation}
+        {status}
       </p>
     </>
   );
@@ -96,9 +99,7 @@ export function ModerationNotice({ kind, id, title, moderation }: { kind: Modera
         {kind === "ad" ? "Anúncio oculto pela administração" : "Negócio e anúncios ocultos pela administração"}
       </p>
       <p className="wrap-anywhere whitespace-pre-line">{`Motivo: ${moderation.reason}`}</p>
-      {moderation.review
-        ? <p role="status">{`Você pediu revisão em ${formatSaoPauloDate(moderation.review.requestedAt)}. Vamos responder por e-mail.`}</p>
-        : <ReviewRequest kind={kind} id={id} title={title} />}
+      <ReviewRequest kind={kind} id={id} title={title} review={moderation.review} />
     </div>
   );
 }

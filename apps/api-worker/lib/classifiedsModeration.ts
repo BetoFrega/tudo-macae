@@ -23,17 +23,18 @@ type ModerationDependencies = {
 
 /** The decision already committed; a failed notice is reported, never retried by repeating the decision. */
 export function createModerationNotifier(dependencies: ModerationDependencies) {
+  const administratorEmails = async () => await dependencies.administratorEmails?.() ?? [];
   async function recipients(notice: ModerationNotice) {
-    const emails = notice.audience === "owner"
-      ? [...(await dependencies.moderationAccounts?.find([notice.ownerId]) ?? new Map<string, HistoryAccount>()).values()].map(account => account.email)
-      : await dependencies.administratorEmails?.() ?? [];
-    return emails.filter(email => email && !isSyntheticJourneyEmail(email));
+    if (notice.audience === "administrators") return await administratorEmails();
+    const owner = (await dependencies.moderationAccounts?.find([notice.ownerId]))?.get(notice.ownerId);
+    if (!owner?.email) throw new Error("Owner has no reachable address");
+    return [owner.email];
   }
   return async (notices: ModerationNotice[]) => {
     const { sendMail, publicOrigin } = dependencies;
     if (!sendMail || !publicOrigin) return;
     const delivered = await Promise.allSettled(notices.map(async (notice) => {
-      const sent = await Promise.allSettled(moderationMails(notice, publicOrigin, await recipients(notice)).map(sendMail));
+      const sent = await Promise.allSettled(moderationMails(notice, publicOrigin, (await recipients(notice)).filter(email => !isSyntheticJourneyEmail(email))).map(sendMail));
       return sent.filter(result => result.status === "rejected").length;
     }));
     const failed = delivered.reduce((total, result) => total + (result.status === "rejected" ? 1 : result.value), 0);

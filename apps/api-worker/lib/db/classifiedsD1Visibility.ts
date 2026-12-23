@@ -8,8 +8,8 @@ type Filter = { where: string[]; bindings: (string | number)[] };
 export const publiclyVisibleAd = `json_type(body, '$.moderation') IS NULL AND (profile_id IS NULL OR profile_id NOT IN (
   SELECT id FROM classifieds_records INDEXED BY classifieds_hidden_profile WHERE kind = 'profile' AND json_type(body, '$.moderation') IS NOT NULL
 ))`;
-/** Identity deletions predate audit namespaces, so they are told apart by their operation. The production journey deletes its own test data every day. */
-const administrativeHistory = `(namespace IN ('content_moderation', 'business_claim_review')
+/** An audit without `createdAt` has no place in the order. Identity deletions predate audit namespaces, so they are told apart by their operation. The production journey deletes its own test data every day. */
+const administrativeHistory = `json_type(body, '$.createdAt') IS NOT NULL AND (namespace IN ('content_moderation', 'business_claim_review')
   OR (namespace = 'advertiser_profile_administrative_activity' AND json_extract(body, '$.operation') = 'delete')
   OR (namespace = '' AND json_extract(body, '$.operation') = 'deleteIdentity'))
   AND coalesce(json_extract(body, '$.actorId'), '') <> '${syntheticJourneyActorId}'`;

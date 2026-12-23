@@ -124,7 +124,7 @@ export function AdminAdList({ ads }: AdminAdListProps) {
                   <TableRow key={ad.id}>
                     <TableCell className="max-w-xs">
                       <Link
-                        href={`/anuncio/${ad.id}/${ad.slug}`}
+                        href={ad.hidden ? `/admin/anuncios/${ad.id}` : `/anuncio/${ad.id}/${ad.slug}`}
                         className={`
                           line-clamp-2
                           hover:underline

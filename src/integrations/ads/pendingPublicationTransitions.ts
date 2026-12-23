@@ -1,8 +1,8 @@
 import { route } from "@/packages/classifieds-api/route";
-import type { createPendingPublicationTransitions } from "@tudomacae/ads/pendingPublicationTransitions";
-type Transitions = ReturnType<typeof createPendingPublicationTransitions>;
+import type { createPublicationDrafts } from "@tudomacae/ads/publicationDrafts";
+type Drafts = ReturnType<typeof createPublicationDrafts>;
 
 export const pendingPublicationTransitions = {
-  publish: route<Transitions["publish"]>("publications.publish", (_userId, id, reviewed) => ({ id, reviewed }), true),
-  delete: route<Transitions["delete"]>("publications.delete", (_userId, id) => ({ id }), true),
+  publish: route<Drafts["publish"]>("publications.publish", (_userId, id, reviewed) => ({ id, reviewed }), true),
+  delete: route<Drafts["delete"]>("publications.delete", (_userId, id) => ({ id }), true),
 };

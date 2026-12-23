@@ -166,6 +166,17 @@ export function createClassifiedsCapabilities(dependencies: {
     const value = administrator();
     return { ...fields.parse(input), actorId: value.uid, channel: value.channel, correlationId: dependencies.correlationId };
   }
+  /** Assessments read only the session owner's stored Profiles, never caller-supplied data. */
+  async function ownedProfiles(input: unknown) {
+    const { uid } = authenticated();
+    const { ids } = ownedIds.parse(input);
+    const owned = new Map((await profiles.listForUser(uid)).map(profile => [profile.id, profile]));
+    return ids.map((id) => {
+      const profile = owned.get(id);
+      if (!profile) throw new AdvertiserProfileAccessError("not-found");
+      return profile;
+    });
+  }
   const isAdOperation = (operation: string) => operation.startsWith("ads.") || operation.startsWith("publications.");
   const readHandlers: Partial<Record<ClassifiedsReadOperation, (input: unknown) => unknown>> = {
     "categories.catalog": () => catalog.list(),
@@ -186,26 +197,8 @@ export function createClassifiedsCapabilities(dependencies: {
       return snapshot(read => read.previewCategory(query));
     },
     "business.areas": () => snapshot(read => read.listRepresentedActivityAreas()),
-    "business.assessOwned": async (input) => {
-      authenticated();
-      const { ids } = ownedIds.parse(input);
-      // Readiness is assessed only over the session owner's stored Profiles, never over caller-supplied data.
-      const owned = new Map((await profiles.listForUser(authenticated().uid)).map(profile => [profile.id, profile]));
-      return business.assessMany(ids.map((id) => {
-        const profile = owned.get(id);
-        if (!profile) throw new AdvertiserProfileAccessError("not-found");
-        return profile;
-      }));
-    },
-    "business.referralProgress": async (input) => {
-      const { ids } = ownedIds.parse(input);
-      const owned = new Map((await profiles.listForUser(authenticated().uid)).map(profile => [profile.id, profile]));
-      return referralProgress.assess(ids.map((id) => {
-        const profile = owned.get(id);
-        if (!profile) throw new AdvertiserProfileAccessError("not-found");
-        return profile;
-      }));
-    },
+    "business.assessOwned": async input => business.assessMany(await ownedProfiles(input)),
+    "business.referralProgress": async input => referralProgress.assess(await ownedProfiles(input)),
     "business.referralPartners": input => referralPartners.read(reference.parse(input)),
     "profiles.public": input => profiles.readPublic(reference.parse(input)),
     "profiles.area": input => profiles.listForActivityArea(area.parse(input)),

@@ -12,7 +12,7 @@ type HostedImages = {
 const digest = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const deliveredTypes = ["image/avif", "image/webp", "image/jpeg", "image/png", "image/gif"];
 
-type DeploymentContext = { environment: string; release: string; executionId?: string };
+type DeploymentContext = { environment: string; release: string };
 
 /** Disposes the handle after `operation` on every path; a disposal failure never replaces its result or error. */
 async function withImage<T>(images: HostedImages, context: DeploymentContext & { releaseEvent: string }, id: string, operation: (image: HostedImage) => Promise<T>) {

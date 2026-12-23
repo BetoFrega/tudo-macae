@@ -114,5 +114,9 @@
   {
     "id": "workspace-ad-pending-publication-images",
     "reason": "Pending Ad photos are saved through the Classifieds photo client and the API Worker; createPendingPublicationImageSync had no production consumer, only its own tests and probe. The module keeps PendingPhoto and PendingPhotoConflict, which the app still uses."
+  },
+  {
+    "id": "workspace-ad-pending-publication-transitions",
+    "reason": "The API Worker checks photos, publishes and deletes a pending Ad in one D1 transaction (apps/api-worker/lib/db/classifiedsAdsPublication.ts); createPendingPublicationTransitions had no production consumer, only its own test and probe."
   }
 ]

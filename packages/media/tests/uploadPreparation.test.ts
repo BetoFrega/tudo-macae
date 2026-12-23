@@ -12,7 +12,6 @@ const input: PrepareMediaUploadInput = {
 function fixture() {
   const records = new Map<string, MediaUploadReservation>();
   let time = 1000;
-  const assertPrivateBucket = vi.fn(async () => {});
   const sign = vi.fn(async (record: MediaUploadReservation) => ({ reservationId: record.id, expiresAt: record.expiresAt, upload: { url: "https://upload.test", method: "PUT" as const, headers: {} } }));
   const store: MediaUploadPreparationDependencies["store"] = {
     async transact(id, decide) {
@@ -28,9 +27,9 @@ function fixture() {
   const preparation = createMediaUploadPreparation({
     now: () => time,
     reservationId: (operationId: string) => operationId,
-    assertPrivateBucket, store, sign,
+    store, sign,
   });
-  return { preparation, assertPrivateBucket, sign, transact, advance: (value: number) => {
+  return { preparation, sign, transact, advance: (value: number) => {
     time = value;
   } };
 }
@@ -59,15 +58,6 @@ test("preparation expires exactly at its original deadline", async () => {
   sign.mockClear();
   advance(601000);
   await expect(preparation.prepare("owner", "operation", input)).rejects.toMatchObject({ code: "validationFailed", details: { reservationExpired: true } });
-  expect(sign).not.toHaveBeenCalled();
-});
-
-test("private bucket verification precedes validation and prevents reservation and signing", async () => {
-  const { preparation, assertPrivateBucket, transact, sign } = fixture();
-  const failure = new Error("Bucket unavailable");
-  assertPrivateBucket.mockRejectedValue(failure);
-  await expect(preparation.prepare("owner", "operation", { ...input, size: 0 })).rejects.toBe(failure);
-  expect(transact).not.toHaveBeenCalled();
   expect(sign).not.toHaveBeenCalled();
 });
 

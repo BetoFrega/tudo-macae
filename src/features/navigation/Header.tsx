@@ -19,8 +19,7 @@ import { BusinessCreationButton } from "@/features/business/BusinessCreationCta"
 
 const getNavigationData = cache(async () => {
   await connection();
-  const categories = await getCategories();
-  return { categories, sections: [] };
+  return { categories: await getCategories() };
 });
 
 async function LiveDesktopProductNavigation() {

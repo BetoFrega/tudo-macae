@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { createClassifiedsPersistence } from "../classifieds";
 import { publicImageCacheGeneration } from "@tudomacae/public-image-delivery/cacheTag";
-import { now, runtime, gates, call, startRuntime, upload, photo, png, classifiedsDatabase } from "./photosRuntimeHarness";
-test("retirement wins against a delayed writer and a purge retry preserves its marker", async () => {
+import { now, runtime, gates, call, startRuntime, photoObject, photoObjectKey, upload, photo, png, classifiedsDatabase } from "./photosRuntimeHarness";
+test("retirement wins against a delayed writer and a purge retry keeps it retired", async () => {
   let entered!: () => void;
   let release!: () => void;
   const ready = new Promise<void>((resolve) => {
@@ -23,9 +23,7 @@ test("retirement wins against a delayed writer and a purge retry preserves its m
   release();
   expect((await pending).code).toBe("retired");
   expect((await call({ action: "sweep", now: now + 60_000 })).value).toMatchObject({ completed: 1 });
-  const marker = await (await runtime.getR2Bucket("PHOTOS")).head(path);
-  expect(marker?.size).toBe(0);
-  expect(marker?.customMetadata?.classifiedsRetired).toBe("1");
+  expect(await photoObject(path)).toEqual({ status: "retired", size: null });
 });
 test("profile reservation enters deletion confirmation and P1 deletion intents finish through the same lifecycle", async () => {
   const request = upload("profile");
@@ -38,12 +36,12 @@ test("profile reservation enters deletion confirmation and P1 deletion intents f
   expect((await call({ action: "sweep" })).value).toMatchObject({ completed: 2, pending: 0 });
   for (const path of [profilePhoto.path, adPhoto.path]) expect((await call({ action: "read", path, private: true })).value).toBeNull();
 });
-test("a missing confirmed object remains uncertain rather than becoming purge success", async () => {
+test("retiring a photo whose image is already gone completes", async () => {
   const result = photo.parse((await call({ action: "upload", request: upload() })).value);
-  await (await runtime.getR2Bucket("PHOTOS")).delete(result.path);
+  await (await runtime.getR2Bucket("PHOTOS")).delete((await photoObjectKey(result.path))!);
   await call({ action: "remove", path: result.path });
-  expect((await call({ action: "sweep" })).value).toMatchObject({ completed: 0, pending: 1 });
-  expect((await call({ action: "sweep", now: now + 60_000 })).value).toMatchObject({ completed: 0, pending: 1 });
+  expect((await call({ action: "sweep" })).value).toMatchObject({ completed: 1, pending: 0 });
+  expect(await photoObject(result.path)).toEqual({ status: "retired", size: null });
 });
 
 test.each(["authorization", "rate_limit", "timeout", "transport", "verify"] as const)("cleanup retains bounded %s cause and layer without private identifiers", async (fault) => {
@@ -58,13 +56,13 @@ test.each(["authorization", "rate_limit", "timeout", "transport", "verify"] as c
   if (fault !== "verify") expect(cleanup).toContainEqual({ operation: "cleanup", outcome: "pending", cause, layer: "resizing", operationId: request.operationId });
   expect(JSON.stringify(cleanup)).not.toMatch(/ad-images|https:|private details|photo-ad/);
 });
-test("historical inventory transfers generation, digest and privacy through real R2/D1 and repeats safely", async () => {
+test("historical inventory transfers generation, digest and privacy through real D1 and repeats safely", async () => {
   const bytes = upload("profile").bytes;
   const path = "profile-photos/profile/history.png";
   await call({ action: "save", records: [{ kind: "profile", id: "profile", body: { userId: "owner", title: "Perfil", contacts: [{ number: "22999998888", isWhatsapp: true }], createdAt: now, photoPath: path } }] });
   const inventory = { path, id: "history", ownerKind: "profile", ownerId: "profile", operationId: crypto.randomUUID(), expectedRevision: 2, mimeType: "image/png", size: bytes.length, digest: createHash("sha256").update(new Uint8Array(bytes)).digest("hex"), sourceGeneration: "source-1", title: "", description: "" };
   expect((await call({ action: "transfer", inventory, bytes })).value).toMatchObject({ status: "verified" });
-  expect(await (await runtime.getR2Bucket("PHOTOS")).head(path)).toBeNull();
+  expect(await photoObject(path)).toBeNull();
   expect((await call({ action: "transfer", inventory, bytes, dryRun: false })).value).toMatchObject({ status: "imported" });
   expect((await call({ action: "transfer", inventory, bytes, dryRun: false })).value).toMatchObject({ status: "unchanged" });
   expect((await call({ action: "transfer", inventory, bytes, generation: "wrong", dryRun: false })).code).toBe("conflict");
@@ -103,7 +101,7 @@ test("legacy owner IDs use safe new keys and preserve raw historical keys throug
   expect(swept.events).toContainEqual({ operation: "fixtureTargets", files: [
     `https://photos.test/api/classifieds/photos/public/${encodeURIComponent(path)}?cache_generation=${publicImageCacheGeneration}`,
   ] });
-  expect((await (await runtime.getR2Bucket("PHOTOS")).head(path))?.size).toBe(0);
+  expect(await photoObject(path)).toEqual({ status: "retired", size: null });
 });
 
 test("Profile replacement leaves unmanaged and foreign-owned previous images intact", async () => {
@@ -121,7 +119,7 @@ test("Profile replacement leaves unmanaged and foreign-owned previous images int
   const revision = z.number().parse((await persistence.read("profile", "profile"))!.body.revision);
   expect((await call({ action: "upload", request: { ...upload("profile"), expectedRevision: revision } })).value).toMatchObject({ status: "linked" });
   expect((await call({ action: "sweep" })).value).toMatchObject({ completed: 0, pending: 0 });
-  expect((await bucket.head(foreign.path))?.size).toBe(png.length);
+  expect(await photoObject(foreign.path)).toEqual({ status: "pending", size: png.length });
   expect((await call({ action: "read", path: foreign.path })).value).toMatchObject({ bytes: png });
 });
 
@@ -143,7 +141,7 @@ test.each(["delete", "adminDelete"])("%s schedules and retires managed hashed Pr
   expect(deleted.error).toBeUndefined();
   expect((await call({ action: "sweep" })).value).toMatchObject({ completed: 1, pending: 0 });
   expect((await call({ action: "read", path: linked.path, private: true })).value).toBeNull();
-  expect((await (await runtime.getR2Bucket("PHOTOS")).head(linked.path))?.size).toBe(0);
+  expect(await photoObject(linked.path)).toEqual({ status: "retired", size: null });
   const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
   expect(await persistence.read("profile", ownerId)).toBeNull();
   expect((await persistence.read("retirement", linked.path, "classifieds_photos"))?.body.status).toBe("retired");

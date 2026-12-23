@@ -58,6 +58,14 @@ export interface PublicationDraftStore {
   transact<T>(id: string, decide: (transaction: PublicationDraftTransaction) => Promise<T>): Promise<T>;
 }
 
+export interface PublishedAd {
+  adId: string;
+  slug: string;
+  categoryId: string;
+  subcategoryId: string;
+  advertiserProfileId: string;
+}
+
 export interface PublicationDraftDependencies {
   store: PublicationDraftStore;
   now(): number;

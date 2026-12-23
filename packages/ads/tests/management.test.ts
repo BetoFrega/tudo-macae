@@ -16,10 +16,11 @@ function fixture(canReadOwned?: (input: { ad: AdData; userId: string; isAdmin: b
       async getAll() { return [...records.values()]; },
       async getByUserId(userId: string) { return [...records.values()].filter(ad => ad.userId === userId); },
       async getActiveByProfileId(profileId: string) { return [...records.values()].filter(ad => ad.advertiserProfileId === profileId && ad.status === "active"); },
-      async getPendingImageCleanupPaths() { return ["ads/ad-1/orphan.webp"]; },
-      async delete(id: string) { records.delete(id); },
+      async delete(id: string) {
+        removed.push(id);
+        records.delete(id);
+      },
     },
-    async removeDirectory(input) { removed.push(...input.paths); },
   });
   return { management, records, removed };
 }
@@ -39,15 +40,14 @@ test("missing owned ads preserve the typed not-found outcome", async () => {
   await expect(management.readOwned({ id: "missing", userId: "owner" })).rejects.toMatchObject({ name: "AdOperationError", code: "not-found" });
 });
 
-test("revokes all current and pending images before deleting and supports resumption", async () => {
+test("deletes an ad once when the request is repeated", async () => {
   const { management, records, removed } = fixture();
   records.set("ad-1", { id: "ad-1", categoryId: "c", subcategoryId: "s", advertiserProfileId: "p", title: "Foto", slug: "foto", text: "Texto", userId: "owner", status: "paused", createdAt: 100,
     images: [{ id: "image", path: "ads/ad-1/photo.webp", order: 0, pending: true }] });
   await management.delete({ id: "ad-1" });
-  expect(removed).toEqual(["ads/ad-1/photo.webp", "ads/ad-1/orphan.webp"]);
   expect(await management.read({ id: "ad-1" })).toBeNull();
   await management.delete({ id: "ad-1" });
-  expect(removed).toHaveLength(2);
+  expect(removed).toEqual(["ad-1"]);
 });
 
 test("lists only the requested owner and active profile ads while administration can read all", async () => {

@@ -1,19 +1,10 @@
-interface FlagshipBinding {
-  getBooleanDetails(flagKey: string, defaultValue: boolean): Promise<{ value: boolean; errorCode?: string }>;
-}
+import { flagReleased, type FlagshipBinding } from "./flagRelease";
 
-/** Same Flagship flag the web Worker reads; a missing binding or an evaluation error keeps new claims closed. */
-export async function businessClaimReleased(flags: FlagshipBinding | undefined): Promise<boolean> {
-  if (!flags) return false;
-  const details = await flags.getBooleanDetails("business-claim", false);
-  return !details.errorCode && details.value === true;
-}
+export const businessClaimReleased = (flags: FlagshipBinding | undefined) => flagReleased(flags, "business-claim");
 
 /** A later release inside the claim: on only while the claim itself is released too. */
 async function releasedInsideClaim(flags: FlagshipBinding | undefined, flagKey: string): Promise<boolean> {
-  if (!flags || !(await businessClaimReleased(flags))) return false;
-  const details = await flags.getBooleanDetails(flagKey, false);
-  return !details.errorCode && details.value === true;
+  return await businessClaimReleased(flags) && await flagReleased(flags, flagKey);
 }
 
 /** Photos as proof. */

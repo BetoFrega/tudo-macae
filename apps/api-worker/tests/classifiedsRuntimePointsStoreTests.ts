@@ -34,7 +34,7 @@ test("a notice charges 10 points once per press, reaches only consenting confirm
 
   const key = crypto.randomUUID();
   const sent = await capability("offerNotices.send", { adId: "bolo", idempotencyKey: key }, { ...owner, accounts });
-  expect(sent.value).toEqual({ outcome: "sent", businessId: "bolos", recipients: 1, balance: 10, replayed: false });
+  expect(sent.value).toEqual({ outcome: "sent", businessId: "bolos", recipients: 1, failed: 0, balance: 10, replayed: false });
   expect(sent.mails).toEqual([expect.objectContaining({ to: "bia@example.test", subject: "Novidade de Bolos da Ana: Bolo de pote" })]);
   expect(String(sent.mails![0]!.text)).toContain("https://www.tudomacae.test/anuncio/bolo/bolo-de-pote?utm_source=aviso-favoritos&utm_medium=email");
   expect(String(sent.mails![0]!.html)).toContain("https://www.tudomacae.test/api/classifieds/photos/public/ad-images%2Fbolo%2Fphoto.jpg?w=640");
@@ -51,6 +51,16 @@ test("a notice charges 10 points once per press, reaches only consenting confirm
   expect(blocked.mails).toEqual([]);
   expect((await capability("offerNotices.send", { adId: "bolo", idempotencyKey: crypto.randomUUID() }, { ...owner, accounts, now: now + 7 * day })).value).toMatchObject({ outcome: "sent", balance: 0 });
   expect(quote.parse((await capability("offerNotices.quote", { adId: "bolo" }, { ...owner, accounts, now: now + 15 * day })).value)).toMatchObject({ balance: 0, refusal: "insufficient-points" });
+});
+
+test("a notice that only part of the mail service accepted logs how many failed, without addresses", async () => {
+  await seedStore();
+  const confirmed = accounts.map(account => ({ ...account, emailVerified: true }));
+  const sent = await capability("offerNotices.send", { adId: "bolo", idempotencyKey: crypto.randomUUID() }, { ...owner, accounts: confirmed, refusedMail: ["caio@example.test"] });
+  expect(sent.value).toEqual({ outcome: "sent", businessId: "bolos", recipients: 1, failed: 1, balance: 10, replayed: false });
+  const notice = sent.logs!.filter(log => log.event === "business_offer_notice");
+  expect(notice).toEqual([expect.objectContaining({ severity: "WARNING", outcome: "partially_sent", businessId: "bolos", candidates: 2, accepted: 1, failed: 1 })]);
+  expect(JSON.stringify(notice)).not.toContain("@example.test");
 });
 
 test("two different presses racing in the same week charge once", async () => {

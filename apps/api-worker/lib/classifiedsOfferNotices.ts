@@ -63,13 +63,18 @@ export function createClassifiedsOfferNotices(dependencies: {
     const { adId, idempotencyKey } = sendInput.parse(input);
     const result = await notices().send({ adId, idempotencyKey, ownerId: actor.uid });
     if (result.outcome === "sent" && !result.replayed) {
-      report({ outcome: "sent", businessId: result.businessId, recipients: result.recipients });
+      const failed = result.failed ?? 0;
+      const counts = { businessId: result.businessId, candidates: result.recipients + failed, accepted: result.recipients, failed };
+      if (failed > 0) report({ severity: "WARNING", outcome: "partially_sent", ...counts }, console.warn);
+      else report({ outcome: "sent", ...counts });
       dependencies.recordOfferEvent({ name: "business_offer_notice_sent", actorId: actor.uid, businessId: result.businessId, adId, recipients: result.recipients });
     }
     else if (result.outcome === "refused") report({ outcome: "refused", reason: result.quote.refusal });
     else if (result.outcome === "pending") report({ outcome: "pending" });
-    // Every message was refused by the mail service; the spend was returned, so the owner can try again.
-    else if (result.outcome === "undelivered") report({ severity: "ERROR", outcome: "failed" }, console.error);
+    // No message was accepted, or the request that delivered stopped before finishing; the spend was returned, so the owner can try again.
+    else if (result.outcome === "undelivered") {
+      report({ severity: "ERROR", outcome: "failed", ...(result.failed === undefined ? { reason: "unfinished" } : { candidates: result.failed, accepted: 0, failed: result.failed }) }, console.error);
+    }
     return result;
   }
 

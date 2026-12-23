@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { createBusinessOfferNotices, offerNoticeDeliveryWindow, offerNoticeInterval, type OfferNoticeCandidate, type OfferNoticeMessage, type OfferNoticeSpend } from "../businessOfferNotice";
+import { createBusinessOfferNotices, offerNoticeDeliveryWindow, offerNoticeInterval, offerNoticeRecipientLimit, type OfferNoticeCandidate, type OfferNoticeMessage, type OfferNoticeSpend } from "../businessOfferNotice";
 import { createOffersConsent, type OffersConsent } from "../offersConsent";
 import type { AdvertiserProfileData } from "../model";
 
@@ -67,7 +67,7 @@ describe("new-ad notice", () => {
       { ...consented("duda"), consent: { granted: false, unsubscribeToken: "token-duda" } },
       { userId: "edu", email: "edu@example.test", emailVerified: true },
     ] });
-    expect(await module.send({ ...owner, idempotencyKey: "press-1" })).toEqual({ outcome: "sent", businessId: "bolos", recipients: 1, balance: 10, replayed: false });
+    expect(await module.send({ ...owner, idempotencyKey: "press-1" })).toEqual({ outcome: "sent", businessId: "bolos", recipients: 1, failed: 0, balance: 10, replayed: false });
     expect(sent).toEqual([{ to: "bia@example.test", unsubscribeToken: "token-bia", businessTitle: "Bolos da Ana", ad: { id: ad.id, title: "Bolo de pote", slug: "bolo-de-pote", photoPath: "ad-images/bolo.jpg" } }]);
     expect([...spends.values()]).toEqual([{ id: "press-1", businessId: "bolos", adId: ad.id, points: 10, recipients: 1, spentAt: start, deliveredAt: start }]);
   });
@@ -99,13 +99,13 @@ describe("new-ad notice", () => {
 
   test("returns the points when no message was accepted", async () => {
     const { module, spends } = notices({ favoriters: [consented("bia")], failing: ["bia@example.test"] });
-    expect(await module.send({ ...owner, idempotencyKey: "k" })).toEqual({ outcome: "undelivered" });
+    expect(await module.send({ ...owner, idempotencyKey: "k" })).toEqual({ outcome: "undelivered", failed: 1 });
     expect(spends.size).toBe(0);
   });
 
   test("a repeated press reports only the messages the mail service accepted", async () => {
     const { module } = notices({ failing: ["caio@example.test"] });
-    expect(await module.send({ ...owner, idempotencyKey: "k" })).toMatchObject({ outcome: "sent", recipients: 1 });
+    expect(await module.send({ ...owner, idempotencyKey: "k" })).toMatchObject({ outcome: "sent", recipients: 1, failed: 1 });
     expect(await module.send({ ...owner, idempotencyKey: "k" })).toMatchObject({ outcome: "sent", recipients: 1, replayed: true });
   });
 
@@ -127,6 +127,14 @@ describe("new-ad notice", () => {
     expect(await stalled.module.quote(owner)).toMatchObject({ balance: 10, refusal: "weekly-limit" });
     stalled.later(offerNoticeDeliveryWindow);
     expect(await stalled.module.quote(owner)).toEqual({ businessId: "bolos", businessTitle: "Bolos da Ana", adId: ad.id, adTitle: "Bolo de pote", price: 10, balance: 20, recipients: 2 });
+  });
+
+  test("writes to at most the recipient limit in one notice", async () => {
+    const favoriters = Array.from({ length: offerNoticeRecipientLimit + 1 }, (_, index) => consented(`fan-${index}`));
+    const { module, sent } = notices({ favoriters });
+    expect(await module.quote(owner)).toMatchObject({ recipients: 1000 });
+    expect(await module.send({ ...owner, idempotencyKey: "k" })).toMatchObject({ outcome: "sent", recipients: 1000, failed: 0 });
+    expect(sent.map(message => message.to)).toEqual(favoriters.slice(0, 1000).map(fan => fan.email));
   });
 
   test("hides the notice of an Ad that is paused or owned by someone else", async () => {

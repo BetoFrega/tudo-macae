@@ -25,6 +25,8 @@ const inputSchema = z.object({
   merge: z.boolean().default(false), result: z.json().default({ outcome: "saved" }), item: z.unknown().optional(),
   count: z.number().int().min(0).max(10_000).default(0), referralProgramReleased: z.boolean().default(true), pointsStoreReleased: z.boolean().default(true),
   accounts: z.array(z.object({ uid: z.string(), email: z.string(), emailVerified: z.boolean() })).default([]),
+  /** Addresses the fake mail service refuses. */
+  refusedMail: z.array(z.string()).default([]),
 });
 
 type FixtureInput = z.infer<typeof inputSchema>;
@@ -52,6 +54,7 @@ async function runCapability({ input, store, env, mails, events }: FixtureContex
   const capability = createClassifiedsCapabilities({ persistence: guarded, actor: input.actor, correlationId: input.correlationId ?? crypto.randomUUID(), now: () => input.now, database: env.CLASSIFIEDS_DB, referralProgramReleased: async () => input.referralProgramReleased, photoUrl: path => `https://photos.test/${encodeURIComponent(path)}`,
     pointsStoreReleased: async () => input.pointsStoreReleased, publicOrigin: "https://www.tudomacae.test", recordOfferEvent: event => events.push(event),
     sendMail: async (mail) => {
+      if (input.refusedMail.includes(mail.to)) throw new Error("fixture-mail-refused");
       mails.push(mail);
     },
     contactableAccounts: async ids => new Map(input.accounts.filter(account => ids.includes(account.uid)).map(account => [account.uid, account])) });
@@ -161,6 +164,16 @@ function fixtureError(error: unknown, measured: { metrics: PersistenceMetrics[];
   return Response.json({ error: error.name, message: error.message, ...("details" in error ? { details: error.details } : {}), ...measured }, { status: 409 });
 }
 
+/** JSON log lines the Worker code wrote; requests that overlap share them. */
+const logs: unknown[] = [];
+for (const level of ["info", "warn", "error"] as const) {
+  const write = console[level].bind(console);
+  console[level] = (...values: unknown[]) => {
+    if (typeof values[0] === "string" && values[0].startsWith("{")) logs.push(JSON.parse(values[0]));
+    write(...values);
+  };
+}
+
 // Only built by the runtime tests, never the application entry.
 const fixtureWorker = {
   async fetch(request: Request, env: FixtureEnv) {
@@ -174,9 +187,10 @@ const fixtureWorker = {
       if (input.action === "export") return exportResponse(store);
       const mails: object[] = [];
       const events: object[] = [];
+      const firstLog = logs.length;
       const value = await fixtureActions[input.action]({ input, store, env, mails, events });
       if (input.lostResponse) throw new Error("fixture-response-lost");
-      return Response.json({ value: value ?? null, metrics, returnedBytes, mails, events });
+      return Response.json({ value: value ?? null, metrics, returnedBytes, mails, events, logs: logs.slice(firstLog) });
     }
     catch (error) {
       return fixtureError(error, { metrics, returnedBytes });

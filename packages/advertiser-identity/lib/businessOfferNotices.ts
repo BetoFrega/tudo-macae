@@ -13,6 +13,14 @@ export const offerNoticeInterval = 7 * 24 * 60 * 60 * 1000;
  * the Worker stops when its caller disconnects.
  */
 export const offerNoticeDeliveryWindow = 60 * 1000;
+/**
+ * The most messages one notice writes. Each message is one subrequest, and a Workers Paid invocation
+ * allows 10,000 of them, shared with the D1 and account reads of the same request
+ * (https://developers.cloudflare.com/workers/platform/limits/#subrequests): far above this, the send
+ * fails midway with "Too many subrequests". Every message must also leave within the web's 5 s for
+ * `offerNotices.send`.
+ */
+export const offerNoticeRecipientLimit = 1000;
 
 export interface OfferNoticeAd {
   id: string;
@@ -89,16 +97,17 @@ export interface OfferNoticeQuote {
 }
 
 export type OfferNoticeResult =
-  | { outcome: "sent"; businessId: string; recipients: number; balance: number; replayed: boolean }
+  /** `recipients` counts the messages the mail service accepted, and `failed` those it refused; a repeated press does not know `failed`. */
+  | { outcome: "sent"; businessId: string; recipients: number; failed?: number; balance: number; replayed: boolean }
   | { outcome: "refused"; quote: OfferNoticeQuote }
-  /** No message was accepted, and the points were returned. */
-  | { outcome: "undelivered" }
+  /** No message was accepted, and the points were returned. `failed` is absent when the delivering request stopped before finishing. */
+  | { outcome: "undelivered"; failed?: number }
   /** The same press is still delivering; repeating it later answers how it ended. */
   | { outcome: "pending" };
 
-/** Only an account that agreed to offers, with a confirmed address, other than the owner, receives the notice. */
+/** Only an account that agreed to offers, with a confirmed address, other than the owner, receives the notice, up to the recipient limit. */
 function recipientsOf(candidates: OfferNoticeCandidate[], ownerId: string | undefined) {
-  const recipients = candidates.filter(candidate => candidate.consent?.granted === true && candidate.emailVerified && Boolean(candidate.email) && candidate.userId !== ownerId);
+  const recipients = candidates.filter(candidate => candidate.consent?.granted === true && candidate.emailVerified && Boolean(candidate.email) && candidate.userId !== ownerId).slice(0, offerNoticeRecipientLimit);
   return recipients.map(candidate => ({ to: candidate.email!, unsubscribeToken: candidate.consent!.unsubscribeToken }));
 }
 
@@ -182,12 +191,13 @@ export function createBusinessOfferNotices(dependencies: {
         ...recipient, businessTitle: business.title, ad: { id: ad.id, title: ad.title, slug: ad.slug, photoPath: ad.photoPath },
       })));
       const accepted = delivered.filter(result => result.status === "fulfilled").length;
+      const failed = recipients.length - accepted;
       if (accepted === 0) {
         await store.refund(spend.id);
-        return { outcome: "undelivered" };
+        return { outcome: "undelivered", failed };
       }
       await store.finish(spend.id, { recipients: accepted, deliveredAt: dependencies.now() });
-      return { outcome: "sent", businessId: business.id, recipients: accepted, balance: Math.max(0, quote.balance - offerNoticePrice), replayed: false };
+      return { outcome: "sent", businessId: business.id, recipients: accepted, failed, balance: Math.max(0, quote.balance - offerNoticePrice), replayed: false };
     },
   };
 }

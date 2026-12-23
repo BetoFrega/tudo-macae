@@ -10,6 +10,7 @@ export async function run(module: typeof entry) {
     transferVersion: async () => 0, snapshot: async decide => decide({ read: async () => null }), readReceipt: async () => null, receipts: async () => [],
     importRecord: async () => "imported", importReceipt: async () => "imported",
     expireAudits: async () => 0, adSitemap: async () => [], businessCatalog: async () => ({ profiles: [], activeAreas: [], version: 0, complete: true }),
+    categoryCatalog: async () => ({ categories: [], subcategories: [], complete: true }),
   }, createClassifiedsArtifactIndex({ ownsImagePath: () => false, cleanupJobId: path => path }));
   const records = await transfer.exportRecords();
   for await (const _item of records) {}

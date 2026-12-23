@@ -4,7 +4,7 @@ import { z } from "zod";
 import { createClassifiedsPersistence } from "../classifieds";
 import { createD1PhotoStore } from "../classifiedsPhotos";
 import { photoLeaseMs } from "@tudomacae/classifieds-photos";
-import { now, runtime, options, gates, call, startRuntime, upload, photo, png, classifiedsDatabase } from "./photosRuntimeHarness";
+import { now, runtime, options, gates, call, startRuntime, photoObject, photoObjectKey, upload, photo, classifiedsDatabase } from "./photosRuntimeHarness";
 test("scheduled entrypoint retires bounded expired reservations across events while qualification off preserves them", async () => {
   const paths: string[] = [];
   for (let index = 0; index < 26; index++) {
@@ -39,12 +39,12 @@ test("scheduled entrypoint retires bounded expired reservations across events wh
   startRuntime();
   await runtime.ready;
   expect(await (await runtime.getWorker()).scheduled({ scheduledTime })).toMatchObject({ outcome: "ok" });
-  expect(await (await runtime.getR2Bucket("PHOTOS")).head(paths[0]!)).toMatchObject({ size: 0, customMetadata: { classifiedsRetired: "1" } });
+  expect(await photoObject(paths[0]!)).toEqual({ status: "retired", size: null });
   const finalStore = createClassifiedsPersistence({ database: await classifiedsDatabase() });
   for (let index = 0; index < 26; index++) expect((await finalStore.read("ad", `expired-${index}`))?.body.pendingImageUploadReservations).toEqual([]);
   expect((await finalStore.read("ad", "ad"))?.body.pendingImageUploadReservations).toHaveLength(1);
 }, 60_000);
-test("R2 response loss resumes across restart; pending bytes remain private", async () => {
+test("a lost upload response resumes across restart; pending bytes remain private", async () => {
   const request = upload();
   expect((await call({ action: "upload", request, fault: "bytes" })).error).toBeDefined();
   await runtime.dispose();
@@ -76,7 +76,8 @@ test("one operation ID cannot acquire another MIME key, including after retireme
   startRuntime();
   await runtime.ready;
   expect((await call({ action: "upload", request: { ...changed, expectedRevision: 4 } })).code).toBe("conflict");
-  expect(await (await runtime.getR2Bucket("PHOTOS")).head(first.path.replace(/png$/, "jpg"))).toBeNull();
+  expect(await photoObject(first.path)).toEqual({ status: "retired", size: null });
+  expect(await photoObject(first.path.replace(/png$/, "jpg"))).toBeNull();
 });
 test("native Images rejection consumes admission without storing image objects", async () => {
   const request = upload();
@@ -94,17 +95,19 @@ test("native Images rejection consumes admission without storing image objects",
   expect((await (await runtime.getR2Bucket("PHOTOS")).list()).objects).toHaveLength(0);
   expect((await call({ action: "upload", request: { ...upload("profile"), bytes: large } })).code).toBe("invalid");
 });
-test("publication requires current R2 bytes with the confirmed generation", async () => {
+test("publication requires the current image of the confirmed photo", async () => {
   const result = photo.parse((await call({ action: "upload", request: upload() })).value);
   expect((await call({ action: "publication" })).value).toMatchObject({ revision: 3 });
   const bucket = await runtime.getR2Bucket("PHOTOS");
-  await bucket.delete(result.path);
+  const key = (await photoObjectKey(result.path))!;
+  await bucket.delete(key);
   expect((await call({ action: "publication" })).code).toBe("unavailable");
-  await bucket.put(result.path, new Uint8Array(png), { httpMetadata: { contentType: "image/png" } });
+  const otherImage = { draft: false, requireSignedURLs: true, meta: { operationId: crypto.randomUUID(), digest: "other" } };
+  await bucket.put(key, "", { customMetadata: { metadata: JSON.stringify(otherImage) } });
   expect((await call({ action: "publication" })).code).toBe("unavailable");
 });
 
-test("publication starting during the R2 write cannot confirm or remove an Ad photo", async () => {
+test("publication starting during the image upload cannot confirm or remove an Ad photo", async () => {
   let entered!: () => void;
   let release!: () => void;
   const ready = new Promise<void>((resolve) => {

@@ -45,7 +45,7 @@ async function PublishPageContent({ searchParams }: { searchParams: Promise<{ pu
   if (publication && !initial) return <p role="alert">Publicação não encontrada nesta conta.</p>;
   return (
     <AdFormProvider categories={categories} profiles={profiles} profileManagementHref="/minha-conta/perfis">
-      <PublicationJourney initial={initial ?? undefined} identityTypes />
+      <PublicationJourney initial={initial ?? undefined} />
     </AdFormProvider>
   );
 }

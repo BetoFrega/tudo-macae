@@ -113,6 +113,7 @@ it("notifies the global reminder after the profile is saved", async () => {
 
   await user.type(screen.getByRole("textbox", { name: "Nome do anunciante" }), "Ana");
   await user.type(screen.getByRole("textbox", { name: "Telefone 1" }), "22999999999");
+  await user.click(screen.getByRole("radio", { name: "Um negócio" }));
   event.mockClear();
   await user.click(screen.getByRole("button", { name: "Criar perfil" }));
 
@@ -148,11 +149,11 @@ it("opens the refreshed profile values after another session changes the same pr
   }
 });
 
-it("requires an identity type before creating the profile where types are supported", async () => {
+it("requires an identity type before creating the profile", async () => {
   const user = userEvent.setup();
   const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
   try {
-    render(<PublicationJourney identityTypes initial={{ id: "pending", userId: "user", title: "Bicicleta", text: "Em bom estado", categoryId: "category", subcategoryId: "subcategory", createdAt: 1 }} />);
+    render(<PublicationJourney initial={{ id: "pending", userId: "user", title: "Bicicleta", text: "Em bom estado", categoryId: "category", subcategoryId: "subcategory", createdAt: 1 }} />);
     await user.type(screen.getByRole("textbox", { name: "Nome do anunciante" }), "Ana");
     await user.type(screen.getByRole("textbox", { name: "Telefone 1" }), "22999999999");
     await user.click(screen.getByRole("button", { name: "Criar perfil" }));
@@ -179,7 +180,7 @@ it("leaves only the business choice after another session takes the personal pro
   try {
     const user = userEvent.setup();
     mocks.saveProfile.mockResolvedValueOnce({ success: false, error: personalProfileExistsMessage });
-    render(<PublicationJourney identityTypes initial={{ id: "pending", userId: "user", title: "Bicicleta", text: "Em bom estado", categoryId: "category", subcategoryId: "subcategory", createdAt: 1 }} />);
+    render(<PublicationJourney initial={{ id: "pending", userId: "user", title: "Bicicleta", text: "Em bom estado", categoryId: "category", subcategoryId: "subcategory", createdAt: 1 }} />);
     await user.type(screen.getByRole("textbox", { name: "Nome do anunciante" }), "Ana");
     await user.type(screen.getByRole("textbox", { name: "Telefone 1" }), "22999999999");
     await user.click(screen.getByRole("radio", { name: "Meu perfil pessoal" }));
@@ -206,6 +207,7 @@ it("suggests the ad's subcategory as an Área de atuação and sends the owner's
     expect(suggestion).toHaveAccessibleDescription("Com uma área de atuação, o perfil aparece no catálogo de negócios do Tudo Macaé.");
     await user.type(screen.getByRole("textbox", { name: "Nome do anunciante" }), "Ana");
     await user.type(screen.getByRole("textbox", { name: "Telefone 1" }), "22999999999");
+    await user.click(screen.getByRole("radio", { name: "Um negócio" }));
     await user.click(screen.getByRole("button", { name: "Criar perfil" }));
     await waitFor(() => expect(mocks.saveProfile).toHaveBeenCalledWith(expect.objectContaining({ declareActivityArea: true })));
 

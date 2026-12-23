@@ -8,5 +8,5 @@ export async function identityTypeChoices(current?: { id: string }) {
 }
 
 export function withCurrentIdentityType(choices: Awaited<ReturnType<typeof identityTypeChoices>>, current: AdvertiserIdentityType | undefined) {
-  return choices && current ? { ...choices, current } : choices;
+  return current ? { ...choices, current } : choices;
 }

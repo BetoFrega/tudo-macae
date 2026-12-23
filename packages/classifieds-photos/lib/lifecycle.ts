@@ -205,7 +205,7 @@ export function buildPhotoLifecycle(d: PhotoDependencies) {
   }
   async function readObject(record: PhotoRecord, head: boolean, delivery?: import("./contracts").PhotoDelivery) {
     // HEAD probes the variant too: only the provider knows whether it can emit this width and format, so HEAD never succeeds where GET would fail.
-    if (delivery && d.objects.deliver) return d.objects.deliver(record, delivery, head);
+    if (delivery) return d.objects.deliver(record, delivery, head);
     if (head) return await d.objects.head(record) ? { bytes: new Uint8Array(), mimeType: record.mimeType } : null;
     return d.objects.read(record);
   }

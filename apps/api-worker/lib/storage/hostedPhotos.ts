@@ -82,11 +82,11 @@ export function createHostedPhotoObjects<R extends ReservedObjectRecord = PhotoR
     const { body, mimeType } = await deliveredVariant(response, unavailable);
     if (probe) {
       await readFirstChunk(body, unavailable);
-      return { bytes: new Uint8Array(), mimeType, delivered: true as const };
+      return { bytes: new Uint8Array(), mimeType };
     }
     const bytes = await readBounded(body, photoDeliveryByteLimit, unavailable);
     if (!bytes.byteLength) throw unavailable();
-    return { bytes, mimeType, delivered: true as const };
+    return { bytes, mimeType };
   }
   return createReservedPhotoObjects<R>({ journal, now: input.now, newId: input.newId, digest: async bytes => digest(bytes), provider: {
     allocate: record => input.images.createDirectUpload({ requireSignedURLs: true, expiresIn: photoLeaseMs / 1000, metadata: { operationId: record.operationId, digest: record.digest } }),

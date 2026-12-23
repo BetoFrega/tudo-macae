@@ -135,7 +135,7 @@ async function removeEach(env: Env, target: "business" | "account", ids: string[
 /** Hourly: deletes seeded Businesses and journey accounts (with their Perfis and Anúncios) older than the lifetime. */
 export async function expireSyntheticJourney(dependencies: WorkerDependencies, env: Env, now: number) {
   const accounts = dependencies.journeyAccounts?.(env);
-  if (!accounts || (await dependencies.classifiedsQualification?.().catch(() => false)) !== true) return;
+  if (!accounts) return;
   const persistence = dependencies.classifiedsPersistence?.(env);
   if (!persistence) return;
   const fixtures = createSyntheticJourneyFixtureStore(persistence);

@@ -59,6 +59,8 @@ function businessTarget(record: StoredRecord): ModerationTarget {
   };
 }
 
+const businessNotice = (profile: StoredRecord | null) => (isNoticeWithheld(profile?.body.moderation) ? { noticeWithheld: true as const } : {});
+
 async function adTarget(record: StoredRecord, tx: Pick<Transaction, "read">): Promise<ModerationTarget | null> {
   const ad = data(record);
   if (!hasCompletedPublication(ad) || ad.deleting) return null;
@@ -67,7 +69,7 @@ async function adTarget(record: StoredRecord, tx: Pick<Transaction, "read">): Pr
   return {
     title: ad.title, personal: false, areas: [{ categoryId: ad.categoryId, subcategoryId: ad.subcategoryId }],
     ...(ad.advertiserProfileId ? { profileId: ad.advertiserProfileId } : {}),
-    ...(ownerId ? { ownerId } : {}), ...(ad.moderation ? { moderation: ad.moderation } : {}),
+    ...(ownerId ? { ownerId } : {}), ...(ad.moderation ? { moderation: ad.moderation } : {}), ...businessNotice(profile),
   };
 }
 

@@ -44,7 +44,6 @@ function editorialBindings(mediaUploadOrigin, publicOrigin) {
 export async function startAuthenticationFixture({
   publicOrigin,
   configurationFile,
-  classifiedsQualification = false,
   offeringFlagHost,
   mediaUploadOrigin,
 }) {
@@ -78,7 +77,6 @@ export async function startAuthenticationFixture({
             compatibilityDate: "2026-09-25",
             compatibilityFlags: ["nodejs_compat"],
             env: {
-              CLASSIFIEDS_QUALIFICATION: { type: "json", value: classifiedsQualification ? "d1" : "off" },
               TEST_SERVICE_TOKEN: { type: "json", value: serviceToken },
               OFFERING_FLAGS: {
                 type: "fetcher",
@@ -99,7 +97,7 @@ export async function startAuthenticationFixture({
               CLASSIFIEDS_DB: { type: "d1", id: "classifieds-e2e" },
               ...editorialBindings(mediaUploadOrigin, publicOrigin),
               IMAGES: { type: "images" },
-              ...(classifiedsQualification ? { PHOTOS: { type: "r2", name: "classifieds-photos" } } : {}),
+              PHOTOS: { type: "r2", name: "classifieds-photos" },
               BUSINESS_CLAIM_PHOTOS: { type: "r2", name: "business-claim-photos" },
               PUBLIC_APP_ORIGIN: { type: "json", value: publicOrigin },
               BETTER_AUTH_SECRET: {
@@ -141,7 +139,6 @@ export async function startAuthenticationFixture({
       editorialDatabase: await runtime.getD1Database("EDITORIAL_DB"),
       origin,
       publicOrigin,
-      classifiedsQualification,
       messages,
     });
     await new Promise((resolve, reject) => {

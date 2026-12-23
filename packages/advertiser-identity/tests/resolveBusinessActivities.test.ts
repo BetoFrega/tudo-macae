@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { resolveBusinessActivities } from "@tudomacae/advertiser-identity/resolveBusinessActivities";
+import { resolveBusinessActivities } from "../resolveBusinessActivities";
 
 test("resolves active category context and attributes the return path to the business page", () => {
   expect(resolveBusinessActivities(

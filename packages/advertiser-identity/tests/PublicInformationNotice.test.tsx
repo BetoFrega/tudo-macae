@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
-import { PublicInformationNotice } from "@tudomacae/advertiser-identity/presentation";
+import { PublicInformationNotice } from "../presentation";
 
 test("keeps catalog cards compact while preserving the public-information disclosure", () => {
   render(<PublicInformationNotice badgeOnly />);

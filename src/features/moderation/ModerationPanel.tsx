@@ -23,14 +23,17 @@ function decisions(noun: string, moderation: ModerationHide | undefined): { valu
   ];
 }
 
+const canNotify = (hasOwner: boolean, noticeWithheld: boolean | undefined) => hasOwner && !noticeWithheld;
+const isWithheld = (noticeWithheld: boolean | undefined, moderation: ModerationHide | undefined, hide: HideChoice) => noticeWithheld === true || (moderation ? moderation.noticeWithheld === true : hide.withholdNotice);
+
 function reasonHint(noun: string, hasOwner: boolean, withheld: boolean, hiding: boolean) {
   if (!hasOwner) return `Este ${noun} não tem dono, então ninguém será avisado. O motivo fica no histórico.`;
   if (withheld) return "O dono não será avisado. O motivo fica só no histórico.";
   return `O dono recebe este motivo por e-mail. ${hiding ? "Diga qual parte do conteúdo violou a regra e não cite" : "Não cite"} quem denunciou.`;
 }
 
-/** Every decision needs a reason because the owner receives it and the history keeps it. */
-export function ModerationPanel({ kind, id, moderation, canHide, hasOwner }: { kind: ModerationTargetKind; id: string; moderation?: ModerationHide | undefined; canHide: boolean; hasOwner: boolean }) {
+/** Every decision needs a reason because the owner receives it and the history keeps it. `noticeWithheld`: the ad's Negócio was hidden without telling the owner. */
+export function ModerationPanel({ kind, id, moderation, canHide, hasOwner, noticeWithheld }: { kind: ModerationTargetKind; id: string; moderation?: ModerationHide | undefined; canHide: boolean; hasOwner: boolean; noticeWithheld?: boolean }) {
   const { pending, error, confirmation, confirmationRef, submit } = useModerationForm();
   const [reason, setReason] = useState("");
   const [hide, setHide] = useState<HideChoice>({ rule: "", withholdNotice: false });
@@ -102,7 +105,7 @@ export function ModerationPanel({ kind, id, moderation, canHide, hasOwner }: { k
           id={`${fieldId}-rule`}
           value={hide}
           invalid={invalid === "rule"}
-          hasOwner={hasOwner}
+          canNotify={canNotify(hasOwner, noticeWithheld)}
           onChange={(value) => {
             setHide(value);
             setInvalid(undefined);
@@ -113,7 +116,7 @@ export function ModerationPanel({ kind, id, moderation, canHide, hasOwner }: { k
         id={fieldId}
         value={reason}
         invalid={invalid === "reason"}
-        hint={reasonHint(noun, hasOwner, moderation ? moderation.noticeWithheld === true : hide.withholdNotice, !moderation)}
+        hint={reasonHint(noun, hasOwner, isWithheld(noticeWithheld, moderation, hide), !moderation)}
         onChange={(value) => {
           setReason(value);
           setInvalid(undefined);

@@ -58,6 +58,8 @@ export interface ModerationTarget {
   moderation?: ModerationHide;
   /** The Negócio itself, or the identity an ad belongs to. */
   profileId?: string;
+  /** The Negócio of this ad was hidden without telling its owner, and a notice about the ad would reveal that. */
+  noticeWithheld?: true;
   /** Where the public lists the target. */
   areas: ActivityArea[];
 }
@@ -126,7 +128,7 @@ export function createModeration(dependencies: { store: ModerationStore; now(): 
     return result;
   }
   function decision(ref: { kind: ModerationTargetKind; id: string }, subject: ModerationTarget, operation: "hide" | "restore" | "keep", actorId: string, reason: string, moderation: ModerationHide | null) {
-    const { rule, noticeWithheld } = (moderation ?? subject.moderation)!;
+    const { rule, noticeWithheld = subject.noticeWithheld } = (moderation ?? subject.moderation)!;
     const told = noticeWithheld ? undefined : subject.ownerId;
     const event = { hide: "hidden", restore: "restored", keep: "kept" } as const;
     return {
@@ -148,7 +150,7 @@ export function createModeration(dependencies: { store: ModerationStore; now(): 
         if (subject.personal) throw new ModerationError("personal");
         // Two administrators hiding at once would otherwise replace the reason the owner already received.
         if (subject.moderation) return null;
-        return decision(ref, subject, "hide", actorId, reason, { hiddenAt: now(), rule, reason, ...(withholdNotice ? { noticeWithheld: true } : {}) });
+        return decision(ref, subject, "hide", actorId, reason, { hiddenAt: now(), rule, reason, ...(withholdNotice || subject.noticeWithheld ? { noticeWithheld: true } : {}) });
       }, true);
     },
     async restore(actor: { uid: string; admin: boolean }, input: unknown) {

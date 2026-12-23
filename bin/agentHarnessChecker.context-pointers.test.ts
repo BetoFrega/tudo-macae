@@ -151,6 +151,16 @@ describe("context paths: pointers", () => {
     );
   });
 
+  test("reports a broken reference-style pointer on its own", async () => {
+    const fixtureRoot = await createContextFixture({
+      "AGENTS.md": "Load [the guide][guide].\n\n[guide]: missing.md\n",
+    });
+
+    const result = await runChecker(repositoryRoot, fixtureRoot);
+
+    expect(result.failures).toEqual(["AGENTS.md points to missing internal destination missing.md"]);
+  });
+
   test.skipIf(inWorkers)("reports a missing destination once across references and inline links", async () => {
     const fixtureRoot = await createContextFixture({
       "AGENTS.md": "Load [the guide][guide], reuse [guide][], [a section](missing.md#rules), [an alias](./missing.md?mode=read), or [another alias](a/../missing.md).\n\n[guide]: missing.md\n",

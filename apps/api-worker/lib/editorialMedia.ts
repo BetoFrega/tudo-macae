@@ -19,7 +19,6 @@ import { createMediaFinalizationStore, createMediaUploadReservationStore, create
 
 /** Byte storage for quarantined uploads and sanitized Media; records never leave the editorial D1. */
 export interface MediaBytes {
-  assertPrivate(): Promise<void>;
   sign(reservation: MediaUploadReservation): Promise<PreparedMediaUpload>;
   readUpload(reservation: MediaUploadReservation): Promise<Uint8Array>;
   sanitize(bytes: Uint8Array): Promise<{ bytes: Uint8Array; digest: string }>;
@@ -39,7 +38,7 @@ export function createEditorialMedia(dependencies: { persistence: EditorialPersi
     search: createMediaSearch({ scan: createMediaScan(persistence) }),
     preparation: createMediaUploadPreparation({
       now, reservationId: operationId => createHash("sha256").update(operationId).digest("hex"),
-      assertPrivateBucket: bytes.assertPrivate, store: createMediaUploadReservationStore(persistence), sign: bytes.sign,
+      store: createMediaUploadReservationStore(persistence), sign: bytes.sign,
     }),
     finalization: createMediaUploadFinalization({
       now, store: createMediaFinalizationStore(persistence, newId),

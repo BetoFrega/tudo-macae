@@ -4,7 +4,6 @@ export async function run(module: typeof entry) {
   const preparation = module.createMediaUploadPreparation({
     now: () => 1000,
     reservationId: () => "reservation",
-    assertPrivateBucket: async () => {},
     store: { async transact(_id, decide) { return decide({ read: async () => null, create: () => {} }); } },
     sign: async reservation => ({ reservationId: reservation.id, expiresAt: reservation.expiresAt, upload: { url: "https://upload.invalid", method: "PUT", headers: {} } }),
   });

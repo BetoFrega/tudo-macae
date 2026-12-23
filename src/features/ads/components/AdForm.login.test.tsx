@@ -6,7 +6,7 @@ import AdForm from "./AdForm";
 import { AdFormProvider } from "../contexts/AdFormContext";
 import { AuthContext } from "@/features/authentication/AuthContext";
 import { LoginModalContext } from "@/features/authentication/LoginModalContext";
-import { installDomPolyfills, mockActions, mockCategories } from "./AdForm.fixtures";
+import { mockActions, mockCategories } from "./AdForm.fixtures";
 
 // Mocks
 vi.mock("next/navigation", () => ({
@@ -27,7 +27,6 @@ vi.mock("@tudomacae/media/imageProcessing", () => ({
 describe("AdForm login for unauthenticated visitors", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    installDomPolyfills();
   });
 
   it("opens login modal when unauthenticated visitor submits with valid content", async () => {

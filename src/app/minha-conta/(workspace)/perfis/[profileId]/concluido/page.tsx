@@ -24,6 +24,13 @@ export default function BusinessCompletionPage({
   );
 }
 
+function catalogStatus({ business, missing }: Awaited<ReturnType<typeof assessBusinessUseCase>>) {
+  if (business) return "Seu negócio já aparece no catálogo.";
+  // Nothing is missing, so the Negócio is hidden, and the law may forbid telling its owner.
+  if (missing.length === 0) return "Cadastro salvo.";
+  return `Cadastro salvo, mas o negócio ainda não aparece no catálogo. Falta: ${businessMissingRequirements(missing)}.`;
+}
+
 async function BusinessCompletion({
   params,
 }: Pick<PageProps<"/minha-conta/perfis/[profileId]/concluido">, "params">) {
@@ -46,16 +53,7 @@ async function BusinessCompletion({
           <CompletionHeading title={profile.title} />
         </CardHeader>
         <CardContent className="space-y-6">
-          {readiness.business
-            ? <p>Seu negócio já aparece no catálogo.</p>
-            : (
-                <p>
-                  Cadastro salvo, mas o negócio ainda não aparece no catálogo. Falta:
-                  {" "}
-                  {businessMissingRequirements(readiness.missing)}
-                  .
-                </p>
-              )}
+          <p>{catalogStatus(readiness)}</p>
           {referral && <BusinessReferralProgress business={profile} progress={referral} source="completion" />}
           {referral && readiness.business && <BusinessPromotionKit business={promotedBusiness(profile)} points={referral.points} />}
           <div className="
@@ -71,7 +69,7 @@ async function BusinessCompletion({
                 )
               : (
                   <Button asChild>
-                    <Link href={`/minha-conta/perfis/${profile.id}/editar`}>Completar cadastro</Link>
+                    <Link href={`/minha-conta/perfis/${profile.id}/editar`}>{readiness.missing.length > 0 ? "Completar cadastro" : "Editar"}</Link>
                   </Button>
                 )}
             <Button asChild variant="outline">

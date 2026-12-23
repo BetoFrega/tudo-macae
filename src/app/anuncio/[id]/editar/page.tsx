@@ -6,6 +6,7 @@ import { Loading } from "@/components/ui/loading";
 import { getAdForEdit } from "@/features/ads/actions/getAd";
 import AdForm from "@/features/ads/components/AdForm";
 import { AdFormProvider } from "@/features/ads/contexts/AdFormContext";
+import { getAdUseCase } from "@/integrations/ads/use-cases/getAdUseCase";
 import { getAdvertiserProfileUseCase, getUserAdvertiserProfilesUseCase } from "@/packages/classifieds-api";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { getCategoriesLive } from "@/features/categories/actions/getCategories";
@@ -24,6 +25,12 @@ export default async function EditAdPage({ params }: EditAdPageProps) {
       </Suspense>
     </div>
   );
+}
+
+/** An ad without a public page returns to a list; the read is the visitor's, so a hide its owner is not told about stays unsaid. */
+async function savedHrefFor(id: string, isAdmin: boolean) {
+  if (await getAdUseCase({ id })) return undefined;
+  return isAdmin ? "/admin/anuncios" : "/minha-conta/anuncios";
 }
 
 async function Content({ params }: EditAdPageProps) {
@@ -57,6 +64,7 @@ async function Content({ params }: EditAdPageProps) {
     >
       <AdForm
         adId={ad.id}
+        savedHref={await savedHrefFor(ad.id, user.isAdmin)}
         initialData={{
           categoryId: ad.categoryId,
           subcategoryId: ad.subcategoryId,

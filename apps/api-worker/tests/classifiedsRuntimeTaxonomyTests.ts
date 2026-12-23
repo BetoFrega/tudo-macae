@@ -166,10 +166,35 @@ test("the public category catalog reads every Categoria and Subcategoria in one 
   expect(catalog[0]!.subcategories.map(item => item.id)).toEqual(["parent-29-c", "parent-29-a", "parent-29-b"]);
   expect(catalog.at(-1)!.subcategories).toEqual([]);
   expect(read.metrics).toHaveLength(1);
-
-  // A taxonomy over the one-read budget is paged and answers the same catalog.
-  const store = createClassifiedsPersistence({ database: await classifiedsDatabase() });
-  const overBudget = { ...store, categoryCatalog: async () => ({ categories: [], subcategories: [], complete: false }) };
-  const core = createClassifiedsCapabilities({ persistence: overBudget, correlationId: crypto.randomUUID(), now: () => now });
-  expect(schema.parse(await core.read("categories.catalog", null))).toEqual(catalog);
 }, 20_000);
+
+test("a taxonomy over the one-read byte budget is paged and answers the whole catalog", async () => {
+  const store = createClassifiedsPersistence({ database: await classifiedsDatabase() });
+  const padding = "x".repeat(950_000);
+  const parents = Array.from({ length: 9 }, (_, index) => {
+    const record = category(`heavy-${index}`);
+    return { ...record, body: { ...record.body, order: index, padding } };
+  });
+  for (const parent of parents) await store.importRecord({ ...parent, kind: "category" });
+  await store.importRecord({ ...childRecord("light", "heavy-8", 0), kind: "subcategory" });
+  expect((await store.categoryCatalog()).complete).toBe(false);
+
+  const core = createClassifiedsCapabilities({ persistence: store, correlationId: crypto.randomUUID(), now: () => now });
+  const catalog = z.array(z.object({ id: z.string(), subcategories: z.array(z.object({ id: z.string() })) })).parse(await core.read("categories.catalog", null));
+  expect(catalog.map(item => item.id)).toEqual(parents.map(parent => parent.id));
+  expect(catalog.at(-1)!.subcategories).toEqual([{ id: "light" }]);
+}, 30_000);
+
+test("a malformed Subcategoria whose Categoria is absent does not fail the public catalog", async () => {
+  const database = await classifiedsDatabase();
+  const store = createClassifiedsPersistence({ database });
+  await store.importRecord({ ...category("present"), kind: "category" });
+  await store.importRecord({ ...childRecord("child", "present", 0), kind: "subcategory" });
+  // Every write path validates bodies, so only direct SQL can create this record.
+  await database.prepare("INSERT INTO classifieds_records (kind, namespace, id, body, version) VALUES ('subcategory', 'absent', 'orphan', ?, 'legacy')")
+    .bind(JSON.stringify({ categoryId: "absent", slug: "orphan" })).run();
+
+  const core = createClassifiedsCapabilities({ persistence: store, correlationId: crypto.randomUUID(), now: () => now });
+
+  expect(await core.read("categories.catalog", null)).toMatchObject([{ id: "present", subcategories: [{ id: "child" }] }]);
+});

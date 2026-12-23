@@ -186,9 +186,11 @@ export function createClassifiedsCategoryStores(dependencies: {
       const [parents, children] = catalog.complete
         ? [catalog.categories, catalog.subcategories]
         : (await Promise.all((["category", "subcategory"] as const).map(kind => allRecords(store, { kind, order: "rank" })))).map(read => read.items) as [StoredRecord[], StoredRecord[]];
+      // One malformed orphan must not fail the whole catalog, so orphans leave before validation.
+      const parentIds = new Set(parents.map(item => item.id));
       return {
         categories: parents.map(item => parseStored(categorySchema, { ...item.body, id: item.id })),
-        subcategories: children.map(item => parseStored(subcategorySchema, { ...item.body, id: item.id })),
+        subcategories: children.filter(item => parentIds.has(item.namespace ?? "")).map(item => parseStored(subcategorySchema, { ...item.body, id: item.id })),
       };
     },
   };

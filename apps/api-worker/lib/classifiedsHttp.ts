@@ -108,13 +108,12 @@ type CapabilityDependencies = {
 };
 
 export async function classifiedsContext(dependencies: Omit<CapabilityDependencies, "persistence"> & {
-  persistence?: ClassifiedsPersistence; qualification?: () => Promise<boolean>;
+  persistence?: ClassifiedsPersistence;
   session(): Promise<{ user: { id: string } } | null>;
   channel?: ClassifiedsChannel;
 }) {
-  const qualified = await dependencies.qualification?.().catch(() => false) === true;
   const { persistence } = dependencies;
-  if (!qualified || !persistence) throw new TRPCError({ code: "NOT_FOUND" });
+  if (!persistence) throw new TRPCError({ code: "NOT_FOUND" });
   return classifiedsCapabilitiesFor(await classifiedsActor(dependencies), { ...dependencies, persistence });
 }
 

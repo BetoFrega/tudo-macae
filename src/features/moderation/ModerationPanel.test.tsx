@@ -82,6 +82,12 @@ test("the owner reads the reason and asks for a review once", async () => {
   expect(screen.queryByRole("button", { name: /Pedir revisão/u })).not.toBeInTheDocument();
 });
 
+test("an ad of a Negócio hidden without notice says that its owner is not told either", () => {
+  render(<ModerationPanel canHide kind="ad" id="ad-1" hasOwner noticeWithheld />);
+  expect(screen.getByLabelText("Motivo")).toHaveAccessibleDescription("O dono não será avisado. O motivo fica só no histórico.");
+  expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+});
+
 test("without the release only hidden content keeps the panel", () => {
   const { container, rerender } = render(<ModerationPanel canHide={false} kind="ad" id="ad-1" hasOwner />);
   expect(container).toBeEmptyDOMElement();

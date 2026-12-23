@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { useForm } from "react-hook-form";
 import { expect, test } from "vitest";
 import { Form } from "@tudomacae/react-primitives/form";
-import { AdvertiserProfileSharedFields, type AdvertiserProfileSharedValues } from "@tudomacae/advertiser-identity/ui";
+import { AdvertiserProfileSharedFields, type AdvertiserProfileSharedValues } from "../ui";
 
 const categories = [{ id: "services", name: "Serviços", isActive: true, subcategories: [{ id: "repair", name: "Reparos", isActive: true }] }];
 

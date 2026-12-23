@@ -26,7 +26,7 @@ function classifiedsClient(worker: Miniflare) {
 const seed = (worker: Miniflare, authorization?: string) => worker.dispatchFetch(`${origin}/api/jornada/negocios`, { method: "POST", headers: authorization ? { authorization } : {} });
 
 test("a production journey seeds a claimable Business with its token, and hourly maintenance deletes it and expired journey accounts", async () => {
-  const worker = await start(true, true);
+  const worker = await start();
   const client = classifiedsClient(worker);
   const accounts = await authenticationDatabase();
   const records = await classifiedsDatabase();
@@ -67,7 +67,7 @@ const cleanUp = (worker: Miniflare, body: unknown, authorization = `Bearer ${jou
   worker.dispatchFetch(`${origin}/api/jornada/limpeza`, { method: "POST", headers: { authorization, "content-type": "application/json" }, body: JSON.stringify(body) });
 
 test("a production journey's Businesses and Perfis stay out of the catalog, and its cleanup deletes only its own data", async () => {
-  const worker = await start(true, true);
+  const worker = await start();
   const client = classifiedsClient(worker);
   const accounts = await authenticationDatabase();
   const records = await classifiedsDatabase();

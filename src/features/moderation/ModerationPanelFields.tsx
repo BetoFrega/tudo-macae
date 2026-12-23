@@ -10,7 +10,7 @@ import { Textarea } from "@tudomacae/react-primitives/textarea";
 
 export interface HideChoice { rule: ModerationRule | ""; withholdNotice: boolean }
 
-export function HideFields({ value, onChange, invalid, hasOwner, id }: { value: HideChoice; onChange: (value: HideChoice) => void; invalid: boolean; hasOwner: boolean; id: string }) {
+export function HideFields({ value, onChange, invalid, canNotify, id }: { value: HideChoice; onChange: (value: HideChoice) => void; invalid: boolean; canNotify: boolean; id: string }) {
   return (
     <>
       <div className="space-y-2">
@@ -41,7 +41,7 @@ export function HideFields({ value, onChange, invalid, hasOwner, id }: { value: 
           </p>
         )}
       </div>
-      {hasOwner && (
+      {canNotify && (
         <div className="flex items-start gap-3">
           <Checkbox id={`${id}-withhold`} className="mt-1" checked={value.withholdNotice} onCheckedChange={checked => onChange({ ...value, withholdNotice: checked === true })} />
           <Label

@@ -1,4 +1,4 @@
-import { articleHeaderMediaIds } from "@/packages/editorial";
+import { articleHeaderMediaIds } from "@tudomacae/editorial-blog/articleMediaRoles";
 
 interface NewsArticleJsonLd {
   "@context": "https://schema.org";

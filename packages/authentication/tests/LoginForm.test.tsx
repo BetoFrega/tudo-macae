@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render as testingRender, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { LoginForm, RegisterForm, AuthContext } from "../ui";
 
 const { login } = vi.hoisted(() => ({ login: vi.fn() }));
@@ -10,7 +10,6 @@ function render(children: React.ReactNode) {
 }
 
 beforeEach(() => vi.clearAllMocks());
-afterEach(() => vi.unstubAllGlobals());
 
 test("announces a recoverable login error, preserves entered values, and allows retry", async () => {
   login.mockResolvedValueOnce({ success: false, error: "Não foi possível entrar. Tente novamente." })

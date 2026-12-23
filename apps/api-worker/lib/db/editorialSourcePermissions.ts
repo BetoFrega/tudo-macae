@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { EditorialPersistence } from "@tudomacae/editorial-persistence";
+import { allowsMediaUse } from "../sourcePermission";
 import { parseStoredMedia } from "./editorialMedia";
 
 const permissionSchema = z.looseObject({ capability: z.enum(["factualResearch", "monitoring", "reproduction", "mediaUse"]), validFrom: z.number(), expiresAt: z.number() });
@@ -20,9 +21,7 @@ export function createLegacySourcePermissions(persistence: Pick<EditorialPersist
       if (!permissionRecord) return false;
       const permission = parseStoredMedia(permissionSchema, permissionRecord.body);
       const revocation = revocationRecord ? parseStoredMedia(revocationSchema, revocationRecord.body) : undefined;
-      return permission.capability === "mediaUse"
-        && permission.validFrom <= at && at < permission.expiresAt
-        && !(revocation && revocation.revokedAt <= at);
+      return allowsMediaUse(permission, revocation, at);
     },
   };
 }

@@ -4,7 +4,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import BusinessClaimPage from "./page";
 
 const state = vi.hoisted(() => ({
-  released: true, claimable: true, contestOpen: false, owner: false,
+  claimable: true, contestOpen: false, owner: false,
   user: { uid: "owner", emailVerified: true } as { uid: string; emailVerified: boolean } | null,
   claim: null as null | { status: "pending" | "rejected"; submittedAt: number; reason?: string },
 }));
@@ -23,7 +23,6 @@ vi.mock("next/navigation", async importOriginal => ({
   },
 }));
 vi.mock("@/integrations/advertiser-identity/businessClaimVisibility", () => ({
-  businessClaimVisible: async () => state.released,
   businessClaimPhotoVisible: async () => false,
 }));
 vi.mock("@/packages/classifieds-api", () => ({
@@ -39,7 +38,6 @@ vi.mock("@/features/business-claim/BusinessClaimForm", () => ({ BusinessClaimFor
 vi.mock("@/features/business-claim/BusinessClaimSignIn", () => ({ BusinessClaimSignIn: () => <button type="button">Criar conta ou entrar</button> }));
 
 beforeEach(() => {
-  state.released = true;
   state.claimable = true;
   state.contestOpen = false;
   state.owner = false;
@@ -54,7 +52,7 @@ const page = (slug = "cafe-com-arte") => BusinessClaimPage({
 
 const claimRequest = async () => render(await page());
 
-test("a released claim explains the review and offers a signed-in owner the request form", async () => {
+test("the claim page explains the review and offers a signed-in owner the request form", async () => {
   await claimRequest();
 
   expect(screen.getByRole("heading", { level: 1, name: "Assumir a página de Café com Arte" })).toBeVisible();
@@ -94,11 +92,6 @@ test("a rejected request shows its reason and allows a new one", async () => {
 
   expect(screen.getByText("O CNPJ é de outra empresa.")).toBeVisible();
   expect(screen.getByRole("form", { name: "Pedido para assumir" })).toBeInTheDocument();
-});
-
-test("an unreleased claim does not exist for visitors", async () => {
-  state.released = false;
-  await expect(page()).rejects.toThrow("NEXT_NOT_FOUND");
 });
 
 test("a business administered by its owner cannot be claimed", async () => {

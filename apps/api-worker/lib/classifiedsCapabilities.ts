@@ -73,8 +73,6 @@ export function createClassifiedsCapabilities(dependencies: {
   publicOrigin?: string;
   /** Addresses of the active administrators; absent, new claims reach only the review queue. */
   administratorEmails?: () => Promise<string[]>;
-  /** The `business-claim` release decision; absent keeps new claims closed. */
-  claimsReleased?: () => Promise<boolean>;
   /** Private storage for claim photos; absent makes photo claims unavailable. */
   claimPhotos?: BusinessClaimPhotoStore;
   /** The `business-claim-photo` release decision; absent keeps photo claims closed. */
@@ -116,7 +114,6 @@ export function createClassifiedsCapabilities(dependencies: {
   const offerings = createClassifiedsOfferings({ persistence, now, newId, flag: dependencies.offeringFlag, observe: dependencies.observeOffering, isPublicBusiness: async id => Boolean(await business.read({ id })) });
   // The claim event belongs to the claimant who now owns the Business, never to the reviewing administrator.
   const businessClaims = createClassifiedsBusinessClaims({ persistence, now, newId,
-    ...(dependencies.claimsReleased ? { released: dependencies.claimsReleased } : {}),
     photos: dependencies.claimPhotos, photosReleased: dependencies.claimPhotosReleased, contestsReleased: dependencies.claimContestsReleased,
     claimed: ({ businessId, ownerId }) => dependencies.recordOfferEvent?.({ name: "business_claimed", actorId: ownerId, identityId: businessId, identityType: "business" }),
     notify: async (all) => {

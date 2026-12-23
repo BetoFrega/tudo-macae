@@ -26,8 +26,6 @@ export function createClassifiedsBusinessClaims(dependencies: {
   persistence: ClassifiedsPersistence; now(): number; newId(): string;
   claimed?: (event: { businessId: string; ownerId: string }) => void;
   notify?: Parameters<typeof createBusinessClaims>[0]["notify"];
-  /** The release decision; only an explicit `true` accepts new claims. Reviews stay open so pending claims can be decided. */
-  released?: () => Promise<boolean>;
   /** Absent while the Worker has no claim photo bucket; photo claims are then unavailable. */
   photos?: BusinessClaimPhotoStore | undefined;
   /** The `business-claim-photo` release decision; only an explicit `true` accepts photos. Stored photos stay readable for review. */
@@ -67,7 +65,6 @@ export function createClassifiedsBusinessClaims(dependencies: {
     },
     async write(operation: string, input: unknown, actor: ClassifiedsActor) {
       if (operation === "claims.submit") {
-        if (await dependencies.released?.().catch(() => false) !== true) throw new BusinessClaimError("not_claimable");
         const command = submission.parse(input);
         if (command.photos && await dependencies.photosReleased?.().catch(() => false) !== true) throw new BusinessClaimError("unavailable");
         // The receipt keeps a digest of each photo, never its bytes; another photo under the same operation id is a reused key.

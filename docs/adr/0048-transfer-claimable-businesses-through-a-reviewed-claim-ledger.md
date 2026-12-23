@@ -93,8 +93,4 @@ contested this way.
   transaction as an ordinary approval, and keeps the stored phones.
 - `claims.contestable` is the only anonymous claim read: it tells the public page whether to
   show "Contestar" and reveals only that a claim transferred the Business. The
-  `business-claim-contest` flag, which needs `business-claim` too, releases new contests;
-  pending ones stay reviewable.
-
-Acceptance of this record is not activation: the public entry stays behind the
-`business-claim` flag until Beto approves exposure.
+  `business-claim-contest` flag releases new contests; pending ones stay reviewable.

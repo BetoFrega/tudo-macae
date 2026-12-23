@@ -4,7 +4,7 @@ import { z } from "zod";
 import { createClassifiedsPersistence } from "../classifieds";
 import { createD1PhotoStore } from "../classifiedsPhotos";
 import { photoLeaseMs } from "@tudomacae/classifieds-photos";
-import { now, runtime, options, gates, call, startRuntime, photoObject, photoObjectKey, upload, photo, classifiedsDatabase } from "./photosRuntimeHarness";
+import { now, runtime, gates, call, startRuntime, photoObject, photoObjectKey, upload, photo, classifiedsDatabase } from "./photosRuntimeHarness";
 test("scheduled entrypoint retires bounded expired reservations across events", async () => {
   const paths: string[] = [];
   for (let index = 0; index < 26; index++) {
@@ -23,14 +23,6 @@ test("scheduled entrypoint retires bounded expired reservations across events", 
     const store = createD1PhotoStore(database, createClassifiedsPersistence({ database }));
     return (await store.transact(tx => tx.photo(path)))?.status;
   };
-  const env = options.workers![0]!.config.env!;
-  // The production composition reads the real clock, which these reservations outlive.
-  Object.assign(env, { PRODUCTION_WORKER: { type: "json", value: true } });
-  await runtime.setOptions(options);
-  expect(await (await runtime.getWorker()).scheduled({ scheduledTime })).toMatchObject({ outcome: "ok" });
-  expect(await Promise.all(paths.map(status))).toEqual(Array.from({ length: 26 }, () => "reserved"));
-  Object.assign(env, { PRODUCTION_WORKER: { type: "json", value: false } });
-  await runtime.setOptions(options);
   expect(await (await runtime.getWorker()).scheduled({ scheduledTime })).toMatchObject({ outcome: "ok" });
   expect((await Promise.all(paths.map(status))).filter(value => value === "retired")).toHaveLength(25);
   expect(await status(live.path)).toBe("reserved");

@@ -25,7 +25,7 @@ type FixtureEnv = Env & {
   MEDIA_UPLOAD_ORIGIN?: string;
 };
 
-/** The web stack's Flagship store owns the business-claim release in E2E; the API fixture accepts claims so the journey can run once the page exposes it. */
+/** The web stack's Flagship store owns the claim releases in E2E; the API fixture accepts them so the journey can run once the page exposes them. */
 const releasedFlags = { getBooleanDetails: async (flagKey: string) => ({ flagKey, value: true }) } as unknown as Flagship;
 
 /** Media over the editorial D1 and the R2-backed Hosted fake, wired like the production composition. */

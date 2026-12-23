@@ -16,7 +16,7 @@ import { makeRandomString } from "../../_helpers/makeRandomString";
 import { readDisposableSignUpLink } from "../../_helpers/auth/helpers/verificationAccounts";
 import { showAdministratorMail } from "../_helpers/business/administratorMail";
 
-test.skip(e2eRenderer() !== "vinext", "The business-claim flag is read only through the web Worker's Flagship binding.");
+test.skip(e2eRenderer() !== "vinext", "The claim photo and contest flags are read only through the web Worker's Flagship binding.");
 // The sign-up journey follows a native verification link, which must not become a trace or video artifact.
 test.use({ trace: "off", video: "off" });
 
@@ -37,12 +37,10 @@ async function capture(page: Page, testInfo: TestInfo, name: string) {
 }
 
 test.beforeAll(() => {
-  setLocalFlag("business-claim", "on");
   setLocalFlag("business-claim-photo", "on");
   setLocalFlag("business-claim-contest", "on");
 });
 test.afterAll(() => {
-  setLocalFlag("business-claim", "off");
   setLocalFlag("business-claim-photo", "off");
   setLocalFlag("business-claim-contest", "off");
 });

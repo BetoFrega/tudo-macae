@@ -5,7 +5,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { connection } from "next/server";
 import { isPublicAdProfileId } from "@tudomacae/ads/publicDiscovery";
 import { businessCanonicalPath, businessClaimPath } from "@tudomacae/advertiser-identity/businessPresentation";
-import { businessClaimPhotoVisible, businessClaimVisible } from "@/integrations/advertiser-identity/businessClaimVisibility";
+import { businessClaimPhotoVisible } from "@/integrations/advertiser-identity/businessClaimVisibility";
 import { getBusinessUseCase } from "@/packages/classifieds-api";
 import { businessClaims } from "@/packages/classifieds-api/businessClaims";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
@@ -22,11 +22,11 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-/** A released claim of a claimable Business, or a released contest of one a claim transferred; any other request is not found. */
+/** The claim of a claimable Business, or a released contest of one a claim transferred; any other request is not found. */
 async function claimableBusiness(id: string, slug: string) {
   if (!isPublicAdProfileId(id)) notFound();
-  const [business, released] = await Promise.all([getBusinessUseCase({ id }), businessClaimVisible()]);
-  if (!released || !business) notFound();
+  const business = await getBusinessUseCase({ id });
+  if (!business) notFound();
   const contest = business.isClaimable !== true;
   if (contest && !await businessContestOpen(business.id)) notFound();
   const claimPath = businessClaimPath(business);

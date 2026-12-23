@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
 import { AdvertiserProfileAccessError } from "@tudomacae/advertiser-identity/advertiserProfiles";
 import { AdOperationError } from "@tudomacae/ads/operationError";
-const reads = vi.hoisted(() => ({ user: vi.fn(), publications: vi.fn(), profiles: vi.fn(), ownership: vi.fn(), business: vi.fn(), claimReleased: vi.fn(), contestOpen: vi.fn() }));
+const reads = vi.hoisted(() => ({ user: vi.fn(), publications: vi.fn(), profiles: vi.fn(), ownership: vi.fn(), business: vi.fn(), contestOpen: vi.fn() }));
 vi.mock("./actions/getCurrentUser", () => ({ getCurrentUser: reads.user }));
 vi.mock("@/integrations/authentication/verification", () => ({ readEmailVerification: vi.fn() }));
 vi.mock("@/integrations/ads/publication", () => ({ listPublications: reads.publications, readPublication: vi.fn() }));
@@ -10,7 +10,6 @@ vi.mock("@/integrations/ads/use-cases/verifyAdOwnershipUseCase", () => ({ verify
 vi.mock("@/packages/classifieds-api", async () => ({
   ...await vi.importActual("@tudomacae/advertiser-identity/advertiserProfiles"), getUserAdvertiserProfilesUseCase: reads.profiles, getBusinessUseCase: reads.business,
 }));
-vi.mock("@/integrations/advertiser-identity/businessClaimVisibility", () => ({ businessClaimVisible: reads.claimReleased }));
 vi.mock("@/features/business-claim/BusinessContestLink", () => ({ businessContestOpen: reads.contestOpen }));
 import { readAccountReminder, verificationContinueUrl, verificationDestination } from "./emailVerificationReads";
 beforeEach(() => {
@@ -46,14 +45,11 @@ test("verification returns to the editor of an owned Ad only", async () => {
   expect(await verificationDestination("owner", { ad: "../ad-1" })).toBe("/minha-conta/anuncios");
   expect(reads.ownership).toHaveBeenCalledTimes(2);
 });
-test("verification returns to the claim page of an existing Business while claims are released", async () => {
+test("verification returns to the claim page of an existing Business", async () => {
   const businessId = "AbCdEfGhIjKlMnOpQrSt";
-  reads.claimReleased.mockResolvedValue(true);
   reads.business.mockImplementation(async ({ id }: { id: string }) => id === businessId ? { id, title: "Golden Tulip Macaé", isClaimable: true } : null);
   expect(await verificationDestination("owner", { claim: businessId })).toBe(`/negocio/${businessId}/golden-tulip-macae/reivindicar`);
   expect(await verificationDestination("owner", { claim: "BbCdEfGhIjKlMnOpQrSt" })).toBe("/minha-conta/anuncios");
-  reads.claimReleased.mockResolvedValue(false);
-  expect(await verificationDestination("owner", { claim: businessId })).toBe("/minha-conta/anuncios");
 });
 test("the mailed link keeps only the continuation that resolved", () => {
   vi.stubEnv("PUBLIC_APP_ORIGIN", "https://www.tudomacae.com.br");
@@ -64,7 +60,6 @@ test("the mailed link keeps only the continuation that resolved", () => {
 });
 test("a transferred Business continues to its claim page only while its contest is open", async () => {
   const businessId = "AbCdEfGhIjKlMnOpQrSt";
-  reads.claimReleased.mockResolvedValue(true);
   reads.business.mockResolvedValue({ id: businessId, title: "Golden Tulip Macaé", isClaimable: false });
   reads.contestOpen.mockResolvedValueOnce(true);
   expect(await verificationDestination("owner", { claim: businessId })).toBe(`/negocio/${businessId}/golden-tulip-macae/reivindicar`);
@@ -72,7 +67,6 @@ test("a transferred Business continues to its claim page only while its contest 
   expect(await verificationDestination("owner", { claim: businessId })).toBe("/minha-conta/anuncios");
 });
 test("a failed claim lookup falls back to the account instead of failing the verification", async () => {
-  reads.claimReleased.mockResolvedValue(true);
   reads.business.mockRejectedValueOnce(new Error("Classifieds unavailable"));
   expect(await verificationDestination("owner", { claim: "AbCdEfGhIjKlMnOpQrSt" })).toBe("/minha-conta/anuncios");
 });

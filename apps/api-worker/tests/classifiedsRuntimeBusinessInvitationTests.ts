@@ -116,19 +116,17 @@ const flags = (values: Record<string, boolean | "error">) => ({
     values[key] === "error" ? { value: fallback, errorCode: "GENERAL" } : { value: values[key] ?? fallback },
 });
 
-test("invitations go out only while both the claim and the invitation flags are on", async () => {
-  expect(await businessInvitationsReleased(flags({ "business-claim": true, "business-invitation-email": true }))).toBe(true);
-  expect(await businessInvitationsReleased(flags({ "business-claim": false, "business-invitation-email": true }))).toBe(false);
-  expect(await businessInvitationsReleased(flags({ "business-claim": true }))).toBe(false);
-  expect(await businessInvitationsReleased(flags({ "business-claim": true, "business-invitation-email": "error" }))).toBe(false);
+test("invitations go out only while the invitation flag is on", async () => {
+  expect(await businessInvitationsReleased(flags({ "business-invitation-email": true }))).toBe(true);
+  expect(await businessInvitationsReleased(flags({}))).toBe(false);
+  expect(await businessInvitationsReleased(flags({ "business-invitation-email": "error" }))).toBe(false);
   expect(await businessInvitationsReleased(undefined)).toBe(false);
 });
 
-test("reminders go out only while both the claim and the reminder flags are on", async () => {
-  expect(await businessInvitationRemindersReleased(flags({ "business-claim": true, "business-claim-photo": true, "business-invitation-reminder-email": true }))).toBe(true);
+test("reminders go out only while both the photo and the reminder flags are on", async () => {
+  expect(await businessInvitationRemindersReleased(flags({ "business-claim-photo": true, "business-invitation-reminder-email": true }))).toBe(true);
   // The reminder offers photo proof, so it waits for photos to be released.
-  expect(await businessInvitationRemindersReleased(flags({ "business-claim": true, "business-invitation-reminder-email": true }))).toBe(false);
-  expect(await businessInvitationRemindersReleased(flags({ "business-claim": false, "business-claim-photo": true, "business-invitation-reminder-email": true }))).toBe(false);
-  expect(await businessInvitationRemindersReleased(flags({ "business-claim": true, "business-invitation-email": true }))).toBe(false);
-  expect(await businessInvitationRemindersReleased(flags({ "business-claim": true, "business-claim-photo": true, "business-invitation-reminder-email": "error" }))).toBe(false);
+  expect(await businessInvitationRemindersReleased(flags({ "business-invitation-reminder-email": true }))).toBe(false);
+  expect(await businessInvitationRemindersReleased(flags({ "business-invitation-email": true }))).toBe(false);
+  expect(await businessInvitationRemindersReleased(flags({ "business-claim-photo": true, "business-invitation-reminder-email": "error" }))).toBe(false);
 });

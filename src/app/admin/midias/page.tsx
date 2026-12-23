@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { getMediaOptions } from "@/features/media/actions/getMediaOptions";
 import Link from "next/link";
 import { Button } from "@tudomacae/react-primitives/button";
@@ -9,6 +10,8 @@ import {
 import { MediaForm } from "@/integrations/media/MediaComponents";
 import { MediaLibraryCatalog } from "@/integrations/media/MediaComponents";
 import { MediaPickerPreview } from "@/integrations/media/MediaComponents";
+
+export const metadata: Metadata = { title: "Acervo de mídia | Tudo Macaé" };
 
 export default async function AdminMediaLibraryPage(
   { searchParams }: PageProps<"/admin/midias">,

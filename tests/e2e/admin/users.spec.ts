@@ -36,6 +36,7 @@ test.describe("Admin Users", () => {
     await test.step("Conceder privilégio admin a usuário comum", async () => {
       const { email: nonAdminUserEmail } = userCredentials;
 
+      await adminUsersPage.search(nonAdminUserEmail);
       const adminGrantButton
         = adminUsersPage.getGrantAdminButton(nonAdminUserEmail);
       await click(adminGrantButton);
@@ -58,6 +59,7 @@ test.describe("Admin Users", () => {
       await userSidebar.clickAdminPanel();
       await adminDashboardPage.clickViewUsers();
 
+      await adminUsersPage.search(anotherAdminUserCredentials.email);
       const badge = adminUsersPage.getRemoveAdminButton(
         anotherAdminUserCredentials.email,
       );

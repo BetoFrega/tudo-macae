@@ -1,9 +1,12 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Badge } from "@tudomacae/react-primitives/badge";
 import { Button } from "@tudomacae/react-primitives/button";
 import { getCategoriesLive } from "@/features/categories/actions/getCategories";
 import { SeedCategoriesButton } from "@tudomacae/categories/ui";
+
+export const metadata: Metadata = { title: "Categorias na administração | Tudo Macaé" };
 
 export default async function AdminCategoriesPage() {
   // The admin panel must always reflect live data, so it reads the

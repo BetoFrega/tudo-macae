@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@tudomacae/react-primitives/button";
 import {
@@ -7,6 +8,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@tudomacae/react-primitives/card";
+
+export const metadata: Metadata = { title: "Painel administrativo | Tudo Macaé" };
 
 export default function AdminPage() {
   return (

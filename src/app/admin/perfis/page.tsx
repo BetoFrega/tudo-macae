@@ -1,27 +1,37 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@tudomacae/react-primitives/button";
+import { identityTypeOf, isClaimableAdvertiserProfile } from "@tudomacae/advertiser-identity/model";
+import { ownerAccounts } from "@/components/admin-list/ownerAccount";
 import { getAllAdvertiserProfiles } from "@/features/advertiser-profile/actions/getAllAdvertiserProfiles";
-import { AdminAdvertiserProfileList } from "@/features/advertiser-profile/components/AdminAdvertiserProfileList";
+import { AdminAdvertiserProfileList, type AdminProfile } from "@/features/advertiser-profile/components/AdminAdvertiserProfileList";
+import { listUsers } from "@/features/users/actions/listUsers";
+
+export const metadata: Metadata = { title: "Perfis de Anunciantes | Tudo Macaé" };
 
 export default async function AdminProfilesPage() {
-  const profiles = await getAllAdvertiserProfiles();
+  const [profiles, users] = await Promise.all([getAllAdvertiserProfiles(), listUsers()]);
+  const ownerOf = ownerAccounts(users);
+  const rows = profiles.map((profile): AdminProfile => {
+    const identityType = identityTypeOf(profile);
+    const owner = ownerOf(profile.userId);
+    return {
+      id: profile.id, title: profile.title, claimable: isClaimableAdvertiserProfile(profile), trashed: profile.trashedAt !== undefined,
+      phones: (profile.contacts ?? []).map(contact => contact.number), createdAt: profile.createdAt, updatedAt: profile.updatedAt,
+      ...(identityType ? { identityType } : {}), ...(owner ? { owner } : {}),
+    };
+  });
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-2xl font-bold">Perfis de Anunciantes</h2>
         <Button asChild>
           <Link href="/admin/perfis/novo">Criar perfil reivindicável</Link>
         </Button>
       </div>
 
-      <AdminAdvertiserProfileList profiles={profiles} />
-
-      {profiles.length === 0 && (
-        <div className="py-12 text-center text-muted-foreground">
-          Nenhum perfil de anunciante encontrado.
-        </div>
-      )}
+      <AdminAdvertiserProfileList profiles={rows} />
     </div>
   );
 }

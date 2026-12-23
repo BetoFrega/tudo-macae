@@ -49,6 +49,7 @@ test.describe("Admin Advertiser Profiles", () => {
     await expect(businessRegion.getByText("Informações públicas", { exact: true })).toBeVisible();
 
     await adminProfilesPage.goto();
+    await adminProfilesPage.search(profileName);
     await click(adminProfilesPage.getClaimableRow(profileName).getByRole("link", { name: "Editar", exact: true }));
     await click(adminProfilesPage.deleteButton);
     const deletion = pageObject(page).getByRole("dialog").filter({ visible: true });
@@ -90,9 +91,7 @@ test.describe("Admin Advertiser Profiles", () => {
 
     await test.step("Verificar cabeçalhos da tabela de perfis", async () => {
       await expect.soft(adminProfilesPage.titleColumnHeader).toBeVisible();
-      await expect
-        .soft(adminProfilesPage.descriptionColumnHeader)
-        .toBeVisible();
+      await expect.soft(adminProfilesPage.ownerColumnHeader).toBeVisible();
       await expect.soft(adminProfilesPage.createdAtColumnHeader).toBeVisible();
       await expect.soft(adminProfilesPage.lastUpdateColumnHeader).toBeVisible();
       await expect.soft(adminProfilesPage.actionsColumnHeader).toBeVisible();

@@ -14,6 +14,9 @@ import {
 } from "@tudomacae/react-primitives/table";
 import type { ProductRoleClaimName } from "@tudomacae/authentication/claims";
 import { formatSaoPauloDate } from "@tudomacae/civil-time";
+import { AdminListControls, AdminListMore } from "@/components/admin-list/AdminListControls";
+import { matchesSearch } from "@/components/admin-list/matchesSearch";
+import { useAdminList, type AdminListFilter } from "@/components/admin-list/useAdminList";
 import { setRoleClaim } from "@/features/users/actions/setRoleClaim";
 import type { UserRecord } from "@/features/users/use-cases/listUsersUseCase";
 import { RoleChangeDialog } from "./RoleChangeDialog";
@@ -26,7 +29,16 @@ interface UserListProps {
   sort: UserSort | undefined;
 }
 
-function SortableHead({ column, label, sort }: { column: SortColumn; label: string; sort: UserSort | undefined }) {
+const filters: [AdminListFilter<UserRecord>, ...AdminListFilter<UserRecord>[]] = [
+  { value: "todos", label: "Todos", includes: () => true },
+  { value: "administradores", label: "Administradores", includes: user => user.isAdmin },
+  { value: "editores", label: "Editores", includes: user => user.isEditor },
+];
+
+const matches = (user: UserRecord, query: string) => matchesSearch(query, [user.email, user.displayName]);
+
+/** `kept` holds the search and filter a new sort must not discard. */
+function SortableHead({ column, label, sort, kept }: { column: SortColumn; label: string; sort: UserSort | undefined; kept: Record<string, string> }) {
   const active = sort?.column === column ? sort.direction : undefined;
   const target = nextSort(sort, column);
   const Icon = active === "asc" ? ArrowUp : active === "desc" ? ArrowDown : ArrowUpDown;
@@ -36,7 +48,7 @@ function SortableHead({ column, label, sort }: { column: SortColumn; label: stri
       aria-sort={active === "asc" ? "ascending" : active === "desc" ? "descending" : undefined}
     >
       <Link
-        href={`?ordem=${target.column}&direcao=${target.direction}`}
+        href={`?${new URLSearchParams({ ...kept, ordem: target.column, direcao: target.direction }).toString()}`}
         scroll={false}
         prefetch={false}
         className="
@@ -57,6 +69,7 @@ function SortableHead({ column, label, sort }: { column: SortColumn; label: stri
 }
 
 export function UserList({ users, currentUserUid, sort }: UserListProps) {
+  const list = useAdminList({ items: users, matches, filters });
   const [selected, setSelected] = useState<RoleSelection | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -96,7 +109,8 @@ export function UserList({ users, currentUserUid, sort }: UserListProps) {
   };
 
   return (
-    <>
+    <div className="space-y-6">
+      <AdminListControls list={list} searchLabel="Buscar por nome ou e-mail" filterLabel="Filtrar usuários" noun={["usuário", "usuários"]} />
       {confirmation && (
         <p className="text-sm text-primary" role="status" aria-live="polite">
           {confirmation}
@@ -105,14 +119,15 @@ export function UserList({ users, currentUserUid, sort }: UserListProps) {
       <Table>
         <TableHeader>
           <TableRow>
-            <SortableHead column="email" label="Email" sort={sort} />
-            <SortableHead column="nome" label="Nome" sort={sort} />
-            <SortableHead column="criacao" label="Data de Criação" sort={sort} />
-            <SortableHead column="acesso" label="Último Acesso" sort={sort} />
+            <SortableHead column="email" kept={list.parameters} label="Email" sort={sort} />
+            <SortableHead column="nome" kept={list.parameters} label="Nome" sort={sort} />
+            <SortableHead column="criacao" kept={list.parameters} label="Data de Criação" sort={sort} />
+            <SortableHead column="acesso" kept={list.parameters} label="Último Acesso" sort={sort} />
             {ROLES.map(role => (
               <SortableHead
                 key={role}
                 column={role}
+                kept={list.parameters}
                 label={ROLE_COPY[role].columnHeader}
                 sort={sort}
               />
@@ -120,7 +135,7 @@ export function UserList({ users, currentUserUid, sort }: UserListProps) {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {users.map(user => (
+          {list.visible.map(user => (
             <TableRow key={user.uid}>
               <TableCell>{user.email ?? "-"}</TableCell>
               <TableCell>{user.displayName ?? "-"}</TableCell>
@@ -160,6 +175,7 @@ export function UserList({ users, currentUserUid, sort }: UserListProps) {
           ))}
         </TableBody>
       </Table>
+      <AdminListMore list={list} />
 
       <RoleChangeDialog
         open={isDialogOpen}
@@ -170,6 +186,6 @@ export function UserList({ users, currentUserUid, sort }: UserListProps) {
         isLoading={isLoading}
         onConfirm={handleConfirm}
       />
-    </>
+    </div>
   );
 }

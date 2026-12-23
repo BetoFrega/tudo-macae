@@ -38,8 +38,8 @@ export class AdminProfilesPage extends BasePage {
     return this.getByRole("columnheader", { name: "Título", exact: true });
   }
 
-  get descriptionColumnHeader() {
-    return this.getByRole("columnheader", { name: "Descrição", exact: true });
+  get ownerColumnHeader() {
+    return this.getByRole("columnheader", { name: "Dono", exact: true });
   }
 
   get createdAtColumnHeader() {
@@ -52,6 +52,10 @@ export class AdminProfilesPage extends BasePage {
 
   get actionsColumnHeader() {
     return this.getByRole("columnheader", { name: "Ações", exact: true });
+  }
+
+  async search(text: string) {
+    await this.getByRole("searchbox", { name: "Buscar por nome, dono ou telefone" }).fill(text);
   }
 
   getProfileRow(title: string) {

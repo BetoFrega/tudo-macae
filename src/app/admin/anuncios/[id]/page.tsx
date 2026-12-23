@@ -34,7 +34,7 @@ export default async function AdminAdPage({ params }: { params: Promise<{ id: st
         <Button variant="outline" asChild><Link href="/admin/anuncios">Voltar</Link></Button>
       </div>
       <AdDetails ad={ad} profile={profile} />
-      <ModerationPanel kind="ad" id={ad.id} moderation={ad.moderation} canHide={canHide} hasOwner={Boolean(ownerId)} />
+      <ModerationPanel kind="ad" id={ad.id} moderation={ad.moderation} canHide={canHide} hasOwner={Boolean(ownerId)} noticeWithheld={profile?.moderation?.noticeWithheld === true} />
     </div>
   );
 }

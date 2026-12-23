@@ -124,11 +124,16 @@ test("a hide the law forbids telling is invisible to the owner and stays on the 
   const seen = JSON.stringify([await titular.read("profiles.mine", null), await titular.read("ads.forOwner", { userId: "owner" }), await titular.read("ads.owned", { id: "live" }), await titular.read("profiles.private", { id: "profile" })]);
   expect(seen).not.toMatch(/moderation|businessHidden|Ordem judicial/u);
   await expect(titular.write("ads.create", { id: "new", advertiserProfileId: "profile", title: "Anúncio novo", text: "Texto do anúncio com detalhes suficientes.", categoryId: "category", subcategoryId: "subcategory" })).rejects.toMatchObject({ message: expect.not.stringContaining("ocult") });
+  await admin.write("moderation.hide", { kind: "ad", id: "live", rule: "misleading", reason: "Preço falso" });
+  await admin.write("moderation.restore", { kind: "ad", id: "live", reason: "Preço corrigido" });
+  await admin.write("moderation.hide", { kind: "ad", id: "live", rule: "misleading", reason: "Preço falso" });
+  expect(mails).toEqual([]);
+  expect(JSON.stringify(await titular.read("ads.owned", { id: "live" }))).not.toMatch(/moderation|Preço falso/u);
   expect(await titular.read("business.referralProgress", { ids: ["profile"] })).toMatchObject([{ hasPublishedAd: true }]);
   await expect(admin.write("ads.delete", { id: "live" })).rejects.toMatchObject({ message: expect.stringContaining("O dono não será avisado") });
   await admin.write("ads.delete", { id: "live", reason: "Ordem judicial" });
   expect(mails).toEqual([]);
-  expect(await admin.read("moderation.history", {})).toMatchObject({ items: [{ operation: "delete_ad", ownerNotified: false, noticeWithheld: true }, { operation: "hide", rule: "legal_order", ownerNotified: false, noticeWithheld: true }] });
+  expect(await admin.read("moderation.history", {})).toMatchObject({ items: ["delete_ad", "hide", "restore", "hide", "hide"].map(operation => ({ operation, ownerNotified: false, noticeWithheld: true })) });
   const preview = await admin.read("profiles.identity.preview", { id: "profile" }) as { confirmationToken: string; title: string };
   await admin.write("profiles.identity.delete", { id: "profile", confirmationToken: preview.confirmationToken, confirmedTitle: preview.title, reason: "Ordem judicial", idempotencyKey: "delete" });
   expect(mails).toEqual([]);

@@ -5,7 +5,6 @@ import type { MediaUploadPreparationDependencies } from "../uploadPreparation";
 export function buildMediaUploadPreparation(dependencies: MediaUploadPreparationDependencies) {
   return {
     async prepare(ownerId: string, operationId: string, input: PrepareMediaUploadInput) {
-      await dependencies.assertPrivateBucket();
       const parsed = validatedMediaUpload(input);
       const id = dependencies.reservationId(operationId);
       const reservation = await dependencies.store.transact(id, async (transaction) => {

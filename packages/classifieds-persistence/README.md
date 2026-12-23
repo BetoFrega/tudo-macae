@@ -97,8 +97,8 @@ records per indexed call, advances transfer/query epochs and preserves receipts,
 cleanup jobs and audits without a deadline. Consumer jobs must schedule this
 operation before authority cutover; no automatic timer runs in this composition.
 
-The optional aggregate `observe` callback contains operation, statement/parameter/SQL
-sizes, bytes, elapsed duration and provider row counts. Its application composition
+The optional aggregate `observe` callback contains operation, statement count,
+elapsed duration and provider row counts. Its application composition
 supplies service/environment/release/correlation and records unexpected failure once
 at the response boundary under [OBSERVABILITY.md](../../OBSERVABILITY.md). Do not log
 bodies, SQL, paths, identifiers or exception messages as metric dimensions.

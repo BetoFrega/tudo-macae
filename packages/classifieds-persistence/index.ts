@@ -84,13 +84,9 @@ export interface IdentityManifest {
 export interface PersistenceMetrics {
   operation: "read" | "page" | "commit" | "manifest" | "deleteIdentity" | "expireAudits";
   statements: number;
-  boundBytes: number;
-  returnedBytes: number;
   rowsRead: number;
   rowsWritten: number;
   durationMs: number;
-  maxParameters: number;
-  maxSqlBytes: number;
   /** The batch reached D1 and threw; it reports no rows. */
   failed?: boolean;
 }

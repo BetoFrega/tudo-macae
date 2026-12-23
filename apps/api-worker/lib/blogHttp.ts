@@ -82,7 +82,7 @@ export async function blogProcedure<T>(operation: () => Promise<T>) {
     const known = blogErrorSchema.safeParse(blogError(cause));
     if (!known.success) throw cause;
     const message = cause instanceof z.ZodError ? cause.issues[0]?.message ?? "Revise os campos." : (cause as Error).message;
-    throw new TRPCError({ code: known.data.code ? codes[known.data.code] : "BAD_REQUEST", message, cause: cause as Error });
+    throw new TRPCError({ code: known.data.code ? codes[known.data.code] : "BAD_REQUEST", message, cause });
   }
 }
 

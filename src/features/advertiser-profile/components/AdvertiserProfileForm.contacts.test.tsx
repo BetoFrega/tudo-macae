@@ -36,7 +36,7 @@ beforeEach(() => {
 test("starts a business with an optional telephone field and WhatsApp off", async () => {
   mocks.create.mockResolvedValue({ success: true, profileId: "business-1", revision: 1 });
   const user = userEvent.setup();
-  render(<AdvertiserProfileForm categories={categories} creationSource="catalog" />);
+  render(<AdvertiserProfileForm categories={categories} identityTypes={{ personalAvailable: true }} creationSource="catalog" />);
 
   const phone = screen.getByRole("textbox", { name: "Número de contato 1" });
   expect(phone).toHaveValue("");
@@ -55,7 +55,7 @@ test("starts a business with an optional telephone field and WhatsApp off", asyn
 });
 
 test("normalizes telephone autofill to the national number", () => {
-  render(<AdvertiserProfileForm categories={categories} creationSource="catalog" />);
+  render(<AdvertiserProfileForm categories={categories} identityTypes={{ personalAvailable: true }} creationSource="catalog" />);
   const phone = screen.getByRole("textbox", { name: "Número de contato 1" });
   for (const [input, shown] of [
     ["+55 (22) 99999-9999", "(22) 99999-9999"],
@@ -69,7 +69,7 @@ test("normalizes telephone autofill to the national number", () => {
 
 test("accepts a Brazilian landline with country code typed one character at a time", async () => {
   const user = userEvent.setup();
-  render(<AdvertiserProfileForm categories={categories} creationSource="catalog" />);
+  render(<AdvertiserProfileForm categories={categories} identityTypes={{ personalAvailable: true }} creationSource="catalog" />);
   const phone = screen.getByRole("textbox", { name: "Número de contato 1" });
   await user.type(phone, "+552233334444");
   expect(phone).toHaveValue("(22) 3333-4444");
@@ -78,7 +78,7 @@ test("accepts a Brazilian landline with country code typed one character at a ti
 test("keeps each phone and WhatsApp choice separate", async () => {
   mocks.create.mockResolvedValue({ success: true, profileId: "business-2", revision: 1 });
   const user = userEvent.setup();
-  render(<AdvertiserProfileForm categories={categories} creationSource="catalog" />);
+  render(<AdvertiserProfileForm categories={categories} identityTypes={{ personalAvailable: true }} creationSource="catalog" />);
 
   const first = screen.getByRole("textbox", { name: "Número de contato 1" });
   fireEvent.change(first, { target: { value: "+55" } });
@@ -105,7 +105,7 @@ test("keeps each phone and WhatsApp choice separate", async () => {
 test("omits an empty first contact when a later contact is filled", async () => {
   mocks.create.mockResolvedValue({ success: true, profileId: "business-2", revision: 1 });
   const user = userEvent.setup();
-  render(<AdvertiserProfileForm categories={categories} creationSource="catalog" />);
+  render(<AdvertiserProfileForm categories={categories} identityTypes={{ personalAvailable: true }} creationSource="catalog" />);
 
   await user.click(screen.getByRole("button", { name: "Adicionar Contato" }));
   await user.type(screen.getByRole("textbox", { name: "Número de contato 2" }), "22888888888");
@@ -121,7 +121,7 @@ test("omits an empty first contact when a later contact is filled", async () => 
 
 test("associates an invalid later phone with its original row", async () => {
   const user = userEvent.setup();
-  render(<AdvertiserProfileForm categories={categories} creationSource="catalog" />);
+  render(<AdvertiserProfileForm categories={categories} identityTypes={{ personalAvailable: true }} creationSource="catalog" />);
   await user.click(screen.getByRole("button", { name: "Adicionar Contato" }));
   const first = screen.getByRole("textbox", { name: "Número de contato 1" });
   const second = screen.getByRole("textbox", { name: "Número de contato 2" });

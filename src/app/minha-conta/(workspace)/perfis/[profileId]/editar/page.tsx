@@ -60,7 +60,7 @@ const AsyncComponent: React.FC<{
           revision: profile.revision ?? 1,
         })}
         categories={categories}
-        {...(identityTypes ? { identityTypes } : {})}
+        identityTypes={identityTypes}
       />
     </main>
   );

@@ -10,7 +10,6 @@ export interface MediaUploadReservationTransaction {
 export interface MediaUploadPreparationDependencies {
   now(): number;
   reservationId(operationId: string): string;
-  assertPrivateBucket(): Promise<void>;
   store: {
     transact<T>(id: string, decide: (transaction: MediaUploadReservationTransaction) => Promise<T>): Promise<T>;
   };

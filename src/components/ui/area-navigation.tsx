@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 type AreaNavigationItem = {
   href: string;
   label: string;
+  /** Rendered after the label, inside the link. */
+  badge?: React.ReactNode;
 };
 
 export function AreaNavigation({ items, label }: { items: AreaNavigationItem[]; label?: string }) {
@@ -37,6 +39,7 @@ export function AreaNavigation({ items, label }: { items: AreaNavigationItem[]; 
             `}
           >
             {item.label}
+            {item.badge}
           </Link>
         );
       })}

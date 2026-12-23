@@ -3,14 +3,19 @@ import { forbidden, unauthorized } from "next/navigation";
 import { Suspense } from "react";
 import { AreaNavigation } from "@/components/ui/area-navigation";
 import { Loading } from "@/components/ui/loading";
+import { PendingClaimCount } from "@/features/business-claim/PendingClaimCount";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 
 const adminNavigationItems = [
+  {
+    href: "/admin/reivindicacoes",
+    label: "Pedidos de negócios",
+    badge: <Suspense fallback={null}><PendingClaimCount /></Suspense>,
+  },
   { href: "/admin/categorias", label: "Categorias" },
   { href: "/admin/usuarios", label: "Usuários" },
   { href: "/admin/anuncios", label: "Anúncios" },
   { href: "/admin/perfis", label: "Perfis de Anunciantes" },
-  { href: "/admin/reivindicacoes", label: "Pedidos de negócios" },
   { href: "/admin/midias", label: "Acervo de Mídia" },
 ];
 

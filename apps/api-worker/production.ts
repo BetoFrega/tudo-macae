@@ -22,6 +22,7 @@ import { businessInvitationMail, businessInvitationReminderMail } from "./lib/bu
 import { createAdministratorDigest } from "@tudomacae/advertiser-identity/administratorDigest";
 import { createClassifiedsAdministratorDigestStore } from "./lib/db/classifiedsAdministratorDigest";
 import { administratorDigestMail } from "./lib/administratorDigestMail";
+import { createClassifiedsBusinessClaimReminders } from "./lib/classifiedsBusinessClaimReminders";
 import { createD1RequestUsage, type D1RequestUsage } from "./lib/d1RequestUsage";
 
 /** Media over the editorial D1 and Hosted Images; absent until the deployment binds EDITORIAL_DB. */
@@ -78,6 +79,12 @@ export function createProductionClassifiedsDependencies(env: Env & { PUBLIC_IMAG
       store: createClassifiedsAdministratorDigestStore(persistence()),
       administratorEmails: () => readAdministratorEmails(env.AUTHENTICATION_DB),
       send: (to, digest) => env.EMAIL.send({ ...administratorDigestMail(to, digest, env.PUBLIC_APP_ORIGIN), from: env.EMAIL_FROM }).then(() => undefined),
+    }),
+    classifiedsBusinessClaimReminders: (_, now) => createClassifiedsBusinessClaimReminders({
+      persistence: persistence(), now, publicOrigin: env.PUBLIC_APP_ORIGIN,
+      administratorEmails: () => readAdministratorEmails(env.AUTHENTICATION_DB),
+      sendMail: mail => env.EMAIL.send({ ...mail, from: env.EMAIL_FROM }).then(() => undefined),
+      reportFailed: count => console.warn(JSON.stringify({ severity: "WARNING", event: "business_claim_reminder_failed", service: "api-worker", environment: env.WORKERS_ENVIRONMENT ?? "unknown", release: env.CF_VERSION_METADATA?.id ?? "unknown", outcome: "failed", count })),
     }),
     classifiedsPhotoUrl: path => `/api/classifieds/photos/public/${encodeURIComponent(path)}`,
     classifiedsPhotos: (_environment, context) => {

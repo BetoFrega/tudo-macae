@@ -1,4 +1,5 @@
-import type { BusinessClaimNotice } from "@tudomacae/advertiser-identity/businessClaim";
+import { formatElapsedTime } from "@tudomacae/civil-time";
+import type { BusinessClaimNotice, OverdueBusinessClaim } from "@tudomacae/advertiser-identity/businessClaim";
 import type { AuthenticationMail } from "./workerDependencies";
 
 export type BusinessClaimMail = Omit<AuthenticationMail, "from">;
@@ -32,9 +33,16 @@ function ownerMail(notice: Extract<BusinessClaimNotice, { ownerEmail: string }>,
   };
 }
 
-/** Points each administrator to the review queue; the claimant's identity and evidence stay in /admin, out of the inbox. */
+/** The review queue opened at one request; the web page reads `pedido`. */
+function claimReviewUrl(claimId: string, publicOrigin: string) {
+  const url = new URL("/admin/reivindicacoes", publicOrigin);
+  url.searchParams.set("pedido", claimId);
+  return url.href;
+}
+
+/** Points each administrator to the request in the review queue; the claimant's identity and evidence stay in /admin, out of the inbox. */
 function administratorMails(notice: Extract<BusinessClaimNotice, { audience: "administrators" }>, title: string, publicOrigin: string, administratorEmails: readonly string[]): BusinessClaimMail[] {
-  const url = new URL("/admin/reivindicacoes", publicOrigin).href;
+  const url = claimReviewUrl(notice.claimId, publicOrigin);
   const message = {
     claim_opened: { subject: `Novo pedido para assumir ${title}`, line: `Alguém pediu para assumir a página de ${title} no Tudo Macaé.` },
     contest_opened: { subject: `Nova contestação de ${title}`, line: `Alguém contestou quem administra a página de ${title} no Tudo Macaé.` },
@@ -45,7 +53,24 @@ function administratorMails(notice: Extract<BusinessClaimNotice, { audience: "ad
     to,
     subject: message.subject,
     text: `${message.line}\n${closing}\n${url}`,
-    html: `<p>${escapeHtml(message.line)}</p><p>${escapeHtml(closing)}</p><p><a href="${escapeHtml(url)}">Abrir os pedidos</a></p>`,
+    html: `<p>${escapeHtml(message.line)}</p><p>${escapeHtml(closing)}</p><p><a href="${escapeHtml(url)}">Abrir o pedido</a></p>`,
+  }));
+}
+
+/** The daily reminder of the requests nobody decided; like the first notice, it names only the Business. */
+export function businessClaimReminderMails(claims: readonly OverdueBusinessClaim[], publicOrigin: string, administratorEmails: readonly string[], now: number): BusinessClaimMail[] {
+  const items = claims.map(claim => ({
+    line: `${claim.contest ? "Contestação" : "Pedido"} de ${claim.businessTitle || "um negócio"}, ${formatElapsedTime(claim.submittedAt, now)}`,
+    url: claimReviewUrl(claim.claimId, publicOrigin),
+  }));
+  const subject = items.length === 1 ? "1 pedido de negócio espera sua decisão" : `${items.length} pedidos de negócio esperam sua decisão`;
+  const opening = items.length === 1 ? "Este pedido está sem decisão há mais de 24 horas:" : "Estes pedidos estão sem decisão há mais de 24 horas:";
+  const closing = "Este lembrete chega uma vez por dia até a decisão.";
+  return administratorEmails.map(to => ({
+    to,
+    subject,
+    text: [opening, ...items.map(item => `${item.line}\n${item.url}`), closing].join("\n\n"),
+    html: `<p>${opening}</p><ul>${items.map(item => `<li><a href="${escapeHtml(item.url)}">${escapeHtml(item.line)}</a></li>`).join("")}</ul><p>${closing}</p>`,
   }));
 }
 

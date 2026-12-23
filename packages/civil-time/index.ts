@@ -87,8 +87,19 @@ export function formatSaoPauloDateTimeInput(epoch: number): string {
     + `:${parts.get("minute")}`;
 }
 
-/** The calendar day in Macaé, `AAAA-MM-DD`, and the hour of that day an instant falls in. */
+/** The calendar day (`YYYY-MM-DD`) and hour (0 to 23) an instant falls on in Macaé. */
 export function saoPauloDayAndHour(epoch: number): { day: string; hour: number } {
   const [day, time] = formatSaoPauloDateTimeInput(epoch).split("T") as [string, string];
   return { day, hour: Number(time.slice(0, 2)) };
+}
+
+const elapsedFormat = new Intl.RelativeTimeFormat("pt-BR", { numeric: "always" });
+
+/** Writes how long ago an instant was, in the largest whole unit up to days: "há 3 horas". */
+export function formatElapsedTime(since: number, now: number): string {
+  const minutes = Math.floor((now - since) / 60_000);
+  if (minutes < 1) return "agora";
+  if (minutes < 60) return elapsedFormat.format(-minutes, "minute");
+  const hours = Math.floor(minutes / 60);
+  return hours < 24 ? elapsedFormat.format(-hours, "hour") : elapsedFormat.format(-Math.floor(hours / 24), "day");
 }

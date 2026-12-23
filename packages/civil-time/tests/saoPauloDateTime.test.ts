@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  formatElapsedTime,
   formatSaoPauloDate,
   formatSaoPauloDateTime,
   formatSaoPauloDateTimeInput,
@@ -123,7 +124,28 @@ describe("formatSaoPauloDate", () => {
   });
 });
 
-test("names the Macaé day and hour of an instant that is already tomorrow in UTC", () => {
-  expect(saoPauloDayAndHour(Date.parse("2026-12-24T01:30:00.000Z"))).toEqual({ day: "2026-12-23", hour: 22 });
-  expect(saoPauloDayAndHour(Date.parse("2026-12-24T03:00:00.000Z"))).toEqual({ day: "2026-12-24", hour: 0 });
+describe("saoPauloDayAndHour", () => {
+  test.each([
+    ["2026-12-23T11:00:00.000Z", { day: "2026-12-23", hour: 8 }],
+    ["2026-12-24T02:59:00.000Z", { day: "2026-12-23", hour: 23 }],
+    ["2026-12-24T03:00:00.000Z", { day: "2026-12-24", hour: 0 }],
+  ])("reads %s as the day and hour in Macaé", (instant, expected) => {
+    expect(saoPauloDayAndHour(Date.parse(instant))).toEqual(expected);
+  });
+});
+
+describe("formatElapsedTime", () => {
+  const minute = 60_000;
+  test.each([
+    [0, "agora"],
+    [-5 * minute, "agora"],
+    [minute, "há 1 minuto"],
+    [59 * minute, "há 59 minutos"],
+    [60 * minute, "há 1 hora"],
+    [24 * 60 * minute - 1, "há 23 horas"],
+    [24 * 60 * minute, "há 1 dia"],
+    [49 * 60 * minute, "há 2 dias"],
+  ])("writes %i ms as %s", (elapsed, expected) => {
+    expect(formatElapsedTime(1_000_000_000, 1_000_000_000 + elapsed)).toBe(expected);
+  });
 });

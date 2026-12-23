@@ -98,7 +98,7 @@ export type BusinessClaimNotice = {
 } & (
   | { claimantEmail: string; outcome: "approved" | "rejected"; reason?: string }
   | { ownerEmail: string; outcome: "contested" | "kept" | "lost" }
-  | { audience: "administrators"; outcome: "claim_opened" | "contest_opened" }
+  | { audience: "administrators"; claimId: string; outcome: "claim_opened" | "contest_opened" }
 );
 
 /** Adds `claim` to the ledger, or keeps the claimant's pending request. A Business a claim transferred takes claims only as contests. */
@@ -113,7 +113,7 @@ export function admitClaim(ledger: BusinessClaimLedger, business: ClaimedBusines
   const subject = { businessId: input.businessId, businessTitle: business!.title };
   const notices: BusinessClaimNotice[] = [
     ...(owning ? [{ ...subject, ownerEmail: owning.claimantEmail, outcome: "contested" as const }] : []),
-    { ...subject, audience: "administrators", outcome: owning ? "contest_opened" : "claim_opened" },
+    { ...subject, audience: "administrators", claimId: input.claim.id, outcome: owning ? "contest_opened" : "claim_opened" },
   ];
   const change: BusinessClaimChange = { ledger: { ...ledger, revision: ledger.revision + 1, claims: [...ledger.claims, input.claim] } };
   return { change, created: true, notices };

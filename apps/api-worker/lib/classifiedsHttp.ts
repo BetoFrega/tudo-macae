@@ -102,6 +102,7 @@ type CapabilityDependencies = {
   request: Request; env: Env; accounts: D1Database; persistence: ClassifiedsPersistence; database?: D1Database;
   photoUrl?: (path: string) => string; photos?: ClassifiedsPhotos;
   purgeCachedPhotos?: PurgeCachedPhotos | undefined;
+  waitUntil?: ((work: Promise<unknown>) => void) | undefined;
   offeringFlag?: (id: string) => Promise<CatalogFlagDecision>;
   recordOfferEvent?: (event: OfferEvent) => void;
   canonicalCache?: Cache;
@@ -139,6 +140,7 @@ export function classifiedsCapabilitiesFor(actor: ClassifiedsActor | undefined, 
     claimPhotosReleased: () => businessClaimPhotosReleased(env.FLAGS),
     claimContestsReleased: () => businessClaimContestsReleased(env.FLAGS),
     ...(dependencies.purgeCachedPhotos ? { purgeCachedPhotos: dependencies.purgeCachedPhotos } : {}),
+    ...(dependencies.waitUntil ? { waitUntil: dependencies.waitUntil } : {}),
     moderationReleased: () => contentModerationReleased(env, request.headers.get("x-request-id")),
   }), request, dependencies.canonicalCache, (operation, count) => console.error(JSON.stringify({ event: "classifieds_canonical_purge", ...event, operation, outcome: "failed", count }))),
   dependencies.searchChanges, request.headers.get("x-request-id") ?? undefined, (operation, count, error) => console.error(JSON.stringify({ event: "site_search_change_publish", ...event, operation, outcome: "failed", count, errorName: error instanceof Error ? error.name : "unknown" })));

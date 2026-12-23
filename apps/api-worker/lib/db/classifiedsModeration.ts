@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { AdministrativeHistoryRecord, HistorySource } from "@tudomacae/advertiser-identity/administrativeHistory";
 import { identityTypeOf } from "@tudomacae/advertiser-identity/model";
 import type { ModerationAudit, ModerationStore, ModerationTarget } from "@tudomacae/advertiser-identity/moderation";
+import type { ModerationHide } from "@tudomacae/ads/types";
 import { hasCompletedPublication, visibleAdImages } from "@tudomacae/ads/visibility";
 import type { ClassifiedsPersistence, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import { asBody } from "@tudomacae/classifieds-persistence/records";
@@ -107,16 +108,17 @@ export async function publicPhotosOf(persistence: ClassifiedsPersistence, { kind
   return [...(photoPath ? [{ ownerKind: "profile" as const, path: photoPath }] : []), ...adPhotos((await allRecords(persistence, { kind: "ad", profileId: id })).items)];
 }
 
-/** Records on the hide whether its photos may still be cached, so the panel offers another try until one works. */
-export async function markPhotosCached(persistence: ClassifiedsPersistence, { kind, id }: { kind: "business" | "ad"; id: string }, cached: boolean) {
-  await persistence.transact(null, async (tx) => {
+/** Replaces the hide's purge state, or removes it once nothing stays cached. Resolves with false when the content is no longer hidden. */
+export async function setPhotoPurge(persistence: ClassifiedsPersistence, { kind, id }: { kind: "business" | "ad"; id: string }, photoPurge: ModerationHide["photoPurge"]) {
+  const { value } = await persistence.transact(null, async (tx) => {
     const record = await tx.read(kind === "ad" ? "ad" : "profile", id);
     const stored = storedModeration(record?.body.moderation);
-    if (!record || !stored || (stored.photosCached === true) === cached) return null;
-    const { photosCached: _previous, ...moderation } = stored;
-    tx.put({ ...record, body: asBody(jsonValue({ ...record.body, moderation: { ...moderation, ...(cached ? { photosCached: true } : {}) } })) });
-    return null;
+    if (!record || !stored) return false;
+    const { photoPurge: _previous, ...moderation } = stored;
+    tx.put({ ...record, body: asBody(jsonValue({ ...record.body, moderation: { ...moderation, ...(photoPurge ? { photoPurge } : {}) } })) });
+    return true;
   });
+  return value;
 }
 
 const moderationAudit = z.object({

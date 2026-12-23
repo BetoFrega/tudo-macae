@@ -62,7 +62,7 @@ test("a review request changes no public page, and a refused one explains why", 
   expect(mocks.updateTag).not.toHaveBeenCalled();
 });
 
-test("only an administrator clears cached photos again, and photos that stay cached say so", async () => {
+test("only an administrator clears cached photos again, and a refusal explains why", async () => {
   const photo = { kind: "ad", id: "ad-1" };
   mocks.user.mockResolvedValue({ uid: "owner", isAdmin: false });
   await expect(clearHiddenPhotos(photo)).rejects.toThrow("forbidden");
@@ -71,7 +71,7 @@ test("only an administrator clears cached photos again, and photos that stay cac
   expect(mocks.moderation.clearPhotos).not.toHaveBeenCalled();
 
   mocks.user.mockResolvedValue({ uid: "admin", isAdmin: true });
-  mocks.moderation.clearPhotos.mockResolvedValueOnce({ cleared: false }).mockResolvedValueOnce({ cleared: true });
-  await expect(clearHiddenPhotos(photo)).resolves.toMatchObject({ success: false, error: expect.stringContaining("Tente de novo") });
+  mocks.moderation.clearPhotos.mockRejectedValueOnce(new ModerationError("not-hidden")).mockResolvedValueOnce(null);
+  await expect(clearHiddenPhotos(photo)).resolves.toMatchObject({ success: false, error: expect.stringContaining("não está mais oculta") });
   await expect(clearHiddenPhotos(photo)).resolves.toEqual({ success: true });
 });

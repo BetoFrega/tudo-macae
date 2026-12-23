@@ -16,12 +16,12 @@ export interface AuthContextType {
    * Runs `action` with the signed-in state, after the first session read when it is still pending.
    * Until then `user: null` means "unknown", so a control that depends on it stays enabled and acts through here.
    */
-  afterSessionRead?: (action: (signedIn: boolean) => void) => void;
-  verificationError?: string;
-  logoutError?: string;
-  clearVerificationError?: () => void;
-  refreshSession?: () => Promise<SessionUser | null>;
-  getSessionRefreshOperationId?: () => string | undefined;
+  afterSessionRead: (action: (signedIn: boolean) => void) => void;
+  verificationError: string;
+  logoutError: string;
+  clearVerificationError: () => void;
+  refreshSession: () => Promise<SessionUser | null>;
+  getSessionRefreshOperationId: () => string | undefined;
   logout: () => Promise<void>;
   login: (input: {
     method: "email-password";
@@ -38,19 +38,10 @@ export interface AuthContextType {
   }>;
 }
 
-export const AuthContext = createContext<AuthContextType>({
-  user: null,
-  isAdmin: false,
-  isEditor: false,
-  loading: true,
-  logout: async () => {},
-  // @ts-expect-error - login is initialized in AuthProvider but context requires a valid function type
-  login: null,
-});
+export const AuthContext = createContext<AuthContextType | null>(null);
 
-export const useAuth = () => useContext(AuthContext);
-
-export function useAfterSessionRead(): NonNullable<AuthContextType["afterSessionRead"]> {
-  const { user, afterSessionRead } = useAuth();
-  return afterSessionRead ?? (action => action(user !== null));
+export function useAuth() {
+  const auth = useContext(AuthContext);
+  if (!auth) throw new Error("AuthProvider is required");
+  return auth;
 }

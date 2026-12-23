@@ -5,7 +5,7 @@ import { Suspense, use, useEffect } from "react";
 import { hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, expect, test, vi } from "vitest";
-import { AuthProvider, useAfterSessionRead, useAuth } from "../ui";
+import { AuthProvider, useAuth } from "../ui";
 import type { SessionUser } from "../session";
 import { UI, integrationFixture } from "./uiFixture";
 
@@ -38,8 +38,7 @@ async function hydratePage(readSession: () => Promise<SessionUser | null>) {
     return <main data-user={user ? "known" : "unknown"}>Conteúdo</main>;
   }
   function Entry() {
-    const { user } = useAuth();
-    const afterSessionRead = useAfterSessionRead();
+    const { user, afterSessionRead } = useAuth();
     return (
       <>
         <button type="button" onClick={() => afterSessionRead(action)}>Entrar</button>
@@ -104,7 +103,7 @@ test("an action requested before the provider starts the first session read wait
   const action = vi.fn();
   // A child's mount effect runs before the provider's, like a click right after hydration.
   function EarlyClick() {
-    const afterSessionRead = useAfterSessionRead();
+    const { afterSessionRead } = useAuth();
     useEffect(() => afterSessionRead(action), [afterSessionRead]);
     return null;
   }

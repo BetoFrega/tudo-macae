@@ -154,7 +154,7 @@ async function fallbackImageResponse(
     original = new Response("Public image origin unavailable", { status: 502 });
   }
   if (!original.ok) {
-    return unavailableImageResponse(dependencies, context.request, parsed, original.status, "miss");
+    return unavailableImageResponse(dependencies, context.request, parsed, original.status);
   }
   const response = deliveryResponse(context, original, "fallback", "miss");
   dependencies.log({
@@ -177,12 +177,12 @@ export async function uncachedImageResponse(
   const cacheTag = await publicImageCacheTag(parsed.key);
   if (!context.editorial) {
     const variant = await hostedVariant(context);
-    if (!variant?.ok) return unavailableImageResponse(dependencies, request, parsed, variant?.status ?? 502, "miss");
+    if (!variant?.ok) return unavailableImageResponse(dependencies, request, parsed, variant?.status ?? 502);
     return storedTransformedResponse(context, variant, cacheKey, cacheTag, defer);
   }
   const { response: transformed, failure } = await transformEditorialImage(context);
   if (!transformed?.ok) return fallbackImageResponse(context, failure);
   const status = await originStatus(dependencies, context.origin);
-  if (status !== 200) return unavailableImageResponse(dependencies, request, parsed, status, "miss");
+  if (status !== 200) return unavailableImageResponse(dependencies, request, parsed, status);
   return storedTransformedResponse(context, transformed, cacheKey, cacheTag, defer);
 }

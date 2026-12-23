@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { Button } from "@tudomacae/react-primitives/button";
 import { Input } from "@tudomacae/react-primitives/input";
 import { Label } from "@tudomacae/react-primitives/label";
-import { useAfterSessionRead, useAuth, type AuthContextType } from "./authState";
+import { useAuth, type AuthContextType } from "./authState";
 import { useLoginModal } from "./LoginModalContext";
 import type { VerificationResult } from "../../emailVerification";
 import { useAuthenticationIntegration, type EmailVerificationValue } from "./integration";
@@ -163,8 +163,7 @@ function Feedback({ error, message }: { error: string; message: string }) {
 
 export function EmailVerificationScreen({ operations, content }: { operations: EmailVerificationOperations; content: EmailVerificationContent }) {
   const { correct: correctEmailAddress, send: sendEmailVerification, read: readEmailVerificationFromBrowser } = operations;
-  const { user, refreshSession, clearVerificationError } = useAuth();
-  const afterSessionRead = useAfterSessionRead();
+  const { user, afterSessionRead, refreshSession, clearVerificationError } = useAuth();
   const { openLoginModal } = useLoginModal();
   const [state, setState] = useState<EmailVerificationValue>(null);
   const [busy, startTransition] = useTransition();
@@ -201,7 +200,7 @@ export function EmailVerificationScreen({ operations, content }: { operations: E
     try {
       const result = await readEmailVerificationFromBrowser();
       setState(result);
-      await refreshSession?.();
+      await refreshSession();
       setMessage(result?.emailVerified ? "" : "A confirmação ainda não apareceu. Abra o link recebido e tente novamente.");
     }
     catch { setError("Não foi possível consultar a verificação. Tente novamente."); }
@@ -212,7 +211,7 @@ export function EmailVerificationScreen({ operations, content }: { operations: E
       return;
     }
     if (result.status !== "sent") return;
-    clearVerificationError?.();
+    clearVerificationError();
     setMessage(correct
       ? `Enviamos a confirmação para ${email}. O novo endereço só valerá após confirmar.`
       : "");
@@ -227,7 +226,7 @@ export function EmailVerificationScreen({ operations, content }: { operations: E
       setPassword("");
       applySendResult(result, correct);
       setState(await readEmailVerificationFromBrowser());
-      await refreshSession?.();
+      await refreshSession();
     }
     catch { setError("Não foi possível concluir. Tente novamente."); }
   });

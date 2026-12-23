@@ -9,7 +9,7 @@ test("hides with a reason, tells the owner once and keeps the first reason when 
   expect(await moderation.hide(admin, { ...business, rule: "misleading", reason: " Golpe " })).toMatchObject({ changed: true, hidden: true, ads: ["ad-1", "ad-2"] });
   expect(await moderation.hide(admin, { ...business, rule: "misleading", reason: "Outro" })).toMatchObject({ changed: false, hidden: true, ads: ["ad-1", "ad-2"] });
 
-  expect(state.target?.moderation).toEqual({ hiddenAt: 10, ...golpe });
+  expect(state.target?.moderation).toEqual({ hiddenAt: 10, ...golpe, photoPurge: { startedAt: 10 } });
   expect(state.audits).toEqual([{ operation: "hide", actorId: "admin", targetKind: "business", targetId: "oficina", title: "Oficina", ...golpe, ownerNotified: true, at: 10 }]);
   expect(state.notices).toEqual([{ audience: "owner", ownerId: "owner", event: "hidden", ...golpe, title: "Oficina", ...business, auditId: "audit-1" }]);
 });
@@ -23,7 +23,7 @@ test("a review request waits for an administrator, who may keep the content hidd
   expect(await moderation.requestReview(owner, { ...business, message: "Sou eu" })).toMatchObject({ changed: true, hidden: true, ads: [] });
   await expect(moderation.requestReview(owner, { ...business, message: "De novo" })).rejects.toMatchObject({ code: "review-pending" });
   await moderation.keep(admin, { ...business, reason: "Falta prova" });
-  expect(state.target?.moderation).toEqual({ hiddenAt: 10, ...golpe });
+  expect(state.target?.moderation).toEqual({ hiddenAt: 10, ...golpe, photoPurge: { startedAt: 10 } });
   await expect(moderation.keep(admin, { ...business, reason: "Falta prova" })).rejects.toMatchObject({ code: "changed" });
   await moderation.restore(admin, { ...business, reason: "Confirmado" });
 

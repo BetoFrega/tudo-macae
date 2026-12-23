@@ -3,7 +3,6 @@
 import type { ModerationHide, ModerationRule } from "@tudomacae/ads/types";
 import { moderationReasonLimit, moderationRules } from "@tudomacae/advertiser-identity/moderation";
 import { formatSaoPauloDateTime } from "@tudomacae/civil-time";
-import { Button } from "@tudomacae/react-primitives/button";
 import { Checkbox } from "@tudomacae/react-primitives/checkbox";
 import { Label } from "@tudomacae/react-primitives/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@tudomacae/react-primitives/select";
@@ -87,21 +86,6 @@ export function HiddenDetails({ moderation, concealed }: { moderation: Moderatio
         </>
       )}
     </dl>
-  );
-}
-
-/** Shown while the image CDN may still serve the photos of what was hidden. */
-export function CachedPhotos({ shown, pending, onRetry }: { shown: boolean; pending: string | undefined; onRetry: () => void }) {
-  if (!shown) return null;
-  return (
-    <div className="space-y-3 rounded-lg border border-destructive p-4">
-      <p className="max-w-prose">
-        As fotos saíram do site, mas a limpeza do cache falhou. Quem tem o endereço direto de uma foto talvez ainda consiga abri-la.
-      </p>
-      <Button type="button" variant="outline" className="min-h-11" disabled={pending !== undefined} onClick={onRetry}>
-        {pending === "photos" ? "Limpando…" : "Limpar as fotos de novo"}
-      </Button>
-    </div>
   );
 }
 

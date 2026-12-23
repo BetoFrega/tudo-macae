@@ -111,7 +111,7 @@ export function isHideConcealed(hide: ModerationHide, business: ModerationHide |
  * itself. Hiding is separate from active/paused, and a Negócio's hide reaches its ads when they are read, so restoring
  * it neither activates a paused ad nor undoes an ad's own hide.
  */
-export function createModeration(dependencies: { store: ModerationStore; now(): number; /** Gates only new hides: what is already hidden can always be reviewed and restored. */ released(): Promise<boolean>; notify(notices: ModerationNotice[]): Promise<void>; /** Removes what the image CDN still serves of hidden content; reports its own failures. */ clearPhotos(target: { kind: ModerationTargetKind; id: string }): Promise<unknown> }) {
+export function createModeration(dependencies: { store: ModerationStore; now(): number; /** Gates only new hides: what is already hidden can always be reviewed and restored. */ released(): Promise<boolean>; notify(notices: ModerationNotice[]): Promise<void>; /** Removes what the image CDN still serves of hidden content, then settles the `photoPurge` the hide committed. */ clearPhotos(target: { kind: ModerationTargetKind; id: string }): Promise<unknown> }) {
   const { store, now } = dependencies;
   async function run(ref: { kind: ModerationTargetKind; id: string }, decide: (target: ModerationTarget) => { change: ModerationChange; notice?: ModerationNotice } | null, movesPages = false) {
     // Read before the commit: a failure after it would leave the decision made with the owner and the caches untold.
@@ -161,7 +161,7 @@ export function createModeration(dependencies: { store: ModerationStore; now(): 
         if (subject.personal) throw new ModerationError("personal");
         // Two administrators hiding at once would otherwise replace the reason the owner already received.
         if (subject.moderation) return null;
-        return decision(ref, subject, "hide", actorId, reason, { hiddenAt: now(), rule, reason, ...(withholdNotice ? { noticeWithheld: true } : {}) });
+        return decision(ref, subject, "hide", actorId, reason, { hiddenAt: now(), rule, reason, photoPurge: { startedAt: now() }, ...(withholdNotice ? { noticeWithheld: true } : {}) });
       }, true);
     },
     async restore(actor: { uid: string; admin: boolean }, input: unknown) {

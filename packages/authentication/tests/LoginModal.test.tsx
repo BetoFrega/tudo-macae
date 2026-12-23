@@ -2,7 +2,7 @@
 import { render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { AuthContext, LoginModal } from "../ui";
-import { UI, integrationFixture } from "./uiFixture";
+import { authContextFixture, UI, integrationFixture } from "./uiFixture";
 
 test("explains business creation and updates and removes an explicitly supplied login affordance", async () => {
   const login = vi.fn(async () => ({ success: true }));
@@ -11,7 +11,7 @@ test("explains business creation and updates and removes an explicitly supplied 
   const integration = integrationFixture({ installTestLogin: install, describeLogin: () => "Entre para cadastrar seu negócio." });
   const view = (operation: typeof login) => (
     <UI integration={integration}>
-      <AuthContext.Provider value={{ user: null, isAdmin: false, isEditor: false, loading: false, login: operation, logout: async () => {} }}>
+      <AuthContext.Provider value={authContextFixture({ login: operation })}>
         <LoginModal isOpen purpose="create-business" onClose={vi.fn()} onSuccess={vi.fn()} />
       </AuthContext.Provider>
     </UI>

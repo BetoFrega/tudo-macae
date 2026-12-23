@@ -18,7 +18,6 @@ async function idByTitle(blog: DemoBlog): Promise<Map<string, string>> {
  * Writes the demo Matérias as Blog posts through the API Worker, signed in as the editor. The Blog chooses post IDs, so the title is the stable key:
  * a fixture that outlives a `next dev` restart keeps its posts, and a second run adds none. Every run
  * dates every demo post again, so a run that stopped between saving and dating a post is finished by the next.
- * Corrections stay out because the Blog does not record them.
  */
 export async function seedBlogPosts(bootTime: number): Promise<number> {
   const blog = await blogAs(await signIn(accountEmail("editor"), DEMO_PASSWORD));

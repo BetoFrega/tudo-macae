@@ -21,19 +21,33 @@ test("hiding clears the cached photos of the Negócio and its ads, and a failed 
     await admin.write("moderation.hide", { kind: "ad", id: "own", rule: "misleading", reason: "Golpe" });
     expect(await admin.write("moderation.hide", { kind: "business", id: "profile", rule: "misleading", reason: "Golpe" })).toMatchObject({ hidden: true });
     expect(warn.mock.calls.map(([line]) => JSON.parse(String(line)) as unknown)).toContainEqual(expect.objectContaining({ event: "moderation_photo_purge_failed", targetId: "own", causeCode: "worker_authorization" }));
-    const photosCached = async () => (await persistence.read("ad", "own"))?.body.moderation;
-    expect(await photosCached()).toMatchObject({ photosCached: true });
-    expect(await admin.write("moderation.clearPhotos", { kind: "ad", id: "own" })).toEqual({ cleared: false });
+    const photoPurge = async () => ((await persistence.read("ad", "own"))?.body.moderation as { photoPurge?: unknown } | undefined)?.photoPurge;
+    expect(await photoPurge()).toEqual({ startedAt: now, failed: true });
     causes = [];
-    expect(await admin.write("moderation.clearPhotos", { kind: "ad", id: "own" })).toEqual({ cleared: true });
-    expect(await photosCached()).toEqual({ hiddenAt: now, rule: "misleading", reason: "Golpe" });
+    await admin.write("moderation.clearPhotos", { kind: "ad", id: "own" });
+    expect(await photoPurge()).toBeUndefined();
+    await expect(admin.write("moderation.clearPhotos", { kind: "ad", id: "live" })).rejects.toMatchObject({ code: "not-hidden" });
     const titular = createClassifiedsCapabilities({ persistence, actor: ownerActor, correlationId: "purge" });
     await expect(titular.write("moderation.clearPhotos", { kind: "ad", id: "own" })).rejects.toMatchObject({ code: "forbidden" });
   }
   finally {
     warn.mockRestore();
   }
-  expect(purged).toEqual([["ad-images/own/a.webp"], ["ad-images/live/a.webp", "ad-images/own/a.webp", "profile-photos/profile/p.webp"], ["ad-images/own/a.webp"], ["ad-images/own/a.webp"]]);
+  expect(purged).toEqual([["ad-images/own/a.webp"], ["ad-images/live/a.webp", "ad-images/own/a.webp", "profile-photos/profile/p.webp"], ["ad-images/own/a.webp"]]);
+});
+
+test("the hide answers before a slow purge ends, already carrying it as pending", async () => {
+  await save(profile());
+  const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
+  const purge = Promise.withResolvers<string[]>();
+  const background: Promise<unknown>[] = [];
+  const admin = createClassifiedsCapabilities({ persistence, actor: adminActor, correlationId: "slow", moderationReleased: async () => true, now: () => now, purgeCachedPhotos: () => purge.promise, waitUntil: work => void background.push(work) });
+  expect(await admin.write("moderation.hide", { kind: "business", id: "profile", rule: "misleading", reason: "Golpe" })).toMatchObject({ hidden: true });
+  const stored = async () => (await persistence.read("profile", "profile"))?.body.moderation;
+  expect(await stored()).toMatchObject({ photoPurge: { startedAt: now } });
+  purge.resolve([]);
+  await Promise.all(background);
+  expect(await stored()).toEqual({ hiddenAt: now, rule: "misleading", reason: "Golpe" });
 });
 
 test("a deletion records and sends its notice from one release decision", async () => {

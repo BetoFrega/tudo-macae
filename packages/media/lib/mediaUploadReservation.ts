@@ -12,7 +12,3 @@ export interface MediaUploadReservation {
   finalizationId?: string;
   result?: FinalizedMediaUpload;
 }
-
-export function quarantinePath(reservationId: string) {
-  return `media-quarantine/${reservationId}`;
-}

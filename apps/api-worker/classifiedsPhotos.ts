@@ -20,5 +20,5 @@ export function createClassifiedsPhotos(input: {
   });
 }
 export { createD1PhotoStore } from "./lib/db/classifiedsPhotos";
-export { createClassifiedsPhotoPurge } from "./lib/classifiedsPhotoPurge";
+export { createCachedPhotoPurge, createClassifiedsPhotoPurge } from "./lib/classifiedsPhotoPurge";
 export { createClassifiedsPhotoDecoder, createClassifiedsPhotoSanitizer, ClassifiedsPhotoDecodeUnavailable } from "./lib/storage/classifiedsPhotoDecoder";

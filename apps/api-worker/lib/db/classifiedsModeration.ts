@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { AdministrativeHistoryRecord, HistorySource } from "@tudomacae/advertiser-identity/administrativeHistory";
 import { identityTypeOf } from "@tudomacae/advertiser-identity/model";
 import type { ModerationAudit, ModerationStore, ModerationTarget, ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
-import { hasCompletedPublication } from "@tudomacae/ads/visibility";
+import { hasCompletedPublication, visibleAdImages } from "@tudomacae/ads/visibility";
 import type { ClassifiedsPersistence, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import { asBody } from "@tudomacae/classifieds-persistence/records";
 import { data } from "./classifiedsAdsRecords";
@@ -102,6 +102,16 @@ export function createClassifiedsModerationStore(persistence: ClassifiedsPersist
       return (await allRecords(persistence, { kind: "ad", profileId: businessId })).items.map(record => record.id);
     },
   };
+}
+
+/** Every photo the public could open while the target was visible; a Negócio's include those of its ads. */
+export async function publicPhotosOf(persistence: ClassifiedsPersistence, { kind, id }: { kind: "business" | "ad"; id: string }) {
+  const adPhotos = (records: StoredRecord[]) => records.flatMap(record => visibleAdImages(data(record).images).map(({ path }) => ({ ownerKind: "ad" as const, path })));
+  const record = await persistence.read(kind === "ad" ? "ad" : "profile", id);
+  if (!record) return [];
+  if (kind === "ad") return adPhotos([record]);
+  const { photoPath } = profileData(record);
+  return [...(photoPath ? [{ ownerKind: "profile" as const, path: photoPath }] : []), ...adPhotos((await allRecords(persistence, { kind: "ad", profileId: id })).items)];
 }
 
 const moderationAudit = z.object({

@@ -82,8 +82,10 @@ test.describe.configure({ mode: "serial" });
 // accounts are created after the seed, so a run that seeded nothing, like the visitor part alone, left nothing.
 test.afterAll(async () => {
   if (!seeded) return;
-  await authorized(`${api}/api/jornada/limpeza`, "POST", { businessId: seeded.id, email });
-  await authorized(`${api}/api/jornada/limpeza`, "POST", { email: invitedEmail });
+  const cleanups = await Promise.allSettled([{ businessId: seeded.id, email }, { email: invitedEmail }]
+    .map(target => authorized(`${api}/api/jornada/limpeza`, "POST", target)));
+  const failures = cleanups.filter(result => result.status === "rejected").map(result => result.reason as Error);
+  if (failures.length) throw new AggregateError(failures, failures.map(failure => failure.message).join("; "));
 });
 
 test("visitante busca um negócio e encontra o contato", async ({ page }) => {

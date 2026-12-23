@@ -71,7 +71,7 @@ No persistence adapter accompanies this extraction.
 
 `tests/e2e` owns `@tudomacae/e2e`: Playwright, configurations, collections, browser
 fixtures/snapshots, HTTPS and the application-stack supervisor. Root `test:e2e*` and
-`test:harness` forward filters/arguments; root configs and launchers remain adapters.
+`test:harness` forward filters/arguments.
 The launcher accepts both legacy `tests/<journey>` and `tests/e2e/<journey>` paths.
 
 ```sh

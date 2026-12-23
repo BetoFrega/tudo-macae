@@ -1,6 +1,16 @@
+import type { Page } from "@playwright/test";
 import { expect, test } from "../_helpers/fixtures/readonly-category-test";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
-import { click } from "../_helpers/click";
+import { click, waitForHydration } from "../_helpers/click";
+
+async function deleteWithReason(page: Page) {
+  const visible = pageObject(page);
+  await click(await waitForHydration(visible.getByRole("button", { name: "Excluir", exact: true }).filter({ visible: true })));
+  const dialog = visible.getByRole("dialog");
+  await click(dialog.getByRole("button", { name: "Excluir", exact: true }));
+  await dialog.getByLabel("Motivo", { exact: true }).fill("Oferta repetida.");
+  await click(dialog.getByRole("button", { name: "Excluir", exact: true }));
+}
 
 test.describe("Admin Ads", () => {
   test("Jornada: Filtros e navegação de anúncios", async ({
@@ -99,17 +109,20 @@ test.describe("Admin Ads", () => {
     });
 
     await test.step("Excluir o anúncio de outra pessoa e voltar à lista administrativa", async () => {
-      const visible = pageObject(page);
-      await click(visible.getByRole("button", { name: "Excluir", exact: true }).filter({ visible: true }));
-      const dialog = visible.getByRole("dialog");
-      await click(dialog.getByRole("button", { name: "Excluir", exact: true }));
-      await dialog.getByLabel("Motivo", { exact: true }).fill("Oferta repetida.");
-      await click(dialog.getByRole("button", { name: "Excluir", exact: true }));
+      await deleteWithReason(page);
       await expect(page).toHaveURL("/admin/anuncios");
       await expect(adminAdsPage.searchInput).toHaveValue("");
       await adminAdsPage.search(adProfileFixture.title);
       await expect(adminAdsPage.getAdRow(pausedAdFixture.title)).toBeVisible();
       await expect(adminAdsPage.getAdRow(adFixture.title)).toBeHidden();
+    });
+
+    await test.step("Excluir pelo painel um anúncio que está fora do site", async () => {
+      await page.goto(`/admin/anuncios/${pausedAdFixture.id}`);
+      await deleteWithReason(page);
+      await expect(page).toHaveURL("/admin/anuncios");
+      await adminAdsPage.search(adProfileFixture.title);
+      await expect(adminAdsPage.getAdRow(pausedAdFixture.title)).toBeHidden();
     });
   });
 });

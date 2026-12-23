@@ -175,8 +175,9 @@ else if (!host) {
     );
   }
 }
-// Credential action URLs must not initialize browser capture.
-else if (window.location.pathname !== "/minha-conta/acao") {
+// Credential URLs must not initialize browser capture: the account action link, and the offers
+// unsubscribe link, whose token alone revokes the recipient's consent.
+else if (window.location.pathname !== "/minha-conta/acao" && !window.location.pathname.startsWith("/ofertas/parar/")) {
   posthog.init(projectToken, {
     api_host: host,
     cross_subdomain_cookie: true,

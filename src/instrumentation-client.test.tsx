@@ -24,6 +24,13 @@ test("sends data through the proxy while keeping PostHog links on its dashboard"
   }));
 });
 
+test("never starts capture on the offers unsubscribe link, whose token revokes consent", async () => {
+  window.history.replaceState(null, "", "/ofertas/parar/2f0c1d9e-token");
+  await import("../instrumentation-client");
+
+  expect(init).not.toHaveBeenCalled();
+});
+
 test("removes raw business searches from automatic URL properties", async () => {
   await import("../instrumentation-client");
   const config = init.mock.calls[0]?.[1];

@@ -1,7 +1,7 @@
 import { UserRound } from "lucide-react";
 import Link from "next/link";
 import { useFormState, useWatch, type UseFormReturn } from "react-hook-form";
-import { formatPhoneNumber } from "@/lib/formatters";
+import { formatPhoneNumber } from "@tudomacae/advertiser-identity/phonePresentation";
 import type { AdvertiserProfileData } from "@tudomacae/advertiser-identity/model";
 import type { AdFormSchema } from "../../schemas/adFormSchema";
 import { AdFormProfileSelect } from "./AdFormProfileSelect";

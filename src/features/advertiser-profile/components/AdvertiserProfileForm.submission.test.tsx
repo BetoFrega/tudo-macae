@@ -2,9 +2,8 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
-import { mocks } from "./AdvertiserProfileFormMocks";
+import { categories, mocks } from "./AdvertiserProfileFormMocks";
 import AdvertiserProfileForm from "./AdvertiserProfileForm";
-import { categories } from "./AdvertiserProfileForm.fixtures";
 
 test("announces invalid business fields and focuses the first correction", async () => {
   const user = userEvent.setup();

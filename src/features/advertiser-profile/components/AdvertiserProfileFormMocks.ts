@@ -1,5 +1,4 @@
 import { beforeEach, vi } from "vitest";
-import { installResizeObserver } from "./AdvertiserProfileForm.fixtures";
 
 /** Import this before `./AdvertiserProfileForm`: its mocks apply only to modules loaded after it. */
 const hoisted = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), update: vi.fn(), create: vi.fn(), classify: vi.fn(), upload: vi.fn(), capture: vi.fn(), reminder: vi.fn() }));
@@ -28,7 +27,20 @@ vi.mock("@tudomacae/media/imageProcessing", () => ({
 vi.mock("posthog-js", () => ({ default: { capture: hoisted.capture } }));
 vi.mock("@/features/authentication/accountReminderEvents", () => ({ notifyAccountReminderChanged: hoisted.reminder }));
 
-installResizeObserver();
+global.ResizeObserver = class ResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
+export const categories = [
+  {
+    id: "category",
+    name: "Serviços",
+    isActive: true,
+    subcategories: [{ id: "subcategory", name: "Reparos", isActive: true }],
+  },
+];
 
 beforeEach(() => {
   vi.clearAllMocks();

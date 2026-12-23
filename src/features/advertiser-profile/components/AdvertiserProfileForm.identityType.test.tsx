@@ -2,9 +2,8 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
-import { mocks } from "./AdvertiserProfileFormMocks";
+import { categories, mocks } from "./AdvertiserProfileFormMocks";
 import AdvertiserProfileForm from "./AdvertiserProfileForm";
-import { categories } from "./AdvertiserProfileForm.fixtures";
 
 async function fillProfile(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByRole("textbox", { name: "Título do Perfil" }), "Ana");

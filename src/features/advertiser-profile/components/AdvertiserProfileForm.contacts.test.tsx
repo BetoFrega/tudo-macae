@@ -2,9 +2,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
-import { mocks } from "./AdvertiserProfileFormMocks";
+import { categories, mocks } from "./AdvertiserProfileFormMocks";
 import AdvertiserProfileForm from "./AdvertiserProfileForm";
-import { categories } from "./AdvertiserProfileForm.fixtures";
 
 test("starts a business with an optional telephone field and WhatsApp off", async () => {
   mocks.create.mockResolvedValue({ success: true, profileId: "business-1", revision: 1 });

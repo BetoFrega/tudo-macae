@@ -9,7 +9,6 @@ const hoisted = vi.hoisted(() => ({
   contextProfiles: vi.fn(),
   contextCategories: vi.fn(),
   getProfiles: vi.fn(),
-  savePending: vi.fn(),
   saveImages: vi.fn(),
   publishPending: vi.fn(),
   saveProfile: vi.fn(),
@@ -32,7 +31,7 @@ vi.mock("@/features/advertiser-profile/actions/getUserAdvertiserProfiles", () =>
   getUserAdvertiserProfiles: hoisted.getProfiles,
 }));
 vi.mock("../actions/publication", () => ({
-  savePendingPublication: hoisted.savePending,
+  savePendingPublication: async () => ({ success: true }),
   publishPendingPublication: hoisted.publishPending,
   savePublicationProfile: hoisted.saveProfile,
 }));
@@ -53,7 +52,6 @@ beforeEach(() => {
   mocks.recoverPending.mockResolvedValue({ publication: null, profiles: [] });
   mocks.contextProfiles.mockReturnValue([]);
   mocks.contextCategories.mockReturnValue([]);
-  mocks.savePending.mockResolvedValue({ success: true });
   mocks.saveImages.mockResolvedValue({ success: true, images: [] });
   mocks.saveProfile.mockResolvedValue({ success: true, profileId: "profile" });
   mocks.publishPending.mockResolvedValue({ success: true, adId: "pending", slug: "bicicleta" });

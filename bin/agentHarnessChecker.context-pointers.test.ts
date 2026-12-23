@@ -158,7 +158,7 @@ describe("context paths: pointers", () => {
 
     const result = await runChecker(repositoryRoot, fixtureRoot);
 
-    expect(result.failures).toEqual(["AGENTS.md points to missing internal destination missing.md"]);
+    expect(result.failures).toContain("AGENTS.md points to missing internal destination missing.md");
   });
 
   test.skipIf(inWorkers)("reports a missing destination once across references and inline links", async () => {

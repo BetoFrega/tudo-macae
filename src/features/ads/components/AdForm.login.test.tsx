@@ -5,6 +5,7 @@ import { vi, describe, it, expect, beforeEach } from "vitest";
 import AdForm from "./AdForm";
 import { AdFormProvider } from "../contexts/AdFormContext";
 import { AuthContext } from "@/features/authentication/AuthContext";
+import { authContextFixture } from "@/features/authentication/authContextFixture";
 import { LoginModalContext } from "@/features/authentication/LoginModalContext";
 import { mockActions, mockCategories } from "./AdForm.fixtures";
 
@@ -34,8 +35,7 @@ describe("AdForm login for unauthenticated visitors", () => {
     const mockOpenLoginModal = vi.fn();
 
     render(
-      // @ts-expect-error - partial mock
-      <AuthContext.Provider value={{ user: null, isAdmin: false, loading: false }}>
+      <AuthContext.Provider value={authContextFixture()}>
         <LoginModalContext.Provider value={{ openLoginModal: mockOpenLoginModal, closeLoginModal: vi.fn(), registerDefaultOnSuccess: () => () => undefined }}>
           <AdFormProvider profiles={[]} categories={mockCategories} actions={mockActions}>
             <AdForm />
@@ -73,8 +73,7 @@ describe("AdForm login for unauthenticated visitors", () => {
     });
 
     render(
-      // @ts-expect-error - partial mock
-      <AuthContext.Provider value={{ user: null, isAdmin: false, loading: false }}>
+      <AuthContext.Provider value={authContextFixture()}>
         <LoginModalContext.Provider value={{ openLoginModal: mockOpenLoginModal, closeLoginModal: vi.fn(), registerDefaultOnSuccess: () => () => undefined }}>
           <AdFormProvider profiles={[]} categories={mockCategories} actions={mockActions}>
             <AdForm />
@@ -112,8 +111,7 @@ describe("AdForm login for unauthenticated visitors", () => {
     const mockOpenLoginModal = vi.fn();
 
     render(
-      // @ts-expect-error - partial mock
-      <AuthContext.Provider value={{ user: null, isAdmin: false, loading: false }}>
+      <AuthContext.Provider value={authContextFixture()}>
         <LoginModalContext.Provider value={{ openLoginModal: mockOpenLoginModal, closeLoginModal: vi.fn(), registerDefaultOnSuccess: () => () => undefined }}>
           <AdFormProvider profiles={[]} categories={mockCategories} actions={mockActions}>
             <AdForm />

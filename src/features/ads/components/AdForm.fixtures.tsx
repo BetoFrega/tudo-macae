@@ -4,6 +4,7 @@ import type { ComponentProps } from "react";
 import AdForm from "./AdForm";
 import { AdFormProvider, type AdFormActions } from "../contexts/AdFormContext";
 import { AuthContext } from "@/features/authentication/AuthContext";
+import { authContextFixture } from "@/features/authentication/authContextFixture";
 import { LoginModalContext } from "@/features/authentication/LoginModalContext";
 import type { Category } from "@tudomacae/categories/model";
 import type { AdvertiserProfileData } from "@tudomacae/advertiser-identity/model";
@@ -41,14 +42,7 @@ export const mockActions: AdFormActions = {
   uploadAdImage: vi.fn().mockResolvedValue({ success: true }),
 };
 
-export const fakeAuthValue = {
-  user: { uid: "test-user", email: "test@example.com" },
-  isAdmin: false,
-  isEditor: false,
-  loading: false,
-  logout: vi.fn(),
-  login: vi.fn(),
-};
+export const fakeAuthValue = authContextFixture({ user: { uid: "test-user", email: "test@example.com" } });
 
 export const fakeLoginModalValue = {
   openLoginModal: vi.fn(),

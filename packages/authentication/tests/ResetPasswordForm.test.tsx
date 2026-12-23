@@ -3,15 +3,23 @@ import "@testing-library/jest-dom/vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
-import { ResetPasswordForm } from "../ui";
-import { integrationFixture, UI } from "./uiFixture";
+import { AuthContext, ResetPasswordForm, type AuthenticationIntegration } from "../ui";
+import { authContextFixture, integrationFixture, UI } from "./uiFixture";
+
+function renderForm(integration: Partial<AuthenticationIntegration> = {}) {
+  render(
+    <UI integration={integrationFixture(integration)}>
+      <AuthContext.Provider value={authContextFixture()}><ResetPasswordForm oobCode="disposable-proof" /></AuthContext.Provider>
+    </UI>,
+  );
+}
 
 test("does not skip page instructions on standalone reset", () => {
-  render(<UI integration={integrationFixture()}><ResetPasswordForm oobCode="disposable-proof" /></UI>);
+  renderForm();
   expect(screen.getByLabelText("Nova Senha", { exact: true })).not.toHaveFocus();
 });
 test("an invalid recovery link announces the result and offers a fresh request", async () => {
-  render(<UI integration={integrationFixture({ resetPassword: async () => ({ success: false, error: "INVALID_OOB_CODE" }) })}><ResetPasswordForm oobCode="disposable-invalid-proof" /></UI>);
+  renderForm({ resetPassword: async () => ({ success: false, error: "INVALID_OOB_CODE" }) });
   const user = userEvent.setup();
   await user.type(screen.getByLabelText("Nova Senha", { exact: true }), "abc123");
   await user.click(screen.getByRole("button", { name: "Redefinir senha" }));
@@ -20,14 +28,9 @@ test("an invalid recovery link announces the result and offers a fresh request",
 });
 
 test("a transport failure announces retry and preserves the entered password", async () => {
-  render(
-    <UI integration={integrationFixture({ resetPassword: async () => {
-      throw new Error("private provider diagnostic");
-    } })}
-    >
-      <ResetPasswordForm oobCode="disposable-proof" />
-    </UI>,
-  );
+  renderForm({ resetPassword: async () => {
+    throw new Error("private provider diagnostic");
+  } });
   const user = userEvent.setup();
   await user.type(screen.getByLabelText("Nova Senha", { exact: true }), "abc123");
   await user.click(screen.getByRole("button", { name: "Redefinir senha" }));
@@ -38,7 +41,7 @@ test("a transport failure announces retry and preserves the entered password", a
 });
 
 test("announces the retry deadline without presenting the recovery link as invalid", async () => {
-  render(<UI integration={integrationFixture({ resetPassword: async () => ({ success: false, retryAfter: 9 }) })}><ResetPasswordForm oobCode="disposable-proof" /></UI>);
+  renderForm({ resetPassword: async () => ({ success: false, retryAfter: 9 }) });
   const user = userEvent.setup();
   await user.type(screen.getByLabelText("Nova Senha", { exact: true }), "abc123");
   await user.click(screen.getByRole("button", { name: "Redefinir senha" }));

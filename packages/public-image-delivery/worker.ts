@@ -95,7 +95,7 @@ export function createPublicImageWorker(dependencies: PublicImageWorkerDependenc
       if (cached) return cachedImageResponse(context, cached);
       if (editorial) {
         const status = await originStatus(dependencies, origin);
-        if (status !== 200) return unavailableImageResponse(dependencies, request, parsed, status, "miss");
+        if (status !== 200) return unavailableImageResponse(dependencies, request, parsed, status);
       }
       return uncachedImageResponse(context, cacheKey, defer);
     },

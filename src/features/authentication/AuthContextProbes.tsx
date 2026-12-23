@@ -76,7 +76,7 @@ export function ExplicitRefreshProbe() {
         type="button"
         onClick={async () => {
           try {
-            await refreshSession?.();
+            await refreshSession();
             setResult("success");
           }
           catch { setResult("explicit failure"); }

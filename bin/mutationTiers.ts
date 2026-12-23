@@ -43,6 +43,7 @@ export const unitMutationTierByName = {
     tests: [
       "packages/text-normalization/tests/*.test.ts",
       "packages/civil-time/tests/saoPauloDateTime.test.ts",
+      "packages/advertiser-identity/tests/phonePresentation.test.ts",
       "packages/ads/tests/validation.*.test.ts",
       "packages/ads/tests/management.test.ts",
       "bin/agentHarnessChecker*.test.ts",

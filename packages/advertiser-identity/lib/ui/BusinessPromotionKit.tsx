@@ -33,6 +33,21 @@ function download(file: File) {
   setTimeout(() => URL.revokeObjectURL(href), 1000);
 }
 
+/** Opens the share sheet, or downloads where the browser has none or refuses it; closing the sheet rejects with AbortError. */
+async function deliver(file: File): Promise<"share" | "download"> {
+  if (typeof navigator.share === "function" && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+      return "share";
+    }
+    catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") throw error;
+    }
+  }
+  download(file);
+  return "download";
+}
+
 export function BusinessPromotionKit({ business, points }: { business: PromotedBusiness; points: number }) {
   const { capture, Link, origin } = useIdentityIntegrations();
   const [notice, setNotice] = useState("");
@@ -45,10 +60,8 @@ export function BusinessPromotionKit({ business, points }: { business: PromotedB
       const file = await storyFile(business, new URL(origin).host);
       const link = businessPromotionUrl(origin, business, "story");
       await navigator.clipboard?.writeText(link).catch(() => undefined);
-      const shareable = typeof navigator.share === "function" && navigator.canShare?.({ files: [file] });
-      if (shareable) await navigator.share({ files: [file] });
-      else download(file);
-      const event = businessPromotionMaterialCreatedEvent({ businessId: business.id, material: "story", delivery: shareable ? "share" : "download" });
+      const delivery = await deliver(file);
+      const event = businessPromotionMaterialCreatedEvent({ businessId: business.id, material: "story", delivery });
       capture(event.name, event.properties);
       setNotice("Arte pronta. Copiamos o link da sua página: no story, use a figurinha de link e cole.");
     }

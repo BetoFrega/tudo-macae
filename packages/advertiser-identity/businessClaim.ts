@@ -8,7 +8,6 @@ export {
 export {
   businessClaimReminderDelayMs,
   createBusinessClaimReminders,
-  type BusinessClaimReminderDays,
   type BusinessClaimReminderStore,
   type OverdueBusinessClaim,
 } from "./lib/businessClaimReminders";

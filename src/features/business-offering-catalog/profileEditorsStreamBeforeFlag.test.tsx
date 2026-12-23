@@ -21,8 +21,8 @@ vi.mock("@/features/categories/actions/getCategories", () => ({ getCategoriesLiv
 vi.mock("@/features/advertiser-profile/actions/getAdvertiserProfile", () => ({ getAdvertiserProfile: async () => profile }));
 vi.mock("@/features/advertiser-profile/actions/adminGetAdvertiserProfile", () => ({ adminGetAdvertiserProfile: async () => profile }));
 vi.mock("@/features/advertiser-profile/identityTypeChoices", () => ({
-  identityTypeChoices: async () => undefined,
-  withCurrentIdentityType: () => undefined,
+  identityTypeChoices: async () => ({ personalAvailable: true }),
+  withCurrentIdentityType: (choices: { personalAvailable: boolean }) => choices,
 }));
 // The flag provider never answers, as when PostHog hangs until its timeout.
 vi.mock("@/packages/classifieds-api/offerings", () => ({ offeringCatalogAvailable: () => new Promise(() => {}) }));

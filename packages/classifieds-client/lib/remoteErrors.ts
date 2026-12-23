@@ -1,6 +1,6 @@
 import { OfferingCatalogError } from "@tudomacae/advertiser-identity/offeringCatalog";
 import { BusinessClaimError } from "@tudomacae/advertiser-identity/businessClaim";
-import { ModerationError } from "@tudomacae/advertiser-identity/moderation";
+import { ModerationError, moderationOutcomes } from "@tudomacae/advertiser-identity/moderation";
 import { AdOperationError } from "@tudomacae/ads/operationError";
 import { z } from "zod";
 import { PublicationRequirementError } from "@tudomacae/ads/publicationEligibility";
@@ -29,7 +29,7 @@ const remoteErrors: Record<ClassifiedsErrorBody["name"], ErrorFactory> = {
   AdvertiserProfileAdministrationError: (error, message) => new AdvertiserProfileAdministrationError(z.enum(["notFound", "stateMismatch", "invalidProfileState", "hasAds", "revisionConflict", "possibleDuplicate", "duplicateConfirmationChanged", "idempotencyConflict", "imageCleanupBlocked", "machineDuplicateConfirmation"]).parse(error.code), message, error.details),
   PublicationRequirementError: error => new PublicationRequirementError(z.enum(["email", "profile"]).parse(error.code), z.array(z.enum(["title", "contact"])).parse(error.details.missing)),
   AdOperationError: (error, message) => new AdOperationError(z.enum(["conflict", "forbidden", "not-found", "reason-required"]).parse(error.code), message),
-  ModerationError: error => new ModerationError(z.enum(["forbidden", "not-found", "personal", "not-hidden", "review-pending", "changed"]).parse(error.code)),
+  ModerationError: error => new ModerationError(z.enum(moderationOutcomes).parse(error.code)),
   PhotoError: error => new PhotoError(z.enum(["invalid", "forbidden", "conflict", "retired", "unavailable", "rate_limit"]).parse(error.code), "Não foi possível confirmar as fotos. Releia a publicação antes de tentar novamente."),
   ValidationError: (error, message) => new ClassifiedsValidationError(message, validationDiagnosticSchema.safeParse(error.details.diagnostic).data),
   IdempotencyConflict: () => new IdempotencyConflict(),

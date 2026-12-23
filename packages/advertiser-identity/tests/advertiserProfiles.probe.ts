@@ -10,12 +10,12 @@ export async function run(module: {
     digest: value => value,
     store: {
       async create(input, validate) {
-        await validate({ isActive: async () => true });
+        await validate({ isActive: async () => true, personalProfileOf: async () => null });
         record = { ...input, id: "profile" };
         return "profile";
       },
       async update(_id, fields, validate) {
-        await validate?.({ isActive: async () => true });
+        await validate?.({ isActive: async () => true, personalProfileOf: async () => null });
         if (record) record = { ...record, ...fields };
       },
       async classify() {},

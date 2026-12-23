@@ -43,8 +43,7 @@ interface AdvertiserProfileFormProps {
   creationSource?: "catalog";
   entrySurface?: BusinessCreationSurface;
   categories: ActivityAreaCategory[];
-  /** Present only where the composition guarantees one personal profile per account. */
-  identityTypes?: IdentityTypes;
+  identityTypes: IdentityTypes;
 }
 
 export default function AdvertiserProfileForm({
@@ -122,7 +121,6 @@ export default function AdvertiserProfileForm({
   };
 
   function creationIdentityType() {
-    if (!identityTypes) return {};
     return { identityType: creationSource === "catalog" ? "business" as const : identityType.value! };
   }
 

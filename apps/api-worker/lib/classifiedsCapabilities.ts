@@ -73,8 +73,6 @@ export function createClassifiedsCapabilities(dependencies: {
   publicOrigin?: string;
   /** Addresses of the active administrators; absent, new claims reach only the review queue. */
   administratorEmails?: () => Promise<string[]>;
-  /** The `business-claim` release decision; absent keeps new claims closed. */
-  claimsReleased?: () => Promise<boolean>;
   /** Private storage for claim photos; absent makes photo claims unavailable. */
   claimPhotos?: BusinessClaimPhotoStore;
   /** The `business-claim-photo` release decision; absent keeps photo claims closed. */
@@ -116,7 +114,6 @@ export function createClassifiedsCapabilities(dependencies: {
   const offerings = createClassifiedsOfferings({ persistence, now, newId, flag: dependencies.offeringFlag, observe: dependencies.observeOffering, isPublicBusiness: async id => Boolean(await business.read({ id })) });
   // The claim event belongs to the claimant who now owns the Business, never to the reviewing administrator.
   const businessClaims = createClassifiedsBusinessClaims({ persistence, now, newId,
-    ...(dependencies.claimsReleased ? { released: dependencies.claimsReleased } : {}),
     photos: dependencies.claimPhotos, photosReleased: dependencies.claimPhotosReleased, contestsReleased: dependencies.claimContestsReleased,
     claimed: ({ businessId, ownerId }) => dependencies.recordOfferEvent?.({ name: "business_claimed", actorId: ownerId, identityId: businessId, identityType: "business" }),
     notify: async (all) => {
@@ -154,6 +151,17 @@ export function createClassifiedsCapabilities(dependencies: {
     const value = administrator();
     return { ...fields.parse(input), actorId: value.uid, channel: value.channel, correlationId: dependencies.correlationId };
   }
+  /** Assessments read only the session owner's stored Profiles, never caller-supplied data. */
+  async function ownedProfiles(input: unknown) {
+    const { uid } = authenticated();
+    const { ids } = ownedIds.parse(input);
+    const owned = new Map((await profiles.listForUser(uid)).map(profile => [profile.id, profile]));
+    return ids.map((id) => {
+      const profile = owned.get(id);
+      if (!profile) throw new AdvertiserProfileAccessError("not-found");
+      return profile;
+    });
+  }
   const isAdOperation = (operation: string) => operation.startsWith("ads.") || operation.startsWith("publications.");
   const readHandlers: Partial<Record<ClassifiedsReadOperation, (input: unknown) => unknown>> = {
     "categories.catalog": () => catalog.list(),
@@ -174,26 +182,8 @@ export function createClassifiedsCapabilities(dependencies: {
       return snapshot(read => read.previewCategory(query));
     },
     "business.areas": () => snapshot(read => read.listRepresentedActivityAreas()),
-    "business.assessOwned": async (input) => {
-      authenticated();
-      const { ids } = ownedIds.parse(input);
-      // Readiness is assessed only over the session owner's stored Profiles, never over caller-supplied data.
-      const owned = new Map((await profiles.listForUser(authenticated().uid)).map(profile => [profile.id, profile]));
-      return business.assessMany(ids.map((id) => {
-        const profile = owned.get(id);
-        if (!profile) throw new AdvertiserProfileAccessError("not-found");
-        return profile;
-      }));
-    },
-    "business.referralProgress": async (input) => {
-      const { ids } = ownedIds.parse(input);
-      const owned = new Map((await profiles.listForUser(authenticated().uid)).map(profile => [profile.id, profile]));
-      return referralProgress.assess(ids.map((id) => {
-        const profile = owned.get(id);
-        if (!profile) throw new AdvertiserProfileAccessError("not-found");
-        return profile;
-      }));
-    },
+    "business.assessOwned": async input => business.assessMany(await ownedProfiles(input)),
+    "business.referralProgress": async input => referralProgress.assess(await ownedProfiles(input)),
     "business.referralPartners": input => referralPartners.read(reference.parse(input)),
     "profiles.public": input => profiles.readPublic(reference.parse(input)),
     "profiles.area": input => profiles.listForActivityArea(area.parse(input)),

@@ -9,7 +9,6 @@ import { AdOperationError } from "@tudomacae/ads/operationError";
 import { verifyAdOwnershipUseCase } from "@/integrations/ads/use-cases/verifyAdOwnershipUseCase";
 import { isPublicAdProfileId } from "@tudomacae/ads/publicDiscovery";
 import { businessClaimPath } from "@tudomacae/advertiser-identity/businessPresentation";
-import { businessClaimVisible } from "@/integrations/advertiser-identity/businessClaimVisibility";
 import { businessContestOpen } from "@/features/business-claim/BusinessContestLink";
 
 export interface VerificationContinuation {
@@ -50,7 +49,6 @@ export async function claimDestination(value: unknown) {
   const id = continuationId(value);
   if (!id || !isPublicAdProfileId(id)) return undefined;
   try {
-    if (!await businessClaimVisible()) return undefined;
     const business = await getBusinessUseCase({ id });
     if (!business) return undefined;
     if (business.isClaimable !== true && !await businessContestOpen(business.id)) return undefined;

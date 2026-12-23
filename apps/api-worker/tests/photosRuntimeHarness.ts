@@ -27,6 +27,18 @@ export async function readRecord(kind: RecordKind, id: string, namespace?: strin
   expect(result.error).toBeUndefined();
   return runtimeRecord.nullable().parse(result.value);
 }
+/** The fixture bucket key that holds a photo's image; undefined before its reservation allocates one. */
+export async function photoObjectKey(path: string) {
+  const id = (await readRecord("retirement", path, "classifieds_hosted_photos"))?.body.id;
+  return typeof id === "string" ? `hosted/${id}` : undefined;
+}
+/** The reservation status and stored size of a photo's image; `size` is null once the image is gone. */
+export async function photoObject(path: string) {
+  const reservation = await readRecord("retirement", path, "classifieds_hosted_photos");
+  if (!reservation) return null;
+  const key = await photoObjectKey(path);
+  return { status: reservation.body.status, size: key ? (await (await runtime.getR2Bucket("PHOTOS")).head(key))?.size ?? null : null };
+}
 export async function readRecords(query: { kind: RecordKind }) {
   const result = await call({ action: "records", kind: query.kind });
   expect(result.error).toBeUndefined();

@@ -57,13 +57,9 @@ export interface Transaction {
 export interface PersistenceMetrics {
   operation: "read" | "page" | "commit" | "expireActivity";
   statements: number;
-  boundBytes: number;
-  returnedBytes: number;
   rowsRead: number;
   rowsWritten: number;
   durationMs: number;
-  maxParameters: number;
-  maxSqlBytes: number;
   /** The batch reached D1 and threw; it reports no rows. */
   failed?: boolean;
 }

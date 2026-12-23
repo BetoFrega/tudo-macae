@@ -5,7 +5,6 @@ import { useSiteNavigation } from "./navigationIntegration";
 import { activeCategories, type EditorialNavigationProps } from "./navigationModel";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { Button } from "@tudomacae/react-primitives/button";
 import {
   Sheet,
   SheetClose,
@@ -30,7 +29,7 @@ export function EditorialNavigationSheet({
   trigger,
   registrationAction,
   publishingAction,
-}: EditorialNavigationProps & { trigger: ReactNode; registrationAction?: ReactNode; publishingAction?: ReactNode }) {
+}: EditorialNavigationProps & { trigger: ReactNode; registrationAction: ReactNode; publishingAction: ReactNode }) {
   const { link: Link } = useSiteNavigation();
   const [open, setOpen] = useState(false);
   const visibleCategories = activeCategories(categories);
@@ -56,7 +55,7 @@ export function EditorialNavigationSheet({
           aria-label="Mapa do site"
           className="min-h-0 flex-1 overflow-y-auto px-4 py-2"
         >
-          {registrationAction && <div className="has-[button]:py-3">{registrationAction}</div>}
+          <div className="has-[button]:py-3">{registrationAction}</div>
           <section
             aria-labelledby="navigation-classifieds-heading"
             className="border-t py-3"
@@ -156,17 +155,7 @@ export function EditorialNavigationSheet({
           border-t px-7 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]
         "
         >
-          {publishingAction ?? (
-            <SheetClose asChild>
-              <Button
-                asChild
-                variant={registrationAction ? "ghost" : "highlight"}
-                className="min-h-11 w-full"
-              >
-                <Link href="/publicar">Anunciar grátis</Link>
-              </Button>
-            </SheetClose>
-          )}
+          {publishingAction}
         </SheetFooter>
       </SheetContent>
     </Sheet>

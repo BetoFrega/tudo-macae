@@ -6,6 +6,7 @@ import { createClassifiedsArtifactIndex, createClassifiedsRecordCodec } from "@t
 import { isAdImagePath } from "@tudomacae/ads/imagePath";
 import { adImageCleanupJobId } from "@tudomacae/ads/imageCleanupJob";
 import { createClassifiedsTransfer } from "@tudomacae/classifieds-persistence/transfer";
+import { measureReturnedBytes } from "./returnedBytes";
 
 const codec = createClassifiedsRecordCodec();
 const artifactIndex = createClassifiedsArtifactIndex({ ownsImagePath: isAdImagePath, cleanupJobId: adImageCleanupJobId });
@@ -149,16 +150,17 @@ const fixtureActions: Record<Exclude<FixtureInput["action"], "export">, (context
   transaction: runTransaction,
 };
 
-function fixtureError(error: unknown, metrics: PersistenceMetrics[]) {
-  if (!(error instanceof Error)) return Response.json({ error: "UnknownError", message: "unknown", metrics }, { status: 409 });
-  return Response.json({ error: error.name, message: error.message, ...("details" in error ? { details: error.details } : {}), metrics }, { status: 409 });
+function fixtureError(error: unknown, measured: { metrics: PersistenceMetrics[]; returnedBytes: number[] }) {
+  if (!(error instanceof Error)) return Response.json({ error: "UnknownError", message: "unknown", ...measured }, { status: 409 });
+  return Response.json({ error: error.name, message: error.message, ...("details" in error ? { details: error.details } : {}), ...measured }, { status: 409 });
 }
 
 // Only built by the runtime tests, never the application entry.
 const fixtureWorker = {
   async fetch(request: Request, env: FixtureEnv) {
     const metrics: PersistenceMetrics[] = [];
-    const store = createClassifiedsPersistence({ database: fixtureDatabase(request, env), observe: (value) => {
+    const returnedBytes: number[] = [];
+    const store = createClassifiedsPersistence({ database: measureReturnedBytes(fixtureDatabase(request, env), returnedBytes), observe: (value) => {
       metrics.push(value);
     } });
     try {
@@ -166,10 +168,10 @@ const fixtureWorker = {
       if (input.action === "export") return exportResponse(store);
       const value = await fixtureActions[input.action]({ input, store, env });
       if (input.lostResponse) throw new Error("fixture-response-lost");
-      return Response.json({ value: value ?? null, metrics });
+      return Response.json({ value: value ?? null, metrics, returnedBytes });
     }
     catch (error) {
-      return fixtureError(error, metrics);
+      return fixtureError(error, { metrics, returnedBytes });
     }
   },
 };

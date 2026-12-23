@@ -19,7 +19,6 @@ import { BusinessNavigationFocusHeading } from "@/features/business/BusinessNavi
 import { BusinessAdministrationStatus } from "@/features/business/BusinessAdministrationStatus";
 import { BusinessContestLink } from "@/features/business-claim/BusinessContestLink";
 import { BusinessFavorite } from "@/features/business-favorite/BusinessFavorite";
-import { businessClaimVisible } from "@/integrations/advertiser-identity/businessClaimVisibility";
 import { businessReferralProgramVisible } from "@/integrations/advertiser-identity/businessReferralVisibility";
 import type { Category } from "@tudomacae/categories/model";
 import { getCategories } from "@/features/categories/actions/getCategories";
@@ -69,11 +68,10 @@ export async function BusinessContent({ params, searchParams }: BusinessPageProp
   if (!isPublicAdProfileId(id)) notFound();
   const query = await searchParams;
   const cursor = query.adCursor;
-  const [business, categories, adPage, claimReleased] = await Promise.all([
+  const [business, categories, adPage] = await Promise.all([
     getBusinessUseCase({ id }),
     getCategories(),
     recoverAdPage(() => listAdsByProfilePage(id, cursor)),
-    businessClaimVisible(),
   ]);
   if (!business) notFound();
   const canonicalPath = businessCanonicalPath(business);
@@ -165,7 +163,7 @@ export async function BusinessContent({ params, searchParams }: BusinessPageProp
             <div className="mt-4">
               <BusinessAdministrationStatus isClaimable={business.isClaimable === true} />
             </div>
-            {claimReleased && business.isClaimable === true && <BusinessClaimInvite href={businessClaimPath(business)} Link={IdentityAppLink} />}
+            {business.isClaimable === true && <BusinessClaimInvite href={businessClaimPath(business)} Link={IdentityAppLink} />}
           </div>
         </header>
 

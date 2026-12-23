@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { z } from "zod";
-import { now, runtime, gates, call, startRuntime, readRecord, readRecords, upload, photo, capability, draft, account } from "./photosRuntimeHarness";
+import { now, runtime, gates, call, startRuntime, photoObjectKey, readRecord, readRecords, upload, photo, capability, draft, account } from "./photosRuntimeHarness";
 const offerEvents = (result: { events: unknown[] }) => result.events.filter(event => (event as { operation?: string }).operation === "offerEvent");
 test("D1 drafts resume without duplication, profile association commits together and publication replays", async () => {
   const saved = await capability("publications.save", draft);
@@ -60,10 +60,10 @@ test("publication confirms R2 and atomically rejects a draft changed after the p
   expect(offerEvents(rejected)).toEqual([]);
   expect((await capability("publications.read", { id: "ad" }, false)).value).toMatchObject({ title: "Conteúdo atualizado", published: false });
 });
-test("missing R2 bytes preserve the draft; successful publication exposes the confirmed photograph", async () => {
+test("a missing image preserves the draft; successful publication exposes the confirmed photograph", async () => {
   const linked = photo.parse((await call({ action: "upload", request: upload() })).value);
   const bucket = await runtime.getR2Bucket("PHOTOS");
-  await bucket.delete(linked.path);
+  await bucket.delete((await photoObjectKey(linked.path))!);
   const failed = await capability("publications.publish", { id: "ad" });
   expect(failed.error).toBe("PhotoError");
   expect(offerEvents(failed)).toEqual([]);

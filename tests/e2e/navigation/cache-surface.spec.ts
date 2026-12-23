@@ -53,7 +53,7 @@ test("Contrato HTTP: HTML por visitante, recursos públicos e revisão PPR", asy
     expect(response.headers()["cdn-cache-control"]).toBe("no-store");
   });
   await test.step("Recursos públicos preservam cache mesmo com identidade de apresentação", async () => {
-    for (const path of ["/api/navegacao-publica", "/sitemap.xml", "/robots.txt", "/site.webmanifest"]) {
+    for (const path of ["/sitemap.xml", "/robots.txt", "/site.webmanifest"]) {
       const baseline = await request.get(path);
       const identified = await request.get(path, { headers: { cookie: `session=synthetic-invalid; ph_${SITE_SEARCH_FAKE_TOKEN}_posthog=synthetic-identity` } });
       expect(baseline.status()).toBe(200);

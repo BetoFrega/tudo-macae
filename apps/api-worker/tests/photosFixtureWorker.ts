@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { classifiedsReadInput, classifiedsWriteInput } from "@tudomacae/classifieds-client/protocol";
 import { createClassifiedsPersistence, createClassifiedsCapabilities } from "../classifieds";
-import { createClassifiedsPhotoPurge, createClassifiedsPhotos, createD1PhotoStore, createR2PhotoObjects, createClassifiedsPhotoDecoder, createClassifiedsPhotoSanitizer } from "../classifiedsPhotos";
+import { createClassifiedsPhotoPurge, createClassifiedsPhotos, createD1PhotoStore, createClassifiedsPhotoDecoder, createClassifiedsPhotoSanitizer } from "../classifiedsPhotos";
+import { createHostedPhotos } from "../hostedPhotos";
+import { createHostedImagesFake } from "./hostedPhotoFixture";
 import { createPhotoLifecycle } from "@tudomacae/classifieds-photos";
 import { createPhotoTransfer } from "@tudomacae/classifieds-photos/transfer";
 import { createHash } from "node:crypto";
@@ -9,8 +11,8 @@ import { createClassifiedsRecordCodec } from "@tudomacae/classifieds-persistence
 import { recordKinds } from "@tudomacae/classifieds-persistence";
 import productionWorker, { createApiWorker } from "../index";
 const actor = { uid: "owner", admin: false };
-const inputSchema = z.object({ action: z.enum(["save", "upload", "reserve", "remove", "read", "sweep", "manifest", "delete", "adminDelete", "transfer", "publication", "capability", "record", "records", "heads", "sanitize"]),
-  kind: z.enum(recordKinds).optional(), id: z.string().optional(), namespace: z.string().optional(), paths: z.array(z.string()).default([]),
+const inputSchema = z.object({ action: z.enum(["save", "upload", "reserve", "remove", "read", "sweep", "manifest", "delete", "adminDelete", "transfer", "publication", "capability", "record", "records", "sanitize"]),
+  kind: z.enum(recordKinds).optional(), id: z.string().optional(), namespace: z.string().optional(),
   capability: z.object({ mutation: z.boolean(), operation: z.string(), input: z.json().default(null) }).optional(),
   actor: z.object({ uid: z.string(), admin: z.boolean(), editor: z.boolean(), emailVerified: z.boolean(), channel: z.literal("administration") }).optional(),
   request: z.object({ ownerKind: z.enum(["ad", "profile"]), ownerId: z.string(), operationId: z.string(), expectedRevision: z.number(), pendingPublication: z.literal(true).optional(), mimeType: z.enum(["image/jpeg", "image/png", "image/webp", "image/gif"]), bytes: z.array(z.number()) }).optional(),
@@ -27,7 +29,7 @@ type FixtureContext = {
   env: FixtureEnv;
   persistence: ReturnType<typeof createClassifiedsPersistence>;
   store: PhotoStore;
-  objects: ReturnType<typeof createR2PhotoObjects>;
+  objects: ReturnType<typeof createHostedPhotos>;
   lifecycle: ReturnType<typeof createPhotoLifecycle>;
   now: () => number;
   events: object[];
@@ -46,23 +48,16 @@ function fixturePurge(input: FixtureInput, store: PhotoStore, events: object[]) 
   } }, classifiedsOrigin: "https://photos.test", wait: async () => {}, verifyVisibility: async () => input.fault !== "verify" });
 }
 
-/** Gated or faulty uploads wrap R2 object creation; otherwise the production composition is used. */
+/** Gated or faulty uploads wrap object creation; otherwise the production composition is used. */
 function fixtureLifecycle({ input, env, store, objects }: Omit<FixtureContext, "lifecycle" | "persistence" | "now" | "events">, options: PhotoOptions) {
   if (!input.gate && input.fault !== "bytes") return createClassifiedsPhotos(options);
   return createPhotoLifecycle({ ...options, store, decode: createClassifiedsPhotoDecoder(env.IMAGES),
     objects: { ...objects, async create(record, bytes) {
       if (input.gate) await env.GATE.fetch(`http://gate/${input.gate}`);
       const result = await objects.create(record, bytes);
-      if (input.fault === "bytes") throw new Error("Fixture lost R2 response");
+      if (input.fault === "bytes") throw new Error("Fixture lost upload response");
       return result;
     } }, digest: sha256, newId: () => crypto.randomUUID() });
-}
-
-async function readHeads({ input, env }: FixtureContext) {
-  return Promise.all(input.paths.map(async (path) => {
-    const object = await env.PHOTOS.head(path);
-    return object ? { size: object.size, customMetadata: object.customMetadata } : null;
-  }));
 }
 
 async function runCapability({ input, env, persistence, lifecycle, now, events }: FixtureContext) {
@@ -110,7 +105,6 @@ function transferPhoto({ input, store, objects, now }: FixtureContext) {
 const photoActions: Record<FixtureInput["action"], (context: FixtureContext) => Promise<unknown>> = {
   record: ({ input, persistence }) => persistence.read(input.kind!, input.id!, input.namespace),
   records: ({ input, persistence }) => persistence.page({ kind: input.kind! }),
-  heads: readHeads,
   capability: runCapability,
   save: saveRecords,
   reserve: ({ input, lifecycle }) => lifecycle.reserve(actor, { ...input.request!, bytes: new Uint8Array(input.request!.bytes) }),
@@ -129,6 +123,10 @@ const photoActions: Record<FixtureInput["action"], (context: FixtureContext) => 
   },
 };
 
+function hostedObjects(env: Pick<FixtureEnv, "CLASSIFIEDS_DB" | "PHOTOS" | "IMAGES">, now: () => number) {
+  return createHostedPhotos({ database: env.CLASSIFIEDS_DB, ...createHostedImagesFake({ bucket: env.PHOTOS, images: env.IMAGES }), now, newId: () => crypto.randomUUID() });
+}
+
 function errorCode(error: unknown) {
   return typeof error === "object" && error && "code" in error ? error.code : undefined;
 }
@@ -143,8 +141,9 @@ const fixtureWorker = {
       },
       classifiedsPhotos: () => {
         if (env.MAINTENANCE_FAULT === "photos") throw new Error("Fixture photo sweep unavailable");
-        return createClassifiedsPhotos({ database: env.CLASSIFIEDS_DB, bucket: env.PHOTOS, images: env.IMAGES,
-          now: () => controller.scheduledTime, purge: { prepare: async () => {}, verify: async () => ({ success: true }) }, observe: () => {} });
+        const now = () => controller.scheduledTime;
+        return createClassifiedsPhotos({ database: env.CLASSIFIEDS_DB, objects: hostedObjects(env, now), images: env.IMAGES,
+          now, purge: { prepare: async () => {}, verify: async () => ({ success: true }) }, observe: () => {} });
       },
       classifiedsSupplySnapshot: () => {
         if (env.MAINTENANCE_FAULT === "supply") throw new Error("Fixture supply snapshot unavailable");
@@ -158,10 +157,10 @@ const fixtureWorker = {
     const persistence = createClassifiedsPersistence({ database: env.CLASSIFIEDS_DB });
     const store = createD1PhotoStore(env.CLASSIFIEDS_DB, persistence);
     const now = () => input.now;
-    const options = { database: env.CLASSIFIEDS_DB, bucket: env.PHOTOS, images: env.IMAGES, now,
+    const objects = hostedObjects(env, now);
+    const options = { database: env.CLASSIFIEDS_DB, objects, images: env.IMAGES, now,
       purge: fixturePurge(input, store, events),
       observe: (event: object) => { events.push(event); } };
-    const objects = createR2PhotoObjects(env.PHOTOS);
     const lifecycle = fixtureLifecycle({ input, env, store, objects }, options);
     try {
       const value = await photoActions[input.action]({ input, env, persistence, store, objects, lifecycle, now, events });

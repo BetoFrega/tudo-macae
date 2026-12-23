@@ -5,7 +5,7 @@ import {
   getAdSchema,
   listAdsByProfileSchema,
   listAdsByUserSchema,
-  updateAdSchema,
+  updateAdInput,
   updateAdStatusSchema,
 } from "@tudomacae/ads/validation";
 import { accept, omit, reject, validUpdateInput, validImage } from "./validationFixtures";
@@ -39,9 +39,9 @@ describe("adImageSchema", () => {
   });
 });
 
-describe("updateAdSchema", () => {
+describe("updateAdInput", () => {
   it("accepts an update without status or images", () => {
-    expect(accept(updateAdSchema, validUpdateInput)).toEqual(validUpdateInput);
+    expect(accept(updateAdInput, validUpdateInput)).toEqual(validUpdateInput);
   });
 
   it("accepts an update carrying a status and images", () => {
@@ -50,26 +50,26 @@ describe("updateAdSchema", () => {
       status: "paused",
       images: [validImage, { ...validImage, id: "image-2", order: 1 }],
     };
-    expect(accept(updateAdSchema, withExtras)).toEqual(withExtras);
+    expect(accept(updateAdInput, withExtras)).toEqual(withExtras);
   });
 
   it("requires the ad id and the category ids to be non-empty", () => {
     for (const field of ["id", "categoryId", "subcategoryId"]) {
       expect(
-        reject(updateAdSchema, { ...validUpdateInput, [field]: "" }),
+        reject(updateAdInput, { ...validUpdateInput, [field]: "" }),
       ).toEqual([{ path: [field], code: "too_small" }]);
     }
   });
 
   it("rejects an unknown status", () => {
     expect(
-      reject(updateAdSchema, { ...validUpdateInput, status: "sold" }),
+      reject(updateAdInput, { ...validUpdateInput, status: "sold" }),
     ).toEqual([{ path: ["status"], code: "invalid_value" }]);
   });
 
   it("rejects a malformed image, pointing at its position", () => {
     expect(
-      reject(updateAdSchema, {
+      reject(updateAdInput, {
         ...validUpdateInput,
         images: [validImage, { path: "ads/ad-1/image-2.jpg", order: 1 }],
       }),
@@ -78,7 +78,7 @@ describe("updateAdSchema", () => {
 
   it("carries the title length rule, reported against the title", () => {
     expect(
-      reject(updateAdSchema, { ...validUpdateInput, title: "a".repeat(141) }),
+      reject(updateAdInput, { ...validUpdateInput, title: "a".repeat(141) }),
     ).toEqual([{ path: ["title"], code: "too_big" }]);
   });
 });

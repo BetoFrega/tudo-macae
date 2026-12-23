@@ -25,7 +25,7 @@ async function CreateAdvertiserProfile({ searchParams }: CreateAdvertiserProfile
     <main className="container mx-auto py-10">
       <AdvertiserProfileForm
         categories={categories}
-        {...(identityTypes ? { identityTypes } : {})}
+        identityTypes={identityTypes}
         {...(params.origem === "catalogo" ? { creationSource: "catalog" as const, entrySurface: businessCreationSurface(params.entrada) } : {})}
       />
     </main>

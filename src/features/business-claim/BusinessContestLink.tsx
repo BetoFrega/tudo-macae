@@ -1,12 +1,11 @@
 import Link from "next/link";
 import { businessClaimPath } from "@tudomacae/advertiser-identity/businessPresentation";
-import { businessClaimContestVisible, businessClaimVisible } from "@/integrations/advertiser-identity/businessClaimVisibility";
+import { businessClaimContestVisible } from "@/integrations/advertiser-identity/businessClaimVisibility";
 import { businessClaims } from "@/packages/classifieds-api/businessClaims";
 
-/** Contesting is available only while both releases are on; a failed read hides the link rather than the page. */
+/** Contesting is available only while its release is on; a failed read hides the link rather than the page. */
 export async function businessContestOpen(businessId: string) {
-  const [claims, contests] = await Promise.all([businessClaimVisible(), businessClaimContestVisible()]);
-  if (!claims || !contests) return false;
+  if (!await businessClaimContestVisible()) return false;
   return businessClaims.readContestable(businessId).then(result => result.contestable, () => false);
 }
 

@@ -13,8 +13,7 @@ authority until the joint cut in
 selects Hosted Images instead of R2 with Image Transformations for image storage,
 variants and delivery. The [cross-surface plan](https://github.com/BetoFrega/macae-classificados/issues/1862)
 owns coverage; [#1719](https://github.com/BetoFrega/macae-classificados/issues/1719)
-owns adaptation and activation gates. R2 semantics and transfer commands below
-qualify the earlier preparation, not the selected migration destination. Domain
+owns adaptation and activation gates. Domain
 rules retain provider-independent stores and objects. This record does not activate
 the migration.
 
@@ -22,7 +21,7 @@ the migration.
 
 `createPhotoLifecycle` takes domain stores, objects, image decoding, purge
 verification, time, operation IDs and digest calculation. `apps/api-worker/classifiedsPhotos.ts`
-composes D1/R2 adapters; `@tudomacae/classifieds-client/photos` supplies the HTTP
+composes the D1 store with the image objects; `@tudomacae/classifieds-client/photos` supplies the HTTP
 client. `apps/api-worker/production.ts` injects the composition; without it, photo
 routes answer 404.
 
@@ -48,13 +47,13 @@ routes answer 404.
   Removing or replacing Ad images preserves contiguous display order. Profile
   replacement retires only photos managed by that Profile; unmanaged or shared
   references retain their owners.
-- `publication` verifies at most three current R2 generations, rechecks metadata,
+- `publication` verifies at most three current image generations, rechecks metadata,
   and returns the confirmed images and Ad revision. The publishing adapter
   must compare this revision inside its write transaction; photo removal and
   reservation change that revision. Publication orchestration belongs to
   [#1717](https://github.com/BetoFrega/macae-classificados/issues/1717).
-- `read`/`readAd` authorize against current owner metadata, verify the R2 generation,
-  and recheck visibility before returning bytes. HEAD uses R2 metadata only.
+- `read`/`readAd` authorize against current owner metadata, verify the image generation,
+  and recheck visibility before returning bytes. HEAD uses image metadata only.
   Pending Ads require the owner or administrator. Public Ad reads require publication.
   Qualified legacy routes retain the allowed `w` candidates and GIF passthrough;
   `w` resizes only through `PhotoObjects.deliver` variants, and an object store
@@ -66,7 +65,7 @@ routes answer 404.
 - `remove` acknowledges a durable retirement intent as `scheduled`. `sweep` claims
   at most 25 photo records and examines at most 25 existing deletion intents per
   invocation. Claims and retries survive restart; active reservations retain their
-  lease. Missing confirmed bytes remain uncertain.
+  lease. Retiring an image that is already gone completes.
 
 `createClassifiedsPhotoPurge` freezes the Worker cache tag and the Classifieds
 Worker source URL in D1 before retirement; frozen sources are purged as recorded. It requires provider acceptance and explicit
@@ -74,11 +73,9 @@ visibility verification. Exact paths and URLs stay in private persistence, outsi
 telemetry. Editorial Media and shared references retain their existing owners.
 Cleanup telemetry retains bounded purge cause and layer with the operation ID.
 
-R2 retirement replaces bytes with a permanent conditional marker. Never delete
-markers: R2 deletion has no generation precondition, so deleting one permits a late
-writer to recreate that key. The cost is one retained object per retired photo;
-production volume/cost remain unmeasured. Warm variants also pay D1 eligibility and
-R2 HEAD requests; production traffic qualification belongs to the joint-cut ticket.
+Retirement deletes the image and keeps its D1 reservation as `retired`. Never delete
+that reservation: without it a late writer can store the photo again. Warm variants
+also pay D1 eligibility and image metadata requests; production traffic qualification belongs to the joint-cut ticket.
 The current consistent-read adapter commits assertions even on read-only guards:
 an Ad HEAD with a Profile entails 8 D1 batches, 20 statements and 12 rows written
 across its two eligibility checks, before retries. This is an accepted unmeasured

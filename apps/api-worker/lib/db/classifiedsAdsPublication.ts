@@ -1,9 +1,8 @@
 import { z } from "zod";
-import { createPublicationDrafts, type PublicationDraftStore } from "@tudomacae/ads/publicationDrafts";
+import { createPublicationDrafts, type PublicationDraftStore, type PublishedAd } from "@tudomacae/ads/publicationDrafts";
 import { discardedPublicationPhoto, stagedPublicationPhoto, type publicationPhotosInput } from "@tudomacae/ads/publicationPhotos";
 import { photoRecordSchema, type PhotoRecord } from "@tudomacae/classifieds-photos";
 import type { PublicationReview } from "@tudomacae/ads/client";
-import type { PublishedAd } from "@tudomacae/ads/pendingPublicationTransitions";
 import { PersistenceConflict, type Transaction } from "@tudomacae/classifieds-persistence";
 import { jsonValue, parseStored } from "./classifiedsSupport";
 import { adSchema, body, forbidden, type StoredAd } from "./classifiedsAdsRecords";

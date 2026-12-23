@@ -120,11 +120,12 @@ export function createBusinessReferralPartners(dependencies: { store: BusinessRe
         return business && { id: business.id, title: business.title };
       };
       const [business, referred] = await Promise.all([store.getById(input.id), store.newestReferred(input.id, referredWindow)]);
-      if (!await asPartner(business)) return { referred: [] };
-      const [referrer, ...partners] = await Promise.all([
+      const [shown, referrer, ...partners] = await Promise.all([
+        asPartner(business),
         business?.referredBy ? store.getById(business.referredBy).then(asPartner) : null,
         ...referred.map(asPartner),
       ]);
+      if (!shown) return { referred: [] };
       return {
         ...(referrer ? { referrer } : {}),
         referred: partners.filter(partner => partner !== null).slice(0, partnerLimit),

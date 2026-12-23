@@ -112,3 +112,27 @@ describe("public page", () => {
     expect((await ok("publicPage", "scheduled")).items[0].id).toBe("featured");
   });
 });
+
+// Each D1 batch is a round trip to the primary; one per listed article took 21 of them, 3 s, in production.
+describe("round trips", () => {
+  test("a Blog page reads its articles and their lead Media in two, whatever the number of articles", async () => {
+    const ids = Array.from({ length: 12 }, (_, index) => `post-${String(index).padStart(2, "0")}`);
+    await ok("import", ids.flatMap((id, index) => [
+      media(`media-${id}`, index.toString(16), "active"), article(id, { publishedAt: now - 5 - index, leadMediaId: `media-${id}`, mediaIds: [`media-${id}`] }),
+    ]));
+
+    const page = await call("publicPage");
+
+    expect(page.value.items.map((item: { lead?: { id: string } }) => item.lead?.id)).toEqual(ids.map(id => `media-${id}`));
+    expect(page.roundTrips).toBe(2);
+  });
+
+  test("an article without a receipt starts its own read with the receipt's", async () => {
+    await ok("import", [media("one", "a", "active"), article("antigo", { publishedAt: now - 5, mediaIds: ["one"] })]);
+
+    const read = await call("publicArticle", "antigo");
+
+    expect(read.value.kind).toBe("legacy");
+    expect(read.roundTrips).toBe(3);
+  });
+});

@@ -72,11 +72,11 @@ export function createClassifiedsAdministratorDigestStore(persistence: Classifie
 /** Keeps the notices that failed for the next daily digest. No address is stored. */
 export async function recordNoticeFailures(persistence: ClassifiedsPersistence, failures: NoticeFailure[], newId: () => string) {
   await persistence.transact(null, async (tx) => {
-    for (const failure of failures) {
+    await Promise.all(failures.map(async (failure) => {
       const id = newId();
       await tx.read("audit", id, failureNamespace);
       tx.put({ kind: "audit", namespace: failureNamespace, id, body: asBody(jsonValue({ ...failure, createdAt: failure.at, expiresAt: failure.at + failureRetentionMs })) });
-    }
+    }));
     return null;
   });
 }

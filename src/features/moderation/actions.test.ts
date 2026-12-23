@@ -1,9 +1,9 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { ModerationError } from "@tudomacae/advertiser-identity/moderation";
-import { moderate, requestModerationReview } from "./actions";
+import { clearHiddenPhotos, moderate, requestModerationReview } from "./actions";
 
 const mocks = vi.hoisted(() => ({ user: vi.fn(), updateTag: vi.fn(), revalidatePath: vi.fn(), areas: vi.fn(),
-  moderation: { hide: vi.fn(), restore: vi.fn(), keep: vi.fn(), requestReview: vi.fn() } }));
+  moderation: { hide: vi.fn(), restore: vi.fn(), keep: vi.fn(), clearPhotos: vi.fn(), requestReview: vi.fn() } }));
 vi.mock("next/cache", () => ({ updateTag: mocks.updateTag, revalidatePath: mocks.revalidatePath }));
 const refuse = vi.hoisted(() => (reason: string) => () => {
   throw new Error(reason);
@@ -60,4 +60,18 @@ test("a review request changes no public page, and a refused one explains why", 
   await expect(requestModerationReview(request)).resolves.toEqual({ success: true });
   await expect(requestModerationReview(request)).resolves.toEqual({ success: false, error: "Seu pedido de revisão já está em análise." });
   expect(mocks.updateTag).not.toHaveBeenCalled();
+});
+
+test("only an administrator clears cached photos again, and photos that stay cached say so", async () => {
+  const photo = { kind: "ad", id: "ad-1" };
+  mocks.user.mockResolvedValue({ uid: "owner", isAdmin: false });
+  await expect(clearHiddenPhotos(photo)).rejects.toThrow("forbidden");
+  mocks.user.mockResolvedValue(null);
+  await expect(clearHiddenPhotos(photo)).rejects.toThrow("unauthorized");
+  expect(mocks.moderation.clearPhotos).not.toHaveBeenCalled();
+
+  mocks.user.mockResolvedValue({ uid: "admin", isAdmin: true });
+  mocks.moderation.clearPhotos.mockResolvedValueOnce({ cleared: false }).mockResolvedValueOnce({ cleared: true });
+  await expect(clearHiddenPhotos(photo)).resolves.toMatchObject({ success: false, error: expect.stringContaining("Tente de novo") });
+  await expect(clearHiddenPhotos(photo)).resolves.toEqual({ success: true });
 });

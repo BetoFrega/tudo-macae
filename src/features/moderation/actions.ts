@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { forbidden, unauthorized } from "next/navigation";
 import type { ZodType } from "zod";
-import { ModerationError, moderationDecisionSchema, moderationHideSchema, moderationReviewSchema, type ModerationResult } from "@tudomacae/advertiser-identity/moderation";
+import { ModerationError, moderationDecisionSchema, moderationHideSchema, moderationReviewSchema, moderationTargetSchema, type ModerationResult } from "@tudomacae/advertiser-identity/moderation";
 import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
 import type { ModerationOutcome } from "./moderationOutcome";
 import { refreshPublicPages } from "./refreshPublicPages";
@@ -25,13 +25,9 @@ const alreadyDecided: Record<string, string> = {
 
 const outcomeOf = (operation: string, changed: boolean): ModerationOutcome => changed ? { success: true } : { success: false, error: alreadyDecided[operation] ?? "Nada mudou. Atualize a página." };
 
-async function run(operation: string, execute: () => Promise<ModerationResult>): Promise<ModerationOutcome> {
+async function guarded(operation: string, execute: () => Promise<ModerationOutcome>): Promise<ModerationOutcome> {
   try {
-    const result = await execute();
-    if (operation === "hide" || operation === "restore") refreshPublicPages(result);
-    revalidatePath(result.kind === "ad" ? "/minha-conta/anuncios" : "/minha-conta/perfis");
-    revalidatePath(result.kind === "ad" ? "/admin/anuncios" : "/admin/perfis");
-    return outcomeOf(operation, result.changed);
+    return await execute();
   }
   catch (error) {
     if (error instanceof ModerationError) return { success: false, error: error.message };
@@ -42,6 +38,14 @@ async function run(operation: string, execute: () => Promise<ModerationResult>):
     return { success: false, error: "Não foi possível concluir. Tente novamente." };
   }
 }
+
+const run = (operation: string, execute: () => Promise<ModerationResult>) => guarded(operation, async () => {
+  const result = await execute();
+  if (operation === "hide" || operation === "restore") refreshPublicPages(result);
+  revalidatePath(result.kind === "ad" ? "/minha-conta/anuncios" : "/minha-conta/perfis");
+  revalidatePath(result.kind === "ad" ? "/admin/anuncios" : "/admin/perfis");
+  return outcomeOf(operation, result.changed);
+});
 
 function decider<Input>(decision: ModerationDecision, schema: ZodType<Input>, execute: (value: Input) => Promise<ModerationResult>) {
   return async (input: unknown): Promise<ModerationOutcome> => {
@@ -61,6 +65,18 @@ export async function moderate(decision: ModerationDecision, input: unknown): Pr
   if (!user.isAdmin) return forbidden();
   if (!Object.hasOwn(decisions, decision)) return { success: false, error: "Decisão inválida." };
   return decisions[decision](input);
+}
+
+const stillCached: ModerationOutcome = { success: false, error: "Não foi possível limpar todas as fotos. Tente de novo em alguns minutos." };
+
+/** Tries again to remove from the image CDN the photos a hide left cached. */
+export async function clearHiddenPhotos(input: unknown): Promise<ModerationOutcome> {
+  const user = await getCurrentUser();
+  if (!user) return unauthorized();
+  if (!user.isAdmin) return forbidden();
+  const value = moderationTargetSchema.safeParse(input);
+  if (!value.success) return stillCached;
+  return guarded("clear_photos", async () => (await moderation.clearPhotos(value.data)).cleared ? { success: true } : stillCached);
 }
 
 export async function requestModerationReview(input: unknown): Promise<ModerationOutcome> {

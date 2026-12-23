@@ -5,6 +5,14 @@ type OwnerNotice = Extract<ModerationNotice, { audience: "owner" }>;
 /** Deleted content has no page to ask a review from, so its owner writes to the address the Terms publish. */
 export const contestAddress = "privacidade@tudomacae.com.br";
 
+function restoredMail(what: string, { businessHidden, reason }: OwnerNotice, url: string) {
+  const closing = [`Motivo: ${reason}`, `Veja na sua conta: ${url}`];
+  if (!businessHidden) return { title: `Liberamos ${what} no Tudo Macaé`, lines: [`Liberamos ${what}. Ele pode aparecer de novo para quem visita o site.`, ...closing] };
+  // The hidden Negócio still keeps this ad off the site, so nothing here may promise its return.
+  const pending = businessHidden === "told" ? " Ele continua fora do site enquanto o negócio dele estiver oculto." : "";
+  return { title: `Retiramos a ocultação d${what} no Tudo Macaé`, lines: [`Retiramos a ocultação d${what}.${pending}`, ...closing] };
+}
+
 function ownerMail(notice: OwnerNotice, to: string, publicOrigin: string): BusinessClaimMail {
   const url = new URL(notice.kind === "ad" ? "/minha-conta/anuncios" : "/minha-conta/perfis", publicOrigin).href;
   const subject = notice.title.trim() || (notice.kind === "ad" ? "seu anúncio" : "seu negócio");
@@ -18,7 +26,7 @@ function ownerMail(notice: OwnerNotice, to: string, publicOrigin: string): Busin
       notice.kind === "ad" ? `Ocultamos ${what}. Ele não aparece mais para quem visita o site.` : `Ocultamos ${what} e os anúncios dele. Eles não aparecem mais para quem visita o site.`,
       ...why, "Você ainda pode ver e editar tudo na sua conta. A publicação só volta quando a nossa equipe liberar.", contest] },
     kept: { title: `Mantivemos ${what} oculto no Tudo Macaé`, lines: [`Analisamos seu pedido de revisão e mantivemos ${what} oculto.`, ...why, contest] },
-    restored: { title: `Liberamos ${what} no Tudo Macaé`, lines: [`Liberamos ${what}. Ele pode aparecer de novo para quem visita o site.`, `Motivo: ${notice.reason}`, `Veja na sua conta: ${url}`] },
+    restored: restoredMail(what, notice, url),
     deleted: { title: `Excluímos ${what} do Tudo Macaé`, lines: [
       notice.kind === "ad" ? `Excluímos ${what}. Essa exclusão é definitiva.` : `Excluímos ${what} e os anúncios dele. Essa exclusão é definitiva.`,
       `Motivo: ${notice.reason}`, `Se você não concorda, escreva para ${contestAddress}.`] },

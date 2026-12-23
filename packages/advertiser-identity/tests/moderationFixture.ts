@@ -3,7 +3,7 @@ import type { ModerationAudit, ModerationNotice, ModerationStore, ModerationTarg
 export function moderationFixture(target: Partial<ModerationTarget> = {}) {
   const state = {
     target: { title: "Oficina", personal: false, ownerId: "owner", profileId: "oficina", areas: [], ...target } as ModerationTarget | null,
-    audits: [] as ModerationAudit[], notices: [] as ModerationNotice[],
+    audits: [] as ModerationAudit[], notices: [] as ModerationNotice[], cleared: [] as string[],
   };
   const store: ModerationStore = {
     async change(_ref, decide) {
@@ -16,7 +16,8 @@ export function moderationFixture(target: Partial<ModerationTarget> = {}) {
     },
     adsOf: async () => ["ad-1", "ad-2"],
   };
-  return { state, dependencies: { store, now: () => 10, released: async () => true, notify: async (notices: ModerationNotice[]) => void state.notices.push(...notices) } };
+  return { state, dependencies: { store, now: () => 10, released: async () => true, notify: async (notices: ModerationNotice[]) => void state.notices.push(...notices),
+    clearPhotos: async ({ id }: { id: string }) => void state.cleared.push(id) } };
 }
 export const admin = { uid: "admin", admin: true };
 export const owner = { uid: "owner", admin: false };

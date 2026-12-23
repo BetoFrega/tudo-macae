@@ -99,10 +99,14 @@ export function createClassifiedsAdministrationStore(dependencies: {
           return await commit("create", input, intent, async (tx) => {
             if (!evidence) throw new EvidenceRequired();
             // One guarded query binds the complete indexed evidence gathered outside the bounded transaction.
-            await tx.page({ kind: "profile", normalizedTitle: normalizeBusinessName(input.title), limit: 1 }, evidence.version);
-            const plan = decide({ profileId, duplicates: evidence.candidates, activityAreas: await Promise.all(input.activityAreas.map(area => activityAreaActive(tx, area))) });
+            const [existing, activityAreas] = await Promise.all([
+              tx.read("profile", profileId),
+              Promise.all(input.activityAreas.map(area => activityAreaActive(tx, area))),
+              tx.page({ kind: "profile", normalizedTitle: normalizeBusinessName(input.title), limit: 1 }, evidence.version),
+            ]);
+            const plan = decide({ profileId, duplicates: evidence.candidates, activityAreas });
             if ("status" in plan) throw new Refused(plan);
-            if (await tx.read("profile", profileId)) throw new PersistenceConflict();
+            if (existing) throw new PersistenceConflict();
             const { id: _, ...record } = plan.record;
             tx.put({ kind: "profile", id: profileId, body: z.record(z.string(), z.json()).parse(jsonValue(record)) });
             await audit(tx, input, "create", plan.result, null, now);
@@ -121,8 +125,11 @@ export function createClassifiedsAdministrationStore(dependencies: {
       const now = dependencies.now();
       const intent = { id: input.id, expectedState: "claimable", expectedRevision: input.expectedRevision, ...(input.patch ? { patch: input.patch } : {}), ...(input.verifySource ? { verifySource: input.verifySource } : {}) };
       return commit("update", input, intent, async (tx) => {
-        const current = await tx.read("profile", input.id);
-        const plan = decide({ profile: current ? map(current) : null, activityAreas: await Promise.all((input.patch?.activityAreas ?? []).map(area => activityAreaActive(tx, area))) });
+        const [current, activityAreas] = await Promise.all([
+          tx.read("profile", input.id),
+          Promise.all((input.patch?.activityAreas ?? []).map(area => activityAreaActive(tx, area))),
+        ]);
+        const plan = decide({ profile: current ? map(current) : null, activityAreas });
         if ("status" in plan) throw new Refused(plan);
         if (plan.fields) tx.put({ ...current!, body: z.record(z.string(), z.json()).parse(jsonValue({ ...current!.body, ...plan.fields })) });
         await audit(tx, input, "update", plan.result, current ? map(current).revision ?? 1 : null, now);
@@ -132,14 +139,15 @@ export function createClassifiedsAdministrationStore(dependencies: {
     async delete(input, decide) {
       const now = dependencies.now();
       return commit("delete", input, { id: input.id, expectedState: "claimable", expectedRevision: input.expectedRevision }, async (tx) => {
-        const current = await tx.read("profile", input.id);
+        // Removing the catalog record requires its guarded read.
+        const [current, ads] = await Promise.all([
+          tx.read("profile", input.id), tx.page({ kind: "ad", profileId: input.id, limit: 1 }), tx.read("catalog", input.id),
+        ]);
         const reservations = current?.body.pendingImageUploadReservations;
         const photoReservations = z.array(z.object({ expiresAt: z.number().optional() })).parse(reservations ?? []);
-        const ads = await tx.page({ kind: "ad", profileId: input.id, limit: 1 });
         const photoCleanupOperationId = dependencies.digest(JSON.stringify([input.actorId, input.idempotencyKey, "photo"]));
         const plan = decide({ profile: current ? map(current) : null, hasAssociatedAds: ads.items.length > 0, photoCleanupOperationId, photoReservations });
         if ("status" in plan) throw new Refused(plan);
-        await tx.read("catalog", input.id);
         if (plan.photoCleanup) {
           if (!await photoPaths.owns({ ownerKind: "profile", ownerId: input.id, path: plan.photoCleanup.photoPath })) throw new AdvertiserProfileAdministrationError("imageCleanupBlocked", "A foto exige reconciliação antes da exclusão.");
           await tx.read("photoCleanup", photoCleanupOperationId);

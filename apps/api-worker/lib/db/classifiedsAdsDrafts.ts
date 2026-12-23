@@ -75,14 +75,9 @@ export function createDraftStore(context: ClassifiedsAdContext): PublicationDraf
     },
     async list(userId) {
       authority.owner(userId, false);
-      const records = await ownedAds(actorId);
+      const records = (await ownedAds(actorId)).filter(record => hasPendingPublication(record.body));
       const reader = profileReader();
-      const values: PublicationRecord[] = [];
-      for (const record of records) if (hasPendingPublication(record.body)) {
-        await authorize(record, reader, false);
-        values.push(data(record) as PublicationRecord);
-      }
-      return values;
+      return Promise.all(records.map(async record => await authorize(record, reader, false) as PublicationRecord));
     },
     async transact<T>(id: string, decide: (tx: PublicationDraftTransaction) => Promise<T>) {
       let result: T;
@@ -125,12 +120,8 @@ export function createMutationStore(context: ClassifiedsAdContext): AdMutationSt
             return profile?.body;
           },
           async readRetiredPaths(paths) {
-            const retired: string[] = [];
-            for (const path of paths) {
-              const photo = await tx.read("retirement", path, "classifieds_photos");
-              if (photo && ["retiring", "retired"].includes(String(photo.body.status))) retired.push(path);
-            }
-            return retired;
+            const photos = await Promise.all(paths.map(path => tx.read("retirement", path, "classifieds_photos")));
+            return paths.filter((_, index) => ["retiring", "retired"].includes(String(photos[index]?.body.status)));
           },
           update(value) { changes.fields = body(value); },
         });

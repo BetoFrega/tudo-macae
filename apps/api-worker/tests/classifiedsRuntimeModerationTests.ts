@@ -140,7 +140,7 @@ test("a hide the law forbids telling is invisible to the owner and stays on the 
 
 test("an ad hidden under a Negócio hidden without notice can be contested once the Negócio returns", async () => {
   await save(profile(), category("category"), subcategory, listedAd("live"), listedAd("own"));
-  const { titular, admin } = await compose();
+  const { titular, admin, mails } = await compose();
   const mine = async () => Object.fromEntries((await titular.read("ads.forOwner", { userId: "owner" }) as { id: string; moderation?: unknown }[]).map(ad => [ad.id, ad.moderation]));
   const told = expect.objectContaining({ reason: "Preço falso" });
   const contest = { kind: "ad", id: "live", message: "O preço está certo" };
@@ -151,8 +151,16 @@ test("an ad hidden under a Negócio hidden without notice can be contested once 
   expect(await mine()).toEqual({ live: undefined, own: told });
   await expect(titular.write("moderation.requestReview", contest)).rejects.toMatchObject({ message: expect.stringContaining("não está mais oculta") });
 
+  await titular.write("moderation.requestReview", { ...contest, id: "own" });
+  await admin.write("moderation.keep", { kind: "ad", id: "own", reason: "Falta prova" });
+  await admin.write("moderation.restore", { kind: "ad", id: "own", reason: "Preço corrigido" });
+  const answers = mails.filter(mail => mail.to === "dono@example.com").slice(1);
+  expect(answers.map(mail => mail.subject)).toEqual(["Mantivemos o anúncio “Anúncio own” oculto no Tudo Macaé", "Retiramos a ocultação do anúncio “Anúncio own” no Tudo Macaé"]);
+  expect(answers[1]!.text).not.toMatch(/aparecer|negócio|Ordem judicial/u);
+  expect(await admin.read("moderation.history", {})).toMatchObject({ items: [{ operation: "restore", ownerNotified: true }, { operation: "keep", ownerNotified: true }, {}, {}, {}, {}] });
+
   await admin.write("moderation.restore", { kind: "business", id: "profile", reason: "Ordem encerrada" });
-  expect(await mine()).toEqual({ live: told, own: told });
+  expect(await mine()).toEqual({ live: told, own: undefined });
   expect(await titular.write("moderation.requestReview", contest)).toMatchObject({ changed: true, hidden: true });
 });
 

@@ -114,6 +114,18 @@ export async function publicPhotosOf(persistence: ClassifiedsPersistence, { kind
   return [...(photoPath ? [{ ownerKind: "profile" as const, path: photoPath }] : []), ...adPhotos((await allRecords(persistence, { kind: "ad", profileId: id })).items)];
 }
 
+/** Records on the hide whether its photos may still be cached, so the panel offers another try until one works. */
+export async function markPhotosCached(persistence: ClassifiedsPersistence, { kind, id }: { kind: "business" | "ad"; id: string }, cached: boolean) {
+  await persistence.transact(null, async (tx) => {
+    const record = await tx.read(kind === "ad" ? "ad" : "profile", id);
+    const stored = storedModeration(record?.body.moderation);
+    if (!record || !stored || (stored.photosCached === true) === cached) return null;
+    const { photosCached: _previous, ...moderation } = stored;
+    tx.put({ ...record, body: asBody(jsonValue({ ...record.body, moderation: { ...moderation, ...(cached ? { photosCached: true } : {}) } })) });
+    return null;
+  });
+}
+
 const moderationAudit = z.object({
   operation: z.enum(["hide", "restore", "keep", "request_review", "delete", "close_reports"]), actorId: z.string(), targetKind: z.enum(["business", "ad"]),
   targetId: z.string(), title: z.string(), reason: z.string(), rule: moderationSchema.shape.rule.optional(), ownerNotified: z.boolean(), noticeWithheld: z.literal(true).optional(), noticeFailed: z.literal(true).optional(), createdAt: z.number(),

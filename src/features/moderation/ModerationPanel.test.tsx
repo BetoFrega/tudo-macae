@@ -5,9 +5,9 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { ModerationNotice } from "./ModerationNotice";
 import { ModerationPanel } from "./ModerationPanel";
 
-const mocks = vi.hoisted(() => ({ moderate: vi.fn(), requestModerationReview: vi.fn(), refresh: vi.fn() }));
+const mocks = vi.hoisted(() => ({ moderate: vi.fn(), requestModerationReview: vi.fn(), clearHiddenPhotos: vi.fn(), refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
-vi.mock("./actions", () => ({ moderate: mocks.moderate, requestModerationReview: mocks.requestModerationReview }));
+vi.mock("./actions", () => ({ clearHiddenPhotos: mocks.clearHiddenPhotos, moderate: mocks.moderate, requestModerationReview: mocks.requestModerationReview }));
 
 const hidden = { hiddenAt: Date.UTC(2026, 11, 20, 15), rule: "misleading" as const, reason: "Golpe" };
 beforeEach(() => {
@@ -88,7 +88,24 @@ test("an ad of a Negócio hidden without notice says that its owner is not told 
   expect(screen.getByLabelText("Motivo")).toHaveAccessibleDescription("O dono não será avisado. O motivo fica só no histórico.");
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   rerender(<ModerationPanel canHide kind="ad" id="ad-1" moderation={hidden} hasOwner businessModeration={withheld} />);
+  expect(screen.getByLabelText("Motivo")).toHaveAccessibleDescription("O dono não será avisado. O motivo fica só no histórico.");
   expect(screen.getByText("O dono não foi avisado, porque a lei proíbe o aviso.")).toBeVisible();
+
+  rerender(<ModerationPanel canHide kind="ad" id="ad-1" moderation={hidden} hasOwner businessModeration={{ ...withheld, hiddenAt: hidden.hiddenAt + 1 }} />);
+  expect(screen.getByLabelText("Motivo")).toHaveAccessibleDescription(/^O dono recebe este motivo por e-mail/u);
+});
+
+test("photos that stayed cached are announced and cleared again without another decision", async () => {
+  mocks.clearHiddenPhotos.mockResolvedValueOnce({ success: false, error: "Tente de novo." }).mockResolvedValueOnce({ success: true });
+  const user = userEvent.setup();
+  const { rerender } = render(<ModerationPanel canHide kind="ad" id="ad-1" moderation={{ ...hidden, photosCached: true }} hasOwner />);
+  await user.click(screen.getByRole("button", { name: "Limpar as fotos de novo" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Tente de novo.");
+  await user.click(screen.getByRole("button", { name: "Limpar as fotos de novo" }));
+  expect(await screen.findByText("As fotos foram limpas.")).toHaveFocus();
+  expect(mocks.clearHiddenPhotos).toHaveBeenLastCalledWith({ kind: "ad", id: "ad-1" });
+  rerender(<ModerationPanel canHide kind="ad" id="ad-1" moderation={hidden} hasOwner />);
+  expect(screen.queryByRole("button", { name: "Limpar as fotos de novo" })).not.toBeInTheDocument();
 });
 
 test("without the release only hidden content keeps the panel", () => {

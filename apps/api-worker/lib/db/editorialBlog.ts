@@ -118,7 +118,7 @@ export function createBlogStore(persistence: EditorialPersistence, identity: Blo
     do {
       const page = await tx.page({ kind: "publicationGrant", articleId, ...(after ? { after } : {}) });
       listed.push(...page.items.map(item => parseStoredMedia(grantSchema, item.body)));
-      after = page.items.length ? page.next : undefined;
+      after = page.next;
     } while (after);
     // Removal needs a point read of each grant, which the page alone does not provide.
     await Promise.all(listed.map(grant => tx.read("publicationGrant", grantId(grant))));

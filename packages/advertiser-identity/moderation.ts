@@ -48,6 +48,7 @@ export const moderationReviewSchema = moderationTargetSchema.extend({
 });
 export type ModerationDecisionInput = z.input<typeof moderationDecisionSchema>;
 export type ModerationHideInput = z.input<typeof moderationHideSchema>;
+export type ModerationTargetInput = z.input<typeof moderationTargetSchema>;
 export type ModerationReviewInput = z.input<typeof moderationReviewSchema>;
 
 export interface ModerationTarget {
@@ -88,7 +89,7 @@ export interface ModerationStore {
 }
 /** Sent after the commit; a failed notice never undoes the decision. */
 export type ModerationNotice = { kind: ModerationTargetKind; id: string; title: string; /** The history entry that shows whether this notice arrived. */ auditId?: string } & (
-  | { audience: "owner"; ownerId: string; event: "hidden" | "restored" | "kept" | "deleted"; reason: string; rule?: ModerationRule }
+  | { audience: "owner"; ownerId: string; event: "hidden" | "restored" | "kept" | "deleted"; reason: string; rule?: ModerationRule; /** A restored ad stays off the site while its Negócio is hidden; `withheld` must not be told. */ businessHidden?: "told" | "withheld" }
   | { audience: "administrators"; event: "review_requested" }
 );
 export interface ModerationResult {
@@ -112,7 +113,7 @@ export function isHideConcealed(hide: ModerationHide, business: ModerationHide |
  * itself. Hiding is separate from active/paused, and a Negócio's hide reaches its ads when they are read, so restoring
  * it neither activates a paused ad nor undoes an ad's own hide.
  */
-export function createModeration(dependencies: { store: ModerationStore; now(): number; /** Gates only new hides: what is already hidden can always be reviewed and restored. */ released(): Promise<boolean>; notify(notices: ModerationNotice[]): Promise<void> }) {
+export function createModeration(dependencies: { store: ModerationStore; now(): number; /** Gates only new hides: what is already hidden can always be reviewed and restored. */ released(): Promise<boolean>; notify(notices: ModerationNotice[]): Promise<void>; /** Removes what the image CDN still serves of hidden content; reports its own failures. */ clearPhotos(target: { kind: ModerationTargetKind; id: string }): Promise<unknown> }) {
   const { store, now } = dependencies;
   async function run(ref: { kind: ModerationTargetKind; id: string }, decide: (target: ModerationTarget) => { change: ModerationChange; notice?: ModerationNotice } | null, movesPages = false) {
     // Read before the commit: a failure after it would leave the decision made with the owner and the caches untold.
@@ -129,17 +130,24 @@ export function createModeration(dependencies: { store: ModerationStore; now(): 
       kind: ref.kind, id: ref.id, changed: change !== null, hidden: (change ? change.moderation : target.moderation ?? null) !== null,
       ...(target.profileId ? { profileId: target.profileId } : {}), areas: target.areas, ads,
     };
-    if (notice) await dependencies.notify([{ ...notice, ...(auditId ? { auditId } : {}) }]);
+    const tell = async () => notice && await dependencies.notify([{ ...notice, ...(auditId ? { auditId } : {}) }]);
+    // A slow notice must not keep hidden photos public. A repeated hide clears them again.
+    await Promise.all([movesPages && result.hidden ? dependencies.clearPhotos(ref) : undefined, tell()]);
     return result;
   }
   function decision(ref: { kind: ModerationTargetKind; id: string }, subject: ModerationTarget, operation: "hide" | "restore" | "keep", actorId: string, reason: string, moderation: ModerationHide | null) {
-    const { rule, noticeWithheld = subject.businessModeration?.noticeWithheld } = (moderation ?? subject.moderation)!;
-    const told = noticeWithheld ? undefined : subject.ownerId;
+    const { businessModeration, ownerId, title } = subject;
+    const decided = (moderation ?? subject.moderation)!;
+    const noticeWithheld = isHideConcealed(decided, businessModeration);
+    const told = noticeWithheld ? undefined : ownerId;
     const event = { hide: "hidden", restore: "restored", keep: "kept" } as const;
     return {
-      change: { moderation, audit: { operation, actorId, targetKind: ref.kind, targetId: ref.id, title: subject.title, reason, ownerNotified: told !== undefined, at: now(),
-        ...(operation === "hide" ? { rule } : {}), ...(noticeWithheld ? { noticeWithheld } : {}) } },
-      ...(told ? { notice: { audience: "owner" as const, ownerId: told, event: event[operation], reason, title: subject.title, ...(moderation ? { rule } : {}), ...ref } } : {}),
+      change: { moderation, audit: { operation, actorId, targetKind: ref.kind, targetId: ref.id, title, reason, ownerNotified: told !== undefined, at: now(),
+        ...(operation === "hide" ? { rule: decided.rule } : {}), ...(noticeWithheld ? { noticeWithheld } : {}) } },
+      ...(told
+        ? { notice: { audience: "owner" as const, ownerId: told, event: event[operation], reason, title, ...ref,
+            ...(moderation ? { rule: decided.rule } : businessModeration ? { businessHidden: businessModeration.noticeWithheld ? "withheld" as const : "told" as const } : {}) } }
+        : {}),
     };
   }
   function administrator(actor: { uid: string; admin: boolean }) {

@@ -1,13 +1,13 @@
 import { createAdministrativeHistory, type HistoryAccount, type HistorySource } from "@tudomacae/advertiser-identity/administrativeHistory";
 import { deleteAdvertiserIdentitySchema, type createAdvertiserIdentityDeletion } from "@tudomacae/advertiser-identity/identityDeletion";
 import { z } from "zod";
-import { createModeration, type ModerationNotice, type ModerationResult } from "@tudomacae/advertiser-identity/moderation";
+import { createModeration, ModerationError, moderationTargetSchema, type ModerationNotice, type ModerationTargetInput } from "@tudomacae/advertiser-identity/moderation";
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import type { ClassifiedsReadOperation, ClassifiedsWriteOperation } from "@tudomacae/classifieds-client/protocol";
 import type { BusinessClaimMail } from "./businessClaimMail";
 import type { ClassifiedsActor } from "./classifiedsCapabilities";
 import { recordNoticeFailures } from "./db/classifiedsAdministratorDigest";
-import { createClassifiedsHistorySource, createClassifiedsModerationStore, deletionHistoryId, isNoticeWithheld, markNoticesFailed, publicPhotosOf } from "./db/classifiedsModeration";
+import { createClassifiedsHistorySource, createClassifiedsModerationStore, deletionHistoryId, isNoticeWithheld, markNoticesFailed, markPhotosCached, publicPhotosOf } from "./db/classifiedsModeration";
 import { isSyntheticJourneyEmail } from "./humanChallenge";
 import { moderationMails } from "./moderationMail";
 import { noticeCause } from "./noticeCause";
@@ -27,17 +27,21 @@ type ModerationDependencies = {
 
 const moderationWarning = (dependencies: ModerationDependencies) => (event: string, details: Record<string, unknown>) => console.warn(JSON.stringify({ severity: "WARNING", event, service: "api-worker", environment: dependencies.environment ?? "unknown", release: dependencies.release ?? "unknown", correlationId: dependencies.correlationId, outcome: "failed", ...details }));
 
-/** The hide already committed and the origin already refuses its photos; what the CDN still holds is cleared here, and a failure is reported. */
-async function clearHiddenPhotos(dependencies: ModerationDependencies, { kind, id }: ModerationResult) {
+/** The hide already committed and the origin already refuses its photos; what the CDN still holds is cleared here. Resolves with whether nothing stayed cached; a failure is reported and kept on the hide. */
+async function clearCachedPhotos(dependencies: ModerationDependencies, target: ModerationTargetInput) {
   const { persistence, purgeCachedPhotos } = dependencies;
-  if (!purgeCachedPhotos) return;
-  const report = (causeCode: string) => moderationWarning(dependencies)("moderation_photo_purge_failed", { targetKind: kind, targetId: id, causeCode });
+  if (!purgeCachedPhotos) return true;
+  const report = (causeCode: string) => moderationWarning(dependencies)("moderation_photo_purge_failed", { targetKind: target.kind, targetId: target.id, causeCode });
   try {
-    const causes = await purgeCachedPhotos(await publicPhotosOf(persistence, { kind, id }));
+    const causes = await purgeCachedPhotos(await publicPhotosOf(persistence, target))
+      .catch((error: unknown) => [error instanceof Error ? error.name : "unknown"]);
     if (causes.length > 0) report([...new Set(causes)].sort().join(","));
+    await markPhotosCached(persistence, target, causes.length > 0);
+    return causes.length === 0;
   }
   catch (error) {
     report(error instanceof Error ? error.name : "unknown");
+    return false;
   }
 }
 
@@ -108,27 +112,26 @@ const noRoleChanges: HistorySource = { read: async () => ({ items: [], more: fal
 
 export function createClassifiedsModeration(dependencies: ModerationDependencies & { notify: ReturnType<typeof createModerationNotifier> }) {
   const { persistence, now, notify, moderationAccounts } = dependencies;
-  const moderation = createModeration({ store: createClassifiedsModerationStore(persistence), now, notify, released: async () => await dependencies.moderationReleased?.() === true });
+  const moderation = createModeration({ store: createClassifiedsModerationStore(persistence), now, notify, clearPhotos: target => clearCachedPhotos(dependencies, target), released: async () => await dependencies.moderationReleased?.() === true });
   const history = createAdministrativeHistory({
     sources: { classifieds: createClassifiedsHistorySource(persistence), roles: moderationAccounts?.roleChanges ?? noRoleChanges },
     accounts: async ids => moderationAccounts?.find(ids) ?? new Map<string, HistoryAccount>(),
   });
-  async function hide(...[actor, input]: Parameters<typeof moderation.hide>) {
-    const result = await moderation.hide(actor, input);
-    await clearHiddenPhotos(dependencies, result);
-    return result;
-  }
   return {
-    hide,
+    hide: moderation.hide,
     /** The caller has already required an administrator. */
     async read(operation: ClassifiedsReadOperation, input: unknown) {
       if (operation === "moderation.history") return history.read(input);
     },
     async write(operation: ClassifiedsWriteOperation, input: unknown, actor: ClassifiedsActor) {
       switch (operation) {
-        case "moderation.hide": return hide(actor, input);
+        case "moderation.hide": return moderation.hide(actor, input);
         case "moderation.restore": return moderation.restore(actor, input);
         case "moderation.keep": return moderation.keep(actor, input);
+        case "moderation.clearPhotos": {
+          if (!actor.admin) throw new ModerationError("forbidden");
+          return { cleared: await clearCachedPhotos(dependencies, moderationTargetSchema.parse(input)) };
+        }
         case "moderation.requestReview": return moderation.requestReview(actor, input);
       }
     },

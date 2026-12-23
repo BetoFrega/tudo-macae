@@ -107,6 +107,12 @@ async function deleteAccount({ database, classifiedsDatabase }, input) {
   return { success: true };
 }
 
+/** Lets a suite that runs again on the same fixture sign in without waiting for the attempt window. */
+async function clearSignInAttempts({ database }) {
+  await database.prepare("DELETE FROM authentication_rate_limit").run();
+  return { success: true };
+}
+
 function latestMail({ messages }, input) {
   const recipient = input.newEmail ?? input.email;
   if (typeof input.subject === "string") return messages.findLast(mail => mail.to === recipient && mail.subject === input.subject) ?? null;
@@ -154,6 +160,21 @@ async function deleteProfile({ classifiedsDatabase }, input) {
 }
 
 /**
+ * Finds what the demo seed wrote in the databases, not through a session: a seed under mutation may have
+ * created its administrator without the role that reading every profile requires.
+ */
+async function deleteDemoRecords(fixture, input) {
+  if (![input.emailDomain, input.sourcePrefix].every(value => typeof value === "string" && value.length > 0)) throw new Error("Invalid fixture input");
+  const accounts = await fixture.database.prepare("SELECT id FROM user WHERE substr(email, -length(?1))=?1").bind(input.emailDomain).all();
+  for (const { id } of accounts.results) await deleteAccount(fixture, { uid: id });
+  const profiles = await fixture.classifiedsDatabase
+    .prepare("SELECT id FROM classifieds_records WHERE kind='profile' AND substr(json_extract(body, '$.source.url'), 1, length(?1))=?1")
+    .bind(input.sourcePrefix).all();
+  for (const { id } of profiles.results) await deleteProfile(fixture, { id });
+  return { success: true };
+}
+
+/**
  * The demo seed creates its records through the Worker, which stamps the current
  * time; the demo mass then dates them in the past. Only `createdAt` changes.
  */
@@ -189,6 +210,7 @@ function fixtureRoutes(fixture) {
     ["/verify", input => verifyAccount(fixture, input)],
     ["/delete", input => deleteAccount(fixture, input)],
     ["/mail", input => latestMail(fixture, input)],
+    ["/clear-sign-in-attempts", () => clearSignInAttempts(fixture)],
   ]);
   if (fixture.editorialDatabase) routes.set("/backdate-post", input => backdatePost(fixture, input));
   routes.set("/set-profile-owner", input => setProfileOwner(fixture, input));
@@ -196,6 +218,7 @@ function fixtureRoutes(fixture) {
   routes.set("/delete-category", input => deleteCategory(fixture, input));
   routes.set("/delete-ad", input => deleteAd(fixture, input));
   routes.set("/delete-profile", input => deleteProfile(fixture, input));
+  routes.set("/delete-demo-records", input => deleteDemoRecords(fixture, input));
   routes.set("/backdate", input => backdateRecord(fixture, input));
   return routes;
 }

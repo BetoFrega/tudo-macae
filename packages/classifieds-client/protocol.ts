@@ -16,7 +16,7 @@ export const classifiedsWriteOperations = [
   "subcategories.create", "subcategories.update", "subcategories.delete",
   "profiles.create", "profiles.update", "profiles.classify", "profiles.admin.create", "profiles.admin.update", "profiles.admin.delete",
   "profiles.identity.delete", "profiles.trash", "profiles.restore", "offerings.save", "offerings.visibility", "offerings.enablement", "claims.submit", "claims.review", "invitations.unsubscribe",
-  "favorites.add", "favorites.remove", "moderation.hide", "moderation.restore", "moderation.keep", "moderation.requestReview",
+  "favorites.add", "favorites.remove", "moderation.hide", "moderation.restore", "moderation.keep", "moderation.clearPhotos", "moderation.requestReview",
   "ads.create", "ads.update", "ads.status", "ads.delete", "publications.save", "publications.profile", "publications.photos", "publications.publish", "publications.delete",
 ] as const;
 export type ClassifiedsReadOperation = typeof classifiedsReadOperations[number];

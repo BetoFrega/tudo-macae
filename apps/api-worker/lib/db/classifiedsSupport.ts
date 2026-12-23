@@ -19,7 +19,7 @@ export function jsonValue(value: unknown): Json {
 
 export const moderationSchema = z.object({
   hiddenAt: z.number(), rule: moderationHideSchema.shape.rule, reason: z.string(), noticeWithheld: z.literal(true).optional(),
-  review: z.object({ requestedAt: z.number(), message: z.string() }).optional(),
+  review: z.object({ requestedAt: z.number(), message: z.string() }).optional(), photosCached: z.literal(true).optional(),
 });
 
 const profileSchema = z.object({
@@ -40,7 +40,7 @@ export function profileData(record: StoredRecord, photoUrl?: (path: string) => s
   };
 }
 
-/** Pages share one epoch, including the final empty page and filtered queries. */
+/** Pages share one epoch, filtered queries included. */
 export async function allRecords(store: Pick<ClassifiedsPersistence | Transaction, "page">, query: RecordQuery, expectedVersion?: number) {
   const items: StoredRecord[] = [];
   let version = expectedVersion;

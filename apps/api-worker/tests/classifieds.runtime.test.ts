@@ -3,6 +3,7 @@ import "./classifiedsRuntimeSitemapTests";
 import "./classifiedsRuntimeBusinessCatalogTests";
 import "./classifiedsRuntimeFavoriteTests";
 import "./classifiedsRuntimeTaxonomyTests";
+import "./classifiedsRuntimeRoundTripTests";
 import "./classifiedsRuntimePersistenceTests";
 import "./classifiedsRuntimeAdIdentityTests";
 import "./classifiedsRuntimeAdPaginationTests";

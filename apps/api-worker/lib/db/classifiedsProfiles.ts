@@ -53,9 +53,11 @@ export function createClassifiedsProfileStore(dependencies: {
     async create(record, validate, replay) {
       const id = replay?.id ?? dependencies.newId();
       return z.string().parse((await personalProfileUnique(() => store.transact(null, async (tx) => {
-        const existing = await tx.read("profile", id);
+        const [existing, operation] = await Promise.all([
+          tx.read("profile", id),
+          replay ? tx.read("operation", replay.id, "advertiser_profile_creation_operations") : null,
+        ]);
         if (replay) {
-          const operation = await tx.read("operation", replay.id, "advertiser_profile_creation_operations");
           if (operation) {
             replay.decide({ userId: parseStored(z.string().optional(), operation.body.userId), requestDigest: parseStored(z.string().optional(), operation.body.requestDigest), profileExists: existing !== null });
             return id;

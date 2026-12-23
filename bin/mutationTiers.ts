@@ -47,7 +47,7 @@ export const unitMutationTierByName = {
       "packages/ads/tests/validation.*.test.ts",
       "packages/ads/tests/management.test.ts",
       "bin/agentHarnessChecker*.test.ts",
-      "bin/check-agent-harness.*.test.ts",
+      "bin/checkAgentHarnessCli.test.ts",
       "bin/scripts-help.test.ts",
       "eslint-rules/no-portuguese-identifiers.*.test.js",
       "src/lib/**/*.test.ts",

@@ -49,7 +49,7 @@ test("photos that stay stored leave both cache layers, legacy paths by their raw
   const legacy = "ads/antiga foto.jpg";
   expect(await purge([{ ownerKind: "ad", path }, { ownerKind: "ad", path: legacy }])).toEqual([]);
   const legacySource = `https://api.example/api/classifieds/photos/public/${encodeURIComponent(legacy)}?cache_generation=${publicImageCacheGeneration}`;
-  expect(targets.map(target => [target.layer, target.files])).toEqual([["worker", [workerSource]], ["resizing", [workerSource]], ["worker", [legacySource]], ["resizing", [legacySource]]]);
+  expect(targets.map(target => [target.layer, target.files])).toEqual([["worker", [workerSource, legacySource]], ["resizing", [workerSource, legacySource]]]);
   success = false;
   expect(await purge([{ ownerKind: "ad", path }])).toEqual(["worker_authorization", "resizing_authorization"]);
   expect(await purge([])).toEqual([]);

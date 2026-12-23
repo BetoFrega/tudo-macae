@@ -40,11 +40,19 @@ test.each(["once", "continuous", "provider"] as const)("public ad pagination res
   expect(new Set(starts)).toEqual(new Set([JSON.stringify([after.createdAt, "", after.id])]));
 });
 
+/** One stored page holds 25 records, so these leave a second one to read. */
+async function saveSecondPage() {
+  const records = Array.from({ length: 25 }, (_, index) => ({ kind: "ad", id: `filler-${String(index).padStart(2, "0")}`, body: { ...adFields, userId: "owner", status: "active", createdAt: now, images: [] } }));
+  await save(...records.slice(0, 13));
+  await save(...records.slice(13));
+}
+
 test.each(["ads.all", "ads.forOwner", "publications.mine", "ads.forProfile"] as const)("ad list retries an epoch change from its original start (%s)", async (operation) => {
   await save({ ...profile(), body: { ...profile().body, contacts: [{ number: "22999998888", isWhatsapp: true }] } });
   const store = createClassifiedsPersistence({ database: await classifiedsDatabase() });
   const owner = createClassifiedsCapabilities({ persistence: store, actor: ownerActor, correlationId: crypto.randomUUID(), now: () => now });
   await owner.write("ads.create", { ...adFields, id: "completed" });
+  await saveSecondPage();
   await owner.write("publications.save", { ...adFields, id: "draft" });
   let calls = 0;
   const starts: (string | undefined)[] = [];
@@ -67,6 +75,7 @@ test.each(["continuous", "provider"] as const)("management pagination bounds con
   const store = createClassifiedsPersistence({ database: await classifiedsDatabase() });
   const owner = createClassifiedsCapabilities({ persistence: store, actor: ownerActor, correlationId: crypto.randomUUID(), now: () => now });
   await owner.write("ads.create", { ...adFields, id: "completed" });
+  await saveSecondPage();
   let calls = 0;
   const unavailable = new Error("Fixture provider unavailable");
   const racing = { ...store, async page(query: Parameters<typeof store.page>[0], version?: number) {

@@ -55,6 +55,8 @@ beforeAll(async () => {
   vi.stubEnv("NEXT_RUNTIME", "nodejs");
   vi.stubEnv("NODE_ENV", "development");
   const first = await seedDemoData();
+  runs = [first];
+  if (!first.seeded) return;
   // A run that stopped after saving a post leaves it dated at save time; the next run has to date it.
   const interrupted = (await editorPosts()).find(post => post.status === "published")!;
   const { controllerOrigin } = JSON.parse(await readFile(configurationFile, "utf8")) as { controllerOrigin: string };

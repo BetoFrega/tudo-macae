@@ -26,7 +26,6 @@ export const unitMutationTierByName = {
       "packages/ads/validation.ts",
       "packages/ads/management.ts",
       "!src/lib/**/*.test.ts",
-      "src/features/*/validation.ts",
       "src/proxy.ts",
       "src/proxyHandler.ts",
       "packages/editorial-media/activity.ts",
@@ -49,8 +48,6 @@ export const unitMutationTierByName = {
       "bin/scripts-help.test.ts",
       "eslint-rules/no-portuguese-identifiers.*.test.js",
       "src/lib/**/*.test.ts",
-
-      "src/features/*/validation.test.ts",
       "src/proxy.test.ts",
       "src/proxyHandler.test.ts",
       "packages/editorial-media/tests/editorialActivity.test.ts",

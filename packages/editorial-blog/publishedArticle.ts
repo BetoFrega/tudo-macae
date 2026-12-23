@@ -45,15 +45,16 @@ export interface PublishedSubmissionDependencies {
   readMedia(ids: string[]): Promise<Media[]>;
 }
 
-type ReaderResult<Kind extends string> = { kind: Kind; content: ArticleReaderContent; publishedAt: number; updatedAt?: number } | { kind: "unavailable" };
+type PublishedSubmission =
+  | { kind: "published"; content: ArticleReaderContent; publishedAt: number; updatedAt?: number }
+  | { kind: "unavailable" };
 
-async function readCompleteReceipt<Kind extends string>(
+async function readPublishedReceipt(
   dependencies: PublishedSubmissionDependencies,
+  articleId: string,
   state: PublicationReadState,
-  kind: Kind,
-  selectReceipt: (state: PublicationReadState, now: number) => ArticleEditionReceipt | null,
-): Promise<ReaderResult<Kind>> {
-  const receipt = selectReceipt(state, dependencies.now());
+): Promise<PublishedSubmission> {
+  const receipt = publishedReceipt(articleId, state, dependencies.now());
   if (!receipt) return { kind: "unavailable" };
   const media = await dependencies.readMedia(receipt.grants.map(item => item.mediaId));
   if (receipt.grants.some(grant =>
@@ -64,7 +65,7 @@ async function readCompleteReceipt<Kind extends string>(
   const editorName = receipt.content.editorName === undefined
     ? undefined
     : publicEditorName(receipt.content.editorName) ?? "Redação Tudo Macaé";
-  return { kind, publishedAt: state.article!.publishedAt,
+  return { kind: "published", publishedAt: state.article!.publishedAt,
     ...(receipt.publicUpdatedAt !== undefined
       ? { updatedAt: receipt.publicUpdatedAt }
       : {}),
@@ -95,10 +96,10 @@ async function readCompleteReceipt<Kind extends string>(
 
 export function createPublishedSubmissionReader(dependencies: PublishedSubmissionDependencies) {
   return {
-    async read(articleId: string): Promise<{ kind: "legacy" | "unavailable" } | Exclude<ReaderResult<"published">, { kind: "unavailable" }>> {
+    async read(articleId: string): Promise<{ kind: "legacy" } | PublishedSubmission> {
       const state = await dependencies.readPublication(articleId);
       if (!state.managed) return { kind: "legacy" };
-      return readCompleteReceipt(dependencies, state, "published", (current, now) => publishedReceipt(articleId, current, now)) as Promise<{ kind: "unavailable" } | Exclude<ReaderResult<"published">, { kind: "unavailable" }>>;
+      return readPublishedReceipt(dependencies, articleId, state);
     },
   };
 }

@@ -1,3 +1,4 @@
+import { saoPauloDayAndHour } from "@tudomacae/civil-time";
 import {
   isClaimableAdvertiserProfile,
   isOwnedAdvertiserProfile,
@@ -106,16 +107,7 @@ export function withoutActivityArea(
 }
 
 export function activityAreaCivilDate(timestamp: number): string {
-  const values = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Sao_Paulo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date(timestamp));
-  const part = (type: Intl.DateTimeFormatPartTypes) =>
-    values.find(value => value.type === type)?.value;
-
-  return `${part("year")}-${part("month")}-${part("day")}`;
+  return saoPauloDayAndHour(timestamp).day;
 }
 
 export function isPubliclyEligible(profile: AdvertiserProfileData): boolean {

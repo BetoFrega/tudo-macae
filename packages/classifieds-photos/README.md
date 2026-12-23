@@ -55,7 +55,7 @@ both the injected factory and the existing Classificados qualification gate.
 - `read`/`readAd` authorize against current owner metadata, verify the image generation,
   and recheck visibility before returning bytes. HEAD uses image metadata only.
   Pending Ads require the owner or administrator. Public Ad reads require publication.
-  Qualified legacy routes retain the allowed `w` candidates and GIF passthrough;
+  Legacy routes retain the allowed `w` candidates;
   `w` resizes only through `PhotoObjects.deliver` variants. The raw origin route is reserved for the
   public-image Worker.
   Historical image IDs and valid legacy owner IDs remain readable. New keys hash

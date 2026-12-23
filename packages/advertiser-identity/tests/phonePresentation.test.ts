@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { formatPhoneNumber } from "@tudomacae/advertiser-identity/phonePresentation";
+import { formatPhoneNumber } from "../phonePresentation";
 
 describe("formatPhoneNumber", () => {
   it("formats a 11-digit mobile number correctly", () => {

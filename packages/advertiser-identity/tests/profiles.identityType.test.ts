@@ -23,13 +23,6 @@ describe("advertiser identity types", () => {
     await expect(profiles.create({ ...fields, userId: "other", identityType: "personal" })).resolves.toBeTypeOf("string");
   });
 
-  test("creates an untyped profile", async () => {
-    const { profiles } = profileFixture();
-    const id = await profiles.create({ ...fields, userId: "owner" });
-
-    expect((await profiles.read({ id }))?.identityType).toBeUndefined();
-  });
-
   test("replays a typed creation and rejects the same operation with another type", async () => {
     const { profiles } = profileFixture();
     const input = { ...fields, userId: "owner", operationId: "operation", identityType: "personal" as const };

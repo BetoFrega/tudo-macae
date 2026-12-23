@@ -87,25 +87,10 @@ export function formatSaoPauloDateTimeInput(epoch: number): string {
     + `:${parts.get("minute")}`;
 }
 
-const saoPauloHourFormat = new Intl.DateTimeFormat("en-CA", {
-  timeZone: ZONE,
-  hour12: false,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-});
-
 /** The calendar day (`YYYY-MM-DD`) and hour (0 to 23) an instant falls on in Macaé. */
 export function saoPauloDayAndHour(epoch: number): { day: string; hour: number } {
-  const parts = new Map(
-    saoPauloHourFormat.formatToParts(epoch).map(part => [part.type, part.value]),
-  );
-  return {
-    day: `${parts.get("year")}-${parts.get("month")}-${parts.get("day")}`,
-    // Midnight comes back as hour 24 in some ICU versions.
-    hour: Number(parts.get("hour")) % 24,
-  };
+  const [day, time] = formatSaoPauloDateTimeInput(epoch).split("T") as [string, string];
+  return { day, hour: Number(time.slice(0, 2)) };
 }
 
 const elapsedFormat = new Intl.RelativeTimeFormat("pt-BR", { numeric: "always" });

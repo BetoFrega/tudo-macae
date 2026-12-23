@@ -9,6 +9,7 @@ import { Button } from "@tudomacae/react-primitives/button";
 import { notifyAccountReminderChanged } from "@/features/authentication/accountReminderEvents";
 import type { AdImage, AdStatus } from "@tudomacae/ads/types";
 import { UserAdCard } from "./UserAdCard";
+import { OfferNoticeLink } from "@/features/business-offer-notice/OfferNoticeLink";
 
 type FilterOption = "all" | AdStatus | "pending" | "profile";
 
@@ -36,6 +37,8 @@ interface AdWithCategories {
 interface UserAdListClientProps {
   ads: AdWithCategories[];
   publications?: (PendingAdPublication & { profilePending: boolean })[];
+  /** The points store's release: active Ads then offer the new-ad notice. */
+  offerNotice?: boolean;
 }
 
 function FilterButton({ value, current, onSelect, children }: { value: FilterOption; current: FilterOption; onSelect: (value: FilterOption) => void; children: React.ReactNode }) {
@@ -51,7 +54,7 @@ function FilterButton({ value, current, onSelect, children }: { value: FilterOpt
   );
 }
 
-export function UserAdListClient({ ads, publications = [] }: UserAdListClientProps) {
+export function UserAdListClient({ ads, publications = [], offerNotice = false }: UserAdListClientProps) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const requestedFilter = filterFromUrl(searchParams.get("filter"));
@@ -192,6 +195,7 @@ export function UserAdListClient({ ads, publications = [] }: UserAdListClientPro
                   status={ad.status}
                   createdAt={ad.createdAt}
                   imageUrl={ad.images?.[0]?.url}
+                  action={offerNotice && ad.status === "active" && <OfferNoticeLink adId={ad.id} />}
                 />
               ))}
             </div>

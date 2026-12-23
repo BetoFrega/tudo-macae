@@ -8,6 +8,7 @@ import { Loading } from "@/components/ui/loading";
 import { getAdvertiserProfile } from "@/features/advertiser-profile/actions/getAdvertiserProfile";
 import { assessBusinessReferralsUseCase, assessBusinessUseCase } from "@/packages/classifieds-api";
 import { businessReferralProgramVisible } from "@/integrations/advertiser-identity/businessReferralVisibility";
+import { businessPointsStoreVisible } from "@/integrations/advertiser-identity/businessPointsStoreVisibility";
 import { BusinessReferralProgress } from "@/features/business/BusinessReferral";
 import { BusinessPromotionKit } from "@/features/business/BusinessPromotion";
 import { promotedBusiness } from "@tudomacae/advertiser-identity/businessPromotion";
@@ -32,9 +33,10 @@ async function BusinessCompletion({
   const profile = await getAdvertiserProfile(profileId);
   if (!profile) notFound();
 
-  const [readiness, referral] = await Promise.all([
+  const [readiness, referral, store] = await Promise.all([
     assessBusinessUseCase(profile),
     businessReferralProgramVisible().then(async visible => visible ? (await assessBusinessReferralsUseCase([profile]))[0] : undefined),
+    businessPointsStoreVisible(),
   ]);
   return (
     <main
@@ -57,7 +59,7 @@ async function BusinessCompletion({
                 </p>
               )}
           {referral && <BusinessReferralProgress business={profile} progress={referral} source="completion" />}
-          {referral && readiness.business && <BusinessPromotionKit business={promotedBusiness(profile)} points={referral.points} />}
+          {referral && readiness.business && <BusinessPromotionKit business={promotedBusiness(profile)} points={referral.points} balance={store ? referral.balance : undefined} />}
           <div className="
             grid gap-3
             sm:grid-cols-2

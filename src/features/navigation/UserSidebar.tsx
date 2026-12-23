@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { Briefcase, List, LogOut, Newspaper, Plus, Shield, User } from "lucide-react";
+import { Briefcase, List, LogOut, Newspaper, Plus, Settings, Shield, User } from "lucide-react";
 import Link from "next/link";
 import posthog from "posthog-js";
 import { Button } from "@tudomacae/react-primitives/button";
@@ -20,7 +20,7 @@ import { useLoginModal } from "../authentication/LoginModalContext";
 import { AccountEntry } from "@tudomacae/site-layout/account-entry";
 import { businessCreationDestination } from "@tudomacae/advertiser-identity/discovery";
 
-export default function UserSidebar() {
+export default function UserSidebar({ showPreferences = false }: { showPreferences?: boolean }) {
   const { user, isAdmin, isEditor, logout, logoutError } = useAuth();
   const [loggingOut, setLoggingOut] = useState(false);
   const firstNavigationLinkRef = useRef<HTMLAnchorElement>(null);
@@ -76,6 +76,7 @@ export default function UserSidebar() {
         <AccountNavigation
           showNewsroom={isEditor || isAdmin}
           showAdmin={isAdmin}
+          showPreferences={showPreferences}
           firstNavigationLinkRef={firstNavigationLinkRef}
         />
         <SheetFooter>
@@ -107,12 +108,14 @@ export default function UserSidebar() {
 interface AccountNavigationProps {
   showNewsroom: boolean;
   showAdmin: boolean;
+  showPreferences: boolean;
   firstNavigationLinkRef: RefObject<HTMLAnchorElement | null>;
 }
 
 function AccountNavigation({
   showNewsroom,
   showAdmin,
+  showPreferences,
   firstNavigationLinkRef,
 }: AccountNavigationProps) {
   return (
@@ -171,6 +174,20 @@ function AccountNavigation({
           </Link>
         </Button>
       </SheetClose>
+      {showPreferences && (
+        <SheetClose asChild>
+          <Button
+            variant="ghost"
+            asChild
+            className="w-full justify-start gap-2"
+          >
+            <Link href="/minha-conta/preferencias">
+              <Settings />
+              Preferências
+            </Link>
+          </Button>
+        </SheetClose>
+      )}
       {showNewsroom && (
         <SheetClose asChild>
           <Button

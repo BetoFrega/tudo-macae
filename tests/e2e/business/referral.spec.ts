@@ -11,12 +11,20 @@ import { deleteProfileFixture } from "../../_helpers/auth/db/deleteFixtureDocume
 import { makeRandomString } from "../../_helpers/makeRandomString";
 import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPresentation";
 import type { AdvertiserProfileData } from "@tudomacae/advertiser-identity/model";
+import { loginUser } from "../_helpers/auth/helpers/authentication";
+import { showOfferNoticeMail, signUpAcceptingOffersAndFavorite } from "../_helpers/business/offerNotice";
 
 test.skip(e2eRenderer() !== "vinext", "The business-referral-program flag is read only through the web Worker's Flagship binding.");
 test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
 
-test.beforeAll(() => setLocalFlag("business-referral-program", "on"));
-test.afterAll(() => setLocalFlag("business-referral-program", "off"));
+test.beforeAll(() => {
+  setLocalFlag("business-referral-program", "on");
+  setLocalFlag("business-points-store", "on");
+});
+test.afterAll(() => {
+  setLocalFlag("business-referral-program", "off");
+  setLocalFlag("business-points-store", "off");
+});
 
 async function capture(page: Page, testInfo: TestInfo, name: string) {
   const directory = testInfo.outputPath("journey");
@@ -198,6 +206,95 @@ test("dono com 20 pontos cria a arte para story e imprime etiquetas e cardápio 
     });
   }
   finally {
+    await Promise.all([referrerId, ownerId, invitedId].map(deleteProfileFixture));
+  }
+});
+
+test("dono avisa quem favoritou e aceitou ofertas por 10 pontos, e a pessoa para de receber pelo link", async ({
+  page, browser, userCredentials, verifiedUserCredentials, unregisteredCredentials, categoryFixture,
+}, testInfo) => {
+  const area = { categoryId: categoryFixture.category.id, subcategoryId: categoryFixture.subcategory.id };
+  const contacts = [{ number: "22999990000", isWhatsapp: true }];
+  const referrerId = await createProfileFixture(verifiedUserCredentials, { title: `Trilhas ${makeRandomString()}`, description: "Guia de trilhas.", contacts, activityAreas: [area] });
+  const owner = { title: `Bolos ${makeRandomString()}` };
+  const ownerId = await createProfileFixture(userCredentials, { ...owner, description: "Bolos caseiros por encomenda.", contacts, activityAreas: [area], referredBy: referrerId });
+  const invitedId = await createProfileFixture(verifiedUserCredentials, { title: `Pães ${makeRandomString()}`, description: "Pães.", contacts, activityAreas: [area], referredBy: ownerId });
+  const ownerContext = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  const ownerPage = await ownerContext.newPage();
+  const businessPath = businessCanonicalPath({ id: ownerId, ...owner });
+  try {
+    await createAdFixture(verifiedUserCredentials, categoryFixture, { id: invitedId } as AdvertiserProfileData, { title: "Pão de queijo", text: "Fornada diária." }, true);
+    const ad = await createAdFixture(userCredentials, categoryFixture, { id: ownerId } as AdvertiserProfileData, { title: "Bolo de pote de ninho", text: "Novo sabor, 250 ml." }, true);
+
+    await test.step("a cliente cria a conta aceitando ofertas e favorita o negócio", async () => {
+      await signUpAcceptingOffersAndFavorite(page, unregisteredCredentials, businessPath, () => page.screenshot({ path: testInfo.outputPath("journey/20-cadastro-aceita-ofertas.png"), fullPage: true }).then(() => undefined));
+    });
+
+    await test.step("Preferências mostra as ofertas ligadas", async () => {
+      await page.goto("/minha-conta/preferencias");
+      await expect(pageObject(page).getByRole("switch", { name: "Receber ofertas e promoções por e-mail" })).toHaveAttribute("aria-checked", "true");
+      await capture(page, testInfo, "21-preferencias-ofertas-ligadas");
+    });
+
+    await test.step("o dono vê o saldo e escolhe o anúncio", async () => {
+      await loginUser(ownerPage, userCredentials);
+      await ownerPage.goto("/minha-conta/perfis");
+      const kit = pageObject(ownerPage).getByRole("article", { name: owner.title }).getByRole("region", { name: `Divulgação de ${owner.title}` });
+      await expect(kit.getByText("Saldo: 20 pontos", { exact: true })).toBeVisible();
+      await kit.scrollIntoViewIfNeeded();
+      await ownerPage.screenshot({ path: testInfo.outputPath("journey/22-saldo-na-divulgacao.png") });
+      await ownerPage.goto("/minha-conta/anuncios");
+      await click(pageObject(ownerPage).getByRole("link", { name: "Avisar quem favoritou", exact: true }));
+      await expect(ownerPage).toHaveURL(new RegExp(`/minha-conta/anuncios/${ad.id}/avisar$`, "u"));
+    });
+
+    const notice = pageObject(ownerPage).getByRole("main");
+    await test.step("o dono confirma o aviso para 1 pessoa e o saldo cai para 10", async () => {
+      await expect(notice.getByText("20 pontos", { exact: true })).toBeVisible();
+      await expect(notice.getByText("1 pessoa", { exact: true })).toBeVisible();
+      await capture(ownerPage, testInfo, "23-loja-de-pontos");
+      await click(await waitForHydration(notice.getByRole("button", { name: "Avisar 1 pessoa por 10 pontos", exact: true })));
+      const dialog = pageObject(ownerPage).getByRole("dialog", { name: "Avisar 1 pessoa por 10 pontos?" });
+      await expect(dialog).toContainText("Seu saldo fica em 10 pontos");
+      await dialog.evaluate(element => Promise.all(element.getAnimations({ subtree: true }).map(animation => animation.finished)));
+      await ownerPage.screenshot({ path: testInfo.outputPath("journey/24-confirmacao.png") });
+      await click(dialog.getByRole("button", { name: "Avisar agora", exact: true }));
+      const sent = notice.getByRole("status");
+      await expect(sent).toContainText("Aviso enviado para 1 pessoa");
+      await expect(sent).toContainText("Saldo: 10 pontos.");
+      await capture(ownerPage, testInfo, "25-aviso-enviado");
+    });
+
+    await test.step("na mesma semana, mostra quando libera", async () => {
+      await ownerPage.reload();
+      await expect(notice.getByText("10 pontos", { exact: true })).toBeVisible();
+      await expect(notice.getByText(/^Próximo aviso liberado em \d{2}\/\d{2}\/\d{4}, às \d{2}:\d{2}\.$/u)).toBeVisible();
+      await expect(notice.getByRole("button", { name: /^Avisar \d/u })).toHaveCount(0);
+      await capture(ownerPage, testInfo, "26-limite-semanal");
+    });
+
+    let unsubscribe = "";
+    await test.step("a cliente recebe o e-mail fixo com o anúncio", async () => {
+      const mail = await showOfferNoticeMail(page, unregisteredCredentials.email, `Novidade de ${owner.title}: Bolo de pote de ninho`);
+      expect(mail.text).toContain(`/anuncio/${ad.id}/`);
+      expect(mail.text).toContain("utm_source=aviso-favoritos&utm_medium=email");
+      unsubscribe = mail.unsubscribe;
+      await page.screenshot({ path: testInfo.outputPath("journey/27-email-aviso.png"), fullPage: true });
+    });
+
+    await test.step("o link pede confirmação e o botão desliga", async () => {
+      await page.goto(unsubscribe);
+      await expect(pageObject(page).getByRole("heading", { name: "Parar de receber ofertas", exact: true })).toBeVisible();
+      await capture(page, testInfo, "28-parar-de-receber");
+      await click(await waitForHydration(pageObject(page).getByRole("button", { name: "Não quero mais receber ofertas", exact: true })));
+      await expect(pageObject(page).getByRole("heading", { name: "Pronto, você não vai mais receber ofertas", exact: true })).toBeVisible();
+      await capture(page, testInfo, "29-ofertas-desligadas");
+      await page.goto("/minha-conta/preferencias");
+      await expect(pageObject(page).getByRole("switch", { name: "Receber ofertas e promoções por e-mail" })).toHaveAttribute("aria-checked", "false");
+    });
+  }
+  finally {
+    await ownerContext.close();
     await Promise.all([referrerId, ownerId, invitedId].map(deleteProfileFixture));
   }
 });

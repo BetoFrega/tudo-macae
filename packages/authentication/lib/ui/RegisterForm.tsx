@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@tudomacae/react-primitives/button";
 import { Checkbox } from "@tudomacae/react-primitives/checkbox";
 import { Input } from "@tudomacae/react-primitives/input";
@@ -8,6 +8,22 @@ import { Label } from "@tudomacae/react-primitives/label";
 import { PasswordInput } from "./PasswordInput";
 import { useAuth } from "./authState";
 import { useHumanChallenge } from "./humanChallenge";
+import { useOffersConsentIntegration } from "./integration";
+
+/** Offers the unchecked opt-in only once the release answers yes; the answer is recorded after the account exists. */
+function useOffersOptIn() {
+  const integration = useOffersConsentIntegration();
+  const [offered, setOffered] = useState(false);
+  const [wanted, setWanted] = useState(false);
+  useEffect(() => {
+    let current = true;
+    integration?.offered().then(value => current && setOffered(value), () => undefined);
+    return () => {
+      current = false;
+    };
+  }, [integration]);
+  return { offered, wanted, setWanted, grant: () => (offered && wanted ? integration!.grant().catch(() => false) : Promise.resolve(true)) };
+}
 
 interface RegisterFormProps {
   email: string;
@@ -28,6 +44,7 @@ export function RegisterForm({
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
   const { challenge, ready, challengeToken, renew } = useHumanChallenge("signup");
+  const offers = useOffersOptIn();
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
@@ -53,6 +70,8 @@ export function RegisterForm({
         return;
       }
       setPassword("");
+      // A failed grant leaves the account without consent, the safe side; Preferências can turn it on later.
+      await offers.grant();
       onSuccess();
     }
     catch {
@@ -135,6 +154,25 @@ export function RegisterForm({
           </span>
         </Label>
       </div>
+
+      {offers.offered && (
+        <div className="flex items-start gap-3 py-1">
+          <Checkbox
+            id="offers-consent"
+            className="mt-1 size-5 cursor-pointer border-muted-foreground"
+            checked={offers.wanted}
+            onCheckedChange={checked => offers.setWanted(checked === true)}
+          />
+          <Label
+            htmlFor="offers-consent"
+            className="
+              block cursor-pointer text-sm/6 font-normal text-muted-foreground
+            "
+          >
+            Desejo receber comunicações de ofertas e promoções
+          </Label>
+        </div>
+      )}
 
       {challenge}
 

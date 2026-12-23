@@ -16,7 +16,8 @@ import { PublicationSuccess } from "./publication-journey/PublicationSuccess";
 
 type Journey = ReturnType<typeof usePublicationJourney>;
 
-export default function PublicationJourney({ initial }: { initial?: PendingAdPublication | undefined }) {
+/** `offerNotice` is the points store's release: the success screen then offers the new-ad notice. */
+export default function PublicationJourney({ initial, offerNotice = false }: { initial?: PendingAdPublication | undefined; offerNotice?: boolean }) {
   const [isProcessingPhoto, setIsProcessingPhoto] = useState(false);
   const [photoProcessingMessage, setPhotoProcessingMessage] = useState("");
   const processingFocus = useRef<HTMLElement | null>(null);
@@ -79,7 +80,7 @@ export default function PublicationJourney({ initial }: { initial?: PendingAdPub
       )}
       {journey.published
         ? (
-            <PublicationSuccess published={journey.published} title={values.title} />
+            <PublicationSuccess published={journey.published} title={values.title} offerNotice={offerNotice} />
           )
         : (
             <Form {...form}>

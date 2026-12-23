@@ -16,7 +16,7 @@ import type { OfferEvent } from "./offerEvents";
 const adInput = z.strictObject({ adId: z.string().min(1).max(128) });
 const sendInput = adInput.extend({ idempotencyKey: z.uuid() });
 const consentInput = z.strictObject({ granted: z.boolean(), source: z.enum(["signup", "preferences"]) });
-const tokenInput = z.strictObject({ token: z.uuid() });
+const tokenInput = z.strictObject({ token: z.string().min(1).max(100) });
 
 /** Every operation but `offersConsent.revoke` acts on the signed-in account and opens only with the `business-points-store` flag. */
 export function createClassifiedsOfferNotices(dependencies: {

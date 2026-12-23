@@ -14,6 +14,7 @@ import {
 import { ContextualNavigation } from "./NavigationIntegration";
 import { SiteBrand } from "./SiteBrand";
 import UserSidebar from "./UserSidebar";
+import { businessPointsStoreVisible } from "@/integrations/advertiser-identity/businessPointsStoreVisibility";
 import { SiteHeaderFrame } from "@tudomacae/site-layout/frame";
 import { BusinessCreationButton } from "@/features/business/BusinessCreationCta";
 
@@ -21,6 +22,11 @@ const getNavigationData = cache(async () => {
   await connection();
   return { categories: await getCategories() };
 });
+
+/** The account menu lists Preferências only while the points store's release is open; the fallback lists the rest. */
+async function LiveUserSidebar() {
+  return <UserSidebar showPreferences={await businessPointsStoreVisible()} />;
+}
 
 async function LiveDesktopProductNavigation() {
   const data = await getNavigationData();
@@ -186,7 +192,9 @@ export default function Header() {
           >
             Negócios
           </Link>
-          <UserSidebar />
+          <Suspense fallback={<UserSidebar />}>
+            <LiveUserSidebar />
+          </Suspense>
           <div className="lg:hidden">
             <Suspense fallback={(
               <Button

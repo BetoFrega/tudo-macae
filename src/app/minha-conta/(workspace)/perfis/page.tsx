@@ -10,6 +10,7 @@ import { assessBusinessReferralsUseCase, assessBusinessesUseCase } from "@/packa
 import { identityTrashPurgeAt } from "@tudomacae/advertiser-identity/identityTrash";
 import { formatSaoPauloDate } from "@tudomacae/civil-time";
 import { businessReferralProgramVisible } from "@/integrations/advertiser-identity/businessReferralVisibility";
+import { businessPointsStoreVisible } from "@/integrations/advertiser-identity/businessPointsStoreVisibility";
 import { BusinessReferralProgress } from "@/features/business/BusinessReferral";
 import { BusinessPromotionKit } from "@/features/business/BusinessPromotion";
 import { promotedBusiness } from "@tudomacae/advertiser-identity/businessPromotion";
@@ -75,9 +76,10 @@ export default async function AdvertiserProfilesPage() {
 
 const UserProfiles = async () => {
   const profiles = await getUserAdvertiserProfiles();
-  const [readiness, referrals] = await Promise.all([
+  const [readiness, referrals, store] = await Promise.all([
     assessBusinessesUseCase(profiles),
     businessReferralProgramVisible().then(visible => visible ? assessBusinessReferralsUseCase(profiles) : []),
+    businessPointsStoreVisible(),
   ]);
   return (
     <div className={`
@@ -93,6 +95,7 @@ const UserProfiles = async () => {
           business={readiness[index]?.business}
           missing={readiness[index]?.missing ?? []}
           referral={referrals[index]}
+          store={store}
         />
       ))}
       {profiles.length === 0 && (
@@ -173,11 +176,12 @@ type BusinessReadiness = Awaited<ReturnType<typeof assessBusinessesUseCase>>[num
 type CatalogBusiness = NonNullable<BusinessReadiness["business"]>;
 type ReferralProgress = Awaited<ReturnType<typeof assessBusinessReferralsUseCase>>[number];
 
-function ProfileCard({ profile, business, missing, referral }: {
+function ProfileCard({ profile, business, missing, referral, store }: {
   profile: AdvertiserProfile;
   business: BusinessReadiness["business"] | undefined;
   missing: Parameters<typeof businessMissingRequirements>[0];
   referral: ReferralProgress | undefined;
+  store: boolean;
 }) {
   const title = profile.title || "Perfil Padrão";
   return (
@@ -212,7 +216,7 @@ function ProfileCard({ profile, business, missing, referral }: {
           {profile.description || "Sem descrição"}
         </p>
         {referral && <BusinessReferralProgress business={{ id: profile.id, title }} progress={referral} source="account" />}
-        {referral && business && <BusinessPromotionKit business={promotedBusiness({ ...profile, title })} points={referral.points} />}
+        {referral && business && <BusinessPromotionKit business={promotedBusiness({ ...profile, title })} points={referral.points} balance={store ? referral.balance : undefined} />}
       </CardContent>
       <CardFooter className="mx-6 flex-col gap-2 border-t px-0 pt-4">
         {business && <BusinessLink business={business} title={title} />}

@@ -11,6 +11,7 @@ import { UserAdListClient } from "./UserAdListClient";
 import { removeUndefinedFields } from "@/lib/utils";
 import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
 import { publicImageRuntimeContext } from "@/integrations/public-images/runtimeContext";
+import { businessPointsStoreVisible } from "@/integrations/advertiser-identity/businessPointsStoreVisibility";
 import type { Category } from "@tudomacae/categories/model";
 
 // Categories only label the cards, so the list stays up without them; a failure the Worker logged is not logged twice.
@@ -35,11 +36,12 @@ export default async function UserAdList() {
   const user = await getCurrentUser();
   if (!user) unauthorized();
 
-  const [ads, categories, publications, profiles] = await Promise.all([
+  const [ads, categories, publications, profiles, offerNotice] = await Promise.all([
     listAdsByUserUseCase({ userId: user.uid }),
     categoriesOrEmpty(),
     listPublications(user.uid),
     getUserAdvertiserProfiles(),
+    businessPointsStoreVisible(),
   ]);
 
   // Map ads with category names
@@ -73,6 +75,6 @@ export default async function UserAdList() {
         </div>
       )
     : (
-        <UserAdListClient ads={adsWithCategories} publications={publications.map(item => ({ ...item, profilePending: !hasPublishableProfile(profiles.find(profile => profile.id === item.advertiserProfileId)) }))} />
+        <UserAdListClient ads={adsWithCategories} publications={publications.map(item => ({ ...item, profilePending: !hasPublishableProfile(profiles.find(profile => profile.id === item.advertiserProfileId)) }))} offerNotice={offerNotice} />
       );
 }

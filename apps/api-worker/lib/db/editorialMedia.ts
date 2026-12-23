@@ -3,7 +3,7 @@ import { PersistenceConflict, type EditorialPersistence, type Json, type RecordB
 import { asBody, persistenceLimits } from "@tudomacae/editorial-persistence/records";
 import { prepareMediaUploadSchema } from "@tudomacae/media/ingestionPolicy";
 import type { MediaMetadataRevisionDependencies, MediaRevisionTransaction } from "@tudomacae/media/metadataRevision";
-import { mediaDocumentSchema, mediaMetadataSchema, type Media, type MediaRevision } from "@tudomacae/media/model";
+import { mediaDocumentSchema, mediaMetadataSchema, type Media } from "@tudomacae/media/model";
 import type { MediaReaderDependencies } from "@tudomacae/media/reader";
 import { sanitizedMediaPath } from "@tudomacae/media/sanitizedContent";
 import type { MediaSearchDependencies } from "@tudomacae/media/search";
@@ -28,7 +28,7 @@ export function parseStoredMedia<T>(schema: z.ZodType<T>, value: unknown): T {
 }
 
 export function toMedia(record: StoredRecord): Media {
-  return { id: record.id, ...parseStoredMedia(mediaDocumentSchema, record.body) } as Media;
+  return { id: record.id, ...parseStoredMedia(mediaDocumentSchema, record.body) };
 }
 export function mediaRecord(media: Media) {
   const { id, ...body } = media;
@@ -47,7 +47,7 @@ const reservationSchema = z.discriminatedUnion("status", [
   z.looseObject({ ...reservationFields, status: z.literal("expired"), finalizationId: z.string().min(1).optional(), result: z.never().optional() }),
 ]);
 export function toReservation(record: StoredRecord): MediaUploadReservation {
-  return parseStoredMedia(reservationSchema.refine(value => value.id === record.id), record.body) as unknown as MediaUploadReservation;
+  return parseStoredMedia(reservationSchema.refine(value => value.id === record.id), record.body);
 }
 
 /** Whether Media holds the sanitized asset of `digest`, whatever its lifecycle status. */
@@ -128,7 +128,7 @@ export function createMediaReaderStore(persistence: EditorialPersistence): Media
     },
     // A revision stored under another Media's namespace or slot would join the wrong history.
     revisions: async mediaId => (await readPages(persistence, { kind: "mediaRevision", namespace: mediaId, order: "revision" }))
-      .map(record => parseStoredMedia(revisionSchema.refine(value => value.mediaId === mediaId && String(value.revision) === record.id), record.body) as MediaRevision),
+      .map(record => parseStoredMedia(revisionSchema.refine(value => value.mediaId === mediaId && String(value.revision) === record.id), record.body)),
   };
 }
 

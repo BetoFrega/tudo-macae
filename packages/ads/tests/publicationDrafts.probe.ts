@@ -13,6 +13,8 @@ export async function run(module: { createPublicationDrafts: typeof createPublic
         return decide({
           async read() { return record; },
           async readProfile() { return profile.current; },
+          async personalProfileOf() { return null; },
+          async isActivityAreaActive() { return false; },
           saveProfile(profileId, fields) {
             profile.current = fields;
             if (!record) throw new Error("Missing publication");

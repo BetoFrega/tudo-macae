@@ -5,7 +5,7 @@ interface SiteHeaderFrameProps {
   desktopNavigation: ReactNode;
   actions: ReactNode;
   contextRail: ReactNode;
-  mobileContextRail?: ReactNode;
+  mobileContextRail: ReactNode;
 }
 
 export function SiteHeaderFrame({ brand, desktopNavigation, actions, contextRail, mobileContextRail }: SiteHeaderFrameProps) {

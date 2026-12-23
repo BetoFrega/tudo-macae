@@ -23,8 +23,8 @@ export function createManagementStore(context: ClassifiedsAdContext): AdManageme
     if (accountId === actorId) return null;
     if (!reason) throw new AdOperationError("reason-required", `Este anúncio é de outra conta. Informe a regra dos Termos que ele violou e o motivo. ${reasonReader(withheld)}`);
     const ownerId = typeof accountId === "string" && !withheld ? accountId : undefined;
-    await recordModerationAudit(tx, { operation: "delete", actorId, targetKind: "ad", targetId: id, title: value.title, reason, ownerNotified: ownerId !== undefined, ...(withheld ? { noticeWithheld: true } : {}), at: now() });
-    return { title: value.title, reason, ...(ownerId ? { ownerId } : {}) };
+    const auditId = await recordModerationAudit(tx, { operation: "delete", actorId, targetKind: "ad", targetId: id, title: value.title, reason, ownerNotified: ownerId !== undefined, ...(withheld ? { noticeWithheld: true } : {}), at: now() });
+    return { title: value.title, reason, auditId, ...(ownerId ? { ownerId } : {}) };
   }
   return {
     async create(record) {

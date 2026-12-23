@@ -11,7 +11,7 @@ test("hides with a reason, tells the owner once and keeps the first reason when 
 
   expect(state.target?.moderation).toEqual({ hiddenAt: 10, ...golpe });
   expect(state.audits).toEqual([{ operation: "hide", actorId: "admin", targetKind: "business", targetId: "oficina", title: "Oficina", ...golpe, ownerNotified: true, at: 10 }]);
-  expect(state.notices).toEqual([{ audience: "owner", ownerId: "owner", event: "hidden", ...golpe, title: "Oficina", ...business }]);
+  expect(state.notices).toEqual([{ audience: "owner", ownerId: "owner", event: "hidden", ...golpe, title: "Oficina", ...business, auditId: "audit-1" }]);
 });
 
 test("a review request waits for an administrator, who may keep the content hidden or restore it", async () => {

@@ -15,10 +15,12 @@ export interface AdministrativeHistoryRecord {
   reason?: string;
   /** The rule a hide applied. */
   rule?: ModerationRule;
-  /** Present for moderation: whether the owner was told. */
+  /** Present for moderation and deletions by someone else: whether the owner had a notice to receive. */
   ownerNotified?: boolean;
   /** The law forbade telling the owner. */
   noticeWithheld?: true;
+  /** The notice this decision sent did not reach everyone it was for. */
+  noticeFailed?: true;
   /** Present for role changes: only the roles the change named. */
   roles?: { admin?: boolean; editor?: boolean };
 }

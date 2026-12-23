@@ -19,6 +19,8 @@ type DeletionPlan = Awaited<ReturnType<typeof deletionPolicy.plan>>;
 const photoPaths = createPhotoPathPolicy(async bytes => createHash("sha256").update(bytes).digest("hex"));
 const deletionPolicy = createClassifiedsDeletionPolicy((ownerId, path) => photoPaths.owns({ ownerKind: "profile", ownerId, path }));
 
+export const identityDeletionAuditId = (actorId: string, idempotencyKey: string) => createHash("sha256").update(stableJson([actorId, idempotencyKey])).digest("hex");
+
 export function createD1IdentityDeletion(
   { sql, epochSql, batch, guard }: D1Statements,
   { encodedIntent, replay, receipt }: ReturnType<typeof createD1Receipts>,
@@ -42,7 +44,7 @@ export function createD1IdentityDeletion(
     };
   }
   function deletionStatements(input: IdentityDeletionCommand<Json>, plan: DeletionPlan, audit: IdentityDeletionAudit & { title: string }, token: string) {
-    const operationId = createHash("sha256").update(stableJson([input.intent.actorId, input.intent.key])).digest("hex");
+    const operationId = identityDeletionAuditId(input.intent.actorId, input.intent.key);
     const correlation = identifier(input.correlationId ?? operationId);
     const photoOperationId = identifier(input.photoOperationId ?? `${operationId}:photo`);
     return [

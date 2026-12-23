@@ -57,6 +57,9 @@ export function AdministrativeHistoryList({ items }: { items: AdministrativeHist
               {entry.noticeWithheld ? "O dono não foi avisado, porque a lei proíbe o aviso." : "Ninguém foi avisado, porque não havia dono."}
             </p>
           )}
+          {entry.noticeFailed && (
+            <p className="text-sm">{entry.operation === "request_review" ? "O e-mail não chegou a algum administrador." : "O e-mail ao dono não foi entregue."}</p>
+          )}
           <p className="text-sm text-muted-foreground">
             <time dateTime={new Date(entry.at).toISOString()}>{formatSaoPauloDateTime(entry.at)}</time>
             {` · ${accountName(entry.actor, entry.actorId)}`}

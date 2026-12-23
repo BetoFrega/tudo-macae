@@ -143,7 +143,11 @@ export function usePublicationJourney(initial?: PendingAdPublication) {
     if (recoveryPending()) throw new Error("Aguarde a recuperação da publicação. Se ela falhou, recarregue a página para tentar novamente.");
     const ownerId = currentUserId.current;
     publicationOwner.current = ownerId;
-    publicationId.current ??= crypto.randomUUID().replaceAll("-", "");
+    if (!publicationId.current) {
+      publicationId.current = crypto.randomUUID().replaceAll("-", "");
+      // A publication created here has no photos on the server, so an empty selection needs no photo request.
+      confirmedPhotoSelection.current = JSON.stringify([ownerId, publicationId.current, []]);
+    }
     const id = publicationId.current;
     const epoch = recoveryEpoch.current;
     const assertCurrentSave = () => {

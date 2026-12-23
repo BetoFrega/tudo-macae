@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { PersistenceConflict, type ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
+import { PersistenceConflict, type ClassifiedsPersistence, type StoredRecord } from "@tudomacae/classifieds-persistence";
 import { asBody } from "@tudomacae/classifieds-persistence/records";
 import { businessInvitationSchema, stageDelivery, stagePending, type BusinessInvitationStore } from "@tudomacae/advertiser-identity/businessInvitation";
 import { businessClaimPath } from "@tudomacae/advertiser-identity/businessPresentation";
@@ -21,26 +21,35 @@ function suppressionId(email: string) {
   return createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
 }
 
-/** A hidden Negócio has no public page to invite anyone to. */
-function invitable(profile: ReturnType<typeof profileData>) {
-  return isClaimableAdvertiserProfile(profile) && profile.moderation === undefined;
+/** A hidden Negócio has no public page to invite anyone to; its invitation waits for the restore. */
+const isHidden = (profile: ReturnType<typeof profileData>) => profile.moderation !== undefined;
+function invitable(record: StoredRecord | null) {
+  if (!record) return false;
+  const profile = profileData(record);
+  return isClaimableAdvertiserProfile(profile) && !isHidden(profile);
 }
 
 export function createClassifiedsBusinessInvitationStore(persistence: ClassifiedsPersistence): BusinessInvitationStore {
   return {
     async pending(limit, stage) {
       const { items } = await allRecords(persistence, { kind: "operation", namespace: businessInvitationNamespace });
-      return items
+      const due = items
         .map(record => ({ businessId: record.id, invitation: parseStored(businessInvitationSchema, record.body) }))
         .filter(entry => stagePending(entry.invitation, stage))
-        .sort((left, right) => left.invitation.createdAt - right.invitation.createdAt || left.businessId.localeCompare(right.businessId))
-        .slice(0, limit);
+        .sort((left, right) => left.invitation.createdAt - right.invitation.createdAt || left.businessId.localeCompare(right.businessId));
+      const selected: typeof due = [];
+      for (const entry of due) {
+        if (selected.length === limit) break;
+        const profile = await persistence.read("profile", entry.businessId);
+        if (!profile || !isHidden(profileData(profile))) selected.push(entry);
+      }
+      return selected;
     },
     async business(businessId) {
       const record = await persistence.read("profile", businessId);
       if (!record) return null;
       const profile = profileData(record);
-      return { title: profile.title, claimable: invitable(profile), claimPath: businessClaimPath({ id: businessId, title: profile.title }) };
+      return { title: profile.title, claimable: isClaimableAdvertiserProfile(profile), claimPath: businessClaimPath({ id: businessId, title: profile.title }) };
     },
     async suppressed(email) {
       return Boolean(await persistence.read("operation", suppressionId(email), suppressionNamespace));
@@ -64,8 +73,7 @@ export function createClassifiedsBusinessInvitationStore(persistence: Classified
           if (!stored || !stagePending(stored, stage) || stageDelivery(stored, stage)!.attempts !== stageDelivery(previous, stage)?.attempts) return false;
           // Guarded reads make an unsubscribe or an ownership approval that commits first win over this claim.
           if (await tx.read("operation", suppressionId(stored.email), suppressionNamespace)) return false;
-          const profile = await tx.read("profile", businessId);
-          if (!profile || !invitable(profileData(profile))) return false;
+          if (!invitable(await tx.read("profile", businessId))) return false;
           tx.put({ kind: "operation", namespace: businessInvitationNamespace, id: businessId, body: asBody(jsonValue(next)) });
           await tx.read("operation", next.token!, tokenNamespace);
           tx.put({ kind: "operation", namespace: tokenNamespace, id: next.token!, body: asBody({ businessId }) });

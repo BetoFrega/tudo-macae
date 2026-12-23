@@ -34,7 +34,7 @@ function graph(extra: string[] = [], release = "a".repeat(40), cloudflareEnviron
 beforeAll(() => {
   if (inWorkers) return;
   for (const file of ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json", "tsconfig.json",
-    "tests/e2e/package.json", "tests/e2e/turbo.json", "packages/editorial-planning/package.json", "packages/editorial-access/package.json", "packages/categories/package.json",
+    "tests/e2e/package.json", "tests/e2e/turbo.json", "packages/categories/package.json",
     ...["media", "civil-time", "advertiser-identity"].map(name => `packages/${name}/package.json`),
     "packages/ads/package.json", "packages/text-normalization/package.json",
     "apps/public-article-index/package.json", "apps/public-article-index/turbo.json", "packages/article-index-test-runtime/package.json",
@@ -46,7 +46,7 @@ beforeAll(() => {
     copyFileSync(path.join(repository, file), path.join(directory, file));
   }
   for (const file of ["apps/public-article-index/index.ts", "apps/public-article-index/migrations/0001_public_article_summaries.sql",
-    "packages/editorial-planning/stories.ts", "packages/editorial-planning/ui.ts", "packages/editorial-access/credentialPolicy.ts", "packages/editorial-access/ui.ts", "packages/categories/categoryCatalog.ts", "packages/categories/ui.ts", "packages/ads/adUpdate.ts", "packages/text-normalization/slugify.ts", "src/integrations/ads/publication.ts", "packages/advertiser-identity/deletionCleanup.ts", "packages/advertiser-identity/ui.ts", "src/integrations/advertiser-identity/upload.ts",
+    "packages/categories/categoryCatalog.ts", "packages/categories/ui.ts", "packages/ads/adUpdate.ts", "packages/text-normalization/slugify.ts", "src/integrations/ads/publication.ts", "packages/advertiser-identity/deletionCleanup.ts", "packages/advertiser-identity/ui.ts", "src/integrations/advertiser-identity/upload.ts",
     "packages/article-index-test-runtime/index.ts", "apps/site-search/index.ts", "packages/site-search/search.ts", "packages/site-search/ui.ts", "packages/authentication/session.ts", "packages/authentication/ui.ts", "packages/media/model.ts", "packages/media/ui.ts", "packages/civil-time/index.ts", "apps/public-images/index.ts", "packages/public-image-delivery/worker.ts", "public/favicon-32x32.png", "apps/www-origin/index.ts", "packages/www-origin-routing/contract.ts",
     "packages/terms-page/terms-and-conditions.md", "src/lib/normalizedWords.ts",
     "packages/design-foundations/styles.css", "packages/react-primitives/button.ts", "packages/site-layout/navigation.ts", "src/app/termos-e-condicoes/page.tsx", "vitest.unit.config.mts"]) write(file, "// initial\n");
@@ -60,7 +60,7 @@ beforeAll(() => {
 });
 afterAll(() => rmSync(directory, { recursive: true, force: true }));
 
-const allWorkspaces = ["@tudomacae/editorial-planning", "@tudomacae/editorial-access", "@tudomacae/categories", "@tudomacae/authentication", "@tudomacae/ads", "@tudomacae/text-normalization",
+const allWorkspaces = ["@tudomacae/categories", "@tudomacae/authentication", "@tudomacae/ads", "@tudomacae/text-normalization",
   ...["media", "civil-time", "advertiser-identity"].map(name => `@tudomacae/${name}`), "site-search-worker", "@tudomacae/site-search", "public-article-index-worker", "@tudomacae/article-index-test-runtime", "//", "@tudomacae/terms-page", "@tudomacae/www-origin-routing", "www-origin-worker",
   "public-images-worker", "@tudomacae/public-image-delivery",
   "@tudomacae/design-foundations", "@tudomacae/react-primitives", "@tudomacae/site-layout"];

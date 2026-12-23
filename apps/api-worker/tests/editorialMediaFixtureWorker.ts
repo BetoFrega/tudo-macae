@@ -4,8 +4,7 @@ import type { Media } from "@tudomacae/media/model";
 import { mediaRecord, transactMedia } from "../lib/db/editorialMedia";
 import { createEditorialPersistence } from "../editorial";
 import { createEditorialMedia, createEditorialMediaOperations, type MediaBytes } from "../lib/editorialMedia";
-import { firstPartyEditorialCaller } from "@tudomacae/editorial-access/caller";
-import { administrativeMediaCaller } from "@tudomacae/editorial-media/caller";
+import { administrativeMediaCaller, firstPartyEditorialCaller } from "@tudomacae/editorial-media/caller";
 
 const inputSchema = z.object({
   action: z.enum(["seed", "get", "byIds", "revisions", "update", "search", "unreferenced", "prepare", "finalize", "metadata", "readFinalized", "sweep", "plan", "record", "ingestPrepare", "ingestFinalize", "ingestGet", "ingestReconcile", "ingestSearch", "correct"]),

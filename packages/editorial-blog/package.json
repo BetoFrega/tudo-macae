@@ -27,7 +27,6 @@
     "test": "cd ../.. && vitest run --config vitest.unit.config.mts packages/editorial-blog/tests"
   },
   "dependencies": {
-    "@tudomacae/editorial-planning": "workspace:*",
     "@tudomacae/media": "workspace:*",
     "@tudomacae/public-image-delivery": "workspace:*",
     "@tudomacae/text-normalization": "workspace:*",

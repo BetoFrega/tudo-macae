@@ -57,7 +57,7 @@ test("a call through the web renderer binding is the runtime service", async () 
 });
 
 test("Classifieds HTTP binds actor and roles to the session identity and preserves typed conflicts", async () => {
-  const worker = await start(true, true);
+  const worker = await start();
   const created = await worker.dispatchFetch("http://authentication.test/api/auth/sign-up/email", { method: "POST", headers: { "content-type": "application/json", "origin": "http://authentication.test" }, body: JSON.stringify({ email: "classifieds@example.com", password: "abc123" }) });
   expect(created.status).toBe(200);
   const account = z.object({ user: z.object({ id: z.string() }) }).parse(await created.json());
@@ -123,7 +123,7 @@ test("Classifieds HTTP binds actor and roles to the session identity and preserv
 }, 20_000);
 
 test("an invalid Business catalog cursor keeps its public message across HTTP", async () => {
-  const worker = await start(true, true);
+  const worker = await start();
   const client = createClassifiedsClient({ origin: "http://authentication.test", publicOrigin: "http://authentication.test", allowLocal: true, request: async (input, options) => {
     const result = await worker.dispatchFetch(String(input), { method: options?.method, headers: Object.fromEntries(new Headers(options?.headers).entries()) });
     return new Response(await result.text(), { status: result.status, headers: Object.fromEntries(result.headers.entries()) });
@@ -133,16 +133,10 @@ test("an invalid Business catalog cursor keeps its public message across HTTP", 
   await expect(failure).rejects.toThrow("Cursor de Negócios inválido para esta consulta.");
 });
 
-test("Classifieds qualification off leaves its procedures unavailable", async () => {
-  const worker = await start();
-  const result = await worker.dispatchFetch(`http://authentication.test/api/trpc/classifiedsRead?input=${encodeURIComponent(JSON.stringify({ operation: "categories.catalog", input: null }))}`);
-  expect(result.status).toBe(404);
-});
-
 test.each(["category", "profile"])("malformed persisted %s is a correlated server error, while invalid input remains 400", async (kind) => {
   const messages: string[] = [];
   vi.spyOn(console, "error").mockImplementation(value => messages.push(String(value)));
-  const worker = await start(true, true);
+  const worker = await start();
   const database = await classifiedsDatabase();
   // Malformed persisted precondition cannot be produced by a domain command.
   await database.prepare("INSERT INTO classifieds_records(kind,id,body,version) VALUES(?,?,?,?)").bind(kind, "corrupt", JSON.stringify(kind === "category" ? { name: 42, slug: "corrupt", order: 1, isActive: true } : { title: 42, userId: "owner", createdAt: 1 }), "invalid-fixture").run();
@@ -162,7 +156,7 @@ test.each(["category", "profile"])("malformed persisted %s is a correlated serve
 });
 
 test("a service credential header never stands in for the session", async () => {
-  const worker = await start(true, true);
+  const worker = await start();
   const signup = await worker.dispatchFetch("http://authentication.test/api/auth/sign-up/email", { method: "POST", headers: { "content-type": "application/json", "origin": "http://authentication.test" }, body: JSON.stringify({ email: "header-actor@example.com", password: "abc123" }) });
   const uid = z.object({ user: z.object({ id: z.string() }) }).parse(await signup.json()).user.id;
   await (await authenticationDatabase()).prepare("UPDATE user SET claims=? WHERE id=?").bind(JSON.stringify({ admin: true, editor: true }), uid).run();
@@ -178,7 +172,7 @@ test("a service credential header never stands in for the session", async () => 
 test("malformed stored identity claims remain a correlated server failure", async () => {
   const messages: string[] = [];
   vi.spyOn(console, "error").mockImplementation(value => messages.push(String(value)));
-  const worker = await start(true, true);
+  const worker = await start();
   const signup = await worker.dispatchFetch("http://authentication.test/api/auth/sign-up/email", { method: "POST", headers: { "content-type": "application/json", "origin": "http://authentication.test" }, body: JSON.stringify({ email: "invalid-claims@example.com", password: "abc123" }) });
   expect(signup.status).toBe(200);
   const uid = z.object({ user: z.object({ id: z.string() }) }).parse(await signup.json()).user.id;
@@ -203,7 +197,7 @@ test("malformed stored identity claims remain a correlated server failure", asyn
 test("an unexpected D1 failure emits its bounded cause and request/operation correlation once", async () => {
   const messages: string[] = [];
   vi.spyOn(console, "error").mockImplementation(value => messages.push(String(value)));
-  const worker = await start(true, true);
+  const worker = await start();
   const requestId = crypto.randomUUID();
   const result = await worker.dispatchFetch(`http://authentication.test/api/trpc/classifiedsRead?input=${encodeURIComponent(JSON.stringify({ operation: "categories.catalog", input: null }))}`, { headers: { "x-fixture-classifieds-unavailable": "true", "x-request-id": requestId } });
   expect(result.status).toBe(500);

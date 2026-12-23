@@ -94,14 +94,12 @@ async function verifyAccount({ database }, input) {
   return { success: true };
 }
 
-async function deleteAccount({ database, classifiedsDatabase, classifiedsQualification }, input) {
-  if (classifiedsQualification) {
-    await classifiedsDatabase.batch([
-      classifiedsDatabase.prepare("DELETE FROM classifieds_records WHERE kind='ad' AND owner_id=?").bind(input.uid),
-      classifiedsDatabase.prepare("DELETE FROM classifieds_records WHERE kind='profile' AND owner_id=?").bind(input.uid),
-      classifiedsDatabase.prepare("DELETE FROM classifieds_records WHERE kind='operation' AND namespace='advertiser_profile_creation_operations' AND json_extract(body,'$.userId')=?").bind(input.uid),
-    ]);
-  }
+async function deleteAccount({ database, classifiedsDatabase }, input) {
+  await classifiedsDatabase.batch([
+    classifiedsDatabase.prepare("DELETE FROM classifieds_records WHERE kind='ad' AND owner_id=?").bind(input.uid),
+    classifiedsDatabase.prepare("DELETE FROM classifieds_records WHERE kind='profile' AND owner_id=?").bind(input.uid),
+    classifiedsDatabase.prepare("DELETE FROM classifieds_records WHERE kind='operation' AND namespace='advertiser_profile_creation_operations' AND json_extract(body,'$.userId')=?").bind(input.uid),
+  ]);
   await database
     .prepare("DELETE FROM user WHERE id=?")
     .bind(input.uid)
@@ -193,7 +191,6 @@ function fixtureRoutes(fixture) {
     ["/mail", input => latestMail(fixture, input)],
   ]);
   if (fixture.editorialDatabase) routes.set("/backdate-post", input => backdatePost(fixture, input));
-  if (!fixture.classifiedsQualification) return routes;
   routes.set("/set-profile-owner", input => setProfileOwner(fixture, input));
   routes.set("/ad-photo-cleanup", input => adPhotoCleanup(fixture, input));
   routes.set("/delete-category", input => deleteCategory(fixture, input));

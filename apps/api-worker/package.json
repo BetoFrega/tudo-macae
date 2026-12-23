@@ -9,7 +9,7 @@
     "deploy": "node deploy.mjs"
   },
   "dependencies": {
-    "@better-auth/oauth-provider": "1.7.30",
+    "@better-auth/oauth-provider": "1.7.31",
     "@trpc/server": "^11.36.15",
     "@tudomacae/ads": "workspace:*",
     "@tudomacae/advertiser-identity": "workspace:*",
@@ -28,7 +28,7 @@
     "@tudomacae/site-search": "workspace:*",
     "@tudomacae/text-normalization": "workspace:*",
     "@tudomacae/www-origin-routing": "workspace:*",
-    "better-auth": "1.7.30",
+    "better-auth": "1.7.31",
     "jose": "^6.3.1",
     "lucide-react": "^1.92.0",
     "zod": "^4.6.7"

@@ -10,6 +10,7 @@ import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPr
 import type { ClassifiedsReadOperation, ClassifiedsWriteOperation } from "@tudomacae/classifieds-client/protocol";
 import { authentication, mcpResource } from "./authentication";
 import { classifiedsActor, classifiedsContext, classifiedsError } from "./classifiedsHttp";
+import { flagReleased } from "./flagRelease";
 import type { WorkerDependencies } from "./workerDependencies";
 
 /** Created Businesses' Activity Areas, so the web Worker can refresh the listings it caches. */
@@ -96,11 +97,7 @@ const toolResult = (value: unknown, isError = false) => ({
 });
 
 /** The flag releases the whole surface; without it the endpoint and its metadata do not exist. */
-export async function mcpReleased(env: Env) {
-  if (!env.FLAGS) return false;
-  const details = await env.FLAGS.getBooleanDetails("business-publication-mcp", false);
-  return !details.errorCode && details.value === true;
-}
+export const mcpReleased = (env: Env) => flagReleased(env.FLAGS, "business-publication-mcp");
 
 export function serveMcpMetadata(env: Env) {
   return Response.json({

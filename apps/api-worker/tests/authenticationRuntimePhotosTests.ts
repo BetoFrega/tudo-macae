@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import sharp from "sharp";
 import { start, classifiedsDatabase } from "./authenticationRuntimeHarness";
 
-test("qualified photo HTTP binds uploads to the session, preserves private/public routes and rejects controls or D1 failure", async () => {
+test("photo HTTP binds uploads to the session, preserves private/public routes and rejects controls or D1 failure", async () => {
   const worker = await start();
   const created = await worker.dispatchFetch("http://authentication.test/api/auth/sign-up/email", { method: "POST", headers: { "content-type": "application/json", "origin": "http://authentication.test" }, body: JSON.stringify({ email: "photos@example.com", password: "abc123" }) });
   const uid = z.object({ user: z.object({ id: z.string() }) }).parse(await created.json()).user.id;
@@ -114,7 +114,7 @@ test("qualified photo HTTP binds uploads to the session, preserves private/publi
   expect((await worker.dispatchFetch(`http://authentication.test/api/anuncios/photo-ad/fotos/${gifRecord.id}`)).status).toBe(200);
 });
 
-test("qualified legacy photo routes preserve historical image IDs and raw Unicode owner paths", async () => {
+test("legacy photo routes preserve historical image IDs and raw Unicode owner paths", async () => {
   const worker = await start();
   const created = await worker.dispatchFetch("http://authentication.test/api/auth/sign-up/email", { method: "POST", headers: { "content-type": "application/json", "origin": "http://authentication.test" }, body: JSON.stringify({ email: "legacy-photos@example.com", password: "abc123" }) });
   const uid = z.object({ user: z.object({ id: z.string() }) }).parse(await created.json()).user.id;

@@ -19,6 +19,9 @@ import { readAdministratorEmails, readInternalAccountIds } from "./lib/db/identi
 import { createBusinessInvitations } from "@tudomacae/advertiser-identity/businessInvitation";
 import { createClassifiedsBusinessInvitationStore } from "./lib/db/classifiedsBusinessInvitations";
 import { businessInvitationMail, businessInvitationReminderMail } from "./lib/businessInvitationMail";
+import { createAdministratorDigest } from "@tudomacae/advertiser-identity/administratorDigest";
+import { createClassifiedsAdministratorDigestStore } from "./lib/db/classifiedsAdministratorDigest";
+import { administratorDigestMail } from "./lib/administratorDigestMail";
 import { createClassifiedsBusinessClaimReminders } from "./lib/classifiedsBusinessClaimReminders";
 import { createD1RequestUsage, type D1RequestUsage } from "./lib/d1RequestUsage";
 
@@ -69,6 +72,12 @@ export function createProductionClassifiedsDependencies(env: Env & { PUBLIC_IMAG
       send: (message, stage) => env.EMAIL.send({ ...(stage === "reminder" ? businessInvitationReminderMail : businessInvitationMail)(message, env.PUBLIC_APP_ORIGIN), from: env.EMAIL_FROM }).then(() => undefined),
       now: Date.now,
       newToken: () => crypto.randomUUID(),
+    }),
+    administratorDigest: () => createAdministratorDigest({
+      store: createClassifiedsAdministratorDigestStore(persistence()),
+      administratorEmails: () => readAdministratorEmails(env.AUTHENTICATION_DB),
+      internalAccounts: () => readInternalAccountIds(env.AUTHENTICATION_DB),
+      send: (to, digest) => env.EMAIL.send({ ...administratorDigestMail(to, digest, env.PUBLIC_APP_ORIGIN), from: env.EMAIL_FROM }).then(() => undefined),
     }),
     classifiedsBusinessClaimReminders: (_, now) => createClassifiedsBusinessClaimReminders({
       persistence: persistence(), now, publicOrigin: env.PUBLIC_APP_ORIGIN,

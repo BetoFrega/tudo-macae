@@ -6,13 +6,13 @@ import { createClassifiedsIdentityTrashOperations } from "./db/classifiedsIdenti
 import { createClassifiedsOfferings } from "./classifiedsOfferings";
 import { createClassifiedsBusinessClaims } from "./classifiedsBusinessClaims";
 import { createClassifiedsBusinessInvitationStore } from "./db/classifiedsBusinessInvitations";
-import { businessClaimMails, type BusinessClaimMail } from "./businessClaimMail";
+import type { BusinessClaimMail } from "./businessClaimMail";
+import { createBusinessClaimNotifier } from "./businessClaimNotifier";
 import type { BusinessClaimPhotoStore } from "@tudomacae/advertiser-identity/businessClaim";
 import type { CatalogFlagDecision } from "@tudomacae/advertiser-identity/offeringCatalog";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createClassifiedsAds } from "./classifiedsAds";
-import { isSyntheticJourneyEmail } from "./humanChallenge";
 import type { OfferEvent } from "./offerEvents";
 import type { ClassifiedsPhotos } from "./classifiedsPhotoHttp";
 import supportedIcons from "./supportedIcons.json";
@@ -53,11 +53,6 @@ const icons = new Set(supportedIcons);
 function actorOfferEvents(actor: ClassifiedsActor | undefined, record: ((event: OfferEvent) => void) | undefined) {
   const internal = actor?.admin === true || actor?.editor === true ? { internalActor: true } : {};
   return (event: OfferEvent) => record?.({ ...event, ...internal });
-}
-
-/** A production journey's claim would page the administrators every day; owners are still told. */
-function withoutJourneyPages<T extends object>(actor: ClassifiedsActor | undefined, notices: T[]) {
-  return isSyntheticJourneyEmail(actor?.email) ? notices.filter(notice => !("audience" in notice)) : notices;
 }
 
 /** Only verified actors enter this composition: HTTP authentication builds them, and `syntheticJourney.ts` holds the one fixed actor. */
@@ -116,25 +111,8 @@ export function createClassifiedsCapabilities(dependencies: {
   const businessClaims = createClassifiedsBusinessClaims({ persistence, now, newId,
     photos: dependencies.claimPhotos, photosReleased: dependencies.claimPhotosReleased, contestsReleased: dependencies.claimContestsReleased,
     claimed: ({ businessId, ownerId }) => dependencies.recordOfferEvent?.({ name: "business_claimed", actorId: ownerId, identityId: businessId, identityType: "business" }),
-    notify: async (all) => {
-      const { sendMail, publicOrigin } = dependencies;
-      if (!sendMail || !publicOrigin) return;
-      const notices = withoutJourneyPages(actor, all);
-      let administrators: string[] = [];
-      let unresolved = 0;
-      if (notices.some(notice => "audience" in notice)) {
-        try {
-          administrators = await dependencies.administratorEmails?.() ?? [];
-        }
-        catch {
-          unresolved = 1;
-        }
-      }
-      const sent = await Promise.allSettled(notices.flatMap(notice => businessClaimMails(notice, publicOrigin, administrators)).map(sendMail));
-      const failed = sent.filter(result => result.status === "rejected").length + unresolved;
-      // The review already committed; a failed notice is reported, never retried by repeating the review.
-      if (failed > 0) console.warn(JSON.stringify({ severity: "WARNING", event: "business_claim_notice_failed", service: "api-worker", environment: dependencies.environment ?? "unknown", release: dependencies.release ?? "unknown", correlationId: dependencies.correlationId, outcome: "failed", count: failed }));
-    } });
+    notify: createBusinessClaimNotifier({ persistence, actorEmail: actor?.email, now, sendMail: dependencies.sendMail, publicOrigin: dependencies.publicOrigin, administratorEmails: dependencies.administratorEmails,
+      warn: (event, details) => console.warn(JSON.stringify({ severity: "WARNING", event, service: "api-worker", environment: dependencies.environment ?? "unknown", release: dependencies.release ?? "unknown", correlationId: dependencies.correlationId, outcome: "failed", ...details })) }) });
   const subcategories = createSubcategoryLifecycle({ subcategories: taxonomy.subcategories, activityAreas: { removeAll: profiles.removeActivityArea } });
   const categories = createCategoryLifecycle({ categories: taxonomy.categories, subcategories });
   const administration = createAdvertiserProfileAdministration({ store: createClassifiedsAdministrationStore({ persistence, now, newId, digest, photoUrl: dependencies.photoUrl }), now, digestConfirmationEvidence: digest });

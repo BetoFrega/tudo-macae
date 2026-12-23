@@ -47,7 +47,7 @@ export interface PublicationDraftTransaction {
   /** Merge profile fields and associate it with this publication atomically. */
   saveProfile(profileId: string, profile: PublicationProfileWrite): void;
   save(record: PublicationRecord): void;
-  updatePublication(fields: { publicationState: string; status?: string; slug?: string; updatedAt?: number }): void;
+  updatePublication(fields: { publicationState: string; status?: string; slug?: string; updatedAt?: number; publishedAt?: number }): void;
   deletePublication(): void;
 }
 

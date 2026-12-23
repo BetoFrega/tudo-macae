@@ -19,7 +19,7 @@ export interface DigestAd {
   testFixture?: true;
 }
 
-/** A claim notice nobody received: which Negócio it was about and who should have got it. */
+/** A claim notice that did not reach at least one of its recipients. */
 export interface NoticeFailure {
   businessId: string;
   businessTitle: string;
@@ -66,7 +66,8 @@ function digestOf(news: AdministratorDigestNews, since: number, through: number)
 
 /**
  * Tells every administrator, once per Macaé day from 8h, what appeared since the last check. A day without news
- * sends nothing. While no message goes out the check stays unsaved, so a later run repeats the same window.
+ * sends nothing. When every message fails the check stays unsaved, so a later run repeats the same window; without
+ * any administrator there is nobody to repeat it for.
  */
 export function createAdministratorDigest(dependencies: {
   store: AdministratorDigestStore;
@@ -90,7 +91,9 @@ export function createAdministratorDigest(dependencies: {
         const results = await Promise.allSettled(administrators.map(to => dependencies.send(to, digest)));
         sent = results.filter(result => result.status === "fulfilled").length;
         failed = results.length - sent;
-        if (administrators.length > 0 && sent === 0) throw new Error("No administrator received the daily digest.");
+        const refusal = results.find(result => result.status === "rejected");
+        // The first refusal carries the mail provider's cause, which the maintenance log classifies.
+        if (sent === 0 && refusal) throw refusal.reason;
       }
       await store.saveCheckedThrough(now);
       return { due: true, ...counts, sent, failed };

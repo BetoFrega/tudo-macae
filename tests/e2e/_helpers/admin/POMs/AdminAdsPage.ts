@@ -42,9 +42,13 @@ export class AdminAdsPage extends BasePage {
     return this.getByRole("columnheader", { name: "Anunciante", exact: true });
   }
 
+  get searchInput() {
+    return this.getByRole("searchbox", { name: "Buscar por título, anunciante, dono ou telefone" });
+  }
+
   /** Narrows the list, which shows only its first rows until asked for more. */
   async search(text: string) {
-    await this.getByRole("searchbox", { name: "Buscar por título, anunciante, dono ou telefone" }).fill(text);
+    await this.searchInput.fill(text);
   }
 
   get createdAtColumnHeader() {

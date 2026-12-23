@@ -85,7 +85,7 @@ test("marks a claimable Business", async () => {
 
 test("repeats the same window on the next run while no administrator received it", async () => {
   const { digest, state } = fixture({ noticeFailures: [failure(eight - hour)] }, { refuse: ["a@example.test", "b@example.test"] });
-  await expect(digest.run(eight)).rejects.toThrow("No administrator received");
+  await expect(digest.run(eight)).rejects.toThrow("refused");
   expect(state.checked).toBeUndefined();
 
   state.refuse = ["a@example.test"];

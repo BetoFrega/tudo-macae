@@ -36,7 +36,7 @@ export async function deleteAd(adId: string) {
       updateTag(tag);
     }
 
-    return { success: true as const, byAdministrator: user.isAdmin && ad.userId !== user.uid };
+    return { success: true as const, byAdministrator: user.isAdmin };
   }
   catch (error) {
     if (error instanceof Error && error.message === "Ad not found") {

@@ -70,6 +70,18 @@ describe("AdminAdList", () => {
     expect(window.location.search).toBe("");
   });
 
+  test("follows a link that brings the list back with another search", async () => {
+    const { rerender } = render(<AdminAdList ads={ads} />);
+    await userEvent.type(screen.getByRole("searchbox"), "ativo");
+
+    window.history.replaceState(null, "", "/admin/anuncios?busca=pausado");
+    rerender(<AdminAdList ads={ads} />);
+
+    expect(screen.getByRole("searchbox")).toHaveValue("pausado");
+    expect(screen.getByRole("link", { name: "Anúncio pausado" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Anúncio ativo" })).not.toBeInTheDocument();
+  });
+
   test("says when nothing matches", async () => {
     render(<AdminAdList ads={ads} />);
     await userEvent.type(screen.getByRole("searchbox"), "inexistente");

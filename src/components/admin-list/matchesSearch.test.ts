@@ -10,6 +10,7 @@ test.each([
   ["joana@example", true],
   ["padaria pedro", false],
   ["(22) 99999-1", true],
+  ["+55 (22) 99999-1234", true],
   ["99999", true],
   ["88888", false],
   ["22", false],

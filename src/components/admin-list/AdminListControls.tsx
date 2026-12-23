@@ -21,6 +21,7 @@ export function AdminListControls({ list, searchLabel, filterLabel, noun }: {
         <Input
           id={searchId}
           type="search"
+          className="ph-no-capture"
           autoComplete="off"
           value={list.query}
           onChange={event => list.search(event.target.value)}

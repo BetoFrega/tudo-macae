@@ -94,6 +94,7 @@ test.describe("Admin Ads", () => {
       await click(visible.getByRole("button", { name: "Excluir", exact: true }).filter({ visible: true }));
       await click(visible.getByRole("dialog").getByRole("button", { name: "Excluir", exact: true }));
       await expect(page).toHaveURL("/admin/anuncios");
+      await expect(adminAdsPage.searchInput).toHaveValue("");
       await adminAdsPage.search(adProfileFixture.title);
       await expect(adminAdsPage.getAdRow(pausedAdFixture.title)).toBeVisible();
       await expect(adminAdsPage.getAdRow(adFixture.title)).toBeHidden();

@@ -84,7 +84,9 @@ function sendAdministratorDigest(dependencies: WorkerDependencies, env: Env, ope
   const digest = dependencies.administratorDigest;
   if (!digest) return;
   return runTask(env, "classifieds.administrator_digest.send", operationId, async () => {
-    const { due, ...result } = await digest(env).run(now);
+    const { due, ...result } = { sent: 0, failed: 0, ...await digest(env).run(now) };
+    // The others received this window, so nothing repeats it for the administrators who did not.
+    if (result.failed > 0) console.warn(JSON.stringify({ severity: "WARNING", ...maintenanceEvent(env, "classifieds.administrator_digest.partially_sent", operationId), outcome: "failed", sent: result.sent, failed: result.failed }));
     return due ? result : undefined;
   });
 }

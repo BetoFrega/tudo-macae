@@ -2,8 +2,9 @@ import Link from "next/link";
 import { formatPhoneNumber } from "@tudomacae/advertiser-identity/phonePresentation";
 import type { OwnerAccount } from "./ownerAccount";
 
+/** Analytics must not capture the addresses and telephones these links show. */
 const linkStyle = `
-  text-primary underline-offset-4
+  ph-no-capture inline-flex min-h-6 items-center text-primary underline-offset-4
   hover:underline
 `;
 

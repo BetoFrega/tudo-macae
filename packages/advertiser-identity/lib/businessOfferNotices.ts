@@ -6,6 +6,13 @@ import type { BusinessReferralProgress } from "./businessReferrals";
 const offerNoticePrice = 10;
 /** A Business sends at most one notice in any window of this length, counted from its last send. */
 export const offerNoticeInterval = 7 * 24 * 60 * 60 * 1000;
+/**
+ * A spend whose delivery has not finished this long after it was recorded belongs to a request that
+ * ended mid-delivery, and holds neither its points nor the week. It must exceed the longest request
+ * that delivers: the web gives `offerNotices.send` 5 s (`packages/classifieds-client/client.ts`), and
+ * the Worker stops when its caller disconnects.
+ */
+export const offerNoticeDeliveryWindow = 60 * 1000;
 
 export interface OfferNoticeAd {
   id: string;
@@ -33,6 +40,8 @@ export interface OfferNoticeSpend {
   points: number;
   recipients: number;
   spentAt: number;
+  /** Set once delivery ends with at least one message accepted; absent while delivering or after a request ended mid-delivery. */
+  deliveredAt?: number | undefined;
 }
 
 export interface BusinessOfferNoticeStore {
@@ -50,8 +59,10 @@ export interface BusinessOfferNoticeStore {
   spend(spend: OfferNoticeSpend, guard: { earned: number; notBefore: number }): Promise<boolean>;
   /** Removes a spend whose notice reached nobody, returning its points and its weekly slot. */
   refund(id: string): Promise<void>;
-  /** Keeps on the spend how many messages the mail service accepted, so a repeated press reports that count. */
-  recordAccepted(id: string, recipients: number): Promise<void>;
+  /** Marks the delivery finished, keeping how many messages the mail service accepted, so a repeated press reports that count. */
+  finish(id: string, delivery: { recipients: number; deliveredAt: number }): Promise<void>;
+  /** Removes the Business's spends whose delivery never finished and that were recorded at or before `staleBefore`. */
+  releaseUnfinished(businessId: string, staleBefore: number): Promise<void>;
 }
 
 export interface OfferNoticeMessage {
@@ -80,7 +91,10 @@ export interface OfferNoticeQuote {
 export type OfferNoticeResult =
   | { outcome: "sent"; businessId: string; recipients: number; balance: number; replayed: boolean }
   | { outcome: "refused"; quote: OfferNoticeQuote }
-  | { outcome: "undelivered" };
+  /** No message was accepted, and the points were returned. */
+  | { outcome: "undelivered" }
+  /** The same press is still delivering; repeating it later answers how it ended. */
+  | { outcome: "pending" };
 
 /** Only an account that agreed to offers, with a confirmed address, other than the owner, receives the notice. */
 function recipientsOf(candidates: OfferNoticeCandidate[], ownerId: string | undefined) {
@@ -112,6 +126,7 @@ export function createBusinessOfferNotices(dependencies: {
   }
 
   async function assess(ad: OfferNoticeAd, business: AdvertiserProfileData) {
+    await store.releaseUnfinished(business.id, dependencies.now() - offerNoticeDeliveryWindow);
     const [[progress], candidates, lastSpentAt] = await Promise.all([
       dependencies.progress.assess([business]), store.favoriters(business.id), store.lastSpentAt(business.id),
     ]);
@@ -139,19 +154,28 @@ export function createBusinessOfferNotices(dependencies: {
       return (await assess(ad, business)).quote;
     },
 
-    /** `idempotencyKey` names one press of the confirm button: repeating it never charges or sends twice. */
+    /**
+     * `idempotencyKey` names one press of the confirm button: repeating it never charges or sends twice.
+     * A repeat while that press is still delivering answers pending; once its delivery window passes
+     * unfinished, the repeat returns the points and answers undelivered.
+     */
     async send(input: { adId: string; ownerId: string; idempotencyKey: string }): Promise<OfferNoticeResult> {
       const { ad, business } = await owned(input);
+      const earlier = await earlierSpend(input.idempotencyKey, business.id);
+      if (earlier && earlier.deliveredAt === undefined) {
+        if (earlier.spentAt > dependencies.now() - offerNoticeDeliveryWindow) return { outcome: "pending" };
+        await store.refund(earlier.id);
+        return { outcome: "undelivered" };
+      }
       const { quote, recipients, earned } = await assess(ad, business);
       const replayed = (spend: OfferNoticeSpend): OfferNoticeResult => ({ outcome: "sent", businessId: business.id, recipients: spend.recipients, balance: quote.balance, replayed: true });
-      const earlier = await earlierSpend(input.idempotencyKey, business.id);
       if (earlier) return replayed(earlier);
       if (quote.refusal) return { outcome: "refused", quote };
       const spentAt = dependencies.now();
       const spend = { id: input.idempotencyKey, businessId: business.id, adId: ad.id, points: offerNoticePrice, recipients: recipients.length, spentAt };
       if (!await store.spend(spend, { earned, notBefore: spentAt - offerNoticeInterval })) {
         const concurrent = await earlierSpend(input.idempotencyKey, business.id);
-        if (concurrent) return replayed(concurrent);
+        if (concurrent) return concurrent.deliveredAt === undefined ? { outcome: "pending" } : replayed(concurrent);
         return { outcome: "refused", quote: (await assess(ad, business)).quote };
       }
       const delivered = await Promise.allSettled(recipients.map(recipient => dependencies.deliver({
@@ -162,7 +186,7 @@ export function createBusinessOfferNotices(dependencies: {
         await store.refund(spend.id);
         return { outcome: "undelivered" };
       }
-      if (accepted < recipients.length) await store.recordAccepted(spend.id, accepted);
+      await store.finish(spend.id, { recipients: accepted, deliveredAt: dependencies.now() });
       return { outcome: "sent", businessId: business.id, recipients: accepted, balance: Math.max(0, quote.balance - offerNoticePrice), replayed: false };
     },
   };

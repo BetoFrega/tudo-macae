@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { createBusinessOfferNotices, offerNoticeInterval, type OfferNoticeCandidate, type OfferNoticeMessage, type OfferNoticeSpend } from "../businessOfferNotice";
+import { createBusinessOfferNotices, offerNoticeDeliveryWindow, offerNoticeInterval, type OfferNoticeCandidate, type OfferNoticeMessage, type OfferNoticeSpend } from "../businessOfferNotice";
 import { createOffersConsent, type OffersConsent } from "../offersConsent";
 import type { AdvertiserProfileData } from "../model";
 
@@ -9,7 +9,7 @@ const bolos: AdvertiserProfileData = { id: "bolos", userId: "ana", title: "Bolos
 const ad = { id: "bolo-de-pote", title: "Bolo de pote", slug: "bolo-de-pote", businessId: "bolos", ownerId: "ana", published: true, photoPath: "ad-images/bolo.jpg" };
 const consented = (userId: string, email = `${userId}@example.test`): OfferNoticeCandidate => ({ userId, email, emailVerified: true, consent: { granted: true, unsubscribeToken: `token-${userId}` } });
 
-function notices(options: { earned?: number; favoriters?: OfferNoticeCandidate[]; failing?: string[] } = {}) {
+function notices(options: { earned?: number; favoriters?: OfferNoticeCandidate[]; failing?: string[]; stalled?: boolean } = {}) {
   const spends = new Map<string, OfferNoticeSpend>();
   const sent: OfferNoticeMessage[] = [];
   let now = start;
@@ -19,6 +19,8 @@ function notices(options: { earned?: number; favoriters?: OfferNoticeCandidate[]
     now: () => now,
     progress: { assess: async () => [{ businessId: "bolos", hasWhatsapp: true, hasPublishedAd: true, validReferrals: 1, points: earned, balance: Math.max(0, earned - spent()) }] },
     deliver: async (message) => {
+      // A Worker that stops mid-delivery never comes back to finish the spend.
+      if (options.stalled) await new Promise(() => {});
       if (options.failing?.includes(message.to)) throw new Error("refused");
       sent.push(message);
     },
@@ -36,8 +38,13 @@ function notices(options: { earned?: number; favoriters?: OfferNoticeCandidate[]
       refund: async (id) => {
         spends.delete(id);
       },
-      recordAccepted: async (id, recipients) => {
-        spends.set(id, { ...spends.get(id)!, recipients });
+      finish: async (id, delivery) => {
+        spends.set(id, { ...spends.get(id)!, ...delivery });
+      },
+      releaseUnfinished: async (businessId, staleBefore) => {
+        for (const spend of spends.values()) {
+          if (spend.businessId === businessId && spend.deliveredAt === undefined && spend.spentAt <= staleBefore) spends.delete(spend.id);
+        }
       },
     },
   });
@@ -62,7 +69,7 @@ describe("new-ad notice", () => {
     ] });
     expect(await module.send({ ...owner, idempotencyKey: "press-1" })).toEqual({ outcome: "sent", businessId: "bolos", recipients: 1, balance: 10, replayed: false });
     expect(sent).toEqual([{ to: "bia@example.test", unsubscribeToken: "token-bia", businessTitle: "Bolos da Ana", ad: { id: ad.id, title: "Bolo de pote", slug: "bolo-de-pote", photoPath: "ad-images/bolo.jpg" } }]);
-    expect([...spends.values()]).toEqual([{ id: "press-1", businessId: "bolos", adId: ad.id, points: 10, recipients: 1, spentAt: start }]);
+    expect([...spends.values()]).toEqual([{ id: "press-1", businessId: "bolos", adId: ad.id, points: 10, recipients: 1, spentAt: start, deliveredAt: start }]);
   });
 
   test("repeating the same press neither charges nor writes again", async () => {
@@ -100,6 +107,26 @@ describe("new-ad notice", () => {
     const { module } = notices({ failing: ["caio@example.test"] });
     expect(await module.send({ ...owner, idempotencyKey: "k" })).toMatchObject({ outcome: "sent", recipients: 1 });
     expect(await module.send({ ...owner, idempotencyKey: "k" })).toMatchObject({ outcome: "sent", recipients: 1, replayed: true });
+  });
+
+  test("a press repeated while its delivery is unfinished is not reported as sent, and after the delivery window gets its points back", async () => {
+    const { module, sent, spends, later } = notices({ stalled: true });
+    void module.send({ ...owner, idempotencyKey: "k" });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(await module.send({ ...owner, idempotencyKey: "k" })).toEqual({ outcome: "pending" });
+    later(offerNoticeDeliveryWindow);
+    expect(await module.send({ ...owner, idempotencyKey: "k" })).toEqual({ outcome: "undelivered" });
+    expect(sent).toEqual([]);
+    expect(spends.size).toBe(0);
+  });
+
+  test("a delivery that never finished holds neither the points nor the week for a new press", async () => {
+    const stalled = notices({ stalled: true });
+    void stalled.module.send({ ...owner, idempotencyKey: "lost" });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(await stalled.module.quote(owner)).toMatchObject({ balance: 10, refusal: "weekly-limit" });
+    stalled.later(offerNoticeDeliveryWindow);
+    expect(await stalled.module.quote(owner)).toEqual({ businessId: "bolos", businessTitle: "Bolos da Ana", adId: ad.id, adTitle: "Bolo de pote", price: 10, balance: 20, recipients: 2 });
   });
 
   test("hides the notice of an Ad that is paused or owned by someone else", async () => {

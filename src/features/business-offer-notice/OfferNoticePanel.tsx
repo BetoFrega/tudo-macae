@@ -69,6 +69,10 @@ export function OfferNoticePanel({ quote: initial }: { quote: OfferNoticeQuote }
       setError("Não deu para confirmar o envio. Tente de novo: se ele já tiver saído, você não paga outra vez.");
       return;
     }
+    if (result.outcome === "pending") {
+      setError("O envio ainda está em andamento. Tente de novo em 1 minuto para ver como terminou: você não paga outra vez.");
+      return;
+    }
     setOpen(false);
     if (result.outcome === "sent") {
       setSent({ recipients: result.recipients, balance: result.balance });

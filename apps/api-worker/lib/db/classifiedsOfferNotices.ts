@@ -3,10 +3,13 @@ import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence"
 import { data } from "./classifiedsAdsRecords";
 import { profileData } from "./classifiedsSupport";
 
-type SpendRow = { id: string; business_id: string; ad_id: string; points: number; recipients: number; spent_at: number };
+type SpendRow = { id: string; business_id: string; ad_id: string; points: number; recipients: number; spent_at: number; delivered_at: number | null };
 export type ContactableAccounts = (ids: readonly string[]) => Promise<Map<string, { email: string; emailVerified: boolean }>>;
 
-const spend = (row: SpendRow): OfferNoticeSpend => ({ id: row.id, businessId: row.business_id, adId: row.ad_id, points: row.points, recipients: row.recipients, spentAt: row.spent_at });
+const spend = (row: SpendRow): OfferNoticeSpend => ({
+  id: row.id, businessId: row.business_id, adId: row.ad_id, points: row.points, recipients: row.recipients, spentAt: row.spent_at,
+  ...(row.delivered_at === null ? {} : { deliveredAt: row.delivered_at }),
+});
 
 export function createClassifiedsOfferNoticeStore(dependencies: { persistence: ClassifiedsPersistence; database: D1Database; accounts: ContactableAccounts }): BusinessOfferNoticeStore {
   const { database, persistence } = dependencies;
@@ -47,7 +50,7 @@ export function createClassifiedsOfferNoticeStore(dependencies: { persistence: C
       return row?.spent_at ?? undefined;
     },
     async findSpend(id) {
-      const row = await database.prepare("SELECT id, business_id, ad_id, points, recipients, spent_at FROM classifieds_point_spends WHERE id = ?").bind(id).first<SpendRow>();
+      const row = await database.prepare("SELECT id, business_id, ad_id, points, recipients, spent_at, delivered_at FROM classifieds_point_spends WHERE id = ?").bind(id).first<SpendRow>();
       return row && spend(row);
     },
     async spend(value, guard) {
@@ -63,8 +66,11 @@ export function createClassifiedsOfferNoticeStore(dependencies: { persistence: C
     async refund(id) {
       await database.prepare("DELETE FROM classifieds_point_spends WHERE id = ?").bind(id).run();
     },
-    async recordAccepted(id, recipients) {
-      await database.prepare("UPDATE classifieds_point_spends SET recipients = ? WHERE id = ?").bind(recipients, id).run();
+    async finish(id, delivery) {
+      await database.prepare("UPDATE classifieds_point_spends SET recipients = ?, delivered_at = ? WHERE id = ?").bind(delivery.recipients, delivery.deliveredAt, id).run();
+    },
+    async releaseUnfinished(businessId, staleBefore) {
+      await database.prepare("DELETE FROM classifieds_point_spends WHERE business_id = ? AND delivered_at IS NULL AND spent_at <= ?").bind(businessId, staleBefore).run();
     },
   };
 }

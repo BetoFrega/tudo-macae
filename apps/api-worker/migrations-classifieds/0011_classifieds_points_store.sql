@@ -1,5 +1,5 @@
 CREATE TABLE classifieds_referral_credits ( referrer_id TEXT NOT NULL, referred_id TEXT NOT NULL, credited_at INTEGER NOT NULL, PRIMARY KEY (referrer_id, referred_id) );
-CREATE TABLE classifieds_point_spends ( id TEXT PRIMARY KEY, business_id TEXT NOT NULL, ad_id TEXT NOT NULL, points INTEGER NOT NULL CHECK (points > 0), recipients INTEGER NOT NULL, spent_at INTEGER NOT NULL );
+CREATE TABLE classifieds_point_spends ( id TEXT PRIMARY KEY, business_id TEXT NOT NULL, ad_id TEXT NOT NULL, points INTEGER NOT NULL CHECK (points > 0), recipients INTEGER NOT NULL, spent_at INTEGER NOT NULL, delivered_at INTEGER );
 CREATE INDEX classifieds_point_spends_business ON classifieds_point_spends (business_id, spent_at);
 CREATE TABLE classifieds_offers_consents ( user_id TEXT PRIMARY KEY, granted INTEGER NOT NULL CHECK (granted IN (0, 1)), source TEXT NOT NULL CHECK (source IN ('signup', 'preferences', 'email-link')), changed_at INTEGER NOT NULL, unsubscribe_token TEXT NOT NULL UNIQUE );
 CREATE TRIGGER classifieds_profile_points AFTER DELETE ON classifieds_records WHEN OLD.kind = 'profile' BEGIN DELETE FROM classifieds_referral_credits WHERE referrer_id = OLD.id; DELETE FROM classifieds_point_spends WHERE business_id = OLD.id; END;

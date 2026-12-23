@@ -43,8 +43,8 @@ test("a notice charges 10 points once per press, reaches only consenting confirm
   const repeated = await capability("offerNotices.send", { adId: "bolo", idempotencyKey: key }, { ...owner, accounts });
   expect(repeated.value).toMatchObject({ outcome: "sent", replayed: true, balance: 10 });
   expect(repeated.mails).toEqual([]);
-  expect((await (await classifiedsDatabase()).prepare("SELECT business_id, ad_id, points, recipients, spent_at FROM classifieds_point_spends").all()).results)
-    .toEqual([{ business_id: "bolos", ad_id: "bolo", points: 10, recipients: 1, spent_at: now }]);
+  expect((await (await classifiedsDatabase()).prepare("SELECT business_id, ad_id, points, recipients, spent_at, delivered_at FROM classifieds_point_spends").all()).results)
+    .toEqual([{ business_id: "bolos", ad_id: "bolo", points: 10, recipients: 1, spent_at: now, delivered_at: now }]);
 
   const blocked = await capability("offerNotices.send", { adId: "bolo", idempotencyKey: crypto.randomUUID() }, { ...owner, accounts, now: now + 6 * day });
   expect(blocked.value).toMatchObject({ outcome: "refused", quote: { refusal: "weekly-limit", nextAvailableAt: now + 7 * day, balance: 10 } });
@@ -58,6 +58,25 @@ test("two different presses racing in the same week charge once", async () => {
   const presses = await Promise.all([crypto.randomUUID(), crypto.randomUUID()].map(key => capability("offerNotices.send", { adId: "bolo", idempotencyKey: key }, { ...owner, accounts })));
   expect(presses.map(press => z.object({ outcome: z.string() }).loose().parse(press.value).outcome).sort()).toEqual(["refused", "sent"]);
   expect((await (await classifiedsDatabase()).prepare("SELECT count(*) AS spends FROM classifieds_point_spends").first())).toEqual({ spends: 1 });
+});
+
+test("a press whose delivery never finished is never reported as sent, and after a minute gives its points and week back", async () => {
+  await seedStore();
+  const database = await classifiedsDatabase();
+  const [replayed, abandoned] = [crypto.randomUUID(), crypto.randomUUID()];
+  // The rows a request leaves when the Worker stops between recording the spend and finishing delivery.
+  for (const key of [replayed, abandoned]) await database.prepare("INSERT INTO classifieds_point_spends (id, business_id, ad_id, points, recipients, spent_at) VALUES (?, 'bolos', 'bolo', 10, 1, ?)").bind(key, now).run();
+  const minute = 60 * 1000;
+
+  expect((await capability("offerNotices.send", { adId: "bolo", idempotencyKey: replayed }, { ...owner, accounts, now: now + minute - 1 })).value).toEqual({ outcome: "pending" });
+  expect(quote.parse((await capability("offerNotices.quote", { adId: "bolo" }, { ...owner, accounts, now: now + minute - 1 })).value)).toMatchObject({ balance: 0, refusal: "weekly-limit" });
+
+  const undelivered = await capability("offerNotices.send", { adId: "bolo", idempotencyKey: replayed }, { ...owner, accounts, now: now + minute });
+  expect(undelivered.value).toEqual({ outcome: "undelivered" });
+  expect(undelivered.mails).toEqual([]);
+  expect(quote.parse((await capability("offerNotices.quote", { adId: "bolo" }, { ...owner, accounts, now: now + minute })).value))
+    .toEqual({ businessId: "bolos", businessTitle: "Bolos da Ana", adId: "bolo", adTitle: "Bolo de pote", price: 10, balance: 20, recipients: 1 });
+  expect(await database.prepare("SELECT count(*) AS spends FROM classifieds_point_spends").first()).toEqual({ spends: 0 });
 });
 
 test("the points store is closed with its flag off, to visitors and to other accounts, while the e-mail link always revokes", async () => {

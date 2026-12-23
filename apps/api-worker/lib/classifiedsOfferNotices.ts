@@ -67,6 +67,7 @@ export function createClassifiedsOfferNotices(dependencies: {
       dependencies.recordOfferEvent({ name: "business_offer_notice_sent", actorId: actor.uid, businessId: result.businessId, adId, recipients: result.recipients });
     }
     else if (result.outcome === "refused") report({ outcome: "refused", reason: result.quote.refusal });
+    else if (result.outcome === "pending") report({ outcome: "pending" });
     // Every message was refused by the mail service; the spend was returned, so the owner can try again.
     else if (result.outcome === "undelivered") report({ severity: "ERROR", outcome: "failed" }, console.error);
     return result;

@@ -16,7 +16,8 @@ export async function run(module: { createBusinessOfferNotices: typeof createBus
       findSpend: async () => null,
       spend: async () => true,
       refund: async () => undefined,
-      recordAccepted: async () => undefined,
+      finish: async () => undefined,
+      releaseUnfinished: async () => undefined,
     },
   });
   assert.equal((await notices.quote({ adId: "ad", ownerId: "owner" })).recipients, 1);

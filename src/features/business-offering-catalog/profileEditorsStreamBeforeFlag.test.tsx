@@ -24,6 +24,7 @@ vi.mock("@/features/advertiser-profile/identityTypeChoices", () => ({
   identityTypeChoices: async () => ({ personalAvailable: true }),
   withCurrentIdentityType: (choices: { personalAvailable: boolean }) => choices,
 }));
+vi.mock("@/integrations/advertiser-identity/contentModerationVisibility", () => ({ contentModerationVisible: async () => false }));
 // The flag provider never answers, as when PostHog hangs until its timeout.
 vi.mock("@/packages/classifieds-api/offerings", () => ({ offeringCatalogAvailable: () => new Promise(() => {}) }));
 

@@ -8,7 +8,7 @@ import { createClassifiedsBusinessClaims } from "./classifiedsBusinessClaims";
 import { createClassifiedsBusinessInvitationStore } from "./db/classifiedsBusinessInvitations";
 import type { BusinessClaimMail } from "./businessClaimMail";
 import { createBusinessClaimNotifier } from "./businessClaimNotifier";
-import { createClassifiedsModeration, createModerationNotifier, notifyingIdentityDeletion, type ModerationAccounts } from "./classifiedsModeration";
+import { createClassifiedsModeration, createModerationNotifier, notifyingIdentityDeletion, type ModerationAccounts, type PurgeCachedPhotos } from "./classifiedsModeration";
 import { withoutWithheldModeration } from "@tudomacae/advertiser-identity/moderation";
 import type { BusinessClaimPhotoStore } from "@tudomacae/advertiser-identity/businessClaim";
 import type { CatalogFlagDecision } from "@tudomacae/advertiser-identity/offeringCatalog";
@@ -72,6 +72,8 @@ export function createClassifiedsCapabilities(dependencies: {
   administratorEmails?: () => Promise<string[]>;
   /** Names and addresses behind account ids, and role changes; absent, owners get no moderation notice. */
   moderationAccounts?: ModerationAccounts;
+  /** Absent, hiding leaves cached photos to the image CDN. */
+  purgeCachedPhotos?: PurgeCachedPhotos;
   /** Private storage for claim photos; absent makes photo claims unavailable. */
   claimPhotos?: BusinessClaimPhotoStore;
   /** The `business-claim-photo` release decision; absent keeps photo claims closed. */

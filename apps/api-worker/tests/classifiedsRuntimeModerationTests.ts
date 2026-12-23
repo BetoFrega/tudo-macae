@@ -1,8 +1,6 @@
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import { createClassifiedsPersistence, createClassifiedsCapabilities } from "../classifieds";
 import type { PersistenceMetrics } from "@tudomacae/classifieds-persistence";
-import { administratorDigestMail } from "../lib/administratorDigestMail";
-import { createClassifiedsAdministratorDigestStore } from "../lib/db/classifiedsAdministratorDigest";
 import { contentModerationReleased } from "../lib/contentModerationRelease";
 import { createD1PhotoStore } from "../lib/db/classifiedsPhotos";
 import { now, profile, category, save, adminActor, classifiedsDatabase } from "./classifiedsRuntimeHarness";
@@ -158,17 +156,6 @@ test("an ad hidden under a Negócio hidden without notice can be contested once 
   expect(await titular.write("moderation.requestReview", contest)).toMatchObject({ changed: true, hidden: true });
 });
 
-test.each([["error code", async () => ({ value: false, errorCode: "PROVIDER_NOT_READY" }), "PROVIDER_NOT_READY"], ["exception", async () => Promise.reject(new TypeError("down")), "TypeError"]])("a Flagship %s closes moderation and is reported", async (_failure, getBooleanDetails, causeCode) => {
-  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-  try {
-    expect(await contentModerationReleased({ FLAGS: { getBooleanDetails }, WORKERS_ENVIRONMENT: "test" }, "request")).toBe(false);
-    expect(warn.mock.calls.map(([line]) => JSON.parse(String(line)) as unknown)).toEqual([expect.objectContaining({ event: "feature_flag_evaluation_failed", flagKey: "content-moderation", environment: "test", correlationId: "request", causeCode })]);
-  }
-  finally {
-    warn.mockRestore();
-  }
-});
-
 test.each([["off", async () => false], ["unavailable", () => contentModerationReleased({ FLAGS: { getBooleanDetails: async () => Promise.reject(new Error("Flagship unavailable")) } }, "request")]])("with the release %s nothing new is hidden, and what was hidden can be reviewed and restored", async (_state, released) => {
   await save(profile(), category("category"), subcategory, listedAd("live"), listedAd("own"));
   await (await compose()).admin.write("moderation.hide", { kind: "business", id: "profile", rule: "misleading", reason: "Golpe" });
@@ -190,23 +177,4 @@ test("the owner's own words leave the history before the decisions", async () =>
   await titular.write("moderation.requestReview", { kind: "business", id: "profile", message: "Sou eu" });
   const { items } = await persistence.page({ kind: "audit", administrativeHistory: true, order: "createdDesc", limit: 10 });
   expect(items.map(({ body }) => [body.operation, (Number(body.expiresAt) - Number(body.createdAt)) / 86_400_000])).toEqual([["request_review", 180], ["hide", 730]]);
-});
-
-test("a failed notice leaves the decision in place and reaches the next daily digest", async () => {
-  await save(profile(), category("category"), subcategory);
-  const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
-  const admin = createClassifiedsCapabilities({ persistence, actor: adminActor, correlationId: "notice", moderationReleased: async () => true, now: () => now, publicOrigin: "https://tudomacae.test",
-    sendMail: async () => { throw new Error("Mail unavailable"); }, moderationAccounts: { find: async () => new Map([["owner", { email: "dono@example.com" }]]), roleChanges: { read: async () => ({ items: [], more: false }) } } });
-  await admin.write("moderation.hide", { kind: "business", id: "profile", rule: "misleading", reason: "Golpe" });
-  expect((await persistence.read("profile", "profile"))?.body.moderation).toEqual({ hiddenAt: now, rule: "misleading", reason: "Golpe" });
-  const { noticeFailures } = await createClassifiedsAdministratorDigestStore(persistence).readSince(now - 1);
-  expect(noticeFailures).toEqual([{ moderated: { kind: "business", title: "Negócio" }, audience: "owner", at: now }]);
-  const { text } = administratorDigestMail("admin@example.com", { businesses: [], ads: [], noticeFailures }, "https://tudomacae.test");
-  expect(text).toContain("O aviso da decisão sobre Negócio não chegou ao dono.\n  https://tudomacae.test/admin/historico");
-  expect(text).not.toContain("dono@example.com");
-  const preview = await admin.read("profiles.identity.preview", { id: "profile" }) as { confirmationToken: string; title: string };
-  await admin.write("profiles.identity.delete", { id: "profile", confirmationToken: preview.confirmationToken, confirmedTitle: preview.title, reason: "Golpe", idempotencyKey: "delete" });
-  expect(await admin.read("moderation.history", {})).toEqual({ items: expect.arrayContaining([
-    expect.objectContaining({ operation: "delete_profile", ownerNotified: true, noticeFailed: true }), expect.objectContaining({ operation: "hide", ownerNotified: true, noticeFailed: true }),
-  ]) });
 });

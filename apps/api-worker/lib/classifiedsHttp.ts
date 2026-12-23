@@ -1,5 +1,6 @@
 import { businessClaimContestsReleased, businessClaimPhotosReleased } from "./businessClaimRelease";
 import { businessReferralProgramReleased } from "./businessReferralRelease";
+import type { PurgeCachedPhotos } from "./classifiedsModeration";
 import { contentModerationReleased } from "./contentModerationRelease";
 import { createR2BusinessClaimPhotoStore } from "./storage/businessClaimPhotos";
 import { OfferingCatalogError, type CatalogFlagDecision } from "@tudomacae/advertiser-identity/offeringCatalog";
@@ -100,6 +101,7 @@ function writeEvent(env: Env, request: Request) {
 type CapabilityDependencies = {
   request: Request; env: Env; accounts: D1Database; persistence: ClassifiedsPersistence; database?: D1Database;
   photoUrl?: (path: string) => string; photos?: ClassifiedsPhotos;
+  purgeCachedPhotos?: PurgeCachedPhotos | undefined;
   offeringFlag?: (id: string) => Promise<CatalogFlagDecision>;
   recordOfferEvent?: (event: OfferEvent) => void;
   canonicalCache?: Cache;
@@ -136,6 +138,7 @@ export function classifiedsCapabilitiesFor(actor: ClassifiedsActor | undefined, 
     ...(env.BUSINESS_CLAIM_PHOTOS as R2Bucket | undefined ? { claimPhotos: createR2BusinessClaimPhotoStore(env.BUSINESS_CLAIM_PHOTOS) } : {}),
     claimPhotosReleased: () => businessClaimPhotosReleased(env.FLAGS),
     claimContestsReleased: () => businessClaimContestsReleased(env.FLAGS),
+    ...(dependencies.purgeCachedPhotos ? { purgeCachedPhotos: dependencies.purgeCachedPhotos } : {}),
     moderationReleased: () => contentModerationReleased(env, request.headers.get("x-request-id")),
   }), request, dependencies.canonicalCache, (operation, count) => console.error(JSON.stringify({ event: "classifieds_canonical_purge", ...event, operation, outcome: "failed", count }))),
   dependencies.searchChanges, request.headers.get("x-request-id") ?? undefined, (operation, count, error) => console.error(JSON.stringify({ event: "site_search_change_publish", ...event, operation, outcome: "failed", count, errorName: error instanceof Error ? error.name : "unknown" })));

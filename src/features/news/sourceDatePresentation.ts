@@ -1,6 +1,6 @@
 import { formatSaoPauloDateTime } from "@tudomacae/civil-time";
 
-export interface SourceDatePresentationInput {
+interface SourceDatePresentationInput {
   reportedAt?: number | null;
   accessedAt?: number;
 }

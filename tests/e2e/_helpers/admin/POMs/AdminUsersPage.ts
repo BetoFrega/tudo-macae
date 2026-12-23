@@ -33,6 +33,11 @@ export class AdminUsersPage extends BasePage {
     return this.emailColumnHeader.getByRole("link", { name: "Email", exact: true });
   }
 
+  /** Narrows the list, which shows only its first rows until asked for more. */
+  async search(text: string) {
+    await this.getByRole("searchbox", { name: "Buscar por nome ou e-mail" }).fill(text);
+  }
+
   getUserRow(email: string) {
     return this.getByRole("row").filter({ hasText: email });
   }

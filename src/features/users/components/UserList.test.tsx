@@ -8,6 +8,7 @@ import { UserList } from "./UserList";
 const { setRoleClaim } = vi.hoisted(() => ({ setRoleClaim: vi.fn() }));
 
 vi.mock("@/features/users/actions/setRoleClaim", () => ({ setRoleClaim }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(window.location.search) }));
 
 function makeUser(overrides: Partial<UserRecord> & { uid: string }): UserRecord {
   return {
@@ -129,9 +130,7 @@ describe("UserList", () => {
       true,
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent(
-      `Acesso editorial atualizado para ${adminUser.email}.`,
-    );
+    expect(screen.getByText(`Acesso editorial atualizado para ${adminUser.email}.`)).toHaveRole("status");
   });
 
   test("revoking the editor role sends the revocation", async () => {

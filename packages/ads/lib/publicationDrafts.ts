@@ -186,7 +186,7 @@ export function buildPublicationDrafts({ store, now }: PublicationDraftDependenc
           if (!hasPublishableProfile(profile)) throw new AdOperationError("conflict", "Complete o nome e um contato do perfil antes de publicar.");
           assertProfileReviewed(profile, reviewed);
         }
-        transaction.updatePublication({ publicationState: "published", status: "active" });
+        transaction.updatePublication({ publicationState: "published", status: "active", publishedAt: now() });
         return true;
       });
     },

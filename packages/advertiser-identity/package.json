@@ -26,6 +26,7 @@
     "./identityDeletion": "./identityDeletion.ts",
     "./identityTrash": "./identityTrash.ts",
     "./supplySnapshot": "./supplySnapshot.ts",
+    "./administratorDigest": "./administratorDigest.ts",
     "./businessClaim": "./businessClaim.ts",
     "./businessInvitation": "./businessInvitation.ts",
     "./businessReferral": "./businessReferral.ts",

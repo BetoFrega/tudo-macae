@@ -12,5 +12,6 @@ import "./classifiedsRuntimeIdentityTests";
 import "./classifiedsRuntimeIdentityTypeTests";
 import "./classifiedsRuntimeBusinessClaimTests";
 import "./classifiedsRuntimeBusinessInvitationTests";
+import "./classifiedsRuntimeAdministratorDigestTests";
 import "./classifiedsRuntimeSiteSearchTests";
 import "./classifiedsRuntimeIdentityTrashTests";

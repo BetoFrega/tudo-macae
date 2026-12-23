@@ -55,8 +55,8 @@ test.each([
   expect(configuration.secrets.required).toEqual(environment === "production" ? ["BETTER_AUTH_SECRET", "TURNSTILE_SECRET"] : ["BETTER_AUTH_SECRET"]);
   expect(configuration.observability.logs.invocation_logs).toBe(false);
   expect(configuration.observability.traces.enabled).toBe(false);
-  // Hourly Classifieds maintenance: photo sweep and audit expiry.
-  expect(configuration.triggers.crons).toEqual(["23 * * * *"]);
+  // Hourly maintenance, on the hour because the administrators' daily digest leaves at 8h in Macaé.
+  expect(configuration.triggers.crons).toEqual(["0 * * * *"]);
   expect(configuration.d1_databases.map(({ binding, database_id, database_name }: Record<string, string>) => ({ binding, database_id, database_name }))).toEqual([
     { binding: "AUTHENTICATION_DB", database_id: authenticationId, database_name: `tudo-macae-authentication-${environment}` },
     { binding: "CLASSIFIEDS_DB", database_id: classifiedsId, database_name: `tudo-macae-classifieds-${environment}` },

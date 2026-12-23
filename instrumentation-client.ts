@@ -15,9 +15,9 @@ const AUTOMATIC_PATHNAME_PROPERTIES = [
   "$prev_pageview_pathname",
 ] as const;
 
-/** Typed searches: the business catalog name filter and the site search query. */
+/** Typed searches: the business catalog name filter, the administrative lists and the site search query. */
 function privateSearchParameters(url: URL) {
-  return ["nome", ...(/^\/busca\/?$/u.test(url.pathname) ? ["q"] : [])];
+  return ["nome", "busca", ...(/^\/busca\/?$/u.test(url.pathname) ? ["q"] : [])];
 }
 
 function sanitizePrivateUrl(value: unknown): unknown {

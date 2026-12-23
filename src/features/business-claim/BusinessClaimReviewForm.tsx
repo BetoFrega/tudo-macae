@@ -4,6 +4,7 @@ import { useActionState, useId, useState } from "react";
 import { Button } from "@tudomacae/react-primitives/button";
 import { Label } from "@tudomacae/react-primitives/label";
 import { Textarea } from "@tudomacae/react-primitives/textarea";
+import { useAnnounceDecision } from "./BusinessClaimDecisions";
 import { reviewBusinessClaim } from "./actions";
 import type { BusinessClaimReviewState } from "./formState";
 
@@ -60,21 +61,22 @@ function RejectionReason({ id, error }: { id: string; error: string | undefined 
 }
 
 const outcomeLabels = { approved: "Aprovar e transferir a página", rejected: "Recusar" } as const;
-const reviewedMessages = { approved: "Pedido aprovado. A página agora é do solicitante.", rejected: "Pedido recusado." } as const;
+/** Both decisions e-mail the claimant. */
+const reviewedMessage = (outcome: "approved" | "rejected", person: string, title: string) => outcome === "approved"
+  ? `Pedido aprovado. ${title} agora é de ${person}. A pessoa recebe um e-mail com a decisão.`
+  : `Pedido de ${person} para assumir ${title} recusado. A pessoa recebe um e-mail com o motivo.`;
 
 /** Nothing is preselected because approval hands the page over; approval requires naming how control was confirmed and rejection a reason the claimant will read. */
-export function BusinessClaimReviewForm({ businessId, claimId, evidence, contest = false, revision, operationId }: { businessId: string; claimId: string; evidence: "cnpj" | "photos"; contest?: boolean; revision: number; operationId: string }) {
-  const [state, action, pending] = useActionState(reviewBusinessClaim, initial);
+export function BusinessClaimReviewForm({ businessId, title, person, claimId, evidence, contest = false, revision, operationId }: { businessId: string; title: string; person: string; claimId: string; evidence: "cnpj" | "photos"; contest?: boolean; revision: number; operationId: string }) {
+  const announce = useAnnounceDecision();
+  const [state, action, pending] = useActionState(async (previous: BusinessClaimReviewState, form: FormData) => {
+    const result = await reviewBusinessClaim(previous, form);
+    if (result.status === "reviewed") announce(reviewedMessage(result.outcome, person, title || "o negócio"));
+    return result;
+  }, initial);
   const [outcome, setOutcome] = useState<"approved" | "rejected">();
   const id = useId();
-  if (state.status === "reviewed") return (
-    <p
-      role="status"
-      className="font-medium"
-    >
-      {reviewedMessages[state.outcome]}
-    </p>
-  );
+  if (state.status === "reviewed") return null;
   const errors = state.status === "error" ? state.fieldErrors : {};
   const approving = outcome === "approved";
   return (

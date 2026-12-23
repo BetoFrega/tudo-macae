@@ -1,4 +1,5 @@
 import type { BusinessClaimNotice } from "@tudomacae/advertiser-identity/businessClaim";
+import type { WaitingBusinessClaim } from "@tudomacae/advertiser-identity/businessClaimReminder";
 import type { AuthenticationMail } from "./workerDependencies";
 
 export type BusinessClaimMail = Omit<AuthenticationMail, "from">;
@@ -32,9 +33,28 @@ function ownerMail(notice: Extract<BusinessClaimNotice, { ownerEmail: string }>,
   };
 }
 
-/** Points each administrator to the review queue; the claimant's identity and evidence stay in /admin, out of the inbox. */
+/** The queue scrolls to the request this names; `/admin/reivindicacoes` renders the same id. */
+function reviewUrl(businessId: string, publicOrigin: string) {
+  return new URL(`/admin/reivindicacoes#pedido-${encodeURIComponent(businessId)}`, publicOrigin).href;
+}
+
+/** The daily reminder of requests nobody decided; like the first notice, it names only the Business. */
+export function businessClaimReminderMail(to: string, waiting: readonly WaitingBusinessClaim[], publicOrigin: string): BusinessClaimMail {
+  const one = waiting.length === 1;
+  const items = waiting.map(entry => ({ title: entry.title || "Negócio sem nome", waited: entry.waited, url: reviewUrl(entry.businessId, publicOrigin) }));
+  const opening = one ? "Este pedido para assumir um negócio espera a sua decisão:" : "Estes pedidos para assumir negócios esperam a sua decisão:";
+  const closing = "Você recebe este lembrete uma vez por dia, até alguém decidir.";
+  return {
+    to,
+    subject: one ? `${items[0]!.title} espera a sua decisão ${items[0]!.waited}` : `${items.length} pedidos de negócios esperam a sua decisão`,
+    text: [opening, ...items.map(item => `${item.title}, enviado ${item.waited}\n${item.url}`), closing].join("\n\n"),
+    html: `<p>${opening}</p><ul>${items.map(item => `<li><a href="${escapeHtml(item.url)}">${escapeHtml(item.title)}</a>, enviado ${item.waited}</li>`).join("")}</ul><p>${closing}</p>`,
+  };
+}
+
+/** Points each administrator to the request in the review queue; the claimant's identity and evidence stay in /admin, out of the inbox. */
 function administratorMails(notice: Extract<BusinessClaimNotice, { audience: "administrators" }>, title: string, publicOrigin: string, administratorEmails: readonly string[]): BusinessClaimMail[] {
-  const url = new URL("/admin/reivindicacoes", publicOrigin).href;
+  const url = reviewUrl(notice.businessId, publicOrigin);
   const message = {
     claim_opened: { subject: `Novo pedido para assumir ${title}`, line: `Alguém pediu para assumir a página de ${title} no Tudo Macaé.` },
     contest_opened: { subject: `Nova contestação de ${title}`, line: `Alguém contestou quem administra a página de ${title} no Tudo Macaé.` },
@@ -45,7 +65,7 @@ function administratorMails(notice: Extract<BusinessClaimNotice, { audience: "ad
     to,
     subject: message.subject,
     text: `${message.line}\n${closing}\n${url}`,
-    html: `<p>${escapeHtml(message.line)}</p><p>${escapeHtml(closing)}</p><p><a href="${escapeHtml(url)}">Abrir os pedidos</a></p>`,
+    html: `<p>${escapeHtml(message.line)}</p><p>${escapeHtml(closing)}</p><p><a href="${escapeHtml(url)}">Abrir o pedido</a></p>`,
   }));
 }
 

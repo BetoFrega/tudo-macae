@@ -86,3 +86,13 @@ export function formatSaoPauloDateTimeInput(epoch: number): string {
     + `T${String(Number(parts.get("hour")) % 24).padStart(2, "0")}`
     + `:${parts.get("minute")}`;
 }
+
+const hourMs = 60 * 60 * 1000;
+
+/** Says how long ago an instant was in whole hours, then whole days from 48 hours on (`há 5 horas`, `há 3 dias`). */
+export function formatElapsed(since: number, now: number): string {
+  const hours = Math.floor((now - since) / hourMs);
+  if (hours < 1) return "há menos de 1 hora";
+  if (hours < 48) return hours === 1 ? "há 1 hora" : `há ${hours} horas`;
+  return `há ${Math.floor(hours / 24)} dias`;
+}

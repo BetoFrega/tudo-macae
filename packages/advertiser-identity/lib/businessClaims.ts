@@ -14,6 +14,8 @@ export interface PendingBusinessClaims {
   title: string;
   revision: number;
   claims: BusinessClaim[];
+  /** The phones the page shows now. Empty in a contest, whose reviewer must call `contest.publishedPhones` instead. */
+  phones: string[];
   /** Present when the pending claims contest the current owner; approving one then needs a call to `publishedPhones`. */
   contest?: BusinessClaimContest;
 }
@@ -190,7 +192,8 @@ export function createBusinessClaims(dependencies: {
         const contest = contestOf(ledger, business);
         return {
           businessId, title: business?.title ?? "", revision: ledger.revision,
-          claims: ledger.claims.filter(claim => claim.status === "pending"), ...(contest ? { contest } : {}),
+          claims: ledger.claims.filter(claim => claim.status === "pending"),
+          phones: contest ? [] : business?.phones ?? [], ...(contest ? { contest } : {}),
         };
       });
     },

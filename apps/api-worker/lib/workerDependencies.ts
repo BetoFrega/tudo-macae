@@ -8,6 +8,7 @@ import type { EditorialImagePurge } from "@tudomacae/public-image-delivery/edito
 import type { OfferEvent } from "./offerEvents";
 import type { createSupplySnapshotExport } from "@tudomacae/advertiser-identity/supplySnapshot";
 import type { SiteSearchChangeQueue, SiteSearchIndexWriter } from "./siteSearchChanges";
+import type { createBusinessClaimReminders } from "@tudomacae/advertiser-identity/businessClaimReminder";
 import type { createBusinessInvitations } from "@tudomacae/advertiser-identity/businessInvitation";
 import type { D1RequestUsage } from "./d1RequestUsage";
 
@@ -40,6 +41,8 @@ export type WorkerDependencies = {
   siteSearchIndex?: (env: Env) => SiteSearchIndexWriter | undefined;
   /** Receives the search pages each committed Classifieds write may change; absent, writes leave the index untouched. */
   siteSearchChanges?: (env: Env) => SiteSearchChangeQueue | undefined;
+  /** Absent never reminds administrators of requests nobody decided. */
+  classifiedsBusinessClaimReminders?: (env: Env) => ReturnType<typeof createBusinessClaimReminders>;
   /** Absent never sends Business invitations; present, they still wait for the `business-invitation-email` flag. */
   classifiedsBusinessInvitations?: (env: Env) => ReturnType<typeof createBusinessInvitations>;
   /** Absent while the Worker has no EDITORIAL_DB; Media routes then answer 404. */

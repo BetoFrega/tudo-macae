@@ -62,7 +62,8 @@ export async function reviewBusinessClaim(_previous: BusinessClaimReviewState, f
   catch (error) {
     return failure(error);
   }
-  revalidatePath("/admin/reivindicacoes");
+  // The layout too: the menu and the dashboard count the pending requests.
+  revalidatePath("/admin", "layout");
   revalidatePath("/negocio/[id]/[slug]", "page");
   return { status: "reviewed", outcome: outcome === "approved" ? "approved" : "rejected" };
 }

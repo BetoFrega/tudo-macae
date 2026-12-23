@@ -15,7 +15,11 @@ import { createHostedMediaBytes } from "./lib/storage/editorialMediaBytes";
 import { createSupplySnapshotExport } from "@tudomacae/advertiser-identity/supplySnapshot";
 import { createClassifiedsSupplySnapshotStore } from "./lib/db/classifiedsSupplySnapshot";
 import { createR2SupplySnapshotDestination } from "./lib/storage/classifiedsSupplySnapshots";
-import { readInternalAccountIds } from "./lib/db/identityAccounts";
+import { readAdministratorEmails, readInternalAccountIds } from "./lib/db/identityAccounts";
+import { createBusinessClaimReminders } from "@tudomacae/advertiser-identity/businessClaimReminder";
+import { createClassifiedsBusinessClaimReminderStore } from "./lib/db/classifiedsBusinessClaims";
+import { businessClaimReminderMail } from "./lib/businessClaimMail";
+import { isSyntheticJourneyEmail } from "./lib/humanChallenge";
 import { createBusinessInvitations } from "@tudomacae/advertiser-identity/businessInvitation";
 import { createClassifiedsBusinessInvitationStore } from "./lib/db/classifiedsBusinessInvitations";
 import { businessInvitationMail, businessInvitationReminderMail } from "./lib/businessInvitationMail";
@@ -65,6 +69,12 @@ export function createProductionClassifiedsDependencies(env: Env & { PUBLIC_IMAG
     // Deployments without SITE_SEARCH_SERVICE drop both bindings, so the declared types overstate their presence.
     siteSearchIndex: () => env.SEARCH_INDEX as unknown as SiteSearchIndexWriter | undefined,
     siteSearchChanges: () => env.SEARCH_CHANGES as SiteSearchChangeQueue | undefined,
+    classifiedsBusinessClaimReminders: () => createBusinessClaimReminders({
+      store: createClassifiedsBusinessClaimReminderStore({ persistence: persistence(), now: Date.now }),
+      administratorEmails: () => readAdministratorEmails(env.AUTHENTICATION_DB),
+      send: (to, waiting) => env.EMAIL.send({ ...businessClaimReminderMail(to, waiting, env.PUBLIC_APP_ORIGIN), from: env.EMAIL_FROM }).then(() => undefined),
+      isTestAccount: isSyntheticJourneyEmail,
+    }),
     classifiedsBusinessInvitations: () => createBusinessInvitations({
       store: createClassifiedsBusinessInvitationStore(persistence()),
       send: (message, stage) => env.EMAIL.send({ ...(stage === "reminder" ? businessInvitationReminderMail : businessInvitationMail)(message, env.PUBLIC_APP_ORIGIN), from: env.EMAIL_FROM }).then(() => undefined),

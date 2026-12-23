@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 type AreaNavigationItem = {
   href: string;
   label: string;
+  /** Shown after the label, inside the link. */
+  badge?: React.ReactNode;
 };
 
 export function AreaNavigation({ items, label }: { items: AreaNavigationItem[]; label?: string }) {
@@ -31,12 +33,18 @@ export function AreaNavigation({ items, label }: { items: AreaNavigationItem[]; 
             href={item.href}
             aria-current={isCurrent ? "page" : undefined}
             className={`
-              min-h-11 rounded-sm p-2
+              flex min-h-11 items-center justify-between gap-2 rounded-sm p-2
               hover:bg-accent
               ${isCurrent ? "bg-accent font-medium text-primary" : ""}
             `}
           >
             {item.label}
+            {item.badge && (
+              <>
+                {" "}
+                {item.badge}
+              </>
+            )}
           </Link>
         );
       })}

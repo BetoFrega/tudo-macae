@@ -40,6 +40,11 @@ describe("AreaNavigation", () => {
       .not.toHaveAttribute("aria-current");
   });
 
+  test("shows an item's badge inside its link", () => {
+    render(<AreaNavigation items={[{ href: "/redacao", label: "Redação", badge: <span>3</span> }]} />);
+    expect(screen.getByRole("link", { name: "Redação 3" })).toBeInTheDocument();
+  });
+
   test("does not mark a similarly prefixed destination as current", () => {
     pathname.value = "/redacao-clientes";
     render(<AreaNavigation items={items} />);

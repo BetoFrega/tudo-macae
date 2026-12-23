@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { Button } from "@tudomacae/react-primitives/button";
 import {
@@ -7,10 +8,17 @@ import {
   CardHeader,
   CardTitle,
 } from "@tudomacae/react-primitives/card";
+import { PendingClaimsSummary } from "@/features/business-claim/PendingClaimsSummary";
 
 export default function AdminPage() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
+      <section aria-labelledby="pending-work" className="space-y-4">
+        <h2 id="pending-work" className="text-2xl font-semibold">Espera a sua decisão</h2>
+        <Suspense fallback={<p>Carregando pedidos…</p>}>
+          <PendingClaimsSummary />
+        </Suspense>
+      </section>
       <div className={`
         grid grid-cols-1 gap-6
         md:grid-cols-2

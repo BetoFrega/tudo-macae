@@ -2,6 +2,9 @@ import { expect, test } from "vitest";
 import { createClassifiedsPersistence, createClassifiedsCapabilities } from "../classifieds";
 import { now, profile, save, adminActor, ownerActor, classifiedsDatabase } from "./classifiedsRuntimeHarness";
 import type { BusinessClaimPhotoStore } from "@tudomacae/advertiser-identity/businessClaim";
+import { createBusinessClaimReminders } from "@tudomacae/advertiser-identity/businessClaimReminder";
+import { businessClaimReminderMail } from "../lib/businessClaimMail";
+import { createClassifiedsBusinessClaimReminderStore } from "../lib/db/classifiedsBusinessClaims";
 import { businessClaimContestsReleased, businessClaimPhotosReleased } from "../lib/businessClaimRelease";
 
 const claimable = () => {
@@ -31,14 +34,14 @@ test("a reviewed claim moves the claimable Business to its owner once, with audi
     ["a@tudomacae.test", "Novo pedido para assumir Negócio"],
     ["b@tudomacae.test", "Novo pedido para assumir Negócio"],
   ]);
-  expect(mails[0]!.text).toContain("https://tudomacae.test/admin/reivindicacoes");
+  expect(mails[0]!.text).toContain("https://tudomacae.test/admin/reivindicacoes#pedido-business");
   expect(mails[0]!.text).not.toContain("owner@example.test");
   await rival.write("claims.submit", { ...submission, operationId: "rival-submit" });
   expect(mails).toHaveLength(4);
   mails.length = 0;
   await expect(owner.read("claims.pending", {})).rejects.toMatchObject({ outcome: "authorization" });
   const [pending] = await admin.read("claims.pending", {}) as { businessId: string; revision: number; claims: { id: string; claimantId: string; evidence: { cnpj: string } }[] }[];
-  expect(pending).toMatchObject({ businessId: "business", title: "Negócio", revision: 2, claims: [{ claimantId: "owner", claimantEmail: "owner@example.test", evidence: { cnpj: "11222333000181" } }, { claimantId: "rival" }] });
+  expect(pending).toMatchObject({ businessId: "business", title: "Negócio", revision: 2, phones: expect.any(Array), claims: [{ claimantId: "owner", claimantEmail: "owner@example.test", evidence: { cnpj: "11222333000181" } }, { claimantId: "rival" }] });
 
   const review = { businessId: "business", claimId: pending!.claims[0]!.id, expectedRevision: 2, operationId: "approve", outcome: "approved", verification: "published_contact_call" };
   expect(await admin.write("claims.review", review)).toEqual({ revision: 3, status: "approved" });
@@ -177,4 +180,30 @@ test("a request is kept when the administrators cannot be looked up, and the fai
     console.warn = warn;
   }
   expect(warnings.map(line => JSON.parse(line))).toEqual([expect.objectContaining({ event: "business_claim_notice_failed", count: 1 })]);
+});
+
+test("concurrent runs send one daily reminder, which links each waiting request", async () => {
+  await save({ ...claimable(), id: "reminded-business" });
+  const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
+  const submittedAt = Date.UTC(2026, 11, 21, 12);
+  const owner = createClassifiedsCapabilities({ persistence, correlationId: "reminder", now: () => submittedAt, actor: { ...ownerActor, email: "owner@example.test" } });
+  await owner.write("claims.submit", { businessId: "reminded-business", responsibleName: "Ana", cnpj: "11.222.333/0001-81", operationId: "reminded-claim" });
+  const mails: ReturnType<typeof businessClaimReminderMail>[] = [];
+  const reminders = createBusinessClaimReminders({
+    store: createClassifiedsBusinessClaimReminderStore({ persistence, now: () => submittedAt }),
+    administratorEmails: async () => ["a@tudomacae.test"], isTestAccount: () => false,
+    send: async (to, waiting) => {
+      mails.push(businessClaimReminderMail(to, waiting.filter(entry => entry.businessId === "reminded-business"), "https://tudomacae.test"));
+    },
+  });
+  const due = submittedAt + 48 * 60 * 60 * 1000;
+
+  const runs = await Promise.all([reminders.sendDue(due), reminders.sendDue(due)]);
+  expect(runs.map(run => run.sent).sort()).toEqual([0, 1]);
+  expect(await reminders.sendDue(due + 60 * 60 * 1000)).toMatchObject({ sent: 0 });
+  expect(mails).toHaveLength(1);
+  expect(mails[0]).toMatchObject({ to: "a@tudomacae.test", subject: "Negócio espera a sua decisão há 2 dias" });
+  expect(mails[0]!.text).toContain("https://tudomacae.test/admin/reivindicacoes#pedido-reminded-business");
+  expect(JSON.stringify(mails)).not.toContain("owner@example.test");
+  expect(await reminders.sendDue(due + 24 * 60 * 60 * 1000)).toMatchObject({ sent: 1 });
 });

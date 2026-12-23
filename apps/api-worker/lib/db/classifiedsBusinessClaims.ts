@@ -1,14 +1,18 @@
 import { createHash } from "node:crypto";
-import type { ClassifiedsPersistence, OperationIntent, StoredRecord } from "@tudomacae/classifieds-persistence";
+import { PersistenceConflict, type ClassifiedsPersistence, type OperationIntent, type StoredRecord } from "@tudomacae/classifieds-persistence";
 import { asBody } from "@tudomacae/classifieds-persistence/records";
 import { advertiserProfileAuditRetentionMs } from "@tudomacae/advertiser-identity/administration";
 import { businessClaimLedgerSchema, type BusinessClaimLedger, type BusinessClaimStore, type ClaimedBusiness } from "@tudomacae/advertiser-identity/businessClaim";
+import type { BusinessClaimReminderStore } from "@tudomacae/advertiser-identity/businessClaimReminder";
 import { isClaimableAdvertiserProfile } from "@tudomacae/advertiser-identity/model";
 import { allRecords, jsonValue, parseStored, profileData } from "./classifiedsSupport";
 
 /** One ledger per Business, keyed by its id, holds every claim and review it ever received. */
 export const ledgerNamespace = "business_claims";
 const auditNamespace = "business_claim_review";
+const reminderNamespace = "business_claim_reminders";
+/** One record holds the last day reminded, so reminders never accumulate records. */
+const reminderId = "administrators";
 const empty: BusinessClaimLedger = { revision: 0, claims: [] };
 
 function ledgerOf(record: StoredRecord | null): BusinessClaimLedger {
@@ -67,6 +71,34 @@ export function createClassifiedsBusinessClaimStore(dependencies: { persistence:
         .sort((left, right) => firstPending(left.ledger)! - firstPending(right.ledger)!);
       const businesses = await Promise.all(open.map(async entry => businessOf(await persistence.read("profile", entry.businessId))));
       return open.map((entry, index) => ({ ...entry, business: businesses[index]! }));
+    },
+  };
+}
+
+export function createClassifiedsBusinessClaimReminderStore(dependencies: { persistence: ClassifiedsPersistence; now(): number }): BusinessClaimReminderStore {
+  const { persistence } = dependencies;
+  return {
+    listPending: () => createClassifiedsBusinessClaimStore(dependencies).listPending(),
+    async reserveDay(day) {
+      try {
+        const reserved = await persistence.transact(null, async (tx) => {
+          if ((await tx.read("operation", reminderId, reminderNamespace))?.body.day === day) return false;
+          tx.put({ kind: "operation", namespace: reminderNamespace, id: reminderId, body: asBody({ day }) });
+          return true;
+        });
+        return reserved.value === true;
+      }
+      catch (error) {
+        // A concurrent run took the day between this run's read and commit.
+        if (error instanceof PersistenceConflict) return false;
+        throw error;
+      }
+    },
+    async releaseDay(day) {
+      await persistence.transact(null, async (tx) => {
+        if ((await tx.read("operation", reminderId, reminderNamespace))?.body.day === day) tx.remove("operation", reminderId, reminderNamespace);
+        return null;
+      });
     },
   };
 }

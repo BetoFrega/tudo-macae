@@ -6,7 +6,7 @@ import AdForm from "./AdForm";
 import { AdFormProvider } from "../contexts/AdFormContext";
 import { AuthContext } from "@/features/authentication/AuthContext";
 import { LoginModalContext } from "@/features/authentication/LoginModalContext";
-import { fakeAuthValue, fakeLoginModalValue, installDomPolyfills, mockActions, mockCategories, mockProfiles, renderAdForm } from "./AdForm.fixtures";
+import { fakeAuthValue, fakeLoginModalValue, mockActions, mockCategories, mockProfiles, renderAdForm } from "./AdForm.fixtures";
 
 // Mocks
 vi.mock("next/navigation", () => ({
@@ -27,7 +27,6 @@ vi.mock("@tudomacae/media/imageProcessing", () => ({
 describe("AdForm advertiser profile", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    installDomPolyfills();
   });
 
   it("shows identity and contact when an edited ad has one profile", () => {

@@ -15,7 +15,8 @@ function createClassifiedsBusinessReferralStore(persistence: ClassifiedsPersiste
       return (await allRecords(persistence, { kind: "profile", referredBy: referrerId })).items.map(record => profileData(record));
     },
     async hasPublishedAd(profileId) {
-      const ads = await allRecords(persistence, { kind: "ad", profileId, status: "active", completedPublication: true, publiclyVisible: true });
+      // The owner reads this answer, so it counts hidden ads: a step going back to pending would reveal a hide the law forbids telling.
+      const ads = await allRecords(persistence, { kind: "ad", profileId, status: "active", completedPublication: true });
       return ads.items.some(record => record.body.deleting !== true);
     },
     async referredWithPublishedAd(referrerId) {

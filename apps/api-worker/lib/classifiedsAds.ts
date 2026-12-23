@@ -69,7 +69,7 @@ export function createClassifiedsAds(dependencies: {
     const value = deleteAdSchema.extend(reference.shape).parse(input);
     const removal = await management.delete(value);
     if (!removal?.ownerId) return;
-    await dependencies.notifyModeration?.([{ audience: "owner", event: "deleted", kind: "ad", id: value.id, ownerId: removal.ownerId, title: removal.title, reason: removal.reason }]);
+    await dependencies.notifyModeration?.([{ audience: "owner", event: "deleted", kind: "ad", id: value.id, ownerId: removal.ownerId, title: removal.title, reason: removal.reason, auditId: removal.auditId }]);
   }
   return {
     async read(operation: ClassifiedsReadOperation, input: unknown) {

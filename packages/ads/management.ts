@@ -12,7 +12,7 @@ export interface AdManagementStore {
   /** Resolves with what the owner must be told when someone else deleted the ad. */
   delete(id: string, reason?: string): Promise<AdRemoval | null>;
 }
-export interface AdRemoval { title: string; reason: string; ownerId?: string }
+export interface AdRemoval { title: string; reason: string; ownerId?: string; /** The history entry of the deletion. */ auditId: string }
 export interface CreateAdParams extends CreateAdInput { userId: string; id?: string }
 export interface CreateAdResult { id: string; slug: string }
 export type OwnedAdInput = GetAdInput & { userId: string; isAdmin?: boolean | undefined; includePendingImages?: boolean | undefined };

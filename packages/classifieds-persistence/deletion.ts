@@ -7,7 +7,7 @@ import { IdentityCleanupBlocked, type IdentityManifest } from "./index";
 export function createClassifiedsDeletionPolicy(ownsProfilePhoto: (id: string, path: string) => boolean | Promise<boolean> = (id, path) => !!ownedProfileDeletionPhoto(id, path)) {
   return {
     audit(value: unknown) {
-      return z.object({ reason: deleteAdvertiserIdentitySchema.shape.reason, channel: z.enum(["administration", "mcp"]).optional() }).parse(value);
+      return z.object({ reason: deleteAdvertiserIdentitySchema.shape.reason, channel: z.enum(["administration", "mcp"]).optional(), ownerNotified: z.boolean().optional(), noticeWithheld: z.literal(true).optional() }).parse(value);
     },
     async plan(manifest: IdentityManifest, now: number) {
       try {

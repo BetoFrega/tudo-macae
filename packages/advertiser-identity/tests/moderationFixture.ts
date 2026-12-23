@@ -8,10 +8,11 @@ export function moderationFixture(target: Partial<ModerationTarget> = {}) {
   const store: ModerationStore = {
     async change(_ref, decide) {
       const change = decide(state.target);
-      if (!change || !state.target) return;
+      if (!change || !state.target) return null;
       const { moderation: _previous, ...rest } = state.target;
       state.target = { ...rest, ...(change.moderation ? { moderation: change.moderation } : {}) };
       state.audits.push(change.audit);
+      return `audit-${state.audits.length}`;
     },
     adsOf: async () => ["ad-1", "ad-2"],
   };

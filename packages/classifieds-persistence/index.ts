@@ -69,7 +69,7 @@ export interface OperationIntent {
   input: Json;
 }
 export interface ReceiptRecord { intent: OperationIntent; result: Json }
-export interface IdentityDeletionAudit { reason: string; channel?: "administration" | "mcp" }
+export interface IdentityDeletionAudit { reason: string; channel?: "administration" | "mcp"; ownerNotified?: boolean; noticeWithheld?: true }
 export interface Transaction {
   read(kind: RecordKind, id: string, namespace?: string): Promise<StoredRecord | null>;
   page(query: RecordQuery, expectedVersion?: number): Promise<RecordPage>;

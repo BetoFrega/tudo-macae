@@ -48,9 +48,8 @@ test("20 points open the labels and menu page of that Business", () => {
   expect(screen.getByRole("link", { name: "Abrir etiquetas e cardápio" })).toHaveAttribute("href", "/minha-conta/perfis/bolos-01/divulgacao");
 });
 
-test("the story art downloads as an image and copies the tagged page link for the link sticker", async () => {
-  const writeText = vi.fn(async () => undefined);
-  vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+/** Canvas, blob URLs and link clicks, none of which jsdom performs. */
+function stubStoryBrowser() {
   const drawn: string[] = [];
   const context = new Proxy({}, {
     get: (_, key) => key === "measureText"
@@ -60,7 +59,14 @@ test("the story art downloads as an image and copies the tagged page link for th
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as CanvasRenderingContext2D);
   vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(callback => callback(new Blob(["png"], { type: "image/png" })));
   vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:story", revokeObjectURL: () => undefined }));
-  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockReset().mockImplementation(() => undefined);
+  return { drawn, click };
+}
+
+test("the story art downloads as an image and copies the tagged page link for the link sticker", async () => {
+  const writeText = vi.fn(async () => undefined);
+  vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+  const { drawn, click } = stubStoryBrowser();
   const capture = renderWith(<BusinessPromotionKit business={business} points={10} />);
 
   await userEvent.click(screen.getByRole("button", { name: "Criar arte para story" }));
@@ -70,6 +76,31 @@ test("the story art downloads as an image and copies the tagged page link for th
   expect(writeText).toHaveBeenCalledWith(`${pageLink}?utm_source=story&utm_medium=link`);
   expect(capture).toHaveBeenCalledWith("business_promotion_material_created", { business_id: "bolos-01", material: "story", delivery: "download" });
   expect(screen.getByRole("status")).toHaveTextContent("Arte pronta. Copiamos o link da sua página");
+});
+
+/** The share sheet needs a recent tap, and drawing the art spends time between the tap and the request. */
+test("a refused share sheet still delivers the story art, as a download", async () => {
+  vi.stubGlobal("navigator", { ...navigator, clipboard: undefined, canShare: () => true, share: vi.fn().mockRejectedValue(new DOMException("Refused", "NotAllowedError")) });
+  const { click } = stubStoryBrowser();
+  const capture = renderWith(<BusinessPromotionKit business={business} points={10} />);
+
+  await userEvent.click(screen.getByRole("button", { name: "Criar arte para story" }));
+
+  expect(click).toHaveBeenCalledOnce();
+  expect(capture).toHaveBeenCalledWith("business_promotion_material_created", { business_id: "bolos-01", material: "story", delivery: "download" });
+  expect(screen.getByRole("status")).toHaveTextContent("Arte pronta.");
+});
+
+test("closing the share sheet downloads nothing", async () => {
+  vi.stubGlobal("navigator", { ...navigator, clipboard: undefined, canShare: () => true, share: vi.fn().mockRejectedValue(new DOMException("Closed", "AbortError")) });
+  const { click } = stubStoryBrowser();
+  const capture = renderWith(<BusinessPromotionKit business={business} points={10} />);
+
+  await userEvent.click(screen.getByRole("button", { name: "Criar arte para story" }));
+
+  expect(click).not.toHaveBeenCalled();
+  expect(capture).not.toHaveBeenCalled();
+  expect(screen.getByRole("status")).toBeEmptyDOMElement();
 });
 
 test("the printed sheet has 12 labels and a menu, each QR pointing to the page and tagged by material", async () => {

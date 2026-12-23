@@ -124,10 +124,15 @@ test("a hide the law forbids telling is invisible to the owner and stays on the 
   const seen = JSON.stringify([await titular.read("profiles.mine", null), await titular.read("ads.forOwner", { userId: "owner" }), await titular.read("ads.owned", { id: "live" }), await titular.read("profiles.private", { id: "profile" })]);
   expect(seen).not.toMatch(/moderation|businessHidden|Ordem judicial/u);
   await expect(titular.write("ads.create", { id: "new", advertiserProfileId: "profile", title: "Anúncio novo", text: "Texto do anúncio com detalhes suficientes.", categoryId: "category", subcategoryId: "subcategory" })).rejects.toMatchObject({ message: expect.not.stringContaining("ocult") });
+  expect(await titular.read("business.referralProgress", { ids: ["profile"] })).toMatchObject([{ hasPublishedAd: true }]);
   await expect(admin.write("ads.delete", { id: "live" })).rejects.toMatchObject({ message: expect.stringContaining("O dono não será avisado") });
   await admin.write("ads.delete", { id: "live", reason: "Ordem judicial" });
   expect(mails).toEqual([]);
   expect(await admin.read("moderation.history", {})).toMatchObject({ items: [{ operation: "delete_ad", ownerNotified: false, noticeWithheld: true }, { operation: "hide", rule: "legal_order", ownerNotified: false, noticeWithheld: true }] });
+  const preview = await admin.read("profiles.identity.preview", { id: "profile" }) as { confirmationToken: string; title: string };
+  await admin.write("profiles.identity.delete", { id: "profile", confirmationToken: preview.confirmationToken, confirmedTitle: preview.title, reason: "Ordem judicial", idempotencyKey: "delete" });
+  expect(mails).toEqual([]);
+  expect((await admin.read("moderation.history", {}) as { items: unknown[] }).items[0]).toMatchObject({ operation: "delete_profile", ownerNotified: false, noticeWithheld: true });
 });
 
 test.each([["off", async () => false], ["unavailable", () => contentModerationReleased({ getBooleanDetails: async () => Promise.reject(new Error("Flagship unavailable")) })]])("with the release %s nothing new is hidden, and what was hidden can be reviewed and restored", async (_state, released) => {
@@ -165,4 +170,9 @@ test("a failed notice leaves the decision in place and reaches the next daily di
   const { text } = administratorDigestMail("admin@example.com", { businesses: [], ads: [], noticeFailures, openReports: [] }, "https://tudomacae.test");
   expect(text).toContain("O aviso da decisão sobre Negócio não chegou ao dono.\n  https://tudomacae.test/admin/historico");
   expect(text).not.toContain("dono@example.com");
+  const preview = await admin.read("profiles.identity.preview", { id: "profile" }) as { confirmationToken: string; title: string };
+  await admin.write("profiles.identity.delete", { id: "profile", confirmationToken: preview.confirmationToken, confirmedTitle: preview.title, reason: "Golpe", idempotencyKey: "delete" });
+  expect(await admin.read("moderation.history", {})).toEqual({ items: expect.arrayContaining([
+    expect.objectContaining({ operation: "delete_profile", ownerNotified: true, noticeFailed: true }), expect.objectContaining({ operation: "hide", ownerNotified: true, noticeFailed: true }),
+  ]) });
 });

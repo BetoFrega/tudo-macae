@@ -7,9 +7,10 @@ import type { ClassifiedsReadOperation, ClassifiedsWriteOperation } from "@tudom
 import type { BusinessClaimMail } from "./businessClaimMail";
 import type { ClassifiedsActor } from "./classifiedsCapabilities";
 import { recordNoticeFailures } from "./db/classifiedsAdministratorDigest";
-import { createClassifiedsHistorySource, isNoticeWithheld, createClassifiedsModerationStore } from "./db/classifiedsModeration";
+import { createClassifiedsHistorySource, createClassifiedsModerationStore, deletionHistoryId, isNoticeWithheld, markNoticesFailed } from "./db/classifiedsModeration";
 import { isSyntheticJourneyEmail } from "./humanChallenge";
 import { moderationMails } from "./moderationMail";
+import { noticeCause } from "./noticeCause";
 
 /** What moderation needs from the accounts database: whom to write to, whom to name, and the role changes it keeps. */
 export interface ModerationAccounts {
@@ -22,13 +23,13 @@ type ModerationDependencies = {
   administratorEmails?: (() => Promise<string[]>) | undefined; moderationReleased?: (() => Promise<boolean>) | undefined; moderationAccounts?: ModerationAccounts | undefined;
 };
 
-/** The decision already committed; a failed notice is reported and kept for the daily digest, never retried by repeating the decision. */
+/** The decision already committed; a failed notice is reported, kept for the daily digest and marked in the history, never retried by repeating the decision. */
 export function createModerationNotifier(dependencies: ModerationDependencies) {
   const administratorEmails = async () => await dependencies.administratorEmails?.() ?? [];
   async function recipients(notice: ModerationNotice) {
     if (notice.audience === "administrators") return await administratorEmails();
     const owner = (await dependencies.moderationAccounts?.find([notice.ownerId]))?.get(notice.ownerId);
-    if (!owner?.email) throw new Error("Owner has no reachable address");
+    if (!owner?.email) throw Object.assign(new Error("Owner has no reachable address"), { name: "OwnerUnreachable" });
     return [owner.email];
   }
   const warn = (event: string, details: Record<string, unknown>) => console.warn(JSON.stringify({ severity: "WARNING", event, service: "api-worker", environment: dependencies.environment ?? "unknown", release: dependencies.release ?? "unknown", correlationId: dependencies.correlationId, outcome: "failed", ...details }));
@@ -36,28 +37,35 @@ export function createModerationNotifier(dependencies: ModerationDependencies) {
     const at = dependencies.now();
     try {
       await recordNoticeFailures(dependencies.persistence, notices.map(({ kind, title, audience }) => ({ moderated: { kind, title }, audience, at })), () => crypto.randomUUID());
+      await markNoticesFailed(dependencies.persistence, notices.flatMap(({ auditId }) => auditId ? [auditId] : []));
     }
     catch (error) {
       warn("moderation_notice_failure_unrecorded", { causeCode: error instanceof Error ? error.name : "unknown" });
     }
   }
+  /** Resolves with what went wrong, one error per undelivered message. */
+  async function deliver(notice: ModerationNotice, sendMail: (mail: BusinessClaimMail) => Promise<void>, publicOrigin: string): Promise<unknown[]> {
+    try {
+      const mails = moderationMails(notice, publicOrigin, (await recipients(notice)).filter(email => !isSyntheticJourneyEmail(email)));
+      return (await Promise.allSettled(mails.map(sendMail))).flatMap(result => result.status === "rejected" ? [result.reason as unknown] : []);
+    }
+    catch (error) {
+      return [error];
+    }
+  }
   return async (notices: ModerationNotice[]) => {
     const { sendMail, publicOrigin } = dependencies;
     if (!sendMail || !publicOrigin) return;
-    const delivered = await Promise.allSettled(notices.map(async (notice) => {
-      const sent = await Promise.allSettled(moderationMails(notice, publicOrigin, (await recipients(notice)).filter(email => !isSyntheticJourneyEmail(email))).map(sendMail));
-      return sent.filter(result => result.status === "rejected").length;
-    }));
-    const failures = delivered.map(result => result.status === "rejected" ? 1 : result.value);
-    const count = failures.reduce((total, failed) => total + failed, 0);
-    if (count === 0) return;
-    warn("moderation_notice_failed", { count });
-    await record(notices.filter((_, index) => failures[index]! > 0));
+    const failures = await Promise.all(notices.map(notice => deliver(notice, sendMail, publicOrigin)));
+    const errors = failures.flat();
+    if (errors.length === 0) return;
+    warn("moderation_notice_failed", { count: errors.length, causeCode: noticeCause(errors) });
+    await record(notices.filter((_, index) => failures[index]!.length > 0));
   };
 }
 
-const { id, reason, confirmedTitle } = deleteAdvertiserIdentitySchema.shape;
-const deletionNoticeSchema = z.object({ id, reason, confirmedTitle });
+const { id, reason, confirmedTitle, idempotencyKey } = deleteAdvertiserIdentitySchema.shape;
+const deletionNoticeSchema = z.object({ id, reason, confirmedTitle, idempotencyKey });
 
 async function noticeableOwner(persistence: ClassifiedsPersistence, profileId: string) {
   const profile = (await persistence.read("profile", profileId))?.body;
@@ -74,7 +82,7 @@ export async function notifyingIdentityDeletion(dependencies: {
   const ownerId = request && await dependencies.moderationReleased?.() ? await noticeableOwner(dependencies.persistence, request.id) : undefined;
   const result = await dependencies.remove(input);
   if (request && typeof ownerId === "string" && ownerId !== input.actorId && !result.replayed)
-    await dependencies.notify([{ audience: "owner", event: "deleted", kind: "business", id: result.profileId, ownerId, title: request.confirmedTitle, reason: request.reason }]);
+    await dependencies.notify([{ audience: "owner", event: "deleted", kind: "business", id: result.profileId, ownerId, title: request.confirmedTitle, reason: request.reason, auditId: deletionHistoryId(input.actorId, request.idempotencyKey) }]);
   return result;
 }
 

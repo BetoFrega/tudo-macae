@@ -6,6 +6,7 @@ import type { IdentityDeletionInput, IdentityDeletionResult, IdentityDeletionSto
 import { offeringCatalogStateSchema } from "@tudomacae/advertiser-identity/offeringCatalog";
 import { IdentityCleanupBlocked, IdempotencyConflict, PersistenceConflict, type ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import { stableJson } from "@tudomacae/classifieds-persistence/records";
+import { deletionNoticeFacts } from "./classifiedsModeration";
 import { allRecords, jsonValue, parseStored, profileData } from "./classifiedsSupport";
 
 const adsSchema = z.object({
@@ -30,7 +31,7 @@ function administrationError(error: unknown) {
   return error;
 }
 
-export function createClassifiedsIdentityDeletionStore(dependencies: { persistence: ClassifiedsPersistence; now(): number }): IdentityDeletionStore {
+export function createClassifiedsIdentityDeletionStore(dependencies: { persistence: ClassifiedsPersistence; now(): number; noticesReleased?: (() => Promise<boolean>) | undefined }): IdentityDeletionStore {
   const { persistence } = dependencies;
   async function snapshot(id: string, time: number) {
     const manifest = await persistence.manifest(id, time);
@@ -64,13 +65,14 @@ export function createClassifiedsIdentityDeletionStore(dependencies: { persisten
     const time = dependencies.now();
     const current = await snapshot(input.id, time);
     const plan = decide(current);
+    const noticeFacts = deletionNoticeFacts(current.profile, input.actorId, await dependencies.noticesReleased?.() === true);
     const operationId = createHash("sha256").update(JSON.stringify([input.actorId, input.idempotencyKey, "photo"])).digest("hex");
     const ownsPhoto = await ownsProfilePhoto(input.id, current.profile?.photoPath);
     const result = { ...plan.result, photoCleanup: ownsPhoto ? { status: "scheduled" as const, operationId } : { status: "not_required" as const } };
     try {
       const committed = await persistence.deleteIdentity({ profileId: input.id, expectedVersion: current.version, now: time,
         intent: { actorId: input.actorId, key: input.idempotencyKey, operation: "deleteIdentity", input: requested(input) },
-        audit: { reason: input.reason, channel: input.channel }, result: jsonValue(result),
+        audit: { reason: input.reason, channel: input.channel, ...noticeFacts }, result: jsonValue(result),
         correlationId: input.correlationId, photoOperationId: operationId });
       return { ...parseStored(resultSchema, committed.value), replayed: committed.replayed };
     }

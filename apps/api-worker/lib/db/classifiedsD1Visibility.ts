@@ -14,7 +14,7 @@ const administrativeHistory = `json_type(body, '$.createdAt') IS NOT NULL AND (n
   OR (namespace = '' AND json_extract(body, '$.operation') = 'deleteIdentity'))
   AND coalesce(json_extract(body, '$.actorId'), '') <> '${syntheticJourneyActorId}'`;
 
-export function addVisibilityFilters(filter: Filter, query: RecordQuery) {
+function addVisibilityFilters(filter: Filter, query: RecordQuery) {
   if (query.id !== undefined || query.publiclyVisible) {
     if (query.kind !== "ad") throw new TypeError("Filtro de anúncio inválido.");
   }
@@ -25,8 +25,13 @@ export function addVisibilityFilters(filter: Filter, query: RecordQuery) {
   if (query.publiclyVisible) filter.where.push(publiclyVisibleAd);
 }
 
-export function addHistoryFilter(filter: Filter, query: RecordQuery) {
+function addHistoryFilter(filter: Filter, query: RecordQuery) {
   if (!query.administrativeHistory) return;
   if (query.kind !== "audit") throw new TypeError("Histórico exige auditorias.");
   filter.where.push(administrativeHistory);
+}
+
+export function addModerationFilters(filter: Filter, query: RecordQuery) {
+  addVisibilityFilters(filter, query);
+  addHistoryFilter(filter, query);
 }

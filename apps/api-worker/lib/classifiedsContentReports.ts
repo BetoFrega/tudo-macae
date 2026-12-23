@@ -1,3 +1,4 @@
+import { noticeCause } from "./noticeCause";
 import { createContentReports, type ContentReportNotice } from "@tudomacae/advertiser-identity/contentReport";
 import { ModerationError, type createModeration } from "@tudomacae/advertiser-identity/moderation";
 import type { ClassifiedsWriteOperation } from "@tudomacae/classifieds-client/protocol";
@@ -36,19 +37,25 @@ export function createClassifiedsContentReports(dependencies: Dependencies) {
   async function recipients(notice: ContentReportNotice) {
     if (notice.event === "urgent") return await dependencies.administratorEmails?.() ?? [];
     const email = (await accounts([notice.accountId])).get(notice.accountId)?.email;
-    if (!email) throw new Error("Reporter has no reachable address");
+    if (!email) throw Object.assign(new Error("Reporter has no reachable address"), { name: "ReporterUnreachable" });
     return [email];
+  }
+  /** Resolves with what went wrong, one error per undelivered message. */
+  async function deliver(notice: ContentReportNotice, sendMail: (mail: BusinessClaimMail) => Promise<void>, publicOrigin: string): Promise<unknown[]> {
+    try {
+      const mails = contentReportMails(notice, publicOrigin, (await recipients(notice)).filter(email => !isSyntheticJourneyEmail(email)));
+      return (await Promise.allSettled(mails.map(sendMail))).flatMap(result => result.status === "rejected" ? [result.reason as unknown] : []);
+    }
+    catch (error) {
+      return [error];
+    }
   }
   /** The report already committed and stays in the queue and the daily digest; a failed notice is reported. */
   async function notify(notices: ContentReportNotice[]) {
     const { sendMail, publicOrigin } = dependencies;
     if (!sendMail || !publicOrigin) return;
-    const delivered = await Promise.allSettled(notices.map(async (notice) => {
-      const mails = contentReportMails(notice, publicOrigin, (await recipients(notice)).filter(email => !isSyntheticJourneyEmail(email)));
-      return (await Promise.allSettled(mails.map(sendMail))).filter(result => result.status === "rejected").length;
-    }));
-    const count = delivered.reduce((total, result) => total + (result.status === "rejected" ? 1 : result.value), 0);
-    if (count > 0) warn("content_report_notice_failed", { count });
+    const errors = (await Promise.all(notices.map(notice => deliver(notice, sendMail, publicOrigin)))).flat();
+    if (errors.length > 0) warn("content_report_notice_failed", { count: errors.length, causeCode: noticeCause(errors) });
   }
   const reports = createContentReports({
     store: createClassifiedsContentReportStore(persistence), now, accounts, notify,

@@ -7,6 +7,7 @@ import { hasCompletedPublication } from "@tudomacae/ads/visibility";
 import type { ClassifiedsPersistence, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import { asBody } from "@tudomacae/classifieds-persistence/records";
 import { data } from "./classifiedsAdsRecords";
+import { identityDeletionAuditId } from "./classifiedsD1IdentityDeletion";
 import { allRecords, jsonValue, moderationSchema, parseStored, profileData } from "./classifiedsSupport";
 
 const moderationAuditNamespace = "content_moderation";
@@ -18,12 +19,36 @@ const reviewRequestRetentionMs = 180 * day;
 
 export const isNoticeWithheld = (moderation: unknown) => moderationSchema.safeParse(moderation).data?.noticeWithheld === true;
 
-/** Writes one audit in the caller's transaction, so no decision commits without its record. */
+/** How the history names an audit; the namespace never holds a colon. */
+const historyId = (namespace: string, id: string) => `${namespace}:${id}`;
+export const deletionHistoryId = (actorId: string, idempotencyKey: string) => historyId("", identityDeletionAuditId(actorId, idempotencyKey));
+
+/** Writes one audit in the caller's transaction, so no decision commits without its record. Resolves with its history id. */
 export async function recordModerationAudit(tx: Transaction, audit: ModerationAudit) {
   const id = randomUUID();
   const retentionMs = audit.operation === "request_review" ? reviewRequestRetentionMs : decisionRetentionMs;
   await tx.read("audit", id, moderationAuditNamespace);
   tx.put({ kind: "audit", namespace: moderationAuditNamespace, id, body: asBody(jsonValue({ ...audit, createdAt: audit.at, expiresAt: audit.at + retentionMs })) });
+  return historyId(moderationAuditNamespace, id);
+}
+
+/** The history then says that the notice of these decisions did not arrive. */
+export async function markNoticesFailed(persistence: ClassifiedsPersistence, historyIds: string[]) {
+  await persistence.transact(null, async (tx) => {
+    for (const entry of historyIds) {
+      const separator = entry.indexOf(":");
+      const record = await tx.read("audit", entry.slice(separator + 1), entry.slice(0, separator));
+      if (record) tx.put({ ...record, body: { ...record.body, noticeFailed: true } });
+    }
+    return null;
+  });
+}
+
+/** What the audit of a profile deletion says about its notice; nothing while notices are closed or the owner deletes. */
+export function deletionNoticeFacts(profile: { userId?: string | undefined; moderation?: unknown } | null, actorId: string, released: boolean) {
+  if (!released || !profile || profile.userId === actorId) return {};
+  if (isNoticeWithheld(profile.moderation)) return { ownerNotified: false, noticeWithheld: true as const };
+  return { ownerNotified: profile.userId !== undefined };
 }
 
 function businessTarget(record: StoredRecord): ModerationTarget {
@@ -56,16 +81,16 @@ export async function readModerationTarget({ kind, id }: { kind: ModerationTarge
 export function createClassifiedsModerationStore(persistence: ClassifiedsPersistence): ModerationStore {
   return {
     async change(ref, decide) {
-      await persistence.transact(null, async (tx) => {
+      const committed = await persistence.transact(null, async (tx) => {
         const found = await readModerationTarget(ref, tx);
         const change = decide(found?.target ?? null);
         if (!found || !change) return null;
         const { record } = found;
         const { moderation: _previous, ...body } = record.body;
         tx.put({ ...record, body: asBody(jsonValue({ ...body, ...(change.moderation ? { moderation: change.moderation } : {}) })) });
-        await recordModerationAudit(tx, change.audit);
-        return null;
+        return await recordModerationAudit(tx, change.audit);
       });
+      return committed.value;
     },
     async adsOf(businessId) {
       return (await allRecords(persistence, { kind: "ad", profileId: businessId })).items.map(record => record.id);
@@ -75,21 +100,24 @@ export function createClassifiedsModerationStore(persistence: ClassifiedsPersist
 
 const moderationAudit = z.object({
   operation: z.enum(["hide", "restore", "keep", "request_review", "delete", "close_reports"]), actorId: z.string(), targetKind: z.enum(["business", "ad"]),
-  targetId: z.string(), title: z.string(), reason: z.string(), rule: moderationSchema.shape.rule.optional(), ownerNotified: z.boolean(), noticeWithheld: z.literal(true).optional(), createdAt: z.number(),
+  targetId: z.string(), title: z.string(), reason: z.string(), rule: moderationSchema.shape.rule.optional(), ownerNotified: z.boolean(), noticeWithheld: z.literal(true).optional(), noticeFailed: z.literal(true).optional(), createdAt: z.number(),
 });
 const claimAudit = z.object({ actorId: z.string(), businessId: z.string(), title: z.string().optional(), outcome: z.enum(["approved", "rejected"]), reason: z.string().optional(), createdAt: z.number() });
-const profileDeletionAudit = z.object({ actorId: z.string(), profileId: z.string(), title: z.string().optional(), reason: z.string().optional(), createdAt: z.number() });
+const profileDeletionAudit = z.object({ actorId: z.string(), profileId: z.string(), title: z.string().optional(), reason: z.string().optional(), createdAt: z.number(),
+  ownerNotified: z.boolean().optional(), noticeWithheld: z.literal(true).optional(), noticeFailed: z.literal(true).optional() });
 
 function historyRecord(record: StoredRecord): AdministrativeHistoryRecord {
-  const id = `${record.namespace ?? ""}:${record.id}`;
+  const id = historyId(record.namespace ?? "", record.id);
   if (record.namespace === moderationAuditNamespace) {
     const { createdAt, operation, targetKind, targetId, title, ...audit } = parseStored(moderationAudit, record.body);
     return { ...audit, id, at: createdAt, operation: operation === "delete" ? "delete_ad" : operation, target: { kind: targetKind, id: targetId, title } };
   }
-  const claim = record.namespace === "business_claim_review" ? parseStored(claimAudit, record.body) : undefined;
-  const audit = claim ? { ...claim, profileId: claim.businessId } : parseStored(profileDeletionAudit, record.body);
-  return { id, at: audit.createdAt, operation: claim ? claim.outcome === "approved" ? "claim_approved" : "claim_rejected" : "delete_profile", actorId: audit.actorId,
-    ...(audit.reason ? { reason: audit.reason } : {}), target: { kind: "business", id: audit.profileId, ...(audit.title ? { title: audit.title } : {}) } };
+  if (record.namespace === "business_claim_review") {
+    const { createdAt, outcome, businessId, title, ...audit } = parseStored(claimAudit, record.body);
+    return { ...audit, id, at: createdAt, operation: outcome === "approved" ? "claim_approved" : "claim_rejected", target: { kind: "business", id: businessId, ...(title ? { title } : {}) } };
+  }
+  const { createdAt, profileId, title, ...audit } = parseStored(profileDeletionAudit, record.body);
+  return { ...audit, id, at: createdAt, operation: "delete_profile", target: { kind: "business", id: profileId, ...(title ? { title } : {}) } };
 }
 
 /** Moderation, claim reviews and deletions, newest first, from the audits each decision already commits. */

@@ -79,13 +79,13 @@ export interface ModerationAudit {
 /** `moderation: null` shows the content again. */
 export interface ModerationChange { moderation: ModerationHide | null; audit: ModerationAudit }
 export interface ModerationStore {
-  /** Applies the state and its audit in one commit; repeats `decide` on a concurrent write. `null` changes nothing. */
-  change(ref: { kind: ModerationTargetKind; id: string }, decide: (target: ModerationTarget | null) => ModerationChange | null): Promise<void>;
+  /** Applies the state and its audit in one commit and resolves with the audit's history id; repeats `decide` on a concurrent write. `null` changes nothing. */
+  change(ref: { kind: ModerationTargetKind; id: string }, decide: (target: ModerationTarget | null) => ModerationChange | null): Promise<string | null>;
   /** Ads leaving or returning with their Negócio. */
   adsOf(businessId: string): Promise<string[]>;
 }
 /** Sent after the commit; a failed notice never undoes the decision. */
-export type ModerationNotice = { kind: ModerationTargetKind; id: string; title: string } & (
+export type ModerationNotice = { kind: ModerationTargetKind; id: string; title: string; /** The history entry that shows whether this notice arrived. */ auditId?: string } & (
   | { audience: "owner"; ownerId: string; event: "hidden" | "restored" | "kept" | "deleted"; reason: string; rule?: ModerationRule }
   | { audience: "administrators"; event: "review_requested" }
 );
@@ -111,7 +111,7 @@ export function createModeration(dependencies: { store: ModerationStore; now(): 
     // Read before the commit: a failure after it would leave the decision made with the owner and the caches untold.
     const ads = !movesPages ? [] : ref.kind === "ad" ? [ref.id] : await store.adsOf(ref.id);
     let outcome: { target: ModerationTarget; change: ModerationChange | null; notice?: ModerationNotice | undefined } | undefined;
-    await store.change(ref, (target) => {
+    const auditId = await store.change(ref, (target) => {
       if (!target) throw new ModerationError("not-found");
       const decision = decide(target);
       outcome = { target, change: decision?.change ?? null, notice: decision?.notice };
@@ -122,7 +122,7 @@ export function createModeration(dependencies: { store: ModerationStore; now(): 
       kind: ref.kind, id: ref.id, changed: change !== null, hidden: (change ? change.moderation : target.moderation ?? null) !== null,
       ...(target.profileId ? { profileId: target.profileId } : {}), areas: target.areas, ads,
     };
-    if (notice) await dependencies.notify([notice]);
+    if (notice) await dependencies.notify([{ ...notice, ...(auditId ? { auditId } : {}) }]);
     return result;
   }
   function decision(ref: { kind: ModerationTargetKind; id: string }, subject: ModerationTarget, operation: "hide" | "restore" | "keep", actorId: string, reason: string, moderation: ModerationHide | null) {

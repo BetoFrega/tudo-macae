@@ -1,3 +1,4 @@
+import { noticeCause } from "./noticeCause";
 import { contentModerationReleased } from "./contentModerationRelease";
 import z from "zod";
 import { initTRPC, TRPCError } from "@trpc/server";
@@ -98,6 +99,7 @@ async function administrator(ctx: {
 }
 /** The role is already stored; a failed notice is reported, never answered by undoing it. */
 async function announceAdministratorChange(ctx: { request: Request; authenticationDatabase: D1Database; env: Env; sendMail(mail: AuthenticationMail): Promise<void> }, actor: string, target: string, admin: boolean) {
+  const report = (errors: unknown[]) => console.warn(JSON.stringify({ severity: "WARNING", event: "administrator_change_notice_failed", service: "api-worker", environment: ctx.env.WORKERS_ENVIRONMENT ?? "unknown", release: ctx.env.CF_VERSION_METADATA?.id ?? "unknown", correlationId: ctx.request.headers.get("x-request-id"), outcome: "failed", causeCode: noticeCause(errors) }));
   try {
     const [accounts, administrators] = await Promise.all([readAccountNames(ctx.authenticationDatabase, [actor, target]), readAdministratorEmails(ctx.authenticationDatabase)]);
     const name = (id: string) => {
@@ -110,10 +112,11 @@ async function announceAdministratorChange(ctx: { request: Request; authenticati
     const recipients = [...new Set([...administrators, ...(removed ? [removed] : [])])];
     const mails = administratorChangeMails({ actor: name(actor), target: name(target), admin }, ctx.env.PUBLIC_APP_ORIGIN, recipients);
     const results = await Promise.allSettled(mails.map(mail => ctx.sendMail({ ...mail, from: ctx.env.EMAIL_FROM })));
-    if (results.some(result => result.status === "rejected")) throw new Error("Administrator change notice failed");
+    const failures = results.flatMap(result => result.status === "rejected" ? [result.reason as unknown] : []);
+    if (failures.length > 0) report(failures);
   }
-  catch {
-    console.warn(JSON.stringify({ severity: "WARNING", event: "administrator_change_notice_failed", service: "api-worker", environment: ctx.env.WORKERS_ENVIRONMENT ?? "unknown", release: ctx.env.CF_VERSION_METADATA?.id ?? "unknown", correlationId: ctx.request.headers.get("x-request-id"), outcome: "failed" }));
+  catch (error) {
+    report([error]);
   }
 }
 /** Multiplexed procedures name their validated operation for request telemetry; the enum keeps it bounded. */

@@ -22,9 +22,12 @@ export function createClassifiedsAdministratorDigestStore(persistence: Classifie
   /** Newest first, so an ordinary day takes one page. */
   async function profilesSince(since: number) {
     const items: StoredRecord[] = [];
+    let version: number | undefined;
     let after: string | undefined;
     do {
-      const page = await persistence.page({ kind: "profile", order: "createdDesc", ...(after ? { after } : {}) });
+      // Without one version for every page, a Perfil created between two reads would sort before the cursor and never be reported.
+      const page = await persistence.page({ kind: "profile", order: "createdDesc", ...(after ? { after } : {}) }, version);
+      version ??= page.version;
       items.push(...page.items.filter(record => Number(record.body.createdAt) > since));
       after = page.items.some(record => Number(record.body.createdAt) <= since) ? undefined : page.next;
     } while (after);
@@ -38,7 +41,7 @@ export function createClassifiedsAdministratorDigestStore(persistence: Classifie
     },
     async readSince(since) {
       const [profiles, ads, failures] = await Promise.all([
-        profilesSince(since),
+        readBusinessCatalogSnapshot(() => profilesSince(since)),
         // A draft may be published long after its creation, so creation order cannot bound this read.
         every({ kind: "ad", completedPublication: true }),
         every({ kind: "audit", namespace: failureNamespace }),

@@ -153,10 +153,10 @@ function NameAndDescriptionFields({ prefix, item, errors }: {
   );
 }
 
-export function ItemFields({ item, admin, errors = {} }: {
+export function ItemFields({ item, admin, errors }: {
   item?: OfferingItem;
   admin: boolean;
-  errors?: OfferingFieldErrors;
+  errors: OfferingFieldErrors;
 }) {
   const [mode, setMode] = useState<PriceMode>(item?.price.mode ?? "on_request");
   const prefix = item?.id ?? "new";

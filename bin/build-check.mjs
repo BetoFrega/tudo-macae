@@ -18,7 +18,6 @@ try {
   const { startAuthenticationFixture } = await import("../apps/api-worker/testing.mjs");
   fixture = await startAuthenticationFixture({
     publicOrigin: CANONICAL_APP_ORIGIN,
-    classifiedsQualification: true,
     configurationFile: join(temporaryDirectory, "authentication-runtime.json"),
   });
 }

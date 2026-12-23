@@ -132,16 +132,12 @@ function errorCode(error: unknown) {
 }
 
 const fixtureWorker = {
-  async scheduled(controller: ScheduledController, env: Env & { PHOTOS: R2Bucket; IMAGES: ImagesBinding; QUALIFICATION?: string; MAINTENANCE_FAULT?: string }, context: ExecutionContext) {
-    if (env.QUALIFICATION === "production") return productionWorker.scheduled(controller, env, context);
+  async scheduled(controller: ScheduledController, env: Env & { PHOTOS: R2Bucket; IMAGES: ImagesBinding; PRODUCTION_WORKER?: boolean; MAINTENANCE_FAULT?: string }, context: ExecutionContext) {
+    if (env.PRODUCTION_WORKER) return productionWorker.scheduled(controller, env, context);
     await createApiWorker({
       classifiedsPersistence: () => {
         if (env.MAINTENANCE_FAULT === "audits") throw new Error("Fixture audit expiry unavailable");
         return createClassifiedsPersistence({ database: env.CLASSIFIEDS_DB });
-      },
-      classifiedsQualification: async () => {
-        if (env.QUALIFICATION === "unavailable") throw new Error("Fixture qualification unavailable");
-        return env.QUALIFICATION !== "off";
       },
       classifiedsPhotos: () => {
         if (env.MAINTENANCE_FAULT === "photos") throw new Error("Fixture photo sweep unavailable");

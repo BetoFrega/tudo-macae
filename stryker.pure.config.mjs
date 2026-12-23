@@ -10,6 +10,8 @@ process.env.AGENT_HARNESS_SOURCE_ROOT = fileURLToPath(new URL(".", import.meta.u
 /** @type {import('@stryker-mutator/api/core').PartialStrykerOptions} */
 const config = {
   packageManager: "pnpm",
+  // The default `@stryker-mutator/*` glob finds no runner in pnpm's isolated store.
+  plugins: ["@stryker-mutator/vitest-runner"],
   testRunner: "vitest",
   vitest: {
     configFile: "vitest.mutation.pure.config.mts",

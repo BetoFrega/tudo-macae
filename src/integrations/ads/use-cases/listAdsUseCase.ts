@@ -4,12 +4,10 @@ import { readAdPage } from "./readAdPage";
 
 export type Ad = AdWithImages;
 
-export async function listAdsUseCase(params?: {
-  maximumResults?: number;
-}): Promise<Ad[]> {
+export async function listAdsUseCase({ maximumResults }: { maximumResults: number }): Promise<Ad[]> {
   const page = await readAdPage(publicAdDiscovery.canonical({
     scope: { kind: "all" },
-    ...(params?.maximumResults === undefined ? {} : { limit: params.maximumResults }),
+    limit: maximumResults,
   }));
   return page.items;
 }

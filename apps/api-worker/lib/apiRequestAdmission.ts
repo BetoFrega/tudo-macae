@@ -46,18 +46,8 @@ function isForeignOriginMutation(request: Request, env: Env, path: string) {
     && request.headers.get("origin") !== new URL(env.PUBLIC_APP_ORIGIN).origin;
 }
 
-async function photoServiceQualified(dependencies: WorkerDependencies) {
-  try {
-    return !!dependencies.classifiedsPhotos && (await dependencies.classifiedsQualification?.()) === true;
-  }
-  catch {
-    // Unavailable controls keep the prepared service closed.
-    return false;
-  }
-}
-
-/** Rejects before buffering: protocol, route allowlist, origin, then photo service qualification. */
-export async function rejectRequest(request: Request, env: Env, path: string, photoRequest: boolean, dependencies: WorkerDependencies) {
+/** Rejects before buffering: protocol, route allowlist, origin, then photo service composition. */
+export function rejectRequest(request: Request, env: Env, path: string, photoRequest: boolean, dependencies: WorkerDependencies) {
   if (unsupportedProtocol(request)) return new Response(null, { status: 409 });
   if (!isServedPath(path, photoRequest)) return new Response(null, { status: 404 });
   if (isForeignOriginMutation(request, env, path))
@@ -65,7 +55,7 @@ export async function rejectRequest(request: Request, env: Env, path: string, ph
       { error: "Forbidden origin" },
       { status: 403, headers: { "cache-control": "private, no-store" } },
     );
-  if (photoRequest && !(await photoServiceQualified(dependencies))) return new Response(null, { status: 404 });
+  if (photoRequest && !dependencies.classifiedsPhotos) return new Response(null, { status: 404 });
   return undefined;
 }
 

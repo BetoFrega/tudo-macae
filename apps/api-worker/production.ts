@@ -57,8 +57,6 @@ export function createProductionClassifiedsDependencies(env: Env & { PUBLIC_IMAG
     editorialMedia: () => createProductionEditorialMedia(env, send, d1Usage),
     editorialImagePurge: () => createEditorialImagePurge({ send, token: env.PUBLIC_IMAGE_PURGE_TOKEN, zoneId: env.PUBLIC_IMAGE_PURGE_ZONE_ID,
       origins: { editorial: env.PUBLIC_APP_ORIGIN, images: env.PUBLIC_IMAGE_ORIGIN } }),
-    // Production is past the cutover: the D1 trigger classifieds_authority_no_rollback keeps it from returning to `legacy`.
-    classifiedsQualification: async () => true,
     classifiedsPersistence: () => persistence(),
     classifiedsDatabase: () => database,
     classifiedsSupplySnapshot: () => {

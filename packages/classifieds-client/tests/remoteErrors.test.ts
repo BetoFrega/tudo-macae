@@ -35,3 +35,10 @@ test("rebuilds a validation refusal as a TypeError that carries the server's dia
   expect(error).toBeInstanceOf(ClassifiedsValidationError);
   expect(error).toMatchObject({ diagnostic });
 });
+
+test("rebuilds the refusal of a hide while the release is off", async () => {
+  const body = { error: { message: "x", data: { classifieds: { name: "ModerationError", code: "unavailable", details: {} } } } };
+  const request: typeof fetch = async () => Response.json(body, { status: 409, headers: { "x-classifieds-protocol": "1" } });
+  const client = createClassifiedsClient({ origin: "https://api.test", publicOrigin: "https://public.test", request });
+  await expect(client.write("moderation.hide", {})).rejects.toMatchObject({ name: "ModerationError", code: "unavailable" });
+});

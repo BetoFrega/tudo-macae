@@ -3,7 +3,8 @@ import { z } from "zod";
 import type { ActivityArea } from "./model";
 
 export type ModerationTargetKind = "business" | "ad";
-export type ModerationOutcome = "forbidden" | "not-found" | "personal" | "not-hidden" | "review-pending" | "changed" | "unavailable";
+export const moderationOutcomes = ["forbidden", "not-found", "personal", "not-hidden", "review-pending", "changed", "unavailable"] as const;
+export type ModerationOutcome = typeof moderationOutcomes[number];
 
 export class ModerationError extends Error {
   constructor(public readonly code: ModerationOutcome) {

@@ -16,7 +16,7 @@ import { PublicationSuccess } from "./publication-journey/PublicationSuccess";
 
 type Journey = ReturnType<typeof usePublicationJourney>;
 
-export default function PublicationJourney({ initial, identityTypes = false }: { initial?: PendingAdPublication | undefined; identityTypes?: boolean }) {
+export default function PublicationJourney({ initial }: { initial?: PendingAdPublication | undefined }) {
   const [isProcessingPhoto, setIsProcessingPhoto] = useState(false);
   const [photoProcessingMessage, setPhotoProcessingMessage] = useState("");
   const processingFocus = useRef<HTMLElement | null>(null);
@@ -92,7 +92,7 @@ export default function PublicationJourney({ initial, identityTypes = false }: {
                   continueButton={continueButton}
                 />
                 <PublicationAccountStep journey={journey} />
-                <PublicationProfileStep journey={journey} identityTypes={identityTypes} />
+                <PublicationProfileStep journey={journey} />
                 <PublicationReviewStep journey={journey} />
               </fieldset>
             </Form>
@@ -152,11 +152,11 @@ function profileEditorKey({ user, publicationId, profile }: Journey) {
   return `${user?.uid ?? "guest"}:${publicationId.current ?? "new"}:${profile?.id ?? "new"}:${JSON.stringify({ title: profile?.title, contacts: profile?.contacts })}`;
 }
 
-function PublicationProfileStep({ journey, identityTypes }: { journey: Journey; identityTypes: boolean }) {
+function PublicationProfileStep({ journey }: { journey: Journey }) {
   return (
     <JourneyBlock name="profile" title="Quem anuncia e como entrar em contato" summary={journey.profile?.title || "Complete seu perfil de anunciante"} open={journey.step === "profile"} disabled={!journey.saved || !!journey.locked} onOpen={journey.goTo}>
       <AdFormProfileSelect form={journey.form} profiles={journey.profiles} />
-      <PublicationProfile key={profileEditorKey(journey)} journey={journey} identityTypes={identityTypes} />
+      <PublicationProfile key={profileEditorKey(journey)} journey={journey} />
     </JourneyBlock>
   );
 }

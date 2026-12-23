@@ -35,7 +35,7 @@ beforeEach(() => {
 
 test("announces invalid business fields and focuses the first correction", async () => {
   const user = userEvent.setup();
-  render(<AdvertiserProfileForm categories={categories} creationSource="catalog" />);
+  render(<AdvertiserProfileForm categories={categories} identityTypes={{ personalAvailable: true }} creationSource="catalog" />);
   await user.type(screen.getByRole("textbox", { name: "Nome do negócio" }), "A");
   await user.type(screen.getByRole("textbox", { name: "Número de contato 1" }), "123");
   await user.click(screen.getByRole("button", { name: "Criar negócio" }));
@@ -47,7 +47,7 @@ test("announces invalid business fields and focuses the first correction", async
 test("preserves business values after a technical failure and retries with keyboard", async () => {
   mocks.create.mockRejectedValueOnce(new Error("internal detail")).mockResolvedValueOnce({ success: true, profileId: "business-1", revision: 1 });
   const user = userEvent.setup();
-  render(<AdvertiserProfileForm categories={categories} creationSource="catalog" />);
+  render(<AdvertiserProfileForm categories={categories} identityTypes={{ personalAvailable: true }} creationSource="catalog" />);
   await user.type(screen.getByRole("textbox", { name: "Nome do negócio" }), "Oficina do Bairro");
   await user.type(screen.getByRole("textbox", { name: "Número de contato 1" }), "22999999999");
   await user.click(screen.getByRole("button", { name: "Criar negócio" }));
@@ -67,7 +67,7 @@ test("preserves business values after a technical failure and retries with keybo
 test("shows the saved business if fields changed after an ambiguous creation result", async () => {
   mocks.create.mockRejectedValueOnce(new Error("response lost")).mockResolvedValueOnce({ success: false, outcome: "already_created", profileId: "saved-profile" });
   const user = userEvent.setup();
-  render(<AdvertiserProfileForm categories={categories} creationSource="catalog" />);
+  render(<AdvertiserProfileForm categories={categories} identityTypes={{ personalAvailable: true }} creationSource="catalog" />);
   const title = screen.getByRole("textbox", { name: "Nome do negócio" });
   await user.type(title, "Oficina antiga");
   await user.click(screen.getByRole("button", { name: "Criar negócio" }));
@@ -88,7 +88,7 @@ test("shows the saved business if fields changed after an ambiguous creation res
 test("shows revision conflict without losing edits and requires an explicit overwrite", async () => {
   mocks.update.mockResolvedValueOnce({ success: false, outcome: "conflict", currentRevision: 3 }).mockResolvedValueOnce({ success: true, revision: 4 });
   const user = userEvent.setup();
-  render(<AdvertiserProfileForm categories={categories} profileId="profile-1" creationSource="catalog" initialData={{ title: "Oficina", revision: 1 }} />);
+  render(<AdvertiserProfileForm categories={categories} identityTypes={{ personalAvailable: true }} profileId="profile-1" creationSource="catalog" initialData={{ title: "Oficina", revision: 1 }} />);
   await user.clear(screen.getByRole("textbox", { name: "Nome do negócio" }));
   await user.type(screen.getByRole("textbox", { name: "Nome do negócio" }), "Oficina renovada");
   await user.click(screen.getByRole("button", { name: "Salvar Alterações" }));
@@ -106,6 +106,7 @@ test("returns to the same Ad after correcting its associated profile", async () 
   render(
     <AdvertiserProfileForm
       categories={categories}
+      identityTypes={{ personalAvailable: true }}
       profileId="profile-1"
       returnTo="/anuncio/ad-1/editar"
       initialData={{
@@ -139,8 +140,9 @@ test("uploads after creation and keeps success effects when photo upload fails",
     .mockResolvedValueOnce({ success: false, error: "falhou" })
     .mockResolvedValueOnce({ success: true });
   const user = userEvent.setup();
-  render(<AdvertiserProfileForm categories={categories} />);
+  render(<AdvertiserProfileForm categories={categories} identityTypes={{ personalAvailable: true }} />);
   await user.type(screen.getByLabelText("Título do Perfil"), "Perfil novo");
+  await user.click(screen.getByRole("radio", { name: "Um negócio" }));
   const input = document.querySelector("input[type=\"file\"]") as HTMLInputElement;
   await user.upload(input, photo);
   await user.click(screen.getByRole("button", { name: "Criar Perfil" }));
@@ -161,7 +163,7 @@ test("uploads after creation and keeps success effects when photo upload fails",
 test("attributes business creation to its entry surface from form start through completion", async () => {
   const source = "home";
   mocks.create.mockResolvedValue({ success: true, profileId: "business-1", revision: 1 });
-  render(<AdvertiserProfileForm categories={categories} creationSource="catalog" entrySurface={source} />);
+  render(<AdvertiserProfileForm categories={categories} identityTypes={{ personalAvailable: true }} creationSource="catalog" entrySurface={source} />);
 
   expect(screen.getByRole("heading", { name: "Criar negócio" })).toBeVisible();
   expect(mocks.capture).toHaveBeenCalledWith("business_creation_form_started", {
@@ -198,7 +200,7 @@ test("keeps the created business destination after a photo upload retry", async 
     .mockResolvedValueOnce({ success: true });
 
   const user = userEvent.setup();
-  render(<AdvertiserProfileForm categories={categories} creationSource="catalog" />);
+  render(<AdvertiserProfileForm categories={categories} identityTypes={{ personalAvailable: true }} creationSource="catalog" />);
   await user.type(screen.getByLabelText("Nome do negócio"), "Negócio com foto");
   await user.upload(document.querySelector("input[type=\"file\"]") as HTMLInputElement, photo);
   await user.click(screen.getByRole("button", { name: "Criar negócio" }));

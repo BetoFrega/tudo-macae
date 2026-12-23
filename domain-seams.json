@@ -290,20 +290,6 @@
     ]
   },
   {
-    "id": "workspace-ad-pending-publication-transitions",
-    "entry": "packages/ads/pendingPublicationTransitions.ts",
-    "factory": "createPendingPublicationTransitions",
-    "operations": [
-      "publish",
-      "delete"
-    ],
-    "probe": "packages/ads/tests/pendingPublicationTransitions.probe.ts",
-    "remainingOperations": [],
-    "replaces": [
-      "ad-pending-publication-transitions"
-    ]
-  },
-  {
     "id": "workspace-ad-update",
     "entry": "packages/ads/adUpdate.ts",
     "factory": "createAdUpdate",

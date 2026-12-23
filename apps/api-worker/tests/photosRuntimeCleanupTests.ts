@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { createClassifiedsPersistence } from "../classifieds";
 import { createD1PhotoStore } from "../classifiedsPhotos";
 import { photoLeaseMs } from "@tudomacae/classifieds-photos";
-import { now, runtime, call, startRuntime, readRecord, readRecords, upload, photo, capability, draft, png, classifiedsDatabase } from "./photosRuntimeHarness";
+import { now, runtime, call, startRuntime, photoObject, readRecord, readRecords, upload, photo, capability, draft, png, classifiedsDatabase } from "./photosRuntimeHarness";
 type Retirement = NonNullable<Awaited<ReturnType<typeof readRecord>>>;
 type PhotoBucket = Awaited<ReturnType<typeof runtime.getR2Bucket>>;
 // Historical writers retained already-queued and unqueued cleanup references on the ad.
@@ -15,11 +15,13 @@ async function seedHistoricalCleanup(bucket: PhotoBucket, template: Retirement) 
     paths.push(path);
     const completed = index === 0;
     const digest = String(template.body.digest);
-    const object = await bucket.put(path, completed ? new Uint8Array() : new Uint8Array(png), {
-      customMetadata: { operationId, digest, ...(completed ? { classifiedsRetired: "1", originOutcome: "removed" } : {}) },
-    });
-    await call({ action: "save", records: [{ kind: "retirement", id: path, namespace: "classifieds_photos", body: {
-      ...template.body, path, id: operationId, operationId, generation: object!.version,
+    const imageId = crypto.randomUUID();
+    const image = { id: imageId, draft: false, requireSignedURLs: true, meta: { operationId, digest } };
+    if (!completed) await bucket.put(`hosted/${imageId}`, new Uint8Array(png), { customMetadata: { metadata: JSON.stringify(image) } });
+    await call({ action: "save", records: [{ kind: "retirement", id: path, namespace: "classifieds_hosted_photos", body: {
+      operationId, digest, id: imageId, status: completed ? "retired" : "pending",
+    } }, { kind: "retirement", id: path, namespace: "classifieds_photos", body: {
+      ...template.body, path, id: operationId, operationId, generation: imageId,
       status: completed ? "retired" : "linked",
     } }, ...(index < 2 ? [{ kind: "adCleanup", id: createHash("sha256").update(path).digest("hex"), body: { adId: "ad", path, status: completed ? "completed" : "pending", dueAt: now, writerCompleted: true } }] : [])] });
   }
@@ -65,9 +67,7 @@ test.each(["update", "delete"] as const)("historical cleanup backlog survives bo
   expect((await store.read("adCleanup", manifest.id))?.body).toMatchObject({ status: "completed", paths: [] });
   jobs = (await store.page({ kind: "adCleanup" })).items;
   expect(jobs.filter(job => job.body.stage !== "handoff").every(job => job.body.status === "completed")).toBe(true);
-  const retired = await call({ action: "heads", paths });
-  expect(retired.error).toBeUndefined();
-  expect(retired.value).toMatchObject(paths.map(() => ({ size: 0, customMetadata: { classifiedsRetired: "1" } })));
+  expect(await Promise.all(paths.map(photoObject))).toEqual(paths.map(() => ({ status: "retired", size: null })));
   expect(await bucket.head(shared)).toMatchObject({ size: png.length });
   expect(await bucket.head(unmanaged)).toMatchObject({ size: png.length });
 });
@@ -104,6 +104,6 @@ test("ad deletion commits owned cleanup intents, resumes and preserves shared un
   const db = await classifiedsDatabase();
   expect((await db.prepare("SELECT body FROM classifieds_records WHERE kind = 'adCleanup'").all()).results).toHaveLength(1);
   await call({ action: "sweep" });
-  expect(await (await runtime.getR2Bucket("PHOTOS")).head(linked.path)).toMatchObject({ size: 0, customMetadata: { classifiedsRetired: "1" } });
+  expect(await photoObject(linked.path)).toEqual({ status: "retired", size: null });
   expect((await call({ action: "read", path: linked.path })).value).toBeNull();
 });

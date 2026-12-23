@@ -45,7 +45,7 @@ export async function createAdvertiserProfile(formData: FormData) {
     const profileId = await createAdvertiserProfileUseCase({
       userId: user.uid,
       ...(operationId ? { operationId } : {}),
-      ...(identityType ? { identityType } : {}),
+      identityType,
       referredBy,
       ...fields,
       contacts: fields.contacts ?? [],

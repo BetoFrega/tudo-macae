@@ -5,9 +5,10 @@ test("granting and revoking roles preserves other claims and revokes sessions on
   let claims: Record<string, unknown> = { editor: true, legacy: "kept" };
   const revoked: string[] = [];
   const roles = createRoleAdministration({
-    readClaims: async () => claims,
-    writeClaims: async (_uid, value) => { claims = value; },
-    revokeSessions: async (uid) => { revoked.push(uid); },
+    updateClaims: async (uid, apply, revoke) => {
+      claims = apply(claims);
+      if (revoke) revoked.push(uid);
+    },
   });
   await roles.update("account-uid", { admin: true });
   expect(claims).toEqual({ admin: true, editor: true, legacy: "kept" });

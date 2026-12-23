@@ -15,12 +15,12 @@ const errorMessages: Record<ClassificationError, string> = {
 
 interface IdentityTypeClassificationProps {
   profileId: string | undefined;
-  identityTypes: { current?: AdvertiserIdentityType; personalAvailable: boolean } | undefined;
+  identityTypes: { current?: AdvertiserIdentityType; personalAvailable: boolean };
 }
 
-/** Renders only for an existing profile where types are supported. */
+/** Renders only for an existing profile. */
 export function IdentityTypeClassification({ profileId, identityTypes }: IdentityTypeClassificationProps) {
-  if (!profileId || !identityTypes) return null;
+  if (!profileId) return null;
   return <Classification profileId={profileId} {...identityTypes} />;
 }
 

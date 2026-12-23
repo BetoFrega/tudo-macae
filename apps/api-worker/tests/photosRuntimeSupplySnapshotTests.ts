@@ -37,3 +37,12 @@ test("a failing supply snapshot still expires audits and the run reports failure
   expect(await schedule("d1", now, "supply")).toMatchObject({ outcome: "exception" });
   expect(await readRecord("audit", "audit-expired")).toBeNull();
 });
+
+test("the production hourly run checks for the administrators' digest from 8h in Macaé", async () => {
+  const eight = now + 3 * 60 * 60_000;
+  expect(await schedule("production", eight - 1)).toMatchObject({ outcome: "ok" });
+  expect(await readRecord("operation", "daily", "administrator_digest")).toBeNull();
+  expect(await schedule("production", eight)).toMatchObject({ outcome: "ok" });
+  // The last five minutes stay for the next digest.
+  expect(await readRecord("operation", "daily", "administrator_digest")).toMatchObject({ body: { checkedThrough: eight - 5 * 60_000 } });
+});

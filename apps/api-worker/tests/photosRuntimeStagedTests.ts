@@ -3,7 +3,7 @@ import { z } from "zod";
 import sharp from "sharp";
 import { createClassifiedsPersistence } from "../classifieds";
 import { photoLeaseMs, photoRecordSchema, type PhotoRecord } from "@tudomacae/classifieds-photos";
-import { now, runtime, gates, call, startRuntime, readRecord, readRecords, upload, photo, capability, account, classifiedsDatabase } from "./photosRuntimeHarness";
+import { now, runtime, gates, call, startRuntime, photoObject, readRecord, readRecords, upload, photo, capability, account, classifiedsDatabase } from "./photosRuntimeHarness";
 test("photo receipt replay preserves a newer staged upload and rechecks current ownership", async () => {
   const input = { id: "ad", operationId: crypto.randomUUID(), images: [], observedImages: [] };
   expect((await capability("publications.photos", input)).value).toEqual([]);
@@ -93,11 +93,11 @@ test("all sixteen staged reservations detach within one bounded commit and clean
   for (const item of staged.slice(0, 3)) expect((await resumed.read("retirement", item.path, "classifieds_photos"))!.body.status).toBe("linked");
 });
 
-test("broad identity deletion leaves content deleted across purge failure and resumes durable D1/R2 cleanup", async () => {
+test("broad identity deletion leaves content deleted across purge failure and resumes durable photo cleanup", async () => {
   const linked = photo.parse((await call({ action: "upload", request: upload("profile") })).value);
   const admin = { ...account("administrator", true, true), editor: true };
   const preview = z.object({ title: z.string(), confirmationToken: z.string() }).parse((await capability("profiles.identity.preview", { id: "profile" }, false, { actor: admin })).value);
-  const input = { id: "profile", confirmedTitle: preview.title, confirmationToken: preview.confirmationToken, reason: "Solicitado", idempotencyKey: "identity-r2" };
+  const input = { id: "profile", confirmedTitle: preview.title, confirmationToken: preview.confirmationToken, reason: "Solicitado", idempotencyKey: "identity-photos" };
   const deleted = await capability("profiles.identity.delete", input, true, { actor: admin });
   expect(deleted.error).toBeUndefined();
   expect(deleted.value).toMatchObject({ outcome: "deleted", deletedAds: 1, photoCleanup: { status: "scheduled" } });
@@ -112,7 +112,7 @@ test("broad identity deletion leaves content deleted across purge failure and re
   expect((await capability("profiles.identity.delete", input, true, { actor: admin })).value).toMatchObject({ outcome: "deleted", replayed: true });
   expect((await call({ action: "sweep", now: now + photoLeaseMs + 1000 })).value).toMatchObject({ completed: 1, pending: 0 });
   expect((await call({ action: "read", path: linked.path, private: true })).value).toBeNull();
-  expect((await (await runtime.getR2Bucket("PHOTOS")).head(linked.path))?.size).toBe(0);
+  expect(await photoObject(linked.path)).toEqual({ status: "retired", size: null });
 });
 
 test("native sanitization normalizes JPEG, PNG and WebP without embedded metadata", async () => {

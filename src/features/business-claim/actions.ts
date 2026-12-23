@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { BusinessClaimError } from "@tudomacae/advertiser-identity/businessClaim";
 import type { BusinessClaimFormState, BusinessClaimReviewState } from "./formState";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
-import { businessClaimPhotoVisible, businessClaimVisible } from "@/integrations/advertiser-identity/businessClaimVisibility";
+import { businessClaimPhotoVisible } from "@/integrations/advertiser-identity/businessClaimVisibility";
 import { businessClaims } from "@/packages/classifieds-api/businessClaims";
 
 const unavailable = "Não foi possível enviar agora. Tente novamente em alguns minutos.";
@@ -31,7 +31,6 @@ function failure(error: unknown): ClaimFailure {
 export async function submitBusinessClaim(businessId: string, _previous: BusinessClaimFormState, form: FormData): Promise<BusinessClaimFormState> {
   const user = await getCurrentUser();
   if (!user) return { status: "error", message: "Entre na sua conta para pedir esta página.", fieldErrors: {} };
-  if (!await businessClaimVisible()) return { status: "error", message: unavailable, fieldErrors: {} };
   const withPhotos = text(form, "proof") === "photos";
   if (withPhotos && !await businessClaimPhotoVisible()) return { status: "error", message: unavailable, fieldErrors: {} };
   try {
@@ -63,7 +62,8 @@ export async function reviewBusinessClaim(_previous: BusinessClaimReviewState, f
   catch (error) {
     return failure(error);
   }
-  revalidatePath("/admin/reivindicacoes");
+  // The menu count and the panel read the same queue.
+  revalidatePath("/admin", "layout");
   revalidatePath("/negocio/[id]/[slug]", "page");
   return { status: "reviewed", outcome: outcome === "approved" ? "approved" : "rejected" };
 }

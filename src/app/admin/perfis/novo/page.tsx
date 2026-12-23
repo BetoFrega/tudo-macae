@@ -1,8 +1,11 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Button } from "@tudomacae/react-primitives/button";
 import AdminAdvertiserProfileForm from "@/features/advertiser-profile/components/AdminAdvertiserProfileForm";
 import { getCategoriesLive } from "@/features/categories/actions/getCategories";
+
+export const metadata: Metadata = { title: "Novo perfil reivindicável | Tudo Macaé" };
 
 export default async function AdminCreateClaimableProfilePage() {
   await connection();

@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { createClassifiedsPersistence, createClassifiedsCapabilities } from "../classifieds";
 import { now, profile, save, adminActor, ownerActor, classifiedsDatabase } from "./classifiedsRuntimeHarness";
 import type { BusinessClaimPhotoStore } from "@tudomacae/advertiser-identity/businessClaim";
+import { createClassifiedsBusinessClaimReminders } from "../lib/classifiedsBusinessClaimReminders";
 import { businessClaimContestsReleased, businessClaimPhotosReleased } from "../lib/businessClaimRelease";
 
 const claimable = () => {
@@ -18,14 +19,12 @@ test("a reviewed claim moves the claimable Business to its owner once, with audi
   const dependencies = { persistence, correlationId: "claim", now: () => now, newId: () => `claim-${++sequence}`, recordOfferEvent: (event: unknown) => events.push(event),
     sendMail: async (mail: { to: string; subject: string; text: string }) => {
       mails.push(mail);
-    }, publicOrigin: "https://tudomacae.test", claimsReleased: async () => true, administratorEmails: async () => ["a@tudomacae.test", "b@tudomacae.test"] };
+    }, publicOrigin: "https://tudomacae.test", administratorEmails: async () => ["a@tudomacae.test", "b@tudomacae.test"] };
   const owner = createClassifiedsCapabilities({ ...dependencies, actor: { ...ownerActor, email: "owner@example.test" } });
   const rival = createClassifiedsCapabilities({ ...dependencies, actor: { ...ownerActor, uid: "rival", email: "rival@example.test" } });
   const admin = createClassifiedsCapabilities({ ...dependencies, actor: adminActor });
   const submission = { businessId: "business", responsibleName: "Ana", cnpj: "11.222.333/0001-81", operationId: "submit" };
 
-  const unreleased = createClassifiedsCapabilities({ ...dependencies, claimsReleased: async () => false, actor: { ...ownerActor, email: "owner@example.test" } });
-  await expect(unreleased.write("claims.submit", submission)).rejects.toMatchObject({ outcome: "not_claimable" });
   expect(await owner.write("claims.submit", submission)).toEqual({ status: "pending", submittedAt: now });
   expect(await owner.write("claims.submit", submission)).toEqual({ status: "pending", submittedAt: now });
   // Each new request reaches every administrator once; a repeated submission is not a new request.
@@ -33,7 +32,7 @@ test("a reviewed claim moves the claimable Business to its owner once, with audi
     ["a@tudomacae.test", "Novo pedido para assumir Negócio"],
     ["b@tudomacae.test", "Novo pedido para assumir Negócio"],
   ]);
-  expect(mails[0]!.text).toContain("https://tudomacae.test/admin/reivindicacoes");
+  expect(mails[0]!.text).toContain("https://tudomacae.test/admin/reivindicacoes?pedido=claim-1");
   expect(mails[0]!.text).not.toContain("owner@example.test");
   await rival.write("claims.submit", { ...submission, operationId: "rival-submit" });
   expect(mails).toHaveLength(4);
@@ -77,7 +76,7 @@ test("a claim with photos waits for its own release, keeps the bytes out of D1 a
     },
   };
   let photosReleased = false;
-  const dependencies = { persistence, correlationId: "photo-claim", now: () => now, claimsReleased: async () => true, claimPhotos, claimPhotosReleased: async () => photosReleased };
+  const dependencies = { persistence, correlationId: "photo-claim", now: () => now, claimPhotos, claimPhotosReleased: async () => photosReleased };
   const owner = createClassifiedsCapabilities({ ...dependencies, actor: { ...ownerActor, email: "owner@example.test" } });
   const admin = createClassifiedsCapabilities({ ...dependencies, actor: adminActor });
   const photo = btoa(String.fromCharCode(0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3));
@@ -98,14 +97,13 @@ test("a claim with photos waits for its own release, keeps the bytes out of D1 a
   expect(JSON.stringify(receipts.results)).not.toContain(photo);
 });
 
-test("photo claims open only while both the claim and the photo flags are on", async () => {
+test("photo claims open only while the photo flag is on", async () => {
   const flags = (values: Record<string, boolean | "error">) => ({
     getBooleanDetails: async (key: string, fallback: boolean) => values[key] === "error" ? { value: fallback, errorCode: "GENERAL" } : { value: values[key] ?? fallback },
   });
-  expect(await businessClaimPhotosReleased(flags({ "business-claim": true, "business-claim-photo": true }))).toBe(true);
-  expect(await businessClaimPhotosReleased(flags({ "business-claim": false, "business-claim-photo": true }))).toBe(false);
-  expect(await businessClaimPhotosReleased(flags({ "business-claim": true }))).toBe(false);
-  expect(await businessClaimPhotosReleased(flags({ "business-claim": true, "business-claim-photo": "error" }))).toBe(false);
+  expect(await businessClaimPhotosReleased(flags({ "business-claim-photo": true }))).toBe(true);
+  expect(await businessClaimPhotosReleased(flags({}))).toBe(false);
+  expect(await businessClaimPhotosReleased(flags({ "business-claim-photo": "error" }))).toBe(false);
   expect(await businessClaimPhotosReleased(undefined)).toBe(false);
 });
 
@@ -115,7 +113,7 @@ test("a contest of a transferred Business notifies its owner and moves it only a
   const mails: { to: string; subject: string }[] = [];
   let contestsReleased = false;
   let sequence = 0;
-  const dependencies = { persistence, correlationId: "contest", now: () => now, newId: () => `contest-${++sequence}`, claimsReleased: async () => true, claimContestsReleased: async () => contestsReleased,
+  const dependencies = { persistence, correlationId: "contest", now: () => now, newId: () => `contest-${++sequence}`, claimContestsReleased: async () => contestsReleased,
     sendMail: async (mail: { to: string; subject: string }) => {
       mails.push(mail);
     }, publicOrigin: "https://tudomacae.test", administratorEmails: async () => ["a@tudomacae.test"] };
@@ -155,13 +153,12 @@ test("a contest of a transferred Business notifies its owner and moves it only a
   ]);
 });
 
-test("contests open only while both the claim and the contest flags are on", async () => {
+test("contests open only while the contest flag is on", async () => {
   const flags = (values: Record<string, boolean | "error">) => ({
     getBooleanDetails: async (key: string, fallback: boolean) => values[key] === "error" ? { value: fallback, errorCode: "GENERAL" } : { value: values[key] ?? fallback },
   });
-  expect(await businessClaimContestsReleased(flags({ "business-claim": true, "business-claim-contest": true }))).toBe(true);
-  expect(await businessClaimContestsReleased(flags({ "business-claim": false, "business-claim-contest": true }))).toBe(false);
-  expect(await businessClaimContestsReleased(flags({ "business-claim": true, "business-claim-contest": "error" }))).toBe(false);
+  expect(await businessClaimContestsReleased(flags({ "business-claim-contest": true }))).toBe(true);
+  expect(await businessClaimContestsReleased(flags({ "business-claim-contest": "error" }))).toBe(false);
   expect(await businessClaimContestsReleased(undefined)).toBe(false);
 });
 
@@ -172,7 +169,7 @@ test("a request is kept when the administrators cannot be looked up, and the fai
   const warn = console.warn;
   console.warn = (line: string) => warnings.push(line);
   try {
-    const owner = createClassifiedsCapabilities({ persistence, correlationId: "unannounced", now: () => now, newId: () => "unannounced-claim", claimsReleased: async () => true,
+    const owner = createClassifiedsCapabilities({ persistence, correlationId: "unannounced", now: () => now, newId: () => "unannounced-claim",
       sendMail: async () => undefined, publicOrigin: "https://tudomacae.test", administratorEmails: async () => { throw new Error("D1 unavailable"); },
       actor: { ...ownerActor, email: "owner@example.test" } });
     expect(await owner.write("claims.submit", { businessId: "unannounced-business", responsibleName: "Ana", cnpj: "11.222.333/0001-81", operationId: "unannounced" })).toEqual({ status: "pending", submittedAt: now });
@@ -181,4 +178,46 @@ test("a request is kept when the administrators cannot be looked up, and the fai
     console.warn = warn;
   }
   expect(warnings.map(line => JSON.parse(line))).toEqual([expect.objectContaining({ event: "business_claim_notice_failed", count: 1 })]);
+});
+
+test("an undecided request reminds each administrator once per day, and the next run retries when every message failed", async () => {
+  const hour = 60 * 60 * 1000;
+  const submittedAt = Date.parse("2026-12-20T15:00:00.000Z");
+  const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
+  let sequence = 0;
+  for (const [id, email] of [["reminded-business", "owner@example.test"], ["journey-business", "jornada@tests.tudomacae.com.br"]] as const) {
+    await save({ ...claimable(), id });
+    const claimant = createClassifiedsCapabilities({ persistence, correlationId: "remind", now: () => submittedAt, newId: () => `remind-${++sequence}`, actor: { ...ownerActor, email } });
+    await claimant.write("claims.submit", { businessId: id, responsibleName: "Ana", cnpj: "11.222.333/0001-81", operationId: `submit-${id}` });
+  }
+  const mails: { to: string; text: string }[] = [];
+  const failures: number[] = [];
+  let failing: string[] = [];
+  const remind = (now: number) => createClassifiedsBusinessClaimReminders({
+    persistence, now, publicOrigin: "https://tudomacae.test", administratorEmails: async () => ["a@tudomacae.test", "b@tudomacae.test"], reportFailed: count => failures.push(count),
+    sendMail: async (mail) => {
+      if (failing.includes(mail.to)) throw new Error("rejected");
+      mails.push(mail);
+    },
+  }).sendDue(now);
+  const nextDay = submittedAt + 24 * hour;
+
+  expect(await remind(nextDay - 1)).toEqual({ reminded: 0 });
+  failing = ["a@tudomacae.test", "b@tudomacae.test"];
+  await expect(remind(nextDay)).rejects.toThrow("No administrator received the reminder");
+  failing = ["b@tudomacae.test"];
+  expect(await remind(nextDay + hour)).toEqual({ reminded: 1 });
+  expect(failures).toEqual([1]);
+  failing = [];
+  expect(await remind(nextDay + 2 * hour)).toEqual({ reminded: 0 });
+  expect(mails.map(mail => mail.to)).toEqual(["a@tudomacae.test"]);
+  expect(mails[0]!.text).toContain("Pedido de Negócio, há 1 dia\nhttps://tudomacae.test/admin/reivindicacoes?pedido=remind-1");
+  expect(mails[0]!.text).not.toContain("owner@example.test");
+
+  // 07:00 in Macaé is too early; 08:00 opens the next day's reminder, which overlapping runs send once.
+  expect(await remind(Date.parse("2026-12-22T10:00:00.000Z"))).toEqual({ reminded: 0 });
+  mails.length = 0;
+  const runs = await Promise.all([remind(Date.parse("2026-12-22T11:00:00.000Z")), remind(Date.parse("2026-12-22T11:00:00.000Z"))]);
+  expect(runs.map(run => run.reminded).sort()).toEqual([0, 1]);
+  expect(mails.map(mail => mail.to)).toEqual(["a@tudomacae.test", "b@tudomacae.test"]);
 });

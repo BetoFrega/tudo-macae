@@ -47,7 +47,7 @@ export interface PublicationDraftTransaction {
   /** Merge profile fields and associate it with this publication atomically. */
   saveProfile(profileId: string, profile: PublicationProfileWrite): void;
   save(record: PublicationRecord): void;
-  updatePublication(fields: { publicationState: string; status?: string; slug?: string; updatedAt?: number }): void;
+  updatePublication(fields: { publicationState: string; status?: string; slug?: string; updatedAt?: number; publishedAt?: number }): void;
   deletePublication(): void;
 }
 
@@ -56,6 +56,14 @@ export interface PublicationDraftStore {
   list(userId: string): Promise<PublicationRecord[]>;
   /** Re-runs the decision against fresh reads when a concurrent write wins. */
   transact<T>(id: string, decide: (transaction: PublicationDraftTransaction) => Promise<T>): Promise<T>;
+}
+
+export interface PublishedAd {
+  adId: string;
+  slug: string;
+  categoryId: string;
+  subcategoryId: string;
+  advertiserProfileId: string;
 }
 
 export interface PublicationDraftDependencies {

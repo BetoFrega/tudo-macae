@@ -18,7 +18,7 @@ test("another account can contest a Business a claim transferred, and the owner 
   expect(await f.submit(rival)).toEqual({ status: "pending", submittedAt: 1_000 });
   expect(f.notices).toEqual([
     { businessId: "business", businessTitle: "Café com Arte", ownerEmail: "owner@example.test", outcome: "contested" },
-    { businessId: "business", businessTitle: "Café com Arte", audience: "administrators", outcome: "contest_opened" },
+    { businessId: "business", businessTitle: "Café com Arte", audience: "administrators", claimId: "claim-2", outcome: "contest_opened" },
   ]);
   expect(f.business()).toMatchObject({ ownerId: "owner", phones: ["22988887777"] });
   await expect(f.submit(owner)).rejects.toMatchObject({ outcome: "owner" });

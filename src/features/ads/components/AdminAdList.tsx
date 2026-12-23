@@ -1,9 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import { Badge } from "@tudomacae/react-primitives/badge";
-import { Button } from "@tudomacae/react-primitives/button";
 import {
   Table,
   TableBody,
@@ -14,147 +12,110 @@ import {
 } from "@tudomacae/react-primitives/table";
 import type { AdStatus } from "@tudomacae/ads/types";
 import { formatSaoPauloDate } from "@tudomacae/civil-time";
+import { ContactDetails, OwnerDetails } from "@/components/admin-list/AdminListCells";
+import { AdminListControls, AdminListMore } from "@/components/admin-list/AdminListControls";
+import { matchesSearch } from "@/components/admin-list/matchesSearch";
+import type { OwnerAccount } from "@/components/admin-list/ownerAccount";
+import { useAdminList, type AdminListFilter } from "@/components/admin-list/useAdminList";
 
-type FilterOption = "all" | AdStatus;
-
-interface AdminAd {
+export interface AdminAd {
   id: string;
   title: string;
   slug: string;
-  text: string;
   status: AdStatus;
   createdAt: number;
   categoryName: string;
   subcategoryName: string;
+  advertiser?: { id: string; title: string };
+  owner?: OwnerAccount;
+  phones: string[];
 }
 
-interface AdminAdListProps {
-  ads: AdminAd[];
-}
+const filters: [AdminListFilter<AdminAd>, ...AdminListFilter<AdminAd>[]] = [
+  { value: "todos", label: "Todos", includes: () => true },
+  { value: "ativos", label: "Ativos", includes: ad => ad.status === "active" },
+  { value: "pausados", label: "Pausados", includes: ad => ad.status === "paused" },
+];
 
-export function AdminAdList({ ads }: AdminAdListProps) {
-  const [filter, setFilter] = useState<FilterOption>("all");
+const matches = ({ title, advertiser, owner, phones }: AdminAd, query: string) =>
+  matchesSearch(query, [title, advertiser?.title, owner?.name, owner?.email], phones);
 
-  const filteredAds = ads.filter((ad) => {
-    if (filter === "all") return true;
-    return ad.status === filter;
-  });
-
-  const activeCount = ads.filter(ad => ad.status === "active").length;
-  const pausedCount = ads.filter(ad => ad.status === "paused").length;
+export function AdminAdList({ ads }: { ads: AdminAd[] }) {
+  const list = useAdminList({ items: ads, matches, filters });
 
   return (
     <div className="space-y-6">
-      {/* Filter buttons */}
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar anúncios">
-        <Button
-          variant={filter === "all" ? "default" : "outline"}
-          size="sm"
-          onClick={() => setFilter("all")}
-          aria-pressed={filter === "all"}
-        >
-          Todos (
-          {ads.length}
-          )
-        </Button>
-        <Button
-          variant={filter === "active" ? "default" : "outline"}
-          size="sm"
-          onClick={() => setFilter("active")}
-          aria-pressed={filter === "active"}
-        >
-          Ativos (
-          {activeCount}
-          )
-        </Button>
-        <Button
-          variant={filter === "paused" ? "default" : "outline"}
-          size="sm"
-          onClick={() => setFilter("paused")}
-          aria-pressed={filter === "paused"}
-        >
-          Pausados (
-          {pausedCount}
-          )
-        </Button>
-      </div>
-
-      <p className="sr-only" role="status" aria-live="polite">
-        {filteredAds.length}
-        {filteredAds.length === 1 ? " anúncio exibido" : " anúncios exibidos"}
-      </p>
-
-      {/* Ads table */}
-      {filteredAds.length === 0
-        ? (
-            <div
-              className={`
-                rounded-lg border border-dashed bg-muted/30 py-10 text-center
-              `}
-            >
-              <p className="text-muted-foreground">
-                Nenhum anúncio
-                {" "}
-                {filter === "active"
-                  ? "ativo"
-                  : filter === "paused"
-                    ? "pausado"
-                    : ""}
-                {" "}
-                encontrado.
-              </p>
-            </div>
-          )
-        : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead scope="col">Anúncio</TableHead>
-                  <TableHead scope="col">Categoria</TableHead>
-                  <TableHead scope="col">Subcategoria</TableHead>
-                  <TableHead scope="col">Data de Criação</TableHead>
-                  <TableHead scope="col">Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredAds.map(ad => (
-                  <TableRow key={ad.id}>
-                    <TableCell className="max-w-xs">
-                      <Link
-                        href={`/anuncio/${ad.id}/${ad.slug}`}
-                        className={`
-                          line-clamp-2
-                          hover:underline
-                        `}
-                      >
-                        {ad.title}
-                      </Link>
-                    </TableCell>
-                    <TableCell>{ad.categoryName}</TableCell>
-                    <TableCell>{ad.subcategoryName}</TableCell>
-                    <TableCell>
-                      {formatSaoPauloDate(ad.createdAt)}
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={ad.status === "active" ? "default" : "outline"}
-                        className={
-                          ad.status === "active"
-                            ? `
-                              bg-primary
-                              hover:bg-primary/90
-                            `
-                            : "text-muted-foreground"
-                        }
-                      >
-                        {ad.status === "active" ? "Ativo" : "Pausado"}
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
+      <AdminListControls list={list} searchLabel="Buscar por título, anunciante, dono ou telefone" filterLabel="Filtrar anúncios" noun={["anúncio", "anúncios"]} />
+      {list.total > 0 && (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Anúncio</TableHead>
+              <TableHead scope="col">Anunciante</TableHead>
+              <TableHead scope="col">Dono</TableHead>
+              <TableHead scope="col">Contato</TableHead>
+              <TableHead scope="col">Categoria</TableHead>
+              <TableHead scope="col">Data de Criação</TableHead>
+              <TableHead scope="col">Status</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {list.visible.map(ad => (
+              <TableRow key={ad.id}>
+                <TableCell className="max-w-xs whitespace-normal">
+                  <Link
+                    href={`/anuncio/${ad.id}/${ad.slug}`}
+                    className={`
+                      line-clamp-2
+                      hover:underline
+                    `}
+                  >
+                    {ad.title}
+                  </Link>
+                </TableCell>
+                <TableCell className="max-w-48 whitespace-normal">
+                  {ad.advertiser
+                    ? (
+                        <Link
+                          href={`/admin/perfis/${ad.advertiser.id}`}
+                          prefetch={false}
+                          className="hover:underline"
+                        >
+                          {ad.advertiser.title || "Sem título"}
+                        </Link>
+                      )
+                    : <span className="text-muted-foreground">Sem perfil</span>}
+                </TableCell>
+                <TableCell><OwnerDetails owner={ad.owner} /></TableCell>
+                <TableCell><ContactDetails phones={ad.phones} /></TableCell>
+                <TableCell>
+                  <span className="block">{ad.categoryName}</span>
+                  <span className="block text-muted-foreground">{ad.subcategoryName}</span>
+                </TableCell>
+                <TableCell>
+                  {formatSaoPauloDate(ad.createdAt)}
+                </TableCell>
+                <TableCell>
+                  <Badge
+                    variant={ad.status === "active" ? "default" : "outline"}
+                    className={
+                      ad.status === "active"
+                        ? `
+                          bg-primary
+                          hover:bg-primary/90
+                        `
+                        : "text-muted-foreground"
+                    }
+                  >
+                    {ad.status === "active" ? "Ativo" : "Pausado"}
+                  </Badge>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+      <AdminListMore list={list} />
     </div>
   );
 }

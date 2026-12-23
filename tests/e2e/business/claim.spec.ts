@@ -16,7 +16,7 @@ import { makeRandomString } from "../../_helpers/makeRandomString";
 import { readDisposableSignUpLink } from "../../_helpers/auth/helpers/verificationAccounts";
 import { showAdministratorMail } from "../_helpers/business/administratorMail";
 
-test.skip(e2eRenderer() !== "vinext", "The business-claim flag is read only through the web Worker's Flagship binding.");
+test.skip(e2eRenderer() !== "vinext", "The claim photo and contest flags are read only through the web Worker's Flagship binding.");
 // The sign-up journey follows a native verification link, which must not become a trace or video artifact.
 test.use({ trace: "off", video: "off" });
 
@@ -37,12 +37,10 @@ async function capture(page: Page, testInfo: TestInfo, name: string) {
 }
 
 test.beforeAll(() => {
-  setLocalFlag("business-claim", "on");
   setLocalFlag("business-claim-photo", "on");
   setLocalFlag("business-claim-contest", "on");
 });
 test.afterAll(() => {
-  setLocalFlag("business-claim", "off");
   setLocalFlag("business-claim-photo", "off");
   setLocalFlag("business-claim-contest", "off");
 });
@@ -93,8 +91,9 @@ test("dono pede a página, administrador aprova e o dono passa a administrar o N
     await (await waitForHydration(claim.getByRole("radio", { name: "Aprovar e transferir a página" }))).check();
     await claim.getByLabel("Liguei para o telefone publicado na página e o negócio confirmou o pedido").check();
     await click(claim.getByRole("button", { name: "Aprovar" }));
-    // Revalidation re-renders the queue, so the approved claim leaves it.
-    await expect(pageObject(adminPage).getByText(title)).toHaveCount(0);
+    // Revalidation re-renders the queue, so the approved claim leaves it and only the confirmation names the Business.
+    await expect(claim).toHaveCount(0);
+    await expect(pageObject(adminPage).getByText(`O pedido de Ana Souza para assumir ${title} foi aprovado. A página agora é dessa conta.`)).toBeFocused();
     await capture(adminPage, testInfo, "05-admin-aprovou");
 
     await page.goto(`/minha-conta/negocios/${id}/assumido`);
@@ -201,7 +200,7 @@ test("dono sem CNPJ envia fotos e o administrador aprova conferindo as fotos", a
 
     await claim.getByLabel("A foto mostra, legíveis: documento com o nome informado como titular, o nome do negócio ou o telefone publicado, e o bilhete com o e-mail desta conta e data recente").check();
     await click(claim.getByRole("button", { name: "Aprovar" }));
-    await expect(pageObject(adminPage).getByText(title)).toHaveCount(0);
+    await expect(claim).toHaveCount(0);
 
     await page.goto(`/minha-conta/negocios/${id}/assumido`);
     await expect(pageObject(page).getByRole("heading", { name: `Agora você administra ${title}` })).toBeVisible();
@@ -244,7 +243,7 @@ test("outra pessoa contesta um Negócio já assumido e o administrador transfere
     await (await waitForHydration(first.getByRole("radio", { name: "Aprovar e transferir a página" }))).check();
     await first.getByLabel("O e-mail ou o telefone do CNPJ na Receita batem com os da conta").check();
     await click(first.getByRole("button", { name: "Aprovar" }));
-    await expect(pageObject(adminPage).getByText(title)).toHaveCount(0);
+    await expect(first).toHaveCount(0);
 
     const contenderPage = await contender.newPage();
     await contenderPage.goto(publicPath);
@@ -275,13 +274,13 @@ test("outra pessoa contesta um Negócio já assumido e o administrador transfere
     await adminPage.goto("/admin/reivindicacoes");
     const disputed = pageObject(adminPage).getByRole("region", { name: title });
     await expect(disputed.getByText("Contestação: esta página já foi assumida por outra conta.")).toBeVisible();
-    await expect(disputed.getByText(/22999999997/u)).toBeVisible();
+    await expect(disputed.getByText("(22) 99999-9997")).toBeVisible();
     await (await waitForHydration(disputed.getByRole("radio", { name: "Aprovar e transferir a página" }))).check();
     await expect(disputed.getByLabel("O e-mail ou o telefone do CNPJ na Receita batem com os da conta")).toHaveCount(0);
     await capture(adminPage, testInfo, "14-admin-ve-a-contestacao");
     await disputed.getByLabel("Liguei para o telefone que o negócio publicava antes de ser assumido e ele confirmou o pedido").check();
     await click(disputed.getByRole("button", { name: "Aprovar" }));
-    await expect(pageObject(adminPage).getByText(title)).toHaveCount(0);
+    await expect(disputed).toHaveCount(0);
 
     await contenderPage.goto(`/minha-conta/negocios/${id}/assumido`);
     await expect(pageObject(contenderPage).getByRole("heading", { name: `Agora você administra ${title}` })).toBeVisible();

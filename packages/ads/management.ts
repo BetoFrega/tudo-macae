@@ -9,7 +9,6 @@ export interface AdManagementStore {
   getAll(): Promise<AdData[]>;
   getByUserId(userId: string): Promise<AdData[]>;
   getActiveByProfileId(profileId: string): Promise<AdData[]>;
-  getPendingImageCleanupPaths(id: string): Promise<string[]>;
   delete(id: string): Promise<void>;
 }
 export interface CreateAdParams extends CreateAdInput { userId: string; id?: string }
@@ -19,7 +18,6 @@ export type OwnedAdInput = GetAdInput & { userId: string; isAdmin?: boolean | un
 export function createAdManagement(dependencies: {
   store: AdManagementStore;
   canReadOwned?(input: { ad: AdData; userId: string; isAdmin: boolean }): boolean;
-  removeDirectory(input: { adId: string; paths: string[] }): Promise<void>;
 }) {
   const { store } = dependencies;
   return {
@@ -34,9 +32,7 @@ export function createAdManagement(dependencies: {
     },
     async delete(params: DeleteAdInput) {
       const { id } = deleteAdSchema.parse(params);
-      const ad = await store.getById(id, true);
-      if (!ad) return;
-      await dependencies.removeDirectory({ adId: id, paths: [...new Set([...ad.images.map(image => image.path), ...await store.getPendingImageCleanupPaths(id)])] });
+      if (!await store.getById(id, true)) return;
       await store.delete(id);
     },
     async read(params: GetAdInput) {

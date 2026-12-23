@@ -1,6 +1,6 @@
 import { AdOperationError } from "../operationError";
 import { hasPublishableProfile, personalProfileExistsMessage, publicationReviewSnapshot, publicationProfileReviewSnapshot, type PublicationReview, type PendingAdPublication } from "../client";
-import type { PublicationActivityArea, PublicationDraftDependencies, PublicationDraftTransaction, PublicationProfileRecord, PublicationRecord } from "../publicationDrafts";
+import type { PublicationActivityArea, PublicationDraftDependencies, PublicationDraftTransaction, PublicationProfileRecord, PublicationRecord, PublishedAd } from "../publicationDrafts";
 import { pendingPublicationInput, publicationIdentifier, type PendingPublicationInput, publicationProfileInput, type PublicationProfileInput } from "./publicationInput";
 import { slugify } from "@tudomacae/text-normalization/slugify";
 import { hasPendingPublication } from "../visibility";
@@ -152,7 +152,7 @@ export function buildPublicationDrafts({ store, now }: PublicationDraftDependenc
       return (await saveProfileOutcome(userId, input)).profileId;
     },
     saveProfileOutcome,
-    async publish(userId: string, id: string, reviewed?: PublicationReview) {
+    async publish(userId: string, id: string, reviewed?: PublicationReview): Promise<PublishedAd> {
       const ownerId = publicationIdentifier.parse(userId);
       return store.transact(publicationIdentifier.parse(id), async (transaction) => {
         const record = await transaction.read();
@@ -186,7 +186,7 @@ export function buildPublicationDrafts({ store, now }: PublicationDraftDependenc
           if (!hasPublishableProfile(profile)) throw new AdOperationError("conflict", "Complete o nome e um contato do perfil antes de publicar.");
           assertProfileReviewed(profile, reviewed);
         }
-        transaction.updatePublication({ publicationState: "published", status: "active" });
+        transaction.updatePublication({ publicationState: "published", status: "active", publishedAt: now() });
         return true;
       });
     },

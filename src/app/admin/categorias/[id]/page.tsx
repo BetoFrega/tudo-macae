@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getCategoriesLive } from "@/features/categories/actions/getCategories";
@@ -9,6 +10,8 @@ import { SubcategoryList } from "@tudomacae/categories/ui";
 interface EditCategoryPageProps {
   params: Promise<{ id: string }>;
 }
+
+export const metadata: Metadata = { title: "Editar categoria | Tudo Macaé" };
 
 export default async function EditCategoryPage({
   params,

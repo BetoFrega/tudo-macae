@@ -39,6 +39,7 @@ test("keeps selected activity areas while choosing another category", async () =
   const user = userEvent.setup();
   render(
     <AdvertiserProfileForm
+      identityTypes={{ personalAvailable: true }}
       categories={[
         ...categories,
         {
@@ -71,8 +72,9 @@ test("keeps selected activity areas while choosing another category", async () =
 
 test("requires a complete pending area to be added before saving", async () => {
   const user = userEvent.setup();
-  render(<AdvertiserProfileForm categories={categories} />);
+  render(<AdvertiserProfileForm categories={categories} identityTypes={{ personalAvailable: true }} />);
   await user.type(screen.getByLabelText("Título do Perfil"), "Perfil com área");
+  await user.click(screen.getByRole("radio", { name: "Um negócio" }));
   await user.selectOptions(screen.getByLabelText("Categoria da área de atuação"), "category");
   await user.selectOptions(screen.getByLabelText("Subcategoria da área de atuação"), "subcategory");
 
@@ -91,8 +93,9 @@ test("requires a complete pending area to be added before saving", async () => {
 
 test("allows a partial draft with only a category selected", async () => {
   const user = userEvent.setup();
-  render(<AdvertiserProfileForm categories={categories} />);
+  render(<AdvertiserProfileForm categories={categories} identityTypes={{ personalAvailable: true }} />);
   await user.type(screen.getByLabelText("Título do Perfil"), "Perfil parcial");
+  await user.click(screen.getByRole("radio", { name: "Um negócio" }));
   await user.selectOptions(screen.getByLabelText("Categoria da área de atuação"), "category");
   await user.click(screen.getByRole("button", { name: "Criar Perfil" }));
   await waitFor(() => expect(mocks.create).toHaveBeenCalled());
@@ -102,7 +105,7 @@ test("allows a partial draft with only a category selected", async () => {
 
 test("does not block saving an area already added when it is selected again", async () => {
   const user = userEvent.setup();
-  render(<AdvertiserProfileForm categories={categories} initialData={{ title: "Perfil", activityAreas: [{ categoryId: "category", subcategoryId: "subcategory" }] }} profileId="profile-1" />);
+  render(<AdvertiserProfileForm categories={categories} identityTypes={{ personalAvailable: true }} initialData={{ title: "Perfil", activityAreas: [{ categoryId: "category", subcategoryId: "subcategory" }] }} profileId="profile-1" />);
   await user.selectOptions(screen.getByLabelText("Categoria da área de atuação"), "category");
   await user.selectOptions(screen.getByLabelText("Subcategoria da área de atuação"), "subcategory");
   expect(screen.getByText("Esta área já foi adicionada. Escolha outra subcategoria.")).toBeVisible();
@@ -115,7 +118,7 @@ test("does not block saving an area already added when it is selected again", as
 
 test("requires adding a previously duplicate selection after removing its area", async () => {
   const user = userEvent.setup();
-  render(<AdvertiserProfileForm categories={categories} initialData={{ title: "Perfil", activityAreas: [{ categoryId: "category", subcategoryId: "subcategory" }] }} profileId="profile-1" />);
+  render(<AdvertiserProfileForm categories={categories} identityTypes={{ personalAvailable: true }} initialData={{ title: "Perfil", activityAreas: [{ categoryId: "category", subcategoryId: "subcategory" }] }} profileId="profile-1" />);
   await user.selectOptions(screen.getByLabelText("Categoria da área de atuação"), "category");
   await user.selectOptions(screen.getByLabelText("Subcategoria da área de atuação"), "subcategory");
   await user.click(screen.getByRole("button", { name: "Remover área de atuação" }));
@@ -128,6 +131,7 @@ test("requires an unavailable activity area to be removed before saving", async 
   const user = userEvent.setup();
   render(
     <AdvertiserProfileForm
+      identityTypes={{ personalAvailable: true }}
       categories={[
         {
           ...categories[0],
@@ -165,6 +169,7 @@ test("requires an unavailable activity area to be removed before saving", async 
 test("marks an area unavailable when its category is inactive", () => {
   render(
     <AdvertiserProfileForm
+      identityTypes={{ personalAvailable: true }}
       categories={[{ ...categories[0], isActive: false }]}
       profileId="profile-1"
       initialData={{ title: "Anunciante", activityAreas: [{ categoryId: "category", subcategoryId: "subcategory" }] }}

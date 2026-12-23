@@ -14,7 +14,6 @@
     "./imagePath": "./imagePath.ts",
     "./imageUploadLease": "./imageUploadLease.ts",
     ".": "./index.ts",
-    "./pendingPublicationTransitions": "./pendingPublicationTransitions.ts",
     "./publicDiscovery": "./publicDiscovery.ts",
     "./publicationDrafts": "./publicationDrafts.ts",
     "./publicationEligibility": "./publicationEligibility.ts",

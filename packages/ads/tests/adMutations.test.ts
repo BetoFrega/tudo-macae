@@ -185,14 +185,12 @@ test("claimable profiles cannot be associated, activated or reactivated", async 
   expect(reactivation.writes).toEqual([]);
 });
 
-test.each([false, true, "unknown"] as const)("classifies completed cleanup writers only from fresh image state: %s", async (pending) => {
+test.each([false, true, "unknown"] as const)("queues a cancelled image for cleanup whatever its fresh pending state: %s", async (pending) => {
   const path = "ad-images/ad/photo.webp";
   const images = pending === "unknown" ? [] : [{ id: "photo", path, order: 0, ...(pending ? { pending: true } : {}) }];
   const { mutations, writes } = setup({ userId: "owner", images }, null);
   await mutations.update("ad", { images: [], imageSnapshotIds: ["photo"], cancelImageIds: ["photo"], cancelImagePaths: [path] });
   expect(writes[0]).toMatchObject({ pendingImageCleanupPaths: [path] });
-  if (pending === false) expect(writes[0]).toMatchObject({ completedWriterPaths: [path] });
-  else expect(writes[0]).not.toHaveProperty("completedWriterPaths");
 });
 
 test("pause and text edits of an ad without a profile read none", async () => {

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { createClassifiedsPersistence, createClassifiedsCapabilities } from "../classifieds";
 import { PersistenceConflict, type PersistenceMetrics, type RecordQuery } from "@tudomacae/classifieds-persistence";
 import { runtime, restartRuntime, now, profile, ad, category, intent, call, save, barrier, adminActor, adFields, ownerActor, response, classifiedsDatabase } from "./classifiedsRuntimeHarness";
+import { measureReturnedBytes } from "./returnedBytes";
 
 test.each([undefined, now + 1, now, now - 1])("claimable deletion evaluates the same transaction's photo lease (%s)", async (expiresAt) => {
   const store = createClassifiedsPersistence({ database: await classifiedsDatabase() });
@@ -33,7 +34,7 @@ test.each([0, 10, 100, 1000])("set deletion scales at %i ads including old reser
   expect(result.error, result.message).toBeUndefined();
   const commit = result.metrics.find(metric => metric.operation === "deleteIdentity")!;
   expect(commit.statements).toBe(8);
-  expect(commit.returnedBytes).toBeLessThan(1000);
+  expect(Math.max(...result.returnedBytes)).toBeLessThan(1000);
   if (process.env.CLASSIFIEDS_ENVELOPE_OUTPUT) await appendFile(process.env.CLASSIFIEDS_ENVELOPE_OUTPUT, `${JSON.stringify({ ads: count, artifacts: count * 13, manifest: manifest.metrics, commit })}\n`);
 }, 60_000);
 
@@ -152,7 +153,8 @@ test("a late management epoch conflict bounds restart cost at one thousand ads",
   for (let start = 0; start < 1000; start += 16) await save(...Array.from({ length: Math.min(16, 1000 - start) }, (_, offset) => ({ kind: "ad", id: `scale-${String(start + offset).padStart(4, "0")}`, body: { ...adFields, userId: "owner", status: "active", createdAt: now, images: [] } })));
   const database = await classifiedsDatabase();
   const metrics: PersistenceMetrics[] = [];
-  const store = createClassifiedsPersistence({ database, observe: (metric) => {
+  const returnedBytes: number[] = [];
+  const store = createClassifiedsPersistence({ database: measureReturnedBytes(database, returnedBytes), observe: (metric) => {
     metrics.push(metric);
   } });
   const legacyPlan = await database.prepare(`EXPLAIN QUERY PLAN SELECT id FROM classifieds_records
@@ -174,7 +176,7 @@ test("a late management epoch conflict bounds restart cost at one thousand ads",
   expect(firstPageMetrics).toHaveLength(1);
   expect(firstPageMetrics[0]!.rowsRead).toBeGreaterThan(0);
   expect(firstPageMetrics[0]!.rowsRead).toBeLessThan(250);
-  expect(firstPageMetrics[0]!.returnedBytes).toBeLessThan(15_000);
+  expect(Math.max(...returnedBytes)).toBeLessThan(15_000);
   if (process.env.CLASSIFIEDS_ENVELOPE_OUTPUT) await appendFile(process.env.CLASSIFIEDS_ENVELOPE_OUTPUT, `${JSON.stringify({ workload: "private-first-page", metrics: firstPageMetrics })}\n`);
   metrics.length = 0;
   const writer = createClassifiedsCapabilities({ persistence: createClassifiedsPersistence({ database }), actor: ownerActor, correlationId: crypto.randomUUID(), now: () => now });

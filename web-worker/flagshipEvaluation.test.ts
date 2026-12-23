@@ -9,8 +9,8 @@ const binding = (result: { value: boolean; errorCode?: string } | Error) => ({
 });
 
 test("serves the value Flagship resolved", async () => {
-  await expect(evaluateFlagshipFlag(binding({ value: true }), "business-claim")).resolves.toBe(true);
-  await expect(evaluateFlagshipFlag(binding({ value: false }), "business-claim")).resolves.toBe(false);
+  await expect(evaluateFlagshipFlag(binding({ value: true }), "business-claim-photo")).resolves.toBe(true);
+  await expect(evaluateFlagshipFlag(binding({ value: false }), "business-claim-photo")).resolves.toBe(false);
 });
 
 test.each([
@@ -18,5 +18,5 @@ test.each([
   ["an unknown flag", binding({ value: false, errorCode: "FLAG_NOT_FOUND" }), "evaluation"],
   ["a failing binding", binding(new Error("timeout")), "network"],
 ] as const)("%s is reported as unavailable instead of served", async (_case, flags, category) => {
-  await expect(evaluateFlagshipFlag(flags, "business-claim")).rejects.toMatchObject({ category });
+  await expect(evaluateFlagshipFlag(flags, "business-claim-photo")).rejects.toMatchObject({ category });
 });

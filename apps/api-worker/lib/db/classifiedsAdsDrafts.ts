@@ -137,7 +137,6 @@ export function createMutationStore(context: ClassifiedsAdContext): AdMutationSt
           await cleanup(tx, id, pendingCleanup);
           // Durable jobs own cleanup after this commit; ad metadata retains no job history.
           if (pendingCleanup.length || fields.pendingImageCleanupPaths) fields.pendingImageCleanupPaths = [];
-          delete fields.completedWriterPaths;
           tx.put({ ...record, body: { ...record.body, ...fields, revision: current.revision + 1 } });
         }
         return null;

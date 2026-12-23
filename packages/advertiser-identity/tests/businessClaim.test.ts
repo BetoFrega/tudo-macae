@@ -18,7 +18,7 @@ test("an owner's claim waits for review and repeating it keeps the same request"
   await f.submit();
 
   expect(f.ledger().claims).toHaveLength(1);
-  expect(f.notices).toEqual([{ businessId: "business", businessTitle: "Café com Arte", audience: "administrators", outcome: "claim_opened" }]);
+  expect(f.notices).toEqual([{ businessId: "business", businessTitle: "Café com Arte", audience: "administrators", claimId: "claim-1", outcome: "claim_opened" }]);
   expect(f.ledger().claims[0]).toMatchObject({ claimantId: "owner", claimantEmail: "owner@example.test", evidence: { kind: "cnpj", cnpj: "11222333000181" } });
   expect(f.business()).toEqual({ title: "Café com Arte", claimable: true, phones: ["22999990000"] });
   expect(await f.claims.readOwn({ businessId: "business", actor: owner })).toEqual({ claimable: true, contestable: false, owner: false, claim: { status: "pending", submittedAt: 1_000 } });

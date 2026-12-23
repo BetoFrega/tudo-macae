@@ -13,17 +13,14 @@ Beto approves every change to either text before the next send.
 ## Release
 
 The hourly maintenance sends up to `businessInvitationsPerRun` invitations only while
-both Flagship booleans (app `tudo-macae`) are on:
-
-- `business-claim`: the claim page the invitation links to;
-- `business-invitation-email`: the sending itself. Create it off; turn it off to stop
-  sending at once.
+the Flagship boolean `business-invitation-email` (app `tudo-macae`) is on. Turn it off to
+stop sending at once.
 
 Each run logs `classifieds.business_invitations.send` with `sent`, `retrying`,
 `failed` and `skipped` counts and no address.
 
 Queued reminders go out under the same limit, in their own task
-`classifieds.business_invitations.remind`, only while `business-claim`,
+`classifieds.business_invitations.remind`, only while
 `business-claim-photo` (the reminder offers photo proof) and
 `business-invitation-reminder-email` are on. Create that flag off; turn it off once the
 queued reminders went out.

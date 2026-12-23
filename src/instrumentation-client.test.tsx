@@ -93,6 +93,8 @@ test("removes typed searches from session replay and network URLs", async () => 
     .toEqual({ name: "https://www.tudomacae.com.br/busca?_rsc=1", method: "GET" });
   expect(mask?.({ name: "https://www.tudomacae.com.br/negocios?nome=Caf%C3%A9" }))
     .toEqual({ name: "https://www.tudomacae.com.br/negocios" });
+  expect(mask?.({ name: "https://www.tudomacae.com.br/admin/usuarios?busca=joana%40example.com&filtro=editores" }))
+    .toEqual({ name: "https://www.tudomacae.com.br/admin/usuarios?filtro=editores" });
 });
 
 test("catalog events discard content, URLs and traits while replay excludes the private catalog", async () => {

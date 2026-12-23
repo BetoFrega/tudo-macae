@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   adStatusSchema,
   adTitleSchema,
-  createAdSchema,
-  updateAdSchema,
+  createAdInput,
+  updateAdInput,
 } from "@tudomacae/ads/validation";
 import { accept, omit, reject, validCreateInput, validUpdateInput } from "./validationFixtures";
 
@@ -40,9 +40,9 @@ describe("adTitleSchema", () => {
   });
 });
 
-describe("createAdSchema", () => {
+describe("createAdInput", () => {
   it("accepts a valid input unchanged", () => {
-    expect(accept(createAdSchema, validCreateInput)).toEqual(validCreateInput);
+    expect(accept(createAdInput, validCreateInput)).toEqual(validCreateInput);
   });
 
   it("requires every identifying field to be non-empty", () => {
@@ -52,29 +52,29 @@ describe("createAdSchema", () => {
       "advertiserProfileId",
     ]) {
       expect(
-        reject(createAdSchema, { ...validCreateInput, [field]: "" }),
+        reject(createAdInput, { ...validCreateInput, [field]: "" }),
       ).toEqual([{ path: [field], code: "too_small" }]);
     }
   });
 
   it("reports a missing field as a missing field, not as an empty one", () => {
-    expect(reject(createAdSchema, omit(validCreateInput, "categoryId"))).toEqual([
+    expect(reject(createAdInput, omit(validCreateInput, "categoryId"))).toEqual([
       { path: ["categoryId"], code: "invalid_type" },
     ]);
   });
 
   it("carries the title length rule, reported against the title", () => {
     expect(
-      reject(createAdSchema, { ...validCreateInput, title: "a".repeat(141) }),
+      reject(createAdInput, { ...validCreateInput, title: "a".repeat(141) }),
     ).toEqual([{ path: ["title"], code: "too_big" }]);
     expect(
-      accept(createAdSchema, { ...validCreateInput, title: "a".repeat(140) })
+      accept(createAdInput, { ...validCreateInput, title: "a".repeat(140) })
         .title,
     ).toHaveLength(140);
   });
 
   it("does not accept userId or status from the caller", () => {
-    const parsed = accept(createAdSchema, {
+    const parsed = accept(createAdInput, {
       ...validCreateInput,
       userId: "user-1",
       status: "active",
@@ -89,13 +89,13 @@ describe("createAdSchema", () => {
  */
 describe.each([
   {
-    name: "createAdSchema",
-    schema: createAdSchema,
+    name: "createAdInput",
+    schema: createAdInput,
     withText: (text: string) => ({ ...validCreateInput, text }),
   },
   {
-    name: "updateAdSchema",
-    schema: updateAdSchema,
+    name: "updateAdInput",
+    schema: updateAdInput,
     withText: (text: string) => ({ ...validUpdateInput, text }),
   },
 ])("$name text length", ({ schema, withText }) => {

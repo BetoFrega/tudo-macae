@@ -9,6 +9,8 @@ import type { OfferEvent } from "./offerEvents";
 import type { createSupplySnapshotExport } from "@tudomacae/advertiser-identity/supplySnapshot";
 import type { SiteSearchChangeQueue, SiteSearchIndexWriter } from "./siteSearchChanges";
 import type { createBusinessInvitations } from "@tudomacae/advertiser-identity/businessInvitation";
+import type { createAdministratorDigest } from "@tudomacae/advertiser-identity/administratorDigest";
+import type { createBusinessClaimReminders } from "@tudomacae/advertiser-identity/businessClaim";
 import type { D1RequestUsage } from "./d1RequestUsage";
 
 export type AuthenticationMail = {
@@ -42,6 +44,10 @@ export type WorkerDependencies = {
   siteSearchChanges?: (env: Env) => SiteSearchChangeQueue | undefined;
   /** Absent never sends Business invitations; present, they still wait for the `business-invitation-email` flag. */
   classifiedsBusinessInvitations?: (env: Env) => ReturnType<typeof createBusinessInvitations>;
+  /** The daily e-mail to administrators; absent never sends it. */
+  administratorDigest?: (env: Env) => ReturnType<typeof createAdministratorDigest>;
+  /** Absent never reminds administrators of undecided Business requests; `now` dates the ages the message shows. */
+  classifiedsBusinessClaimReminders?: (env: Env, now: number) => ReturnType<typeof createBusinessClaimReminders>;
   /** Absent while the Worker has no EDITORIAL_DB; Media routes then answer 404. */
   editorialMedia?: (env: Env) => EditorialMediaService | undefined;
   /** Purges retired editorial images; absent keeps them pending, so Blog saves that retire Media stay `unconfirmed`. */

@@ -41,8 +41,8 @@ export function profileDefaultValues(initialData: ProfileInitialData | undefined
 export type IdentityTypes = { current?: AdvertiserIdentityType; personalAvailable: boolean };
 
 // Catalog creation is always a business, so only the generic creation asks for a type.
-export function identityTypeCreationChoice(identityTypes: IdentityTypes | undefined, profileId: string | undefined, creationSource: CreationSource) {
-  return { enabled: Boolean(identityTypes) && !profileId && creationSource !== "catalog", personalAvailable: identityTypes?.personalAvailable ?? false };
+export function identityTypeCreationChoice(identityTypes: IdentityTypes, profileId: string | undefined, creationSource: CreationSource) {
+  return { enabled: !profileId && creationSource !== "catalog", personalAvailable: identityTypes.personalAvailable };
 }
 
 export function profileFormTitle(isEditing: boolean, creationSource: CreationSource) {

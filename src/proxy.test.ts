@@ -30,7 +30,7 @@ describe("MCP hostname boundary", () => {
 });
 
 describe("authenticated document cache isolation", () => {
-  test.each(["/api", "/api/navegacao-publica", "/api/autenticacao/sessao", "/sitemap.xml", "/sitemaps/anuncios.xml", "/sitemaps/anuncios/0.xml", "/robots.txt", "/site.webmanifest", "/assets/app.js", "/assets/app.css", "/assets/photo.avif"])("does not apply HTML cache policy to %s", (path) => {
+  test.each(["/api", "/api/negocios", "/api/autenticacao/sessao", "/sitemap.xml", "/sitemaps/anuncios.xml", "/sitemaps/anuncios/0.xml", "/robots.txt", "/site.webmanifest", "/assets/app.js", "/assets/app.css", "/assets/photo.avif"])("does not apply HTML cache policy to %s", (path) => {
     expect(proxyRuns("http://localhost" + path, { host: "www.tudomacae.com.br", cookie: "session=synthetic-session" })).toBe(false);
   });
 

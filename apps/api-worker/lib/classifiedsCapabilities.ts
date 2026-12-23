@@ -6,13 +6,13 @@ import { createClassifiedsIdentityTrashOperations } from "./db/classifiedsIdenti
 import { createClassifiedsOfferings } from "./classifiedsOfferings";
 import { createClassifiedsBusinessClaims } from "./classifiedsBusinessClaims";
 import { createClassifiedsBusinessInvitationStore } from "./db/classifiedsBusinessInvitations";
-import { businessClaimMails, type BusinessClaimMail } from "./businessClaimMail";
+import type { BusinessClaimMail } from "./businessClaimMail";
+import { createBusinessClaimNotifier } from "./businessClaimNotifier";
 import type { BusinessClaimPhotoStore } from "@tudomacae/advertiser-identity/businessClaim";
 import type { CatalogFlagDecision } from "@tudomacae/advertiser-identity/offeringCatalog";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createClassifiedsAds } from "./classifiedsAds";
-import { isSyntheticJourneyEmail } from "./humanChallenge";
 import type { OfferEvent } from "./offerEvents";
 import type { ClassifiedsPhotos } from "./classifiedsPhotoHttp";
 import supportedIcons from "./supportedIcons.json";
@@ -55,11 +55,6 @@ function actorOfferEvents(actor: ClassifiedsActor | undefined, record: ((event: 
   return (event: OfferEvent) => record?.({ ...event, ...internal });
 }
 
-/** A production journey's claim would page the administrators every day; owners are still told. */
-function withoutJourneyPages<T extends object>(actor: ClassifiedsActor | undefined, notices: T[]) {
-  return isSyntheticJourneyEmail(actor?.email) ? notices.filter(notice => !("audience" in notice)) : notices;
-}
-
 /** Only verified actors enter this composition: HTTP authentication builds them, and `syntheticJourney.ts` holds the one fixed actor. */
 export function createClassifiedsCapabilities(dependencies: {
   persistence: ClassifiedsPersistence; actor?: ClassifiedsActor; correlationId: string;
@@ -73,8 +68,6 @@ export function createClassifiedsCapabilities(dependencies: {
   publicOrigin?: string;
   /** Addresses of the active administrators; absent, new claims reach only the review queue. */
   administratorEmails?: () => Promise<string[]>;
-  /** The `business-claim` release decision; absent keeps new claims closed. */
-  claimsReleased?: () => Promise<boolean>;
   /** Private storage for claim photos; absent makes photo claims unavailable. */
   claimPhotos?: BusinessClaimPhotoStore;
   /** The `business-claim-photo` release decision; absent keeps photo claims closed. */
@@ -116,28 +109,10 @@ export function createClassifiedsCapabilities(dependencies: {
   const offerings = createClassifiedsOfferings({ persistence, now, newId, flag: dependencies.offeringFlag, observe: dependencies.observeOffering, isPublicBusiness: async id => Boolean(await business.read({ id })) });
   // The claim event belongs to the claimant who now owns the Business, never to the reviewing administrator.
   const businessClaims = createClassifiedsBusinessClaims({ persistence, now, newId,
-    ...(dependencies.claimsReleased ? { released: dependencies.claimsReleased } : {}),
     photos: dependencies.claimPhotos, photosReleased: dependencies.claimPhotosReleased, contestsReleased: dependencies.claimContestsReleased,
     claimed: ({ businessId, ownerId }) => dependencies.recordOfferEvent?.({ name: "business_claimed", actorId: ownerId, identityId: businessId, identityType: "business" }),
-    notify: async (all) => {
-      const { sendMail, publicOrigin } = dependencies;
-      if (!sendMail || !publicOrigin) return;
-      const notices = withoutJourneyPages(actor, all);
-      let administrators: string[] = [];
-      let unresolved = 0;
-      if (notices.some(notice => "audience" in notice)) {
-        try {
-          administrators = await dependencies.administratorEmails?.() ?? [];
-        }
-        catch {
-          unresolved = 1;
-        }
-      }
-      const sent = await Promise.allSettled(notices.flatMap(notice => businessClaimMails(notice, publicOrigin, administrators)).map(sendMail));
-      const failed = sent.filter(result => result.status === "rejected").length + unresolved;
-      // The review already committed; a failed notice is reported, never retried by repeating the review.
-      if (failed > 0) console.warn(JSON.stringify({ severity: "WARNING", event: "business_claim_notice_failed", service: "api-worker", environment: dependencies.environment ?? "unknown", release: dependencies.release ?? "unknown", correlationId: dependencies.correlationId, outcome: "failed", count: failed }));
-    } });
+    notify: createBusinessClaimNotifier({ persistence, actorEmail: actor?.email, now, sendMail: dependencies.sendMail, publicOrigin: dependencies.publicOrigin, administratorEmails: dependencies.administratorEmails,
+      warn: (event, details) => console.warn(JSON.stringify({ severity: "WARNING", event, service: "api-worker", environment: dependencies.environment ?? "unknown", release: dependencies.release ?? "unknown", correlationId: dependencies.correlationId, outcome: "failed", ...details })) }) });
   const subcategories = createSubcategoryLifecycle({ subcategories: taxonomy.subcategories, activityAreas: { removeAll: profiles.removeActivityArea } });
   const categories = createCategoryLifecycle({ categories: taxonomy.categories, subcategories });
   const administration = createAdvertiserProfileAdministration({ store: createClassifiedsAdministrationStore({ persistence, now, newId, digest, photoUrl: dependencies.photoUrl }), now, digestConfirmationEvidence: digest });
@@ -153,6 +128,17 @@ export function createClassifiedsCapabilities(dependencies: {
   function adminInput(input: unknown) {
     const value = administrator();
     return { ...fields.parse(input), actorId: value.uid, channel: value.channel, correlationId: dependencies.correlationId };
+  }
+  /** Assessments read only the session owner's stored Profiles, never caller-supplied data. */
+  async function ownedProfiles(input: unknown) {
+    const { uid } = authenticated();
+    const { ids } = ownedIds.parse(input);
+    const owned = new Map((await profiles.listForUser(uid)).map(profile => [profile.id, profile]));
+    return ids.map((id) => {
+      const profile = owned.get(id);
+      if (!profile) throw new AdvertiserProfileAccessError("not-found");
+      return profile;
+    });
   }
   const isAdOperation = (operation: string) => operation.startsWith("ads.") || operation.startsWith("publications.");
   const readHandlers: Partial<Record<ClassifiedsReadOperation, (input: unknown) => unknown>> = {
@@ -174,26 +160,8 @@ export function createClassifiedsCapabilities(dependencies: {
       return snapshot(read => read.previewCategory(query));
     },
     "business.areas": () => snapshot(read => read.listRepresentedActivityAreas()),
-    "business.assessOwned": async (input) => {
-      authenticated();
-      const { ids } = ownedIds.parse(input);
-      // Readiness is assessed only over the session owner's stored Profiles, never over caller-supplied data.
-      const owned = new Map((await profiles.listForUser(authenticated().uid)).map(profile => [profile.id, profile]));
-      return business.assessMany(ids.map((id) => {
-        const profile = owned.get(id);
-        if (!profile) throw new AdvertiserProfileAccessError("not-found");
-        return profile;
-      }));
-    },
-    "business.referralProgress": async (input) => {
-      const { ids } = ownedIds.parse(input);
-      const owned = new Map((await profiles.listForUser(authenticated().uid)).map(profile => [profile.id, profile]));
-      return referralProgress.assess(ids.map((id) => {
-        const profile = owned.get(id);
-        if (!profile) throw new AdvertiserProfileAccessError("not-found");
-        return profile;
-      }));
-    },
+    "business.assessOwned": async input => business.assessMany(await ownedProfiles(input)),
+    "business.referralProgress": async input => referralProgress.assess(await ownedProfiles(input)),
     "business.referralPartners": input => referralPartners.read(reference.parse(input)),
     "profiles.public": input => profiles.readPublic(reference.parse(input)),
     "profiles.area": input => profiles.listForActivityArea(area.parse(input)),

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createClassifiedsPersistence, createClassifiedsCapabilities } from "../classifieds";
 import { PersistenceLimit, type PersistenceMetrics } from "@tudomacae/classifieds-persistence";
 import { now, capability, classifiedsDatabase, save, profile, adFields, ownerActor } from "./classifiedsRuntimeHarness";
+import { measureReturnedBytes } from "./returnedBytes";
 
 const entries = z.array(z.object({ id: z.string(), slug: z.string(), lastModified: z.number().optional() }).strict());
 
@@ -34,14 +35,16 @@ test("sitemap reads one bounded indexed statement without returning ad bodies", 
     await store.importRecord({ kind: "ad", id: `large-${index}`, body: { userId: "owner", createdAt: now + index, status: "active", slug: String(index), historicalMetadata: large } });
   }
   const metrics: PersistenceMetrics[] = [];
-  const measured = createClassifiedsPersistence({ database: await classifiedsDatabase(), observe: (value) => {
+  const returnedBytes: number[] = [];
+  const measured = createClassifiedsPersistence({ database: measureReturnedBytes(await classifiedsDatabase(), returnedBytes), observe: (value) => {
     metrics.push(value);
   } });
   const reader = createClassifiedsCapabilities({ persistence: measured, correlationId: "sitemap", now: () => now });
   expect(entries.parse(await reader.read("ads.sitemap", {})).map(entry => entry.id)).toEqual(["large-2", "large-1", "large-0"]);
   expect(metrics).toHaveLength(1);
   expect(metrics[0]).toMatchObject({ operation: "page", statements: 1 });
-  expect(metrics[0]!.returnedBytes).toBeLessThan(1_000);
+  expect(returnedBytes).toHaveLength(1);
+  expect(returnedBytes[0]).toBeLessThan(1_000);
   expect((await measured.adSitemap(2)).map(row => row.id)).toEqual(["large-2", "large-1"]);
   for (const limit of [0, 50_002, 1.5]) await expect(measured.adSitemap(limit)).rejects.toBeInstanceOf(PersistenceLimit);
 });

@@ -33,13 +33,13 @@ test.skipIf(inWorkers)("the application entrypoint collects only application jou
   const directory = await mkdtemp(join(tmpdir(), "playwright-collections-"));
   try {
     const all = join(directory, "all.config.mts");
-    await writeFile(all, `import app from ${JSON.stringify(resolve("playwright.config.ts"))}; export default { ...app, testDir: ${JSON.stringify(resolve("tests/e2e"))}, testIgnore: [], globalSetup: undefined };`);
+    await writeFile(all, `import app from ${JSON.stringify(resolve("tests/e2e/playwright.config.ts"))}; export default { ...app, testDir: ${JSON.stringify(resolve("tests/e2e"))}, testIgnore: [], globalSetup: undefined };`);
     const collections = await Promise.allSettled([
-      collect("playwright.config.ts"),
-      collect("playwright.harness.config.ts"),
-      collect("playwright.harness-app.config.ts"),
+      collect("tests/e2e/playwright.config.ts"),
+      collect("tests/e2e/playwright.harness.config.ts"),
+      collect("tests/e2e/playwright.harness-app.config.ts"),
       collect(all),
-      collect("playwright.full.config.ts"),
+      collect("tests/e2e/playwright.full.config.ts"),
     ]);
     const [application, isolatedHarness, appHarness, complete, full] = collections.map((result) => {
       if (result.status === "rejected") throw result.reason;

@@ -170,11 +170,6 @@ describe("LoginModalProvider", () => {
   });
 
   it("moves focus to the active form when switching between login and registration", async () => {
-    vi.stubGlobal("ResizeObserver", class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    });
     const { user } = setup();
     await user.click(screen.getByRole("button", { name: "open" }));
     expect(screen.getByLabelText("Email")).toHaveAttribute("id", "login-email");
@@ -183,7 +178,6 @@ describe("LoginModalProvider", () => {
     await user.click(screen.getByRole("button", { name: "Não tem conta? Criar uma nova conta" }));
     expect(screen.getByLabelText("Email")).toHaveAttribute("id", "register-email");
     expect(screen.getByLabelText("Email")).toHaveFocus();
-    vi.unstubAllGlobals();
   });
 
   it("does not call onDismiss if it was not provided", async () => {

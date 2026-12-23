@@ -1,5 +1,5 @@
 import { formatSaoPauloDateTime } from "@tudomacae/civil-time";
-import type { Article } from "@/packages/editorial/articleCatalog";
+import type { PublicArticle } from "@tudomacae/editorial-blog/publicBlog";
 
 /**
  * Every Retificação an article carries, in the order they were registered.
@@ -9,7 +9,7 @@ import type { Article } from "@/packages/editorial/articleCatalog";
 export function CorrectionsList({
   corrections,
 }: {
-  corrections: Article["corrections"];
+  corrections: PublicArticle["corrections"];
 }) {
   if (corrections.length === 0) return null;
 

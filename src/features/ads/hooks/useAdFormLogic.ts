@@ -27,9 +27,11 @@ type UploadFailure = {
 interface UseAdFormLogicProps {
   initialData?: InitialData | undefined;
   adId?: string | undefined;
+  /** Where a saved edit lands when the ad has no public page to show it. */
+  savedHref?: string | undefined;
 }
 
-export function useAdFormLogic({ initialData, adId }: UseAdFormLogicProps) {
+export function useAdFormLogic({ initialData, adId, savedHref }: UseAdFormLogicProps) {
   const { user } = useAuth();
   const { openLoginModal } = useLoginModal();
   const { profiles, categories, actions } = useAdFormContext();
@@ -207,7 +209,7 @@ export function useAdFormLogic({ initialData, adId }: UseAdFormLogicProps) {
       if (!saved.id) throw new Error("Missing saved ad ID");
       savedAd.current = {
         id: saved.id,
-        url: `/anuncio/${saved.id}/${saved.slug}`,
+        url: savedHref ?? `/anuncio/${saved.id}/${saved.slug}`,
         status: values.status,
         imageCount: values.images.length,
       };

@@ -2,7 +2,7 @@ import { createAdvertiserProfiles } from "../advertiserProfiles";
 import type { AdvertiserProfileData } from "../model";
 import { createHash } from "node:crypto";
 
-export function profileFixture(options: { identityTypes?: boolean } = {}) {
+export function profileFixture() {
   const records = new Map<string, AdvertiserProfileData>();
   let clock = 1000;
   let activityAreasAreActive = true;
@@ -11,12 +11,8 @@ export function profileFixture(options: { identityTypes?: boolean } = {}) {
   const creationRequests = new Map<string, { userId?: string | undefined; requestDigest: string }>();
   const context = () => ({
     isActive: async () => activityAreasAreActive,
-    ...(options.identityTypes === false
-      ? {}
-      : {
-          personalProfileOf: async (userId: string) => [...records.values()]
-            .find(record => record.userId === userId && record.identityType === "personal")?.id ?? null,
-        }),
+    personalProfileOf: async (userId: string) => [...records.values()]
+      .find(record => record.userId === userId && record.identityType === "personal")?.id ?? null,
   });
   const profiles = createAdvertiserProfiles({
     now: () => clock,

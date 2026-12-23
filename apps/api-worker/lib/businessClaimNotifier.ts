@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { BusinessClaimNotice } from "@tudomacae/advertiser-identity/businessClaim";
-import type { NoticeFailure } from "@tudomacae/advertiser-identity/administratorDigest";
+import type { ClaimNoticeFailure } from "@tudomacae/advertiser-identity/administratorDigest";
 import { businessClaimMails, type BusinessClaimMail } from "./businessClaimMail";
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import { recordNoticeFailures } from "./db/classifiedsAdministratorDigest";
@@ -8,7 +8,7 @@ import { isSyntheticJourneyEmail } from "./humanChallenge";
 
 const isForAdministrators = (notice: BusinessClaimNotice) => "audience" in notice;
 
-function noticeAudience(notice: BusinessClaimNotice): NoticeFailure["audience"] {
+function noticeAudience(notice: BusinessClaimNotice): ClaimNoticeFailure["audience"] {
   if ("audience" in notice) return notice.audience;
   return "ownerEmail" in notice ? "owner" : "claimant";
 }
@@ -38,7 +38,7 @@ export function createBusinessClaimNotifier({ persistence, actorEmail, now, send
 
   async function record(notices: Set<BusinessClaimNotice>) {
     const at = now();
-    const failures: NoticeFailure[] = [...notices].map(notice => ({ businessId: notice.businessId, businessTitle: notice.businessTitle, audience: noticeAudience(notice), at }));
+    const failures: ClaimNoticeFailure[] = [...notices].map(notice => ({ businessId: notice.businessId, businessTitle: notice.businessTitle, audience: noticeAudience(notice), at }));
     try {
       await recordNoticeFailures(persistence, failures, randomUUID);
     }

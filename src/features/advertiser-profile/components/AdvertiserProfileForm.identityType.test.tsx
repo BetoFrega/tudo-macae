@@ -1,29 +1,9 @@
 // @vitest-environment jsdom
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
+import { categories, mocks } from "./AdvertiserProfileFormMocks";
 import AdvertiserProfileForm from "./AdvertiserProfileForm";
-import { categories, installResizeObserver } from "./AdvertiserProfileForm.fixtures";
-
-const mocks = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), create: vi.fn(), classify: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }) }));
-vi.mock("../actions/updateAdvertiserProfile", () => ({ updateAdvertiserProfile: vi.fn() }));
-vi.mock("../actions/createAdvertiserProfile", () => ({ createAdvertiserProfile: mocks.create }));
-vi.mock("../actions/classifyAdvertiserProfile", () => ({ classifyAdvertiserProfile: mocks.classify }));
-vi.mock("../actions/uploadProfilePhoto", () => ({ uploadProfilePhoto: vi.fn() }));
-vi.mock("@tudomacae/media/imageProcessing", () => ({
-  validateImageFile: vi.fn(),
-  processImage: vi.fn(),
-  VALID_IMAGE_TYPES_ACCEPT: "image/*",
-}));
-vi.mock("posthog-js", () => ({ default: { capture: vi.fn() } }));
-vi.mock("@/features/authentication/accountReminderEvents", () => ({ notifyAccountReminderChanged: vi.fn() }));
-
-installResizeObserver();
-
-beforeEach(() => {
-  vi.clearAllMocks();
-});
 
 async function fillProfile(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByRole("textbox", { name: "Título do Perfil" }), "Ana");

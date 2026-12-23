@@ -3,7 +3,7 @@ import { createPublicationDrafts, type PublicationDraftStore, type PublicationRe
 export function setup(
   records: PublicationRecord[] = [],
   profiles: Record<string, string | PublicationProfileRecord> = {},
-  options: { identityTypes?: boolean; activeAreas?: string[] } = {},
+  options: { activeAreas?: string[] } = {},
 ) {
   const publications = new Map(records.map(record => [record.id, structuredClone(record)]));
   const profileRecords = new Map<string, PublicationProfileRecord & { identityType?: string }>(Object.entries(profiles).map(
@@ -18,16 +18,10 @@ export function setup(
       const result = await decide({
         async read() { return publications.get(id) ?? null; },
         async readProfile(profileId) { return profileRecords.get(profileId) ?? null; },
-        ...(options.identityTypes === false
-          ? {}
-          : {
-              async personalProfileOf(userId: string) {
-                return [...profileRecords].find(([, profile]) => profile.userId === userId && profile.identityType === "personal")?.[0] ?? null;
-              },
-            }),
-        ...(options.activeAreas
-          ? { async isActivityAreaActive(area: { categoryId: string; subcategoryId: string }) { return options.activeAreas!.includes(`${area.categoryId}:${area.subcategoryId}`); } }
-          : {}),
+        async personalProfileOf(userId) {
+          return [...profileRecords].find(([, profile]) => profile.userId === userId && profile.identityType === "personal")?.[0] ?? null;
+        },
+        async isActivityAreaActive(area) { return options.activeAreas?.includes(`${area.categoryId}:${area.subcategoryId}`) ?? false; },
         saveProfile(profileId, profile) {
           const record = publications.get(id);
           if (!record) throw new Error("Missing publication");

@@ -61,6 +61,7 @@ const AsyncComponent: React.FC<{
         : <ModerationPanel kind="business" id={profile.id} moderation={profile.moderation} canHide={canHide} hasOwner={Boolean(profile.userId)} />}
       <AdminAdvertiserProfileForm
         profileId={profile.id}
+        ownerReceivesReason={canHide && Boolean(profile.userId) && !profile.moderation?.noticeWithheld}
         initialData={removeUndefinedFields({
           title: profile.title,
           description: profile.description,

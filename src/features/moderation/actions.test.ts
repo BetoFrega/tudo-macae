@@ -29,6 +29,15 @@ test("hiding a Negócio refreshes every public page that lists it or its ads", a
   expect(mocks.areas).toHaveBeenCalledWith(areas);
 });
 
+test("a hide that found the content already hidden repairs the caches and says the reason was not kept", async () => {
+  mocks.user.mockResolvedValue({ uid: "admin", isAdmin: true });
+  mocks.moderation.hide.mockResolvedValue({ kind: "business", id: "oficina", changed: false, hidden: true, profileId: "oficina", areas, ads: ["ad-1"] });
+
+  await expect(moderate("hide", input)).resolves.toEqual({ success: false, error: "Este conteúdo já estava oculto. O motivo que você escreveu não foi registrado." });
+
+  expect(mocks.updateTag).toHaveBeenCalledWith("ad-ad-1");
+});
+
 test("only an administrator moderates, a visitor cannot ask for a review, and invalid input never reaches the use case", async () => {
   mocks.user.mockResolvedValue({ uid: "owner", isAdmin: false });
   await expect(moderate("hide", input)).rejects.toThrow("forbidden");

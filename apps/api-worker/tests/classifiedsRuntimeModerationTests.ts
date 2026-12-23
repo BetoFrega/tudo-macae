@@ -1,6 +1,9 @@
 import { expect, test } from "vitest";
 import { createClassifiedsPersistence, createClassifiedsCapabilities } from "../classifieds";
 import type { PersistenceMetrics } from "@tudomacae/classifieds-persistence";
+import { administratorDigestMail } from "../lib/administratorDigestMail";
+import { createClassifiedsAdministratorDigestStore } from "../lib/db/classifiedsAdministratorDigest";
+import { contentModerationReleased } from "../lib/contentModerationRelease";
 import { createD1PhotoStore } from "../lib/db/classifiedsPhotos";
 import { now, profile, category, save, adminActor, classifiedsDatabase } from "./classifiedsRuntimeHarness";
 
@@ -121,12 +124,13 @@ test("a hide the law forbids telling is invisible to the owner and stays on the 
   const seen = JSON.stringify([await titular.read("profiles.mine", null), await titular.read("ads.forOwner", { userId: "owner" }), await titular.read("ads.owned", { id: "live" }), await titular.read("profiles.private", { id: "profile" })]);
   expect(seen).not.toMatch(/moderation|businessHidden|Ordem judicial/u);
   await expect(titular.write("ads.create", { id: "new", advertiserProfileId: "profile", title: "Anúncio novo", text: "Texto do anúncio com detalhes suficientes.", categoryId: "category", subcategoryId: "subcategory" })).rejects.toMatchObject({ message: expect.not.stringContaining("ocult") });
+  await expect(admin.write("ads.delete", { id: "live" })).rejects.toMatchObject({ message: expect.stringContaining("O dono não será avisado") });
   await admin.write("ads.delete", { id: "live", reason: "Ordem judicial" });
-  expect(mails.map(mail => mail.to)).toEqual(["dono@example.com"]);
-  expect(await admin.read("moderation.history", {})).toMatchObject({ items: [{ operation: "delete_ad" }, { operation: "hide", rule: "legal_order", ownerNotified: false, noticeWithheld: true }] });
+  expect(mails).toEqual([]);
+  expect(await admin.read("moderation.history", {})).toMatchObject({ items: [{ operation: "delete_ad", ownerNotified: false, noticeWithheld: true }, { operation: "hide", rule: "legal_order", ownerNotified: false, noticeWithheld: true }] });
 });
 
-test.each([["off", async () => false], ["unavailable", async () => Promise.reject(new Error("Flagship unavailable"))]])("with the release %s nothing new is hidden, and what was hidden can be reviewed and restored", async (state, released) => {
+test.each([["off", async () => false], ["unavailable", () => contentModerationReleased({ getBooleanDetails: async () => Promise.reject(new Error("Flagship unavailable")) })]])("with the release %s nothing new is hidden, and what was hidden can be reviewed and restored", async (_state, released) => {
   await save(profile(), category("category"), subcategory, listedAd("live"), listedAd("own"));
   await (await compose()).admin.write("moderation.hide", { kind: "business", id: "profile", rule: "misleading", reason: "Golpe" });
   const { titular, visitor, admin, persistence, mails } = await compose(released);
@@ -134,7 +138,6 @@ test.each([["off", async () => false], ["unavailable", async () => Promise.rejec
   await admin.write("moderation.restore", { kind: "business", id: "profile", reason: "Confirmado" });
   expect(await visitor.read("business.read", { id: "profile" })).not.toBeNull();
   await expect(admin.write("moderation.hide", { kind: "ad", id: "live", rule: "misleading", reason: "Golpe" })).rejects.toThrow();
-  if (state !== "off") return;
   mails.length = 0;
   await admin.write("ads.delete", { id: "own" });
   expect(await persistence.read("ad", "own")).toBeNull();
@@ -150,11 +153,16 @@ test("the owner's own words leave the history before the decisions", async () =>
   expect(items.map(({ body }) => [body.operation, (Number(body.expiresAt) - Number(body.createdAt)) / 86_400_000])).toEqual([["request_review", 180], ["hide", 730]]);
 });
 
-test("a failed notice leaves the decision in place", async () => {
+test("a failed notice leaves the decision in place and reaches the next daily digest", async () => {
   await save(profile(), category("category"), subcategory);
   const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
   const admin = createClassifiedsCapabilities({ persistence, actor: adminActor, correlationId: "notice", moderationReleased: async () => true, now: () => now, publicOrigin: "https://tudomacae.test",
     sendMail: async () => { throw new Error("Mail unavailable"); }, moderationAccounts: { find: async () => new Map([["owner", { email: "dono@example.com" }]]), roleChanges: { read: async () => ({ items: [], more: false }) } } });
   await admin.write("moderation.hide", { kind: "business", id: "profile", rule: "misleading", reason: "Golpe" });
   expect((await persistence.read("profile", "profile"))?.body.moderation).toEqual({ hiddenAt: now, rule: "misleading", reason: "Golpe" });
+  const { noticeFailures } = await createClassifiedsAdministratorDigestStore(persistence).readSince(now - 1);
+  expect(noticeFailures).toEqual([{ moderated: { kind: "business", title: "Negócio" }, audience: "owner", at: now }]);
+  const { text } = administratorDigestMail("admin@example.com", { businesses: [], ads: [], noticeFailures }, "https://tudomacae.test");
+  expect(text).toContain("O aviso da decisão sobre Negócio não chegou ao dono.\n  https://tudomacae.test/admin/historico");
+  expect(text).not.toContain("dono@example.com");
 });

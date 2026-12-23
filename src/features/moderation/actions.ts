@@ -17,13 +17,21 @@ function reportFailure(details: Record<string, unknown>) {
   console.error(JSON.stringify({ event: "content_moderation.failed", ...operationalContext(), route: "server-action:content-moderation", ...details }));
 }
 
+/** Someone decided first, so this reason was neither kept nor sent. */
+const alreadyDecided: Record<string, string> = {
+  hide: "Este conteúdo já estava oculto. O motivo que você escreveu não foi registrado.",
+  restore: "Este conteúdo já estava liberado. O motivo que você escreveu não foi registrado.",
+};
+
+const outcomeOf = (operation: string, changed: boolean): ModerationOutcome => changed ? { success: true } : { success: false, error: alreadyDecided[operation] ?? "Nada mudou. Atualize a página." };
+
 async function run(operation: string, execute: () => Promise<ModerationResult>): Promise<ModerationOutcome> {
   try {
     const result = await execute();
     if (operation === "hide" || operation === "restore") refreshPublicPages(result);
     revalidatePath(result.kind === "ad" ? "/minha-conta/anuncios" : "/minha-conta/perfis");
     revalidatePath(result.kind === "ad" ? "/admin/anuncios" : "/admin/perfis");
-    return { success: true };
+    return outcomeOf(operation, result.changed);
   }
   catch (error) {
     if (error instanceof ModerationError) return { success: false, error: error.message };

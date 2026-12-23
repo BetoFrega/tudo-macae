@@ -10,11 +10,11 @@ import { adminUpdateAdvertiserProfile } from "../actions/adminUpdateAdvertiserPr
 import { AdminDeleteAdvertiserIdentity } from "./AdminDeleteAdvertiserIdentity";
 import { adminDeleteClaimableAdvertiserProfile } from "../actions/adminDeleteClaimableAdvertiserProfile";
 
-export default function AdminAdvertiserProfileForm(props: ComponentProps<typeof View>) {
+export default function AdminAdvertiserProfileForm({ ownerReceivesReason = false, ...props }: ComponentProps<typeof View> & { ownerReceivesReason?: boolean }) {
   const navigation = useRouter();
   return (
     <IdentityIntegration commands={{ uploadPhoto: uploadProfilePhoto, adminCommands: { navigation, adminCreateClaimableAdvertiserProfile, adminUpdateAdvertiserProfile, adminDeleteClaimableAdvertiserProfile } }}>
-      <View {...props} renderDeletion={disabled => props.profileId ? <AdminDeleteAdvertiserIdentity profileId={props.profileId} disabled={disabled} /> : null} />
+      <View {...props} renderDeletion={disabled => props.profileId ? <AdminDeleteAdvertiserIdentity profileId={props.profileId} disabled={disabled} ownerReceivesReason={ownerReceivesReason} /> : null} />
     </IdentityIntegration>
   );
 }

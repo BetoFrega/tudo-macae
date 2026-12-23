@@ -56,6 +56,17 @@ describe("useAdFormLogic", () => {
     expect(result.current.loginRequired).toBe(false);
   });
 
+  it("takes a saved edit without a public page to the list of ads", async () => {
+    mockActions.updateAd.mockResolvedValue({ success: true, slug: "slug" });
+    const { result } = renderHook(() => useAdFormLogic({ adId: "ad-1", savedHref: "/minha-conta/anuncios" }), { wrapper });
+
+    await act(async () => {
+      await result.current.onSubmit({ ...validValues, images: [] });
+    });
+
+    expect(mockRouterPush).toHaveBeenCalledWith("/minha-conta/anuncios");
+  });
+
   it("should handle valid submission (create ad)", async () => {
     mockActions.createAd.mockResolvedValue({ success: true, adId: "new-ad", slug: "new-slug" });
     const { result } = renderHook(() => useAdFormLogic({}), { wrapper });

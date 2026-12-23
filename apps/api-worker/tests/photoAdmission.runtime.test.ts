@@ -35,7 +35,7 @@ async function lifecycle(decode: PhotoDependencies["decode"] = async () => {
         writes++;
         return "generation";
       },
-      head: async () => true, read: async () => ({ bytes, mimeType: "image/png" }), retire: async () => {},
+      head: async () => true, read: async () => ({ bytes, mimeType: "image/png" }), deliver: async () => ({ bytes, mimeType: "image/png" }), retire: async () => {},
     },
     purge: { prepare: async () => {}, verify: async () => ({ success: true }) }, observe: () => {},
   });

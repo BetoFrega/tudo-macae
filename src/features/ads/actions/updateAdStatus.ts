@@ -12,6 +12,7 @@ import { setAdStatus } from "@/integrations/ads/mutation";
 import type { AdStatus } from "@tudomacae/ads/types";
 import {
   activationIssueFromError,
+  isOwnerConflict,
   type UpdateAdStatusResult,
 } from "../activationRecovery";
 import { verifyAdOwnershipUseCase } from "../../../integrations/ads/use-cases/verifyAdOwnershipUseCase";
@@ -42,7 +43,7 @@ export async function updateAdStatus(adId: string, status: AdStatus): Promise<Up
     });
   }
   catch (error) {
-    if (!(error instanceof PublicationRequirementError)) {
+    if (!(error instanceof PublicationRequirementError) && !isOwnerConflict(error)) {
       console.error("Error updating ad status:", error);
     }
     return activationIssueFromError(error, {

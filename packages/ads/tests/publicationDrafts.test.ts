@@ -89,6 +89,8 @@ test("the save effect retains existing images and writes the normalized slug", a
         return decide({
           async read() { return { ...stored, images }; },
           async readProfile() { return null; },
+          async personalProfileOf() { return null; },
+          async isActivityAreaActive() { return false; },
           saveProfile() { throw new Error("Unexpected profile write"); },
           updatePublication() { throw new Error("Unexpected publication update"); },
           deletePublication() { throw new Error("Unexpected publication deletion"); },

@@ -78,7 +78,7 @@ describe("advertiser profile activity areas", () => {
       },
       store: {
         create: async (_record, validate) => {
-          await validate({ isActive: async () => false });
+          await validate({ isActive: async () => false, personalProfileOf: async () => null });
           return "profile";
         },
         update: async () => {},

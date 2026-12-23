@@ -1,7 +1,7 @@
 import { AdOperationError } from "../operationError";
 import { hasPublishableProfile, personalProfileExistsMessage, publicationReviewSnapshot, publicationProfileReviewSnapshot, type PublicationReview, type PendingAdPublication } from "../client";
 import type { PublicationActivityArea, PublicationDraftDependencies, PublicationDraftTransaction, PublicationProfileRecord, PublicationRecord, PublishedAd } from "../publicationDrafts";
-import { pendingPublicationInput, publicationIdentifier, type PendingPublicationInput, publicationProfileInput, type PublicationProfileInput } from "./publicationInput";
+import { pendingPublicationInput, publicationIdentifier, type PendingPublicationInput, publicationProfileInput, type PublicationProfileInput } from "../validation";
 import { slugify } from "@tudomacae/text-normalization/slugify";
 import { hasPendingPublication } from "../visibility";
 
@@ -66,7 +66,7 @@ async function declaredActivityAreas(transaction: PublicationDraftTransaction, p
   const area: PublicationActivityArea = { categoryId: publication.categoryId, subcategoryId: publication.subcategoryId };
   const current = profile?.activityAreas ?? [];
   if (current.length >= maxActivityAreas || current.some(item => item.categoryId === area.categoryId && item.subcategoryId === area.subcategoryId)) return undefined;
-  if (!(await transaction.isActivityAreaActive?.(area))) return undefined;
+  if (!(await transaction.isActivityAreaActive(area))) return undefined;
   return [...current, area];
 }
 
@@ -82,7 +82,6 @@ function profileWrite(parsed: PublicationProfileInput, ownerId: string, profile:
 
 async function assertIdentityTypeAvailable(transaction: PublicationDraftTransaction, parsed: PublicationProfileInput, ownerId: string, profile: PublicationProfileRecord | null) {
   if (profile || !parsed.identityType) return;
-  if (!transaction.personalProfileOf) throw new AdOperationError("conflict", "Tipo de identidade indisponível nesta composição.");
   if (parsed.identityType === "personal" && await transaction.personalProfileOf(ownerId) !== null) {
     throw new AdOperationError("conflict", personalProfileExistsMessage);
   }

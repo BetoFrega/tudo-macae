@@ -13,7 +13,10 @@ const failureNamespace = "administrator_notice_failure";
 const failureRetentionMs = 30 * 24 * 60 * 60 * 1000;
 
 const digestSchema = z.object({ checkedThrough: z.number() });
-const failureSchema = z.object({ businessId: z.string(), businessTitle: z.string(), audience: z.enum(["administrators", "claimant", "owner"]), at: z.number() });
+const failureSchema = z.union([
+  z.object({ businessId: z.string(), businessTitle: z.string(), audience: z.enum(["administrators", "claimant", "owner"]), at: z.number() }),
+  z.object({ moderated: z.object({ kind: z.enum(["business", "ad"]), title: z.string() }), audience: z.enum(["administrators", "owner"]), at: z.number() }),
+]);
 const adSchema = z.object({
   title: z.string().default(""), slug: z.string().default(""), createdAt: z.number(), publishedAt: z.number().optional(),
   publicationState: z.string().optional(), deleting: z.boolean().optional(), userId: z.string().optional(), trashRestoreStatus: z.string().optional(), testFixture: z.literal(true).optional(),

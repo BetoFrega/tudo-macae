@@ -1,0 +1,88 @@
+import type { Page, TestInfo } from "@playwright/test";
+import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPresentation";
+import { expect, test } from "../_helpers/fixtures";
+import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
+import { installUserSession, signInVerified } from "../_helpers/auth/helpers/authentication";
+import { showAdministratorMail } from "../_helpers/business/administratorMail";
+import { setLocalFlag } from "../_helpers/flagship";
+import { click, waitForHydration } from "../_helpers/click";
+
+async function capture(page: Page, testInfo: TestInfo, name: string) {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+}
+
+async function openReport(page: Page, path: string) {
+  await page.goto(path);
+  await click(await waitForHydration(pageObject(page).getByRole("link", { name: "Denunciar" })));
+  await expect(pageObject(page).getByRole("heading", { name: /^Denunciar “/u, level: 1 })).toBeVisible();
+}
+
+// Only the vinext renderer evaluates Flagship flags; see `setLocalFlag`.
+test.skip(process.env.E2E_RENDERER !== "vinext", "A denúncia depende da flag content-reports.");
+test.beforeAll(() => {
+  setLocalFlag("content-reports", "on");
+  setLocalFlag("content-moderation", "on");
+});
+test.afterAll(() => {
+  setLocalFlag("content-reports", "off");
+  setLocalFlag("content-moderation", "off");
+});
+
+test("um visitante denuncia sem se identificar, uma pessoa identificada tira o Negócio do ar e o administrador decide", async ({
+  browser, page, userCredentials, adminUserCredentials, adProfileFixture, adFixture,
+}, testInfo) => {
+  const businessPath = businessCanonicalPath({ id: adProfileFixture.id, title: adProfileFixture.title });
+  const admin = await browser.newContext();
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openReport(page, `/anuncio/${adFixture.id}/${adFixture.slug}`);
+    await (await waitForHydration(pageObject(page).getByRole("radio", { name: "Suspeita de golpe" }))).check();
+    await pageObject(page).getByRole("radio", { name: /Sem me identificar/u }).check();
+    await pageObject(page).getByLabel("O que está errado?").fill("Pediu depósito antes de mostrar o produto.");
+    await capture(page, testInfo, "01-visitante-denuncia");
+    await click(pageObject(page).getByRole("button", { name: "Enviar denúncia" }));
+    await expect(pageObject(page).getByRole("heading", { name: "Denúncia enviada" })).toBeVisible();
+    await capture(page, testInfo, "02-visitante-enviou");
+    await showAdministratorMail(page, adminUserCredentials.email, "Denúncia urgente no Tudo Macaé: Suspeita de golpe", () => capture(page, testInfo, "03-email-do-administrador"), "/admin/denuncias");
+
+    await signInVerified(page, userCredentials);
+    await openReport(page, businessPath);
+    await (await waitForHydration(pageObject(page).getByRole("radio", { name: "Imagem íntima publicada sem autorização" }))).check();
+    await pageObject(page).getByRole("radio", { name: /Com meu nome e e-mail/u }).check();
+    await pageObject(page).getByLabel("Seu nome").fill("Ana Souza");
+    await pageObject(page).getByLabel("O que está errado?").fill("A foto do perfil é minha e eu não autorizei.");
+    await capture(page, testInfo, "04-notificacao-identificada");
+    await click(pageObject(page).getByRole("button", { name: "Enviar denúncia" }));
+    await expect(pageObject(page).getByText("Enviamos uma confirmação para o seu e-mail.")).toBeVisible();
+    expect((await page.goto(businessPath))!.status()).toBe(404);
+
+    const adminPage = await admin.newPage();
+    await installUserSession(adminPage, adminUserCredentials);
+    await adminPage.goto("/admin/denuncias");
+    const queue = pageObject(adminPage).getByRole("main").getByRole("listitem");
+    const business = queue.filter({ hasText: adProfileFixture.title });
+    await expect(business).toContainText("Prazo legal para decidir");
+    await expect(business).toContainText("Ana Souza");
+    await capture(adminPage, testInfo, "05-fila");
+    await adminPage.setViewportSize({ width: 390, height: 844 });
+    await capture(adminPage, testInfo, "06-fila-celular");
+    await (await waitForHydration(business.getByLabel("Motivo", { exact: true }))).fill("A foto expõe uma pessoa sem autorização.");
+    await click(business.getByRole("button", { name: /^Encerrar e manter oculto/u }));
+    await expect(business).toHaveCount(0);
+
+    const ad = queue.filter({ hasText: adFixture.title });
+    await (await waitForHydration(ad.getByLabel("Motivo", { exact: true }))).fill("Sem indício de golpe.");
+    await click(ad.getByRole("button", { name: /^Encerrar e manter no site/u }));
+    await expect(ad).toHaveCount(0);
+
+    await showAdministratorMail(page, userCredentials.email, "Decidimos sobre sua denúncia no Tudo Macaé", () => capture(page, testInfo, "07-email-da-decisao"), "Motivo: A foto expõe uma pessoa sem autorização.");
+    await showAdministratorMail(page, userCredentials.email, `Ocultamos o negócio “${adProfileFixture.title}” no Tudo Macaé`, () => capture(page, testInfo, "08-email-do-dono"), "Motivo: Ocultamos por precaução");
+    await adminPage.goto("/admin/historico");
+    await expect(pageObject(adminPage).getByRole("listitem").filter({ hasText: adProfileFixture.title })).toContainText([/^Decidiu denúncias sobre/u, /^Ocultou .*Sistema, após denúncia identificada de imagem íntima/u]);
+    await capture(adminPage, testInfo, "09-historico");
+  }
+  finally {
+    await admin.close();
+  }
+});

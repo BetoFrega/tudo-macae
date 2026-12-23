@@ -117,10 +117,10 @@ async function removedTargets(capabilities: Capabilities, operation: Classifieds
   return [{ kind: "profile", id: preview?.profileId ?? id }, ...(preview?.ads ?? []).map(ad => ({ kind: "ad" as const, id: ad.id }))];
 }
 
-/** Hiding and restoring do the same for the target and, for a Negócio, for its ads. */
+/** Hiding, also by a report, and restoring do the same for the target and, for a Negócio, for its ads. */
 function moderatedTargets(operation: ClassifiedsWriteOperation, result: unknown): CanonicalTarget[] {
-  if (operation !== "moderation.hide" && operation !== "moderation.restore") return [];
-  const changed = z.object({ kind: z.enum(["business", "ad"]), id: z.string(), ads: z.array(z.string()) }).safeParse(result).data;
+  if (!["moderation.hide", "moderation.restore", "reports.submitIdentified"].includes(operation)) return [];
+  const changed = z.object({ kind: z.enum(["business", "ad"]), id: z.string(), ads: z.array(z.string()) }).safeParse(operation === "reports.submitIdentified" ? (result as { hidden: unknown }).hidden : result).data;
   return changed ? [...(changed.kind === "business" ? [{ kind: "profile" as const, id: changed.id }] : []), ...changed.ads.map(id => ({ kind: "ad" as const, id }))] : [];
 }
 

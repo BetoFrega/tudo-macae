@@ -1,0 +1,93 @@
+import Link from "next/link";
+import { reportCategories, type OpenReportGroup } from "@tudomacae/advertiser-identity/contentReport";
+import { formatElapsedTime, formatSaoPauloDateTime } from "@tudomacae/civil-time";
+import { Badge } from "@tudomacae/react-primitives/badge";
+import { Button } from "@tudomacae/react-primitives/button";
+import { CloseReportsForm } from "./CloseReportsForm";
+
+const states: Record<OpenReportGroup["state"], string> = { visible: "No site", hidden: "Oculto", removed: "Excluído" };
+
+function Report({ report, readAt }: { report: OpenReportGroup["reports"][number]; readAt: number }) {
+  const late = report.decideBy !== undefined && report.decideBy < readAt;
+  return (
+    <li className="space-y-1 py-3 wrap-anywhere">
+      <p className="font-medium">{reportCategories[report.category].label}</p>
+      {report.decideBy !== undefined && (
+        <p className={late ? "font-medium text-destructive" : "font-medium"}>
+          {`${late ? "Prazo legal vencido em" : "Prazo legal para decidir:"} ${formatSaoPauloDateTime(report.decideBy)}`}
+        </p>
+      )}
+      <p className="whitespace-pre-line">{report.text}</p>
+      <p className="text-sm text-muted-foreground">
+        {`${report.reporter ? [report.reporter.name, report.reporter.email].filter(Boolean).join(", ") : "Sem identificação"} · ${formatElapsedTime(report.createdAt, readAt)}`}
+      </p>
+    </li>
+  );
+}
+
+function ChildSafetySteps() {
+  return (
+    <div className="space-y-2 rounded-md bg-muted px-3 py-2">
+      <p className="font-medium">Se houver sinal de exploração ou abuso:</p>
+      <ol className="list-decimal space-y-1 pl-5">
+        <li>Oculte o conteúdo e marque “Não avisar o dono”.</li>
+        <li>Não copie, baixe nem envie o material a ninguém.</li>
+        <li>
+          Comunique a Polícia Federal pelo serviço Comunica PF, em
+          {" "}
+          <a
+            href="https://www.gov.br/pf"
+            className="text-primary underline underline-offset-4"
+          >
+            gov.br/pf
+          </a>
+          , com o endereço da página.
+        </li>
+        <li>Não exclua o conteúdo antes de a Polícia Federal confirmar que recebeu.</li>
+      </ol>
+    </div>
+  );
+}
+
+export function OpenReportList({ groups, readAt }: { groups: OpenReportGroup[]; readAt: number }) {
+  return (
+    <ul className="space-y-6">
+      {groups.map((group) => {
+        const title = group.title.trim() || "Sem título";
+        return (
+          <li
+            key={`${group.kind}:${group.id}`}
+            className="space-y-4 rounded-lg border border-border p-4"
+          >
+            <div className="flex flex-wrap items-center gap-3">
+              <h3 className="text-lg font-semibold wrap-anywhere">{title}</h3>
+              <Badge variant="outline">{states[group.state]}</Badge>
+            </div>
+            <ul
+              aria-label={`Denúncias sobre ${title}`}
+              className="divide-y divide-border"
+            >
+              {group.reports.map(report => <Report key={report.id} report={report} readAt={readAt} />)}
+            </ul>
+            {group.reports.some(report => report.category === "child_safety") && <ChildSafetySteps />}
+            {group.state !== "removed" && (
+              <Button asChild variant="outline" className="min-h-11">
+                <Link href={`/admin/${group.kind === "ad" ? "anuncios" : "perfis"}/${encodeURIComponent(group.id)}`}>{group.state === "hidden" ? "Abrir para rever ou restaurar" : "Abrir para analisar ou ocultar"}</Link>
+              </Button>
+            )}
+            <CloseReportsForm
+              // New reports or another state change what the decision covers.
+              key={`${group.state}:${group.reports.length}`}
+              kind={group.kind}
+              id={group.id}
+              title={title}
+              state={group.state}
+              reports={group.reports.map(report => report.id)}
+              answers={group.reports.some(report => report.reporter)}
+            />
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

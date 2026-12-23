@@ -1,4 +1,5 @@
 import { saoPauloDayAndHour } from "@tudomacae/civil-time";
+import type { ReportCategory } from "./contentReport";
 import { identityTypeOf, isClaimableAdvertiserProfile, type AdvertiserProfileData } from "./model";
 
 /** The hour of the Macaé day from which the digest may go out. */
@@ -32,17 +33,23 @@ export interface NoticeFailure {
   at: number;
 }
 
+/** An open report; its text never reaches an inbox. */
+export interface DigestReport { title: string; category: ReportCategory; createdAt: number }
+
 export interface AdministratorDigestNews {
   /** Perfis created after `since`; the digest itself keeps only Negócios. */
   profiles: AdvertiserProfileData[];
   ads: DigestAd[];
   noticeFailures: NoticeFailure[];
+  /** Every open report, however old: it repeats each day until an administrator decides. */
+  openReports: DigestReport[];
 }
 
 export interface AdministratorDigest {
   businesses: { id: string; title: string; claimable: boolean }[];
   ads: { id: string; title: string; slug: string }[];
   noticeFailures: NoticeFailure[];
+  openReports: DigestReport[];
 }
 
 export interface AdministratorDigestStore {
@@ -53,7 +60,7 @@ export interface AdministratorDigestStore {
   saveCheckedThrough(at: number): Promise<void>;
 }
 
-export type AdministratorDigestRun = { due: false } | { due: true; businesses: number; ads: number; noticeFailures: number; sent: number; failed: number };
+export type AdministratorDigestRun = { due: false } | { due: true; businesses: number; ads: number; noticeFailures: number; openReports: number; sent: number; failed: number };
 
 const publishedAt = (ad: DigestAd) => ad.publishedAt ?? ad.createdAt;
 const isPublished = (ad: DigestAd) => (ad.publicationState ?? "published") === "published" && !ad.deleting && ad.trashRestoreStatus === undefined;
@@ -67,12 +74,13 @@ function digestOf(news: AdministratorDigestNews, internal: ReadonlySet<string>, 
       .map(profile => ({ id: profile.id, title: profile.title, claimable: isClaimableAdvertiserProfile(profile) })),
     ads: news.ads.filter(ad => isPublished(ad) && !ad.testFixture && fromOutside(ad) && inWindow(publishedAt(ad))).map(({ id, title, slug }) => ({ id, title, slug })),
     noticeFailures: news.noticeFailures.filter(failure => inWindow(failure.at)),
+    openReports: news.openReports.toSorted((left, right) => left.createdAt - right.createdAt),
   };
 }
 
 /**
  * Tells every administrator, once per Macaé day from 8h, what appeared since the last check. A day without news
- * sends nothing. When every message fails the check stays unsaved, so a later run repeats the same window; without
+ * or open reports sends nothing. When every message fails the check stays unsaved, so a later run repeats the same window; without
  * any administrator there is nobody to repeat it for.
  */
 export function createAdministratorDigest(dependencies: {
@@ -93,10 +101,10 @@ export function createAdministratorDigest(dependencies: {
       const since = checked ?? through - firstWindowMs;
       const [news, internal] = await Promise.all([store.readSince(since), dependencies.internalAccounts()]);
       const digest = digestOf(news, internal, since, through);
-      const counts = { businesses: digest.businesses.length, ads: digest.ads.length, noticeFailures: digest.noticeFailures.length };
+      const counts = { businesses: digest.businesses.length, ads: digest.ads.length, noticeFailures: digest.noticeFailures.length, openReports: digest.openReports.length };
       let sent = 0;
       let failed = 0;
-      if (counts.businesses + counts.ads + counts.noticeFailures > 0) {
+      if (counts.businesses + counts.ads + counts.noticeFailures + counts.openReports > 0) {
         const administrators = await dependencies.administratorEmails();
         const results = await Promise.allSettled(administrators.map(to => dependencies.send(to, digest)));
         sent = results.filter(result => result.status === "fulfilled").length;

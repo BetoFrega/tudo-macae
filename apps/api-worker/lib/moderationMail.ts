@@ -3,7 +3,7 @@ import { escapeHtml, type BusinessClaimMail } from "./businessClaimMail";
 
 type OwnerNotice = Extract<ModerationNotice, { audience: "owner" }>;
 /** Deleted content has no page to ask a review from, so its owner writes to the address the Terms publish. */
-const contestAddress = "privacidade@tudomacae.com.br";
+export const contestAddress = "privacidade@tudomacae.com.br";
 
 function ownerMail(notice: OwnerNotice, to: string, publicOrigin: string): BusinessClaimMail {
   const url = new URL(notice.kind === "ad" ? "/minha-conta/anuncios" : "/minha-conta/perfis", publicOrigin).href;

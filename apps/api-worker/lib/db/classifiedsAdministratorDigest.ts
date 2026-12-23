@@ -3,6 +3,7 @@ import type { AdministratorDigestStore, NoticeFailure } from "@tudomacae/adverti
 import type { ClassifiedsPersistence, StoredRecord } from "@tudomacae/classifieds-persistence";
 import { asBody } from "@tudomacae/classifieds-persistence/records";
 import { readBusinessCatalogSnapshot } from "./classifiedsBusinessCatalog";
+import { readOpenReports } from "./classifiedsContentReports";
 import { allRecords, jsonValue, parseStored, profileData } from "./classifiedsSupport";
 
 const digestNamespace = "administrator_digest";
@@ -40,16 +41,18 @@ export function createClassifiedsAdministratorDigestStore(persistence: Classifie
       return record ? parseStored(digestSchema, record.body).checkedThrough : undefined;
     },
     async readSince(since) {
-      const [profiles, ads, failures] = await Promise.all([
+      const [profiles, ads, failures, openReports] = await Promise.all([
         readBusinessCatalogSnapshot(() => profilesSince(since)),
         // A draft may be published long after its creation, so creation order cannot bound this read.
         every({ kind: "ad", completedPublication: true }),
         every({ kind: "audit", namespace: failureNamespace }),
+        readBusinessCatalogSnapshot(() => readOpenReports(persistence)),
       ]);
       return {
         profiles,
         ads: ads.map(record => ({ id: record.id, ...parseStored(adSchema, record.body) })),
         noticeFailures: failures.map(record => parseStored(failureSchema, record.body)),
+        openReports: openReports.map(({ title, category, createdAt }) => ({ title, category, createdAt })),
       };
     },
     async saveCheckedThrough(at) {

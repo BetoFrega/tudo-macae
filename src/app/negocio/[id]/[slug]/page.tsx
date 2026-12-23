@@ -18,6 +18,7 @@ import { AdvertiserContactList } from "@/features/advertiser-profile/components/
 import { BusinessNavigationFocusHeading } from "@/features/business/BusinessNavigationFocus";
 import { BusinessAdministrationStatus } from "@/features/business/BusinessAdministrationStatus";
 import { BusinessContestLink } from "@/features/business-claim/BusinessContestLink";
+import { ReportLink } from "@/features/content-report/ReportLink";
 import { BusinessFavorite } from "@/features/business-favorite/BusinessFavorite";
 import { businessReferralProgramVisible } from "@/integrations/advertiser-identity/businessReferralVisibility";
 import type { Category } from "@tudomacae/categories/model";
@@ -179,6 +180,7 @@ export async function BusinessContent({ params, searchParams }: BusinessPageProp
         <Suspense fallback={null}><BusinessPartners businessId={id} /></Suspense>
 
         <Suspense fallback={null}><BusinessContestLink business={business} /></Suspense>
+        <Suspense fallback={null}><ReportLink kind="business" id={business.id} /></Suspense>
       </article>
     </main>
   );

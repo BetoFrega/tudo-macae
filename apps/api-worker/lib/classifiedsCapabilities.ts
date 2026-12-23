@@ -9,6 +9,7 @@ import { createClassifiedsBusinessInvitationStore } from "./db/classifiedsBusine
 import type { BusinessClaimMail } from "./businessClaimMail";
 import { createBusinessClaimNotifier } from "./businessClaimNotifier";
 import { createClassifiedsModeration, createModerationNotifier, notifyingIdentityDeletion, type ModerationAccounts } from "./classifiedsModeration";
+import { createClassifiedsContentReports, type ContentReportGates } from "./classifiedsContentReports";
 import { withoutWithheldModeration } from "@tudomacae/advertiser-identity/moderation";
 import type { BusinessClaimPhotoStore } from "@tudomacae/advertiser-identity/businessClaim";
 import type { CatalogFlagDecision } from "@tudomacae/advertiser-identity/offeringCatalog";
@@ -80,7 +81,7 @@ export function createClassifiedsCapabilities(dependencies: {
   claimContestsReleased?: () => Promise<boolean>;
   /** The `content-moderation` release decision; absent keeps new hides and deletion notices closed. */
   moderationReleased?: () => Promise<boolean>;
-}) {
+} & ContentReportGates) {
   const { actor, persistence } = dependencies;
   const unsubscribeInput = z.strictObject({ token: z.string().min(1).max(100) });
   const now = dependencies.now ?? Date.now;
@@ -88,6 +89,7 @@ export function createClassifiedsCapabilities(dependencies: {
   const recordOfferEvent = actorOfferEvents(actor, dependencies.recordOfferEvent);
   const notifyModeration = createModerationNotifier({ ...dependencies, now });
   const moderation = createClassifiedsModeration({ ...dependencies, now, notify: notifyModeration });
+  const contentReports = createClassifiedsContentReports({ ...dependencies, now, hide: moderation.hide });
   const ads = createClassifiedsAds({ ...dependencies, now, newId, recordOfferEvent, notifyModeration });
   const digest = (value: string) => createHash("sha256").update(value).digest("hex");
   const taxonomy = createClassifiedsCategoryStores({ persistence, actorId: actor?.uid ?? "", now, newId });
@@ -245,6 +247,13 @@ export function createClassifiedsCapabilities(dependencies: {
     "subcategories.update": input => maintenance.updateSubcategory(input),
     "subcategories.delete": input => subcategories.delete(area.parse(input)),
   };
+  /** Writes that need no account. */
+  const openHandlers: Partial<Record<ClassifiedsWriteOperation, (input: unknown) => unknown>> = {
+    // The unsubscribe token is the recipient's only credential; it can do nothing but stop invitations.
+    "invitations.unsubscribe": async input => ({ unsubscribed: await createClassifiedsBusinessInvitationStore(persistence).unsubscribe(unsubscribeInput.parse(input).token, now()) }),
+    // Never receives the actor, so nothing ties the report to a session the browser may have.
+    "reports.submitAnonymous": input => contentReports.submitAnonymous(input),
+  };
   async function answer(operation: ClassifiedsReadOperation, input: unknown) {
     if (isAdOperation(operation)) return ads.read(operation, input);
     if (operation.startsWith("offerings.")) {
@@ -254,6 +263,10 @@ export function createClassifiedsCapabilities(dependencies: {
     if (operation === "claims.contestable") return businessClaims.readPublic(input);
     if (operation.startsWith("claims.")) return businessClaims.read(operation, input, authenticated());
     if (operation.startsWith("favorites.")) return favorites.read(operation, input, authenticated());
+    if (operation === "reports.open") {
+      administrator();
+      return contentReports.listOpen();
+    }
     if (operation.startsWith("moderation.")) {
       administrator();
       return moderation.read(operation, input);
@@ -266,15 +279,15 @@ export function createClassifiedsCapabilities(dependencies: {
       return actor?.admin ? value : withoutWithheldModeration(value);
     },
     async write(operation: ClassifiedsWriteOperation, input: unknown) {
-      // The unsubscribe token is the recipient's only credential; it can do nothing but stop invitations.
-      if (operation === "invitations.unsubscribe")
-        return { unsubscribed: await createClassifiedsBusinessInvitationStore(persistence).unsubscribe(unsubscribeInput.parse(input).token, now()) };
+      const open = openHandlers[operation];
+      if (open) return open(input);
       authenticated();
       if (isAdOperation(operation)) return ads.write(operation, input);
       if (operation.startsWith("offerings.")) return offerings.write(operation, input, authenticated());
       if (operation.startsWith("claims.")) return businessClaims.write(operation, input, authenticated());
       if (operation.startsWith("favorites.")) return favorites.write(operation, input, authenticated());
       if (operation.startsWith("moderation.")) return moderation.write(operation, input, authenticated());
+      if (operation.startsWith("reports.")) return contentReports.write(operation, input, authenticated());
       const handler = writeHandlers[operation];
       if (handler) return handler(input);
       administrator();

@@ -10,14 +10,21 @@ const operations: Record<Exclude<AdministrativeOperation, "roles_changed">, stri
   request_review: "Pediu revisão de",
   delete_ad: "Excluiu o anúncio",
   delete_profile: "Excluiu o perfil",
+  close_reports: "Decidiu denúncias sobre",
   claim_approved: "Aprovou o pedido para assumir",
   claim_rejected: "Recusou o pedido para assumir",
 };
+const systemActors: Partial<Record<string, string>> = {
+  "identity-trash-purge": "Sistema, ao fim do prazo da lixeira",
+  "content-report": "Sistema, após denúncia identificada de imagem íntima",
+};
+/** Nothing in these reached or concerned the owner. */
+const withoutOwnerNotice: readonly AdministrativeOperation[] = ["request_review", "close_reports"];
 const deleted: readonly AdministrativeOperation[] = ["delete_ad", "delete_profile"];
 
 function accountName(account: HistoryAccount | undefined, id: string) {
   if (account) return account.name ? `${account.name} (${account.email})` : account.email;
-  return id === "identity-trash-purge" ? "Sistema, ao fim do prazo da lixeira" : "Conta removida";
+  return systemActors[id] ?? "Conta removida";
 }
 
 function roleChange({ roles }: AdministrativeHistoryEntry) {
@@ -52,7 +59,7 @@ export function AdministrativeHistoryList({ items }: { items: AdministrativeHist
           </p>
           {entry.rule && <p>{`Regra: ${moderationRules[entry.rule]}`}</p>}
           {entry.reason && <p className="whitespace-pre-line">{`${entry.operation === "request_review" ? "Mensagem" : "Motivo"}: ${entry.reason}`}</p>}
-          {entry.ownerNotified === false && entry.operation !== "request_review" && (
+          {entry.ownerNotified === false && !withoutOwnerNotice.includes(entry.operation) && (
             <p className="text-sm">
               {entry.noticeWithheld ? "O dono não foi avisado, porque a lei proíbe o aviso." : "Ninguém foi avisado, porque não havia dono."}
             </p>

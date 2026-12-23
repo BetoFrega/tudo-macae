@@ -20,6 +20,9 @@ vi.mock("@/components/ui/area-navigation", () => ({ AreaNavigation: ({ items }: 
 const released = vi.hoisted(() => ({ value: false }));
 vi.mock("@/integrations/advertiser-identity/contentModerationVisibility", () => ({ contentModerationVisible: async () => released.value }));
 
+vi.mock("@/integrations/advertiser-identity/contentReportVisibility", () => ({ contentReportsVisible: async () => released.value }));
+vi.mock("@/features/content-report/OpenReportCount", () => ({ OpenReportCount: () => null }));
+
 vi.mock("next/navigation", () => ({
   unauthorized: () => {
     throw new Error("NEXT_UNAUTHORIZED");
@@ -57,11 +60,12 @@ describe("the admin gate", () => {
     await expect(renderContent()).resolves.toBeTruthy();
   });
 
-  test.each([[false, false], [true, true]])("with the moderation release %s the history link shows: %s", async (value, listed) => {
+  test.each([[false, false], [true, true]])("with the releases %s the history and report links show: %s", async (value, listed) => {
     currentUser.value = { isAdmin: true, isEditor: false };
     released.value = value;
 
-    expect(renderToStaticMarkup(await renderContent()).includes("/admin/historico")).toBe(listed);
+    const markup = renderToStaticMarkup(await renderContent());
+    expect([markup.includes("/admin/historico"), markup.includes("/admin/denuncias")]).toEqual([listed, listed]);
   });
 
   test("wraps the guarded content so a slow session shows the loader", () => {

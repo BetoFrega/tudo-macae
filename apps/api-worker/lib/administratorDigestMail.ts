@@ -1,4 +1,5 @@
 import type { AdministratorDigest, NoticeFailure } from "@tudomacae/advertiser-identity/administratorDigest";
+import { reportCategories } from "@tudomacae/advertiser-identity/contentReport";
 import { escapeHtml, type BusinessClaimMail } from "./businessClaimMail";
 
 /** Items listed per section; the administrative list holds the rest. */
@@ -16,8 +17,10 @@ const undelivered: Record<NoticeFailure["audience"], (title: string) => string> 
   owner: title => `O aviso sobre a contestação de ${title} não chegou ao dono atual.`,
 };
 
-function sectionsOf({ businesses, ads, noticeFailures }: AdministratorDigest): Section[] {
+function sectionsOf({ businesses, ads, noticeFailures, openReports }: AdministratorDigest): Section[] {
   return [
+    { heading: counted(openReports.length, "denúncia esperando decisão", "denúncias esperando decisão"), list: { text: "Ver as denúncias", path: "/admin/denuncias" },
+      lines: openReports.map(({ title, category }) => ({ text: `${oneLine(title, "Sem título")}: ${reportCategories[category].label}`, path: "/admin/denuncias" })) },
     { heading: counted(businesses.length, "Negócio novo", "Negócios novos"), list: { text: "Ver todos os perfis", path: "/admin/perfis" },
       lines: businesses.map(({ id, title, claimable }) => ({ text: `${oneLine(title, "Negócio sem nome")}${claimable ? " (reivindicável)" : ""}`, path: `/admin/perfis/${encodeURIComponent(id)}` })) },
     { heading: counted(ads.length, "Anúncio novo", "Anúncios novos"), list: { text: "Ver todos os anúncios", path: "/admin/anuncios" },

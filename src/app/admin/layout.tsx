@@ -5,6 +5,8 @@ import { AreaNavigation } from "@/components/ui/area-navigation";
 import { Loading } from "@/components/ui/loading";
 import { PendingClaimCount } from "@/features/business-claim/PendingClaimCount";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
+import { OpenReportCount } from "@/features/content-report/OpenReportCount";
+import { contentReportsVisible } from "@/integrations/advertiser-identity/contentReportVisibility";
 import { contentModerationVisible } from "@/integrations/advertiser-identity/contentModerationVisibility";
 
 const adminNavigationItems = [
@@ -19,6 +21,11 @@ const adminNavigationItems = [
   { href: "/admin/perfis", label: "Perfis de Anunciantes" },
   { href: "/admin/midias", label: "Acervo de Mídia" },
 ];
+const reportsNavigationItem = {
+  href: "/admin/denuncias",
+  label: "Denúncias",
+  badge: <Suspense fallback={null}><OpenReportCount /></Suspense>,
+};
 const historyNavigationItem = { href: "/admin/historico", label: "Histórico" };
 
 export default function AdminLayout({
@@ -37,7 +44,8 @@ export async function AdminLayoutContent({ children }: { children: React.ReactNo
   const user = await getCurrentUser();
   if (!user) return unauthorized();
   if (!user.isAdmin) return forbidden();
-  const items = await contentModerationVisible() ? [...adminNavigationItems, historyNavigationItem] : adminNavigationItems;
+  const [history, reports] = await Promise.all([contentModerationVisible(), contentReportsVisible()]);
+  const items = [...(reports ? [reportsNavigationItem] : []), ...adminNavigationItems, ...(history ? [historyNavigationItem] : [])];
 
   return (
     <div className="container mx-auto px-4 py-8">

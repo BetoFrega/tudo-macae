@@ -1,0 +1,76 @@
+import { expect, test } from "vitest";
+import { createClassifiedsCapabilities, createClassifiedsPersistence } from "../classifieds";
+import { searchChangesOf } from "../lib/siteSearchChanges";
+import { createClassifiedsAdministratorDigestStore } from "../lib/db/classifiedsAdministratorDigest";
+import { now, profile, category, save, adminActor, classifiedsDatabase } from "./classifiedsRuntimeHarness";
+
+const reader = { ...adminActor, uid: "reader", admin: false, editor: false, emailVerified: true };
+const accounts = new Map([["owner", { email: "dono@example.com" }], ["reader", { email: "leitora@example.com" }]]);
+const content = { kind: "business" as const, id: "profile" };
+const day = 24 * 60 * 60 * 1000;
+
+async function compose(gates: { reportsReleased?: () => Promise<boolean>; admitReport?: () => Promise<boolean> } = { reportsReleased: async () => true, admitReport: async () => true }) {
+  const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase(), observe: () => undefined });
+  const mails: { to: string; subject: string; text: string }[] = [];
+  const as = (actor?: typeof reader) => createClassifiedsCapabilities({ persistence, ...(actor ? { actor } : {}), correlationId: crypto.randomUUID(), now: () => now, offeringFlag: async () => "enabled" as const,
+    sendMail: async mail => void mails.push(mail), publicOrigin: "https://tudomacae.test", administratorEmails: async () => ["admin@example.com"], moderationReleased: async () => true, ...gates,
+    moderationAccounts: { find: async ids => new Map([...accounts].filter(([id]) => ids.includes(id))), roleChanges: { read: async () => ({ items: [], more: false }) } } });
+  return { persistence, mails, visitor: as(), reader: as(reader), admin: as({ ...adminActor, emailVerified: true }) };
+}
+type Queue = { id: string; state: string; reports: { id: string; reporter?: unknown }[] }[];
+
+test("an anonymous report stores no account even from a signed-in browser, waits in the queue and expires after its decision", async () => {
+  await save(profile(), category("category"));
+  const { persistence, mails, reader, visitor, admin } = await compose();
+  await reader.write("reports.submitAnonymous", { ...content, category: "fraud", text: "Pediu depósito antes" });
+  const stored = (await persistence.page({ kind: "audit", namespace: "content_report" })).items;
+  expect(stored.map(record => record.body)).toEqual([{ targetKind: "business", targetId: "profile", title: "Negócio", category: "fraud", text: "Pediu depósito antes", createdAt: now }]);
+  expect(mails.map(mail => [mail.to, mail.subject])).toEqual([["admin@example.com", "Denúncia urgente no Tudo Macaé: Suspeita de golpe"]]);
+  expect(mails[0]!.text).not.toContain("depósito");
+  expect((await createClassifiedsAdministratorDigestStore(persistence).readSince(0)).openReports).toEqual([{ title: "Negócio", category: "fraud", createdAt: now }]);
+  for (const refused of [reader, visitor]) await expect(refused.read("reports.open", null)).rejects.toMatchObject({ reason: "forbidden" });
+
+  const [group] = await admin.read("reports.open", null) as Queue;
+  expect(group).toMatchObject({ id: "profile", state: "visible", reports: [{ id: stored[0]!.id }] });
+  await admin.write("reports.close", { ...content, reports: [stored[0]!.id], reason: "Sem indício de golpe" });
+  expect(await admin.read("reports.open", null)).toEqual([]);
+  expect((await admin.read("moderation.history", {}) as { items: unknown[] }).items).toMatchObject([{ operation: "close_reports", reason: "Sem indício de golpe", target: { id: "profile" } }]);
+  await persistence.expireAudits(now + 180 * day - 1);
+  expect((await persistence.page({ kind: "audit", namespace: "content_report" })).items).toHaveLength(1);
+  await persistence.expireAudits(now + 180 * day);
+  expect((await persistence.page({ kind: "audit", namespace: "content_report" })).items).toEqual([]);
+});
+
+test("an identified intimate report takes the Negócio down before anyone decides, and each side hears only its part", async () => {
+  await save(profile(), category("category"));
+  const { mails, reader, visitor, admin } = await compose();
+  await expect(visitor.write("reports.submitIdentified", { ...content, category: "intimate", name: "Ana", text: "Sou eu na foto" })).rejects.toMatchObject({ reason: "forbidden" });
+  const input = { ...content, category: "intimate", name: "Ana", text: "Sou eu na foto" };
+  const result = await reader.write("reports.submitIdentified", input);
+  expect(result).toMatchObject({ hidden: { kind: "business", id: "profile", hidden: true } });
+  expect(searchChangesOf("reports.submitIdentified", input, result)).toEqual([{ kind: "all" }]);
+  expect(searchChangesOf("reports.submitIdentified", input, { hidden: null })).toEqual([]);
+  expect(await visitor.read("business.read", { id: "profile" })).toBeNull();
+
+  const to = (address: string) => mails.filter(mail => mail.to === address);
+  expect(to("admin@example.com")[0]!.text).toContain("O conteúdo já saiu do site até você decidir.");
+  expect(to("leitora@example.com")[0]!.subject).toBe("Recebemos sua denúncia no Tudo Macaé");
+  const [ownerMail] = to("dono@example.com");
+  expect(ownerMail!.text).toContain("Motivo: Ocultamos por precaução");
+  expect(ownerMail!.text).not.toMatch(/Ana|íntim|leitora/u);
+
+  const [group] = await admin.read("reports.open", null) as Queue;
+  expect(group).toMatchObject({ state: "hidden", reports: [{ decideBy: now + 2 * 60 * 60 * 1000, reporter: { name: "Ana", email: "leitora@example.com" } }] });
+  await admin.write("reports.close", { ...content, reports: group!.reports.map(report => report.id), reason: "A imagem viola os Termos" });
+  expect(to("leitora@example.com")[1]!.text).toContain("ocultamos o conteúdo do site.\nMotivo: A imagem viola os Termos");
+});
+
+test("nothing is accepted while the release is off or unknown, or without a limiter", async () => {
+  await save(profile(), category("category"));
+  const report = { ...content, category: "spam", text: "Repetido" };
+  for (const gates of [{}, { reportsReleased: async () => false, admitReport: async () => true }, { reportsReleased: async () => true }]) {
+    const { visitor, persistence } = await compose(gates);
+    await expect(visitor.write("reports.submitAnonymous", report)).rejects.toMatchObject({ name: "ModerationError" });
+    expect((await persistence.page({ kind: "audit", namespace: "content_report" })).items).toEqual([]);
+  }
+});

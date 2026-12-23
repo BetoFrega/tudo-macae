@@ -119,7 +119,7 @@ Interação direta entre Anunciante e Interessado depois do contato. O Tudo Maca
 _Evitar_: Compra, venda, transação
 
 **Denúncia / Report**:
-Comunicação de uma pessoa, com ou sem sessão autenticada, sobre um possível problema em um Anúncio ou Negócio específico para análise administrativa. Pode incluir um relato autenticado de que o Negócio pertence à pessoa, sem iniciar uma transferência de titularidade; não abrange disputas de Negociação nem altera por si só a visibilidade do conteúdo apontado.
+Comunicação de uma pessoa, com ou sem sessão autenticada, sobre um possível problema em um Anúncio ou Negócio específico para análise administrativa. Pode incluir um relato autenticado de que o Negócio pertence à pessoa, sem iniciar uma transferência de titularidade; não abrange disputas de Negociação. Só a denúncia identificada de imagem íntima retira o conteúdo apontado do site antes da análise; as demais não alteram a visibilidade.
 _Evitar_: Avaliação, reclamação comercial, remoção automática
 
 **Denúncia anônima / Anonymous Report**:
@@ -131,7 +131,7 @@ Unidade de análise administrativa de um Anúncio ou Negócio que reúne Denúnc
 _Evitar_: Denúncia individual, estado do conteúdo
 
 **Ocultação por moderação / Moderation Hide**:
-Decisão administrativa que impede a exibição pública de um Anúncio ou Negócio após análise. A ocultação de um Negócio também retira seus Anúncios da exibição pública; edições do responsável não restauram a visibilidade, e só a administração pode encerrar a ocultação. É distinta da pausa de um Anúncio pelo Anunciante e não transfere sua titularidade.
+Medida que impede a exibição pública de um Anúncio ou Negócio, por decisão administrativa ou, por precaução, desde uma denúncia identificada de imagem íntima até essa decisão. A ocultação de um Negócio também retira seus Anúncios da exibição pública; edições do responsável não restauram a visibilidade, e só a administração pode encerrar a ocultação. É distinta da pausa de um Anúncio pelo Anunciante e não transfere sua titularidade.
 _Evitar_: Pausa, exclusão, reivindicação
 
 **Pedido de revisão da moderação / Moderation Review Request**:

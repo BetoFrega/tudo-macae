@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { AdministrativeHistoryRecord, HistorySource } from "@tudomacae/advertiser-identity/administrativeHistory";
 import { identityTypeOf } from "@tudomacae/advertiser-identity/model";
-import type { ModerationAudit, ModerationStore, ModerationTarget } from "@tudomacae/advertiser-identity/moderation";
+import type { ModerationAudit, ModerationStore, ModerationTarget, ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
 import { hasCompletedPublication } from "@tudomacae/ads/visibility";
 import type { ClassifiedsPersistence, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import { asBody } from "@tudomacae/classifieds-persistence/records";
@@ -34,7 +34,7 @@ function businessTarget(record: StoredRecord): ModerationTarget {
   };
 }
 
-async function adTarget(record: StoredRecord, tx: Transaction): Promise<ModerationTarget | null> {
+async function adTarget(record: StoredRecord, tx: Pick<Transaction, "read">): Promise<ModerationTarget | null> {
   const ad = data(record);
   if (!hasCompletedPublication(ad) || ad.deleting) return null;
   const profile = ad.advertiserProfileId ? await tx.read("profile", ad.advertiserProfileId) : null;
@@ -46,14 +46,21 @@ async function adTarget(record: StoredRecord, tx: Transaction): Promise<Moderati
   };
 }
 
+/** The content a decision or a report names, whatever its state; `null` when it is gone or was never published. */
+export async function readModerationTarget({ kind, id }: { kind: ModerationTargetKind; id: string }, tx: Pick<Transaction, "read">) {
+  const record = await tx.read(kind === "ad" ? "ad" : "profile", id);
+  const target = record && (kind === "ad" ? await adTarget(record, tx) : businessTarget(record));
+  return record && target ? { record, target } : null;
+}
+
 export function createClassifiedsModerationStore(persistence: ClassifiedsPersistence): ModerationStore {
   return {
-    async change({ kind, id }, decide) {
+    async change(ref, decide) {
       await persistence.transact(null, async (tx) => {
-        const record = await tx.read(kind === "ad" ? "ad" : "profile", id);
-        const target = record && (kind === "ad" ? await adTarget(record, tx) : businessTarget(record));
-        const change = decide(target);
-        if (!record || !change) return null;
+        const found = await readModerationTarget(ref, tx);
+        const change = decide(found?.target ?? null);
+        if (!found || !change) return null;
+        const { record } = found;
         const { moderation: _previous, ...body } = record.body;
         tx.put({ ...record, body: asBody(jsonValue({ ...body, ...(change.moderation ? { moderation: change.moderation } : {}) })) });
         await recordModerationAudit(tx, change.audit);
@@ -67,7 +74,7 @@ export function createClassifiedsModerationStore(persistence: ClassifiedsPersist
 }
 
 const moderationAudit = z.object({
-  operation: z.enum(["hide", "restore", "keep", "request_review", "delete"]), actorId: z.string(), targetKind: z.enum(["business", "ad"]),
+  operation: z.enum(["hide", "restore", "keep", "request_review", "delete", "close_reports"]), actorId: z.string(), targetKind: z.enum(["business", "ad"]),
   targetId: z.string(), title: z.string(), reason: z.string(), rule: moderationSchema.shape.rule.optional(), ownerNotified: z.boolean(), noticeWithheld: z.literal(true).optional(), createdAt: z.number(),
 });
 const claimAudit = z.object({ actorId: z.string(), businessId: z.string(), title: z.string().optional(), outcome: z.enum(["approved", "rejected"]), reason: z.string().optional(), createdAt: z.number() });

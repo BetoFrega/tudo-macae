@@ -1,5 +1,8 @@
 import { businessClaimContestsReleased, businessClaimPhotosReleased } from "./businessClaimRelease";
 import { businessReferralProgramReleased } from "./businessReferralRelease";
+import { reportLimits } from "@tudomacae/advertiser-identity/contentReport";
+import { contentReportsReleased } from "./contentReportsRelease";
+import { authenticationRateLimitStorage } from "./db/rateLimits";
 import { contentModerationReleased } from "./contentModerationRelease";
 import { createR2BusinessClaimPhotoStore } from "./storage/businessClaimPhotos";
 import { OfferingCatalogError, type CatalogFlagDecision } from "@tudomacae/advertiser-identity/offeringCatalog";
@@ -118,6 +121,12 @@ export async function classifiedsContext(dependencies: Omit<CapabilityDependenci
   return classifiedsCapabilitiesFor(await classifiedsActor(dependencies), { ...dependencies, persistence });
 }
 
+/** The stored key is an HMAC that expires with the window, apart from the report, so it never leads from an anonymous report to its author. */
+async function admitReport({ accounts, env, request }: Pick<CapabilityDependencies, "accounts" | "env" | "request">, accountId?: string) {
+  const [key, rule] = accountId ? [`content-report:account:${accountId}`, reportLimits.account] : [`content-report:network:${request.headers.get("cf-connecting-ip") ?? "unknown"}`, reportLimits.network];
+  return (await authenticationRateLimitStorage(accounts, env.BETTER_AUTH_SECRET, Date.now).consume(key, rule)).allowed;
+}
+
 /** Composes Classifieds for an actor the caller already established; `classifiedsContext` derives it from the session. */
 export function classifiedsCapabilitiesFor(actor: ClassifiedsActor | undefined, dependencies: CapabilityDependencies) {
   const { request, env } = dependencies;
@@ -138,6 +147,8 @@ export function classifiedsCapabilitiesFor(actor: ClassifiedsActor | undefined, 
     claimPhotosReleased: () => businessClaimPhotosReleased(env.FLAGS),
     claimContestsReleased: () => businessClaimContestsReleased(env.FLAGS),
     moderationReleased: () => contentModerationReleased(env.FLAGS),
+    reportsReleased: () => contentReportsReleased(env.FLAGS),
+    admitReport: accountId => admitReport(dependencies, accountId),
   }), request, dependencies.canonicalCache, (operation, count) => console.error(JSON.stringify({ event: "classifieds_canonical_purge", ...event, operation, outcome: "failed", count }))),
   dependencies.searchChanges, request.headers.get("x-request-id") ?? undefined, (operation, count, error) => console.error(JSON.stringify({ event: "site_search_change_publish", ...event, operation, outcome: "failed", count, errorName: error instanceof Error ? error.name : "unknown" })));
 }

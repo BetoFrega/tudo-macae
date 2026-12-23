@@ -1,6 +1,10 @@
 import { ClassifiedsRequestError, isClassifiedsRequestId } from "../protocol";
 
-export type ClassifiedsCredential = { session?: string | undefined };
+export type ClassifiedsCredential = {
+  session?: string | undefined;
+  /** The visitor's address at the edge; the Worker trusts it only from the web Worker. */
+  clientAddress?: string | undefined;
+};
 
 export function classifiedsRequestId(correlationId: string) {
   return isClassifiedsRequestId(correlationId) ? correlationId : crypto.randomUUID();
@@ -9,6 +13,7 @@ export function classifiedsRequestId(correlationId: string) {
 export function classifiedsHeaders(publicOrigin: string, requestId: string, credential: ClassifiedsCredential) {
   const headers = new Headers({ "origin": publicOrigin, "x-request-id": requestId, "x-classifieds-protocol": "1", "x-authentication-protocol": "1" });
   if (credential.session) headers.set("cookie", `session=${encodeURIComponent(credential.session)}`);
+  if (credential.clientAddress) headers.set("x-authentication-client-ip", credential.clientAddress);
   return headers;
 }
 

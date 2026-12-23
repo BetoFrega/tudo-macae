@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { ActivityArea } from "./model";
 
 export type ModerationTargetKind = "business" | "ad";
-export const moderationOutcomes = ["forbidden", "not-found", "personal", "not-hidden", "review-pending", "changed", "unavailable"] as const;
+export const moderationOutcomes = ["forbidden", "not-found", "personal", "not-hidden", "review-pending", "changed", "unavailable", "unverified", "limit"] as const;
 export type ModerationOutcome = typeof moderationOutcomes[number];
 
 export class ModerationError extends Error {
@@ -14,7 +14,9 @@ export class ModerationError extends Error {
       "personal": "Só Negócios e Anúncios podem ser ocultados. Oculte os anúncios deste perfil um a um.",
       "not-hidden": "Esta publicação não está mais oculta. Atualize a página.",
       "review-pending": "Seu pedido de revisão já está em análise.",
-      "unavailable": "Ocultar conteúdo não está disponível agora.",
+      "unavailable": "Esta função não está disponível agora.",
+      "unverified": "Confirme seu e-mail para enviar com identificação.",
+      "limit": "Você já enviou muitas denúncias. Tente de novo mais tarde.",
       "changed": "Outro administrador já decidiu. Atualize a página.",
     }[code]);
     this.name = "ModerationError";
@@ -33,15 +35,15 @@ export const moderationRules: Record<ModerationRule, string> = {
 };
 export const moderationReasonLimit = 500;
 export const moderationReviewLimit = 1000;
-const target = z.object({ kind: z.enum(["business", "ad"]), id: z.string().trim().min(1).max(128) });
-export const moderationDecisionSchema = target.extend({
+export const moderationTargetSchema = z.object({ kind: z.enum(["business", "ad"]), id: z.string().trim().min(1).max(128) });
+export const moderationDecisionSchema = moderationTargetSchema.extend({
   reason: z.string().trim().min(1, "Informe o motivo.").max(moderationReasonLimit, `Use até ${moderationReasonLimit} caracteres no motivo.`),
 });
 export const moderationHideSchema = moderationDecisionSchema.extend({
   rule: z.enum(Object.keys(moderationRules) as [ModerationRule, ...ModerationRule[]], "Escolha a regra."),
   withholdNotice: z.boolean().default(false),
 });
-export const moderationReviewSchema = target.extend({
+export const moderationReviewSchema = moderationTargetSchema.extend({
   message: z.string().trim().min(1, "Explique por que a publicação deve voltar.").max(moderationReviewLimit, `Use até ${moderationReviewLimit} caracteres.`),
 });
 export type ModerationDecisionInput = z.input<typeof moderationDecisionSchema>;
@@ -59,7 +61,7 @@ export interface ModerationTarget {
   /** Where the public lists the target. */
   areas: ActivityArea[];
 }
-export type ModerationOperation = "hide" | "restore" | "keep" | "request_review" | "delete";
+export type ModerationOperation = "hide" | "restore" | "keep" | "request_review" | "delete" | "close_reports";
 export interface ModerationAudit {
   operation: ModerationOperation;
   actorId: string;

@@ -74,6 +74,7 @@ export function createClassifiedsModeration(dependencies: ModerationDependencies
     accounts: async ids => moderationAccounts?.find(ids) ?? new Map<string, HistoryAccount>(),
   });
   return {
+    hide: moderation.hide,
     /** The caller has already required an administrator. */
     async read(operation: ClassifiedsReadOperation, input: unknown) {
       if (operation === "moderation.history") return history.read(input);

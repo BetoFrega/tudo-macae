@@ -5,6 +5,8 @@ import { identityTypeOf, isClaimableAdvertiserProfile, type AdvertiserProfileDat
 const digestHour = 8;
 /** What the first digest covers, when no earlier check says where to start. */
 const firstWindowMs = 24 * 60 * 60 * 1000;
+/** A write dates its record before it commits, so the last minutes wait for the next digest; longer than any request takes. */
+const settlingMs = 5 * 60 * 1000;
 
 /** The stored fields of an Anúncio that the digest reads. */
 export interface DigestAd {
@@ -81,8 +83,9 @@ export function createAdministratorDigest(dependencies: {
       if (today.hour < digestHour) return { due: false };
       const checked = await store.checkedThrough();
       if (checked !== undefined && saoPauloDayAndHour(checked).day === today.day) return { due: false };
-      const since = checked ?? now - firstWindowMs;
-      const digest = digestOf(await store.readSince(since), since, now);
+      const through = now - settlingMs;
+      const since = checked ?? through - firstWindowMs;
+      const digest = digestOf(await store.readSince(since), since, through);
       const counts = { businesses: digest.businesses.length, ads: digest.ads.length, noticeFailures: digest.noticeFailures.length };
       let sent = 0;
       let failed = 0;
@@ -95,7 +98,7 @@ export function createAdministratorDigest(dependencies: {
         // The first refusal carries the mail provider's cause, which the maintenance log classifies.
         if (sent === 0 && refusal) throw refusal.reason;
       }
-      await store.saveCheckedThrough(now);
+      await store.saveCheckedThrough(through);
       return { due: true, ...counts, sent, failed };
     },
   };

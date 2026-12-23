@@ -3,6 +3,8 @@ import { createAdministratorDigest, type AdministratorDigest, type Administrator
 import type { AdvertiserProfileData } from "../model";
 
 const hour = 60 * 60 * 1000;
+/** The last minutes of each window wait for the next digest. */
+const settling = 5 * 60 * 1000;
 /** 8h of 23 December in Macaé (UTC-3). */
 const eight = Date.UTC(2026, 11, 23, 11);
 const business = (id: string, fields: Partial<AdvertiserProfileData> = {}): AdvertiserProfileData => ({
@@ -50,7 +52,7 @@ test("sends nothing on a day without news and starts the next window there", asy
   expect(await digest.run(eight)).toMatchObject({ due: true, sent: 0 });
   expect(state.sent).toEqual([]);
   await digest.run(eight + 24 * hour);
-  expect(state.reads).toEqual([eight - 24 * hour, eight]);
+  expect(state.reads).toEqual([eight - settling - 24 * hour, eight - settling]);
 });
 
 test("reports each item in exactly one digest, by when it became public", async () => {
@@ -58,13 +60,22 @@ test("reports each item in exactly one digest, by when it became public", async 
   const { digest, state } = fixture({
     profiles: [business("edge", { createdAt: since }), business("new", { createdAt: since + 1 }), business("later", { createdAt: eight + 1 })],
     ads: [ad("old-draft", { createdAt: since - 90 * hour, publishedAt: eight - hour }), ad("reported", { createdAt: since })],
-    noticeFailures: [failure(since), failure(eight)],
+    noticeFailures: [failure(since), failure(eight - settling)],
   }, { checked: since });
   await digest.run(eight);
   const { digest: sent } = state.sent[0]!;
   expect(sent.businesses.map(({ id }) => id)).toEqual(["new"]);
   expect(sent.ads.map(({ id }) => id)).toEqual(["old-draft"]);
-  expect(sent.noticeFailures.map(({ at }) => at)).toEqual([eight]);
+  expect(sent.noticeFailures.map(({ at }) => at)).toEqual([eight - settling]);
+});
+
+test("a record dated before the check but saved after it goes out in the next digest", async () => {
+  const news = { ads: [] as ReturnType<typeof ad>[] };
+  const { digest, state } = fixture(news, { checked: eight - 24 * hour });
+  await digest.run(eight);
+  news.ads.push(ad("saving", { createdAt: eight - 1 }));
+  await digest.run(eight + 24 * hour);
+  expect(state.sent[0]!.digest.ads.map(({ id }) => id)).toEqual(["saving"]);
 });
 
 test("leaves out people, drafts, trash and the production journey's test data", async () => {

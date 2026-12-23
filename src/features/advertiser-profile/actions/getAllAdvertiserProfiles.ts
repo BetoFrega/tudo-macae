@@ -10,11 +10,5 @@ export async function getAllAdvertiserProfiles(): Promise<AdvertiserProfileData[
   if (!user) return unauthorized();
   if (!user.isAdmin) return forbidden();
 
-  try {
-    return await getAllAdvertiserProfilesUseCase();
-  }
-  catch (error) {
-    console.error("Error fetching all advertiser profiles:", error);
-    return [];
-  }
+  return await getAllAdvertiserProfilesUseCase();
 }

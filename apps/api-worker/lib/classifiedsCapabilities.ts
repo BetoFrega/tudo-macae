@@ -116,7 +116,8 @@ export function createClassifiedsCapabilities(dependencies: {
   const businessClaims = createClassifiedsBusinessClaims({ persistence, now, newId,
     photos: dependencies.claimPhotos, photosReleased: dependencies.claimPhotosReleased, contestsReleased: dependencies.claimContestsReleased,
     claimed: ({ businessId, ownerId }) => dependencies.recordOfferEvent?.({ name: "business_claimed", actorId: ownerId, identityId: businessId, identityType: "business" }),
-    notify: createBusinessClaimNotifier(dependencies) });
+    notify: createBusinessClaimNotifier({ persistence, actorEmail: actor?.email, now, sendMail: dependencies.sendMail, publicOrigin: dependencies.publicOrigin, administratorEmails: dependencies.administratorEmails,
+      warn: (event, details) => console.warn(JSON.stringify({ severity: "WARNING", event, service: "api-worker", environment: dependencies.environment ?? "unknown", release: dependencies.release ?? "unknown", correlationId: dependencies.correlationId, outcome: "failed", ...details })) }) });
   const subcategories = createSubcategoryLifecycle({ subcategories: taxonomy.subcategories, activityAreas: { removeAll: profiles.removeActivityArea } });
   const categories = createCategoryLifecycle({ categories: taxonomy.categories, subcategories });
   const administration = createAdvertiserProfileAdministration({ store: createClassifiedsAdministrationStore({ persistence, now, newId, digest, photoUrl: dependencies.photoUrl }), now, digestConfirmationEvidence: digest });

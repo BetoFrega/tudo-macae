@@ -1,4 +1,8 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
+import { Loading } from "@/components/ui/loading";
+import { PendingClaimsPanel } from "@/features/business-claim/PendingClaimsPanel";
 import { Button } from "@tudomacae/react-primitives/button";
 import {
   Card,
@@ -8,9 +12,14 @@ import {
   CardTitle,
 } from "@tudomacae/react-primitives/card";
 
+export const metadata: Metadata = { title: "Painel administrativo | Tudo Macaé" };
+
 export default function AdminPage() {
   return (
     <div className="space-y-6">
+      <Suspense fallback={<Loading />}>
+        <PendingClaimsPanel />
+      </Suspense>
       <div className={`
         grid grid-cols-1 gap-6
         md:grid-cols-2

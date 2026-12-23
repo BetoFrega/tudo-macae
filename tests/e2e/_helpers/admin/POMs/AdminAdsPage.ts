@@ -38,8 +38,17 @@ export class AdminAdsPage extends BasePage {
     });
   }
 
-  get subcategoryColumnHeader() {
-    return this.getByRole("columnheader", { name: "Subcategoria" });
+  get advertiserColumnHeader() {
+    return this.getByRole("columnheader", { name: "Anunciante", exact: true });
+  }
+
+  get searchInput() {
+    return this.getByRole("searchbox", { name: "Buscar por título, anunciante, dono ou telefone" });
+  }
+
+  /** Narrows the list, which shows only its first rows until asked for more. */
+  async search(text: string) {
+    await this.searchInput.fill(text);
   }
 
   get createdAtColumnHeader() {

@@ -1,40 +1,56 @@
+import type { Metadata } from "next";
 import { connection } from "next/server";
+import type { AdvertiserProfileData } from "@tudomacae/advertiser-identity/model";
+import type { AdData } from "@tudomacae/ads/types";
+import type { Category } from "@tudomacae/categories/model";
+import { ownerAccounts } from "@/components/admin-list/ownerAccount";
 import { listAllAds } from "@/features/ads/actions/listAllAds";
-import { AdminAdList } from "@/features/ads/components/AdminAdList";
+import { AdminAdList, type AdminAd } from "@/features/ads/components/AdminAdList";
+import { getAllAdvertiserProfiles } from "@/features/advertiser-profile/actions/getAllAdvertiserProfiles";
 import { getCategoriesLive } from "@/features/categories/actions/getCategories";
+import { listUsers } from "@/features/users/actions/listUsers";
+
+export const metadata: Metadata = { title: "Anúncios na administração | Tudo Macaé" };
+
+const contactNumbers = (profile: AdvertiserProfileData | undefined) => (profile?.contacts ?? []).map(contact => contact.number);
+
+/** The names of an Ad's activity area, or what to show when the taxonomy no longer has it. */
+function areaNames(ad: AdData, categories: Category[]) {
+  const category = categories.find(({ id }) => id === ad.categoryId);
+  const subcategory = category?.subcategories.find(({ id }) => id === ad.subcategoryId);
+  return { categoryName: category?.name || "Sem categoria", subcategoryName: subcategory?.name || "Sem subcategoria" };
+}
 
 export default async function AdminAdsPage() {
   // The admin panel must always reflect live data, so it reads the
   // persistence uncached. That requires opting out of prerendering.
   await connection();
-  const [ads, categories] = await Promise.all([listAllAds(), getCategoriesLive()]);
+  const [ads, categories, profiles, users] = await Promise.all([listAllAds(), getCategoriesLive(), getAllAdvertiserProfiles(), listUsers()]);
+  const profilesById = new Map(profiles.map(profile => [profile.id, profile]));
+  const ownerOf = ownerAccounts(users);
 
-  // Map ads with category names
-  const adsWithCategories = ads.map((ad) => {
-    const category = categories.find(c => c.id === ad.categoryId);
-    const subcategory = category?.subcategories.find(
-      s => s.id === ad.subcategoryId,
-    );
+  const rows = ads.map((ad): AdminAd => {
+    const profile = profilesById.get(ad.advertiserProfileId);
+    const owner = ownerOf(profile?.userId ?? ad.userId);
     return {
       id: ad.id,
       title: ad.title,
       slug: ad.slug,
-      text: ad.text,
       status: ad.status,
       createdAt: ad.createdAt,
       hidden: Boolean(ad.moderation ?? ad.businessHidden),
-      categoryName: category?.name || "Sem categoria",
-      subcategoryName: subcategory?.name || "Sem subcategoria",
+      ...areaNames(ad, categories),
+      phones: contactNumbers(profile),
+      ...(profile ? { advertiser: { id: profile.id, title: profile.title } } : {}),
+      ...(owner ? { owner } : {}),
     };
   });
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold">Anúncios</h2>
-      </div>
+      <h2 className="text-2xl font-bold">Anúncios</h2>
 
-      <AdminAdList ads={adsWithCategories} />
+      <AdminAdList ads={rows} />
     </div>
   );
 }

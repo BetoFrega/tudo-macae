@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { OfferingCatalogEntry } from "@/features/business-offering-catalog/OfferingCatalogEntry";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -15,6 +16,8 @@ import { connection } from "next/server";
 interface EditAdvertiserProfilePageProps {
   params: Promise<{ id: string }>;
 }
+
+export const metadata: Metadata = { title: "Editar perfil de anunciante | Tudo Macaé" };
 
 export default async function AdminEditAdvertiserProfilePage({
   params,

@@ -45,7 +45,7 @@ export function DeleteAdButton({ adId, onDialogOpenChange }: DeleteAdButtonProps
         return;
       }
       handleOpenChange(false);
-      router.push("/minha-conta/anuncios");
+      router.push(result.byAdministrator ? "/admin/anuncios" : "/minha-conta/anuncios");
     }
     catch (error) {
       console.error("Error deleting ad:", error);

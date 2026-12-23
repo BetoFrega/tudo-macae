@@ -1,4 +1,5 @@
 import { expect, test } from "../_helpers/fixtures/readonly-category-test";
+import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { click } from "../_helpers/click";
 
 test.describe("Admin Ads", () => {
@@ -9,6 +10,7 @@ test.describe("Admin Ads", () => {
     adminUserCredentials,
     authentication,
     adFixture,
+    adProfileFixture,
     pausedAdFixture,
     page,
   }) => {
@@ -23,9 +25,13 @@ test.describe("Admin Ads", () => {
     await test.step("Verificar cabeçalhos da tabela de anúncios", async () => {
       await expect.soft(adminAdsPage.adColumnHeader).toBeVisible();
       await expect.soft(adminAdsPage.categoryColumnHeader).toBeVisible();
-      await expect.soft(adminAdsPage.subcategoryColumnHeader).toBeVisible();
+      await expect.soft(adminAdsPage.advertiserColumnHeader).toBeVisible();
       await expect.soft(adminAdsPage.createdAtColumnHeader).toBeVisible();
       await expect.soft(adminAdsPage.statusColumnHeader).toBeVisible();
+    });
+
+    await test.step("Buscar os anúncios pelo nome do anunciante", async () => {
+      await adminAdsPage.search(adProfileFixture.title);
       await expect(
         adminAdsPage.getAdLink(adFixture.title),
       ).toBeVisible();
@@ -73,6 +79,25 @@ test.describe("Admin Ads", () => {
       await expect(page).toHaveURL(
         `/anuncio/${adFixture.id}/${adFixture.slug}`,
       );
+    });
+
+    await test.step("Voltar à busca feita antes de abrir o anúncio", async () => {
+      await page.goBack();
+      await expect(adminAdsPage.heading).toBeVisible();
+      await expect(adminAdsPage.getAdRow(pausedAdFixture.title)).toBeVisible();
+      await click(adminAdsPage.getAdLink(adFixture.title));
+      await expect(page).toHaveURL(`/anuncio/${adFixture.id}/${adFixture.slug}`);
+    });
+
+    await test.step("Excluir o anúncio de outra pessoa e voltar à lista administrativa", async () => {
+      const visible = pageObject(page);
+      await click(visible.getByRole("button", { name: "Excluir", exact: true }).filter({ visible: true }));
+      await click(visible.getByRole("dialog").getByRole("button", { name: "Excluir", exact: true }));
+      await expect(page).toHaveURL("/admin/anuncios");
+      await expect(adminAdsPage.searchInput).toHaveValue("");
+      await adminAdsPage.search(adProfileFixture.title);
+      await expect(adminAdsPage.getAdRow(pausedAdFixture.title)).toBeVisible();
+      await expect(adminAdsPage.getAdRow(adFixture.title)).toBeHidden();
     });
   });
 });

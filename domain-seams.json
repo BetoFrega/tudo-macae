@@ -964,5 +964,15 @@
     ],
     "probe": "packages/advertiser-identity/tests/supplySnapshot.probe.ts",
     "remainingOperations": []
+  },
+  {
+    "id": "advertiser-identity-administrator-digest",
+    "entry": "packages/advertiser-identity/administratorDigest.ts",
+    "factory": "createAdministratorDigest",
+    "operations": [
+      "run"
+    ],
+    "probe": "packages/advertiser-identity/tests/administratorDigest.probe.ts",
+    "remainingOperations": []
   }
 ]

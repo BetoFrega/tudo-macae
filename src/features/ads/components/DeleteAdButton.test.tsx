@@ -14,7 +14,7 @@ test.each([
   ["an owner to their own Ads", false, "/minha-conta/anuncios"],
 ])("deleting returns %s", async (_who, byAdministrator, destination) => {
   vi.mocked(deleteAd).mockResolvedValue({ success: true, byAdministrator });
-  render(<DeleteAdButton adId="ad-1" />);
+  render(<DeleteAdButton adId="ad-1" onDialogOpenChange={vi.fn()} />);
 
   await userEvent.click(screen.getByRole("button", { name: "Excluir" }));
   await userEvent.click(screen.getByRole("button", { name: "Excluir" }));

@@ -22,8 +22,8 @@ the migration.
 `createPhotoLifecycle` takes domain stores, objects, image decoding, purge
 verification, time, operation IDs and digest calculation. `apps/api-worker/classifiedsPhotos.ts`
 composes the D1 store with the image objects; `@tudomacae/classifieds-client/photos` supplies the HTTP
-client. The default API Worker has no photo composition. Qualification requires
-both the injected factory and the existing Classificados qualification gate.
+client. `apps/api-worker/production.ts` injects the composition; without it, photo
+routes answer 404.
 
 - `upload` reserves metadata before bytes, then confirms the generation and owner
   reference in one D1 transaction. Preserve operation ID, expected revision and

@@ -1,0 +1,99 @@
+import { saoPauloDayAndHour } from "@tudomacae/civil-time";
+import { identityTypeOf, isClaimableAdvertiserProfile, type AdvertiserProfileData } from "./model";
+
+/** The hour of the Macaé day from which the digest may go out. */
+const digestHour = 8;
+/** What the first digest covers, when no earlier check says where to start. */
+const firstWindowMs = 24 * 60 * 60 * 1000;
+
+/** The stored fields of an Anúncio that the digest reads. */
+export interface DigestAd {
+  id: string;
+  title: string;
+  slug: string;
+  createdAt: number;
+  /** Absent on an Anúncio published before the field existed; its creation then stands in. */
+  publishedAt?: number;
+  publicationState?: string;
+  deleting?: boolean;
+  testFixture?: true;
+}
+
+/** A claim notice nobody received: which Negócio it was about and who should have got it. */
+export interface NoticeFailure {
+  businessId: string;
+  businessTitle: string;
+  audience: "administrators" | "claimant" | "owner";
+  at: number;
+}
+
+export interface AdministratorDigestNews {
+  /** Perfis created after `since`; the digest itself keeps only Negócios. */
+  profiles: AdvertiserProfileData[];
+  ads: DigestAd[];
+  noticeFailures: NoticeFailure[];
+}
+
+export interface AdministratorDigest {
+  businesses: { id: string; title: string; claimable: boolean }[];
+  ads: { id: string; title: string; slug: string }[];
+  noticeFailures: NoticeFailure[];
+}
+
+export interface AdministratorDigestStore {
+  /** The instant up to which earlier digests already looked. */
+  checkedThrough(): Promise<number | undefined>;
+  /** May return older records too; the digest applies the exact window. */
+  readSince(since: number): Promise<AdministratorDigestNews>;
+  saveCheckedThrough(at: number): Promise<void>;
+}
+
+export type AdministratorDigestRun = { due: false } | { due: true; businesses: number; ads: number; noticeFailures: number; sent: number; failed: number };
+
+const publishedAt = (ad: DigestAd) => ad.publishedAt ?? ad.createdAt;
+const isPublished = (ad: DigestAd) => (ad.publicationState ?? "published") === "published" && !ad.deleting;
+
+function digestOf(news: AdministratorDigestNews, since: number, through: number): AdministratorDigest {
+  const inWindow = (at: number) => at > since && at <= through;
+  return {
+    businesses: news.profiles
+      .filter(profile => identityTypeOf(profile) === "business" && !profile.testFixture && profile.trashedAt === undefined && inWindow(profile.createdAt))
+      .map(profile => ({ id: profile.id, title: profile.title, claimable: isClaimableAdvertiserProfile(profile) })),
+    ads: news.ads.filter(ad => isPublished(ad) && !ad.testFixture && inWindow(publishedAt(ad))).map(({ id, title, slug }) => ({ id, title, slug })),
+    noticeFailures: news.noticeFailures.filter(failure => inWindow(failure.at)),
+  };
+}
+
+/**
+ * Tells every administrator, once per Macaé day from 8h, what appeared since the last check. A day without news
+ * sends nothing. While no message goes out the check stays unsaved, so a later run repeats the same window.
+ */
+export function createAdministratorDigest(dependencies: {
+  store: AdministratorDigestStore;
+  administratorEmails(): Promise<string[]>;
+  send(to: string, digest: AdministratorDigest): Promise<void>;
+}) {
+  const { store } = dependencies;
+  return {
+    async run(now: number): Promise<AdministratorDigestRun> {
+      const today = saoPauloDayAndHour(now);
+      if (today.hour < digestHour) return { due: false };
+      const checked = await store.checkedThrough();
+      if (checked !== undefined && saoPauloDayAndHour(checked).day === today.day) return { due: false };
+      const since = checked ?? now - firstWindowMs;
+      const digest = digestOf(await store.readSince(since), since, now);
+      const counts = { businesses: digest.businesses.length, ads: digest.ads.length, noticeFailures: digest.noticeFailures.length };
+      let sent = 0;
+      let failed = 0;
+      if (counts.businesses + counts.ads + counts.noticeFailures > 0) {
+        const administrators = await dependencies.administratorEmails();
+        const results = await Promise.allSettled(administrators.map(to => dependencies.send(to, digest)));
+        sent = results.filter(result => result.status === "fulfilled").length;
+        failed = results.length - sent;
+        if (administrators.length > 0 && sent === 0) throw new Error("No administrator received the daily digest.");
+      }
+      await store.saveCheckedThrough(now);
+      return { due: true, ...counts, sent, failed };
+    },
+  };
+}

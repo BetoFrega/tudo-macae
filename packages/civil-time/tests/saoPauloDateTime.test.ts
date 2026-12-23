@@ -4,6 +4,7 @@ import {
   formatSaoPauloDateTime,
   formatSaoPauloDateTimeInput,
   parseSaoPauloDateTime,
+  saoPauloDayAndHour,
 } from "@tudomacae/civil-time";
 
 describe("parseSaoPauloDateTime", () => {
@@ -120,4 +121,9 @@ describe("formatSaoPauloDate", () => {
       formatSaoPauloDate(Date.parse("2026-10-13T02:00:00.000Z")),
     ).toBe("12/10/2026");
   });
+});
+
+test("names the Macaé day and hour of an instant that is already tomorrow in UTC", () => {
+  expect(saoPauloDayAndHour(Date.parse("2026-12-24T01:30:00.000Z"))).toEqual({ day: "2026-12-23", hour: 22 });
+  expect(saoPauloDayAndHour(Date.parse("2026-12-24T03:00:00.000Z"))).toEqual({ day: "2026-12-24", hour: 0 });
 });

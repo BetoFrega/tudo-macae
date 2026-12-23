@@ -86,3 +86,9 @@ export function formatSaoPauloDateTimeInput(epoch: number): string {
     + `T${String(Number(parts.get("hour")) % 24).padStart(2, "0")}`
     + `:${parts.get("minute")}`;
 }
+
+/** The calendar day in Macaé, `AAAA-MM-DD`, and the hour of that day an instant falls in. */
+export function saoPauloDayAndHour(epoch: number): { day: string; hour: number } {
+  const [day, time] = formatSaoPauloDateTimeInput(epoch).split("T") as [string, string];
+  return { day, hour: Number(time.slice(0, 2)) };
+}

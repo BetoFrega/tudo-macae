@@ -15,10 +15,13 @@ import { createHostedMediaBytes } from "./lib/storage/editorialMediaBytes";
 import { createSupplySnapshotExport } from "@tudomacae/advertiser-identity/supplySnapshot";
 import { createClassifiedsSupplySnapshotStore } from "./lib/db/classifiedsSupplySnapshot";
 import { createR2SupplySnapshotDestination } from "./lib/storage/classifiedsSupplySnapshots";
-import { readInternalAccountIds } from "./lib/db/identityAccounts";
+import { readAdministratorEmails, readInternalAccountIds } from "./lib/db/identityAccounts";
 import { createBusinessInvitations } from "@tudomacae/advertiser-identity/businessInvitation";
 import { createClassifiedsBusinessInvitationStore } from "./lib/db/classifiedsBusinessInvitations";
 import { businessInvitationMail, businessInvitationReminderMail } from "./lib/businessInvitationMail";
+import { createAdministratorDigest } from "@tudomacae/advertiser-identity/administratorDigest";
+import { createClassifiedsAdministratorDigestStore } from "./lib/db/classifiedsAdministratorDigest";
+import { administratorDigestMail } from "./lib/administratorDigestMail";
 import { createD1RequestUsage, type D1RequestUsage } from "./lib/d1RequestUsage";
 
 /** Media over the editorial D1 and Hosted Images; absent until the deployment binds EDITORIAL_DB. */
@@ -70,6 +73,11 @@ export function createProductionClassifiedsDependencies(env: Env & { PUBLIC_IMAG
       send: (message, stage) => env.EMAIL.send({ ...(stage === "reminder" ? businessInvitationReminderMail : businessInvitationMail)(message, env.PUBLIC_APP_ORIGIN), from: env.EMAIL_FROM }).then(() => undefined),
       now: Date.now,
       newToken: () => crypto.randomUUID(),
+    }),
+    administratorDigest: () => createAdministratorDigest({
+      store: createClassifiedsAdministratorDigestStore(persistence()),
+      administratorEmails: () => readAdministratorEmails(env.AUTHENTICATION_DB),
+      send: (to, digest) => env.EMAIL.send({ ...administratorDigestMail(to, digest, env.PUBLIC_APP_ORIGIN), from: env.EMAIL_FROM }).then(() => undefined),
     }),
     classifiedsPhotoUrl: path => `/api/classifieds/photos/public/${encodeURIComponent(path)}`,
     classifiedsPhotos: (_environment, context) => {

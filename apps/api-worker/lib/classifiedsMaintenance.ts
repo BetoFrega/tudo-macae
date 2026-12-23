@@ -79,6 +79,16 @@ function sendBusinessInvitationStage(dependencies: WorkerDependencies, env: Env,
   });
 }
 
+/** E-mails the administrators what appeared since the last digest, on the first hourly run from 8h of each Macaé day. */
+function sendAdministratorDigest(dependencies: WorkerDependencies, env: Env, operationId: string, now: number) {
+  const digest = dependencies.administratorDigest;
+  if (!digest) return;
+  return runTask(env, "classifieds.administrator_digest.send", operationId, async () => {
+    const { due, ...result } = await digest(env).run(now);
+    return due ? result : undefined;
+  });
+}
+
 /** Deletes for good, with their ads and catalog, the identities whose 30-day trash window closed. */
 function purgeTrash(dependencies: WorkerDependencies, env: Env, operationId: string, now: number) {
   const persistence = dependencies.classifiedsPersistence;
@@ -93,7 +103,7 @@ function purgeTrash(dependencies: WorkerDependencies, env: Env, operationId: str
 export async function runClassifiedsMaintenance(dependencies: WorkerDependencies, env: Env, now: number) {
   const operationId = crypto.randomUUID();
   if (!(await isQualified(dependencies))) return;
-  const failure = (await Promise.allSettled([sweepPhotos(dependencies, env, operationId), expireAudits(dependencies, env, operationId, now), exportSupplySnapshot(dependencies, env, operationId, now), sendBusinessInvitationStage(dependencies, env, operationId, "invitation"), sendBusinessInvitationStage(dependencies, env, operationId, "reminder"), purgeTrash(dependencies, env, operationId, now)]))
+  const failure = (await Promise.allSettled([sweepPhotos(dependencies, env, operationId), expireAudits(dependencies, env, operationId, now), exportSupplySnapshot(dependencies, env, operationId, now), sendBusinessInvitationStage(dependencies, env, operationId, "invitation"), sendBusinessInvitationStage(dependencies, env, operationId, "reminder"), purgeTrash(dependencies, env, operationId, now), sendAdministratorDigest(dependencies, env, operationId, now)]))
     .find(result => result.status === "rejected");
   if (failure) throw failure.reason;
 }

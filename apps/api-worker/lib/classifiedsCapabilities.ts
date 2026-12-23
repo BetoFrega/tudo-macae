@@ -6,8 +6,9 @@ import { createClassifiedsIdentityTrashOperations } from "./db/classifiedsIdenti
 import { createClassifiedsOfferings } from "./classifiedsOfferings";
 import { createClassifiedsBusinessClaims } from "./classifiedsBusinessClaims";
 import { createClassifiedsBusinessInvitationStore } from "./db/classifiedsBusinessInvitations";
+import { recordNoticeFailures } from "./db/classifiedsAdministratorDigest";
 import { businessClaimMails, type BusinessClaimMail } from "./businessClaimMail";
-import type { BusinessClaimPhotoStore } from "@tudomacae/advertiser-identity/businessClaim";
+import type { BusinessClaimNotice, BusinessClaimPhotoStore } from "@tudomacae/advertiser-identity/businessClaim";
 import type { CatalogFlagDecision } from "@tudomacae/advertiser-identity/offeringCatalog";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -58,6 +59,11 @@ function actorOfferEvents(actor: ClassifiedsActor | undefined, record: ((event: 
 /** A production journey's claim would page the administrators every day; owners are still told. */
 function withoutJourneyPages<T extends object>(actor: ClassifiedsActor | undefined, notices: T[]) {
   return isSyntheticJourneyEmail(actor?.email) ? notices.filter(notice => !("audience" in notice)) : notices;
+}
+
+function noticeAudience(notice: BusinessClaimNotice) {
+  if ("audience" in notice) return notice.audience;
+  return "ownerEmail" in notice ? "owner" : "claimant";
 }
 
 /** Only verified actors enter this composition: HTTP authentication builds them, and `syntheticJourney.ts` holds the one fixed actor. */
@@ -130,10 +136,19 @@ export function createClassifiedsCapabilities(dependencies: {
           unresolved = 1;
         }
       }
-      const sent = await Promise.allSettled(notices.flatMap(notice => businessClaimMails(notice, publicOrigin, administrators)).map(sendMail));
-      const failed = sent.filter(result => result.status === "rejected").length + unresolved;
+      const deliveries = notices.flatMap(notice => businessClaimMails(notice, publicOrigin, administrators).map(mail => ({ notice, mail })));
+      const sent = await Promise.allSettled(deliveries.map(({ mail }) => sendMail(mail)));
+      const undelivered = deliveries.filter((_, index) => sent[index]!.status === "rejected").map(({ notice }) => notice);
+      const failed = undelivered.length + unresolved;
       // The review already committed; a failed notice is reported, never retried by repeating the review.
       if (failed > 0) console.warn(JSON.stringify({ severity: "WARNING", event: "business_claim_notice_failed", service: "api-worker", environment: dependencies.environment ?? "unknown", release: dependencies.release ?? "unknown", correlationId: dependencies.correlationId, outcome: "failed", count: failed }));
+      const failedNotices = new Set([...undelivered, ...unresolved ? notices.filter(notice => "audience" in notice) : []]);
+      if (failedNotices.size > 0 && !isSyntheticJourneyEmail(actor?.email)) {
+        const at = now();
+        // The daily digest shows these to the administrators; losing one leaves only the warning above.
+        await recordNoticeFailures(persistence, [...failedNotices].map(notice => ({ businessId: notice.businessId, businessTitle: notice.businessTitle, audience: noticeAudience(notice), at })), randomUUID)
+          .catch((error: unknown) => console.warn(JSON.stringify({ severity: "WARNING", event: "business_claim_notice_failure_unrecorded", service: "api-worker", environment: dependencies.environment ?? "unknown", release: dependencies.release ?? "unknown", correlationId: dependencies.correlationId, outcome: "failed", causeCode: error instanceof Error ? error.name : "unknown" })));
+      }
     } });
   const subcategories = createSubcategoryLifecycle({ subcategories: taxonomy.subcategories, activityAreas: { removeAll: profiles.removeActivityArea } });
   const categories = createCategoryLifecycle({ categories: taxonomy.categories, subcategories });

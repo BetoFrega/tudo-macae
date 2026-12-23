@@ -219,7 +219,7 @@ function ProfileCard({ profile, business, missing, referral }: {
       </CardContent>
       <CardFooter className="mx-6 flex-col gap-2 border-t px-0 pt-4">
         {business && <BusinessLink business={business} title={title} />}
-        <EditProfileLink profileId={profile.id} title={title} listed={Boolean(business ?? profile.moderation)} />
+        <EditProfileLink profileId={profile.id} title={title} listed={missing.length === 0 || Boolean(profile.moderation)} />
         <TrashProfileButton profileId={profile.id} title={title} />
       </CardFooter>
     </Card>
@@ -238,6 +238,8 @@ function CatalogVisibility({ visible, missing }: {
       </p>
     );
   }
+  // Nothing is missing, so the profile is hidden and its owner must not be told.
+  if (missing.length === 0) return null;
   return (
     <p className="
       rounded-md bg-muted px-3 py-2 text-sm/relaxed wrap-anywhere

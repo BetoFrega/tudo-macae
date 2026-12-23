@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Category } from "@tudomacae/categories/model";
-import { filterBusinessCatalogCategories } from "./filterBusinessCatalogCategories";
+import { filterBusinessCatalogCategories } from "@tudomacae/advertiser-identity/filterBusinessCatalogCategories";
 
 const categories: Category[] = [{
   id: "food",

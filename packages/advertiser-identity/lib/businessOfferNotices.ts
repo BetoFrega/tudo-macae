@@ -3,7 +3,7 @@ import { AdvertiserProfileAccessError } from "./advertiserProfileRules";
 import type { BusinessReferralProgress } from "./businessReferrals";
 
 /** The points store's only item: one e-mail to the accounts that favorited the Business, about one of its Ads. */
-export const offerNoticePrice = 10;
+const offerNoticePrice = 10;
 /** A Business sends at most one notice in any window of this length, counted from its last send. */
 export const offerNoticeInterval = 7 * 24 * 60 * 60 * 1000;
 

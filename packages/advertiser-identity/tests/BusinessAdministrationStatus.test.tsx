@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
-import { BusinessAdministrationStatus } from "@tudomacae/advertiser-identity/presentation";
+import { BusinessAdministrationStatus } from "../presentation";
 
 test("distinguishes business-managed and public-information records", () => {
   const { rerender } = render(

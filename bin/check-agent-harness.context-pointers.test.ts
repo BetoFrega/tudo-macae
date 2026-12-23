@@ -8,7 +8,7 @@ import { repositoryRoot, runHarness } from "./agentHarnessFixtures";
 
 afterEach(removeFixtureRoots);
 
-/** The one case that checks `--context-root`; the context rules live in `agentHarnessChecker.context-*.test.ts`. */
+/** The one case that checks `--context-root`, and the only one that checks a reference-style link on its own. The other context rules live in `agentHarnessChecker.context-*.test.ts`. */
 test("reports a broken reference-style Markdown pointer", async () => {
   const fixtureRoot = await createContextFixture({
     "AGENTS.md": "Load [the guide][guide].\n\n[guide]: missing.md\n",

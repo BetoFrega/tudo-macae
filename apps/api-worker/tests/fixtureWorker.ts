@@ -87,7 +87,7 @@ const fixtureWorker = {
       },
     }).fetch(request, { ...env, CLASSIFIEDS_DB: database, FLAGS: releasedFlags });
   },
-  /** Runs Media and authentication maintenance, audit expiry, the identity trash purge and synthetic journey expiry. The other Classifieds tasks have their own fixture. */
+  /** Runs Media and authentication maintenance, the Blog index reconciliation, audit expiry, the identity trash purge and synthetic journey expiry. The other Classifieds tasks have their own fixture. */
   async scheduled(controller: ScheduledController, env: FixtureEnv) {
     await createApiWorker({ editorialMedia: () => editorialMedia(env), expireAuthentication: (_, now) => runAuthenticationMaintenance(env.AUTHENTICATION_DB, env.WORKERS_ENVIRONMENT, now),
       classifiedsPersistence: () => createClassifiedsPersistence({ database: env.CLASSIFIEDS_DB }), classifiedsDatabase: () => env.CLASSIFIEDS_DB, journeyAccounts: () => env.AUTHENTICATION_DB }).scheduled(controller, env);

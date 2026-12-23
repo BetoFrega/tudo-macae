@@ -185,7 +185,8 @@ export function registerDemoSeedFixture() {
 
   afterAll(async () => {
     vi.unstubAllEnvs();
-    if (!demo.firstRun?.seeded) return;
+    // A seed that failed midway has no summary and still left records to remove.
+    if (demo.firstRun?.seeded === false) return;
     if (demo.unrelatedCategoryId) await fixture("/delete-category", { id: demo.unrelatedCategoryId });
 
     // Owned ads and profiles go with their account; claimable profiles have none.

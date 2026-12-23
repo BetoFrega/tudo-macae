@@ -71,9 +71,10 @@ export function createClassifiedsAdministratorDigestStore(persistence: Classifie
       ]);
       return {
         profiles: profiles.items.map(record => profileData(record))
+          .filter(profile => profile.trashedAt === undefined)
           .map(({ id, title, userId, createdAt }) => ({ id, title, slug: "", ownerId: userId, createdAt })),
         ads: ads.items.map(adData)
-          .filter(ad => !ad.testFixture && !ad.deleting && hasCompletedPublication(ad.publicationState === undefined ? {} : { publicationState: ad.publicationState }))
+          .filter(ad => !ad.testFixture && !ad.deleting && !ad.trashRestoreStatus && hasCompletedPublication(ad.publicationState === undefined ? {} : { publicationState: ad.publicationState }))
           .map(({ id, title, slug, userId, createdAt }) => ({ id, title, slug, ownerId: userId, createdAt })),
         failedNotices,
       };

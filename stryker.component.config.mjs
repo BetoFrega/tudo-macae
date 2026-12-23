@@ -5,6 +5,8 @@ import { unitMutationTierByName } from "./bin/mutationTiers.ts";
 /** @type {import('@stryker-mutator/api/core').PartialStrykerOptions} */
 const config = {
   packageManager: "pnpm",
+  // The default `@stryker-mutator/*` glob finds no runner in pnpm's isolated store.
+  plugins: ["@stryker-mutator/vitest-runner"],
   testRunner: "vitest",
   vitest: {
     configFile: "vitest.mutation.component.config.mts",

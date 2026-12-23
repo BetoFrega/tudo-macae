@@ -16,7 +16,7 @@ function severityOf(outcome: SiteSearchRecord["outcome"]) {
 export function searchSite(
   query: string,
   filter: SiteSearchFilter | undefined,
-  request: { correlationId?: string } = {},
+  request: { correlationId?: string },
 ): Promise<SiteSearchResponse> {
   return createSiteSearch({
     siteOrigin: indexedSiteOrigin,

@@ -164,7 +164,6 @@ try {
     = await import("../../../apps/api-worker/testing.mjs");
   authenticationFixture = await startAuthenticationFixture({
     publicOrigin: CANONICAL_APP_ORIGIN,
-    classifiedsQualification: true,
     mediaUploadOrigin: appUrl(),
     offeringFlagHost: process.env.NEXT_PUBLIC_POSTHOG_HOST?.startsWith("https://localhost:") ? process.env.NEXT_PUBLIC_POSTHOG_HOST : undefined,
     configurationFile: fileURLToPath(

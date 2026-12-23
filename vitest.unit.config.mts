@@ -14,7 +14,7 @@ const unit = mergeConfig(ordinary, {
 // modules for its importers needs a name ending in `Mocks`.
 const keepsState = new RegExp([
   /vi\.(mock|doMock|stubEnv|stubGlobal|resetModules)|process\.env/.source,
-  /from "[^"]*Mocks"/.source,
+  /(from|import) "[^"]*Mocks"/.source,
   /\b(globalThis|global|window|document|navigator)\.[\w.]+\s*=[^=]/.source,
   /\.prototype\.\w+\s*=[^=]/.source,
   /Object\.(defineProperty|assign)\(\s*(globalThis|global|window|document|navigator|\w+\.prototype)\b/.source,

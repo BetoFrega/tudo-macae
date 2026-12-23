@@ -22,7 +22,7 @@ function post(worker: Awaited<ReturnType<typeof start>>, path: string, body: obj
 }
 
 test("challenged authentication refuses missing, failed, cross-action, foreign-host and unverifiable tokens", async () => {
-  const worker = await start(true, false, true);
+  const worker = await start(true, true);
   // Distinct addresses and accounts keep the attempt limit, which runs first, from answering 429.
   let address = 0;
   for (const { path, action, body } of challenged) {
@@ -37,7 +37,7 @@ test("challenged authentication refuses missing, failed, cross-action, foreign-h
 });
 
 test("a token for the matching action and application hostname opens each challenged path", async () => {
-  const worker = await start(true, false, true);
+  const worker = await start(true, true);
   const [signUp, signIn, reset] = challenged;
   expect((await post(worker, signUp.path, signUp.body, "signup@authentication.test")).status).toBe(200);
   expect((await post(worker, signIn.path, signIn.body, "login@authentication.test")).status).toBe(200);
@@ -53,7 +53,7 @@ test("the emergency switch admits authentication without contacting siteverify",
 });
 
 test("an unreachable siteverify is an unsampled dependency failure while a rejected token is not", async () => {
-  const worker = await start(true, false, true);
+  const worker = await start(true, true);
   const [, signIn] = challenged;
   const capture = { "x-fixture-diagnostics": "capture" };
   await worker.dispatchFetch("http://authentication.test/__fixture/diagnostics");
@@ -73,7 +73,7 @@ test("an unreachable siteverify is an unsampled dependency failure while a rejec
 });
 
 test("the synthetic journey secret opens sign-up and sign-in only for test-domain accounts, without siteverify", async () => {
-  const worker = await start(true, false, true);
+  const worker = await start(true, true);
   const token = "disposable-synthetic-journey-token";
   const account = { email: "Jornada+1212@Tests.TudoMacae.com.br", password: "abc123" };
   expect((await post(worker, "sign-up/email", account, token, "198.51.100.60")).status).toBe(200);

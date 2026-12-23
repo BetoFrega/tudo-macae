@@ -1,7 +1,7 @@
 import { editorialLeadImageUrl } from "@/integrations/public-images/editorial";
 import { connection } from "next/server";
 import { readPublicBlogArticle } from "@/packages/editorial/publicBlogProduction";
-import { articleHeaderMediaIds } from "@/packages/editorial";
+import { articleHeaderMediaIds } from "@tudomacae/editorial-blog/articleMediaRoles";
 import { ArticleReaderView } from "@/features/news/components/ArticleReaderView";
 import { ArticleContent, type LegacyArticleView } from "@/features/news/components/ArticleContent";
 import { ArrowLeft } from "lucide-react";

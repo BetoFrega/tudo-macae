@@ -27,12 +27,6 @@ vi.mock("@tudomacae/media/imageProcessing", () => ({
 vi.mock("posthog-js", () => ({ default: { capture: hoisted.capture } }));
 vi.mock("@/features/authentication/accountReminderEvents", () => ({ notifyAccountReminderChanged: hoisted.reminder }));
 
-global.ResizeObserver = class ResizeObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-};
-
 export const categories = [
   {
     id: "category",

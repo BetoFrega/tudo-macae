@@ -43,5 +43,6 @@ test("the production hourly run checks for the administrators' digest from 8h in
   expect(await schedule("production", eight - 1)).toMatchObject({ outcome: "ok" });
   expect(await readRecord("operation", "daily", "administrator_digest")).toBeNull();
   expect(await schedule("production", eight)).toMatchObject({ outcome: "ok" });
-  expect(await readRecord("operation", "daily", "administrator_digest")).toMatchObject({ body: { checkedThrough: eight } });
+  // The last five minutes stay for the next digest.
+  expect(await readRecord("operation", "daily", "administrator_digest")).toMatchObject({ body: { checkedThrough: eight - 5 * 60_000 } });
 });

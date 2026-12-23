@@ -164,17 +164,11 @@ settings:
 
 overrides:
   typed-rest-client>qs: 6.16.2
-  eslint>minimatch: 11.0.5
-  '@eslint/config-array>minimatch': 11.0.5
   '@typescript-eslint/typescript-estree>minimatch': 11.0.5
   '@stryker-mutator/core>minimatch': 11.0.5
-  nx>axios: 1.20.0
-  nx>brace-expansion: 5.0.12
-  nx>smol-toml: 1.7.1
   satori>fflate: 0.7.5
   '@tailwindcss/typography>postcss-selector-parser': 7.1.7
   micromark-extension-math>katex: 0.19.0
-  miniflare>undici: 7.30.1
 
 importers:
 
@@ -6967,10 +6961,6 @@ packages:
   undici-types@8.9.0:
     resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
 
-  undici@7.30.1:
-    resolution: {integrity: sha512-03KrMbjIFDWQR5RNPrSw3bd1r12JpyFQl9/yxjUbJtqkjmllqC5lFjZh6ujeuJCKr8EOQvRW872Oy/az+nLYxg==}
-    engines: {node: '>=20.18.1'}
-
   undici@8.13.1:
     resolution: {integrity: sha512-Kt7EaPjh0s93lJH/PmW3d5rhkcpUa6fS3jqZ7+YGxNd9L7Xy/i827xe4C2uhhq+pJebM4tQOl5AgHmW11G5Skg==}
     engines: {node: '>=22.19.0'}
@@ -11946,7 +11936,7 @@ snapshots:
       '@cspotcode/source-map-support': 0.8.1
       '@types/ws': 8.5.10
       sharp: 0.35.5(@types/node@26.6.12)
-      undici: 7.30.1
+      undici: 8.13.1
       workerd: 1.20261208.1
       ws: 8.23.1
       youch: 4.1.0-beta.10
@@ -11962,7 +11952,7 @@ snapshots:
       '@cspotcode/source-map-support': 0.8.1
       '@types/ws': 8.5.10
       sharp: 0.35.5(@types/node@26.6.12)
-      undici: 7.30.1
+      undici: 8.13.1
       workerd: 1.20261210.1
       ws: 8.23.1
       youch: 4.1.0-beta.10
@@ -11978,7 +11968,7 @@ snapshots:
       '@cspotcode/source-map-support': 0.8.1
       '@types/ws': 8.5.10
       sharp: 0.35.5(@types/node@26.6.12)
-      undici: 7.30.1
+      undici: 8.13.1
       workerd: 1.20261216.1
       ws: 8.23.1
       youch: 4.1.0-beta.10
@@ -13027,8 +13017,6 @@ snapshots:
   undici-types@5.26.5: {}
 
   undici-types@8.9.0: {}
-
-  undici@7.30.1: {}
 
   undici@8.13.1: {}
 

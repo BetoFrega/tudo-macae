@@ -45,6 +45,7 @@ export function RegisterForm({
   const { login } = useAuth();
   const { challenge, ready, challengeToken, renew } = useHumanChallenge("signup");
   const offers = useOffersOptIn();
+  const [offersNotRecorded, setOffersNotRecorded] = useState(false);
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
@@ -70,8 +71,11 @@ export function RegisterForm({
         return;
       }
       setPassword("");
-      // A failed grant leaves the account without consent, the safe side; Preferências can turn it on later.
-      await offers.grant();
+      // A failed grant leaves the account without consent, the safe side; the person is told and pointed to Preferências.
+      if (!await offers.grant()) {
+        setOffersNotRecorded(true);
+        return;
+      }
       onSuccess();
     }
     catch {
@@ -82,6 +86,23 @@ export function RegisterForm({
       setLoading(false);
     }
   };
+
+  if (offersNotRecorded) {
+    return (
+      <div className="space-y-4 py-4">
+        <p role="alert" className="text-sm/6">
+          Sua conta foi criada, mas não conseguimos registrar que você quer receber ofertas. Você pode ligar isso em Preferências.
+        </p>
+        <div className="flex flex-col gap-2">
+          {/* The form that held the focus is gone; the next step takes it. */}
+          <Button type="button" onClick={onSuccess} autoFocus>Continuar</Button>
+          <Button asChild variant="link" className="text-sm">
+            <a href="/minha-conta/preferencias">Abrir Preferências</a>
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <form

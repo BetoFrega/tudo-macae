@@ -18,7 +18,7 @@ import { deleteAd } from "../actions/deleteAd";
 
 interface DeleteAdButtonProps {
   adId: string;
-  onDialogOpenChange?: ((open: boolean) => void) | undefined;
+  onDialogOpenChange: (open: boolean) => void;
 }
 
 export function DeleteAdButton({ adId, onDialogOpenChange }: DeleteAdButtonProps) {
@@ -28,7 +28,7 @@ export function DeleteAdButton({ adId, onDialogOpenChange }: DeleteAdButtonProps
 
   const handleOpenChange = (value: boolean) => {
     setOpen(value);
-    onDialogOpenChange?.(value);
+    onDialogOpenChange(value);
   };
 
   const handleDelete = async () => {

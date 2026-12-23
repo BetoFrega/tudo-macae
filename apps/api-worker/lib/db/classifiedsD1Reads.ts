@@ -1,5 +1,5 @@
 import { AD_SITEMAP_READ_LIMIT } from "@tudomacae/ads/publicAdSitemap";
-import { PersistenceConflict, PersistenceLimit, type AdSitemapRow, type BusinessCatalogRows, type CatalogActivityArea, type RecordKind, type RecordPage, type RecordQuery, type StoredRecord } from "@tudomacae/classifieds-persistence";
+import { PersistenceConflict, PersistenceLimit, type AdSitemapRow, type BusinessCatalogRows, type CatalogActivityArea, type CategoryCatalogRows, type RecordKind, type RecordPage, type RecordQuery, type StoredRecord } from "@tudomacae/classifieds-persistence";
 import { byteLength, persistenceLimits } from "@tudomacae/classifieds-persistence/records";
 import { normalizeBusinessName } from "@tudomacae/advertiser-identity/business";
 import { addHistoryFilter, addVisibilityFilters, publiclyVisibleAd } from "./classifiedsD1Visibility";
@@ -11,8 +11,8 @@ type Ordering = { descending: boolean; orderColumns: string; sort: string };
 type Candidates = { sql: string; bindings: Binding[] };
 
 const columns = "kind, namespace, id, body, version, source_version";
-/** Response budget of the one-read catalog; legacy bodies near recordBytes push the rest to paged reads. */
-export const BUSINESS_CATALOG_READ_BYTES = 8 * persistenceLimits.pageBytes;
+/** Response budget of the one-read catalogs; legacy bodies near recordBytes push the rest to paged reads. */
+export const CATALOG_READ_BYTES = 8 * persistenceLimits.pageBytes;
 
 function pageLimit(query: RecordQuery) {
   const limit = query.limit ?? persistenceLimits.pageItems;
@@ -269,7 +269,7 @@ export function createD1Reads({ sql, epochSql, batch }: D1Statements) {
       ), sized AS (
         SELECT *, sum(length(CAST(body AS BLOB)) + 256) OVER (ORDER BY ${sort}) bytes, count(*) OVER () total FROM candidates
       ) SELECT kind, namespace, id, body, version, source_version, total FROM sized WHERE bytes <= ? ORDER BY ${sort}`,
-      ...(area ? [identifier(area.categoryId), identifier(area.subcategoryId)] : []), BUSINESS_CATALOG_READ_BYTES),
+      ...(area ? [identifier(area.categoryId), identifier(area.subcategoryId)] : []), CATALOG_READ_BYTES),
       // Same rule as activityAreaActive: both records carry isActive true and neither is deleting.
       sql(`SELECT s.namespace category_id, s.id subcategory_id FROM classifieds_records s
         JOIN classifieds_records c ON c.kind = 'category' AND c.namespace = '' AND c.id = s.namespace
@@ -286,5 +286,17 @@ export function createD1Reads({ sql, epochSql, batch }: D1Statements) {
       complete: rows.length === (rows[0]?.total ?? 0),
     };
   }
-  return { readPoint, page, adSitemap, businessCatalog };
+  /** One round trip whatever the number of Categorias; reading each Categoria's Subcategorias apart costs one or more each. */
+  async function categoryCatalog(): Promise<CategoryCatalogRows> {
+    // Served by the classifieds_rank index; the same rank order as a paged read of each kind.
+    const sort = "kind ASC, json_extract(body, '$.order') ASC, namespace ASC, id ASC";
+    const [result] = await batch([sql(`WITH sized AS (
+        SELECT ${columns}, sum(length(CAST(body AS BLOB)) + 256) OVER (ORDER BY ${sort}) bytes, count(*) OVER () total
+        FROM classifieds_records WHERE kind IN ('category', 'subcategory')
+      ) SELECT ${columns}, total FROM sized WHERE bytes <= ? ORDER BY ${sort}`, CATALOG_READ_BYTES)], "page");
+    const rows = result!.results as (Row & { total: number })[];
+    const ofKind = (kind: RecordKind) => rows.filter(row => row.kind === kind).map(stored);
+    return { categories: ofKind("category"), subcategories: ofKind("subcategory"), complete: rows.length === (rows[0]?.total ?? 0) };
+  }
+  return { readPoint, page, adSitemap, businessCatalog, categoryCatalog };
 }

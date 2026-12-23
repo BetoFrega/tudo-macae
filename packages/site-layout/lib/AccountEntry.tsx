@@ -1,32 +1,18 @@
 "use client";
 
 import { Button } from "@tudomacae/react-primitives/button";
-import { useSiteNavigation } from "./navigationIntegration";
 
-type AccountEntryProps =
-  | { onLogin: () => void; href?: never }
-  | { href: string; onLogin?: never };
-
-export function AccountEntry(props: AccountEntryProps) {
-  const className = `
-    min-h-11 px-2
-    md:px-4
-  `;
-  if (props.href) {
-    return <AccountLink href={props.href} className={className} />;
-  }
+export function AccountEntry({ onLogin }: { onLogin: () => void }) {
   return (
-    <Button variant="ghost" onClick={props.onLogin} className={className}>
+    <Button
+      variant="ghost"
+      onClick={onLogin}
+      className="
+        min-h-11 px-2
+        md:px-4
+      "
+    >
       Entrar
-    </Button>
-  );
-}
-
-function AccountLink({ href, className }: { href: string; className: string }) {
-  const { link: Link } = useSiteNavigation();
-  return (
-    <Button asChild variant="ghost" className={className}>
-      <Link href={href}>Entrar</Link>
     </Button>
   );
 }

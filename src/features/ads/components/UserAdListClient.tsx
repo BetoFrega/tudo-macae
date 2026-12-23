@@ -37,7 +37,7 @@ interface AdWithCategories {
 
 interface UserAdListClientProps {
   ads: AdWithCategories[];
-  publications?: (PendingAdPublication & { profilePending: boolean })[];
+  publications: (PendingAdPublication & { profilePending: boolean })[];
 }
 
 function FilterButton({ value, current, onSelect, children }: { value: FilterOption; current: FilterOption; onSelect: (value: FilterOption) => void; children: React.ReactNode }) {
@@ -53,7 +53,7 @@ function FilterButton({ value, current, onSelect, children }: { value: FilterOpt
   );
 }
 
-export function UserAdListClient({ ads, publications = [] }: UserAdListClientProps) {
+export function UserAdListClient({ ads, publications }: UserAdListClientProps) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const requestedFilter = filterFromUrl(searchParams.get("filter"));

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CategoryManagementError, type CategoryManagementStore, type CategoryRecord, type CategoryWriteResult, type SubcategoryRecord } from "@tudomacae/categories/categoryManagement";
-import type { ClassifiedsPersistence, Transaction } from "@tudomacae/classifieds-persistence";
+import type { CategoryCatalogStore } from "@tudomacae/categories/categoryCatalog";
+import type { ClassifiedsPersistence, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import { IdempotencyConflict, PersistenceConflict } from "@tudomacae/classifieds-persistence";
 import { allRecords, jsonValue, parseStored, publicPage } from "./classifiedsSupport";
 
@@ -179,5 +180,19 @@ export function createClassifiedsCategoryStores(dependencies: {
       });
     },
   };
-  return { management, categories, subcategories };
+  const catalog: CategoryCatalogStore = {
+    async readAll() {
+      const catalog = await store.categoryCatalog();
+      const [parents, children] = catalog.complete
+        ? [catalog.categories, catalog.subcategories]
+        : (await Promise.all((["category", "subcategory"] as const).map(kind => allRecords(store, { kind, order: "rank" })))).map(read => read.items) as [StoredRecord[], StoredRecord[]];
+      // One malformed orphan must not fail the whole catalog, so orphans leave before validation.
+      const parentIds = new Set(parents.map(item => item.id));
+      return {
+        categories: parents.map(item => parseStored(categorySchema, { ...item.body, id: item.id })),
+        subcategories: children.filter(item => parentIds.has(item.namespace ?? "")).map(item => parseStored(subcategorySchema, { ...item.body, id: item.id })),
+      };
+    },
+  };
+  return { management, catalog, categories, subcategories };
 }

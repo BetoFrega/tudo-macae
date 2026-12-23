@@ -51,6 +51,25 @@ describe("publication journey photos and locking", () => {
     expect(mocks.sync).toHaveBeenCalledOnce();
     expect(mocks.save).toHaveBeenCalledOnce();
   });
+  it("sends no photo request for a new publication without photos, and still syncs a photo added later", async () => {
+    const { result } = renderHook(() => usePublicationJourney());
+    act(() => fill(result));
+    await act(() => result.current.continueAd());
+    expect(mocks.save).toHaveBeenCalledOnce();
+    expect(result.current.saved).toBe(true);
+    expect(mocks.sync).not.toHaveBeenCalled();
+
+    const photo = { id: "photo", path: "ad-images/ad/photo.png", title: "", description: "", order: 0 };
+    mocks.sync.mockResolvedValue({ success: true, images: [photo] });
+    act(() => result.current.form.setValue("images", [{ file: new File(["image"], "photo.png", { type: "image/png" }), url: "data:image/png;base64,aW1hZ2U=", title: "", description: "", order: 0 }]));
+    await act(() => result.current.publish());
+    expect(mocks.sync).toHaveBeenCalledOnce();
+  });
+  it("syncs the photos of a resumed publication even when the page shows none", async () => {
+    const { result } = renderHook(() => usePublicationJourney({ id: "pending", userId: "user", title: "Bicicleta", text: "Em bom estado para uso.", categoryId: "category", subcategoryId: "subcategory", createdAt: 1 }));
+    await act(() => result.current.continueAd());
+    expect(mocks.sync).toHaveBeenCalledOnce();
+  });
   it("drops a missing profile association when resuming a pending publication", () => {
     const { result } = renderHook(() => usePublicationJourney({ id: "pending", userId: "user", title: "Bicicleta", text: "Em bom estado", categoryId: "category", subcategoryId: "subcategory", createdAt: 1, advertiserProfileId: "deleted-profile" }));
     expect(result.current.form.getValues("advertiserProfileId")).toBe("");

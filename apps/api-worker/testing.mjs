@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { createFixtureController } from "./testingController.mjs";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 /** Each context's D1 database applies its own migration sequence (docs/adr/0045-separate-api-worker-databases.md). */
 async function migrateDatabases(runtime, directory) {
   for (const [binding, migrations] of [["AUTHENTICATION_DB", "migrations"], ["CLASSIFIEDS_DB", "migrations-classifieds"], ["EDITORIAL_DB", "migrations-editorial"]]) {
@@ -55,19 +55,16 @@ export async function startAuthenticationFixture({
   // Any HTTP caller presenting it is treated as the web Worker's service binding.
   const serviceToken = `fixture-${crypto.randomUUID()}`;
   try {
+    // `pnpm run` refuses the symlinked `node_modules` of a Stryker sandbox.
     execFileSync(
-      "pnpm",
-      [
-        "--filter",
-        "@tudomacae/api-worker",
-        "run",
-        "build",
-        "--outdir",
-        directory,
-        "--entry",
-        "tests/fixtureWorker.ts",
-      ],
-      { stdio: "pipe" },
+      process.execPath,
+      ["build.mjs", "--outdir", directory, "--entry", "tests/fixtureWorker.ts"],
+      {
+        cwd: import.meta.dirname,
+        // `build.mjs` calls `wrangler` by name.
+        env: { ...process.env, PATH: `${join(import.meta.dirname, "node_modules/.bin")}${delimiter}${process.env.PATH}` },
+        stdio: "pipe",
+      },
     );
     const bundle = (await readdir(directory)).find(name =>
       name.endsWith(".js"),

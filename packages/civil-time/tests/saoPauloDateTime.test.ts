@@ -1,9 +1,11 @@
 import { describe, expect, test } from "vitest";
 import {
+  formatElapsedTime,
   formatSaoPauloDate,
   formatSaoPauloDateTime,
   formatSaoPauloDateTimeInput,
   parseSaoPauloDateTime,
+  saoPauloDayAndHour,
 } from "@tudomacae/civil-time";
 
 describe("parseSaoPauloDateTime", () => {
@@ -119,5 +121,31 @@ describe("formatSaoPauloDate", () => {
     expect(
       formatSaoPauloDate(Date.parse("2026-10-13T02:00:00.000Z")),
     ).toBe("12/10/2026");
+  });
+});
+
+describe("saoPauloDayAndHour", () => {
+  test.each([
+    ["2026-12-23T11:00:00.000Z", { day: "2026-12-23", hour: 8 }],
+    ["2026-12-24T02:59:00.000Z", { day: "2026-12-23", hour: 23 }],
+    ["2026-12-24T03:00:00.000Z", { day: "2026-12-24", hour: 0 }],
+  ])("reads %s as the day and hour in Macaé", (instant, expected) => {
+    expect(saoPauloDayAndHour(Date.parse(instant))).toEqual(expected);
+  });
+});
+
+describe("formatElapsedTime", () => {
+  const minute = 60_000;
+  test.each([
+    [0, "agora"],
+    [-5 * minute, "agora"],
+    [minute, "há 1 minuto"],
+    [59 * minute, "há 59 minutos"],
+    [60 * minute, "há 1 hora"],
+    [24 * 60 * minute - 1, "há 23 horas"],
+    [24 * 60 * minute, "há 1 dia"],
+    [49 * 60 * minute, "há 2 dias"],
+  ])("writes %i ms as %s", (elapsed, expected) => {
+    expect(formatElapsedTime(1_000_000_000, 1_000_000_000 + elapsed)).toBe(expected);
   });
 });

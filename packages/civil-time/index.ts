@@ -86,3 +86,35 @@ export function formatSaoPauloDateTimeInput(epoch: number): string {
     + `T${String(Number(parts.get("hour")) % 24).padStart(2, "0")}`
     + `:${parts.get("minute")}`;
 }
+
+const saoPauloHourFormat = new Intl.DateTimeFormat("en-CA", {
+  timeZone: ZONE,
+  hour12: false,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+});
+
+/** The calendar day (`YYYY-MM-DD`) and hour (0 to 23) an instant falls on in Macaé. */
+export function saoPauloDayAndHour(epoch: number): { day: string; hour: number } {
+  const parts = new Map(
+    saoPauloHourFormat.formatToParts(epoch).map(part => [part.type, part.value]),
+  );
+  return {
+    day: `${parts.get("year")}-${parts.get("month")}-${parts.get("day")}`,
+    // Midnight comes back as hour 24 in some ICU versions.
+    hour: Number(parts.get("hour")) % 24,
+  };
+}
+
+const elapsedFormat = new Intl.RelativeTimeFormat("pt-BR", { numeric: "always" });
+
+/** Writes how long ago an instant was, in the largest whole unit up to days: "há 3 horas". */
+export function formatElapsedTime(since: number, now: number): string {
+  const minutes = Math.floor((now - since) / 60_000);
+  if (minutes < 1) return "agora";
+  if (minutes < 60) return elapsedFormat.format(-minutes, "minute");
+  const hours = Math.floor(minutes / 60);
+  return hours < 24 ? elapsedFormat.format(-hours, "hour") : elapsedFormat.format(-Math.floor(hours / 24), "day");
+}

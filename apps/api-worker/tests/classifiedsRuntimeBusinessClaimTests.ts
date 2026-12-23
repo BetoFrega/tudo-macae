@@ -180,7 +180,7 @@ test("a request is kept when the administrators cannot be looked up, and the fai
   expect(warnings.map(line => JSON.parse(line))).toEqual([expect.objectContaining({ event: "business_claim_notice_failed", count: 1 })]);
 });
 
-test("an undecided request reminds each administrator once per day, and again when every message failed", async () => {
+test("an undecided request reminds each administrator once per day, and the next run retries when every message failed", async () => {
   const hour = 60 * 60 * 1000;
   const submittedAt = Date.parse("2026-12-20T15:00:00.000Z");
   const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
@@ -214,7 +214,10 @@ test("an undecided request reminds each administrator once per day, and again wh
   expect(mails[0]!.text).toContain("Pedido de Negócio, há 1 dia\nhttps://tudomacae.test/admin/reivindicacoes?pedido=remind-1");
   expect(mails[0]!.text).not.toContain("owner@example.test");
 
-  // 07:00 in Macaé is too early; 08:00 opens the next day's reminder.
+  // 07:00 in Macaé is too early; 08:00 opens the next day's reminder, which overlapping runs send once.
   expect(await remind(Date.parse("2026-12-22T10:00:00.000Z"))).toEqual({ reminded: 0 });
-  expect(await remind(Date.parse("2026-12-22T11:00:00.000Z"))).toEqual({ reminded: 1 });
+  mails.length = 0;
+  const runs = await Promise.all([remind(Date.parse("2026-12-22T11:00:00.000Z")), remind(Date.parse("2026-12-22T11:00:00.000Z"))]);
+  expect(runs.map(run => run.reminded).sort()).toEqual([0, 1]);
+  expect(mails.map(mail => mail.to)).toEqual(["a@tudomacae.test", "b@tudomacae.test"]);
 });

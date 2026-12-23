@@ -8,7 +8,7 @@ import { isExternalWebLink } from "@/lib/externalWebLink";
 import { ArticleDisclosure } from "./ArticleDisclosure";
 import { MediaFigure } from "@tudomacae/media/figure";
 import { articleHeaderMediaIds } from "@tudomacae/editorial-blog/articleMediaRoles";
-import { sourceDatePresentationText } from "@tudomacae/editorial-sourcing/sourceDatePresentation";
+import { sourceDatePresentationText } from "../sourceDatePresentation";
 
 interface ArticleReaderViewProps {
   content: ArticleReaderContent;

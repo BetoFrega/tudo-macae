@@ -14,16 +14,15 @@ export function unavailableImageResponse(
   dependencies: PublicImageWorkerDependencies,
   request: Request, parsed: ParsedImageRequest,
   originStatus: number,
-  cache: "hit" | "miss",
 ): Response {
   const status = originStatus === 404 || originStatus === 410 ? originStatus : 502;
   const { result, body } = unavailableResults[status] ?? rejectedResult;
   dependencies.log({
-    cache, failure: status === 502 ? "origin" : undefined,
+    cache: "miss", failure: status === 502 ? "origin" : undefined,
     imageClass: parsed.imageClass, preset: parsed.preset, result, status,
   });
   return new Response(request.method === "HEAD" ? null : body, {
     status,
-    headers: { "cache-control": "no-store", "x-image-cache": cache, "x-image-result": result },
+    headers: { "cache-control": "no-store", "x-image-cache": "miss", "x-image-result": result },
   });
 }

@@ -60,7 +60,6 @@
     "@tudomacae/design-foundations": "workspace:*",
     "@tudomacae/editorial-blog": "workspace:*",
     "@tudomacae/editorial-media": "workspace:*",
-    "@tudomacae/editorial-sourcing": "workspace:*",
     "@tudomacae/media": "workspace:*",
     "@tudomacae/public-image-delivery": "workspace:*",
     "@tudomacae/react-primitives": "workspace:*",

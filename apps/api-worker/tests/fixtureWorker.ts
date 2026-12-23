@@ -43,7 +43,7 @@ function isFixtureServiceCall(request: Request, env: FixtureEnv) {
   return Boolean(env.TEST_SERVICE_TOKEN) && request.headers.get("authorization") === `Bearer ${env.TEST_SERVICE_TOKEN}`;
 }
 const fixtureWorker = {
-  async fetch(request: Request, env: FixtureEnv) {
+  async fetch(request: Request, env: FixtureEnv, execution?: ExecutionContext) {
     if (new URL(request.url).pathname === "/__fixture/diagnostics") return Response.json(capturedDiagnostics.splice(0));
     if (new URL(request.url).pathname === "/__fixture/photos/import") {
       const value = z.object({ item: photoInventorySchema, bytes: z.array(z.number()) }).parse(await request.json());
@@ -85,7 +85,7 @@ const fixtureWorker = {
         });
         if (!response.ok) throw new Error("Email delivery unavailable");
       },
-    }).fetch(request, { ...env, CLASSIFIEDS_DB: database, FLAGS: releasedFlags });
+    }).fetch(request, { ...env, CLASSIFIEDS_DB: database, FLAGS: releasedFlags }, execution);
   },
   /** Runs Media and authentication maintenance, the Blog index reconciliation, audit expiry, the identity trash purge and synthetic journey expiry. The other Classifieds tasks have their own fixture. */
   async scheduled(controller: ScheduledController, env: FixtureEnv) {

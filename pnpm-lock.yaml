@@ -237,9 +237,6 @@ importers:
       '@tudomacae/editorial-media':
         specifier: workspace:*
         version: link:packages/editorial-media
-      '@tudomacae/editorial-sourcing':
-        specifier: workspace:*
-        version: link:packages/editorial-sourcing
       '@tudomacae/media':
         specifier: workspace:*
         version: link:packages/media
@@ -487,9 +484,6 @@ importers:
       '@tudomacae/editorial-persistence':
         specifier: workspace:*
         version: link:../../packages/editorial-persistence
-      '@tudomacae/editorial-sourcing':
-        specifier: workspace:*
-        version: link:../../packages/editorial-sourcing
       '@tudomacae/media':
         specifier: workspace:*
         version: link:../../packages/media
@@ -1069,22 +1063,6 @@ importers:
         specifier: ^6
         version: 6.0.3
 
-  packages/editorial-sourcing:
-    dependencies:
-      '@tudomacae/civil-time':
-        specifier: workspace:*
-        version: link:../civil-time
-    devDependencies:
-      '@types/node':
-        specifier: ^26
-        version: 26.6.12
-      typescript:
-        specifier: ^6
-        version: 6.0.3
-      vitest:
-        specifier: ^5.1.2
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(jsdom@31.3.0(@noble/hashes@2.4.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
-
   packages/media:
     dependencies:
       '@hookform/resolvers':
@@ -1420,9 +1398,6 @@ importers:
       '@tudomacae/editorial-planning':
         specifier: workspace:*
         version: link:../../packages/editorial-planning
-      '@tudomacae/editorial-sourcing':
-        specifier: workspace:*
-        version: link:../../packages/editorial-sourcing
       '@tudomacae/media':
         specifier: workspace:*
         version: link:../../packages/media

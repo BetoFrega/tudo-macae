@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import { ModerationNotice } from "./ModerationNotice";
@@ -95,17 +96,38 @@ test("an ad of a Negócio hidden without notice says that its owner is not told 
   expect(screen.getByLabelText("Motivo")).toHaveAccessibleDescription(/^O dono recebe este motivo por e-mail/u);
 });
 
-test("photos that stayed cached are announced and cleared again without another decision", async () => {
-  mocks.clearHiddenPhotos.mockResolvedValueOnce({ success: false, error: "Tente de novo." }).mockResolvedValueOnce({ success: true });
-  const user = userEvent.setup();
-  const { rerender } = render(<ModerationPanel canHide kind="ad" id="ad-1" moderation={{ ...hidden, photosCached: true }} hasOwner />);
-  await user.click(screen.getByRole("button", { name: "Limpar as fotos de novo" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("Tente de novo.");
-  await user.click(screen.getByRole("button", { name: "Limpar as fotos de novo" }));
-  expect(await screen.findByText("As fotos foram limpas.")).toHaveFocus();
-  expect(mocks.clearHiddenPhotos).toHaveBeenLastCalledWith({ kind: "ad", id: "ad-1" });
-  rerender(<ModerationPanel canHide kind="ad" id="ad-1" moderation={hidden} hasOwner />);
-  expect(screen.queryByRole("button", { name: "Limpar as fotos de novo" })).not.toBeInTheDocument();
+test("the photo purge is announced in place while it runs, when it stops and when it ends", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    mocks.clearHiddenPhotos.mockResolvedValue({ success: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const panel = (moderation?: ComponentProps<typeof ModerationPanel>["moderation"]) => <ModerationPanel canHide kind="ad" id="ad-1" moderation={moderation} hasOwner />;
+    const { rerender } = render(panel());
+    // The region must exist before the hide, or screen readers miss its first message.
+    const [region] = screen.getAllByRole("status");
+    const purging = () => ({ ...hidden, photoPurge: { startedAt: Date.now() } });
+    rerender(panel(purging()));
+    expect(region).toHaveTextContent("Limpeza das cópias das fotos em andamento.");
+    expect(screen.queryByRole("button", { name: "Limpar as fotos de novo" })).not.toBeInTheDocument();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(mocks.refresh).toHaveBeenCalledOnce();
+
+    rerender(panel({ ...hidden, photoPurge: { startedAt: Date.now(), failed: true } }));
+    expect(region).toHaveTextContent("não terminou");
+    await user.click(screen.getByRole("button", { name: "Limpar as fotos de novo" }));
+    expect(mocks.clearHiddenPhotos).toHaveBeenCalledWith({ kind: "ad", id: "ad-1" });
+    expect(await screen.findByText("Nova tentativa iniciada.")).toHaveFocus();
+
+    // An interrupted purge records nothing, so only its age tells.
+    rerender(panel(purging()));
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(region).toHaveTextContent("não terminou");
+    rerender(panel(hidden));
+    expect(region).toHaveTextContent("Nenhuma cópia das fotos continua no ar.");
+  }
+  finally {
+    vi.useRealTimers();
+  }
 });
 
 test("without the release only hidden content keeps the panel", () => {

@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { AuthContext, type EmailVerificationOperations, type EmailVerificationContent } from "../ui";
 import { EmailVerificationScreen } from "../ui";
-import { integrationFixture, UI } from "./uiFixture";
+import { authContextFixture, integrationFixture, UI } from "./uiFixture";
 const integration = integrationFixture();
 const operations: EmailVerificationOperations = {
   read: vi.fn(async () => null), send: vi.fn(), correct: vi.fn(),
@@ -19,7 +19,7 @@ const readEmailVerificationFromBrowser = operations.read;
 test("a failed send stays visible and does not present the account as confirmed", async () => {
   vi.mocked(readEmailVerificationFromBrowser).mockResolvedValue({ uid: "ana", email: "ana@example.com", emailVerified: false, nextSendAt: 0, destination: "/minha-conta/anuncios" });
   vi.mocked(sendEmailVerification).mockResolvedValue({ status: "error", error: "Não foi possível enviar. Tente novamente." });
-  render(<AuthContext.Provider value={{ user: { uid: "ana", email: "ana@example.com", emailVerified: false }, isAdmin: false, isEditor: false, loading: false, logout: async () => {}, login: async () => ({ success: true }) }}><EmailVerificationScreen operations={operations} content={content} /></AuthContext.Provider>);
+  render(<AuthContext.Provider value={authContextFixture({ user: { uid: "ana", email: "ana@example.com", emailVerified: false } })}><EmailVerificationScreen operations={operations} content={content} /></AuthContext.Provider>);
   await userEvent.click(await screen.findByRole("button", { name: "Enviar e-mail" }, { timeout: 5000 }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível enviar");
   expect(screen.getByRole("heading", { name: "Confirme seu e-mail" })).toBeVisible();
@@ -47,7 +47,7 @@ test("a successful send announces its status once", async () => {
     nextSendAt: Date.now() + 60_000,
   });
 
-  render(<AuthContext.Provider value={{ user: { uid: "ana", email: "ana@example.com", emailVerified: false }, isAdmin: false, isEditor: false, loading: false, logout: async () => {}, login: async () => ({ success: true }) }}><EmailVerificationScreen operations={operations} content={content} /></AuthContext.Provider>);
+  render(<AuthContext.Provider value={authContextFixture({ user: { uid: "ana", email: "ana@example.com", emailVerified: false } })}><EmailVerificationScreen operations={operations} content={content} /></AuthContext.Provider>);
   await userEvent.click(await screen.findByRole("button", { name: "Enviar e-mail" }, { timeout: 5000 }));
 
   await waitFor(() => expect(screen.getAllByRole("status")).toHaveLength(1));
@@ -62,7 +62,7 @@ test("keeps an owned paused Ad as the continuation after confirmation", async ()
     finishRead = resolve;
   });
   vi.mocked(readEmailVerificationFromBrowser).mockReset().mockReturnValue(pendingRead);
-  render(<AuthContext.Provider value={{ user: { uid: "ana", email: "ana@example.com", emailVerified: true }, isAdmin: false, isEditor: false, loading: false, logout: async () => {}, login: async () => ({ success: true }) }}><EmailVerificationScreen operations={operations} content={content} /></AuthContext.Provider>);
+  render(<AuthContext.Provider value={authContextFixture({ user: { uid: "ana", email: "ana@example.com", emailVerified: true } })}><EmailVerificationScreen operations={operations} content={content} /></AuthContext.Provider>);
 
   const continuation = await screen.findByRole("link", { name: "Voltar ao anúncio" });
   expect(continuation).toHaveAttribute("href", content.defaultDestination);

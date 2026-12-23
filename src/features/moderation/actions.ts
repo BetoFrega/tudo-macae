@@ -67,16 +67,17 @@ export async function moderate(decision: ModerationDecision, input: unknown): Pr
   return decisions[decision](input);
 }
 
-const stillCached: ModerationOutcome = { success: false, error: "Não foi possível limpar todas as fotos. Tente de novo em alguns minutos." };
-
-/** Tries again to remove from the image CDN the photos a hide left cached. */
+/** Starts again the removal of the photos a hide left in the image CDN; the hide says when it ends. */
 export async function clearHiddenPhotos(input: unknown): Promise<ModerationOutcome> {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
   if (!user.isAdmin) return forbidden();
   const value = moderationTargetSchema.safeParse(input);
-  if (!value.success) return stillCached;
-  return guarded("clear_photos", async () => (await moderation.clearPhotos(value.data)).cleared ? { success: true } : stillCached);
+  if (!value.success) return { success: false, error: "Publicação não encontrada. Atualize a página." };
+  return guarded("clear_photos", async () => {
+    await moderation.clearPhotos(value.data);
+    return { success: true };
+  });
 }
 
 export async function requestModerationReview(input: unknown): Promise<ModerationOutcome> {

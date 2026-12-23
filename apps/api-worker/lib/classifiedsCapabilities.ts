@@ -70,6 +70,7 @@ export function createClassifiedsCapabilities(dependencies: {
   moderationAccounts?: ModerationAccounts;
   /** Absent, hiding leaves cached photos to the image CDN. */
   purgeCachedPhotos?: PurgeCachedPhotos;
+  waitUntil?: (work: Promise<unknown>) => void;
   /** Private storage for claim photos; absent makes photo claims unavailable. */
   claimPhotos?: BusinessClaimPhotoStore;
   /** The `business-claim-photo` release decision; absent keeps photo claims closed. */

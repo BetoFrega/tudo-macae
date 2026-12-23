@@ -109,7 +109,7 @@
   },
   {
     "id": "workspace-editorial-sourcing-permissions",
-    "reason": "The API Worker persists Source permissions itself and only reuses sourcePermissionCapabilities and sourcePermissionPolicy; createSourcePermissions lost its Firebase consumer and had no production consumer, only its own test and probe."
+    "reason": "The API Worker reads the imported Source permissions and holds their capabilities and validity rule itself; createSourcePermissions lost its Firebase consumer and had no production consumer, only its own test and probe."
   },
   {
     "id": "workspace-ad-pending-publication-images",

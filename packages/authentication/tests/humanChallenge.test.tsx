@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { useEffect } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { AuthContext, ForgotPasswordForm, LoginForm, RegisterForm, type HumanChallengeProps } from "../ui";
-import { integrationFixture, UI } from "./uiFixture";
+import { authContextFixture, integrationFixture, UI } from "./uiFixture";
 
 const login = vi.fn();
 let mounts = 0;
@@ -27,7 +27,7 @@ function renderWithChallenge(children: React.ReactNode, requestPasswordResetEmai
   const integration = integrationFixture({ renderHumanChallenge: props => <FakeChallenge {...props} />, requestPasswordResetEmail });
   render(
     <UI integration={integration}>
-      <AuthContext.Provider value={{ user: null, isAdmin: false, isEditor: false, loading: false, logout: async () => {}, login }}>
+      <AuthContext.Provider value={authContextFixture({ login })}>
         {children}
       </AuthContext.Provider>
     </UI>,

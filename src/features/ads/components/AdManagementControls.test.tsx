@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { AuthContext } from "@/features/authentication/AuthContext";
+import { authContextFixture } from "@/features/authentication/authContextFixture";
 import { canManageAd } from "../actions/canManageAd";
 import { AdManagementControls } from "./AdManagementControls";
 
@@ -16,7 +17,8 @@ afterEach(() => {
 
 test.each([["unavailable", "allowed"], ["unavailable", "denied"], ["denied", "allowed"]] as const)("an open confirmation restores focus after %s and retry %s", async (status, retryStatus) => {
   vi.mocked(canManageAd).mockResolvedValueOnce({ status: "allowed" }).mockResolvedValueOnce({ status }).mockResolvedValueOnce({ status: retryStatus });
-  const auth = { user: { uid: "holder", email: "holder@example.com" }, isAdmin: false, isEditor: false, loading: false, logout: async () => {}, login: async () => ({ success: true }) };
+  const user = { uid: "holder", email: "holder@example.com" };
+  const auth = authContextFixture({ user });
   const content = (
     <>
       <h2 id="ad-description-ad" tabIndex={-1}>Descrição</h2>
@@ -32,7 +34,7 @@ test.each([["unavailable", "allowed"], ["unavailable", "denied"], ["denied", "al
   view.rerender(<AuthContext.Provider value={{ ...auth, loading: true }}>{content}</AuthContext.Provider>);
   expect(screen.getByRole("dialog")).toBe(dialog);
   expect(cancel).toHaveFocus();
-  view.rerender(<AuthContext.Provider value={{ ...auth, user: { ...auth.user } }}>{content}</AuthContext.Provider>);
+  view.rerender(<AuthContext.Provider value={{ ...auth, user: { ...user } }}>{content}</AuthContext.Provider>);
   await act(async () => {});
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   if (status === "unavailable") {

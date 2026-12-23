@@ -17,7 +17,8 @@ const decisionRetentionMs = 730 * day;
 /** The owner's own words leave first; an unanswered request also stays on the content until it is answered. */
 const reviewRequestRetentionMs = 180 * day;
 
-export const isNoticeWithheld = (moderation: unknown) => moderationSchema.safeParse(moderation).data?.noticeWithheld === true;
+export const storedModeration = (moderation: unknown) => moderationSchema.safeParse(moderation).data;
+export const isNoticeWithheld = (moderation: unknown) => storedModeration(moderation)?.noticeWithheld === true;
 
 /** How the history names an audit; the namespace never holds a colon. */
 const historyId = (namespace: string, id: string) => `${namespace}:${id}`;
@@ -59,7 +60,10 @@ function businessTarget(record: StoredRecord): ModerationTarget {
   };
 }
 
-const businessNotice = (profile: StoredRecord | null) => (isNoticeWithheld(profile?.body.moderation) ? { noticeWithheld: true as const } : {});
+function businessHide(profile: StoredRecord | null) {
+  const businessModeration = storedModeration(profile?.body.moderation);
+  return businessModeration ? { businessModeration } : {};
+}
 
 async function adTarget(record: StoredRecord, tx: Pick<Transaction, "read">): Promise<ModerationTarget | null> {
   const ad = data(record);
@@ -69,7 +73,7 @@ async function adTarget(record: StoredRecord, tx: Pick<Transaction, "read">): Pr
   return {
     title: ad.title, personal: false, areas: [{ categoryId: ad.categoryId, subcategoryId: ad.subcategoryId }],
     ...(ad.advertiserProfileId ? { profileId: ad.advertiserProfileId } : {}),
-    ...(ownerId ? { ownerId } : {}), ...(ad.moderation ? { moderation: ad.moderation } : {}), ...businessNotice(profile),
+    ...(ownerId ? { ownerId } : {}), ...(ad.moderation ? { moderation: ad.moderation } : {}), ...businessHide(profile),
   };
 }
 

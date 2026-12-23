@@ -155,7 +155,7 @@ export const router = t.router({
       );
       if (refusal)
         throw new TRPCError({ code: "BAD_REQUEST", message: refusal });
-      const recorded = await contentModerationReleased(ctx.env.FLAGS);
+      const recorded = await contentModerationReleased(ctx.env, ctx.request.headers.get("x-request-id"));
       const { administratorChanged } = await updateIdentityRoles(ctx.authenticationDatabase, actor, input.uid, input.patch, recorded);
       if (recorded && administratorChanged) await announceAdministratorChange(ctx, actor, input.uid, input.patch.admin === true);
       return { success: true };

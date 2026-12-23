@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { createClassifiedsPersistence, createClassifiedsCapabilities } from "../classifieds";
 import type { PersistenceMetrics } from "@tudomacae/classifieds-persistence";
 import { administratorDigestMail } from "../lib/administratorDigestMail";
@@ -140,7 +140,36 @@ test("a hide the law forbids telling is invisible to the owner and stays on the 
   expect((await admin.read("moderation.history", {}) as { items: unknown[] }).items[0]).toMatchObject({ operation: "delete_profile", ownerNotified: false, noticeWithheld: true });
 });
 
-test.each([["off", async () => false], ["unavailable", () => contentModerationReleased({ getBooleanDetails: async () => Promise.reject(new Error("Flagship unavailable")) })]])("with the release %s nothing new is hidden, and what was hidden can be reviewed and restored", async (_state, released) => {
+test("an ad hidden under a Negócio hidden without notice can be contested once the Negócio returns", async () => {
+  await save(profile(), category("category"), subcategory, listedAd("live"), listedAd("own"));
+  const { titular, admin } = await compose();
+  const mine = async () => Object.fromEntries((await titular.read("ads.forOwner", { userId: "owner" }) as { id: string; moderation?: unknown }[]).map(ad => [ad.id, ad.moderation]));
+  const told = expect.objectContaining({ reason: "Preço falso" });
+  const contest = { kind: "ad", id: "live", message: "O preço está certo" };
+  await admin.write("moderation.hide", { kind: "ad", id: "own", rule: "misleading", reason: "Preço falso" });
+  await admin.write("moderation.hide", { kind: "business", id: "profile", rule: "legal_order", reason: "Ordem judicial", withholdNotice: true });
+  await admin.write("moderation.hide", { kind: "ad", id: "live", rule: "misleading", reason: "Preço falso" });
+  // The owner already knew of the hide that came before the Negócio's.
+  expect(await mine()).toEqual({ live: undefined, own: told });
+  await expect(titular.write("moderation.requestReview", contest)).rejects.toMatchObject({ message: expect.stringContaining("não está mais oculta") });
+
+  await admin.write("moderation.restore", { kind: "business", id: "profile", reason: "Ordem encerrada" });
+  expect(await mine()).toEqual({ live: told, own: told });
+  expect(await titular.write("moderation.requestReview", contest)).toMatchObject({ changed: true, hidden: true });
+});
+
+test.each([["error code", async () => ({ value: false, errorCode: "PROVIDER_NOT_READY" }), "PROVIDER_NOT_READY"], ["exception", async () => Promise.reject(new TypeError("down")), "TypeError"]])("a Flagship %s closes moderation and is reported", async (_failure, getBooleanDetails, causeCode) => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    expect(await contentModerationReleased({ FLAGS: { getBooleanDetails }, WORKERS_ENVIRONMENT: "test" }, "request")).toBe(false);
+    expect(warn.mock.calls.map(([line]) => JSON.parse(String(line)) as unknown)).toEqual([expect.objectContaining({ event: "feature_flag_evaluation_failed", flagKey: "content-moderation", environment: "test", correlationId: "request", causeCode })]);
+  }
+  finally {
+    warn.mockRestore();
+  }
+});
+
+test.each([["off", async () => false], ["unavailable", () => contentModerationReleased({ FLAGS: { getBooleanDetails: async () => Promise.reject(new Error("Flagship unavailable")) } }, "request")]])("with the release %s nothing new is hidden, and what was hidden can be reviewed and restored", async (_state, released) => {
   await save(profile(), category("category"), subcategory, listedAd("live"), listedAd("own"));
   await (await compose()).admin.write("moderation.hide", { kind: "business", id: "profile", rule: "misleading", reason: "Golpe" });
   const { titular, visitor, admin, persistence, mails } = await compose(released);

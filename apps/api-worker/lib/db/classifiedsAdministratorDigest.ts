@@ -47,7 +47,8 @@ export function createClassifiedsAdministratorDigestStore(persistence: Classifie
       const [profiles, ads, failures, openReports] = await Promise.all([
         readBusinessCatalogSnapshot(() => profilesSince(since)),
         // A draft may be published long after its creation, so creation order cannot bound this read.
-        every({ kind: "ad", completedPublication: true }),
+        // The digest links to the public page, which a hidden Anúncio does not have.
+        every({ kind: "ad", completedPublication: true, publiclyVisible: true }),
         every({ kind: "audit", namespace: failureNamespace }),
         readBusinessCatalogSnapshot(() => readOpenReports(persistence)),
       ]);

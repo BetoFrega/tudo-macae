@@ -1,0 +1,67 @@
+import type { BusinessOfferNoticeStore, OfferNoticeSpend } from "@tudomacae/advertiser-identity/businessOfferNotice";
+import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
+import { data } from "./classifiedsAdsRecords";
+import { profileData } from "./classifiedsSupport";
+
+type SpendRow = { id: string; business_id: string; ad_id: string; points: number; recipients: number; spent_at: number };
+export type ContactableAccounts = (ids: readonly string[]) => Promise<Map<string, { email: string; emailVerified: boolean }>>;
+
+const spend = (row: SpendRow): OfferNoticeSpend => ({ id: row.id, businessId: row.business_id, adId: row.ad_id, points: row.points, recipients: row.recipients, spentAt: row.spent_at });
+
+export function createClassifiedsOfferNoticeStore(dependencies: { persistence: ClassifiedsPersistence; database: D1Database; accounts: ContactableAccounts }): BusinessOfferNoticeStore {
+  const { database, persistence } = dependencies;
+  return {
+    async ad(id) {
+      const record = await persistence.read("ad", id);
+      if (!record) return null;
+      const ad = data(record);
+      const photo = ad.images.filter(image => image.pending !== true).sort((left, right) => left.order - right.order)[0];
+      return {
+        id: ad.id, title: ad.title, slug: ad.slug, businessId: ad.advertiserProfileId ?? "", ownerId: ad.userId,
+        // Same conditions as the public listing's `completedPublication` and active status.
+        published: ad.status === "active" && (ad.publicationState ?? "published") === "published" && ad.deleting !== true,
+        photoPath: photo?.path,
+      };
+    },
+    async business(id) {
+      const record = await persistence.read("profile", id);
+      return record ? profileData(record) : null;
+    },
+    async favoriters(businessId) {
+      const { results } = await database.prepare(`SELECT favorites.user_id, consents.granted, consents.unsubscribe_token FROM classifieds_favorites favorites
+        LEFT JOIN classifieds_offers_consents consents ON consents.user_id = favorites.user_id WHERE favorites.profile_id = ?`)
+        .bind(businessId).all<{ user_id: string; granted: number | null; unsubscribe_token: string | null }>();
+      // Addresses are read only for accounts that agreed to offers; the others' stay in the account database.
+      const agreed = results.filter(row => row.granted === 1);
+      const accounts = agreed.length ? await dependencies.accounts(agreed.map(row => row.user_id)) : new Map();
+      return results.map((row) => {
+        const account = accounts.get(row.user_id);
+        return {
+          userId: row.user_id, email: account?.email, emailVerified: account?.emailVerified === true,
+          ...(row.granted === null ? {} : { consent: { granted: row.granted === 1, unsubscribeToken: row.unsubscribe_token! } }),
+        };
+      });
+    },
+    async lastSpentAt(businessId) {
+      const row = await database.prepare("SELECT max(spent_at) AS spent_at FROM classifieds_point_spends WHERE business_id = ?").bind(businessId).first<{ spent_at: number | null }>();
+      return row?.spent_at ?? undefined;
+    },
+    async findSpend(id) {
+      const row = await database.prepare("SELECT id, business_id, ad_id, points, recipients, spent_at FROM classifieds_point_spends WHERE id = ?").bind(id).first<SpendRow>();
+      return row && spend(row);
+    },
+    async spend(value, guard) {
+      // One statement: two presses that race cannot both pass the balance and the weekly checks.
+      const result = await database.prepare(`INSERT INTO classifieds_point_spends (id, business_id, ad_id, points, recipients, spent_at)
+        SELECT ?1, ?2, ?3, ?4, ?5, ?6
+        WHERE ?7 - (SELECT coalesce(sum(points), 0) FROM classifieds_point_spends WHERE business_id = ?2) >= ?4
+          AND NOT EXISTS (SELECT 1 FROM classifieds_point_spends WHERE business_id = ?2 AND spent_at > ?8)
+        ON CONFLICT (id) DO NOTHING`)
+        .bind(value.id, value.businessId, value.adId, value.points, value.recipients, value.spentAt, guard.earned, guard.notBefore).run();
+      return result.meta.changes === 1;
+    },
+    async refund(id) {
+      await database.prepare("DELETE FROM classifieds_point_spends WHERE id = ?").bind(id).run();
+    },
+  };
+}

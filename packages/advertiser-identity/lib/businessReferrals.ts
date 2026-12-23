@@ -51,40 +51,53 @@ export interface BusinessReferralStore {
   hasPublishedAd(profileId: string): Promise<boolean>;
   /** Ids of this Business's referred profiles that have a published, active Ad, read in one batch whatever the referral count. */
   referredWithPublishedAd(referrerId: string): Promise<ReadonlySet<string>>;
+  /** Records each referral not yet credited and keeps the first `creditedAt` of the others; then counts this Business's credited referrals. */
+  credit(input: { referrerId: string; referredIds: string[]; creditedAt: number }): Promise<number>;
+  /** Points this Business spent in the points store, summed over every spend still recorded. */
+  spentPoints(businessId: string): Promise<number>;
 }
 
 export interface BusinessReferralProgress {
   businessId: string;
   hasWhatsapp: boolean;
   hasPublishedAd: boolean;
-  /** Referred Businesses that have a WhatsApp contact and a published, active Ad. */
-  validReferrals: number;
-  /** 10 per valid referral, plus 10 when this Business arrived through a referral. Derived, never stored. */
+  /** Referred Businesses that were once seen with a WhatsApp contact and a published, active Ad. */
+  creditedReferrals: number;
+  /** Earned points: 10 per credited referral, plus 10 when this Business arrived through a referral. Levels compare against these; spending never lowers them. */
   points: number;
+  /** Earned points minus the points spent in the points store; never negative. */
+  balance: number;
 }
 
-export function createBusinessReferralProgress(dependencies: { store: BusinessReferralStore }) {
+export function createBusinessReferralProgress(dependencies: { store: BusinessReferralStore; now(): number }) {
   const { store } = dependencies;
   return {
     /**
      * Callers pass only identities the requesting account owns. Personal identities take part like
      * Businesses: informal sellers often register as "Meu perfil pessoal". Excluding them needs a new
      * product decision in https://app.notion.com/p/43a84301eab3816a87b7dd6e80703f52, not a code review.
+     *
+     * A referral is credited once and forever the first time an assessment sees it valid: a referred
+     * Business that later pauses its Ad or drops WhatsApp keeps its credit, so unlocked levels never close.
      */
     async assess(businesses: AdvertiserProfileData[]): Promise<BusinessReferralProgress[]> {
       return Promise.all(businesses.map(async (business) => {
-        const [hasPublishedAd, referred, withPublishedAd] = await Promise.all([
+        const [hasPublishedAd, referred, withPublishedAd, spent] = await Promise.all([
           store.hasPublishedAd(business.id),
           store.referredBusinesses(business.id),
           store.referredWithPublishedAd(business.id),
+          store.spentPoints(business.id),
         ]);
-        const validReferrals = referred.filter(profile => hasWhatsappContact(profile) && withPublishedAd.has(profile.id)).length;
+        const referredIds = referred.filter(profile => hasWhatsappContact(profile) && withPublishedAd.has(profile.id)).map(profile => profile.id);
+        const creditedReferrals = await store.credit({ referrerId: business.id, referredIds, creditedAt: dependencies.now() });
+        const points = pointsPerReferral * (creditedReferrals + (business.referredBy ? 1 : 0));
         return {
           businessId: business.id,
           hasWhatsapp: hasWhatsappContact(business),
           hasPublishedAd,
-          validReferrals,
-          points: pointsPerReferral * (validReferrals + (business.referredBy ? 1 : 0)),
+          creditedReferrals,
+          points,
+          balance: Math.max(0, points - spent),
         };
       }));
     },

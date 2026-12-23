@@ -43,12 +43,19 @@ describe("referral attribution on creation", () => {
 });
 
 describe("referral progress", () => {
-  function progressFor(referred: AdvertiserProfileData[], adsOf: string[]) {
-    return createBusinessReferralProgress({ store: {
+  function progressFor(referred: AdvertiserProfileData[], adsOf: string[], spent = 0) {
+    const credits = new Map<string, number>();
+    const progress = createBusinessReferralProgress({ now: () => 1_000, store: {
       referredBusinesses: async referrerId => referred.filter(profile => profile.referredBy === referrerId),
       hasPublishedAd: async profileId => adsOf.includes(profileId),
       referredWithPublishedAd: async referrerId => new Set(referred.filter(profile => profile.referredBy === referrerId && adsOf.includes(profile.id)).map(profile => profile.id)),
+      credit: async ({ referrerId, referredIds, creditedAt }) => {
+        for (const id of referredIds) if (!credits.has(`${referrerId}/${id}`)) credits.set(`${referrerId}/${id}`, creditedAt);
+        return [...credits.keys()].filter(key => key.startsWith(`${referrerId}/`)).length;
+      },
+      spentPoints: async () => spent,
     } });
+    return { progress, credits };
   }
 
   test("counts only referred Businesses with WhatsApp and a published Ad, plus the welcome points of a referred Business", async () => {
@@ -57,23 +64,43 @@ describe("referral progress", () => {
       business("no-ad", { referredBy: "ana" }),
       business("no-whatsapp", { referredBy: "ana", contacts: [{ number: "2227771111", isWhatsapp: false }] }),
     ];
-    const progress = progressFor(referred, ["ana", "valid", "no-whatsapp"]);
+    const { progress, credits } = progressFor(referred, ["ana", "valid", "no-whatsapp"]);
     expect(await progress.assess([business("ana", { referredBy: "trilhas" })])).toEqual([
-      { businessId: "ana", hasWhatsapp: true, hasPublishedAd: true, validReferrals: 1, points: 20 },
+      { businessId: "ana", hasWhatsapp: true, hasPublishedAd: true, creditedReferrals: 1, points: 20, balance: 20 },
+    ]);
+    expect([...credits]).toEqual([["ana/valid", 1_000]]);
+  });
+
+  test("keeps a referral credited after the referred Business pauses its Ad and drops WhatsApp", async () => {
+    const referred = [business("valid", { referredBy: "ana" })];
+    const ads = ["valid"];
+    const { progress } = progressFor(referred, ads);
+    await progress.assess([business("ana")]);
+    ads.length = 0;
+    referred[0] = business("valid", { referredBy: "ana", contacts: [] });
+    expect(await progress.assess([business("ana")])).toEqual([
+      { businessId: "ana", hasWhatsapp: true, hasPublishedAd: false, creditedReferrals: 1, points: 10, balance: 10 },
+    ]);
+  });
+
+  test("lowers the balance by the points spent and leaves the earned points that open levels", async () => {
+    const { progress } = progressFor([business("valid", { referredBy: "ana" })], ["valid"], 20);
+    expect(await progress.assess([business("ana", { referredBy: "trilhas" })])).toEqual([
+      { businessId: "ana", hasWhatsapp: true, hasPublishedAd: false, creditedReferrals: 1, points: 20, balance: 0 },
     ]);
   });
 
   test("starts a Business that nobody referred at zero points", async () => {
-    const progress = progressFor([], []);
+    const { progress } = progressFor([], []);
     expect(await progress.assess([business("ana", { contacts: [] })])).toEqual([
-      { businessId: "ana", hasWhatsapp: false, hasPublishedAd: false, validReferrals: 0, points: 0 },
+      { businessId: "ana", hasWhatsapp: false, hasPublishedAd: false, creditedReferrals: 0, points: 0, balance: 0 },
     ]);
   });
 
   test("keeps a personal identity in the program, with its welcome points", async () => {
-    const progress = progressFor([], ["ana"]);
+    const { progress } = progressFor([], ["ana"]);
     expect(await progress.assess([business("ana", { identityType: "personal", referredBy: "trilhas" })])).toEqual([
-      { businessId: "ana", hasWhatsapp: true, hasPublishedAd: true, validReferrals: 0, points: 10 },
+      { businessId: "ana", hasWhatsapp: true, hasPublishedAd: true, creditedReferrals: 0, points: 10, balance: 10 },
     ]);
   });
 });

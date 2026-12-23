@@ -2,7 +2,11 @@ import { createBusinessReferralPartners, createBusinessReferralProgress, type Bu
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import { activityAreaActive, allRecords, profileData } from "./classifiedsSupport";
 
-function createClassifiedsBusinessReferralStore(persistence: ClassifiedsPersistence): BusinessReferralStore & BusinessReferralPartnerStore {
+function createClassifiedsBusinessReferralStore(persistence: ClassifiedsPersistence, database: D1Database | undefined): BusinessReferralStore & BusinessReferralPartnerStore {
+  const points = () => {
+    if (!database) throw new Error("Referral points need the Classifieds database.");
+    return database;
+  };
   return {
     async getById(id) {
       const record = await persistence.read("profile", id);
@@ -23,13 +27,23 @@ function createClassifiedsBusinessReferralStore(persistence: ClassifiedsPersiste
       // Same precedence as the generated profile_id column that referredProfilesOf matches.
       return new Set(ads.items.filter(record => record.body.deleting !== true).map(record => String(record.body.advertiserProfileId ?? record.body.profileId)));
     },
+    async credit({ referrerId, referredIds, creditedAt }) {
+      const insert = points().prepare("INSERT INTO classifieds_referral_credits (referrer_id, referred_id, credited_at) VALUES (?, ?, ?) ON CONFLICT (referrer_id, referred_id) DO NOTHING");
+      const count = points().prepare("SELECT count(*) AS credited FROM classifieds_referral_credits WHERE referrer_id = ?").bind(referrerId);
+      const results = await points().batch([...referredIds.map(id => insert.bind(referrerId, id, creditedAt)), count]);
+      return Number((results.at(-1)!.results[0] as { credited: number }).credited);
+    },
+    async spentPoints(businessId) {
+      const row = await points().prepare("SELECT coalesce(sum(points), 0) AS spent FROM classifieds_point_spends WHERE business_id = ?").bind(businessId).first<{ spent: number }>();
+      return Number(row?.spent ?? 0);
+    },
   };
 }
 
-export function createClassifiedsBusinessReferrals(persistence: ClassifiedsPersistence) {
-  const store = createClassifiedsBusinessReferralStore(persistence);
+export function createClassifiedsBusinessReferrals(persistence: ClassifiedsPersistence, database: D1Database | undefined, now: () => number) {
+  const store = createClassifiedsBusinessReferralStore(persistence, database);
   return {
-    progress: createBusinessReferralProgress({ store }),
+    progress: createBusinessReferralProgress({ store, now }),
     partners: createBusinessReferralPartners({ store, activityAreas: { isActive: value => activityAreaActive(persistence, value) } }),
   };
 }

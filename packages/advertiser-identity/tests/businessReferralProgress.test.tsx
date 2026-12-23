@@ -18,7 +18,7 @@ test("shows the owner's next step, points and a WhatsApp invite carrying the ref
     <IdentityProvider integrations={integrations(capture)}>
       <BusinessReferralProgress
         business={{ id: "bolos-01", title: "Bolos da Ana" }}
-        progress={{ businessId: "bolos-01", hasWhatsapp: true, hasPublishedAd: false, validReferrals: 1, points: 20 }}
+        progress={{ businessId: "bolos-01", hasWhatsapp: true, hasPublishedAd: false, creditedReferrals: 1, points: 20, balance: 20 }}
         source="completion"
       />
     </IdentityProvider>,

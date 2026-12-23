@@ -30,6 +30,8 @@
     "./businessInvitation": "./businessInvitation.ts",
     "./businessReferral": "./businessReferral.ts",
     "./businessFavorite": "./businessFavorite.ts",
+    "./businessOfferNotice": "./businessOfferNotice.ts",
+    "./offersConsent": "./offersConsent.ts",
     "./businessPromotion": "./businessPromotion.ts",
     "./offeringPresentation": "./offeringPresentation.ts"
   },

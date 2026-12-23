@@ -75,3 +75,16 @@ export async function readSyntheticAccountId(database: D1Database, email: string
 export async function deleteSyntheticAccount(database: D1Database, uid: string) {
   await database.prepare("DELETE FROM user WHERE id=? AND email LIKE ?").bind(uid, `%${syntheticJourneyDomain}`).run();
 }
+
+/** Statements bind at most 100 values; a longer id list is read in slices. */
+const accountsPerRead = 90;
+
+/** Address and confirmation of the enabled accounts among `ids`; disabled and unknown accounts are left out. */
+export async function readContactableAccounts(database: D1Database, ids: readonly string[]): Promise<Map<string, { email: string; emailVerified: boolean }>> {
+  const slices = Array.from({ length: Math.ceil(ids.length / accountsPerRead) }, (_, index) => ids.slice(index * accountsPerRead, (index + 1) * accountsPerRead));
+  const rows = (await Promise.all(slices.map(async slice => (await database
+    .prepare(`SELECT id,email,emailVerified FROM user WHERE disabled=0 AND id IN (${slice.map(() => "?").join(",")})`)
+    .bind(...slice)
+    .all<{ id: string; email: string; emailVerified: number }>()).results))).flat();
+  return new Map(rows.map(row => [row.id, { email: row.email, emailVerified: Boolean(row.emailVerified) }]));
+}

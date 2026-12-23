@@ -1,0 +1,166 @@
+import type { AdvertiserProfileData } from "../model";
+import { AdvertiserProfileAccessError } from "./advertiserProfileRules";
+import type { BusinessReferralProgress } from "./businessReferrals";
+
+/** The points store's only item: one e-mail to the accounts that favorited the Business, about one of its Ads. */
+export const offerNoticePrice = 10;
+/** A Business sends at most one notice in any window of this length, counted from its last send. */
+export const offerNoticeInterval = 7 * 24 * 60 * 60 * 1000;
+
+export interface OfferNoticeAd {
+  id: string;
+  title: string;
+  slug: string;
+  businessId: string;
+  ownerId: string;
+  /** Active, fully published and not being deleted: the state in which the public page shows it. */
+  published: boolean;
+  photoPath?: string | undefined;
+}
+
+/** An account that favorited the Business, with what the notice policy needs to decide whether to write to it. */
+export interface OfferNoticeCandidate {
+  userId: string;
+  email?: string | undefined;
+  emailVerified: boolean;
+  consent?: { granted: boolean; unsubscribeToken: string } | undefined;
+}
+
+export interface OfferNoticeSpend {
+  id: string;
+  businessId: string;
+  adId: string;
+  points: number;
+  recipients: number;
+  spentAt: number;
+}
+
+export interface BusinessOfferNoticeStore {
+  ad(id: string): Promise<OfferNoticeAd | null>;
+  business(id: string): Promise<AdvertiserProfileData | null>;
+  /** Accounts that favorited the Business, read in a bounded number of round trips whatever their count. */
+  favoriters(businessId: string): Promise<OfferNoticeCandidate[]>;
+  lastSpentAt(businessId: string): Promise<number | undefined>;
+  findSpend(id: string): Promise<OfferNoticeSpend | null>;
+  /**
+   * Records the spend only while, in the same statement, `earned` minus every recorded spend of the
+   * Business still covers it and no spend of the Business is newer than `notBefore`; an existing `id`
+   * records nothing. Answers whether this call recorded it.
+   */
+  spend(spend: OfferNoticeSpend, guard: { earned: number; notBefore: number }): Promise<boolean>;
+  /** Removes a spend whose notice reached nobody, returning its points and its weekly slot. */
+  refund(id: string): Promise<void>;
+}
+
+export interface OfferNoticeMessage {
+  to: string;
+  businessTitle: string;
+  ad: Pick<OfferNoticeAd, "id" | "title" | "slug" | "photoPath">;
+  unsubscribeToken: string;
+}
+
+export type OfferNoticeRefusal = "no-recipients" | "insufficient-points" | "weekly-limit";
+
+export interface OfferNoticeQuote {
+  businessId: string;
+  businessTitle: string;
+  adId: string;
+  adTitle: string;
+  price: number;
+  balance: number;
+  recipients: number;
+  /** Present while the weekly limit holds: the first instant a new notice is allowed. */
+  nextAvailableAt?: number;
+  /** Absent when the owner can send now. */
+  refusal?: OfferNoticeRefusal;
+}
+
+export type OfferNoticeResult =
+  | { outcome: "sent"; businessId: string; recipients: number; balance: number; replayed: boolean }
+  | { outcome: "refused"; quote: OfferNoticeQuote }
+  | { outcome: "undelivered" };
+
+/** Only an account that agreed to offers, with a confirmed address, other than the owner, receives the notice. */
+function recipientsOf(candidates: OfferNoticeCandidate[], ownerId: string | undefined) {
+  const recipients = candidates.filter(candidate => candidate.consent?.granted === true && candidate.emailVerified && Boolean(candidate.email) && candidate.userId !== ownerId);
+  return recipients.map(candidate => ({ to: candidate.email!, unsubscribeToken: candidate.consent!.unsubscribeToken }));
+}
+
+function refusalOf(quote: Omit<OfferNoticeQuote, "refusal">): OfferNoticeRefusal | undefined {
+  if (quote.recipients === 0) return "no-recipients";
+  if (quote.nextAvailableAt !== undefined) return "weekly-limit";
+  return quote.balance < quote.price ? "insufficient-points" : undefined;
+}
+
+export function createBusinessOfferNotices(dependencies: {
+  store: BusinessOfferNoticeStore;
+  /** The owner's referral progress, which credits referrals before it reports earned points and balance. */
+  progress: { assess(businesses: AdvertiserProfileData[]): Promise<BusinessReferralProgress[]> };
+  deliver(message: OfferNoticeMessage): Promise<void>;
+  now(): number;
+}) {
+  const { store } = dependencies;
+
+  /** Only the owner of both the Ad and its Business, with the Ad published, reaches a notice; anything else is not found. */
+  async function owned(input: { adId: string; ownerId: string }) {
+    const ad = await store.ad(input.adId);
+    const business = ad && await store.business(ad.businessId);
+    if (!ad?.published || ad.ownerId !== input.ownerId || business?.userId !== input.ownerId) throw new AdvertiserProfileAccessError("not-found");
+    return { ad, business };
+  }
+
+  async function assess(ad: OfferNoticeAd, business: AdvertiserProfileData) {
+    const [[progress], candidates, lastSpentAt] = await Promise.all([
+      dependencies.progress.assess([business]), store.favoriters(business.id), store.lastSpentAt(business.id),
+    ]);
+    const recipients = recipientsOf(candidates, business.userId);
+    const nextAvailableAt = lastSpentAt === undefined ? undefined : lastSpentAt + offerNoticeInterval;
+    const base = {
+      businessId: business.id, businessTitle: business.title, adId: ad.id, adTitle: ad.title, price: offerNoticePrice,
+      balance: progress!.balance, recipients: recipients.length,
+      ...(nextAvailableAt !== undefined && nextAvailableAt > dependencies.now() ? { nextAvailableAt } : {}),
+    };
+    const refusal = refusalOf(base);
+    return { quote: { ...base, ...(refusal ? { refusal } : {}) } as OfferNoticeQuote, recipients, earned: progress!.points };
+  }
+
+  /** A key already spent answers with that spend; a key another Business spent is not found. */
+  async function earlierSpend(key: string, businessId: string) {
+    const spend = await store.findSpend(key);
+    if (spend && spend.businessId !== businessId) throw new AdvertiserProfileAccessError("not-found");
+    return spend;
+  }
+
+  return {
+    async quote(input: { adId: string; ownerId: string }): Promise<OfferNoticeQuote> {
+      const { ad, business } = await owned(input);
+      return (await assess(ad, business)).quote;
+    },
+
+    /** `idempotencyKey` names one press of the confirm button: repeating it never charges or sends twice. */
+    async send(input: { adId: string; ownerId: string; idempotencyKey: string }): Promise<OfferNoticeResult> {
+      const { ad, business } = await owned(input);
+      const { quote, recipients, earned } = await assess(ad, business);
+      const replayed = (spend: OfferNoticeSpend): OfferNoticeResult => ({ outcome: "sent", businessId: business.id, recipients: spend.recipients, balance: quote.balance, replayed: true });
+      const earlier = await earlierSpend(input.idempotencyKey, business.id);
+      if (earlier) return replayed(earlier);
+      if (quote.refusal) return { outcome: "refused", quote };
+      const spentAt = dependencies.now();
+      const spend = { id: input.idempotencyKey, businessId: business.id, adId: ad.id, points: offerNoticePrice, recipients: recipients.length, spentAt };
+      if (!await store.spend(spend, { earned, notBefore: spentAt - offerNoticeInterval })) {
+        const concurrent = await earlierSpend(input.idempotencyKey, business.id);
+        if (concurrent) return replayed(concurrent);
+        return { outcome: "refused", quote: (await assess(ad, business)).quote };
+      }
+      const delivered = await Promise.allSettled(recipients.map(recipient => dependencies.deliver({
+        ...recipient, businessTitle: business.title, ad: { id: ad.id, title: ad.title, slug: ad.slug, photoPath: ad.photoPath },
+      })));
+      const accepted = delivered.filter(result => result.status === "fulfilled").length;
+      if (accepted === 0) {
+        await store.refund(spend.id);
+        return { outcome: "undelivered" };
+      }
+      return { outcome: "sent", businessId: business.id, recipients: accepted, balance: Math.max(0, quote.balance - offerNoticePrice), replayed: false };
+    },
+  };
+}

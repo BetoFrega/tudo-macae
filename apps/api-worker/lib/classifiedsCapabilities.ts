@@ -34,6 +34,8 @@ import { activityAreaActive } from "./db/classifiedsSupport";
 import { createClassifiedsBusinessCatalogStore, readBusinessCatalogSnapshot } from "./db/classifiedsBusinessCatalog";
 import { createClassifiedsBusinessReferrals } from "./db/classifiedsBusinessReferrals";
 import { createClassifiedsFavorites } from "./classifiedsFavorites";
+import { createClassifiedsOfferNotices } from "./classifiedsOfferNotices";
+import type { ContactableAccounts } from "./db/classifiedsOfferNotices";
 
 /** `mcp` marks an administrator acting through the OAuth-protected MCP endpoint. */
 export type ClassifiedsChannel = "administration" | "mcp";
@@ -79,6 +81,8 @@ export function createClassifiedsCapabilities(dependencies: {
   claimPhotosReleased?: () => Promise<boolean>;
   /** The `business-claim-contest` release decision; absent keeps contests closed. */
   claimContestsReleased?: () => Promise<boolean>;
+  /** The `business-points-store` release decision, and the favoriters' addresses the new-ad notice needs. */
+  pointsStoreReleased?: () => Promise<boolean>; contactableAccounts?: ContactableAccounts;
 }) {
   const { actor, persistence } = dependencies;
   const unsubscribeInput = z.strictObject({ token: z.string().min(1).max(100) });
@@ -101,7 +105,8 @@ export function createClassifiedsCapabilities(dependencies: {
     },
     referralIgnored: ({ reason }) => console.info(JSON.stringify({ event: "business_referral_ignored", service: "api-worker", environment: dependencies.environment ?? "qualification", release: dependencies.release ?? "unknown", outcome: "ignored", correlationId: dependencies.correlationId, reason })),
   });
-  const { progress: referralProgress, partners: referralPartners } = createClassifiedsBusinessReferrals(persistence);
+  const { progress: referralProgress, partners: referralPartners } = createClassifiedsBusinessReferrals(persistence, dependencies.database, now);
+  const offerNotices = createClassifiedsOfferNotices({ ...dependencies, now, progress: referralProgress, recordOfferEvent });
   const favorites = createClassifiedsFavorites({ persistence, database: dependencies.database, photoUrl: dependencies.photoUrl, now, released: dependencies.referralProgramReleased });
   const identityDeletion = createAdvertiserIdentityDeletion({
     store: createClassifiedsIdentityDeletionStore({ persistence, now }), digest, ownsImagePath: isAdImagePath, now,
@@ -163,6 +168,7 @@ export function createClassifiedsCapabilities(dependencies: {
     });
   }
   const isAdOperation = (operation: string) => operation.startsWith("ads.") || operation.startsWith("publications.");
+  const isPointsStoreOperation = (operation: string) => operation.startsWith("offerNotices.") || operation.startsWith("offersConsent.");
   const readHandlers: Partial<Record<ClassifiedsReadOperation, (input: unknown) => unknown>> = {
     "categories.catalog": () => catalog.list(),
     "categories.list": input => management.listCategories(input ?? {}),
@@ -269,12 +275,14 @@ export function createClassifiedsCapabilities(dependencies: {
       if (operation === "claims.contestable") return businessClaims.readPublic(input);
       if (operation.startsWith("claims.")) return businessClaims.read(operation, input, authenticated());
       if (operation.startsWith("favorites.")) return favorites.read(operation, input, authenticated());
+      if (isPointsStoreOperation(operation)) return offerNotices.read(operation, input, authenticated);
       return readHandlers[operation]?.(input);
     },
     async write(operation: ClassifiedsWriteOperation, input: unknown) {
       // The unsubscribe token is the recipient's only credential; it can do nothing but stop invitations.
       if (operation === "invitations.unsubscribe")
         return { unsubscribed: await createClassifiedsBusinessInvitationStore(persistence).unsubscribe(unsubscribeInput.parse(input).token, now()) };
+      if (isPointsStoreOperation(operation)) return offerNotices.write(operation, input, authenticated);
       authenticated();
       if (isAdOperation(operation)) return ads.write(operation, input);
       if (operation.startsWith("offerings.")) return offerings.write(operation, input, authenticated());

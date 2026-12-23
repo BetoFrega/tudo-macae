@@ -1,0 +1,80 @@
+import { expect, test } from "vitest";
+import { z } from "zod";
+import { ad, call, capability, category, classifiedsDatabase, now, ownerActor, profile } from "./classifiedsRuntimeHarness";
+
+const owner = { actor: ownerActor };
+const fan = (uid: string) => ({ actor: { ...ownerActor, uid } });
+const accounts = [
+  { uid: "bia", email: "bia@example.test", emailVerified: true },
+  { uid: "caio", email: "caio@example.test", emailVerified: false },
+  { uid: "duda", email: "duda@example.test", emailVerified: true },
+  { uid: "owner", email: "owner@example.test", emailVerified: true },
+];
+const day = 24 * 60 * 60 * 1000;
+
+/** "bolos" belongs to `owner`, arrived through "trilhas" and referred "paes", which published: 20 points. */
+async function seedStore() {
+  const subcategory = { kind: "subcategory", id: "subcategory", namespace: "category", body: { name: "Bolos", slug: "bolos", order: 1, isActive: true, categoryId: "category" } };
+  const bolos = { ...profile("bolos"), body: { ...profile("bolos").body, title: "Bolos da Ana", referredBy: "trilhas" } };
+  const paes = { ...profile("paes"), body: { ...profile("paes").body, userId: "other", referredBy: "bolos" } };
+  const published = (id: string, profileId: string, title: string) => ({ ...ad(id, profileId), body: { ...ad(id, profileId).body, title, slug: "bolo-de-pote", images: [{ id: "photo", path: `ad-images/${id}/photo.jpg`, order: 0 }], text: "Feito no dia.", categoryId: "category", subcategoryId: "subcategory", publicationState: "published" } });
+  const result = await call({ action: "importRecords", records: [category("category"), subcategory, profile("trilhas"), bolos, paes, published("bolo", "bolos", "Bolo de pote"), { ...published("pao", "paes", "Pão"), body: { ...published("pao", "paes", "Pão").body, userId: "other" } }] });
+  expect(result.error, result.message).toBeUndefined();
+  for (const uid of ["bia", "caio", "duda", "owner"]) expect((await capability("favorites.add", { id: "bolos" }, fan(uid))).error).toBeUndefined();
+  for (const uid of ["bia", "caio", "owner"]) await capability("offersConsent.change", { granted: true, source: "signup" }, fan(uid));
+}
+
+const quote = z.object({ recipients: z.number(), balance: z.number(), refusal: z.string().optional(), nextAvailableAt: z.number().optional() }).loose();
+
+test("a notice charges 10 points once per press, reaches only consenting confirmed favoriters other than the owner, and opens again after 7 days", async () => {
+  await seedStore();
+  const first = await capability("offerNotices.quote", { adId: "bolo" }, { ...owner, accounts });
+  expect(first.error, first.message).toBeUndefined();
+  expect(quote.parse(first.value)).toMatchObject({ recipients: 1, balance: 20, price: 10 });
+
+  const key = crypto.randomUUID();
+  const sent = await capability("offerNotices.send", { adId: "bolo", idempotencyKey: key }, { ...owner, accounts });
+  expect(sent.value).toEqual({ outcome: "sent", businessId: "bolos", recipients: 1, balance: 10, replayed: false });
+  expect(sent.mails).toEqual([expect.objectContaining({ to: "bia@example.test", subject: "Novidade de Bolos da Ana: Bolo de pote" })]);
+  expect(String(sent.mails![0]!.text)).toContain("https://www.tudomacae.test/anuncio/bolo/bolo-de-pote?utm_source=aviso-favoritos&utm_medium=email");
+  expect(String(sent.mails![0]!.html)).toContain("https://www.tudomacae.test/api/classifieds/photos/public/ad-images%2Fbolo%2Fphoto.jpg?w=640");
+  expect(sent.events).toEqual([{ name: "business_offer_notice_sent", actorId: "owner", businessId: "bolos", adId: "bolo", recipients: 1 }]);
+
+  const repeated = await capability("offerNotices.send", { adId: "bolo", idempotencyKey: key }, { ...owner, accounts });
+  expect(repeated.value).toMatchObject({ outcome: "sent", replayed: true, balance: 10 });
+  expect(repeated.mails).toEqual([]);
+  expect((await (await classifiedsDatabase()).prepare("SELECT business_id, ad_id, points, recipients, spent_at FROM classifieds_point_spends").all()).results)
+    .toEqual([{ business_id: "bolos", ad_id: "bolo", points: 10, recipients: 1, spent_at: now }]);
+
+  const blocked = await capability("offerNotices.send", { adId: "bolo", idempotencyKey: crypto.randomUUID() }, { ...owner, accounts, now: now + 6 * day });
+  expect(blocked.value).toMatchObject({ outcome: "refused", quote: { refusal: "weekly-limit", nextAvailableAt: now + 7 * day, balance: 10 } });
+  expect(blocked.mails).toEqual([]);
+  expect((await capability("offerNotices.send", { adId: "bolo", idempotencyKey: crypto.randomUUID() }, { ...owner, accounts, now: now + 7 * day })).value).toMatchObject({ outcome: "sent", balance: 0 });
+  expect(quote.parse((await capability("offerNotices.quote", { adId: "bolo" }, { ...owner, accounts, now: now + 15 * day })).value)).toMatchObject({ balance: 0, refusal: "insufficient-points" });
+});
+
+test("two different presses racing in the same week charge once", async () => {
+  await seedStore();
+  const presses = await Promise.all([crypto.randomUUID(), crypto.randomUUID()].map(key => capability("offerNotices.send", { adId: "bolo", idempotencyKey: key }, { ...owner, accounts })));
+  expect(presses.map(press => z.object({ outcome: z.string() }).loose().parse(press.value).outcome).sort()).toEqual(["refused", "sent"]);
+  expect((await (await classifiedsDatabase()).prepare("SELECT count(*) AS spends FROM classifieds_point_spends").first())).toEqual({ spends: 1 });
+});
+
+test("the points store is closed with its flag off, to visitors and to other accounts, while the e-mail link always revokes", async () => {
+  await seedStore();
+  const closed = { ...owner, accounts, pointsStoreReleased: false };
+  expect((await capability("offerNotices.quote", { adId: "bolo" }, closed)).error).toBe("AdvertiserProfileAccessError");
+  expect((await capability("offerNotices.send", { adId: "bolo", idempotencyKey: crypto.randomUUID() }, closed)).error).toBe("AdvertiserProfileAccessError");
+  expect((await capability("offersConsent.change", { granted: true, source: "preferences" }, closed)).error).toBe("AdvertiserProfileAccessError");
+  expect((await capability("offerNotices.quote", { adId: "bolo" }, { actor: undefined })).error).toBe("AdvertiserProfileAccessError");
+  expect((await capability("offerNotices.quote", { adId: "bolo" }, { ...fan("bia"), accounts })).error).toBe("AdvertiserProfileAccessError");
+
+  const { unsubscribe_token: token } = (await (await classifiedsDatabase()).prepare("SELECT unsubscribe_token FROM classifieds_offers_consents WHERE user_id = 'bia'").first<{ unsubscribe_token: string }>())!;
+  const revoked = await capability("offersConsent.revoke", { token }, { actor: undefined, pointsStoreReleased: false });
+  expect(revoked.value).toEqual({ revoked: true });
+  expect(revoked.events).toEqual([{ name: "offers_consent_changed", actorId: "bia", granted: false, source: "email-link" }]);
+  expect((await capability("offersConsent.revoke", { token: crypto.randomUUID() }, { actor: undefined })).value).toEqual({ revoked: false });
+  expect((await capability("offersConsent.mine", null, fan("bia"))).value).toEqual({ granted: false });
+  expect(quote.parse((await capability("offerNotices.quote", { adId: "bolo" }, { ...owner, accounts })).value)).toMatchObject({ recipients: 0, refusal: "no-recipients" });
+  expect((await (await classifiedsDatabase()).prepare("SELECT granted, source, changed_at FROM classifieds_offers_consents WHERE user_id = 'bia'").first())).toEqual({ granted: 0, source: "email-link", changed_at: now });
+});

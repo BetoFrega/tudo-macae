@@ -3,7 +3,7 @@ import { createClassifiedsPersistence, createClassifiedsCapabilities } from "../
 import { administratorDigestMail } from "../lib/administratorDigestMail";
 import { contentModerationReleased } from "../lib/contentModerationRelease";
 import { createClassifiedsAdministratorDigestStore } from "../lib/db/classifiedsAdministratorDigest";
-import { ad, adminActor, classifiedsDatabase, now, profile, save } from "./classifiedsRuntimeHarness";
+import { ad, adminActor, classifiedsDatabase, now, ownerActor, profile, save } from "./classifiedsRuntimeHarness";
 
 test("hiding clears the cached photos of the Negócio and its ads, and a failed purge keeps the hide", async () => {
   const image = (path: string, pending = false) => ({ id: path, path, order: 0, ...(pending ? { pending } : {}) });
@@ -11,20 +11,42 @@ test("hiding clears the cached photos of the Negócio and its ads, and a failed 
   await save({ ...profile(), body: { ...profile().body, photoPath: "profile-photos/profile/p.webp" } }, pictured("live"), pictured("own"));
   const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
   const purged: string[][] = [];
+  let causes = ["worker_authorization"];
   const admin = createClassifiedsCapabilities({ persistence, actor: adminActor, correlationId: "purge", moderationReleased: async () => true, now: () => now, purgeCachedPhotos: async (photos) => {
     purged.push(photos.map(photo => photo.path).sort());
-    return ["worker_authorization"];
+    return causes;
   } });
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   try {
     await admin.write("moderation.hide", { kind: "ad", id: "own", rule: "misleading", reason: "Golpe" });
     expect(await admin.write("moderation.hide", { kind: "business", id: "profile", rule: "misleading", reason: "Golpe" })).toMatchObject({ hidden: true });
     expect(warn.mock.calls.map(([line]) => JSON.parse(String(line)) as unknown)).toContainEqual(expect.objectContaining({ event: "moderation_photo_purge_failed", targetId: "own", causeCode: "worker_authorization" }));
+    const photosCached = async () => (await persistence.read("ad", "own"))?.body.moderation;
+    expect(await photosCached()).toMatchObject({ photosCached: true });
+    expect(await admin.write("moderation.clearPhotos", { kind: "ad", id: "own" })).toEqual({ cleared: false });
+    causes = [];
+    expect(await admin.write("moderation.clearPhotos", { kind: "ad", id: "own" })).toEqual({ cleared: true });
+    expect(await photosCached()).toEqual({ hiddenAt: now, rule: "misleading", reason: "Golpe" });
+    const titular = createClassifiedsCapabilities({ persistence, actor: ownerActor, correlationId: "purge" });
+    await expect(titular.write("moderation.clearPhotos", { kind: "ad", id: "own" })).rejects.toMatchObject({ code: "forbidden" });
   }
   finally {
     warn.mockRestore();
   }
-  expect(purged).toEqual([["ad-images/own/a.webp"], ["ad-images/live/a.webp", "ad-images/own/a.webp", "profile-photos/profile/p.webp"]]);
+  expect(purged).toEqual([["ad-images/own/a.webp"], ["ad-images/live/a.webp", "ad-images/own/a.webp", "profile-photos/profile/p.webp"], ["ad-images/own/a.webp"], ["ad-images/own/a.webp"]]);
+});
+
+test("a deletion records and sends its notice from one release decision", async () => {
+  await save(profile());
+  const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
+  const mails: string[] = [];
+  const decisions = [false, true];
+  const admin = createClassifiedsCapabilities({ persistence, actor: adminActor, correlationId: "deletion", moderationReleased: async () => decisions.shift() ?? true, now: () => now, publicOrigin: "https://tudomacae.test",
+    sendMail: async ({ to }) => void mails.push(to), moderationAccounts: { find: async () => new Map([["owner", { email: "dono@example.com" }]]), roleChanges: { read: async () => ({ items: [], more: false }) } } });
+  const preview = await admin.read("profiles.identity.preview", { id: "profile" }) as { confirmationToken: string; title: string };
+  await admin.write("profiles.identity.delete", { id: "profile", confirmationToken: preview.confirmationToken, confirmedTitle: preview.title, reason: "Golpe", idempotencyKey: "delete" });
+  const { items: [deletion] } = await admin.read("moderation.history", {}) as { items: { ownerNotified?: boolean }[] };
+  expect([mails, deletion?.ownerNotified]).toEqual([[], undefined]);
 });
 
 test.each([["error code", async () => ({ value: false, errorCode: "PROVIDER_NOT_READY" }), "PROVIDER_NOT_READY"], ["exception", async () => Promise.reject(new TypeError("down")), "TypeError"]])("a Flagship %s closes moderation and is reported", async (_failure, getBooleanDetails, causeCode) => {

@@ -168,11 +168,9 @@ async function activeAreas(
   profile: AdvertiserProfileData,
   catalog: ActiveActivityAreas,
 ): Promise<ActivityArea[]> {
-  const active: ActivityArea[] = [];
-  for (const area of profile.activityAreas ?? []) {
-    if (await catalog.isActive(area)) active.push(area);
-  }
-  return active;
+  const areas = profile.activityAreas ?? [];
+  const active = await Promise.all(areas.map(area => catalog.isActive(area)));
+  return areas.filter((_, index) => active[index]);
 }
 
 /** A Business the catalog lists: public and not a production journey's test data. */

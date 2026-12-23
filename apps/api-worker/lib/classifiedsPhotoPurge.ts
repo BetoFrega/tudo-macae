@@ -20,15 +20,11 @@ function cachedSourceUrl(path: string, classifiedsOrigin: string) {
 /** Removes the cached variants of photos that stay stored, such as those of hidden content; their origin already refuses the public. Resolves with the causes of what stayed cached. */
 export function createCachedPhotoPurge(input: { adapter: PublicImagePurgeAdapter; classifiedsOrigin: string; wait(ms: number): Promise<void> }) {
   return async (photos: PublicPhoto[]): Promise<string[]> => {
-    const keyed = photos.filter(photo => isValidPublicImageKey(photo.path));
-    const results = [await createPublicImagePurger(input).purgeMany(keyed.map(photo => photo.path))];
-    for (const photo of photos.filter(photo => !isValidPublicImageKey(photo.path))) {
-      // The alias key only supplies the tag; the cached source keeps the raw legacy path.
-      const source = cachedSourceUrl(photo.path, input.classifiedsOrigin);
-      const adapter: PublicImagePurgeAdapter = { isConfigured: () => source !== null && input.adapter.isConfigured(), purge: (target, signal) => input.adapter.purge({ ...target, files: [source!] }, signal) };
-      results.push(await createPublicImagePurger({ ...input, adapter }).purge(cacheKey(photo)));
-    }
-    return results.flatMap(result => result.failures.map(({ layer, cause }) => `${layer}_${cause}`));
+    // A legacy path cannot name a tag, so its alias key does; the cached source keeps the raw path.
+    const sources = new Map(photos.map(photo => [cachedSourceUrl(cacheKey(photo), input.classifiedsOrigin), cachedSourceUrl(photo.path, input.classifiedsOrigin)]));
+    const adapter: PublicImagePurgeAdapter = { isConfigured: () => input.adapter.isConfigured(), purge: (target, signal) => input.adapter.purge({ ...target, files: target.files.map(file => sources.get(file) ?? file) }, signal) };
+    const { failures } = await createPublicImagePurger({ ...input, adapter }).purgeMany(photos.map(cacheKey));
+    return failures.map(({ layer, cause }) => `${layer}_${cause}`);
   };
 }
 

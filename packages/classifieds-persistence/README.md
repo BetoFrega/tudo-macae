@@ -38,8 +38,9 @@ before entering the callback. File I/O, mail and HTTP effects run after commit u
 durable intents.
 
 Point epochs outlive deletion, protecting absence and create/delete/recreate races.
-Query epochs cover membership and content changes. Each page returns an opaque `next`
-cursor and a `version`: pin subsequent pages to that version and restart on conflict.
+Query epochs cover membership and content changes. Each page returns a `version`,
+and an opaque `next` cursor only when more records follow: pin subsequent pages to that
+version and restart on conflict.
 Filtered queries may conservatively conflict with unrelated writes of the same kind.
 Read-only batches obtain contents and their epoch together on the primary; no replica
 session is configured.

@@ -2,7 +2,7 @@ import type { RecordQuery } from "@tudomacae/classifieds-persistence";
 import { syntheticJourneyActorId } from "../humanChallenge";
 import { identifier } from "./classifiedsD1Statements";
 
-type Filter = { where: string[]; bindings: (string | number)[] };
+export type Filter = { where: string[]; bindings: (string | number)[] };
 
 /** INDEXED BY fails the statement instead of silently scanning every profile. */
 export const publiclyVisibleAd = `json_type(body, '$.moderation') IS NULL AND (profile_id IS NULL OR profile_id NOT IN (

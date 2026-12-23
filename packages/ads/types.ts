@@ -15,6 +15,8 @@ export interface ModerationHide {
   /** The law forbids telling the owner, so owner reads omit this whole object. */
   noticeWithheld?: true | undefined;
   review?: ModerationReviewRequest | undefined;
+  /** The image CDN may still serve its photos by direct address, because clearing them failed. */
+  photosCached?: true | undefined;
 }
 
 export interface AdImage {

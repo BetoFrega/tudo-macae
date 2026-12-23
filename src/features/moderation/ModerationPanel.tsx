@@ -4,9 +4,9 @@ import { useId, useState } from "react";
 import type { ModerationHide } from "@tudomacae/ads/types";
 import { isHideConcealed, type ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
 import { Button } from "@tudomacae/react-primitives/button";
-import { moderate } from "./actions";
+import { clearHiddenPhotos, moderate } from "./actions";
 import { ModerationBadge } from "./ModerationBadge";
-import { HiddenDetails, HideFields, ReasonField, type HideChoice } from "./ModerationPanelFields";
+import { CachedPhotos, HiddenDetails, HideFields, ReasonField, type HideChoice } from "./ModerationPanelFields";
 import { useModerationForm } from "./useModerationForm";
 
 const copy = {
@@ -24,7 +24,10 @@ function decisions(noun: string, moderation: ModerationHide | undefined): { valu
 }
 
 const isNoticeWithheld = (moderation: ModerationHide | undefined) => moderation?.noticeWithheld === true;
-const isWithheld = (moderation: ModerationHide | undefined, hide: HideChoice) => (moderation ? isNoticeWithheld(moderation) : hide.withholdNotice);
+
+function isOwnerUntold(moderation: ModerationHide | undefined, businessModeration: ModerationHide | undefined, hide: HideChoice) {
+  return moderation ? isHideConcealed(moderation, businessModeration) : isNoticeWithheld(businessModeration) || hide.withholdNotice;
+}
 
 function reasonHint(noun: string, hasOwner: boolean, withheld: boolean, hiding: boolean) {
   if (!hasOwner) return `Este ${noun} não tem dono, então ninguém será avisado. O motivo fica no histórico.`;
@@ -41,6 +44,7 @@ export function ModerationPanel({ kind, id, moderation, canHide, hasOwner, busin
   const fieldId = useId();
   const { noun, hint } = copy[kind];
   const businessWithheld = isNoticeWithheld(businessModeration);
+  const withheld = isOwnerUntold(moderation, businessModeration, hide);
 
   function missingField(decision: Decision) {
     if (decision === "hide" && !hide.rule) return "rule";
@@ -88,7 +92,7 @@ export function ModerationPanel({ kind, id, moderation, canHide, hasOwner, busin
       </div>
       {moderation
         ? (
-            <HiddenDetails moderation={moderation} concealed={isHideConcealed(moderation, businessModeration)} />
+            <HiddenDetails moderation={moderation} concealed={withheld} />
           )
         : (
             <p className="max-w-prose text-muted-foreground">
@@ -101,6 +105,9 @@ export function ModerationPanel({ kind, id, moderation, canHide, hasOwner, busin
               {hint}
             </p>
           )}
+      {moderation && (
+        <CachedPhotos shown={moderation.photosCached === true} pending={pending} onRetry={() => submit("photos", () => clearHiddenPhotos({ kind, id }), "As fotos foram limpas.")} />
+      )}
       {!moderation && (
         <HideFields
           id={`${fieldId}-rule`}
@@ -117,7 +124,7 @@ export function ModerationPanel({ kind, id, moderation, canHide, hasOwner, busin
         id={fieldId}
         value={reason}
         invalid={invalid === "reason"}
-        hint={reasonHint(noun, hasOwner, businessWithheld || isWithheld(moderation, hide), !moderation)}
+        hint={reasonHint(noun, hasOwner, withheld, !moderation)}
         onChange={(value) => {
           setReason(value);
           setInvalid(undefined);

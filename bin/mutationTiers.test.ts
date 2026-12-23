@@ -17,7 +17,7 @@ describe("mutation tiers", () => {
       "bin/agentHarnessChecker*.test.ts",
     );
     expect(unitMutationTierByName.pure.tests).toContain(
-      "bin/check-agent-harness.*.test.ts",
+      "bin/checkAgentHarnessCli.test.ts",
     );
   });
 });

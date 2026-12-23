@@ -88,9 +88,7 @@ const orderValue: Record<Order, (record: StoredRecord) => unknown> = {
   cleanupAt: record => record.body.cleanupAt,
 };
 
-// An extra empty page terminates iteration, avoiding an unguarded lookahead query.
-function nextCursor(last: StoredRecord | undefined, order: RecordQuery["order"]) {
-  if (!last) return {};
+function nextCursor(last: StoredRecord, order: RecordQuery["order"]) {
   const key = [last.namespace ?? "", last.id];
   return { next: JSON.stringify(order ? [orderValue[order](last), ...key] : key) };
 }
@@ -115,10 +113,10 @@ function ordering(query: RecordQuery) {
   return { filter, sortKey: order.column, sort: `${order.column} ${direction}, ${keys}`, outerSort: `sort_key ${direction}, ${keys}` };
 }
 
-export function createD1Reads({ sql, epochSql, batch }: D1Statements) {
+export function createD1Reads({ sql, epochSql, readTogether }: D1Statements) {
   async function readPoint(kind: RecordKind, id: string, namespace = "") {
     codec.key(kind, id, namespace);
-    const results = await batch([
+    const results = await readTogether([
       epochSql(pointScope(kind, id, namespace)),
       sql(`SELECT ${columns} FROM editorial_records WHERE kind = ? AND namespace = ? AND id = ?`, kind, namespace, id),
     ], "read");
@@ -129,19 +127,22 @@ export function createD1Reads({ sql, epochSql, batch }: D1Statements) {
     const limit = validate(query);
     const { sort, outerSort, sortKey, filter } = ordering(query);
     const scope = pageScope(query);
-    const results = await batch([
+    const results = await readTogether([
       epochSql(scope),
       sql(`WITH candidates AS (
         SELECT ${columns}, ${sortKey} sort_key FROM editorial_records WHERE ${filter.where.join(" AND ")} ORDER BY ${sort} LIMIT ?
       ), sized AS (
         SELECT *, sum(length(CAST(body AS BLOB)) + length(CAST(json_quote(id) AS BLOB)) + length(CAST(json_quote(namespace) AS BLOB))
-          + length(CAST(json_quote(source_version) AS BLOB)) + 256) OVER (ORDER BY ${outerSort}) bytes FROM candidates
-      ) SELECT ${columns} FROM sized WHERE bytes <= ? ORDER BY ${outerSort}`, ...filter.bindings, limit, persistenceLimits.pageBytes),
+          + length(CAST(json_quote(source_version) AS BLOB)) + 256) OVER (ORDER BY ${outerSort}) bytes, count(*) OVER () total FROM candidates
+      ) SELECT ${columns}, total FROM sized WHERE bytes <= ? ORDER BY ${outerSort}`, ...filter.bindings, limit + 1, persistenceLimits.pageBytes),
     ], "page");
     const version = (results[0]!.results[0] as Epoch).version;
     if (expectedVersion !== undefined && expectedVersion !== version) throw new PersistenceConflict();
-    const items = (results[1]!.results as Row[]).map(stored);
-    return { items, scope, version, ...nextCursor(items.at(-1), query.order) };
+    // One candidate beyond the page proves that more follow; the byte window may cut the page earlier.
+    const rows = results[1]!.results as (Row & { total: number })[];
+    const items = rows.slice(0, limit).map(stored);
+    const last = items.at(-1);
+    return { items, scope, version, ...(last && rows[0]!.total > items.length ? nextCursor(last, query.order) : {}) };
   }
   return { readPoint, page };
 }

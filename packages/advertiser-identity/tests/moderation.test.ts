@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { createModeration, ModerationError, withoutWithheldModeration } from "../moderation";
 import { admin, business, golpe, moderationFixture, owner } from "./moderationFixture";
 
@@ -84,4 +84,31 @@ test("nothing is decided when the Negócio's ads cannot be read", async () => {
   };
   await expect(createModeration(dependencies).hide(admin, { ...business, rule: "misleading", reason: "Golpe" })).rejects.toThrow("D1 unavailable");
   expect(state.audits).toEqual([]);
+});
+
+test("a later hide of the Negócio without notice leaves unanswered no request the owner could make", async () => {
+  const { state, dependencies } = moderationFixture();
+  const moderation = createModeration(dependencies);
+  const listed = { kind: "ad" as const, id: "ad-1" };
+  await moderation.hide(admin, { ...listed, ...golpe });
+  state.target!.businessModeration = { hiddenAt: 11, rule: "legal_order", reason: "Ordem judicial", noticeWithheld: true };
+  await moderation.requestReview(owner, { ...listed, message: "O preço está certo" });
+  await moderation.keep(admin, { ...listed, reason: "Falta prova" });
+  await moderation.restore(admin, { ...listed, reason: "Confirmado" });
+  expect(state.notices.filter(notice => notice.audience === "owner").map(notice => [notice.event, notice.businessHidden])).toEqual([["hidden", undefined], ["kept", undefined], ["restored", "withheld"]]);
+  expect(state.audits.map(audit => [audit.operation, audit.ownerNotified])).toEqual([["hide", true], ["request_review", false], ["keep", true], ["restore", true]]);
+});
+
+test("hidden photos are cleared without waiting for the notice, on repeated hides too, and never on a restore", async () => {
+  const { state, dependencies } = moderationFixture();
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  dependencies.notify = () => promise;
+  const moderation = createModeration(dependencies);
+  const hiding = moderation.hide(admin, { ...business, ...golpe });
+  await vi.waitFor(() => expect(state.cleared).toEqual(["oficina"]));
+  resolve(undefined);
+  await hiding;
+  await moderation.hide(admin, { ...business, ...golpe });
+  await moderation.restore(admin, { ...business, reason: "Confirmado" });
+  expect(state.cleared).toEqual(["oficina", "oficina"]);
 });

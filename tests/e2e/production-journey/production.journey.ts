@@ -8,9 +8,12 @@ const token = process.env.SYNTHETIC_JOURNEY_TOKEN ?? "";
 // A rerun keeps GITHUB_RUN_ID, so the attempt number gives each retry a fresh account.
 const run = process.env.GITHUB_RUN_ID ? `${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT ?? "1"}` : String(Date.now());
 const email = `jornada+${run}@tests.tudomacae.com.br`;
+/** The invited newcomer has never had an account, so this journey cannot reuse the owner's. */
+const invitedEmail = `jornada+${run}-convite@tests.tudomacae.com.br`;
 const password = crypto.randomUUID();
-/** The Business this run seeded, deleted with the run's account when the run ends. */
-let seededBusinessId: string | undefined;
+type SeededBusiness = { id: string; title: string; path: string };
+/** The Business this run seeded, deleted with the run's accounts when the run ends. */
+let seeded: SeededBusiness | undefined;
 
 test.beforeAll(() => {
   if (!token) throw new Error("SYNTHETIC_JOURNEY_TOKEN is required.");
@@ -22,6 +25,11 @@ async function authorized(url: string, method = "GET", body?: unknown) {
     ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   if (!response.ok) throw new Error(`${method} ${new URL(url).pathname} answered ${response.status}`);
   return response.json() as Promise<unknown>;
+}
+
+async function seededBusiness() {
+  seeded ??= await authorized(`${api}/api/jornada/negocios`, "POST") as SeededBusiness;
+  return seeded;
 }
 
 /**
@@ -71,9 +79,11 @@ async function shot(page: Page, name: string) {
 test.describe.configure({ mode: "serial" });
 
 // Runs after a failed step too, so the run's test data leaves production as soon as the run ends. The
-// account is created after the seed, so a run that seeded nothing, like the visitor part alone, left nothing.
+// accounts are created after the seed, so a run that seeded nothing, like the visitor part alone, left nothing.
 test.afterAll(async () => {
-  if (seededBusinessId) await authorized(`${api}/api/jornada/limpeza`, "POST", { businessId: seededBusinessId, email });
+  if (!seeded) return;
+  await authorized(`${api}/api/jornada/limpeza`, "POST", { businessId: seeded.id, email });
+  await authorized(`${api}/api/jornada/limpeza`, "POST", { email: invitedEmail });
 });
 
 test("visitante busca um negócio e encontra o contato", async ({ page }) => {
@@ -100,8 +110,7 @@ test("visitante busca um negócio e encontra o contato", async ({ page }) => {
 test("dono cria a conta no pedido, confirma o e-mail e envia o pedido", async ({ page }) => {
   await isolate(page);
   await stubTurnstile(page);
-  const business = await authorized(`${api}/api/jornada/negocios`, "POST") as { id: string; title: string; path: string };
-  seededBusinessId = business.id;
+  const business = await seededBusiness();
   await page.goto(`${business.path}/reivindicar`);
   await shot(page, "dono-01-pedido");
   await click(page.getByRole("button", { name: "Criar conta ou entrar" }));
@@ -168,4 +177,46 @@ test("pessoa com a conta confirmada publica um Anúncio", async ({ page }) => {
   await click(page.getByRole("button", { name: "Publicar anúncio", exact: true }).filter({ visible: true }));
   await expect(page.getByRole("heading", { name: "Seu anúncio está publicado" }).filter({ visible: true })).toBeVisible();
   await shot(page, "anuncio-03-publicado");
+});
+
+test("convidado abre o convite, cadastra o negócio e cria a arte para story", async ({ page }) => {
+  await isolate(page);
+  await stubTurnstile(page);
+  const referrer = await seededBusiness();
+  await page.goto(`/negocios?indicacao=${referrer.id}&utm_source=whatsapp&utm_medium=indicacao&utm_campaign=convite-negocio`);
+  await shot(page, "convite-01-chegada");
+  await click(await waitForHydration(page.getByRole("banner").getByRole("button", { name: "Cadastrar negócio ou serviço", exact: true }).filter({ visible: true })));
+  const dialog = page.getByRole("dialog");
+  await waitForHydration(dialog.getByRole("textbox", { name: "Email" }));
+  await dialog.getByRole("textbox", { name: "Email" }).fill(invitedEmail);
+  await dialog.getByRole("textbox", { name: "Senha" }).fill(password);
+  await dialog.getByRole("checkbox").check();
+  await shot(page, "convite-02-criar-conta");
+  await click(dialog.getByRole("button", { name: "Criar conta", exact: true }));
+
+  const name = page.getByLabel("Nome do negócio", { exact: true }).filter({ visible: true });
+  await expect(name).toBeVisible();
+  await waitForHydration(name);
+  const businessName = `Teste Convite ${run} (não é um negócio real)`;
+  await name.fill(businessName);
+  await page.getByRole("textbox", { name: "Número de contato 1" }).filter({ visible: true }).fill("2200000000");
+  await page.getByRole("checkbox", { name: "WhatsApp para contato 1" }).filter({ visible: true }).check();
+  await page.getByLabel("Categoria da área de atuação", { exact: true }).filter({ visible: true }).selectOption({ label: "Serviços" });
+  await page.getByLabel("Subcategoria da área de atuação", { exact: true }).filter({ visible: true }).selectOption({ label: "Consultoria empresarial" });
+  await click(page.getByRole("button", { name: "Adicionar área", exact: true }).filter({ visible: true }));
+  await shot(page, "convite-03-cadastro-preenchido");
+  await click(page.getByRole("button", { name: "Criar negócio", exact: true }).filter({ visible: true }));
+
+  await expect(page).toHaveURL(/\/minha-conta\/perfis\/[^/]+\/concluido$/u);
+  // Only the invite's cookie, read when the Business is created, gives the welcome points that open the art.
+  const progress = page.getByRole("region", { name: `Próximos passos de ${businessName}` }).filter({ visible: true });
+  await expect(progress.getByText("10 pontos", { exact: true })).toBeVisible();
+  await shot(page, "convite-04-pontos");
+  const kit = page.getByRole("region", { name: `Divulgação de ${businessName}` }).filter({ visible: true });
+  await kit.scrollIntoViewIfNeeded();
+  const download = page.waitForEvent("download");
+  await click(kit.getByRole("button", { name: "Criar arte para story" }));
+  await (await download).saveAs(test.info().outputPath("convite-05-arte-para-story.png"));
+  await expect(kit.getByRole("status")).toContainText("Arte pronta");
+  await shot(page, "convite-06-arte-pronta");
 });

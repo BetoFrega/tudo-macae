@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { createCategory } from "@/features/categories/actions/createCategory";
 import { CategoryForm } from "@tudomacae/categories/ui";
+
+export const metadata: Metadata = { title: "Nova categoria | Tudo Macaé" };
 
 export default function NewCategoryPage() {
   return (

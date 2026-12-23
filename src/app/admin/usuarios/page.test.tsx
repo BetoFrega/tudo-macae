@@ -9,12 +9,14 @@ import AdminUsersPage from "./page";
 vi.mock("@/features/authentication/actions/getCurrentUser", () => ({ getCurrentUser: vi.fn() }));
 vi.mock("@/integrations/authentication/authority", () => ({ workerProcedure: vi.fn() }));
 vi.mock("@/features/users/actions/setRoleClaim", () => ({ setRoleClaim: vi.fn() }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(window.location.search), forbidden: vi.fn(), unauthorized: vi.fn() }));
 
 function admin(uid: string) {
   return { uid, email: `${uid}@example.com`, displayName: undefined, createdAt: undefined, lastSignIn: undefined, isAdmin: true, isEditor: false };
 }
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/");
   vi.clearAllMocks();
   vi.mocked(getCurrentUser).mockResolvedValue({ uid: "me", isAdmin: true } as Awaited<ReturnType<typeof getCurrentUser>>);
   vi.mocked(workerProcedure).mockResolvedValue({ users: [admin("me"), admin("other")] });
@@ -50,6 +52,27 @@ function person(uid: string, fields: { displayName: string | undefined; lastSign
 
 const listedEmails = () =>
   screen.getAllByRole("row").slice(1).map(row => within(row).getAllByRole("cell")[0]!.textContent);
+
+test("lists the accounts of every page the authority returns", async () => {
+  vi.mocked(workerProcedure)
+    .mockResolvedValueOnce({ users: [admin("first")], nextPageToken: "second-page" })
+    .mockResolvedValueOnce({ users: [admin("last")] });
+
+  render(await renderPage());
+
+  expect(listedEmails()).toEqual(["first@example.com", "last@example.com"]);
+  expect(workerProcedure).toHaveBeenLastCalledWith("listUsers", { pageToken: "second-page" });
+});
+
+test("a new sort keeps the search and the filter", async () => {
+  render(await renderPage());
+  await userEvent.type(screen.getByRole("searchbox", { name: "Buscar por nome ou e-mail" }), "other");
+  await userEvent.click(screen.getByRole("button", { name: /^Administradores/u }));
+
+  expect(listedEmails()).toEqual(["other@example.com"]);
+  expect(screen.getByRole("link", { name: "Nome" })).toHaveAttribute("href", "?busca=other&filtro=administradores&ordem=nome&direcao=asc");
+  expect(window.location.search).toBe("?busca=other&filtro=administradores");
+});
 
 describe("sorting by column", () => {
   beforeEach(() => {

@@ -53,7 +53,7 @@ describe("deleteAd", () => {
   });
 
   test("expires the verified persisted placement after deletion", async () => {
-    await expect(deleteAd("ad-1")).resolves.toEqual({ success: true });
+    await expect(deleteAd("ad-1")).resolves.toEqual({ success: true, byAdministrator: false });
 
     expect(verifyAdOwnershipUseCase).toHaveBeenCalledWith({
       id: "ad-1",
@@ -74,6 +74,11 @@ describe("deleteAd", () => {
       "ads-category-category-1",
       "ads-subcategory-subcategory-1",
     ]);
+  });
+
+  test("reports a deletion made by an administrator", async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue({ uid: "admin-1", email: "admin@example.com", emailVerified: true, isAdmin: true, isEditor: false });
+    await expect(deleteAd("ad-1")).resolves.toEqual({ success: true, byAdministrator: true });
   });
 
   test("refuses a visitor before reading or deleting an Ad", async () => {

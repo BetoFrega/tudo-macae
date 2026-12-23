@@ -75,3 +75,9 @@ export async function installUserSession(
     }),
   ).toContainText("Confirme seu e-mail para publicar anúncios.");
 }
+
+/** `installUserSession` expects the unverified-e-mail notice; an account with a confirmed e-mail never sees it. */
+export async function signInVerified(page: Page, credentials: { email: string; password: string }) {
+  const response = await page.request.post("/api/autenticacao/entrar", { headers: { origin: playwrightTarget().origin }, data: credentials });
+  expect((await response.json()).success).toBe(true);
+}

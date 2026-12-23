@@ -9,8 +9,10 @@ export interface AdManagementStore {
   getAll(): Promise<AdData[]>;
   getByUserId(userId: string): Promise<AdData[]>;
   getActiveByProfileId(profileId: string): Promise<AdData[]>;
-  delete(id: string): Promise<void>;
+  /** Resolves with what the owner must be told when someone else deleted the ad. */
+  delete(id: string, reason?: string): Promise<AdRemoval | null>;
 }
+export interface AdRemoval { title: string; reason: string; ownerId?: string }
 export interface CreateAdParams extends CreateAdInput { userId: string; id?: string }
 export interface CreateAdResult { id: string; slug: string }
 export type OwnedAdInput = GetAdInput & { userId: string; isAdmin?: boolean | undefined; includePendingImages?: boolean | undefined };
@@ -30,10 +32,10 @@ export function createAdManagement(dependencies: {
       const id = await store.create({ ...fields, userId: params.userId, slug, status: "active", images: [] });
       return { id, slug };
     },
-    async delete(params: DeleteAdInput) {
-      const { id } = deleteAdSchema.parse(params);
-      if (!await store.getById(id, true)) return;
-      await store.delete(id);
+    async delete(params: DeleteAdInput): Promise<AdRemoval | null> {
+      const { id, reason } = deleteAdSchema.parse(params);
+      if (!await store.getById(id, true)) return null;
+      return store.delete(id, reason);
     },
     async read(params: GetAdInput) {
       return store.getById(getAdSchema.parse(params).id);

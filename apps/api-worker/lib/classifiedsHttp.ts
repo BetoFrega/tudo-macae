@@ -4,6 +4,7 @@ import { createR2BusinessClaimPhotoStore } from "./storage/businessClaimPhotos";
 import { OfferingCatalogError, type CatalogFlagDecision } from "@tudomacae/advertiser-identity/offeringCatalog";
 import { BusinessCatalogCursorError } from "@tudomacae/advertiser-identity/business";
 import { BusinessClaimError } from "@tudomacae/advertiser-identity/businessClaim";
+import { ModerationError } from "@tudomacae/advertiser-identity/moderation";
 import { AdOperationError } from "@tudomacae/ads/operationError";
 import { z } from "zod";
 import { PhotoError } from "@tudomacae/classifieds-photos";
@@ -21,7 +22,8 @@ import type { BusinessClaimMail } from "./businessClaimMail";
 import { purgingCanonicalAnswers } from "./classifiedsCanonical";
 import { publishingSearchChanges, type SiteSearchChangeQueue } from "./siteSearchChanges";
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
-import { readAdministratorEmails, readIdentityAccount } from "./db/identityAccounts";
+import { createRoleChangeHistory } from "./db/roles";
+import { readAccountNames, readAdministratorEmails, readIdentityAccount } from "./db/identityAccounts";
 import { StoredClassifiedsDataError } from "./db/classifiedsSupport";
 import { persistenceFor } from "./db/testFixtures";
 import { validationDiagnostic } from "@tudomacae/classifieds-client/validationDiagnostic";
@@ -33,6 +35,7 @@ function catalogError(error: unknown) {
   if (error instanceof BusinessClaimError) return { name: "BusinessClaimError", code: error.outcome, details: { fieldErrors: error.fieldErrors } };
   if (error instanceof PublicationRequirementError) return { name: error.name, code: error.requirement, details: { missing: error.missing } };
   if (error instanceof AdOperationError) return { name: error.name, code: error.code, details: {} };
+  if (error instanceof ModerationError) return { name: error.name, code: error.code, details: {} };
   if (error instanceof PhotoError) return { name: error.name, code: error.code, details: {} };
   return undefined;
 }
@@ -57,10 +60,10 @@ export function classifiedsError(error: unknown) {
 }
 
 function isForbidden({ name, code }: ClassifiedsErrorShape) {
-  return (["OfferingCatalogError", "BusinessClaimError"].includes(name) && code === "authorization") || name === "AdvertiserProfileAccessError" || (["AdOperationError", "PhotoError"].includes(name) && code === "forbidden");
+  return (["OfferingCatalogError", "BusinessClaimError"].includes(name) && code === "authorization") || name === "AdvertiserProfileAccessError" || (["AdOperationError", "PhotoError", "ModerationError"].includes(name) && code === "forbidden");
 }
 
-const conflictNames = ["AdOperationError", "IdempotencyConflict", "PersistenceConflict", "AdvertiserProfileRevisionConflict", "AdvertiserProfileCreationPayloadConflict", "AdvertiserIdentityTypeConflict"];
+const conflictNames = ["AdOperationError", "ModerationError", "IdempotencyConflict", "PersistenceConflict", "AdvertiserProfileRevisionConflict", "AdvertiserProfileCreationPayloadConflict", "AdvertiserIdentityTypeConflict"];
 
 function isConflict({ name, code }: ClassifiedsErrorShape) {
   return (["OfferingCatalogError", "BusinessClaimError"].includes(name) && code === "conflict") || conflictNames.includes(name) || (name === "PhotoError" && ["conflict", "retired"].includes(code ?? ""));
@@ -68,14 +71,14 @@ function isConflict({ name, code }: ClassifiedsErrorShape) {
 
 function procedureCode(error: ClassifiedsErrorShape) {
   if (isForbidden(error)) return "FORBIDDEN";
-  if (error.name === "AdOperationError" && error.code === "not-found") return "NOT_FOUND";
+  if (["AdOperationError", "ModerationError"].includes(error.name) && error.code === "not-found") return "NOT_FOUND";
   if (error.name === "PhotoError" && error.code === "unavailable") return "INTERNAL_SERVER_ERROR";
   return isConflict(error) ? "CONFLICT" : "BAD_REQUEST";
 }
 
 /** Only domain errors carry messages written for people; everything else gets the generic message. */
 function hasPublicMessage(cause: unknown): cause is Error {
-  return cause instanceof OfferingCatalogError || cause instanceof BusinessClaimError || cause instanceof BusinessCatalogCursorError || cause instanceof CategoryManagementError || cause instanceof AdvertiserProfileAdministrationError || cause instanceof PublicationRequirementError || cause instanceof PhotoError || cause instanceof AdOperationError;
+  return cause instanceof OfferingCatalogError || cause instanceof BusinessClaimError || cause instanceof BusinessCatalogCursorError || cause instanceof CategoryManagementError || cause instanceof AdvertiserProfileAdministrationError || cause instanceof PublicationRequirementError || cause instanceof PhotoError || cause instanceof AdOperationError || cause instanceof ModerationError;
 }
 
 export async function classifiedsProcedure<T>(operation: () => Promise<T>) {
@@ -127,6 +130,7 @@ export function classifiedsCapabilitiesFor(actor: ClassifiedsActor | undefined, 
     photoUrl: dependencies.photoUrl, photos: dependencies.photos, offeringFlag: dependencies.offeringFlag, database: dependencies.database,
     ...(dependencies.recordOfferEvent ? { recordOfferEvent: dependencies.recordOfferEvent } : {}),
     ...(dependencies.sendMail ? { sendMail: dependencies.sendMail, publicOrigin: env.PUBLIC_APP_ORIGIN, administratorEmails: () => readAdministratorEmails(dependencies.accounts) } : {}),
+    moderationAccounts: { find: ids => readAccountNames(dependencies.accounts, ids), roleChanges: createRoleChangeHistory(dependencies.accounts) },
     referralProgramReleased: () => businessReferralProgramReleased(env.FLAGS),
     // Deployments without BUSINESS_CLAIM_PHOTOS_BUCKET drop the binding, so the declared type overstates its presence.
     ...(env.BUSINESS_CLAIM_PHOTOS as R2Bucket | undefined ? { claimPhotos: createR2BusinessClaimPhotoStore(env.BUSINESS_CLAIM_PHOTOS) } : {}),

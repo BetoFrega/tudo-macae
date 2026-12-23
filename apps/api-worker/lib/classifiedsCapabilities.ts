@@ -6,13 +6,14 @@ import { createClassifiedsIdentityTrashOperations } from "./db/classifiedsIdenti
 import { createClassifiedsOfferings } from "./classifiedsOfferings";
 import { createClassifiedsBusinessClaims } from "./classifiedsBusinessClaims";
 import { createClassifiedsBusinessInvitationStore } from "./db/classifiedsBusinessInvitations";
-import { businessClaimMails, type BusinessClaimMail } from "./businessClaimMail";
+import type { BusinessClaimMail } from "./businessClaimMail";
+import { createBusinessClaimNotifier } from "./businessClaimNotifier";
+import { createClassifiedsModeration, createModerationNotifier, notifyingIdentityDeletion, type ModerationAccounts } from "./classifiedsModeration";
 import type { BusinessClaimPhotoStore } from "@tudomacae/advertiser-identity/businessClaim";
 import type { CatalogFlagDecision } from "@tudomacae/advertiser-identity/offeringCatalog";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createClassifiedsAds } from "./classifiedsAds";
-import { isSyntheticJourneyEmail } from "./humanChallenge";
 import type { OfferEvent } from "./offerEvents";
 import type { ClassifiedsPhotos } from "./classifiedsPhotoHttp";
 import supportedIcons from "./supportedIcons.json";
@@ -55,11 +56,6 @@ function actorOfferEvents(actor: ClassifiedsActor | undefined, record: ((event: 
   return (event: OfferEvent) => record?.({ ...event, ...internal });
 }
 
-/** A production journey's claim would page the administrators every day; owners are still told. */
-function withoutJourneyPages<T extends object>(actor: ClassifiedsActor | undefined, notices: T[]) {
-  return isSyntheticJourneyEmail(actor?.email) ? notices.filter(notice => !("audience" in notice)) : notices;
-}
-
 /** Only verified actors enter this composition: HTTP authentication builds them, and `syntheticJourney.ts` holds the one fixed actor. */
 export function createClassifiedsCapabilities(dependencies: {
   persistence: ClassifiedsPersistence; actor?: ClassifiedsActor; correlationId: string;
@@ -73,6 +69,8 @@ export function createClassifiedsCapabilities(dependencies: {
   publicOrigin?: string;
   /** Addresses of the active administrators; absent, new claims reach only the review queue. */
   administratorEmails?: () => Promise<string[]>;
+  /** Names and addresses behind account ids, and role changes; absent, owners get no moderation notice. */
+  moderationAccounts?: ModerationAccounts;
   /** Private storage for claim photos; absent makes photo claims unavailable. */
   claimPhotos?: BusinessClaimPhotoStore;
   /** The `business-claim-photo` release decision; absent keeps photo claims closed. */
@@ -85,7 +83,9 @@ export function createClassifiedsCapabilities(dependencies: {
   const now = dependencies.now ?? Date.now;
   const newId = dependencies.newId ?? randomUUID;
   const recordOfferEvent = actorOfferEvents(actor, dependencies.recordOfferEvent);
-  const ads = createClassifiedsAds({ ...dependencies, now, newId, recordOfferEvent });
+  const notifyModeration = createModerationNotifier({ ...dependencies, now });
+  const moderation = createClassifiedsModeration({ ...dependencies, now, notify: notifyModeration });
+  const ads = createClassifiedsAds({ ...dependencies, now, newId, recordOfferEvent, notifyModeration });
   const digest = (value: string) => createHash("sha256").update(value).digest("hex");
   const taxonomy = createClassifiedsCategoryStores({ persistence, actorId: actor?.uid ?? "", now, newId });
   const management = createCategoryManagement({ store: taxonomy.management, slugify, isSupportedIcon: name => icons.has(name) });
@@ -116,25 +116,7 @@ export function createClassifiedsCapabilities(dependencies: {
   const businessClaims = createClassifiedsBusinessClaims({ persistence, now, newId,
     photos: dependencies.claimPhotos, photosReleased: dependencies.claimPhotosReleased, contestsReleased: dependencies.claimContestsReleased,
     claimed: ({ businessId, ownerId }) => dependencies.recordOfferEvent?.({ name: "business_claimed", actorId: ownerId, identityId: businessId, identityType: "business" }),
-    notify: async (all) => {
-      const { sendMail, publicOrigin } = dependencies;
-      if (!sendMail || !publicOrigin) return;
-      const notices = withoutJourneyPages(actor, all);
-      let administrators: string[] = [];
-      let unresolved = 0;
-      if (notices.some(notice => "audience" in notice)) {
-        try {
-          administrators = await dependencies.administratorEmails?.() ?? [];
-        }
-        catch {
-          unresolved = 1;
-        }
-      }
-      const sent = await Promise.allSettled(notices.flatMap(notice => businessClaimMails(notice, publicOrigin, administrators)).map(sendMail));
-      const failed = sent.filter(result => result.status === "rejected").length + unresolved;
-      // The review already committed; a failed notice is reported, never retried by repeating the review.
-      if (failed > 0) console.warn(JSON.stringify({ severity: "WARNING", event: "business_claim_notice_failed", service: "api-worker", environment: dependencies.environment ?? "unknown", release: dependencies.release ?? "unknown", correlationId: dependencies.correlationId, outcome: "failed", count: failed }));
-    } });
+    notify: createBusinessClaimNotifier(dependencies) });
   const subcategories = createSubcategoryLifecycle({ subcategories: taxonomy.subcategories, activityAreas: { removeAll: profiles.removeActivityArea } });
   const categories = createCategoryLifecycle({ categories: taxonomy.categories, subcategories });
   const administration = createAdvertiserProfileAdministration({ store: createClassifiedsAdministrationStore({ persistence, now, newId, digest, photoUrl: dependencies.photoUrl }), now, digestConfirmationEvidence: digest });
@@ -244,7 +226,7 @@ export function createClassifiedsCapabilities(dependencies: {
       authenticated();
       return profiles.classify({ ...fields.parse(input), userId: authenticated().uid } as Parameters<typeof profiles.classify>[0]);
     },
-    "profiles.identity.delete": input => identityDeletion.delete(adminInput(input)),
+    "profiles.identity.delete": input => notifyingIdentityDeletion({ persistence, notify: notifyModeration, remove: identityDeletion.delete }, adminInput(input)),
     ...identityTrash.writes,
     "profiles.admin.create": input => administration.create(adminInput(input)),
     "profiles.admin.update": input => administration.update(adminInput(input)),
@@ -276,6 +258,10 @@ export function createClassifiedsCapabilities(dependencies: {
       if (operation === "claims.contestable") return businessClaims.readPublic(input);
       if (operation.startsWith("claims.")) return businessClaims.read(operation, input, authenticated());
       if (operation.startsWith("favorites.")) return favorites.read(operation, input, authenticated());
+      if (operation.startsWith("moderation.")) {
+        administrator();
+        return moderation.read(operation, input);
+      }
       return readHandlers[operation]?.(input);
     },
     async write(operation: ClassifiedsWriteOperation, input: unknown) {
@@ -287,6 +273,7 @@ export function createClassifiedsCapabilities(dependencies: {
       if (operation.startsWith("offerings.")) return offerings.write(operation, input, authenticated());
       if (operation.startsWith("claims.")) return businessClaims.write(operation, input, authenticated());
       if (operation.startsWith("favorites.")) return favorites.write(operation, input, authenticated());
+      if (operation.startsWith("moderation.")) return moderation.write(operation, input, authenticated());
       const handler = writeHandlers[operation];
       if (handler) return handler(input);
       administrator();

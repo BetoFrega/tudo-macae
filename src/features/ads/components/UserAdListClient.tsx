@@ -7,7 +7,7 @@ import { deletePendingPublication } from "../actions/publication";
 import { useState } from "react";
 import { Button } from "@tudomacae/react-primitives/button";
 import { notifyAccountReminderChanged } from "@/features/authentication/accountReminderEvents";
-import type { AdImage, AdStatus } from "@tudomacae/ads/types";
+import type { AdImage, AdStatus, ModerationHide } from "@tudomacae/ads/types";
 import { UserAdCard } from "./UserAdCard";
 
 type FilterOption = "all" | AdStatus | "pending" | "profile";
@@ -31,6 +31,8 @@ interface AdWithCategories {
   categoryName: string;
   subcategoryName: string;
   images?: (AdImage & { url: string })[];
+  moderation?: ModerationHide;
+  businessHidden?: boolean;
 }
 
 interface UserAdListClientProps {
@@ -192,6 +194,8 @@ export function UserAdListClient({ ads, publications = [] }: UserAdListClientPro
                   status={ad.status}
                   createdAt={ad.createdAt}
                   imageUrl={ad.images?.[0]?.url}
+                  moderation={ad.moderation}
+                  businessHidden={ad.businessHidden}
                 />
               ))}
             </div>

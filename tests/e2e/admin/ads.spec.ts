@@ -1,4 +1,3 @@
-import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { expect, test } from "../_helpers/fixtures/readonly-category-test";
 import { click } from "../_helpers/click";
 
@@ -28,7 +27,7 @@ test.describe("Admin Ads", () => {
       await expect.soft(adminAdsPage.createdAtColumnHeader).toBeVisible();
       await expect.soft(adminAdsPage.statusColumnHeader).toBeVisible();
       await expect(
-        pageObject(adminAdsPage.page).getByRole("link", { name: adFixture.title }),
+        adminAdsPage.getAdLink(adFixture.title),
       ).toBeVisible();
     });
 

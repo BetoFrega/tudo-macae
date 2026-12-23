@@ -1,0 +1,100 @@
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import { advertiserProfileAuditRetentionMs } from "@tudomacae/advertiser-identity/administration";
+import type { AdministrativeHistoryRecord, HistorySource } from "@tudomacae/advertiser-identity/administrativeHistory";
+import { identityTypeOf } from "@tudomacae/advertiser-identity/model";
+import type { ModerationAudit, ModerationStore, ModerationTarget } from "@tudomacae/advertiser-identity/moderation";
+import { hasCompletedPublication } from "@tudomacae/ads/visibility";
+import type { ClassifiedsPersistence, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
+import { asBody } from "@tudomacae/classifieds-persistence/records";
+import { data } from "./classifiedsAdsRecords";
+import { allRecords, jsonValue, parseStored, profileData } from "./classifiedsSupport";
+
+const moderationAuditNamespace = "content_moderation";
+
+/** Writes one audit in the caller's transaction, so no decision commits without its record. */
+export async function recordModerationAudit(tx: Transaction, audit: ModerationAudit) {
+  const id = randomUUID();
+  await tx.read("audit", id, moderationAuditNamespace);
+  tx.put({ kind: "audit", namespace: moderationAuditNamespace, id, body: asBody(jsonValue({ ...audit, createdAt: audit.at, expiresAt: audit.at + advertiserProfileAuditRetentionMs })) });
+}
+
+function businessTarget(record: StoredRecord): ModerationTarget {
+  const profile = profileData(record);
+  return {
+    title: profile.title, personal: identityTypeOf(profile) === "personal", profileId: record.id, areas: profile.activityAreas ?? [],
+    ...(profile.userId ? { ownerId: profile.userId } : {}), ...(profile.moderation ? { moderation: profile.moderation } : {}),
+  };
+}
+
+async function adTarget(record: StoredRecord, tx: Transaction): Promise<ModerationTarget | null> {
+  const ad = data(record);
+  if (!hasCompletedPublication(ad) || ad.deleting) return null;
+  const profile = ad.advertiserProfileId ? await tx.read("profile", ad.advertiserProfileId) : null;
+  const ownerId = ad.advertiserProfileId ? profile && profileData(profile).userId : ad.userId;
+  return {
+    title: ad.title, personal: false, areas: [{ categoryId: ad.categoryId, subcategoryId: ad.subcategoryId }],
+    ...(ad.advertiserProfileId ? { profileId: ad.advertiserProfileId } : {}),
+    ...(ownerId ? { ownerId } : {}), ...(ad.moderation ? { moderation: ad.moderation } : {}),
+  };
+}
+
+export function createClassifiedsModerationStore(persistence: ClassifiedsPersistence): ModerationStore {
+  return {
+    async change({ kind, id }, decide) {
+      await persistence.transact(null, async (tx) => {
+        const record = await tx.read(kind === "ad" ? "ad" : "profile", id);
+        const target = record && (kind === "ad" ? await adTarget(record, tx) : businessTarget(record));
+        const change = decide(target);
+        if (!record || !change) return null;
+        const { moderation: _previous, ...body } = record.body;
+        tx.put({ ...record, body: asBody(jsonValue({ ...body, ...(change.moderation ? { moderation: change.moderation } : {}) })) });
+        await recordModerationAudit(tx, change.audit);
+        return null;
+      });
+    },
+    async adsOf(businessId) {
+      return (await allRecords(persistence, { kind: "ad", profileId: businessId })).items.map(record => record.id);
+    },
+  };
+}
+
+const moderationAudit = z.object({
+  operation: z.enum(["hide", "restore", "keep", "request_review", "delete"]), actorId: z.string(), targetKind: z.enum(["business", "ad"]),
+  targetId: z.string(), title: z.string(), reason: z.string(), createdAt: z.number(),
+});
+const claimAudit = z.object({ actorId: z.string(), businessId: z.string(), title: z.string().optional(), outcome: z.enum(["approved", "rejected"]), reason: z.string().optional(), createdAt: z.number() });
+const profileDeletionAudit = z.object({ actorId: z.string(), profileId: z.string(), title: z.string().optional(), reason: z.string().optional(), createdAt: z.number() });
+
+function historyRecord(record: StoredRecord): AdministrativeHistoryRecord {
+  const id = `${record.namespace ?? ""}:${record.id}`;
+  if (record.namespace === moderationAuditNamespace) {
+    const audit = parseStored(moderationAudit, record.body);
+    return { id, at: audit.createdAt, operation: audit.operation === "delete" ? "delete_ad" : audit.operation, actorId: audit.actorId, reason: audit.reason,
+      target: { kind: audit.targetKind, id: audit.targetId, title: audit.title } };
+  }
+  const claim = record.namespace === "business_claim_review" ? parseStored(claimAudit, record.body) : undefined;
+  const audit = claim ? { ...claim, profileId: claim.businessId } : parseStored(profileDeletionAudit, record.body);
+  return { id, at: audit.createdAt, operation: claim ? claim.outcome === "approved" ? "claim_approved" : "claim_rejected" : "delete_profile", actorId: audit.actorId,
+    ...(audit.reason ? { reason: audit.reason } : {}), target: { kind: "business", id: audit.profileId, ...(audit.title ? { title: audit.title } : {}) } };
+}
+
+/** Moderation, claim reviews and deletions, newest first, from the audits each decision already commits. */
+export function createClassifiedsHistorySource(persistence: ClassifiedsPersistence): HistorySource {
+  return {
+    async read({ after: start, limit }) {
+      const records: StoredRecord[] = [];
+      let after = start;
+      // A page may stop at its byte budget, so only an absent `next` proves the end.
+      do {
+        const page = await persistence.page({ kind: "audit", administrativeHistory: true, order: "createdDesc", limit: limit - records.length, ...(after ? { after } : {}) });
+        records.push(...page.items);
+        after = page.next;
+      } while (after && records.length < limit);
+      return {
+        items: records.map(record => ({ record: historyRecord(record), position: JSON.stringify([record.body.createdAt!, record.namespace ?? "", record.id]) })),
+        more: after !== undefined,
+      };
+    },
+  };
+}

@@ -53,6 +53,17 @@ export async function readAdministratorEmails(database: D1Database): Promise<str
   return results.map(row => row.email);
 }
 
+/** Names and addresses of the accounts that still exist among `ids`. */
+export async function readAccountNames(database: D1Database, ids: string[]): Promise<Map<string, { name?: string; email: string }>> {
+  if (!ids.length) return new Map();
+  // One bound value keeps the statement within D1's parameter limit for any page size.
+  const { results } = await database
+    .prepare("SELECT id,name,email FROM user WHERE id IN (SELECT value FROM json_each(?))")
+    .bind(JSON.stringify(ids))
+    .all<{ id: string; name: string; email: string }>();
+  return new Map(results.map(row => [row.id, { ...(row.name ? { name: row.name } : {}), email: row.email }]));
+}
+
 /** Production-journey accounts created at or before `createdBefore`; `createdAt` is stored either as epoch ms or as text. */
 export async function readExpiredSyntheticAccountIds(database: D1Database, createdBefore: number, limit: number): Promise<string[]> {
   const { results } = await database

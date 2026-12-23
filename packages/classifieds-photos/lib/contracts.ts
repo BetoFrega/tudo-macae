@@ -32,8 +32,8 @@ export const photoUploadQuotaSchema = z.object({
 export type PhotoUploadQuota = z.infer<typeof photoUploadQuotaSchema>;
 export interface PhotoOwner {
   id: string; kind: "ad" | "profile"; userId?: string | undefined; revision: number; deleting?: boolean | undefined;
-  /** The owning identity is in the trash: its photos leave public delivery with its pages. */
-  trashed?: boolean | undefined;
+  /** In the trash or hidden by an administrator, itself or through its identity: photos leave public delivery with the pages. */
+  hidden?: boolean | undefined;
   publicationState?: string | undefined; photoPath?: string | undefined; images: { id: string; path: string; order: number; pending?: boolean | undefined; title?: string | undefined; description?: string | undefined }[];
   reservations: { path: string; expiresAt?: number | undefined }[];
 }

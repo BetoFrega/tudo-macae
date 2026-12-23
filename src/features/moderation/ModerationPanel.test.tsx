@@ -1,0 +1,69 @@
+// @vitest-environment jsdom
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, expect, test, vi } from "vitest";
+import { ModerationNotice } from "./ModerationNotice";
+import { ModerationPanel } from "./ModerationPanel";
+
+const mocks = vi.hoisted(() => ({ moderate: vi.fn(), requestModerationReview: vi.fn(), refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
+vi.mock("./actions", () => ({ moderate: mocks.moderate, requestModerationReview: mocks.requestModerationReview }));
+
+const hidden = { hiddenAt: Date.UTC(2026, 11, 20, 15), reason: "Golpe" };
+beforeEach(() => vi.clearAllMocks());
+
+test("an administrator hides only with a reason and keeps it on failure", async () => {
+  mocks.moderate.mockResolvedValueOnce({ success: false, error: "Tente novamente." }).mockResolvedValueOnce({ success: true });
+  const user = userEvent.setup();
+  render(<ModerationPanel kind="business" id="oficina" hasOwner />);
+
+  await user.click(screen.getByRole("button", { name: "Ocultar negócio" }));
+  const reason = screen.getByLabelText("Motivo");
+  expect(screen.getByRole("alert")).toHaveTextContent("Informe o motivo.");
+  expect(reason).toHaveFocus();
+  expect(mocks.moderate).not.toHaveBeenCalled();
+
+  await user.type(reason, "Golpe");
+  await user.click(screen.getByRole("button", { name: "Ocultar negócio" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Tente novamente.");
+  expect(reason).toHaveValue("Golpe");
+  await user.click(screen.getByRole("button", { name: "Ocultar negócio" }));
+
+  expect(await screen.findByText("O negócio foi ocultado.")).toBeVisible();
+  expect(mocks.moderate).toHaveBeenLastCalledWith("hide", { kind: "business", id: "oficina", reason: "Golpe" });
+  expect(mocks.refresh).toHaveBeenCalledOnce();
+});
+
+test("a pending review request can be answered by restoring or by keeping the content hidden", async () => {
+  mocks.moderate.mockResolvedValue({ success: true });
+  const { rerender } = render(<ModerationPanel kind="ad" id="ad-1" moderation={{ ...hidden, review: { message: "Sou eu", requestedAt: hidden.hiddenAt } }} hasOwner />);
+  expect(screen.getByText(/Sou eu/u)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Restaurar anúncio" })).toBeVisible();
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText("Motivo"), "Falta prova");
+  await user.click(screen.getByRole("button", { name: "Manter oculto" }));
+  expect(mocks.moderate).toHaveBeenCalledWith("keep", { kind: "ad", id: "ad-1", reason: "Falta prova" });
+
+  rerender(<ModerationPanel kind="ad" id="ad-1" moderation={hidden} hasOwner={false} />);
+  expect(screen.queryByRole("button", { name: "Manter oculto" })).not.toBeInTheDocument();
+  expect(screen.getByText(/não tem dono/u)).toBeVisible();
+});
+
+test("the owner reads the reason and asks for a review once", async () => {
+  mocks.requestModerationReview.mockResolvedValue({ success: true });
+  const user = userEvent.setup();
+  const { rerender } = render(<ModerationNotice kind="business" id="oficina" title="Oficina" moderation={hidden} />);
+  expect(screen.getByText("Motivo: Golpe")).toBeVisible();
+
+  await user.click(screen.getByRole("button", { name: "Pedir revisão: Oficina" }));
+  await user.click(screen.getByRole("button", { name: "Enviar pedido" }));
+  expect(screen.getByRole("alert")).toHaveTextContent("Explique por que");
+  await user.type(screen.getByLabelText("Por que deve voltar para o site?"), "Sou eu");
+  await user.click(screen.getByRole("button", { name: "Enviar pedido" }));
+  expect(mocks.requestModerationReview).toHaveBeenCalledWith({ kind: "business", id: "oficina", message: "Sou eu" });
+  expect(await screen.findByText(/Pedido enviado/u)).toBeVisible();
+
+  rerender(<ModerationNotice kind="business" id="oficina" title="Oficina" moderation={{ ...hidden, review: { message: "Sou eu", requestedAt: hidden.hiddenAt } }} />);
+  expect(screen.getByText(/Você pediu revisão em/u)).toBeVisible();
+  expect(screen.queryByRole("button", { name: /Pedir revisão/u })).not.toBeInTheDocument();
+});

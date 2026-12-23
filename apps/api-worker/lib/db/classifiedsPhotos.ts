@@ -16,7 +16,7 @@ function stored<T>(parse: () => T): T {
 const namespace = "classifieds_photos";
 const ownerSchema = z.looseObject({
   userId: z.string().optional(), advertiserProfileId: z.string().optional(), revision: z.number().int().positive().default(1),
-  deleting: z.boolean().optional(), trashedAt: z.number().optional(), publicationState: z.string().optional(), photoPath: z.string().optional(),
+  deleting: z.boolean().optional(), trashedAt: z.number().optional(), moderation: z.unknown().optional(), publicationState: z.string().optional(), photoPath: z.string().optional(),
   images: z.array(z.looseObject({ id: z.string().default(""), path: z.string(), order: z.number().default(0), pending: z.boolean().optional(), title: z.string().optional(), description: z.string().optional() })).default([]),
   pendingImageUploadReservations: z.array(z.object({ path: z.string(), expiresAt: z.number().optional() })).default([]),
 });
@@ -31,16 +31,16 @@ export function createD1PhotoStore(database: D1Database, persistence: Classified
         const body = stored(() => ownerSchema.parse(record.body));
         let userId = body.userId;
         let deleting = body.deleting;
-        let trashed = body.trashedAt !== undefined;
+        let hidden = body.trashedAt !== undefined || body.moderation !== undefined;
         if (kind === "ad" && body.advertiserProfileId) {
           const profile = await read("profile", body.advertiserProfileId);
           if (!profile) return null;
           const identity = stored(() => ownerSchema.parse(profile.body));
           userId = identity.userId;
           deleting ||= identity.deleting;
-          trashed ||= identity.trashedAt !== undefined;
+          hidden ||= identity.trashedAt !== undefined || identity.moderation !== undefined;
         }
-        const owner: PhotoOwner = { id, kind, revision: body.revision, userId, deleting, trashed,
+        const owner: PhotoOwner = { id, kind, revision: body.revision, userId, deleting, hidden,
           publicationState: body.publicationState, photoPath: body.photoPath, images: body.images, reservations: body.pendingImageUploadReservations };
         return owner;
       },

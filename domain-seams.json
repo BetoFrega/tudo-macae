@@ -579,6 +579,29 @@
     "remainingOperations": []
   },
   {
+    "id": "advertiser-identity-moderation",
+    "entry": "packages/advertiser-identity/moderation.ts",
+    "factory": "createModeration",
+    "operations": [
+      "hide",
+      "restore",
+      "keep",
+      "requestReview"
+    ],
+    "probe": "packages/advertiser-identity/tests/moderation.probe.ts",
+    "remainingOperations": []
+  },
+  {
+    "id": "advertiser-identity-administrative-history",
+    "entry": "packages/advertiser-identity/administrativeHistory.ts",
+    "factory": "createAdministrativeHistory",
+    "operations": [
+      "read"
+    ],
+    "probe": "packages/advertiser-identity/tests/administrativeHistory.probe.ts",
+    "remainingOperations": []
+  },
+  {
     "id": "advertiser-identity-trash",
     "entry": "packages/advertiser-identity/identityTrash.ts",
     "factory": "createAdvertiserIdentityTrash",

@@ -23,7 +23,8 @@ export function createClassifiedsAdContext(dependencies: ClassifiedsAdDependenci
     const ad = data(record);
     const profile = ad.advertiserProfileId ? await tx.read("profile", ad.advertiserProfileId) : null;
     authority.authorize(ad, profile?.body ?? null, allowAdmin);
-    return ad;
+    // Read from the Negócio, never stored on the ad, so restoring it cannot leave ads behind.
+    return { ...ad, ...(profile?.body.moderation === undefined ? {} : { businessHidden: true }) };
   }
   async function readAll(query: Parameters<typeof persistence.page>[0]) {
     for (let attempt = 0; ; attempt++) {

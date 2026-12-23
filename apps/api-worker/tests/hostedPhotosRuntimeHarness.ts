@@ -36,7 +36,7 @@ beforeEach(async () => {
     env: { CLASSIFIEDS_DB: { type: "d1", id: "hosted" }, IMAGES: { type: "images" } },
     manifest: { mainModule: "worker.js", modules: { "worker.js": { type: "esm", contents: "export default { fetch() { return new Response('ok'); } };" } }, modulesRoot: directory },
   } }] };
-  await copyMigratedDatabase(options, join(templates, "template"), "CLASSIFIEDS_DB", ["0001_classifieds.sql", "0002_classifieds_lookups.sql", "0003_classifieds_photos.sql", "0004_classifieds_ad_order.sql", "0005_classifieds_cleanup_handoffs.sql"]);
+  await copyMigratedDatabase(options, join(templates, "template"), "CLASSIFIEDS_DB", ["0001_classifieds.sql", "0002_classifieds_lookups.sql", "0003_classifieds_photos.sql", "0004_classifieds_ad_order.sql", "0005_classifieds_cleanup_handoffs.sql", "0011_classifieds_moderation.sql"]);
   runtime = new Miniflare(options);
   await runtime.ready;
 });

@@ -1,0 +1,22 @@
+import type { ModerationAudit, ModerationNotice, ModerationStore, ModerationTarget } from "../moderation";
+
+export function moderationFixture(target: Partial<ModerationTarget> = {}) {
+  const state = {
+    target: { title: "Oficina", personal: false, ownerId: "owner", profileId: "oficina", areas: [], ...target } as ModerationTarget | null,
+    audits: [] as ModerationAudit[], notices: [] as ModerationNotice[],
+  };
+  const store: ModerationStore = {
+    async change(_ref, decide) {
+      const change = decide(state.target);
+      if (!change || !state.target) return;
+      const { moderation: _previous, ...rest } = state.target;
+      state.target = { ...rest, ...(change.moderation ? { moderation: change.moderation } : {}) };
+      state.audits.push(change.audit);
+    },
+    adsOf: async () => ["ad-1", "ad-2"],
+  };
+  return { state, dependencies: { store, now: () => 10, notify: async (notices: ModerationNotice[]) => void state.notices.push(...notices) } };
+}
+export const admin = { uid: "admin", admin: true };
+export const owner = { uid: "owner", admin: false };
+export const business = { kind: "business" as const, id: "oficina" };

@@ -7,6 +7,7 @@ import { Card, CardContent, CardFooter, CardHeader } from "@tudomacae/react-prim
 import { getTrashedAdvertiserProfiles, getUserAdvertiserProfiles } from "@/features/advertiser-profile/actions/getUserAdvertiserProfiles";
 import { RestoreProfileButton, TrashProfileButton } from "@/features/advertiser-profile/components/ProfileTrashControls";
 import { assessBusinessReferralsUseCase, assessBusinessesUseCase } from "@/packages/classifieds-api";
+import { ModerationNotice } from "@/features/moderation/ModerationNotice";
 import { identityTrashPurgeAt } from "@tudomacae/advertiser-identity/identityTrash";
 import { formatSaoPauloDate } from "@tudomacae/civil-time";
 import { businessReferralProgramVisible } from "@/integrations/advertiser-identity/businessReferralVisibility";
@@ -203,7 +204,9 @@ function ProfileCard({ profile, business, missing, referral }: {
         </div>
       </CardHeader>
       <CardContent className="flex flex-1 flex-col gap-4">
-        <CatalogVisibility visible={Boolean(business)} missing={missing} />
+        {profile.moderation
+          ? <ModerationNotice kind="business" id={profile.id} title={title} moderation={profile.moderation} />
+          : <CatalogVisibility visible={Boolean(business)} missing={missing} />}
         <p className="
           text-sm/relaxed wrap-anywhere whitespace-pre-line
           text-muted-foreground
@@ -216,7 +219,7 @@ function ProfileCard({ profile, business, missing, referral }: {
       </CardContent>
       <CardFooter className="mx-6 flex-col gap-2 border-t px-0 pt-4">
         {business && <BusinessLink business={business} title={title} />}
-        <EditProfileLink profileId={profile.id} title={title} listed={Boolean(business)} />
+        <EditProfileLink profileId={profile.id} title={title} listed={Boolean(business ?? profile.moderation)} />
         <TrashProfileButton profileId={profile.id} title={title} />
       </CardFooter>
     </Card>

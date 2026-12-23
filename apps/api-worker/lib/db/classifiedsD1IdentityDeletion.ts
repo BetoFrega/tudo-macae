@@ -41,7 +41,7 @@ export function createD1IdentityDeletion(
       activeReservations: artifacts.activeReservations + (profile ? profileReservations(stored(profile).body, now) : 0),
     };
   }
-  function deletionStatements(input: IdentityDeletionCommand<Json>, plan: DeletionPlan, audit: IdentityDeletionAudit, token: string) {
+  function deletionStatements(input: IdentityDeletionCommand<Json>, plan: DeletionPlan, audit: IdentityDeletionAudit & { title: string }, token: string) {
     const operationId = createHash("sha256").update(stableJson([input.intent.actorId, input.intent.key])).digest("hex");
     const correlation = identifier(input.correlationId ?? operationId);
     const photoOperationId = identifier(input.photoOperationId ?? `${operationId}:photo`);
@@ -63,7 +63,7 @@ export function createD1IdentityDeletion(
       sql("DELETE FROM classifieds_records WHERE kind = 'ad' AND profile_id = ?", input.profileId),
       sql("DELETE FROM classifieds_records WHERE kind IN ('profile','catalog') AND namespace = '' AND id = ?", input.profileId),
       sql(`INSERT INTO classifieds_records (kind, id, body, version) VALUES ('audit', ?, ?, lower(hex(randomblob(16))))`,
-        operationId, stableJson({ operation: input.intent.operation, actorId: input.intent.actorId, profileId: input.profileId, correlationId: correlation, at: input.now, expiresAt: plan.auditExpiresAt, ...audit, result: input.result })),
+        operationId, stableJson({ operation: input.intent.operation, actorId: input.intent.actorId, profileId: input.profileId, correlationId: correlation, at: input.now, createdAt: input.now, expiresAt: plan.auditExpiresAt, ...audit, result: input.result })),
     ];
   }
   async function commitDeletion<T extends Json>(statements: D1PreparedStatement[], deletionIntent: OperationIntent, result: T) {
@@ -95,7 +95,7 @@ export function createD1IdentityDeletion(
     const plan = await deletionPolicy.plan(current, input.now);
     const token = crypto.randomUUID();
     return commitDeletion([
-      ...deletionStatements(input, plan, audit, token),
+      ...deletionStatements(input, plan, { ...audit, title: String(current.profile.body.title ?? "") }, token),
       receipt(deletionIntent, input.result),
       sql("DELETE FROM classifieds_assertions WHERE token = ?", token),
     ], deletionIntent, input.result);

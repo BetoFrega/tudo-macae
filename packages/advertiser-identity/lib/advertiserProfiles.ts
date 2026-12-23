@@ -120,7 +120,7 @@ export function createAdvertiserProfiles(dependencies: {
       id: string;
     }): Promise<PublicAdvertiserProfileData | null> {
       const profile = await read(input);
-      if (!profile || profile.trashedAt !== undefined) return null;
+      if (!profile || profile.trashedAt !== undefined || profile.moderation !== undefined) return null;
       if (
         !isOwnedAdvertiserProfile(profile)
         && !isClaimableAdvertiserProfile(profile)

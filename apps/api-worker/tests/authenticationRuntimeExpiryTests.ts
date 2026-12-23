@@ -14,12 +14,13 @@ test("hourly maintenance deletes sessions and codes expired for more than a day"
       database.prepare("INSERT INTO verification (id,identifier,value,expiresAt,createdAt,updatedAt) VALUES (?,?,'expiry',?,0,0)").bind(suffix, suffix, expiresAt),
       database.prepare("INSERT INTO password_recovery (tokenHash,userId,recipient,expiresAt) VALUES (?,'expiry','expiry@example.com',?)").bind(suffix, expiresAt),
       database.prepare("INSERT INTO email_confirmation (tokenHash,userId,previousEmail,recipient,expiresAt) VALUES (?,'expiry','expiry@example.com','expiry@example.com',?)").bind(suffix, expiresAt),
+      database.prepare("INSERT INTO role_change (id,actorId,targetId,admin,createdAt,expiresAt) VALUES (?,'expiry','expiry',1,0,?)").bind(suffix, expiresAt),
     ]);
   }
 
   expect(await (await worker.getWorker()).scheduled({ scheduledTime: new Date(now) })).toMatchObject({ outcome: "ok" });
 
-  for (const [table, key] of [["session", "id"], ["verification", "id"], ["password_recovery", "tokenHash"], ["email_confirmation", "tokenHash"]]) {
+  for (const [table, key] of [["session", "id"], ["verification", "id"], ["password_recovery", "tokenHash"], ["email_confirmation", "tokenHash"], ["role_change", "id"]]) {
     const rows = await database.prepare(`SELECT ${key} AS key FROM ${table} WHERE ${key} IN ('old','recent')`).all<{ key: string }>();
     expect(rows.results.map(row => row.key), table).toEqual(["recent"]);
   }

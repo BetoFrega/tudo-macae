@@ -22,6 +22,7 @@ export default async function AdminAdsPage() {
       text: ad.text,
       status: ad.status,
       createdAt: ad.createdAt,
+      hidden: Boolean(ad.moderation ?? ad.businessHidden),
       categoryName: category?.name || "Sem categoria",
       subcategoryName: subcategory?.name || "Sem subcategoria",
     };

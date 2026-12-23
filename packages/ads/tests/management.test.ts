@@ -19,6 +19,7 @@ function fixture(canReadOwned?: (input: { ad: AdData; userId: string; isAdmin: b
       async delete(id: string) {
         removed.push(id);
         records.delete(id);
+        return null;
       },
     },
   });

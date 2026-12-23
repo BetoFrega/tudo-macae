@@ -1,0 +1,32 @@
+import type { RecordQuery } from "@tudomacae/classifieds-persistence";
+import { syntheticJourneyActorId } from "../humanChallenge";
+import { identifier } from "./classifiedsD1Statements";
+
+type Filter = { where: string[]; bindings: (string | number)[] };
+
+/** INDEXED BY fails the statement instead of silently scanning every profile. */
+export const publiclyVisibleAd = `json_type(body, '$.moderation') IS NULL AND (profile_id IS NULL OR profile_id NOT IN (
+  SELECT id FROM classifieds_records INDEXED BY classifieds_hidden_profile WHERE kind = 'profile' AND json_type(body, '$.moderation') IS NOT NULL
+))`;
+/** Identity deletions predate audit namespaces, so they are told apart by their operation. The production journey deletes its own test data every day. */
+const administrativeHistory = `(namespace IN ('content_moderation', 'business_claim_review')
+  OR (namespace = 'advertiser_profile_administrative_activity' AND json_extract(body, '$.operation') = 'delete')
+  OR (namespace = '' AND json_extract(body, '$.operation') = 'deleteIdentity'))
+  AND coalesce(json_extract(body, '$.actorId'), '') <> '${syntheticJourneyActorId}'`;
+
+export function addVisibilityFilters(filter: Filter, query: RecordQuery) {
+  if (query.id !== undefined || query.publiclyVisible) {
+    if (query.kind !== "ad") throw new TypeError("Filtro de anúncio inválido.");
+  }
+  if (query.id !== undefined) {
+    filter.where.push("namespace = '' AND id = ?");
+    filter.bindings.push(identifier(query.id));
+  }
+  if (query.publiclyVisible) filter.where.push(publiclyVisibleAd);
+}
+
+export function addHistoryFilter(filter: Filter, query: RecordQuery) {
+  if (!query.administrativeHistory) return;
+  if (query.kind !== "audit") throw new TypeError("Histórico exige auditorias.");
+  filter.where.push(administrativeHistory);
+}

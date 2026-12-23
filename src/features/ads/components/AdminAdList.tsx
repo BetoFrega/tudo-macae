@@ -13,6 +13,7 @@ import {
   TableRow,
 } from "@tudomacae/react-primitives/table";
 import type { AdStatus } from "@tudomacae/ads/types";
+import { ModerationBadge } from "@/features/moderation/ModerationBadge";
 import { formatSaoPauloDate } from "@tudomacae/civil-time";
 
 type FilterOption = "all" | AdStatus;
@@ -26,6 +27,7 @@ interface AdminAd {
   createdAt: number;
   categoryName: string;
   subcategoryName: string;
+  hidden?: boolean;
 }
 
 interface AdminAdListProps {
@@ -114,6 +116,7 @@ export function AdminAdList({ ads }: AdminAdListProps) {
                   <TableHead scope="col">Subcategoria</TableHead>
                   <TableHead scope="col">Data de Criação</TableHead>
                   <TableHead scope="col">Status</TableHead>
+                  <TableHead scope="col">Ações</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -129,6 +132,7 @@ export function AdminAdList({ ads }: AdminAdListProps) {
                       >
                         {ad.title}
                       </Link>
+                      {ad.hidden && <ModerationBadge />}
                     </TableCell>
                     <TableCell>{ad.categoryName}</TableCell>
                     <TableCell>{ad.subcategoryName}</TableCell>
@@ -149,6 +153,11 @@ export function AdminAdList({ ads }: AdminAdListProps) {
                       >
                         {ad.status === "active" ? "Ativo" : "Pausado"}
                       </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Button variant="outline" size="sm" asChild>
+                        <Link href={`/admin/anuncios/${ad.id}`} aria-label={`Moderar: ${ad.title}`}>Moderar</Link>
+                      </Button>
                     </TableCell>
                   </TableRow>
                 ))}

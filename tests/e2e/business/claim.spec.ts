@@ -3,13 +3,12 @@ import { join } from "node:path";
 import type { Page, TestInfo } from "@playwright/test";
 import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPresentation";
 import { repositoryRoot } from "../../../bin/appPorts";
-import { playwrightTarget } from "../../../bin/playwrightTarget";
 import { e2eRenderer } from "../../../bin/e2eStack";
 import { expect, test } from "../_helpers/fixtures/readonly-category-test";
 import { click, waitForHydration } from "../_helpers/click";
 import { setLocalFlag } from "../_helpers/flagship";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
-import { installUserSession } from "../_helpers/auth/helpers/authentication";
+import { installUserSession, signInVerified } from "../_helpers/auth/helpers/authentication";
 import { createClaimableProfileFixture } from "../_helpers/advertiser-profile/profileFixtures";
 import { deleteProfileFixture } from "../../_helpers/auth/db/deleteFixtureDocuments";
 import { makeRandomString } from "../../_helpers/makeRandomString";
@@ -19,12 +18,6 @@ import { showAdministratorMail } from "../_helpers/business/administratorMail";
 test.skip(e2eRenderer() !== "vinext", "The claim photo and contest flags are read only through the web Worker's Flagship binding.");
 // The sign-up journey follows a native verification link, which must not become a trace or video artifact.
 test.use({ trace: "off", video: "off" });
-
-/** `installUserSession` expects the unverified-e-mail notice; a claimant must have a confirmed e-mail. */
-async function signInVerified(page: Page, credentials: { email: string; password: string }) {
-  const response = await page.request.post("/api/autenticacao/entrar", { headers: { origin: playwrightTarget().origin }, data: credentials });
-  expect((await response.json()).success).toBe(true);
-}
 
 async function capture(page: Page, testInfo: TestInfo, name: string) {
   const directory = testInfo.outputPath("journey");

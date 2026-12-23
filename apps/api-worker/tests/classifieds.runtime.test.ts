@@ -13,3 +13,4 @@ import "./classifiedsRuntimeBusinessClaimTests";
 import "./classifiedsRuntimeBusinessInvitationTests";
 import "./classifiedsRuntimeSiteSearchTests";
 import "./classifiedsRuntimeIdentityTrashTests";
+import "./classifiedsRuntimeModerationTests";

@@ -1,6 +1,6 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import z from "zod";
-import { start, serviceToken, authenticationDatabase } from "./authenticationRuntimeHarness";
+import { start, serviceToken, authenticationDatabase, emails } from "./authenticationRuntimeHarness";
 
 test("creates an account with the existing six-character password and reads the same session", async () => {
   const worker = await start();
@@ -175,6 +175,14 @@ test("role administration keeps unrelated claims and revokes sessions on removal
   expect(await session.json()).toMatchObject({
     result: { data: { status: "invalid" } },
   });
+  // Every change is recorded with its author; administrators hear only about the administrator role.
+  const changes = await database.prepare("SELECT actorId, targetId, admin, editor FROM role_change ORDER BY createdAt, rowid").all();
+  expect(changes.results).toHaveLength(2);
+  expect(changes.results).toEqual(expect.arrayContaining([
+    { actorId: admin.uid, targetId: target.uid, admin: 1, editor: null },
+    { actorId: admin.uid, targetId: target.uid, admin: null, editor: 0 },
+  ]));
+  await vi.waitFor(() => expect(emails.filter(mail => mail.text.includes("target@example.com") && mail.text.includes("administra")).map(mail => mail.to).sort()).toEqual(["admin@example.com", "target@example.com"]));
   expect(
     (
       await worker.dispatchFetch(

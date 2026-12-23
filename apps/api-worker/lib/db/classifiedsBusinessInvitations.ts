@@ -21,6 +21,11 @@ function suppressionId(email: string) {
   return createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
 }
 
+/** A hidden Negócio has no public page to invite anyone to. */
+function invitable(profile: ReturnType<typeof profileData>) {
+  return isClaimableAdvertiserProfile(profile) && profile.moderation === undefined;
+}
+
 export function createClassifiedsBusinessInvitationStore(persistence: ClassifiedsPersistence): BusinessInvitationStore {
   return {
     async pending(limit, stage) {
@@ -35,7 +40,7 @@ export function createClassifiedsBusinessInvitationStore(persistence: Classified
       const record = await persistence.read("profile", businessId);
       if (!record) return null;
       const profile = profileData(record);
-      return { title: profile.title, claimable: isClaimableAdvertiserProfile(profile), claimPath: businessClaimPath({ id: businessId, title: profile.title }) };
+      return { title: profile.title, claimable: invitable(profile), claimPath: businessClaimPath({ id: businessId, title: profile.title }) };
     },
     async suppressed(email) {
       return Boolean(await persistence.read("operation", suppressionId(email), suppressionNamespace));
@@ -60,7 +65,7 @@ export function createClassifiedsBusinessInvitationStore(persistence: Classified
           // Guarded reads make an unsubscribe or an ownership approval that commits first win over this claim.
           if (await tx.read("operation", suppressionId(stored.email), suppressionNamespace)) return false;
           const profile = await tx.read("profile", businessId);
-          if (!profile || !isClaimableAdvertiserProfile(profileData(profile))) return false;
+          if (!profile || !invitable(profileData(profile))) return false;
           tx.put({ kind: "operation", namespace: businessInvitationNamespace, id: businessId, body: asBody(jsonValue(next)) });
           await tx.read("operation", next.token!, tokenNamespace);
           tx.put({ kind: "operation", namespace: tokenNamespace, id: next.token!, body: asBody({ businessId }) });

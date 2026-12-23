@@ -43,6 +43,7 @@ export function AdminAdvertiserProfileList({ Link,
                 {isClaimableAdvertiserProfile(profile) && (
                   <Badge variant="secondary">Reivindicável</Badge>
                 )}
+                {profile.moderation && <Badge variant="destructive">Oculto</Badge>}
               </div>
             </TableCell>
             <TableCell className="max-w-xs truncate">

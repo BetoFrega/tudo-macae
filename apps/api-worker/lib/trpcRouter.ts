@@ -9,7 +9,8 @@ import { blogReadInput, blogWriteInput } from "@tudomacae/editorial-blog/protoco
 import { blogContext, blogError, blogProcedure, blogUnavailableMessage } from "./blogHttp";
 import { blogPublicReadInput } from "@tudomacae/editorial-blog/publicProtocol";
 import { blogPublicUnavailableMessage, type blogPublicContext } from "./blogPublicHttp";
-import { readIdentityAccount, identityAccount, type IdentityRow } from "./db/identityAccounts";
+import { administratorChangeMails } from "./moderationMail";
+import { readAccountNames, readAdministratorEmails, readIdentityAccount, identityAccount, type IdentityRow } from "./db/identityAccounts";
 import { updateIdentityRoles } from "./db/roles";
 import { workerEmailVerification } from "./emailVerification";
 import type { authentication } from "./authentication";
@@ -94,6 +95,26 @@ async function administrator(ctx: {
     throw new TRPCError({ code: "FORBIDDEN" });
   return account.uid;
 }
+/** The role is already stored; a failed notice is reported, never answered by undoing it. */
+async function announceAdministratorChange(ctx: { request: Request; authenticationDatabase: D1Database; env: Env; sendMail(mail: AuthenticationMail): Promise<void> }, actor: string, target: string, admin: boolean) {
+  try {
+    const [accounts, administrators] = await Promise.all([readAccountNames(ctx.authenticationDatabase, [actor, target]), readAdministratorEmails(ctx.authenticationDatabase)]);
+    const name = (id: string) => {
+      const account = accounts.get(id);
+      if (!account) return "Uma conta removida";
+      return account.name ? `${account.name} (${account.email})` : account.email;
+    };
+    // A removed administrator left the list and must hear of the change too.
+    const removed = admin ? undefined : accounts.get(target)?.email;
+    const recipients = [...new Set([...administrators, ...(removed ? [removed] : [])])];
+    const mails = administratorChangeMails({ actor: name(actor), target: name(target), admin }, ctx.env.PUBLIC_APP_ORIGIN, recipients);
+    const results = await Promise.allSettled(mails.map(mail => ctx.sendMail({ ...mail, from: ctx.env.EMAIL_FROM })));
+    if (results.some(result => result.status === "rejected")) throw new Error("Administrator change notice failed");
+  }
+  catch {
+    console.warn(JSON.stringify({ severity: "WARNING", event: "administrator_change_notice_failed", service: "api-worker", environment: ctx.env.WORKERS_ENVIRONMENT ?? "unknown", release: ctx.env.CF_VERSION_METADATA?.id ?? "unknown", correlationId: ctx.request.headers.get("x-request-id"), outcome: "failed" }));
+  }
+}
 /** Multiplexed procedures name their validated operation for request telemetry; the enum keeps it bounded. */
 const named = t.middleware(({ ctx, input, next }) => {
   const operation = (input as { operation?: unknown }).operation;
@@ -130,7 +151,8 @@ export const router = t.router({
       );
       if (refusal)
         throw new TRPCError({ code: "BAD_REQUEST", message: refusal });
-      await updateIdentityRoles(ctx.authenticationDatabase, actor, input.uid, input.patch);
+      const { administratorChanged } = await updateIdentityRoles(ctx.authenticationDatabase, actor, input.uid, input.patch);
+      if (administratorChanged) await announceAdministratorChange(ctx, actor, input.uid, input.patch.admin === true);
       return { success: true };
     }),
   listUsers: t.procedure

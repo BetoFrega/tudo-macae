@@ -149,7 +149,7 @@ test.each(["ad", "profile"] as const)("a trashed identity's %s photo leaves publ
   const f = fixture();
   f.owner(kind);
   const linked = await f.lifecycle.upload(actor, upload(kind));
-  f.owners.set(`${kind}:${kind}`, { ...f.owners.get(`${kind}:${kind}`)!, publicationState: kind === "ad" ? "published" : undefined, trashed: true });
+  f.owners.set(`${kind}:${kind}`, { ...f.owners.get(`${kind}:${kind}`)!, publicationState: kind === "ad" ? "published" : undefined, hidden: true });
 
   expect(await f.lifecycle.read(linked.path)).toBeNull();
   expect(await f.lifecycle.read(linked.path, actor)).not.toBeNull();

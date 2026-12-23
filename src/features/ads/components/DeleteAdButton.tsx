@@ -2,7 +2,7 @@
 
 import { Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "@tudomacae/react-primitives/button";
 import {
   Dialog,
@@ -14,6 +14,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@tudomacae/react-primitives/dialog";
+import { Label } from "@tudomacae/react-primitives/label";
+import { Textarea } from "@tudomacae/react-primitives/textarea";
 import { deleteAd } from "../actions/deleteAd";
 
 interface DeleteAdButtonProps {
@@ -25,6 +27,9 @@ export function DeleteAdButton({ adId, onDialogOpenChange }: DeleteAdButtonProps
   const router = useRouter();
   const [isDeleting, setIsDeleting] = useState(false);
   const [open, setOpen] = useState(false);
+  const [reasonMessage, setReasonMessage] = useState("");
+  const [reason, setReason] = useState("");
+  const reasonId = useId();
 
   const handleOpenChange = (value: boolean) => {
     setOpen(value);
@@ -34,7 +39,11 @@ export function DeleteAdButton({ adId, onDialogOpenChange }: DeleteAdButtonProps
   const handleDelete = async () => {
     setIsDeleting(true);
     try {
-      await deleteAd(adId);
+      const result = await deleteAd(adId, reason);
+      if (!result.success) {
+        setReasonMessage(result.error);
+        return;
+      }
       handleOpenChange(false);
       router.push("/minha-conta/anuncios");
     }
@@ -63,6 +72,13 @@ export function DeleteAdButton({ adId, onDialogOpenChange }: DeleteAdButtonProps
             desfeita.
           </DialogDescription>
         </DialogHeader>
+        {reasonMessage && (
+          <div className="space-y-2">
+            <p role="alert" id={`${reasonId}-hint`} className="text-sm">{reasonMessage}</p>
+            <Label htmlFor={reasonId}>Motivo</Label>
+            <Textarea id={reasonId} autoFocus required maxLength={500} value={reason} aria-describedby={`${reasonId}-hint`} onChange={event => setReason(event.target.value)} />
+          </div>
+        )}
         <DialogFooter>
           <DialogClose asChild>
             <Button variant="outline" disabled={isDeleting}>
@@ -72,7 +88,7 @@ export function DeleteAdButton({ adId, onDialogOpenChange }: DeleteAdButtonProps
           <Button
             variant="destructive"
             onClick={handleDelete}
-            disabled={isDeleting}
+            disabled={isDeleting || (reasonMessage !== "" && !reason.trim())}
           >
             {isDeleting ? "Excluindo..." : "Excluir"}
           </Button>

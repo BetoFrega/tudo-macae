@@ -4,11 +4,30 @@ import { revalidatePath, updateTag } from "next/cache";
 import { notFound, unauthorized } from "next/navigation";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { adListingTags } from "@tudomacae/ads";
+import type { AdData } from "@tudomacae/ads/types";
+import { AdOperationError } from "@tudomacae/ads/operationError";
 import { publicImageRuntimeContext } from "@/integrations/public-images/runtimeContext";
 import { deleteAdUseCase } from "../../../integrations/ads/use-cases/deleteAdUseCase";
 import { verifyAdOwnershipUseCase } from "../../../integrations/ads/use-cases/verifyAdOwnershipUseCase";
 
-export async function deleteAd(adId: string) {
+function refreshPages(ad: AdData) {
+  revalidatePath("/");
+  revalidatePath("/minha-conta/anuncios");
+  updateTag("ads");
+  revalidatePath(`/anuncio/${ad.id}`);
+  if (ad.advertiserProfileId)
+    updateTag(`ads-by-profile-${ad.advertiserProfileId}`);
+
+  updateTag(`ad-${ad.id}`);
+  for (const tag of adListingTags(ad)) {
+    updateTag(tag);
+  }
+}
+
+type DeleteAdOutcome = { success: true } | { success: false; reasonRequired: true; error: string };
+
+/** An administrator deleting someone else's ad must give the reason its owner receives. */
+export async function deleteAd(adId: string, reason?: string): Promise<DeleteAdOutcome> {
   const user = await getCurrentUser();
   if (!user) {
     return unauthorized();
@@ -22,23 +41,14 @@ export async function deleteAd(adId: string) {
       isAdmin: user.isAdmin,
     });
 
-    await deleteAdUseCase({ id: adId });
+    await deleteAdUseCase({ id: adId, ...(reason?.trim() ? { reason } : {}) });
 
-    revalidatePath("/");
-    revalidatePath("/minha-conta/anuncios");
-    updateTag("ads");
-    revalidatePath(`/anuncio/${adId}`);
-    if (ad.advertiserProfileId)
-      updateTag(`ads-by-profile-${ad.advertiserProfileId}`);
+    refreshPages(ad);
 
-    updateTag(`ad-${adId}`);
-    for (const tag of adListingTags(ad)) {
-      updateTag(tag);
-    }
-
-    return { success: true as const };
+    return { success: true };
   }
   catch (error) {
+    if (error instanceof AdOperationError && error.code === "reason-required") return { success: false, reasonRequired: true, error: error.message };
     if (error instanceof Error && error.message === "Ad not found") {
       return notFound();
     }

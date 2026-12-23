@@ -8,7 +8,8 @@ import { adminGetAdvertiserProfile } from "@/features/advertiser-profile/actions
 import AdminAdvertiserProfileForm from "@/features/advertiser-profile/components/AdminAdvertiserProfileForm";
 import { getCategoriesLive } from "@/features/categories/actions/getCategories";
 import { removeUndefinedFields } from "@/lib/utils";
-import { isClaimableAdvertiserProfile } from "@tudomacae/advertiser-identity/model";
+import { ModerationPanel } from "@/features/moderation/ModerationPanel";
+import { identityTypeOf, isClaimableAdvertiserProfile } from "@tudomacae/advertiser-identity/model";
 import { connection } from "next/server";
 
 interface EditAdvertiserProfilePageProps {
@@ -50,6 +51,9 @@ const AsyncComponent: React.FC<{
       <Suspense fallback={null}>
         <OfferingCatalogEntry businessId={profile.id} />
       </Suspense>
+      {identityTypeOf(profile) === "personal"
+        ? <p className="rounded-md bg-muted px-3 py-2 text-sm">Um perfil pessoal não pode ser ocultado. Oculte os anúncios dele um a um.</p>
+        : <ModerationPanel kind="business" id={profile.id} moderation={profile.moderation} hasOwner={Boolean(profile.userId)} />}
       <AdminAdvertiserProfileForm
         profileId={profile.id}
         initialData={removeUndefinedFields({

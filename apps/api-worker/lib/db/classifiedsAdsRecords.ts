@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { StoredRecord } from "@tudomacae/classifieds-persistence";
 import { AdvertiserProfileAccessError } from "@tudomacae/advertiser-identity/advertiserProfiles";
 import { asBody } from "@tudomacae/classifieds-persistence/records";
-import { jsonValue, parseStored } from "./classifiedsSupport";
+import { jsonValue, moderationSchema, parseStored } from "./classifiedsSupport";
 
 export const adSchema = z.looseObject({
   userId: z.string(), title: z.string().default(""), text: z.string(), slug: z.string().default(""),
@@ -12,6 +12,7 @@ export const adSchema = z.looseObject({
   revision: z.number().int().positive().default(1), publicationState: z.string().optional(), deleting: z.boolean().optional(), testFixture: z.literal(true).optional(),
   /** Present while the ad's profile is in the trash: the status a restore returns it to. The ad itself stays paused. */
   trashRestoreStatus: z.enum(["active", "paused"]).optional(),
+  moderation: moderationSchema.optional(),
   images: z.array(z.looseObject({ id: z.string(), path: z.string(), order: z.number(), title: z.string().optional(), description: z.string().optional(), pending: z.boolean().optional() })).default([]),
   pendingImageCleanupPaths: z.array(z.string()).optional(), pendingImageCleanupClaims: z.array(z.string()).optional(),
   pendingImageUploadReservations: z.array(z.object({ path: z.string(), expiresAt: z.number().optional() })).optional(),

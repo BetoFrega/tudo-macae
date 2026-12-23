@@ -1,0 +1,84 @@
+import { createAdministrativeHistory, type HistoryAccount, type HistorySource } from "@tudomacae/advertiser-identity/administrativeHistory";
+import { deleteAdvertiserIdentitySchema, type createAdvertiserIdentityDeletion } from "@tudomacae/advertiser-identity/identityDeletion";
+import { z } from "zod";
+import { createModeration, type ModerationNotice } from "@tudomacae/advertiser-identity/moderation";
+import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
+import type { ClassifiedsReadOperation, ClassifiedsWriteOperation } from "@tudomacae/classifieds-client/protocol";
+import type { BusinessClaimMail } from "./businessClaimMail";
+import type { ClassifiedsActor } from "./classifiedsCapabilities";
+import { createClassifiedsHistorySource, createClassifiedsModerationStore } from "./db/classifiedsModeration";
+import { isSyntheticJourneyEmail } from "./humanChallenge";
+import { moderationMails } from "./moderationMail";
+
+/** What moderation needs from the accounts database: whom to write to, whom to name, and the role changes it keeps. */
+export interface ModerationAccounts {
+  find(ids: string[]): Promise<Map<string, HistoryAccount>>;
+  roleChanges: HistorySource;
+}
+type ModerationDependencies = {
+  persistence: ClassifiedsPersistence; now(): number; correlationId: string; environment?: string | undefined; release?: string | undefined;
+  sendMail?: ((mail: BusinessClaimMail) => Promise<void>) | undefined; publicOrigin?: string | undefined;
+  administratorEmails?: (() => Promise<string[]>) | undefined; moderationAccounts?: ModerationAccounts | undefined;
+};
+
+/** The decision already committed; a failed notice is reported, never retried by repeating the decision. */
+export function createModerationNotifier(dependencies: ModerationDependencies) {
+  async function recipients(notice: ModerationNotice) {
+    const emails = notice.audience === "owner"
+      ? [...(await dependencies.moderationAccounts?.find([notice.ownerId]) ?? new Map<string, HistoryAccount>()).values()].map(account => account.email)
+      : await dependencies.administratorEmails?.() ?? [];
+    return emails.filter(email => email && !isSyntheticJourneyEmail(email));
+  }
+  return async (notices: ModerationNotice[]) => {
+    const { sendMail, publicOrigin } = dependencies;
+    if (!sendMail || !publicOrigin) return;
+    const delivered = await Promise.allSettled(notices.map(async (notice) => {
+      const sent = await Promise.allSettled(moderationMails(notice, publicOrigin, await recipients(notice)).map(sendMail));
+      return sent.filter(result => result.status === "rejected").length;
+    }));
+    const failed = delivered.reduce((total, result) => total + (result.status === "rejected" ? 1 : result.value), 0);
+    if (failed > 0) console.warn(JSON.stringify({ severity: "WARNING", event: "moderation_notice_failed", service: "api-worker", environment: dependencies.environment ?? "unknown", release: dependencies.release ?? "unknown", correlationId: dependencies.correlationId, outcome: "failed", count: failed }));
+  };
+}
+
+const { id, reason, confirmedTitle } = deleteAdvertiserIdentitySchema.shape;
+const deletionNoticeSchema = z.object({ id, reason, confirmedTitle });
+
+/** Deletes the identity and, when someone else owned it, tells that owner why. */
+export async function notifyingIdentityDeletion(dependencies: {
+  persistence: ClassifiedsPersistence; notify: ReturnType<typeof createModerationNotifier>;
+  remove: ReturnType<typeof createAdvertiserIdentityDeletion>["delete"];
+}, input: Record<string, unknown> & { actorId: string }) {
+  const request = deletionNoticeSchema.safeParse(input).data;
+  // The owner is only readable before the deletion.
+  const ownerId = request && (await dependencies.persistence.read("profile", request.id))?.body.userId;
+  const result = await dependencies.remove(input);
+  if (request && typeof ownerId === "string" && ownerId !== input.actorId && !result.replayed)
+    await dependencies.notify([{ audience: "owner", event: "deleted", kind: "business", id: result.profileId, ownerId, title: request.confirmedTitle, reason: request.reason }]);
+  return result;
+}
+
+const noRoleChanges: HistorySource = { read: async () => ({ items: [], more: false }) };
+
+export function createClassifiedsModeration(dependencies: ModerationDependencies & { notify: ReturnType<typeof createModerationNotifier> }) {
+  const { persistence, now, notify, moderationAccounts } = dependencies;
+  const moderation = createModeration({ store: createClassifiedsModerationStore(persistence), now, notify });
+  const history = createAdministrativeHistory({
+    sources: { classifieds: createClassifiedsHistorySource(persistence), roles: moderationAccounts?.roleChanges ?? noRoleChanges },
+    accounts: async ids => moderationAccounts?.find(ids) ?? new Map<string, HistoryAccount>(),
+  });
+  return {
+    /** The caller has already required an administrator. */
+    async read(operation: ClassifiedsReadOperation, input: unknown) {
+      if (operation === "moderation.history") return history.read(input);
+    },
+    async write(operation: ClassifiedsWriteOperation, input: unknown, actor: ClassifiedsActor) {
+      switch (operation) {
+        case "moderation.hide": return moderation.hide(actor, input);
+        case "moderation.restore": return moderation.restore(actor, input);
+        case "moderation.keep": return moderation.keep(actor, input);
+        case "moderation.requestReview": return moderation.requestReview(actor, input);
+      }
+    },
+  };
+}

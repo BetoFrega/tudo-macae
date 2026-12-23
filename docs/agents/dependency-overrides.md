@@ -32,7 +32,8 @@ NODE
 
 A tabela conserva o racional de adoção, incluindo as versões antigas; a presença do
 override não prova que ele continue necessário. Quando o comando informar um pai ausente
-do lockfile, ou um `requested` que já alcança a correção, remova o override e a linha dele.
+do lockfile, ou um `requested` que já alcança a correção em todas as cópias do pai,
+remova o override e a linha dele.
 
 | Override                          | Alerta              | Racional de adoção                                             | Remover quando                                                                                       |
 | --------------------------------- | ------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |

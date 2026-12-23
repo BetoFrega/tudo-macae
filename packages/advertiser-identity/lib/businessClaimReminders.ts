@@ -3,7 +3,7 @@ import { contestOf } from "./businessClaimLedger";
 import type { BusinessClaimStore } from "./businessClaims";
 
 /** A request waits this long before administrators are reminded of it. */
-export const businessClaimReminderDelayMs = 24 * 60 * 60 * 1000;
+const reminderDelayMs = 24 * 60 * 60 * 1000;
 /** Reminders wait for this hour in Macaé, so a request that turns a day old at night is announced in the morning. */
 const firstReminderHour = 8;
 
@@ -38,7 +38,7 @@ export function createBusinessClaimReminders(dependencies: {
       if (hour < firstReminderHour) return { reminded: 0 };
       const overdue = (await store.listPending()).flatMap(({ businessId, ledger, business }) => business
         ? ledger.claims
-            .filter(claim => claim.status === "pending" && now - claim.submittedAt >= businessClaimReminderDelayMs && !dependencies.ignores?.(claim))
+            .filter(claim => claim.status === "pending" && now - claim.submittedAt >= reminderDelayMs && !dependencies.ignores?.(claim))
             .map((claim): OverdueBusinessClaim => ({
               businessId, businessTitle: business.title, claimId: claim.id, submittedAt: claim.submittedAt, contest: Boolean(contestOf(ledger, business)),
             }))

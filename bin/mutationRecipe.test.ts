@@ -25,6 +25,9 @@ function captureArguments(command: string): string[] {
 }
 
 describe("documented focal mutation commands", () => {
+  it.each(Object.entries(configs))("names the Vitest runner plugin in the %s tier", (_tier, config) => {
+    expect(config.plugins).toContain("@stryker-mutator/vitest-runner");
+  });
   it("mutates ad management rules in the pure tier", () => {
     expect(pure.mutate).toContain("packages/ads/management.ts");
     expect(unitMutationTierByName.pure.tests).toContain("packages/ads/tests/management.test.ts");

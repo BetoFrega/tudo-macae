@@ -52,9 +52,8 @@ it.skipIf(inWorkers)("gives every test file to exactly one suite a pull-request 
   expect(selected).toEqual(tracked);
   expect(new Set(selected).size).toBe(selected.length);
   const checks = readFileSync(".github/workflows/checks.yml", "utf8");
-  const vitestAction = readFileSync(".github/actions/run-vitest/action.yml", "utf8");
   for (const command of Object.keys(suites)) {
-    expect(checks + vitestAction, command).toContain(command);
+    expect(checks, command).toContain(command);
   }
 });
 

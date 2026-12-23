@@ -2,7 +2,7 @@ import { AD_SITEMAP_READ_LIMIT } from "@tudomacae/ads/publicAdSitemap";
 import { PersistenceConflict, PersistenceLimit, type AdSitemapRow, type BusinessCatalogRows, type CatalogActivityArea, type CategoryCatalogRows, type RecordKind, type RecordPage, type RecordQuery, type StoredRecord } from "@tudomacae/classifieds-persistence";
 import { byteLength, persistenceLimits } from "@tudomacae/classifieds-persistence/records";
 import { normalizeBusinessName } from "@tudomacae/advertiser-identity/business";
-import { addHistoryFilter, addVisibilityFilters, publiclyVisibleAd } from "./classifiedsD1Visibility";
+import { addModerationFilters, publiclyVisibleAd } from "./classifiedsD1Visibility";
 import { codec, identifier, identityScope, kindScope, pointScope, stored, type D1Statements, type Epoch, type Row } from "./classifiedsD1Statements";
 
 type Binding = string | number;
@@ -222,8 +222,7 @@ export function createD1Reads({ sql, epochSql, batch }: D1Statements) {
     addColumnFilters(filter, query);
     assertAdvertiserQuery(query);
     addAdFilters(filter, query);
-    addVisibilityFilters(filter, query);
-    addHistoryFilter(filter, query);
+    addModerationFilters(filter, query);
     addProfileFilters(filter, query);
     addReferralFilter(filter, query);
     addReferredAdsFilter(filter, query);
@@ -250,8 +249,7 @@ export function createD1Reads({ sql, epochSql, batch }: D1Statements) {
       WHERE kind = 'ad' AND json_extract(body, '$.status') = 'active'
         AND coalesce(json_extract(body, '$.publicationState'), 'published') = 'published'
         AND coalesce(json_extract(body, '$.deleting'), 0) = 0
-        AND json_extract(body, '$.testFixture') IS NULL
-        AND ${publiclyVisibleAd}
+        AND json_extract(body, '$.testFixture') IS NULL AND ${publiclyVisibleAd}
       ORDER BY json_extract(body, '$.createdAt') DESC, namespace DESC, id DESC LIMIT ?`, limit)], "page");
     return (result!.results as { id: string; slug: unknown; last_modified: unknown }[])
       .map(row => ({ id: row.id, slug: row.slug, lastModified: row.last_modified }));

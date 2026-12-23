@@ -66,7 +66,7 @@ describe("referral progress", () => {
     ];
     const { progress, credits } = progressFor(referred, ["ana", "valid", "no-whatsapp"]);
     expect(await progress.assess([business("ana", { referredBy: "trilhas" })])).toEqual([
-      { businessId: "ana", hasWhatsapp: true, hasPublishedAd: true, creditedReferrals: 1, points: 20, balance: 20 },
+      { businessId: "ana", hasWhatsapp: true, hasPublishedAd: true, validReferrals: 1, points: 20, balance: 20 },
     ]);
     expect([...credits]).toEqual([["ana/valid", 1_000]]);
   });
@@ -79,28 +79,28 @@ describe("referral progress", () => {
     ads.length = 0;
     referred[0] = business("valid", { referredBy: "ana", contacts: [] });
     expect(await progress.assess([business("ana")])).toEqual([
-      { businessId: "ana", hasWhatsapp: true, hasPublishedAd: false, creditedReferrals: 1, points: 10, balance: 10 },
+      { businessId: "ana", hasWhatsapp: true, hasPublishedAd: false, validReferrals: 1, points: 10, balance: 10 },
     ]);
   });
 
   test("lowers the balance by the points spent and leaves the earned points that open levels", async () => {
     const { progress } = progressFor([business("valid", { referredBy: "ana" })], ["valid"], 20);
     expect(await progress.assess([business("ana", { referredBy: "trilhas" })])).toEqual([
-      { businessId: "ana", hasWhatsapp: true, hasPublishedAd: false, creditedReferrals: 1, points: 20, balance: 0 },
+      { businessId: "ana", hasWhatsapp: true, hasPublishedAd: false, validReferrals: 1, points: 20, balance: 0 },
     ]);
   });
 
   test("starts a Business that nobody referred at zero points", async () => {
     const { progress } = progressFor([], []);
     expect(await progress.assess([business("ana", { contacts: [] })])).toEqual([
-      { businessId: "ana", hasWhatsapp: false, hasPublishedAd: false, creditedReferrals: 0, points: 0, balance: 0 },
+      { businessId: "ana", hasWhatsapp: false, hasPublishedAd: false, validReferrals: 0, points: 0, balance: 0 },
     ]);
   });
 
   test("keeps a personal identity in the program, with its welcome points", async () => {
     const { progress } = progressFor([], ["ana"]);
     expect(await progress.assess([business("ana", { identityType: "personal", referredBy: "trilhas" })])).toEqual([
-      { businessId: "ana", hasWhatsapp: true, hasPublishedAd: true, creditedReferrals: 0, points: 10, balance: 10 },
+      { businessId: "ana", hasWhatsapp: true, hasPublishedAd: true, validReferrals: 0, points: 10, balance: 10 },
     ]);
   });
 });

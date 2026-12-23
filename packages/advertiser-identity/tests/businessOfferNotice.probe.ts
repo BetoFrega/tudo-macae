@@ -6,7 +6,7 @@ export async function run(module: { createBusinessOfferNotices: typeof createBus
   const sent: string[] = [];
   const notices = module.createBusinessOfferNotices({
     now: () => 1,
-    progress: { assess: async () => [{ businessId: "business", hasWhatsapp: true, hasPublishedAd: true, creditedReferrals: 1, points: 10, balance: 10 }] },
+    progress: { assess: async () => [{ businessId: "business", hasWhatsapp: true, hasPublishedAd: true, validReferrals: 1, points: 10, balance: 10 }] },
     deliver: async (message) => { sent.push(message.to); },
     store: {
       ad: async () => ad,

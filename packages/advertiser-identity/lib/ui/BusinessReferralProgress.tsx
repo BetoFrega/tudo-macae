@@ -27,8 +27,8 @@ export function BusinessReferralProgress({ business, progress, source }: {
     { label: "Criou a página", done: true },
     { label: "Pôs o WhatsApp", done: progress.hasWhatsapp },
     { label: "Publicou o primeiro produto", done: progress.hasPublishedAd, href: progress.hasPublishedAd ? undefined : "/publicar" },
-    { label: "1ª indicação", done: progress.creditedReferrals >= 1 },
-    { label: "2ª indicação", done: progress.creditedReferrals >= 2 },
+    { label: "1ª indicação", done: progress.validReferrals >= 1 },
+    { label: "2ª indicação", done: progress.validReferrals >= 2 },
   ];
   const completed = steps.filter(step => step.done).length;
   const share = () => {

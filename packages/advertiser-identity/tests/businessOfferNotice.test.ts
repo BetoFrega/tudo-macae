@@ -17,7 +17,7 @@ function notices(options: { earned?: number; favoriters?: OfferNoticeCandidate[]
   const spent = () => [...spends.values()].reduce((sum, spend) => sum + spend.points, 0);
   const subject = createBusinessOfferNotices({
     now: () => now,
-    progress: { assess: async () => [{ businessId: "bolos", hasWhatsapp: true, hasPublishedAd: true, creditedReferrals: 1, points: earned, balance: Math.max(0, earned - spent()) }] },
+    progress: { assess: async () => [{ businessId: "bolos", hasWhatsapp: true, hasPublishedAd: true, validReferrals: 1, points: earned, balance: Math.max(0, earned - spent()) }] },
     deliver: async (message) => {
       if (options.failing?.includes(message.to)) throw new Error("refused");
       sent.push(message);

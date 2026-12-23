@@ -61,8 +61,12 @@ export interface BusinessReferralProgress {
   businessId: string;
   hasWhatsapp: boolean;
   hasPublishedAd: boolean;
-  /** Referred Businesses that were once seen with a WhatsApp contact and a published, active Ad. */
-  creditedReferrals: number;
+  /**
+   * Referred Businesses that were once seen with a WhatsApp contact and a published, active Ad.
+   * The API answers before the web deploys, and the web in production reads this name: renaming it
+   * needs both names served for one release.
+   */
+  validReferrals: number;
   /** Earned points: 10 per credited referral, plus 10 when this Business arrived through a referral. Levels compare against these; spending never lowers them. */
   points: number;
   /** Earned points minus the points spent in the points store; never negative. */
@@ -89,13 +93,13 @@ export function createBusinessReferralProgress(dependencies: { store: BusinessRe
           store.spentPoints(business.id),
         ]);
         const referredIds = referred.filter(profile => hasWhatsappContact(profile) && withPublishedAd.has(profile.id)).map(profile => profile.id);
-        const creditedReferrals = await store.credit({ referrerId: business.id, referredIds, creditedAt: dependencies.now() });
-        const points = pointsPerReferral * (creditedReferrals + (business.referredBy ? 1 : 0));
+        const validReferrals = await store.credit({ referrerId: business.id, referredIds, creditedAt: dependencies.now() });
+        const points = pointsPerReferral * (validReferrals + (business.referredBy ? 1 : 0));
         return {
           businessId: business.id,
           hasWhatsapp: hasWhatsappContact(business),
           hasPublishedAd,
-          creditedReferrals,
+          validReferrals,
           points,
           balance: Math.max(0, points - spent),
         };

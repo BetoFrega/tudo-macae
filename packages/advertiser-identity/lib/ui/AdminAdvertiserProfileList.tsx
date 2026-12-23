@@ -14,21 +14,37 @@ import {
   isClaimableAdvertiserProfile,
   type AdvertiserProfileData,
 } from "../../model";
+import { formatPhoneNumber } from "../../phonePresentation";
 
 interface AdminAdvertiserProfileListProps {
   Link: IdentityLink;
   profiles: AdvertiserProfileData[];
+  /** The e-mail of each owner by account id; an id it lacks belongs to an account that no longer exists. */
+  ownerEmails: ReadonlyMap<string, string>;
 }
 
-export function AdminAdvertiserProfileList({ Link,
-  profiles,
-}: AdminAdvertiserProfileListProps) {
+function Owner({ Link, userId, ownerEmails }: { userId: string | undefined } & Pick<AdminAdvertiserProfileListProps, "Link" | "ownerEmails">) {
+  if (!userId) return <span className="text-muted-foreground">Sem dono</span>;
+  const email = ownerEmails.get(userId);
+  if (!email) return <span className="text-muted-foreground">Conta não encontrada</span>;
+  return (
+    <Link
+      href={`/admin/usuarios?busca=${encodeURIComponent(email)}`}
+      className="underline"
+    >
+      {email}
+    </Link>
+  );
+}
+
+export function AdminAdvertiserProfileList({ Link, profiles, ownerEmails }: AdminAdvertiserProfileListProps) {
   return (
     <Table>
       <TableHeader>
         <TableRow>
           <TableHead scope="col">Título</TableHead>
-          <TableHead scope="col">Descrição</TableHead>
+          <TableHead scope="col">Dono</TableHead>
+          <TableHead scope="col">Contato</TableHead>
           <TableHead scope="col">Data de Criação</TableHead>
           <TableHead scope="col">Última Atualização</TableHead>
           <TableHead scope="col">Ações</TableHead>
@@ -45,8 +61,21 @@ export function AdminAdvertiserProfileList({ Link,
                 )}
               </div>
             </TableCell>
-            <TableCell className="max-w-xs truncate">
-              {profile.description || "Sem descrição"}
+            <TableCell>
+              <Owner Link={Link} userId={profile.userId} ownerEmails={ownerEmails} />
+            </TableCell>
+            <TableCell className="whitespace-nowrap">
+              {profile.contacts?.length
+                ? profile.contacts.map(({ number }) => (
+                    <a
+                      key={number}
+                      href={`tel:+55${number}`}
+                      className="block underline"
+                    >
+                      {formatPhoneNumber(number)}
+                    </a>
+                  ))
+                : <span className="text-muted-foreground">Sem telefone</span>}
             </TableCell>
             <TableCell>
               {formatSaoPauloDate(profile.createdAt)}
@@ -57,9 +86,14 @@ export function AdminAdvertiserProfileList({ Link,
                 : "-"}
             </TableCell>
             <TableCell>
-              <Button variant="outline" size="sm" asChild>
-                <Link href={`/admin/perfis/${profile.id}`}>Editar</Link>
-              </Button>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" asChild>
+                  <Link href={`/admin/perfis/${profile.id}`}>Editar</Link>
+                </Button>
+                <Button variant="outline" size="sm" asChild>
+                  <Link href={`/anunciante/${profile.id}`}>Ver página</Link>
+                </Button>
+              </div>
             </TableCell>
           </TableRow>
         ))}

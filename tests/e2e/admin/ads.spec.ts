@@ -24,7 +24,7 @@ test.describe("Admin Ads", () => {
     await test.step("Verificar cabeçalhos da tabela de anúncios", async () => {
       await expect.soft(adminAdsPage.adColumnHeader).toBeVisible();
       await expect.soft(adminAdsPage.categoryColumnHeader).toBeVisible();
-      await expect.soft(adminAdsPage.subcategoryColumnHeader).toBeVisible();
+      await expect.soft(adminAdsPage.advertiserColumnHeader).toBeVisible();
       await expect.soft(adminAdsPage.createdAtColumnHeader).toBeVisible();
       await expect.soft(adminAdsPage.statusColumnHeader).toBeVisible();
       await expect(
@@ -66,6 +66,12 @@ test.describe("Admin Ads", () => {
       await click(adminAdsPage.allFilterButton);
       await expect(adminAdsPage.getAdRow(adFixture.title)).toBeVisible();
       await expect(adminAdsPage.getAdRow(pausedAdFixture.title)).toBeVisible();
+    });
+
+    await test.step("Buscar um anúncio pelo título", async () => {
+      await adminAdsPage.search(adFixture.title);
+      await expect(adminAdsPage.getAdRow(adFixture.title)).toBeVisible();
+      await expect(adminAdsPage.getAdRow(pausedAdFixture.title)).toBeHidden();
     });
 
     await test.step("Navegar para detalhes do anúncio", async () => {

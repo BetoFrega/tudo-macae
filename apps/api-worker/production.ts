@@ -16,6 +16,9 @@ import { createSupplySnapshotExport } from "@tudomacae/advertiser-identity/suppl
 import { createClassifiedsSupplySnapshotStore } from "./lib/db/classifiedsSupplySnapshot";
 import { createR2SupplySnapshotDestination } from "./lib/storage/classifiedsSupplySnapshots";
 import { readAdministratorEmails, readInternalAccountIds } from "./lib/db/identityAccounts";
+import { createAdministratorDigest } from "@tudomacae/advertiser-identity/administratorDigest";
+import { createClassifiedsAdministratorDigestStore } from "./lib/db/classifiedsAdministratorDigest";
+import { administratorDigestMail } from "./lib/administratorDigestMail";
 import { createBusinessClaimReminders } from "@tudomacae/advertiser-identity/businessClaimReminder";
 import { createClassifiedsBusinessClaimReminderStore } from "./lib/db/classifiedsBusinessClaims";
 import { businessClaimReminderMail } from "./lib/businessClaimMail";
@@ -74,6 +77,12 @@ export function createProductionClassifiedsDependencies(env: Env & { PUBLIC_IMAG
       administratorEmails: () => readAdministratorEmails(env.AUTHENTICATION_DB),
       send: (to, waiting) => env.EMAIL.send({ ...businessClaimReminderMail(to, waiting, env.PUBLIC_APP_ORIGIN), from: env.EMAIL_FROM }).then(() => undefined),
       isTestAccount: isSyntheticJourneyEmail,
+    }),
+    classifiedsAdministratorDigest: () => createAdministratorDigest({
+      store: createClassifiedsAdministratorDigestStore(persistence()),
+      administratorEmails: () => readAdministratorEmails(env.AUTHENTICATION_DB),
+      internalAccounts: () => readInternalAccountIds(env.AUTHENTICATION_DB),
+      send: (to, digest) => env.EMAIL.send({ ...administratorDigestMail(to, digest, env.PUBLIC_APP_ORIGIN), from: env.EMAIL_FROM }).then(() => undefined),
     }),
     classifiedsBusinessInvitations: () => createBusinessInvitations({
       store: createClassifiedsBusinessInvitationStore(persistence()),

@@ -13,6 +13,7 @@ import {
   TableRow,
 } from "@tudomacae/react-primitives/table";
 import type { AdStatus } from "@tudomacae/ads/types";
+import { formatPhoneNumber } from "@tudomacae/advertiser-identity/phonePresentation";
 import { formatSaoPauloDate } from "@tudomacae/civil-time";
 
 type FilterOption = "all" | AdStatus;
@@ -21,15 +22,55 @@ interface AdminAd {
   id: string;
   title: string;
   slug: string;
-  text: string;
   status: AdStatus;
   createdAt: number;
   categoryName: string;
   subcategoryName: string;
+  /** Absent when the profile that published the ad no longer exists. */
+  advertiser: { id: string; title: string } | undefined;
+  /** Absent when the owner's account no longer exists. */
+  ownerEmail: string | undefined;
+  phones: string[];
 }
 
 interface AdminAdListProps {
   ads: AdminAd[];
+}
+
+function Advertiser({ ad }: { ad: AdminAd }) {
+  return (
+    <div className="space-y-1">
+      {ad.advertiser
+        ? (
+            <Link
+              href={`/admin/perfis/${ad.advertiser.id}`}
+              className="block underline"
+            >
+              {ad.advertiser.title}
+            </Link>
+          )
+        : <span className="block text-muted-foreground">Perfil não encontrado</span>}
+      {ad.ownerEmail
+        ? (
+            <Link
+              href={`/admin/usuarios?busca=${encodeURIComponent(ad.ownerEmail)}`}
+              className="block underline"
+            >
+              {ad.ownerEmail}
+            </Link>
+          )
+        : <span className="block text-muted-foreground">Conta não encontrada</span>}
+      {ad.phones.map(phone => (
+        <a
+          key={phone}
+          href={`tel:+55${phone}`}
+          className="block whitespace-nowrap underline"
+        >
+          {formatPhoneNumber(phone)}
+        </a>
+      ))}
+    </div>
+  );
 }
 
 export function AdminAdList({ ads }: AdminAdListProps) {
@@ -110,8 +151,8 @@ export function AdminAdList({ ads }: AdminAdListProps) {
               <TableHeader>
                 <TableRow>
                   <TableHead scope="col">Anúncio</TableHead>
+                  <TableHead scope="col">Anunciante</TableHead>
                   <TableHead scope="col">Categoria</TableHead>
-                  <TableHead scope="col">Subcategoria</TableHead>
                   <TableHead scope="col">Data de Criação</TableHead>
                   <TableHead scope="col">Status</TableHead>
                 </TableRow>
@@ -119,7 +160,7 @@ export function AdminAdList({ ads }: AdminAdListProps) {
               <TableBody>
                 {filteredAds.map(ad => (
                   <TableRow key={ad.id}>
-                    <TableCell className="max-w-xs">
+                    <TableCell className="min-w-40 whitespace-normal">
                       <Link
                         href={`/anuncio/${ad.id}/${ad.slug}`}
                         className={`
@@ -130,8 +171,13 @@ export function AdminAdList({ ads }: AdminAdListProps) {
                         {ad.title}
                       </Link>
                     </TableCell>
-                    <TableCell>{ad.categoryName}</TableCell>
-                    <TableCell>{ad.subcategoryName}</TableCell>
+                    <TableCell>
+                      <Advertiser ad={ad} />
+                    </TableCell>
+                    <TableCell className="whitespace-normal">
+                      {ad.categoryName}
+                      <span className="block text-muted-foreground">{ad.subcategoryName}</span>
+                    </TableCell>
                     <TableCell>
                       {formatSaoPauloDate(ad.createdAt)}
                     </TableCell>

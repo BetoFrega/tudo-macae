@@ -53,7 +53,7 @@ describe("deleteAd", () => {
   });
 
   test("expires the verified persisted placement after deletion", async () => {
-    await expect(deleteAd("ad-1")).resolves.toEqual({ success: true });
+    await expect(deleteAd("ad-1")).resolves.toEqual({ success: true, ownedByViewer: true });
 
     expect(verifyAdOwnershipUseCase).toHaveBeenCalledWith({
       id: "ad-1",

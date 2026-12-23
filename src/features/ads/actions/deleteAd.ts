@@ -36,7 +36,7 @@ export async function deleteAd(adId: string) {
       updateTag(tag);
     }
 
-    return { success: true as const };
+    return { success: true as const, ownedByViewer: ad.userId === user.uid };
   }
   catch (error) {
     if (error instanceof Error && error.message === "Ad not found") {

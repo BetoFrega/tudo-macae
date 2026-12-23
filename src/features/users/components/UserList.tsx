@@ -14,6 +14,7 @@ import {
 } from "@tudomacae/react-primitives/table";
 import type { ProductRoleClaimName } from "@tudomacae/authentication/claims";
 import { formatSaoPauloDate } from "@tudomacae/civil-time";
+import { listHref } from "@/features/admin-lists/listQuery";
 import { setRoleClaim } from "@/features/users/actions/setRoleClaim";
 import type { UserRecord } from "@/features/users/use-cases/listUsersUseCase";
 import { RoleChangeDialog } from "./RoleChangeDialog";
@@ -24,9 +25,13 @@ interface UserListProps {
   users: UserRecord[];
   currentUserUid: string;
   sort: UserSort | undefined;
+  /** The search and filter in the URL, kept when a header changes the order. */
+  keep?: Record<string, string | undefined>;
+  /** How many Advertiser Profiles each account owns, by `uid`. */
+  profileCounts: ReadonlyMap<string, number>;
 }
 
-function SortableHead({ column, label, sort }: { column: SortColumn; label: string; sort: UserSort | undefined }) {
+function SortableHead({ column, label, sort, keep }: { column: SortColumn; label: string; sort: UserSort | undefined; keep: Record<string, string | undefined> }) {
   const active = sort?.column === column ? sort.direction : undefined;
   const target = nextSort(sort, column);
   const Icon = active === "asc" ? ArrowUp : active === "desc" ? ArrowDown : ArrowUpDown;
@@ -36,7 +41,7 @@ function SortableHead({ column, label, sort }: { column: SortColumn; label: stri
       aria-sort={active === "asc" ? "ascending" : active === "desc" ? "descending" : undefined}
     >
       <Link
-        href={`?ordem=${target.column}&direcao=${target.direction}`}
+        href={listHref({ ...keep, ordem: target.column, direcao: target.direction })}
         scroll={false}
         prefetch={false}
         className="
@@ -56,7 +61,20 @@ function SortableHead({ column, label, sort }: { column: SortColumn; label: stri
   );
 }
 
-export function UserList({ users, currentUserUid, sort }: UserListProps) {
+function OwnedProfiles({ email, count }: { email: string | undefined; count: number }) {
+  if (count === 0 || !email) return count === 0 ? "-" : count;
+  return (
+    <Link
+      href={`/admin/perfis?busca=${encodeURIComponent(email)}`}
+      className="whitespace-nowrap underline"
+      prefetch={false}
+    >
+      {count === 1 ? "1 perfil" : `${count} perfis`}
+    </Link>
+  );
+}
+
+export function UserList({ users, currentUserUid, sort, keep = {}, profileCounts }: UserListProps) {
   const [selected, setSelected] = useState<RoleSelection | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -105,16 +123,18 @@ export function UserList({ users, currentUserUid, sort }: UserListProps) {
       <Table>
         <TableHeader>
           <TableRow>
-            <SortableHead column="email" label="Email" sort={sort} />
-            <SortableHead column="nome" label="Nome" sort={sort} />
-            <SortableHead column="criacao" label="Data de Criação" sort={sort} />
-            <SortableHead column="acesso" label="Último Acesso" sort={sort} />
+            <SortableHead column="email" label="Email" sort={sort} keep={keep} />
+            <SortableHead column="nome" label="Nome" sort={sort} keep={keep} />
+            <SortableHead column="criacao" label="Data de Criação" sort={sort} keep={keep} />
+            <SortableHead column="acesso" label="Último Acesso" sort={sort} keep={keep} />
+            <TableHead scope="col">Perfis</TableHead>
             {ROLES.map(role => (
               <SortableHead
                 key={role}
                 column={role}
                 label={ROLE_COPY[role].columnHeader}
                 sort={sort}
+                keep={keep}
               />
             ))}
           </TableRow>
@@ -133,6 +153,9 @@ export function UserList({ users, currentUserUid, sort }: UserListProps) {
                 {user.lastSignIn
                   ? formatSaoPauloDate(Date.parse(user.lastSignIn))
                   : "-"}
+              </TableCell>
+              <TableCell>
+                <OwnedProfiles email={user.email} count={profileCounts.get(user.uid) ?? 0} />
               </TableCell>
               {ROLES.map((role) => {
                 const roleCopy = ROLE_COPY[role];

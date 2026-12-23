@@ -91,7 +91,7 @@ test.describe("Admin Advertiser Profiles", () => {
     await test.step("Verificar cabeçalhos da tabela de perfis", async () => {
       await expect.soft(adminProfilesPage.titleColumnHeader).toBeVisible();
       await expect
-        .soft(adminProfilesPage.descriptionColumnHeader)
+        .soft(adminProfilesPage.ownerColumnHeader)
         .toBeVisible();
       await expect.soft(adminProfilesPage.createdAtColumnHeader).toBeVisible();
       await expect.soft(adminProfilesPage.lastUpdateColumnHeader).toBeVisible();

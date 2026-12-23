@@ -38,8 +38,8 @@ export class AdminProfilesPage extends BasePage {
     return this.getByRole("columnheader", { name: "Título", exact: true });
   }
 
-  get descriptionColumnHeader() {
-    return this.getByRole("columnheader", { name: "Descrição", exact: true });
+  get ownerColumnHeader() {
+    return this.getByRole("columnheader", { name: "Dono", exact: true });
   }
 
   get createdAtColumnHeader() {

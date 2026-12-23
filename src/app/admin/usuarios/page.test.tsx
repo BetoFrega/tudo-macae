@@ -4,10 +4,12 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { workerProcedure } from "@/integrations/authentication/authority";
+import { getAllAdvertiserProfiles } from "@/features/advertiser-profile/actions/getAllAdvertiserProfiles";
 import AdminUsersPage from "./page";
 
 vi.mock("@/features/authentication/actions/getCurrentUser", () => ({ getCurrentUser: vi.fn() }));
 vi.mock("@/integrations/authentication/authority", () => ({ workerProcedure: vi.fn() }));
+vi.mock("@/features/advertiser-profile/actions/getAllAdvertiserProfiles", () => ({ getAllAdvertiserProfiles: vi.fn() }));
 vi.mock("@/features/users/actions/setRoleClaim", () => ({ setRoleClaim: vi.fn() }));
 
 function admin(uid: string) {
@@ -17,6 +19,7 @@ function admin(uid: string) {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getCurrentUser).mockResolvedValue({ uid: "me", isAdmin: true } as Awaited<ReturnType<typeof getCurrentUser>>);
+  vi.mocked(getAllAdvertiserProfiles).mockResolvedValue([]);
   vi.mocked(workerProcedure).mockResolvedValue({ users: [admin("me"), admin("other")] });
 });
 
@@ -104,5 +107,31 @@ describe("sorting by column", () => {
     expect(screen.getByRole("link", { name: "Email" })).toHaveAttribute("href", "?ordem=email&direcao=desc");
     expect(screen.getByRole("link", { name: "Data de Criação" })).toHaveAttribute("href", "?ordem=criacao&direcao=desc");
     expect(screen.getByRole("link", { name: "Nome" })).toHaveAttribute("href", "?ordem=nome&direcao=asc");
+  });
+});
+
+describe("search and filters", () => {
+  test("finds a person by part of the name without accents, on any page of accounts, and links the profiles they own", async () => {
+    vi.mocked(workerProcedure)
+      .mockResolvedValueOnce({ users: [person("ana", { displayName: "Ana", lastSignIn: undefined })], nextPageToken: "ana" })
+      .mockResolvedValueOnce({ users: [person("jose", { displayName: "José da Silva", lastSignIn: undefined })] });
+    vi.mocked(getAllAdvertiserProfiles).mockResolvedValue([{ id: "p", userId: "jose" }] as Awaited<ReturnType<typeof getAllAdvertiserProfiles>>);
+
+    render(await renderPage({ busca: "jose silva", ordem: "nome", direcao: "asc" }));
+
+    expect(listedEmails()).toEqual(["jose@example.com"]);
+    expect(screen.getByRole("status")).toHaveTextContent("1 usuário");
+    expect(screen.getByRole("link", { name: "1 perfil" })).toHaveAttribute("href", "/admin/perfis?busca=jose%40example.com");
+    expect(screen.getByRole("link", { name: "Email" })).toHaveAttribute("href", "?busca=jose+silva&ordem=email&direcao=asc");
+    expect(screen.getByRole("link", { name: "Limpar busca" })).toHaveAttribute("href", "?ordem=nome&direcao=asc");
+  });
+
+  test("lists only the accounts that hold the chosen role", async () => {
+    vi.mocked(workerProcedure).mockResolvedValue({ users: [admin("me"), person("ana", { displayName: "Ana", lastSignIn: undefined, isEditor: true })] });
+
+    render(await renderPage({ filtro: "editores" }));
+
+    expect(listedEmails()).toEqual(["ana@example.com"]);
+    expect(screen.getByRole("link", { name: "Editores" })).toHaveAttribute("aria-current", "true");
   });
 });

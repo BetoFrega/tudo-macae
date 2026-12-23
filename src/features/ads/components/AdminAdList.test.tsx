@@ -9,25 +9,38 @@ const ads = [
     id: "active-ad",
     title: "Anúncio ativo",
     slug: "anuncio-ativo",
-    text: "Ativo",
     status: "active" as const,
     createdAt: Date.UTC(2026, 9, 8),
     categoryName: "Empregos",
     subcategoryName: "Vagas",
+    advertiser: { id: "padaria", title: "Padaria Sol" },
+    ownerEmail: "ana@example.com",
+    phones: ["22999999997"],
   },
   {
     id: "paused-ad",
     title: "Anúncio pausado",
     slug: "anuncio-pausado",
-    text: "Pausado",
     status: "paused" as const,
     createdAt: Date.UTC(2026, 9, 8),
     categoryName: "Serviços",
     subcategoryName: "Reparos",
+    advertiser: undefined,
+    ownerEmail: undefined,
+    phones: [],
   },
 ];
 
 describe("AdminAdList", () => {
+  test("cada anúncio leva a quem publicou, ao dono e ao telefone", () => {
+    render(<AdminAdList ads={ads} />);
+
+    expect(screen.getByRole("link", { name: "Padaria Sol" })).toHaveAttribute("href", "/admin/perfis/padaria");
+    expect(screen.getByRole("link", { name: "ana@example.com" })).toHaveAttribute("href", "/admin/usuarios?busca=ana%40example.com");
+    expect(screen.getByRole("link", { name: "(22) 99999-9997" })).toHaveAttribute("href", "tel:+5522999999997");
+    expect(screen.getByRole("row", { name: /^Anúncio pausado/ })).toHaveTextContent("Perfil não encontradoConta não encontrada");
+  });
+
   test("expõe o filtro selecionado e anuncia a quantidade exibida", async () => {
     render(<AdminAdList ads={ads} />);
 

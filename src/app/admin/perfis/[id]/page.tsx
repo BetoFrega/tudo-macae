@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { OfferingCatalogEntry } from "@/features/business-offering-catalog/OfferingCatalogEntry";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -10,6 +11,8 @@ import { getCategoriesLive } from "@/features/categories/actions/getCategories";
 import { removeUndefinedFields } from "@/lib/utils";
 import { isClaimableAdvertiserProfile } from "@tudomacae/advertiser-identity/model";
 import { connection } from "next/server";
+
+export const metadata: Metadata = { title: "Editar perfil" };
 
 interface EditAdvertiserProfilePageProps {
   params: Promise<{ id: string }>;

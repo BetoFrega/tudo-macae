@@ -9,7 +9,7 @@ import { BusinessClaimDecisions } from "@/features/business-claim/BusinessClaimD
 import { pendingClaimAnchor, readPendingBusinessClaims } from "@/features/business-claim/pendingBusinessClaims";
 import { BusinessClaimReviewForm } from "@/features/business-claim/BusinessClaimReviewForm";
 
-export const metadata: Metadata = { title: "Pedidos para assumir negócios | Tudo Macaé" };
+export const metadata: Metadata = { title: "Pedidos de negócios" };
 
 function formatCnpj(digits: string) {
   return digits.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/u, "$1.$2.$3/$4-$5");

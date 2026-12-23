@@ -38,8 +38,8 @@ export class AdminAdsPage extends BasePage {
     });
   }
 
-  get subcategoryColumnHeader() {
-    return this.getByRole("columnheader", { name: "Subcategoria" });
+  get advertiserColumnHeader() {
+    return this.getByRole("columnheader", { name: "Anunciante" });
   }
 
   get createdAtColumnHeader() {
@@ -60,6 +60,13 @@ export class AdminAdsPage extends BasePage {
 
   get pausedFilterButton() {
     return this.getByRole("button", { name: /^Pausados/ });
+  }
+
+  async search(text: string) {
+    const box = this.getByRole("search", { name: "Buscar nesta lista" }).getByRole("searchbox");
+    await box.fill(text);
+    await box.press("Enter");
+    await this.page.waitForURL(/[?&]busca=/u);
   }
 
   getAdRow(text: string) {

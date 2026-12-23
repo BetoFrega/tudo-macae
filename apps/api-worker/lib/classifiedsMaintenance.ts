@@ -90,6 +90,17 @@ function remindBusinessClaims(dependencies: WorkerDependencies, env: Env, operat
   });
 }
 
+/** Sends administrators the day's news; the domain picks the hour and what counts as news. */
+function sendAdministratorDigest(dependencies: WorkerDependencies, env: Env, operationId: string, now: number) {
+  const digest = dependencies.classifiedsAdministratorDigest;
+  if (!digest) return;
+  return runTask(env, "classifieds.administrator_digest.send", operationId, async () => {
+    const result = await digest(env).sendDue(now);
+    if (result.failed > 0) console.warn(JSON.stringify({ severity: "WARNING", ...maintenanceEvent(env, "administrator_digest_failed", operationId), outcome: "failed", count: result.failed }));
+    return result.news ? result : undefined;
+  });
+}
+
 /** Deletes for good, with their ads and catalog, the identities whose 30-day trash window closed. */
 function purgeTrash(dependencies: WorkerDependencies, env: Env, operationId: string, now: number) {
   const persistence = dependencies.classifiedsPersistence;
@@ -104,7 +115,7 @@ function purgeTrash(dependencies: WorkerDependencies, env: Env, operationId: str
 export async function runClassifiedsMaintenance(dependencies: WorkerDependencies, env: Env, now: number) {
   const operationId = crypto.randomUUID();
   if (!(await isQualified(dependencies))) return;
-  const failure = (await Promise.allSettled([sweepPhotos(dependencies, env, operationId), expireAudits(dependencies, env, operationId, now), exportSupplySnapshot(dependencies, env, operationId, now), sendBusinessInvitationStage(dependencies, env, operationId, "invitation"), sendBusinessInvitationStage(dependencies, env, operationId, "reminder"), remindBusinessClaims(dependencies, env, operationId, now), purgeTrash(dependencies, env, operationId, now)]))
+  const failure = (await Promise.allSettled([sweepPhotos(dependencies, env, operationId), expireAudits(dependencies, env, operationId, now), exportSupplySnapshot(dependencies, env, operationId, now), sendBusinessInvitationStage(dependencies, env, operationId, "invitation"), sendBusinessInvitationStage(dependencies, env, operationId, "reminder"), remindBusinessClaims(dependencies, env, operationId, now), sendAdministratorDigest(dependencies, env, operationId, now), purgeTrash(dependencies, env, operationId, now)]))
     .find(result => result.status === "rejected");
   if (failure) throw failure.reason;
 }

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getCategoriesLive } from "@/features/categories/actions/getCategories";
@@ -5,6 +6,8 @@ import { updateCategory } from "@/features/categories/actions/updateCategory";
 import { CategoryForm, type CategoryFormData } from "@tudomacae/categories/ui";
 import { DeleteCategoryButton } from "@tudomacae/categories/ui";
 import { SubcategoryList } from "@tudomacae/categories/ui";
+
+export const metadata: Metadata = { title: "Editar categoria" };
 
 interface EditCategoryPageProps {
   params: Promise<{ id: string }>;

@@ -6,7 +6,9 @@ import { createClassifiedsIdentityTrashOperations } from "./db/classifiedsIdenti
 import { createClassifiedsOfferings } from "./classifiedsOfferings";
 import { createClassifiedsBusinessClaims } from "./classifiedsBusinessClaims";
 import { createClassifiedsBusinessInvitationStore } from "./db/classifiedsBusinessInvitations";
-import { businessClaimMails, type BusinessClaimMail } from "./businessClaimMail";
+import type { BusinessClaimMail } from "./businessClaimMail";
+import { createBusinessClaimNotifier } from "./businessClaimNotices";
+import { recordFailedNotices } from "./db/classifiedsAdministratorDigest";
 import type { BusinessClaimPhotoStore } from "@tudomacae/advertiser-identity/businessClaim";
 import type { CatalogFlagDecision } from "@tudomacae/advertiser-identity/offeringCatalog";
 import { createHash, randomUUID } from "node:crypto";
@@ -119,21 +121,11 @@ export function createClassifiedsCapabilities(dependencies: {
     notify: async (all) => {
       const { sendMail, publicOrigin } = dependencies;
       if (!sendMail || !publicOrigin) return;
-      const notices = withoutJourneyPages(actor, all);
-      let administrators: string[] = [];
-      let unresolved = 0;
-      if (notices.some(notice => "audience" in notice)) {
-        try {
-          administrators = await dependencies.administratorEmails?.() ?? [];
-        }
-        catch {
-          unresolved = 1;
-        }
-      }
-      const sent = await Promise.allSettled(notices.flatMap(notice => businessClaimMails(notice, publicOrigin, administrators)).map(sendMail));
-      const failed = sent.filter(result => result.status === "rejected").length + unresolved;
-      // The review already committed; a failed notice is reported, never retried by repeating the review.
-      if (failed > 0) console.warn(JSON.stringify({ severity: "WARNING", event: "business_claim_notice_failed", service: "api-worker", environment: dependencies.environment ?? "unknown", release: dependencies.release ?? "unknown", correlationId: dependencies.correlationId, outcome: "failed", count: failed }));
+      await createBusinessClaimNotifier({ sendMail, publicOrigin, now,
+        administratorEmails: async () => await dependencies.administratorEmails?.() ?? [],
+        recordFailures: failed => recordFailedNotices(persistence, failed),
+        reportFailures: count => console.warn(JSON.stringify({ severity: "WARNING", event: "business_claim_notice_failed", service: "api-worker", environment: dependencies.environment ?? "unknown", release: dependencies.release ?? "unknown", correlationId: dependencies.correlationId, outcome: "failed", count })),
+      })(withoutJourneyPages(actor, all));
     } });
   const subcategories = createSubcategoryLifecycle({ subcategories: taxonomy.subcategories, activityAreas: { removeAll: profiles.removeActivityArea } });
   const categories = createCategoryLifecycle({ categories: taxonomy.categories, subcategories });

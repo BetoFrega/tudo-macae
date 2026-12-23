@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { forbidden, unauthorized } from "next/navigation";
 import { Suspense } from "react";
@@ -5,6 +6,9 @@ import { AreaNavigation } from "@/components/ui/area-navigation";
 import { Loading } from "@/components/ui/loading";
 import { PendingClaimsCount } from "@/features/business-claim/PendingClaimsCount";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
+
+/** Names the tab after the open screen, so several administrative tabs stay apart. */
+export const metadata: Metadata = { title: { template: "%s | Administração do Tudo Macaé", default: "Painel | Administração do Tudo Macaé" } };
 
 const adminNavigationItems = [
   { href: "/admin/reivindicacoes", label: "Pedidos de negócios", badge: <Suspense fallback={null}><PendingClaimsCount /></Suspense> },
@@ -49,7 +53,7 @@ export async function AdminLayoutContent({ children }: { children: React.ReactNo
         >
           <AreaNavigation items={adminNavigationItems} label="Navegação da Administração" />
         </aside>
-        <main className="flex-1">{children}</main>
+        <main className="min-w-0 flex-1">{children}</main>
       </div>
     </div>
   );

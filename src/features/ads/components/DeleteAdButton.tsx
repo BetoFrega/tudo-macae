@@ -34,9 +34,10 @@ export function DeleteAdButton({ adId, onDialogOpenChange }: DeleteAdButtonProps
   const handleDelete = async () => {
     setIsDeleting(true);
     try {
-      await deleteAd(adId);
+      const { ownedByViewer } = await deleteAd(adId);
       handleOpenChange(false);
-      router.push("/minha-conta/anuncios");
+      // Only an administrator can delete an ad of someone else.
+      router.push(ownedByViewer ? "/minha-conta/anuncios" : "/admin/anuncios");
     }
     catch (error) {
       console.error("Error deleting ad:", error);

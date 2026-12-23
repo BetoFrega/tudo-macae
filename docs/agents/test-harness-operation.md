@@ -18,9 +18,9 @@ as a `Falha ambiental`. Create accounts and sessions through
 `tests/_helpers/auth/helpers/workerSession.ts`.
 
 `pnpm test` runs both tiers; `pnpm test --tier=unit` or `--tier=integration`
-runs one. On pull requests the unit tier runs in the `Checks` workflow
-(`.github/workflows/checks.yml`), and the `Vitest Tests` workflow runs only
-`--tier=integration` with `--bail=1`, so it stops after the first failed test.
+runs one. On pull requests the `Checks` workflow (`.github/workflows/checks.yml`)
+runs each tier in its own job. The integration job uses `--bail=1`, so it stops
+after the first failed test.
 Production delivery runs both tiers and `pnpm run build:check`. For complete local
 diagnosis, keep the unrestricted collection explicit:
 

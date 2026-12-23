@@ -20,13 +20,7 @@ it("keeps Stryker out of all automatic workflows and conventional commands", () 
 it("makes the conventional command use the canonical unit and integration collection", () => {
   const { scripts } = JSON.parse(readFileSync("package.json", "utf8"));
   expect(scripts.test).toBe("node bin/vitest-collection.mjs");
-  const workflow = parse(readFileSync(".github/workflows/vitest.yml", "utf8"));
-  const action = parse(readFileSync(".github/actions/run-vitest/action.yml", "utf8"));
-  const runs = [...workflow.jobs.test.steps, ...action.runs.steps]
-    .flatMap((step: { run?: string }) => step.run ? [step.run] : []);
-  // The Checks workflow runs the unit tier (vitest.unit.config.mts).
-  expect(runs).toEqual(expect.arrayContaining([
-    "pnpm test --tier=integration --bail=1",
-  ]));
-  expect(runs.join("\n")).not.toMatch(/vitest run|stryker|test:mutation|--tier=unit/);
+  const { jobs } = parse(readFileSync(".github/workflows/checks.yml", "utf8"));
+  const runs = jobs.integration.steps.flatMap((step: { run?: string }) => step.run ? [step.run] : []);
+  expect(runs).toEqual(["pnpm test --tier=integration --bail=1"]);
 });

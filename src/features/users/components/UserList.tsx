@@ -62,7 +62,8 @@ function SortableHead({ column, label, sort, keep }: { column: SortColumn; label
 }
 
 function OwnedProfiles({ email, count }: { email: string | undefined; count: number }) {
-  if (count === 0 || !email) return count === 0 ? "Nenhum" : count;
+  if (count === 0) return "Nenhum";
+  if (!email) return count;
   return (
     <Link
       href={`/admin/perfis?busca=${encodeURIComponent(email)}`}

@@ -24,8 +24,8 @@ test("sends data through the proxy while keeping PostHog links on its dashboard"
   }));
 });
 
-test("never starts capture on the offers unsubscribe link, whose token revokes consent", async () => {
-  window.history.replaceState(null, "", "/ofertas/parar/2f0c1d9e-token");
+test.each(["/ofertas/parar/2f0c1d9e-token", "/convites/descadastrar/7a1b-token"])("never starts capture on an unsubscribe link, whose token alone unsubscribes: %s", async (path) => {
+  window.history.replaceState(null, "", path);
   await import("../instrumentation-client");
 
   expect(init).not.toHaveBeenCalled();

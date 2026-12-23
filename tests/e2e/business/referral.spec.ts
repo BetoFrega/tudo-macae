@@ -12,7 +12,7 @@ import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPr
 import type { AdvertiserProfileData } from "@tudomacae/advertiser-identity/model";
 import { loginUser } from "../_helpers/auth/helpers/authentication";
 import { captureJourneyStep as capture } from "../_helpers/journeyCapture";
-import { showOfferNoticeMail, signUpAcceptingOffersAndFavorite } from "../_helpers/business/offerNotice";
+import { confirmOfferNotice, showOfferNoticeMail, signUpAcceptingOffersAndFavorite } from "../_helpers/business/offerNotice";
 
 test.skip(e2eRenderer() !== "vinext", "The business-referral-program flag is read only through the web Worker's Flagship binding.");
 test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
@@ -244,14 +244,9 @@ test("dono avisa quem favoritou e aceitou ofertas por 10 pontos, e a pessoa para
       await expect(notice.getByText("20 pontos", { exact: true })).toBeVisible();
       await expect(notice.getByText("1 pessoa", { exact: true })).toBeVisible();
       await capture(ownerPage, testInfo, "23-loja-de-pontos");
-      await click(await waitForHydration(notice.getByRole("button", { name: "Avisar 1 pessoa por 10 pontos", exact: true })));
-      const dialog = pageObject(ownerPage).getByRole("dialog", { name: "Avisar 1 pessoa por 10 pontos?" });
-      await expect(dialog).toContainText("Seu saldo fica em 10 pontos");
-      await dialog.evaluate(element => Promise.all(element.getAnimations({ subtree: true }).map(animation => animation.finished)));
-      await ownerPage.screenshot({ path: testInfo.outputPath("journey/24-confirmacao.png") });
-      await click(dialog.getByRole("button", { name: "Avisar agora", exact: true }));
-      const sent = notice.getByRole("status");
+      const sent = await confirmOfferNotice(ownerPage, "1 pessoa", testInfo.outputPath("journey/24-confirmacao.png"));
       await expect(sent).toContainText("Aviso enviado para 1 pessoa");
+      await expect(sent).toBeFocused();
       await expect(sent).toContainText("Saldo: 10 pontos.");
       await capture(ownerPage, testInfo, "25-aviso-enviado");
     });

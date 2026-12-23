@@ -34,6 +34,18 @@ export async function signUpAcceptingOffersAndFavorite(page: Page, credentials: 
   await expect(main.getByRole("button", { name: "Favoritado", exact: true })).toHaveAttribute("aria-pressed", "true");
 }
 
+/** Opens the notice dialog for `people` at 10 points, saves its screenshot at `screenshot` and confirms; returns the result. */
+export async function confirmOfferNotice(page: Page, people: string, screenshot: string) {
+  const notice = pageObject(page).getByRole("main");
+  await click(await waitForHydration(notice.getByRole("button", { name: `Avisar ${people} por 10 pontos`, exact: true })));
+  const dialog = pageObject(page).getByRole("dialog", { name: `Avisar ${people} por 10 pontos?` });
+  await expect(dialog).toContainText("Seu saldo fica em 10 pontos");
+  await dialog.evaluate(element => Promise.all(element.getAnimations({ subtree: true }).map(animation => animation.finished)));
+  await page.screenshot({ path: screenshot });
+  await click(dialog.getByRole("button", { name: "Avisar agora", exact: true }));
+  return notice.getByRole("status");
+}
+
 /** Waits for the new-ad notice `subject` sent to `email`, shows its HTML as a mail client would and returns its text and its "parar de receber" link on the test origin. */
 export async function showOfferNoticeMail(page: Page, email: string, subject: string) {
   let mail: { subject: string; text: string; html: string } | null = null;

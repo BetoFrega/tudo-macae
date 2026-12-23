@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CalendarClock, CheckCircle2, Coins, Mail, Users } from "lucide-react";
 import { formatSaoPauloDateTime } from "@tudomacae/civil-time";
@@ -58,6 +58,11 @@ export function OfferNoticePanel({ quote: initial }: { quote: OfferNoticeQuote }
   const [sent, setSent] = useState<{ recipients: number; balance: number } | null>(null);
   // One key per decision to send: a retry after a lost answer repeats it, so the Worker never charges twice.
   const key = useRef<string | null>(null);
+  // The result replaces the button that opened the dialog, so the keyboard focus moves to the result.
+  const result = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (sent) result.current?.focus();
+  }, [sent]);
 
   async function confirm() {
     key.current ??= crypto.randomUUID();
@@ -86,9 +91,13 @@ export function OfferNoticePanel({ quote: initial }: { quote: OfferNoticeQuote }
   if (sent) {
     return (
       <div
+        ref={result}
         role="status"
+        tabIndex={-1}
         className="
           space-y-4 rounded-lg border border-primary/30 bg-primary/5 p-5
+          focus-visible:outline-2 focus-visible:outline-offset-2
+          focus-visible:outline-ring
         "
       >
         <CheckCircle2 aria-hidden="true" className="size-8 text-primary" />

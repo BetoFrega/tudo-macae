@@ -21,6 +21,8 @@ let fixture: Awaited<ReturnType<typeof import("../../../../apps/api-worker/testi
 let directory: string;
 let bootTime: number;
 let runs: DemoSeedSummary[];
+/** A test reports it, as in `demoSeedFixture.ts`. */
+let setupError: unknown;
 
 let editorSession: string | undefined;
 
@@ -54,9 +56,13 @@ beforeAll(async () => {
   vi.stubEnv("PUBLIC_APP_ORIGIN", publicOrigin);
   vi.stubEnv("NEXT_RUNTIME", "nodejs");
   vi.stubEnv("NODE_ENV", "development");
+  await seedTwice(configurationFile).catch((error: unknown) => {
+    setupError = error;
+  });
+}, 240_000);
+
+async function seedTwice(configurationFile: string) {
   const first = await seedDemoData();
-  runs = [first];
-  if (!first.seeded) return;
   // A run that stopped after saving a post leaves it dated at save time; the next run has to date it.
   const interrupted = (await editorPosts()).find(post => post.status === "published")!;
   const { controllerOrigin } = JSON.parse(await readFile(configurationFile, "utf8")) as { controllerOrigin: string };
@@ -67,7 +73,7 @@ beforeAll(async () => {
   if (!backdate.ok) throw new Error(`Fixture refused /backdate-post (${backdate.status})`);
   bootTime = Date.now();
   runs = [first, await seedDemoData()];
-}, 240_000);
+}
 
 afterAll(async () => {
   vi.unstubAllEnvs();
@@ -76,6 +82,10 @@ afterAll(async () => {
 });
 
 describe("seedDemoData Matérias", () => {
+  it("completes, also after a run that stopped midway", () => {
+    if (setupError) throw setupError;
+  });
+
   it("writes each Matéria once as a Blog post", async () => {
     const posts = await editorPosts();
     expect(posts.map(post => post.content.title).sort()).toEqual(articles.map(article => article.title).sort());

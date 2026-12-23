@@ -3,7 +3,7 @@ import type { CategoryWithSubcategories } from "@tudomacae/categories/categoryCa
 import type { AdData } from "@tudomacae/ads/types";
 import type { AdvertiserProfileData } from "@tudomacae/advertiser-identity/model";
 import { slugify } from "@tudomacae/text-normalization/slugify";
-import { afterAll, beforeAll, vi } from "vitest";
+import { afterAll, beforeAll, test, vi } from "vitest";
 import { createClassifiedsClient } from "@tudomacae/classifieds-client/client";
 import type { ClassifiedsReadOperation, ClassifiedsWriteOperation } from "@tudomacae/classifieds-client/protocol";
 import { workerFixture as fixture } from "../../../../tests/_helpers/auth/helpers/workerFixture";
@@ -39,6 +39,7 @@ export const demo = {
   secondRun: undefined as unknown as DemoSeedSummary,
   bootTime: 0,
   unrelatedCategoryId: undefined as string | undefined,
+  setupError: undefined as unknown,
 };
 
 export interface DemoAccount {
@@ -154,9 +155,27 @@ async function createHandMadeRecords() {
   return { uid, profileId, adId };
 }
 
+async function seedTwice() {
+  demo.bootTime = Date.now();
+  demo.firstRun = await seedDemoData();
+
+  demo.handMade = await createHandMadeRecords();
+
+  const suffix = crypto.randomUUID();
+  const unrelatedCategory = await (await asAdmin()).write<{ record: { id: string } }>("categories.create", {
+    name: "Categoria externa de teste",
+    slug: `categoria-externa-${suffix}`,
+    isActive: true,
+    idempotencyKey: suffix,
+  });
+  demo.unrelatedCategoryId = unrelatedCategory.record.id;
+
+  demo.secondRun = await seedDemoData();
+}
+
 /**
- * A declined seed leaves no accounts, so the setup stops there and the tests report it. An error thrown
- * from a hook belongs to no test, and Stryker leaves that mutant out of the score.
+ * A test reports the seed's failure, not the hook: an error thrown from a hook belongs to no test, and
+ * Stryker leaves that mutant out of the score.
  */
 export function registerDemoSeedFixture() {
   beforeAll(async () => {
@@ -165,35 +184,20 @@ export function registerDemoSeedFixture() {
     vi.stubEnv("NEXT_RUNTIME", "nodejs");
     vi.stubEnv("NODE_ENV", "development");
 
-    demo.bootTime = Date.now();
-    demo.firstRun = await seedDemoData();
-    if (!demo.firstRun.seeded) return;
-
-    demo.handMade = await createHandMadeRecords();
-
-    const suffix = crypto.randomUUID();
-    const unrelatedCategory = await (await asAdmin()).write<{ record: { id: string } }>("categories.create", {
-      name: "Categoria externa de teste",
-      slug: `categoria-externa-${suffix}`,
-      isActive: true,
-      idempotencyKey: suffix,
+    await seedTwice().catch((error: unknown) => {
+      demo.setupError = error;
     });
-    demo.unrelatedCategoryId = unrelatedCategory.record.id;
-
-    demo.secondRun = await seedDemoData();
   }, 120_000);
+
+  test("the seed completes on an empty fixture and again over its own records", () => {
+    if (demo.setupError) throw demo.setupError;
+  });
 
   afterAll(async () => {
     vi.unstubAllEnvs();
-    // A seed that failed midway has no summary and still left records to remove.
-    if (demo.firstRun?.seeded === false) return;
     if (demo.unrelatedCategoryId) await fixture("/delete-category", { id: demo.unrelatedCategoryId });
-
-    // Owned ads and profiles go with their account; claimable profiles have none.
-    const claimable = (await seededProfiles()).filter(profile => !profile.userId);
-    await Promise.all(claimable.map(profile => fixture("/delete-profile", { id: profile.id })));
-    const users = [...await seededUsers(), ...(demo.handMade ? [{ uid: demo.handMade.uid }] : [])];
-    await Promise.all(users.map(user => fixture("/delete", { uid: user.uid })));
+    if (demo.handMade) await fixture("/delete", { uid: demo.handMade.uid });
+    await fixture("/delete-demo-records", { emailDomain: DEMO_EMAIL_DOMAIN, sourcePrefix: DEMO_SOURCE_PREFIX });
     sessions.clear();
   });
 }

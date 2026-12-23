@@ -30,11 +30,9 @@ async function readDependency<T>(stage: PublicMediaReadFailure["stage"], read: (
 export function createPublicMediaContent(dependencies: PublicMediaContentDependencies) {
   async function isPublic(id: string, digest: string): Promise<boolean> {
     if (!/^[A-Za-z0-9_-]{1,128}$/.test(id) || !/^[a-f0-9]{64}$/.test(digest)) return false;
-    const [media, grants] = await Promise.all([
-      readDependency("media", () => dependencies.readMedia(id)),
-      readDependency("grants", () => dependencies.readGrants(id)),
-    ]);
+    const media = await readDependency("media", () => dependencies.readMedia(id));
     if (!media || media.status !== "active" || !sanitizedMediaPath(media, digest)) return false;
+    const grants = await readDependency("grants", () => dependencies.readGrants(id));
     return hasPublishedGrant(grants.filter(grant => grant.mediaId === id && grant.digest === digest));
   }
   async function hasPublishedGrant(grants: MediaPublicationGrant[]): Promise<boolean> {

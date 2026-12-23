@@ -55,8 +55,8 @@ export function createD1TransactionRunner<K extends string, I extends RecordShap
   /** Per-attempt read guards, read cache and buffered commands behind one `Transaction`. */
   function openAttempt() {
     const guards = new Map<string, number>();
-    const reads = new Map<string, S | null>();
-    const pending = new Map<string, Promise<S | null>>();
+    const reads = new Map<string, Promise<S | null>>();
+    const settled = new Set<string>();
     const commands = new Map<string, Command<K, I>>();
     let readCalls = 0;
     let readFailed = false;
@@ -81,7 +81,7 @@ export function createD1TransactionRunner<K extends string, I extends RecordShap
       if (guards.size > limits.guards) throw new Limit();
     }
     function command(key: string, value: Command<K, I>) {
-      if (!reads.has(key)) throw new TypeError("Gravação exige leitura protegida do registro.");
+      if (!settled.has(key)) throw new TypeError("Gravação exige leitura protegida do registro.");
       const prospective = new Map(commands).set(key, value);
       if (prospective.size > limits.commands) throw new Limit();
       const bytes = [...prospective.values()].reduce((total, item) => total + (item.kind === "put" ? byteLength(stableJson(item.record.body)) : 0), 0);
@@ -91,7 +91,7 @@ export function createD1TransactionRunner<K extends string, I extends RecordShap
     async function readRecord(scope: string, kind: K, id: string, namespace: string) {
       const result = await reading(() => readPoint(kind, id, namespace));
       remember(scope, result.version);
-      reads.set(scope, result.record);
+      settled.add(scope);
       return result.record;
     }
     const tx: Tx = {
@@ -99,8 +99,8 @@ export function createD1TransactionRunner<K extends string, I extends RecordShap
       async read(kind, id, namespace = "") {
         codec.key(kind, id, namespace);
         const scope = pointScope(kind, id, namespace);
-        if (!pending.has(scope)) pending.set(scope, readRecord(scope, kind, id, namespace));
-        return pending.get(scope)!;
+        if (!reads.has(scope)) reads.set(scope, readRecord(scope, kind, id, namespace));
+        return reads.get(scope)!;
       },
       async page(query, version) {
         const result = await reading(() => domain.page(query, version));

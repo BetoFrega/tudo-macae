@@ -67,3 +67,13 @@ test("a page the byte window cut short names a next one", async () => {
   expect(second.items.map(item => item.id)).toEqual(["b"]);
   expect(second.next).toBeUndefined();
 });
+
+test("a transaction reads a record once for every caller that asks for it at the same time", async () => {
+  const store = createClassifiedsPersistence({ database: await classifiedsDatabase() });
+  await seed(profile("ana"));
+
+  // More callers than the 32 reads one transaction may make.
+  const { value } = await store.transact(null, async tx => (await Promise.all(Array.from({ length: 40 }, () => tx.read("profile", "ana")))).map(record => record?.id ?? null));
+
+  expect(value).toEqual(Array.from({ length: 40 }, () => "ana"));
+});

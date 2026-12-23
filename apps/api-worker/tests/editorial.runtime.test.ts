@@ -191,10 +191,11 @@ describe("queries", () => {
     let next: string | undefined;
     let version: number | undefined;
     do {
-      const result = await page({ kind: "article", order: "createdDesc", limit: 10, ...(next ? { after: next } : {}) }, version);
+      const result = await page({ kind: "article", order: "createdDesc", limit: 13, ...(next ? { after: next } : {}) }, version);
       version ??= result.version;
       seen.push(...ids(result));
-      next = result.items.length ? result.next : undefined;
+      expect(result.items).toHaveLength(13);
+      next = result.next;
     } while (next);
     expect(seen).toHaveLength(26);
     expect(seen.slice(0, 2)).toEqual(["b11", "b10"]);

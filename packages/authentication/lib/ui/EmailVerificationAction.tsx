@@ -26,10 +26,10 @@ export function EmailVerificationAction({ code, continuation, confirmationMessag
           let deadline: ReturnType<typeof setTimeout> | undefined;
           try {
             await Promise.race([
-              refreshSession?.(),
+              refreshSession(),
               new Promise<never>((_, reject) => {
                 deadline = setTimeout(() => {
-                  reportSessionWaitExpired(getSessionRefreshOperationId?.() ?? crypto.randomUUID());
+                  reportSessionWaitExpired(getSessionRefreshOperationId() ?? crypto.randomUUID());
                   reject(new Error("Session synchronization wait expired"));
                 }, 15_000);
               }),

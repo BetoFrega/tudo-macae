@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { AuthContext } from "@/features/authentication/AuthContext";
+import { AuthContext, type AuthContextType } from "@/features/authentication/AuthContext";
+import { authContextFixture } from "@/features/authentication/authContextFixture";
 import { canManageAd } from "../actions/canManageAd";
 import { AdManagementControls } from "./AdManagementControls";
 import { useAdManagementPermission } from "./useAdManagementPermission";
@@ -27,14 +28,7 @@ test("does not carry permission to another ad for the same signed-in user", asyn
       resolveFirst = resolve;
     }))
     .mockResolvedValueOnce({ status: "denied" });
-  const auth = {
-    user: { uid: "holder", email: "holder@example.com" },
-    isAdmin: false,
-    isEditor: false,
-    loading: false,
-    logout: async () => {},
-    login: async () => ({ success: true }),
-  };
+  const auth = authContextFixture({ user: { uid: "holder", email: "holder@example.com" } });
   const view = render(
     <AuthContext.Provider value={auth}>
       <Probe adId="owned-ad" />
@@ -59,8 +53,9 @@ test("rechecks a same-UID login and revoked administrator role before exposing a
   vi.mocked(canManageAd).mockResolvedValueOnce({ status: "allowed" }).mockImplementation(() => new Promise((done) => {
     resolve = done;
   }));
-  const auth = { user: { uid: "holder", email: "holder@example.com" }, isAdmin: true, isEditor: false, loading: false, logout: async () => {}, login: async () => ({ success: true }) };
-  const renderProbe = (value: typeof auth | (Omit<typeof auth, "user"> & { user: null })) => <AuthContext.Provider value={value}><Probe adId="ad" /></AuthContext.Provider>;
+  const user = { uid: "holder", email: "holder@example.com" };
+  const auth = authContextFixture({ user, isAdmin: true });
+  const renderProbe = (value: AuthContextType) => <AuthContext.Provider value={value}><Probe adId="ad" /></AuthContext.Provider>;
   const view = render(renderProbe(auth));
   await act(async () => {});
   expect(screen.getByText("allowed")).toBeInTheDocument();
@@ -70,7 +65,7 @@ test("rechecks a same-UID login and revoked administrator role before exposing a
   expect(screen.getByText("allowed")).toBeInTheDocument();
   view.rerender(renderProbe({ ...auth, user: null }));
   expect(screen.getByText("hidden")).toBeInTheDocument();
-  view.rerender(renderProbe({ ...auth, user: { ...auth.user }, isAdmin: false }));
+  view.rerender(renderProbe({ ...auth, user: { ...user }, isAdmin: false }));
   expect(screen.getByText("hidden")).toBeInTheDocument();
   await act(async () => resolve({ status: "denied" }));
   expect(screen.getByText("hidden")).toBeInTheDocument();
@@ -78,7 +73,7 @@ test("rechecks a same-UID login and revoked administrator role before exposing a
 
 test("reports a rejected permission check as unavailable and recovers on retry", async () => {
   vi.mocked(canManageAd).mockRejectedValueOnce(new Error("network unavailable")).mockResolvedValueOnce({ status: "allowed" });
-  const auth = { user: { uid: "owner", email: "owner@example.com" }, isAdmin: false, isEditor: false, loading: false, logout: async () => {}, login: async () => ({ success: true }) };
+  const auth = authContextFixture({ user: { uid: "owner", email: "owner@example.com" } });
   function StatusProbe() {
     const { allowed, unavailable, retry } = useAdManagementPermission("ad");
     return <button onClick={retry}>{unavailable ? "unavailable" : allowed ? "allowed" : "hidden"}</button>;
@@ -93,14 +88,15 @@ test("reports a rejected permission check as unavailable and recovers on retry",
 });
 
 test("preserves controls through background refresh and exposes an accessible retry after failure", async () => {
-  const auth = { user: { uid: "owner", email: "owner@example.com" }, isAdmin: false, isEditor: false, loading: false, logout: async () => {}, login: async () => ({ success: true }) };
+  const user = { uid: "owner", email: "owner@example.com" };
+  const auth = authContextFixture({ user });
   vi.mocked(canManageAd).mockResolvedValueOnce({ status: "allowed" }).mockResolvedValueOnce({ status: "unavailable" }).mockResolvedValueOnce({ status: "allowed" });
   const view = render(<AuthContext.Provider value={auth}><AdManagementControls adId="ad" /></AuthContext.Provider>);
   await act(async () => {});
   expect(screen.getByRole("button", { name: "Editar Anúncio" })).toBeInTheDocument();
   view.rerender(<AuthContext.Provider value={{ ...auth, loading: true }}><AdManagementControls adId="ad" /></AuthContext.Provider>);
   expect(screen.getByRole("button", { name: "Editar Anúncio" })).toBeInTheDocument();
-  view.rerender(<AuthContext.Provider value={{ ...auth, user: { ...auth.user } }}><AdManagementControls adId="ad" /></AuthContext.Provider>);
+  view.rerender(<AuthContext.Provider value={{ ...auth, user: { ...user } }}><AdManagementControls adId="ad" /></AuthContext.Provider>);
   expect(screen.getByRole("button", { name: "Editar Anúncio" })).toBeInTheDocument();
   await act(async () => {});
   expect(screen.getByRole("status")).toHaveTextContent("Não foi possível confirmar suas permissões.");
@@ -112,7 +108,7 @@ test("preserves controls through background refresh and exposes an accessible re
 
 test("hides edit and delete controls from a denied account", async () => {
   vi.mocked(canManageAd).mockResolvedValueOnce({ status: "denied" });
-  const auth = { user: { uid: "visitor", email: "visitor@example.com" }, isAdmin: false, isEditor: false, loading: false, logout: async () => {}, login: async () => ({ success: true }) };
+  const auth = authContextFixture({ user: { uid: "visitor", email: "visitor@example.com" } });
   render(<AuthContext.Provider value={auth}><AdManagementControls adId="ad" /></AuthContext.Provider>);
   await act(async () => {});
   expect(canManageAd).toHaveBeenCalledWith("ad");

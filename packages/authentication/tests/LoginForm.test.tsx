@@ -3,10 +3,11 @@ import { render as testingRender, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import { LoginForm, RegisterForm, AuthContext } from "../ui";
+import { authContextFixture } from "./uiFixture";
 
 const { login } = vi.hoisted(() => ({ login: vi.fn() }));
 function render(children: React.ReactNode) {
-  return testingRender(<AuthContext.Provider value={{ user: null, isAdmin: false, isEditor: false, loading: false, logout: async () => {}, login }}>{children}</AuthContext.Provider>);
+  return testingRender(<AuthContext.Provider value={authContextFixture({ login })}>{children}</AuthContext.Provider>);
 }
 
 beforeEach(() => vi.clearAllMocks());

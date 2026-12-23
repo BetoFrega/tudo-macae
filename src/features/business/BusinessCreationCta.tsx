@@ -4,12 +4,12 @@ import { useRouter } from "next/navigation";
 import { BusinessCreationCta as View, BusinessCreationButton as ButtonView, type BusinessCreationButtonProps } from "@tudomacae/advertiser-identity/discovery";
 import type { ReactNode } from "react";
 import { IdentityIntegration } from "@/integrations/advertiser-identity/IdentityIntegration";
-import { useAfterSessionRead } from "@/features/authentication/AuthContext";
+import { useAuth } from "@/features/authentication/AuthContext";
 import { useLoginModal } from "@/features/authentication/LoginModalContext";
 
 function CreationIntegration({ children, returnFocusTargetId }: { children: ReactNode; returnFocusTargetId?: string | undefined }) {
   const router = useRouter();
-  const afterSessionRead = useAfterSessionRead();
+  const { afterSessionRead } = useAuth();
   const { openLoginModal } = useLoginModal();
   return (
     <IdentityIntegration commands={{ creationCta: {

@@ -13,7 +13,7 @@ import { useAuthenticationIntegration, type AuthenticationIntegration, type Auth
 import type { SessionUser, UserRoles } from "../../session";
 
 import { AuthContext, type AuthContextType } from "./authState";
-export { AuthContext, useAfterSessionRead, useAuth } from "./authState";
+export { AuthContext, useAuth } from "./authState";
 export type { AuthContextType } from "./authState";
 
 const NO_ROLES: UserRoles = { isAdmin: false, isEditor: false };

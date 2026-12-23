@@ -1,4 +1,4 @@
-import { articleIsVisible } from "@tudomacae/editorial-planning/eligibility";
+import { articleIsVisible } from "./lib/articleVisibility";
 import type { Media } from "@tudomacae/media/model";
 import type { ArticleReaderContent } from "./articleReader";
 import { articleHeaderMediaIds } from "./articleMediaRoles";

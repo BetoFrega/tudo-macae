@@ -1,4 +1,4 @@
-import { articleIsVisible } from "@tudomacae/editorial-planning/eligibility";
+import { articleIsVisible } from "./lib/articleVisibility";
 import { samePublicationGrant, type MediaPublicationGrant } from "@tudomacae/media/publicationGrants";
 import type { Media } from "@tudomacae/media/model";
 import { publicEditorName } from "./editorName";

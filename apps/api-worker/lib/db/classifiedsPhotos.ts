@@ -94,7 +94,7 @@ export function createD1PhotoStore(database: D1Database, persistence: Classified
         if (!record || record.body.status === "completed") return null;
         const manifest = stored(() => z.object({ stage: z.literal("handoff"), adId: z.string(), paths: z.array(z.string()) }).parse(record.body));
         // One slice stays within both the read and write envelopes; the remainder is durable.
-        for (const path of manifest.paths.slice(0, 10)) await scheduleAdPhotoCleanup(tx, manifest.adId, path, () => now);
+        await Promise.all(manifest.paths.slice(0, 10).map(path => scheduleAdPhotoCleanup(tx, manifest.adId, path, () => now)));
         const paths = manifest.paths.slice(10);
         tx.put({ ...record, body: { ...record.body, paths, status: paths.length ? "pending" : "completed" } });
         return null;
@@ -117,8 +117,7 @@ export function createD1PhotoStore(database: D1Database, persistence: Classified
     },
     async completeDeletion(kind, id, path) {
       await persistence.transact(null, async (tx) => {
-        const record = await tx.read(kind, id);
-        const photo = await tx.read("retirement", path, namespace);
+        const [record, photo] = await Promise.all([tx.read(kind, id), tx.read("retirement", path, namespace)]);
         if (record && stored(() => photoRecordSchema.parse(photo?.body)).status === "retired" && (record.body.path ?? record.body.photoPath) === path) {
           tx.put({ ...record, body: { ...record.body, status: "completed", writerCompleted: true } });
         }

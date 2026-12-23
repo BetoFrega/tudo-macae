@@ -1,6 +1,7 @@
 import { PersistenceLimit, type PersistenceMetrics, type RecordKind, type StoredRecord } from "@tudomacae/classifieds-persistence";
 import { asBody, byteLength, createClassifiedsRecordCodec, parsePersistenceIdentifier, persistenceLimits } from "@tudomacae/classifieds-persistence/records";
 import { StoredClassifiedsDataError } from "./classifiedsSupport";
+import { createD1ReadGroups } from "./d1ReadGroups";
 
 export type Row = { kind: RecordKind; namespace: string; id: string; body: string; version: string; source_version: string | null };
 export type Epoch = { version: number };
@@ -78,5 +79,5 @@ export function createD1Statements(dependencies: D1PersistenceDependencies) {
   function guard(token: string, scope: string, version: number) {
     return sql("INSERT INTO classifieds_assertions VALUES (?, coalesce((SELECT version FROM classifieds_epochs WHERE scope = ?), 0) = ?)", token, scope, version);
   }
-  return { sql, epochSql, batch, guard };
+  return { sql, epochSql, batch, readTogether: createD1ReadGroups(batch, persistenceLimits.statements), guard };
 }

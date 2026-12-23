@@ -34,7 +34,7 @@ export function profileData(record: StoredRecord, photoUrl?: (path: string) => s
   };
 }
 
-/** Pages share one epoch, including the final empty page and filtered queries. */
+/** Pages share one epoch, filtered queries included. */
 export async function allRecords(store: Pick<ClassifiedsPersistence | Transaction, "page">, query: RecordQuery, expectedVersion?: number) {
   const items: StoredRecord[] = [];
   let version = expectedVersion;

@@ -111,7 +111,7 @@ test("duplicate filters overlap their provider reads, retain complete pages and 
   const first = schema.parse(await core.read("profiles.admin.duplicates", { title: "Duplicado", contacts, limit: 25 }));
   expect(first.items).toHaveLength(25);
   expect(maximum).toBeGreaterThan(1);
-  expect([...queries.values()]).toEqual([3, 3, 3]);
+  expect([...queries.values()]).toEqual([2, 2, 2]);
   const second = schema.parse(await core.read("profiles.admin.duplicates", { title: "Duplicado", contacts, limit: 25, cursor: first.nextCursor }));
   expect(second.items).toHaveLength(16);
   expect(new Set([...first.items, ...second.items].map(item => item.id)).size).toBe(41);

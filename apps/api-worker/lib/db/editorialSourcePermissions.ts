@@ -1,10 +1,8 @@
 import { z } from "zod";
 import type { EditorialPersistence } from "@tudomacae/editorial-persistence";
-import { sourcePermissionCapabilities } from "@tudomacae/editorial-sourcing/sourcePermissionCapabilities";
-import { sourcePermissionIsValidAt } from "@tudomacae/editorial-sourcing/sourcePermissionPolicy";
 import { parseStoredMedia } from "./editorialMedia";
 
-const permissionSchema = z.looseObject({ capability: z.enum(sourcePermissionCapabilities), validFrom: z.number(), expiresAt: z.number() });
+const permissionSchema = z.looseObject({ capability: z.enum(["factualResearch", "monitoring", "reproduction", "mediaUse"]), validFrom: z.number(), expiresAt: z.number() });
 const revocationSchema = z.looseObject({ revokedAt: z.number() });
 
 /**
@@ -15,16 +13,16 @@ export function createLegacySourcePermissions(persistence: Pick<EditorialPersist
   return {
     async hasMediaUsePermission(permissionId: string, at: number) {
       if (!permissionId || permissionId.length > 500 || permissionId.includes("/")) return false;
-      const [permission, revocation] = await Promise.all([
+      const [permissionRecord, revocationRecord] = await Promise.all([
         persistence.read("legacy", permissionId, "news_source_permissions"),
         persistence.read("legacy", permissionId, "news_source_permission_revocations"),
       ]);
-      if (!permission) return false;
-      return sourcePermissionIsValidAt(
-        parseStoredMedia(permissionSchema, permission.body),
-        revocation ? parseStoredMedia(revocationSchema, revocation.body) : undefined,
-        "mediaUse", at,
-      );
+      if (!permissionRecord) return false;
+      const permission = parseStoredMedia(permissionSchema, permissionRecord.body);
+      const revocation = revocationRecord ? parseStoredMedia(revocationSchema, revocationRecord.body) : undefined;
+      return permission.capability === "mediaUse"
+        && permission.validFrom <= at && at < permission.expiresAt
+        && !(revocation && revocation.revokedAt <= at);
     },
   };
 }

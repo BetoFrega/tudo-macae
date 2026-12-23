@@ -75,6 +75,18 @@ describe("refusals", () => {
     await ok("import", [legacy("news_source_permission_revocations", "licença", { revokedAt: now + 1 })]);
     expect(await call("save", { ...input, id: "new-post", expectedRevision: 1 }, { now: now + 2 })).toMatchObject({ error: "BlogError", code: "media" });
   });
+
+  test.each([
+    ["not started", { validFrom: now + 1 }],
+    ["expired", { expiresAt: now }],
+    ["granted for another use", { capability: "monitoring" }],
+  ])("refuses licensed Media whose Source Permission is %s", async (_state, change) => {
+    await ok("import", [
+      media("licensed", "b", "staged", licensed),
+      legacy("news_source_permissions", "licença", { capability: "mediaUse", validFrom: now, expiresAt: now + 1, ...change }),
+    ]);
+    expect(await call("save", { ...draft("Licença", { leadMediaId: "licensed" }), publish: true })).toMatchObject({ error: "BlogError", code: "media" });
+  });
 });
 
 describe("concurrency", () => {

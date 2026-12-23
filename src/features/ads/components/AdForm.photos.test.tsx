@@ -2,7 +2,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi, describe, it, expect, beforeEach } from "vitest";
-import { installDomPolyfills, mockActions, renderAdForm } from "./AdForm.fixtures";
+import { mockActions, renderAdForm } from "./AdForm.fixtures";
 
 // Mocks
 vi.mock("next/navigation", () => ({
@@ -23,7 +23,6 @@ vi.mock("@tudomacae/media/imageProcessing", () => ({
 describe("AdForm photo upload", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    installDomPolyfills();
   });
 
   it("announces the upload limit and retries the retained photo without saving the edit again", async () => {

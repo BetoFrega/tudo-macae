@@ -1,5 +1,5 @@
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
-import { formatPhoneNumber } from "@/lib/formatters";
+import { formatPhoneNumber } from "@tudomacae/advertiser-identity/phonePresentation";
 import { createProfileFixture } from "../_helpers/advertiser-profile/profileFixtures";
 import { StoreCategoriesPage } from "../_helpers/categories/POMs/StoreCategoriesPage";
 import { playwrightTarget } from "../../../bin/playwrightTarget";

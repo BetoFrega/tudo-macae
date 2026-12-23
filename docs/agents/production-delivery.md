@@ -7,10 +7,10 @@ the current main. It takes no SHA input: a caller-chosen ref would run untrusted
 in the main branch's cache scope. To restore an older release, use
 [Manual recovery](#manual-recovery).
 
-Each run fixes the event's immutable main SHA. Protection lint uses that SHA's first
+Each run delivers the event's immutable main SHA. Protection lint uses that SHA's first
 parent and still rejects protected reductions. Before production mutation, checks
-run typecheck, the web Worker build when present and its bundle smoke
-(`node bin/web-bundle-smoke.mjs`, below), typecheck, build and tests of
+run typecheck, the web Worker build and its bundle smoke
+(`node bin/web-bundle-smoke.mjs`, below), typecheck and build of
 every Worker app (PR checks cover only affected apps), lint, Worker contracts,
 both Vitest tiers plus `build:check`, and the complete E2E collection
 (`pnpm run test:e2e:full`) on a disposable local stack. That collection serves the Next
@@ -31,7 +31,7 @@ build needs. The smoke reports a bounded log tail on failure and always stops `v
 Delivery builds and promotes no Cloud Run revision, and the `www-origin` router
 reaches none.
 
-Before production mutation, require zero pending D1 migrations in the selected SHA.
+Before production mutation, require zero pending D1 migrations in the delivered SHA.
 Apply migrations separately, after compatibility with the serving index Worker is
 confirmed, then read back an empty pending list:
 

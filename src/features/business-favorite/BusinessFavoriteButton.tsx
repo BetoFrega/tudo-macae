@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import posthog from "posthog-js";
 import { useState, useTransition } from "react";
 import { Button } from "@tudomacae/react-primitives/button";
-import { businessFavoriteEvent } from "@/features/business/businessAnalytics";
+import { businessFavoriteEvent } from "@tudomacae/advertiser-identity/businessAnalytics";
 import { useLoginModal } from "@/features/authentication/LoginModalContext";
 import { setBusinessFavorite } from "./actions";
 

@@ -1,12 +1,6 @@
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
+import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { parse } from "yaml";
-
-// These tests run real processes, which the Workers runtime (quality-flare's Tests check) lacks.
-const inWorkers = globalThis.navigator?.userAgent === "Cloudflare-Workers";
 
 const workflow = parse(readFileSync(".github/workflows/deploy.yml", "utf8"));
 test("delivers every main push or a manual dispatch and preserves active delivery", () => {
@@ -22,52 +16,29 @@ test("delivers every main push or a manual dispatch and preserves active deliver
 });
 test("checks every Worker app, not only the affected ones, before production mutation", () => {
   const runs = workflow.jobs.checks.steps.map((step: { run?: string }) => step.run ?? "").join("\n");
-  expect(runs).toContain("pnpm exec turbo run typecheck build test --filter='!//' --filter='!@tudomacae/e2e' --filter='!./packages/*' --only");
+  expect(runs).toContain("pnpm exec turbo run typecheck build --filter='!//' --filter='!@tudomacae/e2e' --filter='!./packages/*' --only");
   expect(runs).not.toContain("--affected");
+  // Each test file runs in one step only (bin/ordinaryTestCollection.test.ts).
+  expect(runs).toContain("pnpm run test:worker");
+  expect(runs).toContain("pnpm test --tier=unit");
   // node:test suites sit outside turbo's test tasks.
   expect(runs).toContain("node --test apps/public-images/deploy.test.mjs");
 });
-test.skipIf(inWorkers)("fixes the event's main SHA before checkout without repository credentials", () => {
-  const checkout = workflow.jobs.checks.steps.find(
-    (step: { uses?: string }) => step.uses?.startsWith("actions/checkout"),
-  );
-  const candidate = workflow.jobs.checks.steps.find(
-    (step: { name?: string }) => step.name === "Fix the candidate for this run",
-  );
-  const directory = mkdtempSync(path.join(tmpdir(), "deploy-candidate-"));
-  const output = path.join(directory, "output");
-  const defaultSha = "a".repeat(40);
-
-  try {
-    expect(candidate.env.DEFAULT_SHA).toBe("${{ github.sha }}");
-    expect(candidate.env.REQUESTED_SHA).toBeUndefined();
-    execFileSync("bash", ["-c", candidate.run], {
-      cwd: directory,
-      env: {
-        ...process.env,
-        DEFAULT_SHA: defaultSha,
-        GITHUB_OUTPUT: output,
-      },
-      stdio: "pipe",
-    });
-
-    expect(readFileSync(output, "utf8")).toBe(`sha=${defaultSha}\n`);
-    expect(checkout.with.ref).toBe("${{ github.sha }}");
-  }
-  finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+test("delivers only the pushed main SHA in every job", () => {
+  const { checks, production, workers, outcome } = workflow.jobs;
+  expect(checks.if).toBe("github.ref == 'refs/heads/main'");
+  for (const job of [checks, production, workers, outcome])
+    expect(job.steps[0].with.ref).toBe("${{ github.sha }}");
+  for (const job of [checks, production, workers])
+    expect(job.env.RELEASE_SHA).toBe("${{ github.sha }}");
+  const ticket = outcome.steps.find((step: { run?: string }) => step.run === "node bin/deployment-ticket.mjs");
+  expect(ticket.env.RELEASE_SHA).toBe("${{ github.sha }}");
 });
-test("checks domain protection against the selected revision's history when main advances", () => {
+test("checks domain protection against the delivered revision's parent when main advances", () => {
   const lint = workflow.jobs.checks.steps.find(
     (step: { run?: string }) => step.run === "pnpm run lint",
   );
-  expect(lint.env.DOMAIN_SEAMS_BASE).toBe("${{ steps.candidate.outputs.sha }}^");
-  const eligibility = workflow.jobs.checks.steps.find(
-    (step: { name?: string }) => step.name === "Require a SHA already on main",
-  );
-  expect(eligibility.run).toContain("git merge-base --is-ancestor \"$SHA\" origin/main");
-  expect(workflow.jobs.production.needs).toEqual(["checks"]);
+  expect(lint.env.DOMAIN_SEAMS_BASE).toBe("${{ github.sha }}^");
 });
 test("runs the complete E2E collection in checks, never with production access", () => {
   const steps = workflow.jobs.checks.steps as Array<{ run?: string }>;
@@ -126,17 +97,13 @@ test("the Checks workflow serves the production web Worker bundle on every pull 
   expect(jobs.workers.env.RELEASE_SHA).toBe("${{ github.sha }}");
   expect(JSON.stringify(jobs.workers)).not.toMatch(/secrets\./);
 });
-test("requires checks and pins production checkout to their SHA", () => {
-  expect(workflow.jobs.production.needs).toEqual(["checks"]);
-  expect(workflow.jobs.production.steps[0].with.ref).toBe("${{ github.sha }}");
+test("reports the outcome whatever the checks and deliveries did", () => {
   expect(workflow.jobs.outcome.if).toContain("always()");
 });
 test("publishes Workers only after the same SHA passes checks and the API Worker publish", () => {
   const job = workflow.jobs.workers;
   expect(job.needs).toEqual(["checks", "production"]);
   expect(job.environment).toBe("production");
-  expect(job.steps[0].with.ref).toBe("${{ github.sha }}");
-  expect(job.env.RELEASE_SHA).toBe("${{ needs.checks.outputs.sha }}");
   expect(job.env.CLOUDFLARE_API_TOKEN).toBeUndefined();
   const publish = job.steps.find((step: { run?: string }) => step.run === "node bin/deploy-workers-production.mjs");
   expect(publish.env.CLOUDFLARE_API_TOKEN).toBe("${{ secrets.CLOUDFLARE_API_TOKEN }}");
@@ -160,25 +127,7 @@ test("publishes the API Worker after D1 readiness", () => {
   });
   const ids = ["AUTHENTICATION_D1_ID", "CLASSIFIEDS_D1_ID", "EDITORIAL_D1_ID"].map(name => steps[publish].env?.[name]);
   expect(new Set(ids).size).toBe(3);
-  const support = workflow.jobs.checks.steps.find((step: { name?: string }) => step.name === "Require API Worker delivery support in the selected SHA");
-  expect(support.run).toBe("test -f bin/deploy-api-worker-production.mjs");
 });
-test("rejects a selected main ancestor without Worker delivery before any production job", () => {
-  const steps = workflow.jobs.checks.steps as Array<{ name?: string; run?: string }>;
-  const selectedSha = steps.findIndex(step => step.name === "Require a SHA already on main");
-  const workerSupport = steps.findIndex(step => step.name === "Require Worker delivery support in the selected SHA");
-  expect(workerSupport).toBe(selectedSha + 1);
-  expect(steps[workerSupport].run).toBe("test -f bin/deploy-workers-production.mjs");
-  expect(workflow.jobs.production.needs).toEqual(["checks"]);
-});
-test("reports a rejected candidate from the trusted workflow SHA", () => {
-  expect(workflow.jobs.outcome.steps[0].with.ref).toBe("${{ github.sha }}");
-  const ticket = workflow.jobs.outcome.steps.find(
-    (step: { name?: string }) => step.name === "Update the delivery correction ticket",
-  );
-  expect(ticket.env.RELEASE_SHA).toBe("${{ needs.checks.outputs.sha || github.sha }}");
-});
-
 test("production no longer builds or promotes Cloud Run", () => {
   const job = workflow.jobs.production;
   expect(job.environment).toBe("production");
@@ -200,11 +149,6 @@ test("blocks delivery when production D1 migrations are pending", () => {
   expect(steps[preflight].run).toContain("test -n \"$CLOUDFLARE_ZONE_ID\"");
   expect(steps[preflight].env?.CLOUDFLARE_API_TOKEN).toBe("${{ secrets.CLOUDFLARE_API_TOKEN }}");
   expect(workflow.jobs.production.env.CLOUDFLARE_API_TOKEN).toBeUndefined();
-});
-
-test("checks Worker runtime contracts before production mutation", () => {
-  const steps = workflow.jobs.checks.steps as Array<{ run?: string }>;
-  expect(steps.some(step => step.run === "pnpm run test:worker")).toBe(true);
 });
 
 test("the Checks workflow runs type, lint, Worker candidates, every Worker runtime test and the unit tier on every pull request", () => {

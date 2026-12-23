@@ -7,7 +7,7 @@ import { fontClassName } from "./fonts";
 import { NavigationIntegration } from "@/features/navigation/NavigationIntegration";
 import { appUrl } from "../../bin/appPorts";
 import { AuthProvider } from "@/features/authentication/AuthContext";
-import Footer from "@/features/navigation/Footer";
+import { SiteFooter } from "@tudomacae/site-layout/frame";
 import Header from "@/features/navigation/Header";
 import { createOpenGraph } from "@/lib/socialMetadata";
 import { BusinessNavigationFocusRouteObserver } from "@/features/business/BusinessNavigationFocus";
@@ -55,7 +55,7 @@ export default function RootLayout({
           <Suspense>
             {children}
           </Suspense>
-          <Footer />
+          <SiteFooter />
         </AuthProvider>
       </NavigationIntegration>
     </SiteDocument>

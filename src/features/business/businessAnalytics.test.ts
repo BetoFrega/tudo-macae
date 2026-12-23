@@ -3,7 +3,7 @@ import {
   businessContactEvent,
   businessOpenedEvent,
   normalizeBusinessAnalyticsSource,
-} from "./businessAnalytics";
+} from "@tudomacae/advertiser-identity/businessAnalytics";
 
 describe("business analytics privacy", () => {
   test("does not accept an arbitrary URL value as a source", () => {

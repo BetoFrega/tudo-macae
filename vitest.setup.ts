@@ -6,4 +6,12 @@ if (typeof document !== "undefined") {
   // cleanup would only unmount the first file's renders.
   const { cleanup } = await import("@testing-library/react");
   afterEach(() => cleanup());
+
+  // jsdom has no layout, so it lacks these, and Radix's checkbox, menu and select call them.
+  window.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+  Element.prototype.scrollIntoView ??= () => {};
 }

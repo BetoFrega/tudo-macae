@@ -1,48 +1,9 @@
 // @vitest-environment jsdom
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
+import { capture, clearSessionCookie, readBrowserSession } from "./AuthContextMocks";
 import { renderProvider, roles } from "./AuthContextProbes";
-
-const { applyEmailVerification, readBrowserSession, readBrowserSessionAfterMutation, loginWithPasswordRequest, register, clearSessionCookie, capture, identify, refresh } = vi.hoisted(() => ({
-  applyEmailVerification: vi.fn(async () => ({ status: "confirmed", email: "ana@example.com" })),
-  identify: vi.fn(),
-  refresh: vi.fn(),
-  capture: vi.fn(),
-  readBrowserSession: vi.fn(),
-  readBrowserSessionAfterMutation: vi.fn(),
-  loginWithPasswordRequest: vi.fn(),
-  register: vi.fn(),
-  clearSessionCookie: vi.fn(),
-}));
-
-vi.mock("posthog-js", () => ({ default: {
-  identify, capture, reset: vi.fn(),
-  get_property: vi.fn(), getSessionProperty: vi.fn(),
-} }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }), redirect: vi.fn() }));
-vi.mock("./readBrowserSession", async importOriginal => ({
-  ...await importOriginal<typeof import("./readBrowserSession")>(),
-  readBrowserSession,
-  readBrowserSessionAfterMutation,
-}));
-vi.mock("./passwordLoginRequest", () => ({ loginWithPasswordRequest }));
-vi.mock("./actions/emailVerification", () => ({ applyEmailVerification }));
-vi.mock("./actions/register", () => ({ register }));
-vi.mock("./actions/clearSessionCookie", () => ({ clearSessionCookie }));
-
-beforeEach(() => {
-  vi.unstubAllEnvs();
-  readBrowserSession.mockReset();
-  readBrowserSessionAfterMutation.mockReset();
-  loginWithPasswordRequest.mockReset();
-  register.mockReset();
-  refresh.mockReset();
-  vi.clearAllMocks();
-  clearSessionCookie.mockResolvedValue({ success: true });
-  readBrowserSessionAfterMutation.mockResolvedValue(null);
-  readBrowserSession.mockResolvedValue(null);
-});
 
 describe("AuthProvider", () => {
   test("publishes no roles when nobody is signed in", async () => {

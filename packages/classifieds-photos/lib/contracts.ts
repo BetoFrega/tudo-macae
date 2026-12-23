@@ -61,7 +61,7 @@ export interface PhotoObjects {
   head(record: PhotoRecord): Promise<boolean>;
   read(record: PhotoRecord): Promise<{ bytes: Uint8Array; mimeType: string } | null>;
   /** With `probe`, confirms the provider can emit the variant and returns empty bytes instead of downloading it. */
-  deliver?: (record: PhotoRecord, delivery: PhotoDelivery, probe?: boolean) => Promise<{ bytes: Uint8Array; mimeType: string; delivered: true } | null>;
+  deliver(record: PhotoRecord, delivery: PhotoDelivery, probe?: boolean): Promise<{ bytes: Uint8Array; mimeType: string } | null>;
   retire(record: PhotoRecord): Promise<void>;
 }
 export interface PhotoDelivery {

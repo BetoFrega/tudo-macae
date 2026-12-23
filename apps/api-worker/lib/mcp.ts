@@ -203,7 +203,7 @@ export async function serveMcp(request: Request, env: Env, dependencies: McpDepe
   }));
   const classifieds = () => classifiedsContext({
     request, env, accounts: dependencies.authenticationDatabase, session, channel: "mcp",
-    persistence: dependencies.classifiedsPersistence?.(env), qualification: dependencies.classifiedsQualification,
+    persistence: dependencies.classifiedsPersistence?.(env),
     photoUrl: dependencies.classifiedsPhotoUrl, searchChanges: dependencies.siteSearchChanges?.(env),
   });
   const answer = await dispatch(parsed.data, classifieds, report);

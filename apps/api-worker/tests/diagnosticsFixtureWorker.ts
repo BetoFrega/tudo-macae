@@ -55,7 +55,6 @@ const fixture = {
     const response = await createApiWorker({
       d1Usage,
       reportOperation: d1Usage.nameOperation,
-      classifiedsQualification: async () => true,
       classifiedsPersistence: () => createClassifiedsPersistence({ database: env.CLASSIFIEDS_DB, observe: d1Usage.observe }),
       // Stands in for a call through the `WebRenderer` service binding.
       ...(request.headers.get("x-fixture-bound-renderer") === "1" ? { boundRenderer: true } : {}),

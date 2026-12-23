@@ -20,7 +20,6 @@ type FixtureEnv = Env & {
   IMAGES: ImagesBinding;
   /** Stands in for the `WebRenderer` service binding when the Node renderer calls over HTTP. */
   TEST_SERVICE_TOKEN: string;
-  CLASSIFIEDS_QUALIFICATION?: string;
   MEDIA_HOSTED: R2Bucket;
   MEDIA_UPLOAD_ORIGIN?: string;
 };
@@ -78,7 +77,6 @@ const fixtureWorker = {
       classifiedsPersistence: () => createClassifiedsPersistence({ database }), classifiedsDatabase: () => database,
       classifiedsPhotos: environment => createHostedPhotoFixture({ database: environment.CLASSIFIEDS_DB, bucket: env.PHOTOS, images: env.IMAGES, ...(failurePhase.success ? { failure: failurePhase.data } : {}) }).lifecycle,
       classifiedsOfferingFlag: () => createOfferingFlag({ host: "https://offering-flags.test", token: "disposable-catalog-fixture", fetch: (url, init) => env.OFFERING_FLAGS ? env.OFFERING_FLAGS.fetch(url, init) : Promise.resolve(new Response(null, { status: 503 })) }),
-      classifiedsQualification: async () => env.CLASSIFIEDS_QUALIFICATION === "d1",
       classifiedsPhotoUrl: path => `/api/classifieds/photos/public/${encodeURIComponent(path)}`,
       async sendMail(mail) {
         const response = await env.MAILBOX.fetch("https://mailbox.test/send", {
@@ -89,10 +87,10 @@ const fixtureWorker = {
       },
     }).fetch(request, { ...env, CLASSIFIEDS_DB: database, FLAGS: releasedFlags });
   },
-  /** Runs only the Media and authentication maintenance; Classifieds maintenance has its own fixture. */
+  /** Runs Media and authentication maintenance, audit expiry, the identity trash purge and synthetic journey expiry. The other Classifieds tasks have their own fixture. */
   async scheduled(controller: ScheduledController, env: FixtureEnv) {
     await createApiWorker({ editorialMedia: () => editorialMedia(env), expireAuthentication: (_, now) => runAuthenticationMaintenance(env.AUTHENTICATION_DB, env.WORKERS_ENVIRONMENT, now),
-      classifiedsPersistence: () => createClassifiedsPersistence({ database: env.CLASSIFIEDS_DB }), classifiedsDatabase: () => env.CLASSIFIEDS_DB, classifiedsQualification: async () => env.CLASSIFIEDS_QUALIFICATION === "d1", journeyAccounts: () => env.AUTHENTICATION_DB }).scheduled(controller, env);
+      classifiedsPersistence: () => createClassifiedsPersistence({ database: env.CLASSIFIEDS_DB }), classifiedsDatabase: () => env.CLASSIFIEDS_DB, journeyAccounts: () => env.AUTHENTICATION_DB }).scheduled(controller, env);
   },
 };
 

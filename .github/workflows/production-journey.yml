@@ -3,7 +3,8 @@ name: Production journey
 # Runs, every day on a phone-sized Chromium, the journeys a real person takes in
 # production: a visitor searches and reaches a Business's contact; an owner creates an
 # account from the claim page, confirms the e-mail through the link and sends the claim;
-# the same person publishes an Anúncio. The run deletes what it created when it ends.
+# the same person publishes an Anúncio; a newcomer follows a referral invite, registers a
+# Business and creates the story art. The run deletes what it created when it ends.
 # See docs/agents/production-journey.md.
 
 on:

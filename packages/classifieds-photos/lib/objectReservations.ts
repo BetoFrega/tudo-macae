@@ -10,7 +10,7 @@ export interface ReservedObjects<R extends ReservedObjectRecord = PhotoRecord> {
   create(record: R, bytes: Uint8Array): Promise<string>;
   head(record: R): Promise<boolean>;
   read(record: R): ReturnType<PhotoObjects["read"]>;
-  deliver?: (record: R, delivery: PhotoDelivery, probe?: boolean) => ReturnType<NonNullable<PhotoObjects["deliver"]>>;
+  deliver(record: R, delivery: PhotoDelivery, probe?: boolean): ReturnType<PhotoObjects["deliver"]>;
   retire(record: R): Promise<void>;
 }
 export interface PhotoObjectJournal<R extends ReservedObjectRecord = PhotoRecord> {
@@ -22,7 +22,7 @@ export interface ReservedPhotoProvider<R extends ReservedObjectRecord = PhotoRec
   upload(record: R, reservation: PhotoObjectReservation, bytes: Uint8Array): Promise<void>;
   read(record: R, id: string): ReturnType<PhotoObjects["read"]>;
   head(record: R, id: string): Promise<boolean>;
-  deliver?: (record: R, id: string, delivery: PhotoDelivery, probe?: boolean) => ReturnType<NonNullable<PhotoObjects["deliver"]>>;
+  deliver(record: R, id: string, delivery: PhotoDelivery, probe?: boolean): ReturnType<PhotoObjects["deliver"]>;
   delete(id: string): Promise<unknown>;
   exists(id: string): Promise<boolean>;
 }
@@ -137,12 +137,10 @@ export function createReservedPhotoObjects<R extends ReservedObjectRecord = Phot
       const reservation = await lookup(record);
       return reservation ? run("verification", record, () => input.provider.read(record, reservation.id!)) : null;
     },
-    ...(input.provider.deliver
-      ? { async deliver(record: R, delivery: PhotoDelivery, probe?: boolean) {
-          const reservation = await lookup(record);
-          return reservation ? run("verification", record, () => input.provider.deliver!(record, reservation.id!, delivery, probe)) : null;
-        } }
-      : {}),
+    async deliver(record, delivery, probe) {
+      const reservation = await lookup(record);
+      return reservation ? run("verification", record, () => input.provider.deliver(record, reservation.id!, delivery, probe)) : null;
+    },
     async retire(record) {
       const reservation = await journal.change(record, (prior) => {
         if (record.generation && prior?.id !== record.generation) throw new PhotoError("conflict", "A referência da foto mudou antes da retirada.");

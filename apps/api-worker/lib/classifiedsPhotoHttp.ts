@@ -35,10 +35,8 @@ function legacyTargetStatus(adId: string, imageId: string, width: number | undef
   return undefined;
 }
 
-function renderLegacyPhoto(input: PhotoRequest, result: PhotoResult, width: number | undefined) {
-  const resize = width !== undefined && result.mimeType !== "image/gif" && !("delivered" in result);
-  if (resize) throw new PhotoError("unavailable", "O redimensionamento da foto está indisponível.");
-  const body = input.request.method === "HEAD" ? null : new Uint8Array(result.bytes);
+function renderPhoto(request: Request, result: PhotoResult) {
+  const body = request.method === "HEAD" ? null : new Uint8Array(result.bytes);
   return new Response(body, { headers: { ...headers, "content-type": result.mimeType } });
 }
 
@@ -55,7 +53,7 @@ async function serveLegacyPhoto(input: PhotoRequest, url: URL, [, owner, encoded
   if (pending && !actor) return emptyResponse(404);
   const result = await photos.readAd(adId, imageId, actor, request.method === "HEAD", { width: width ?? 1920, format: negotiatedImageFormat(request.headers.get("accept")) });
   if (!result) return emptyResponse(404);
-  return renderLegacyPhoto(input, result, width);
+  return renderPhoto(request, result);
 }
 
 function invalidPublicQuery(request: Request, url: URL) {
@@ -78,7 +76,7 @@ async function servePublicPhoto({ request, photos }: PhotoRequest, url: URL) {
   if (!path) return emptyResponse(404);
   const result = await photos.read(path, undefined, request.method === "HEAD", { width, format });
   if (!result) return emptyResponse(await photos.revoked(path) ? 410 : 404);
-  return new Response(request.method === "HEAD" ? null : new Uint8Array(result.bytes), { headers: { ...headers, "content-type": result.mimeType } });
+  return renderPhoto(request, result);
 }
 
 async function uploadPhoto({ request, photos }: PhotoRequest, actor: PhotoActor) {

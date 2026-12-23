@@ -56,8 +56,7 @@ routes answer 404.
   and recheck visibility before returning bytes. HEAD uses image metadata only.
   Pending Ads require the owner or administrator. Public Ad reads require publication.
   Qualified legacy routes retain the allowed `w` candidates and GIF passthrough;
-  `w` resizes only through `PhotoObjects.deliver` variants, and an object store
-  without `deliver` fails closed. The raw origin route is reserved for the
+  `w` resizes only through `PhotoObjects.deliver` variants. The raw origin route is reserved for the
   public-image Worker.
   Historical image IDs and valid legacy owner IDs remain readable. New keys hash
   owner IDs that do not fit the public-image path policy; transfer preserves raw

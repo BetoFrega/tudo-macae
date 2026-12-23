@@ -56,20 +56,6 @@ export const fakeLoginModalValue = {
   registerDefaultOnSuccess: () => () => undefined,
 };
 
-// Polyfills for Radix UI/JSDOM
-export const installDomPolyfills = () => {
-  global.ResizeObserver = class ResizeObserver {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  };
-
-  window.HTMLElement.prototype.scrollIntoView = vi.fn();
-  window.HTMLElement.prototype.hasPointerCapture = vi.fn();
-  window.HTMLElement.prototype.setPointerCapture = vi.fn();
-  window.HTMLElement.prototype.releasePointerCapture = vi.fn();
-};
-
 export const renderAdForm = (props: { initialData?: Exclude<ComponentProps<typeof AdForm>["initialData"], undefined>; adId?: string; profiles?: AdvertiserProfileData[]; profileManagementHref?: string } = {}) => {
   const { profiles = mockProfiles, profileManagementHref, ...adProps } = props;
   return render(

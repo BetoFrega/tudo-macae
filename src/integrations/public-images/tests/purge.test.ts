@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { publicImageCacheTag } from "@tudomacae/public-image-delivery/cacheTag";
-import { createCloudflareImagePurge } from "../cloudflarePurge";
+import { createCloudflareImagePurge } from "@tudomacae/public-image-delivery/cloudflarePurge";
 import { createPublicImagePurger } from "@tudomacae/public-image-delivery/purge";
 
 const key = "ad-images/ad-1/photo.webp";

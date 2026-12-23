@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import type applicationConfig from "../playwright.config";
+import type applicationConfig from "../tests/e2e/playwright.config";
 import { SCRIPT_MENU } from "./scripts-help.mjs";
 
 // The Playwright configs load @playwright/test, which the Workers runtime (quality-flare's Tests
@@ -9,10 +9,10 @@ const inWorkers = globalThis.navigator?.userAgent === "Cloudflare-Workers";
 const [application, full, harness, harnessApp]: (typeof applicationConfig)[] = inWorkers
   ? []
   : await Promise.all([
-      import("../playwright.config"),
-      import("../playwright.full.config"),
-      import("../playwright.harness.config"),
-      import("../playwright.harness-app.config"),
+      import("../tests/e2e/playwright.config"),
+      import("../tests/e2e/playwright.full.config"),
+      import("../tests/e2e/playwright.harness.config"),
+      import("../tests/e2e/playwright.harness-app.config"),
     ].map(async config => (await config).default));
 
 const scripts = JSON.parse(readFileSync("package.json", "utf8")).scripts as Record<string, string>;

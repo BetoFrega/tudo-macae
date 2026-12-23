@@ -1,66 +1,11 @@
 // @vitest-environment jsdom
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
+import { mocks } from "./PublicationJourneyMocks";
 import PublicationJourney from "./PublicationJourney";
 import { ACCOUNT_REMINDER_CHANGED_EVENT } from "@/features/authentication/accountReminderEvents";
 import { personalProfileExistsMessage } from "@tudomacae/ads/client";
-
-const mocks = vi.hoisted(() => ({
-  emailVerified: false,
-  query: "",
-  recoverPending: vi.fn(),
-  processPhoto: vi.fn(),
-  contextProfiles: vi.fn(),
-  contextCategories: vi.fn(),
-  getProfiles: vi.fn(),
-  savePending: vi.fn(),
-  saveImages: vi.fn(),
-  publishPending: vi.fn(),
-  saveProfile: vi.fn(),
-}));
-
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(mocks.query),
-}));
-vi.mock("@/features/authentication/AuthContext", () => ({
-  useAuth: () => ({ user: { uid: "user", email: "user@example.com", emailVerified: mocks.emailVerified } }),
-}));
-vi.mock("@/features/authentication/LoginModalContext", () => ({
-  useLoginModal: () => ({ openLoginModal: vi.fn() }),
-}));
-vi.mock("@/features/advertiser-profile/actions/getUserAdvertiserProfiles", () => ({
-  getUserAdvertiserProfiles: mocks.getProfiles,
-}));
-vi.mock("../actions/publication", () => ({
-  savePendingPublication: mocks.savePending,
-  publishPendingPublication: mocks.publishPending,
-  savePublicationProfile: mocks.saveProfile,
-}));
-vi.mock("../client/savePendingPhotos", () => ({ savePendingPhotos: mocks.saveImages }));
-vi.mock("../client/readPendingPublication", () => ({ readPendingPublication: mocks.recoverPending }));
-vi.mock("@tudomacae/media/imageProcessing", async importOriginal => ({
-  ...await importOriginal<typeof import("@tudomacae/media/imageProcessing")>(),
-  processImage: mocks.processPhoto,
-}));
-vi.mock("../contexts/AdFormContext", () => ({
-  useAdFormContext: () => ({ profiles: mocks.contextProfiles(), categories: mocks.contextCategories(), actions: { uploadAdImage: vi.fn() } }),
-}));
-
-beforeEach(() => {
-  vi.clearAllMocks();
-  mocks.query = "";
-  mocks.emailVerified = false;
-  mocks.recoverPending.mockResolvedValue({ publication: null, profiles: [] });
-  mocks.contextProfiles.mockReturnValue([]);
-  mocks.contextCategories.mockReturnValue([]);
-  mocks.savePending.mockResolvedValue({ success: true });
-  mocks.saveImages.mockResolvedValue({ success: true, images: [] });
-  mocks.saveProfile.mockResolvedValue({ success: true, profileId: "profile" });
-  mocks.publishPending.mockResolvedValue({ success: true, adId: "pending", slug: "bicicleta" });
-  mocks.getProfiles.mockResolvedValue([{ id: "profile", title: "Ana", contacts: [{ number: "22999999999", isWhatsapp: true }] }]);
-});
 
 it("updates independent title and text counters while typing and clearing the publication form", async () => {
   const user = userEvent.setup();

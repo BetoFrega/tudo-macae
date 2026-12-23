@@ -17,7 +17,7 @@ import { BusinessCreationCta } from "@/features/business/BusinessCreationCta";
 import { BusinessResults } from "@/features/business/BusinessResults";
 import { BusinessCatalogAnalytics } from "@/features/business/BusinessTracking";
 import { listBusinessCatalogPage, type BusinessCatalogPage } from "@/features/business/listBusinessCatalogPage";
-import { normalizeBusinessAnalyticsSource } from "@/features/business/businessAnalytics";
+import { normalizeBusinessAnalyticsSource } from "@tudomacae/advertiser-identity/businessAnalytics";
 import { getBusinessCatalogCategories } from "@/features/business/getBusinessCatalogCategories";
 import { connection } from "next/server";
 import { Suspense } from "react";

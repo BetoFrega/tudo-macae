@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, it, expect, beforeAll, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import { useForm } from "react-hook-form";
 import { Form } from "@tudomacae/react-primitives/form";
 import { AdFormCategorySelect } from "./AdFormCategorySelect";
@@ -16,23 +16,6 @@ const mockSubcategories = [
 ];
 
 describe("AdFormCategorySelect", () => {
-  // Basic mocks for Radix UI
-  beforeAll(() => {
-    global.ResizeObserver = class ResizeObserver {
-      observe() { }
-      unobserve() { }
-      disconnect() { }
-    };
-    window.HTMLElement.prototype.scrollIntoView = vi.fn();
-    window.HTMLElement.prototype.hasPointerCapture = vi.fn();
-    window.HTMLElement.prototype.setPointerCapture = vi.fn();
-    window.HTMLElement.prototype.releasePointerCapture = vi.fn();
-
-    // Mock getComputedStyle for Radix UI visibility checks
-    const originalGetComputedStyle = window.getComputedStyle;
-    window.getComputedStyle = elt => originalGetComputedStyle(elt);
-  });
-
   it("renders and handles selection", async () => {
     const user = userEvent.setup();
     const Wrapper = () => {

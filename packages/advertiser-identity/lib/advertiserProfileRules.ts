@@ -23,13 +23,9 @@ export class AdvertiserProfileAccessError extends Error {
   }
 }
 
-/**
- * Persistence supplies reads sharing the profile write's transaction. A store
- * without `personalProfileOf` cannot guarantee one personal profile per account,
- * so it accepts only untyped profiles.
- */
+/** Persistence supplies reads sharing the profile write's transaction. */
 export interface ProfileWriteContext extends ActivityAreaCatalog {
-  personalProfileOf?(userId: string): Promise<string | null>;
+  personalProfileOf(userId: string): Promise<string | null>;
 }
 
 export type ValidateProfileWrite = (context: ProfileWriteContext) => Promise<void>;
@@ -39,8 +35,6 @@ export async function assertIdentityTypeAvailable(
   userId: string,
   identityType: AdvertiserIdentityType | undefined,
 ): Promise<void> {
-  if (identityType === undefined) return;
-  if (!context.personalProfileOf) throw new Error("Tipo de identidade indisponível nesta composição.");
   if (identityType === "personal" && await context.personalProfileOf(userId) !== null) {
     throw new AdvertiserIdentityTypeConflict("personal-exists");
   }

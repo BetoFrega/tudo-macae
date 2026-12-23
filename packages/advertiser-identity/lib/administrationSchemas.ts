@@ -85,19 +85,3 @@ export const createAdvertiserProfileToolInputSchema
     channel: true,
     correlationId: true,
   });
-export const updateAdvertiserProfileToolInputSchema = z.strictObject({
-  id: z.string().trim().min(1),
-  expectedState: stateSchema.optional(),
-  expectedRevision: z.number().int().min(1),
-  patch: updatePatchSchema.optional(),
-  verifySource: z.strictObject({ url: sourceUrlSchema }).optional(),
-  idempotencyKey: z.string().trim().min(1),
-}).refine(value => value.patch !== undefined || value.verifySource !== undefined, {
-  message: "Informe um patch ou uma verificação de fonte.",
-});
-export const deleteAdvertiserProfileToolInputSchema
-  = deleteAdvertiserProfileAdministrationInputSchema.omit({
-    actorId: true,
-    channel: true,
-    correlationId: true,
-  });

@@ -56,8 +56,13 @@ pre-confirmed account hid the broken return from e-mail confirmation (#297).
 at 07:17 BRT on an iPhone 13 viewport in Chromium: a visitor searches and reaches a
 Business's contact; an owner opens a seeded Business's claim page, creates the account
 there, confirms it through the mailed link and sends the claim; the same account
-publishes an Anúncio. When the run ends, passed or failed, it deletes the seeded
-Business and the run's account through the cleanup endpoint. A failure opens or comments on the `production-journey` issue;
+publishes an Anúncio; a newcomer opens the seeded Business's referral invite, creates a
+second account (`jornada+<run>-convite@`), registers a Business, sees the 10 welcome
+points and downloads the story art. The seeded Business refers instead of a real one,
+whose public page would list the test Business as a partner. When the run ends, passed or
+failed, it deletes the seeded Business and both accounts through the cleanup endpoint.
+Headless Chromium has no native share sheet, so the art arrives as a download; only a
+real phone proves the share. A failure opens or comments on the `production-journey` issue;
 the run keeps the screenshots for 14 days. Run the visitor part locally with any
 token value: `SYNTHETIC_JOURNEY_TOKEN=x pnpm --filter @tudomacae/e2e exec playwright test --config production-journey/playwright.config.ts -g visitante`.
 

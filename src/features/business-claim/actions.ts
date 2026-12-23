@@ -62,7 +62,8 @@ export async function reviewBusinessClaim(_previous: BusinessClaimReviewState, f
   catch (error) {
     return failure(error);
   }
-  revalidatePath("/admin/reivindicacoes");
+  // The menu count and the panel read the same queue.
+  revalidatePath("/admin", "layout");
   revalidatePath("/negocio/[id]/[slug]", "page");
   return { status: "reviewed", outcome: outcome === "approved" ? "approved" : "rejected" };
 }

@@ -15,10 +15,11 @@ import { createHostedMediaBytes } from "./lib/storage/editorialMediaBytes";
 import { createSupplySnapshotExport } from "@tudomacae/advertiser-identity/supplySnapshot";
 import { createClassifiedsSupplySnapshotStore } from "./lib/db/classifiedsSupplySnapshot";
 import { createR2SupplySnapshotDestination } from "./lib/storage/classifiedsSupplySnapshots";
-import { readInternalAccountIds } from "./lib/db/identityAccounts";
+import { readAdministratorEmails, readInternalAccountIds } from "./lib/db/identityAccounts";
 import { createBusinessInvitations } from "@tudomacae/advertiser-identity/businessInvitation";
 import { createClassifiedsBusinessInvitationStore } from "./lib/db/classifiedsBusinessInvitations";
 import { businessInvitationMail, businessInvitationReminderMail } from "./lib/businessInvitationMail";
+import { createClassifiedsBusinessClaimReminders } from "./lib/classifiedsBusinessClaimReminders";
 import { createD1RequestUsage, type D1RequestUsage } from "./lib/d1RequestUsage";
 
 /** Media over the editorial D1 and Hosted Images; absent until the deployment binds EDITORIAL_DB. */
@@ -68,6 +69,12 @@ export function createProductionClassifiedsDependencies(env: Env & { PUBLIC_IMAG
       send: (message, stage) => env.EMAIL.send({ ...(stage === "reminder" ? businessInvitationReminderMail : businessInvitationMail)(message, env.PUBLIC_APP_ORIGIN), from: env.EMAIL_FROM }).then(() => undefined),
       now: Date.now,
       newToken: () => crypto.randomUUID(),
+    }),
+    classifiedsBusinessClaimReminders: (_, now) => createClassifiedsBusinessClaimReminders({
+      persistence: persistence(), now, publicOrigin: env.PUBLIC_APP_ORIGIN,
+      administratorEmails: () => readAdministratorEmails(env.AUTHENTICATION_DB),
+      sendMail: mail => env.EMAIL.send({ ...mail, from: env.EMAIL_FROM }).then(() => undefined),
+      reportFailed: count => console.warn(JSON.stringify({ severity: "WARNING", event: "business_claim_reminder_failed", service: "api-worker", environment: env.WORKERS_ENVIRONMENT ?? "unknown", release: env.CF_VERSION_METADATA?.id ?? "unknown", outcome: "failed", count })),
     }),
     classifiedsPhotoUrl: path => `/api/classifieds/photos/public/${encodeURIComponent(path)}`,
     classifiedsPhotos: (_environment, context) => {

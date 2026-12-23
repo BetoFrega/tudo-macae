@@ -13,11 +13,14 @@ export interface DigestAd {
   id: string;
   title: string;
   slug: string;
+  userId?: string;
   createdAt: number;
   /** Absent on an Anúncio published before the field existed; its creation then stands in. */
   publishedAt?: number;
   publicationState?: string;
   deleting?: boolean;
+  /** Present while the Anúncio waits in the trash with its Perfil. */
+  trashRestoreStatus?: string;
   testFixture?: true;
 }
 
@@ -53,15 +56,16 @@ export interface AdministratorDigestStore {
 export type AdministratorDigestRun = { due: false } | { due: true; businesses: number; ads: number; noticeFailures: number; sent: number; failed: number };
 
 const publishedAt = (ad: DigestAd) => ad.publishedAt ?? ad.createdAt;
-const isPublished = (ad: DigestAd) => (ad.publicationState ?? "published") === "published" && !ad.deleting;
+const isPublished = (ad: DigestAd) => (ad.publicationState ?? "published") === "published" && !ad.deleting && ad.trashRestoreStatus === undefined;
 
-function digestOf(news: AdministratorDigestNews, since: number, through: number): AdministratorDigest {
+function digestOf(news: AdministratorDigestNews, internal: ReadonlySet<string>, since: number, through: number): AdministratorDigest {
+  const fromOutside = ({ userId }: { userId?: string }) => userId === undefined || !internal.has(userId);
   const inWindow = (at: number) => at > since && at <= through;
   return {
     businesses: news.profiles
-      .filter(profile => identityTypeOf(profile) === "business" && !profile.testFixture && profile.trashedAt === undefined && inWindow(profile.createdAt))
+      .filter(profile => identityTypeOf(profile) === "business" && !profile.testFixture && profile.trashedAt === undefined && fromOutside(profile) && inWindow(profile.createdAt))
       .map(profile => ({ id: profile.id, title: profile.title, claimable: isClaimableAdvertiserProfile(profile) })),
-    ads: news.ads.filter(ad => isPublished(ad) && !ad.testFixture && inWindow(publishedAt(ad))).map(({ id, title, slug }) => ({ id, title, slug })),
+    ads: news.ads.filter(ad => isPublished(ad) && !ad.testFixture && fromOutside(ad) && inWindow(publishedAt(ad))).map(({ id, title, slug }) => ({ id, title, slug })),
     noticeFailures: news.noticeFailures.filter(failure => inWindow(failure.at)),
   };
 }
@@ -74,6 +78,8 @@ function digestOf(news: AdministratorDigestNews, since: number, through: number)
 export function createAdministratorDigest(dependencies: {
   store: AdministratorDigestStore;
   administratorEmails(): Promise<string[]>;
+  /** Accounts whose own publications are no news: administrators, editors and the production journey. */
+  internalAccounts(): Promise<ReadonlySet<string>>;
   send(to: string, digest: AdministratorDigest): Promise<void>;
 }) {
   const { store } = dependencies;
@@ -85,7 +91,8 @@ export function createAdministratorDigest(dependencies: {
       if (checked !== undefined && saoPauloDayAndHour(checked).day === today.day) return { due: false };
       const through = now - settlingMs;
       const since = checked ?? through - firstWindowMs;
-      const digest = digestOf(await store.readSince(since), since, through);
+      const [news, internal] = await Promise.all([store.readSince(since), dependencies.internalAccounts()]);
+      const digest = digestOf(news, internal, since, through);
       const counts = { businesses: digest.businesses.length, ads: digest.ads.length, noticeFailures: digest.noticeFailures.length };
       let sent = 0;
       let failed = 0;

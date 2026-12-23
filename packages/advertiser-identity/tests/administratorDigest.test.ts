@@ -25,6 +25,7 @@ function fixture(news: Partial<AdministratorDigestNews> = {}, { checked, refuse 
       saveCheckedThrough: async (at) => { state.checked = at; },
     },
     administratorEmails: async () => administrators,
+    internalAccounts: async () => new Set(["staff"]),
     send: async (to, value) => {
       if (state.refuse.includes(to)) throw new Error("refused");
       state.sent.push({ to, digest: value });
@@ -78,10 +79,10 @@ test("a record dated before the check but saved after it goes out in the next di
   expect(state.sent[0]!.digest.ads.map(({ id }) => id)).toEqual(["saving"]);
 });
 
-test("leaves out people, drafts, trash and the production journey's test data", async () => {
+test("leaves out people, drafts, trash, staff and the production journey's test data", async () => {
   const { digest, state } = fixture({
-    profiles: [business("person", { identityType: "personal" }), business("trashed", { trashedAt: eight }), business("journey", { testFixture: true })],
-    ads: [ad("draft", { publicationState: "pending" }), ad("deleting", { deleting: true }), ad("journey", { testFixture: true })],
+    profiles: [business("person", { identityType: "personal" }), business("trashed", { trashedAt: eight }), business("journey", { testFixture: true }), business("staff", { userId: "staff" })],
+    ads: [ad("draft", { publicationState: "pending" }), ad("deleting", { deleting: true }), ad("journey", { testFixture: true }), ad("trashed", { trashRestoreStatus: "active" }), ad("staff", { userId: "staff" })],
   });
   expect(await digest.run(eight)).toMatchObject({ due: true, businesses: 0, ads: 0 });
   expect(state.sent).toEqual([]);

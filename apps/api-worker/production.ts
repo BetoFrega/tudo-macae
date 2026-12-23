@@ -78,6 +78,7 @@ export function createProductionClassifiedsDependencies(env: Env & { PUBLIC_IMAG
     administratorDigest: () => createAdministratorDigest({
       store: createClassifiedsAdministratorDigestStore(persistence()),
       administratorEmails: () => readAdministratorEmails(env.AUTHENTICATION_DB),
+      internalAccounts: () => readInternalAccountIds(env.AUTHENTICATION_DB),
       send: (to, digest) => env.EMAIL.send({ ...administratorDigestMail(to, digest, env.PUBLIC_APP_ORIGIN), from: env.EMAIL_FROM }).then(() => undefined),
     }),
     classifiedsBusinessClaimReminders: (_, now) => createClassifiedsBusinessClaimReminders({

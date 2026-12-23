@@ -19,6 +19,10 @@ test("the daily digest reports new Businesses, new Ads and the claim notices tha
     { ...ad("draft"), body: { ...ad("draft").body, publicationState: "pending" } },
     // Enough older Perfis to need a second page, all outside the window.
     ...Array.from({ length: 13 }, (_, index) => ({ ...profile(`old-${index}`), body: { ...profile().body, title: `Antigo ${index}`, identityType: "business", createdAt: eight - 40 * hour } })));
+  await save(
+    { ...ad("trashed"), body: { ...ad("trashed").body, status: "paused", trashRestoreStatus: "active" } },
+    { ...ad("staff"), body: { ...ad("staff").body, userId: "staff" } },
+  );
   const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
   const administrators = ["a@tudomacae.test", "b@tudomacae.test"];
   const claimant = createClassifiedsCapabilities({ persistence, actor, correlationId: "digest", now: () => fiveInMacae, publicOrigin: "https://tudomacae.test",
@@ -35,6 +39,7 @@ test("the daily digest reports new Businesses, new Ads and the claim notices tha
   const mails: BusinessClaimMail[] = [];
   const digest = createAdministratorDigest({
     store: createClassifiedsAdministratorDigestStore(persistence), administratorEmails: async () => administrators,
+    internalAccounts: async () => new Set(["staff"]),
     send: async (to, value) => void mails.push(administratorDigestMail(to, value, "https://tudomacae.test")),
   });
   // Two administrators missed one notice: one line, not two.

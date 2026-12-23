@@ -15,7 +15,7 @@ const digestSchema = z.object({ checkedThrough: z.number() });
 const failureSchema = z.object({ businessId: z.string(), businessTitle: z.string(), audience: z.enum(["administrators", "claimant", "owner"]), at: z.number() });
 const adSchema = z.object({
   title: z.string().default(""), slug: z.string().default(""), createdAt: z.number(), publishedAt: z.number().optional(),
-  publicationState: z.string().optional(), deleting: z.boolean().optional(), testFixture: z.literal(true).optional(),
+  publicationState: z.string().optional(), deleting: z.boolean().optional(), userId: z.string().optional(), trashRestoreStatus: z.string().optional(), testFixture: z.literal(true).optional(),
 });
 
 export function createClassifiedsAdministratorDigestStore(persistence: ClassifiedsPersistence): AdministratorDigestStore {

@@ -56,7 +56,7 @@ export async function AdminLayoutContent({ children }: { children: React.ReactNo
         >
           <AreaNavigation items={items} label="Navegação da Administração" />
         </aside>
-        <main className="flex-1">{children}</main>
+        <main className="min-w-0 flex-1">{children}</main>
       </div>
     </div>
   );

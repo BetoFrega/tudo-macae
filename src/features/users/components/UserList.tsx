@@ -5,9 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Badge } from "@tudomacae/react-primitives/badge";
 import {
-  Table,
   TableBody,
-  TableCell,
   TableHead,
   TableHeader,
   TableRow,
@@ -15,6 +13,7 @@ import {
 import type { ProductRoleClaimName } from "@tudomacae/authentication/claims";
 import { formatSaoPauloDate } from "@tudomacae/civil-time";
 import { AdminListControls, AdminListMore } from "@/components/admin-list/AdminListControls";
+import { StackedCell, StackedRow, StackedTable } from "@/components/admin-list/StackedTable";
 import { matchesSearch } from "@/components/admin-list/matchesSearch";
 import { useAdminList, type AdminListFilter } from "@/components/admin-list/useAdminList";
 import { setRoleClaim } from "@/features/users/actions/setRoleClaim";
@@ -116,7 +115,7 @@ export function UserList({ users, currentUserUid, sort }: UserListProps) {
           {confirmation}
         </p>
       )}
-      <Table>
+      <StackedTable headerHasLinks>
         <TableHeader>
           <TableRow>
             <SortableHead column="email" kept={list.parameters} label="Email" sort={sort} />
@@ -136,24 +135,24 @@ export function UserList({ users, currentUserUid, sort }: UserListProps) {
         </TableHeader>
         <TableBody>
           {list.visible.map(user => (
-            <TableRow key={user.uid}>
-              <TableCell>{user.email ?? "-"}</TableCell>
-              <TableCell>{user.displayName ?? "-"}</TableCell>
-              <TableCell>
+            <StackedRow key={user.uid}>
+              <StackedCell label="Email">{user.email ?? "-"}</StackedCell>
+              <StackedCell label="Nome">{user.displayName ?? "-"}</StackedCell>
+              <StackedCell label="Data de Criação" className="whitespace-nowrap">
                 {user.createdAt
                   ? formatSaoPauloDate(Date.parse(user.createdAt))
                   : "-"}
-              </TableCell>
-              <TableCell>
+              </StackedCell>
+              <StackedCell label="Último Acesso" className="whitespace-nowrap">
                 {user.lastSignIn
                   ? formatSaoPauloDate(Date.parse(user.lastSignIn))
                   : "-"}
-              </TableCell>
+              </StackedCell>
               {ROLES.map((role) => {
                 const roleCopy = ROLE_COPY[role];
                 const granted = hasRole(user, role);
                 return (
-                  <TableCell key={role}>
+                  <StackedCell label={roleCopy.columnHeader} key={role}>
                     <button
                       type="button"
                       onClick={() => handleBadgeClick(user, role)}
@@ -168,13 +167,13 @@ export function UserList({ users, currentUserUid, sort }: UserListProps) {
                         {granted ? roleCopy.grantedBadge : roleCopy.revokedBadge}
                       </Badge>
                     </button>
-                  </TableCell>
+                  </StackedCell>
                 );
               })}
-            </TableRow>
+            </StackedRow>
           ))}
         </TableBody>
-      </Table>
+      </StackedTable>
       <AdminListMore list={list} />
 
       <RoleChangeDialog

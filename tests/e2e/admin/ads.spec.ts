@@ -73,6 +73,15 @@ test.describe("Admin Ads", () => {
       await expect(adminAdsPage.getAdRow(pausedAdFixture.title)).toBeVisible();
     });
 
+    await test.step("Ler a lista no celular sem rolagem lateral", async () => {
+      const desktop = page.viewportSize()!;
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(adminAdsPage.getAdRow(adFixture.title)).toBeVisible();
+      await expect.poll(() => pageObject(page).getByRole("table").evaluate(table => table.parentElement!.scrollWidth - table.parentElement!.clientWidth)).toBe(0);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      await page.setViewportSize(desktop);
+    });
+
     await test.step("Navegar para detalhes do anúncio", async () => {
       const adLink = adminAdsPage.getAdLink(adFixture.title);
       await click(adLink);

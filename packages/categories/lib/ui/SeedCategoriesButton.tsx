@@ -4,39 +4,71 @@ import { useState } from "react";
 import { Button } from "@tudomacae/react-primitives/button";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from "@tudomacae/react-primitives/dialog";
 import { useCategoryUI } from "./context";
 
+/** Seeding overwrites what administrators changed in the initial categories, so it waits for a confirmation. */
 export function SeedCategoriesButton() {
   const { seedCategories } = useCategoryUI();
-  const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [state, setState] = useState<"idle" | "seeding" | "done" | "failed">("idle");
   const handleSeed = async () => {
-    setLoading(true);
-    await seedCategories();
-    setSuccess(true);
-    setLoading(false);
+    setState("seeding");
+    try {
+      await seedCategories();
+      setState("done");
+    }
+    catch {
+      setState("failed");
+    }
   };
 
   return (
-    <>
-      <Button onClick={handleSeed} disabled={loading} variant="outline">
-        {loading ? "Semeando..." : "Semear Categorias (Reset)"}
-      </Button>
-      <Dialog open={success} onOpenChange={setSuccess}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Semear Categorias</DialogTitle>
-            <DialogDescription>
-              Categorias semeadas com sucesso!
-            </DialogDescription>
-          </DialogHeader>
-        </DialogContent>
-      </Dialog>
-    </>
+    <Dialog
+      open={open}
+      onOpenChange={(value) => {
+        if (state === "seeding") return;
+        setOpen(value);
+        setState("idle");
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button variant="outline">Recriar categorias iniciais</Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Recriar as categorias iniciais?</DialogTitle>
+          <DialogDescription>
+            As categorias e subcategorias que vieram com o site voltam ao nome, à ordem e à situação originais. O que você mudou nelas se perde. As que você criou não mudam.
+          </DialogDescription>
+        </DialogHeader>
+        {state === "failed" && (
+          <p
+            role="alert"
+            className="text-sm text-destructive"
+          >
+            Não foi possível recriar todas as categorias. Tente novamente.
+          </p>
+        )}
+        {state === "done" && <p role="status" className="text-sm font-medium">As categorias iniciais foram recriadas.</p>}
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="outline" disabled={state === "seeding"}>{state === "done" ? "Fechar" : "Cancelar"}</Button>
+          </DialogClose>
+          {state !== "done" && (
+            <Button variant="destructive" disabled={state === "seeding"} onClick={handleSeed}>
+              {state === "seeding" ? "Recriando…" : "Recriar categorias"}
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

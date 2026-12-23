@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AdvertiserProfileAccessError } from "@tudomacae/advertiser-identity/advertiserProfiles";
 import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
 import { businessPointsStoreVisible } from "@/integrations/advertiser-identity/businessPointsStoreVisibility";
 import { businessOfferNotices } from "@/packages/classifieds-api/businessOfferNotices";
@@ -13,6 +14,7 @@ async function quoteOrNotFound(adId: string) {
     return await businessOfferNotices.quote(adId);
   }
   catch (error) {
+    if (error instanceof AdvertiserProfileAccessError) notFound();
     if (error instanceof ClassifiedsRequestError && error.code === "forbidden") notFound();
     throw error;
   }

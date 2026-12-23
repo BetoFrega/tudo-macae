@@ -1,5 +1,4 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import type { Page, TestInfo } from "@playwright/test";
 import { e2eRenderer } from "../../../bin/e2eStack";
 import { expect, test } from "../_helpers/fixtures";
 import { click, waitForHydration } from "../_helpers/click";
@@ -12,6 +11,7 @@ import { makeRandomString } from "../../_helpers/makeRandomString";
 import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPresentation";
 import type { AdvertiserProfileData } from "@tudomacae/advertiser-identity/model";
 import { loginUser } from "../_helpers/auth/helpers/authentication";
+import { captureJourneyStep as capture } from "../_helpers/journeyCapture";
 import { showOfferNoticeMail, signUpAcceptingOffersAndFavorite } from "../_helpers/business/offerNotice";
 
 test.skip(e2eRenderer() !== "vinext", "The business-referral-program flag is read only through the web Worker's Flagship binding.");
@@ -25,15 +25,6 @@ test.afterAll(() => {
   setLocalFlag("business-referral-program", "off");
   setLocalFlag("business-points-store", "off");
 });
-
-async function capture(page: Page, testInfo: TestInfo, name: string) {
-  const directory = testInfo.outputPath("journey");
-  mkdirSync(directory, { recursive: true });
-  const path = `${directory}/${name}.png`;
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.screenshot({ path, fullPage: true });
-  await testInfo.attach(name, { path, contentType: "image/png" });
-}
 
 test("visitante chega pelo convite de um negócio, cria o seu e recebe o próximo passo com os pontos de boas-vindas", async ({
   page, authentication, userCredentials, verifiedUserCredentials, categoryFixture,
@@ -271,6 +262,11 @@ test("dono avisa quem favoritou e aceitou ofertas por 10 pontos, e a pessoa para
       await expect(notice.getByText(/^Próximo aviso liberado em \d{2}\/\d{2}\/\d{4}, às \d{2}:\d{2}\.$/u)).toBeVisible();
       await expect(notice.getByRole("button", { name: /^Avisar \d/u })).toHaveCount(0);
       await capture(ownerPage, testInfo, "26-limite-semanal");
+    });
+
+    await test.step("um anúncio que não é do dono não abre o aviso", async () => {
+      await ownerPage.goto("/minha-conta/anuncios/anuncio-inexistente/avisar");
+      await expect(pageObject(ownerPage).getByRole("heading", { name: "Página não encontrada", exact: true }).filter({ visible: true })).toBeVisible();
     });
 
     let unsubscribe = "";

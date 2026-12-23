@@ -146,6 +146,18 @@ export function createClassifiedsCapabilities(dependencies: {
     });
   }
   const isAdOperation = (operation: string) => operation.startsWith("ads.") || operation.startsWith("publications.");
+  /**
+   * With the points store on, a change by a referred owner credits its referrer at once, so the credit
+   * does not wait for the referrer to open its progress. A crediting failure never fails the change.
+   */
+  async function creditReferrersAfter<T>(result: T): Promise<T> {
+    if (await dependencies.pointsStoreReleased?.().catch(() => false) !== true) return result;
+    await profiles.listForUser(authenticated().uid).then(referralProgress.creditReferrers).catch(error => console.warn(JSON.stringify({
+      severity: "WARNING", event: "business_referral_credit_failed", service: "api-worker", environment: dependencies.environment ?? "qualification",
+      release: dependencies.release ?? "unknown", outcome: "failed", correlationId: dependencies.correlationId, error: error instanceof Error ? error.name : "unknown",
+    })));
+    return result;
+  }
   const isPointsStoreOperation = (operation: string) => operation.startsWith("offerNotices.") || operation.startsWith("offersConsent.");
   const readHandlers: Partial<Record<ClassifiedsReadOperation, (input: unknown) => unknown>> = {
     "categories.catalog": () => catalog.list(),
@@ -213,9 +225,9 @@ export function createClassifiedsCapabilities(dependencies: {
       const operationId = z.string().min(1).parse(value.operationId);
       return profiles.create({ ...value, userId: authenticated().uid, operationId } as Parameters<typeof profiles.create>[0]);
     },
-    "profiles.update": (input) => {
+    "profiles.update": async (input) => {
       authenticated();
-      return profiles.update(fields.parse(input) as Parameters<typeof profiles.update>[0]);
+      return creditReferrersAfter(await profiles.update(fields.parse(input) as Parameters<typeof profiles.update>[0]));
     },
     "profiles.classify": (input) => {
       authenticated();
@@ -262,7 +274,7 @@ export function createClassifiedsCapabilities(dependencies: {
         return { unsubscribed: await createClassifiedsBusinessInvitationStore(persistence).unsubscribe(unsubscribeInput.parse(input).token, now()) };
       if (isPointsStoreOperation(operation)) return offerNotices.write(operation, input, authenticated);
       authenticated();
-      if (isAdOperation(operation)) return ads.write(operation, input);
+      if (isAdOperation(operation)) return creditReferrersAfter(await ads.write(operation, input));
       if (operation.startsWith("offerings.")) return offerings.write(operation, input, authenticated());
       if (operation.startsWith("claims.")) return businessClaims.write(operation, input, authenticated());
       if (operation.startsWith("favorites.")) return favorites.write(operation, input, authenticated());

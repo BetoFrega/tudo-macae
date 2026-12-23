@@ -105,6 +105,18 @@ export function createBusinessReferralProgress(dependencies: { store: BusinessRe
         };
       }));
     },
+
+    /**
+     * Credits the referrer of each given Profile that is valid now. Runs after the referred owner
+     * changes an Ad or a Profile, so a referral counts even if the referrer never opens its progress
+     * before the referred Business pauses again.
+     */
+    async creditReferrers(referred: AdvertiserProfileData[]): Promise<void> {
+      await Promise.all(referred.filter(profile => profile.referredBy && hasWhatsappContact(profile)).map(async (profile) => {
+        if (await store.hasPublishedAd(profile.id))
+          await store.credit({ referrerId: profile.referredBy!, referredIds: [profile.id], creditedAt: dependencies.now() });
+      }));
+    },
   };
 }
 

@@ -83,6 +83,18 @@ describe("referral progress", () => {
     ]);
   });
 
+  test("credits the referrer when the referred Business becomes valid, before the referrer looks", async () => {
+    const referred = [
+      business("valid", { referredBy: "ana" }),
+      business("no-ad", { referredBy: "ana" }),
+      business("no-whatsapp", { referredBy: "ana", contacts: [] }),
+      business("nobody"),
+    ];
+    const { progress, credits } = progressFor(referred, ["valid", "no-whatsapp", "nobody"]);
+    await progress.creditReferrers(referred);
+    expect([...credits]).toEqual([["ana/valid", 1_000]]);
+  });
+
   test("lowers the balance by the points spent and leaves the earned points that open levels", async () => {
     const { progress } = progressFor([business("valid", { referredBy: "ana" })], ["valid"], 20);
     expect(await progress.assess([business("ana", { referredBy: "trilhas" })])).toEqual([

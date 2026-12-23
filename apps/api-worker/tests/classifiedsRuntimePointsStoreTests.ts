@@ -116,3 +116,23 @@ test("the points store is closed with its flag off, to visitors and to other acc
   expect(quote.parse((await capability("offerNotices.quote", { adId: "bolo" }, { ...owner, accounts })).value)).toMatchObject({ recipients: 0, refusal: "no-recipients" });
   expect((await (await classifiedsDatabase()).prepare("SELECT granted, source, changed_at FROM classifieds_offers_consents WHERE user_id = 'bia'").first())).toEqual({ granted: 0, source: "email-link", changed_at: now });
 });
+
+test("with the points store on, reactivating the referred Business's Ad credits its referrer at once", async () => {
+  const subcategory = { kind: "subcategory", id: "subcategory", namespace: "category", body: { name: "Pães", slug: "paes", order: 1, isActive: true, categoryId: "category" } };
+  const paused = { ...ad("pao", "paes"), body: { ...ad("pao", "paes").body, title: "Pão", slug: "pao", images: [{ id: "photo", path: "ad-images/pao/photo.jpg", order: 0 }], text: "Feito no dia.", categoryId: "category", subcategoryId: "subcategory", status: "paused", publicationState: "published" } };
+  const paes = { ...profile("paes"), body: { ...profile("paes").body, referredBy: "trilhas", contacts: [{ number: "22999999999", isWhatsapp: true }] } };
+  const seeded = await call({ action: "importRecords", records: [category("category"), subcategory, { ...profile("trilhas"), body: { ...profile("trilhas").body, userId: "other" } }, paes, paused] });
+  expect(seeded.error, seeded.message).toBeUndefined();
+  const credits = async () => (await (await classifiedsDatabase()).prepare("SELECT referrer_id, referred_id FROM classifieds_referral_credits").all()).results;
+
+  const status = async (value: string, released: boolean) => {
+    const result = await capability("ads.status", { id: "pao", status: value }, { ...owner, pointsStoreReleased: released });
+    expect(result.error, result.message).toBeUndefined();
+  };
+
+  await status("active", false);
+  expect(await credits()).toEqual([]);
+  await status("paused", false);
+  await status("active", true);
+  expect(await credits()).toEqual([{ referrer_id: "trilhas", referred_id: "paes" }]);
+});

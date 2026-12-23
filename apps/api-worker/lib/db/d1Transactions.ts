@@ -56,6 +56,7 @@ export function createD1TransactionRunner<K extends string, I extends RecordShap
   function openAttempt() {
     const guards = new Map<string, number>();
     const reads = new Map<string, S | null>();
+    const pending = new Map<string, Promise<S | null>>();
     const commands = new Map<string, Command<K, I>>();
     let readCalls = 0;
     let readFailed = false;
@@ -87,15 +88,19 @@ export function createD1TransactionRunner<K extends string, I extends RecordShap
       if (bytes > attemptBytes) throw new Limit();
       commands.set(key, value);
     }
+    async function readRecord(scope: string, kind: K, id: string, namespace: string) {
+      const result = await reading(() => readPoint(kind, id, namespace));
+      remember(scope, result.version);
+      reads.set(scope, result.record);
+      return result.record;
+    }
     const tx: Tx = {
+      /** One read per record, also for callers that ask for it at the same time. */
       async read(kind, id, namespace = "") {
         codec.key(kind, id, namespace);
         const scope = pointScope(kind, id, namespace);
-        if (reads.has(scope)) return reads.get(scope)!;
-        const result = await reading(() => readPoint(kind, id, namespace));
-        remember(scope, result.version);
-        reads.set(scope, result.record);
-        return result.record;
+        if (!pending.has(scope)) pending.set(scope, readRecord(scope, kind, id, namespace));
+        return pending.get(scope)!;
       },
       async page(query, version) {
         const result = await reading(() => domain.page(query, version));

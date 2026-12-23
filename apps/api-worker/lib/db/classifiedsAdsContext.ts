@@ -47,7 +47,7 @@ export function createClassifiedsAdContext(dependencies: ClassifiedsAdDependenci
   async function cleanup(tx: Transaction, id: string, paths: string[]) {
     const candidates = [...new Set(paths)];
     if (candidates.length > 10) return handoffCleanup(tx, id, candidates);
-    for (const path of candidates) await scheduleAdPhotoCleanup(tx, id, path, now);
+    await Promise.all(candidates.map(path => scheduleAdPhotoCleanup(tx, id, path, now)));
   }
   async function urls(id: string, images: AdImage[]) {
     return Promise.all(images.map(async (image) => {
@@ -82,14 +82,12 @@ export function createClassifiedsAdContext(dependencies: ClassifiedsAdDependenci
     } };
   }
   async function listAds(query: Parameters<typeof persistence.page>[0]) {
-    const records = (await readAll(query)).items;
+    const records = (await readAll(query)).items.filter(record => hasCompletedPublication(data(record)));
     const reader = profileReader();
-    const values = [];
-    for (const record of records) if (hasCompletedPublication(data(record))) {
+    return Promise.all(records.map(async (record) => {
       const value = await authorize(record, reader);
-      values.push({ ...value, advertiserProfileId: value.advertiserProfileId ?? "", images: await urls(record.id, visibleAdImages(value.images)) });
-    }
-    return values;
+      return { ...value, advertiserProfileId: value.advertiserProfileId ?? "", images: await urls(record.id, visibleAdImages(value.images)) };
+    }));
   }
   return { persistence, actorId, now, newId: () => dependencies.newId(), authority, paths, authorize, readAll, ownedAds, cleanup, urls, readAd, profileReader, listAds };
 }

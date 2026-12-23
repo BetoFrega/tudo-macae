@@ -35,25 +35,17 @@ export function createClassifiedsBusinessCatalogStore(persistence: ClassifiedsPe
       return record ? profileData(record, photoUrl) : null;
     },
     async listCandidates(input: { normalizedNamePrefix?: string; activityArea?: ActivityArea; after?: BusinessCatalogPosition; limit: number }): Promise<BusinessCatalogCandidatePage> {
-      const query = (after: BusinessCatalogPosition | undefined, limit: number) => persistence.page({
-        kind: "profile", order: "title", limit,
+      const page = await persistence.page({
+        kind: "profile", order: "title", limit: Math.min(input.limit, persistenceLimits.pageItems),
         ...(input.normalizedNamePrefix ? { normalizedTitlePrefix: input.normalizedNamePrefix } : {}),
         ...(input.activityArea ? { activityArea: { categoryId: input.activityArea.categoryId, subcategoryId: input.activityArea.subcategoryId } } : {}),
-        ...(after ? { after: JSON.stringify([after.normalizedTitle, "", after.id]) } : {}),
-      }, version).then((page) => {
-        version ??= page.version;
-        return page;
-      });
-      // One extra record proves another page exists. A short page is either the end or a cut by the byte
-      // window (legacy bodies can approach recordBytes), so a one-record probe tells them apart.
-      const size = Math.min(input.limit, persistenceLimits.pageItems - 1);
-      const page = await query(input.after, size + 1);
-      const records = page.items.slice(0, size);
-      const last = records.at(-1);
-      const more = page.items.length > size || (last !== undefined && (await query(position(last), 1)).items.length > 0);
+        ...(input.after ? { after: JSON.stringify([input.after.normalizedTitle, "", input.after.id]) } : {}),
+      }, version);
+      version ??= page.version;
+      const last = page.items.at(-1);
       return {
-        items: records.map(record => ({ profile: profileData(record, photoUrl), position: position(record) })),
-        ...(more && last ? { next: position(last) } : {}),
+        items: page.items.map(record => ({ profile: profileData(record, photoUrl), position: position(record) })),
+        ...(page.next && last ? { next: position(last) } : {}),
       };
     },
   };

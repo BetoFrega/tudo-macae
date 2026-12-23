@@ -23,9 +23,10 @@ function decisions(noun: string, moderation: ModerationHide | undefined): { valu
   ];
 }
 
-function reasonHint(noun: string, hasOwner: boolean, withheld: boolean) {
+function reasonHint(noun: string, hasOwner: boolean, withheld: boolean, hiding: boolean) {
   if (!hasOwner) return `Este ${noun} não tem dono, então ninguém será avisado. O motivo fica no histórico.`;
-  return withheld ? "O dono não será avisado. O motivo fica só no histórico." : "O dono recebe este motivo por e-mail. Diga qual parte do conteúdo violou a regra e não cite quem denunciou.";
+  if (withheld) return "O dono não será avisado. O motivo fica só no histórico.";
+  return `O dono recebe este motivo por e-mail. ${hiding ? "Diga qual parte do conteúdo violou a regra e não cite" : "Não cite"} quem denunciou.`;
 }
 
 /** Every decision needs a reason because the owner receives it and the history keeps it. */
@@ -112,7 +113,7 @@ export function ModerationPanel({ kind, id, moderation, canHide, hasOwner }: { k
         id={fieldId}
         value={reason}
         invalid={invalid === "reason"}
-        hint={reasonHint(noun, hasOwner, moderation ? moderation.noticeWithheld === true : hide.withholdNotice)}
+        hint={reasonHint(noun, hasOwner, moderation ? moderation.noticeWithheld === true : hide.withholdNotice, !moderation)}
         onChange={(value) => {
           setReason(value);
           setInvalid(undefined);

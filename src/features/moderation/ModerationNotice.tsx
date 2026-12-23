@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useId, useState } from "react";
 import type { ModerationHide } from "@tudomacae/ads/types";
-import { moderationReviewLimit, type ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
+import { moderationReviewLimit, moderationRules, type ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
 import { formatSaoPauloDate } from "@tudomacae/civil-time";
 import { Button } from "@tudomacae/react-primitives/button";
 import { Label } from "@tudomacae/react-primitives/label";
@@ -97,6 +97,15 @@ export function ModerationNotice({ kind, id, title, moderation }: { kind: Modera
     <div className={box}>
       <p className="font-semibold">
         {kind === "ad" ? "Anúncio oculto pela administração" : "Negócio e anúncios ocultos pela administração"}
+      </p>
+      <p>
+        {`Regra: ${moderationRules[moderation.rule]}. `}
+        <Link
+          href="/termos-e-condicoes"
+          className="underline underline-offset-4"
+        >
+          Leia os Termos
+        </Link>
       </p>
       <p className="wrap-anywhere whitespace-pre-line">{`Motivo: ${moderation.reason}`}</p>
       <ReviewRequest kind={kind} id={id} title={title} review={moderation.review} />

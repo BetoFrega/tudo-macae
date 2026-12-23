@@ -17,6 +17,7 @@ import type { OfferEvent } from "./offerEvents";
 const reference = z.object({ id: publicationIdentifier });
 export function createClassifiedsAds(dependencies: {
   persistence: ClassifiedsPersistence; actor?: ClassifiedsActor; now(): number; newId(): string; photos?: ClassifiedsPhotos;
+  moderationReleased?: (() => Promise<boolean>) | undefined;
   notifyModeration?(notices: ModerationNotice[]): Promise<void>;
   recordOfferEvent?(event: OfferEvent): void;
 }) {

@@ -4,6 +4,7 @@ import { expect, test } from "../_helpers/fixtures";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { installUserSession, signInVerified } from "../_helpers/auth/helpers/authentication";
 import { showAdministratorMail } from "../_helpers/business/administratorMail";
+import { setLocalFlag } from "../_helpers/flagship";
 import { click, waitForHydration } from "../_helpers/click";
 
 async function capture(page: Page, testInfo: TestInfo, name: string) {
@@ -19,6 +20,11 @@ async function decide(page: Page, reason: string, decision: string, confirmation
   await expect(panel.getByRole("status").filter({ hasText: confirmation })).toBeVisible();
 }
 
+// Only the vinext renderer evaluates Flagship flags; see `setLocalFlag`.
+test.skip(process.env.E2E_RENDERER !== "vinext", "A moderação depende da flag content-moderation.");
+test.beforeAll(() => setLocalFlag("content-moderation", "on"));
+test.afterAll(() => setLocalFlag("content-moderation", "off"));
+
 test("administrador oculta um Negócio, o dono pede revisão e o administrador restaura", async ({
   browser, page, userCredentials, adminUserCredentials, adProfileFixture, adFixture,
 }, testInfo) => {
@@ -32,6 +38,8 @@ test("administrador oculta um Negócio, o dono pede revisão e o administrador r
     const adminPage = await admin.newPage();
     await installUserSession(adminPage, adminUserCredentials);
     await adminPage.goto(`/admin/perfis/${adProfileFixture.id}`);
+    await click(await waitForHydration(pageObject(adminPage).getByRole("combobox", { name: "Regra" })));
+    await click(pageObject(adminPage).getByRole("option", { name: "Informações falsas ou enganosas" }));
     await decide(adminPage, "O telefone publicado é de outra empresa.", "Ocultar negócio", "O negócio foi ocultado.");
     await expect(pageObject(adminPage).getByRole("button", { name: "Restaurar negócio" })).toBeVisible();
     await capture(adminPage, testInfo, "01-admin-ocultou");
@@ -58,7 +66,7 @@ test("administrador oculta um Negócio, o dono pede revisão e o administrador r
     await adminPage.goto("/admin/historico");
     const entries = pageObject(adminPage).getByRole("listitem").filter({ hasText: adProfileFixture.title });
     // Newest first.
-    await expect(entries).toContainText([/^Restaurou/u, /^Pediu revisão de/u, /^Ocultou .*Motivo: O telefone publicado é de outra empresa\./u]);
+    await expect(entries).toContainText([/^Restaurou/u, /^Pediu revisão de/u, /^Ocultou .*Regra: Informações falsas ou enganosas.*Motivo: O telefone publicado é de outra empresa\./u]);
     await capture(adminPage, testInfo, "04-historico");
   }
   finally {

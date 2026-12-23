@@ -153,7 +153,7 @@ test("a hidden Ad shows why and links to no public page", () => {
       text="Em bom estado"
       status="active"
       createdAt={1}
-      moderation={{ hiddenAt: 1, reason: "Preço falso" }}
+      moderation={{ hiddenAt: 1, rule: "misleading", reason: "Preço falso" }}
     />,
   );
 

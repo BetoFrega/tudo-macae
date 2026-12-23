@@ -7,10 +7,13 @@ import type { ClassifiedsPersistence, StoredRecord, Transaction } from "@tudomac
 import { PersistenceConflict } from "@tudomacae/classifieds-persistence";
 import { allRecords, StoredClassifiedsDataError } from "./classifiedsSupport";
 import { data } from "./classifiedsAdsRecords";
+import { isNoticeWithheld } from "./classifiedsModeration";
 import { scheduleAdPhotoCleanup } from "./classifiedsAdCleanupJobs";
 
 export type ClassifiedsAdDependencies = {
   persistence: ClassifiedsPersistence; actorId: string; admin: boolean; emailVerified: boolean; now(): number; newId(): string;
+  /** Whether deleting someone else's ad asks for a reason, tells the owner and is recorded. */
+  moderationReleased?: (() => Promise<boolean>) | undefined;
 };
 export type ClassifiedsAdContext = ReturnType<typeof createClassifiedsAdContext>;
 
@@ -23,8 +26,9 @@ export function createClassifiedsAdContext(dependencies: ClassifiedsAdDependenci
     const ad = data(record);
     const profile = ad.advertiserProfileId ? await tx.read("profile", ad.advertiserProfileId) : null;
     authority.authorize(ad, profile?.body ?? null, allowAdmin);
+    const moderation = profile?.body.moderation;
     // Read from the Negócio, never stored on the ad, so restoring it cannot leave ads behind.
-    return { ...ad, ...(profile?.body.moderation === undefined ? {} : { businessHidden: true }) };
+    return { ...ad, ...(moderation === undefined || (!admin && isNoticeWithheld(moderation)) ? {} : { businessHidden: true }) };
   }
   async function readAll(query: Parameters<typeof persistence.page>[0]) {
     for (let attempt = 0; ; attempt++) {
@@ -92,5 +96,5 @@ export function createClassifiedsAdContext(dependencies: ClassifiedsAdDependenci
     }
     return values;
   }
-  return { persistence, actorId, now, newId: () => dependencies.newId(), authority, paths, authorize, readAll, ownedAds, cleanup, urls, readAd, profileReader, listAds };
+  return { persistence, actorId, now, newId: () => dependencies.newId(), authority, paths, authorize, readAll, ownedAds, cleanup, urls, readAd, profileReader, listAds, moderationReleased: dependencies.moderationReleased };
 }

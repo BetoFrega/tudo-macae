@@ -2,15 +2,18 @@
 
 import { revalidatePath, updateTag } from "next/cache";
 import { forbidden, unauthorized } from "next/navigation";
+import type { ZodType } from "zod";
 import { adListingTags } from "@tudomacae/ads";
 import { identityDeletionCacheTag } from "@tudomacae/advertiser-identity/identityDeletion";
-import { ModerationError, moderationDecisionSchema, moderationReviewSchema, type ModerationResult } from "@tudomacae/advertiser-identity/moderation";
+import { ModerationError, moderationDecisionSchema, moderationHideSchema, moderationReviewSchema, type ModerationResult } from "@tudomacae/advertiser-identity/moderation";
 import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
 import type { ModerationOutcome } from "./moderationOutcome";
 import { invalidateActivityAreaAdvertisers } from "@/features/advertiser-profile/actions/invalidateActivityAreaAdvertisers";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { operationalContext } from "@/lib/operationalContext";
 import { moderation } from "@/packages/classifieds-api/moderation";
+
+type ModerationDecision = "hide" | "restore" | "keep";
 
 /** A Negócio leaves or returns with its ads, so every public listing of either is refreshed. */
 function refreshPublicPages(result: ModerationResult) {
@@ -44,15 +47,24 @@ async function run(operation: string, execute: () => Promise<ModerationResult>):
   }
 }
 
-export async function moderate(decision: "hide" | "restore" | "keep", input: unknown): Promise<ModerationOutcome> {
+function decider<Input>(decision: ModerationDecision, schema: ZodType<Input>, execute: (value: Input) => Promise<ModerationResult>) {
+  return async (input: unknown): Promise<ModerationOutcome> => {
+    const value = schema.safeParse(input);
+    return value.success ? run(decision, () => execute(value.data)) : { success: false, error: value.error.issues[0]!.message };
+  };
+}
+const decisions = {
+  hide: decider("hide", moderationHideSchema, value => moderation.hide(value)),
+  restore: decider("restore", moderationDecisionSchema, value => moderation.restore(value)),
+  keep: decider("keep", moderationDecisionSchema, value => moderation.keep(value)),
+};
+
+export async function moderate(decision: ModerationDecision, input: unknown): Promise<ModerationOutcome> {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
   if (!user.isAdmin) return forbidden();
-  const value = moderationDecisionSchema.safeParse(input);
-  if (!value.success) return { success: false, error: value.error.issues[0]!.message };
-  const operations = { hide: moderation.hide, restore: moderation.restore, keep: moderation.keep };
-  if (!Object.hasOwn(operations, decision)) return { success: false, error: "Decisão inválida." };
-  return run(decision, () => operations[decision](value.data));
+  if (!Object.hasOwn(decisions, decision)) return { success: false, error: "Decisão inválida." };
+  return decisions[decision](input);
 }
 
 export async function requestModerationReview(input: unknown): Promise<ModerationOutcome> {

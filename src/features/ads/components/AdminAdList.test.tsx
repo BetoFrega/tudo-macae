@@ -25,7 +25,7 @@ beforeEach(() => window.history.replaceState(null, "", "/admin/anuncios"));
 
 describe("AdminAdList", () => {
   test("exposes the selected filter and announces how many Ads it found", async () => {
-    render(<AdminAdList ads={ads} />);
+    render(<AdminAdList canModerate ads={ads} />);
 
     const filters = within(screen.getByRole("group", { name: "Filtrar anúncios" }));
     expect(filters.getByRole("button", { name: "Todos (2)" })).toHaveAttribute("aria-pressed", "true");
@@ -40,7 +40,7 @@ describe("AdminAdList", () => {
   });
 
   test("shows the public page, the advertiser, the owner and the contact of an Ad", () => {
-    render(<AdminAdList ads={ads} />);
+    render(<AdminAdList canModerate ads={ads} />);
 
     const row = within(screen.getByRole("row", { name: /Anúncio ativo/u }));
     expect(row.getByRole("link", { name: "Anúncio ativo" })).toHaveAttribute("href", "/anuncio/active-ad/anuncio-ativo");
@@ -50,7 +50,7 @@ describe("AdminAdList", () => {
   });
 
   test.each(["anuncio ativo", "sao joao", "joana@example.com", "99999-1234"])("finds an Ad by %j", async (query) => {
-    render(<AdminAdList ads={ads} />);
+    render(<AdminAdList canModerate ads={ads} />);
 
     await userEvent.type(screen.getByRole("searchbox"), query);
 
@@ -60,7 +60,7 @@ describe("AdminAdList", () => {
 
   test("restores the search and the filter from the address", async () => {
     window.history.replaceState(null, "", "/admin/anuncios?busca=anuncio&filtro=pausados");
-    render(<AdminAdList ads={ads} />);
+    render(<AdminAdList canModerate ads={ads} />);
 
     expect(screen.getByRole("searchbox")).toHaveValue("anuncio");
     expect(screen.getByRole("status")).toHaveTextContent("1 anúncio encontrado");
@@ -71,11 +71,11 @@ describe("AdminAdList", () => {
   });
 
   test("follows a link that brings the list back with another search", async () => {
-    const { rerender } = render(<AdminAdList ads={ads} />);
+    const { rerender } = render(<AdminAdList canModerate ads={ads} />);
     await userEvent.type(screen.getByRole("searchbox"), "ativo");
 
     window.history.replaceState(null, "", "/admin/anuncios?busca=pausado");
-    rerender(<AdminAdList ads={ads} />);
+    rerender(<AdminAdList canModerate ads={ads} />);
 
     expect(screen.getByRole("searchbox")).toHaveValue("pausado");
     expect(screen.getByRole("link", { name: "Anúncio pausado" })).toBeInTheDocument();
@@ -83,7 +83,7 @@ describe("AdminAdList", () => {
   });
 
   test("says when nothing matches", async () => {
-    render(<AdminAdList ads={ads} />);
+    render(<AdminAdList canModerate ads={ads} />);
     await userEvent.type(screen.getByRole("searchbox"), "inexistente");
 
     expect(screen.getByRole("status")).toHaveTextContent("Nenhum anúncio encontrado.");
@@ -91,7 +91,7 @@ describe("AdminAdList", () => {
   });
 
   test("shows a long list in parts and keeps the keyboard's place", async () => {
-    render(<AdminAdList ads={Array.from({ length: 60 }, (_, index) => makeAd({ id: `ad-${index}` }))} />);
+    render(<AdminAdList canModerate ads={Array.from({ length: 60 }, (_, index) => makeAd({ id: `ad-${index}` }))} />);
     expect(screen.getAllByRole("row")).toHaveLength(51);
 
     await userEvent.click(screen.getByRole("button", { name: "Mostrar mais" }));

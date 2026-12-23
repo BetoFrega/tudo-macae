@@ -1,14 +1,24 @@
 import type { AdManagementStore, AdRemoval } from "@tudomacae/ads/management";
 import { AdOperationError } from "@tudomacae/ads/operationError";
 import { hasCompletedPublication, visibleAdImages } from "@tudomacae/ads/visibility";
-import { PersistenceConflict } from "@tudomacae/classifieds-persistence";
-import { recordModerationAudit } from "./classifiedsModeration";
+import { PersistenceConflict, type Transaction } from "@tudomacae/classifieds-persistence";
+import { isNoticeWithheld, recordModerationAudit } from "./classifiedsModeration";
 import { jsonValue } from "./classifiedsSupport";
 import { body, data, forbidden, publicAd } from "./classifiedsAdsRecords";
 import type { ClassifiedsAdContext } from "./classifiedsAdsContext";
 
 export function createManagementStore(context: ClassifiedsAdContext): AdManagementStore {
   const { persistence, actorId, now, authority, authorize, readAll, ownedAds, cleanup, urls, readAd, profileReader, listAds } = context;
+  /** Null for the owner; anyone else must say why, and the record commits with the deletion. */
+  async function removalByOther(tx: Transaction, id: string, value: ReturnType<typeof data>, reason: string | undefined): Promise<AdRemoval | null> {
+    const accountId = value.advertiserProfileId ? (await tx.read("profile", value.advertiserProfileId))?.body.userId : value.userId;
+    if (accountId === actorId) return null;
+    if (!reason) throw new AdOperationError("reason-required", "Este anúncio é de outra conta. Informe a regra dos Termos que ele violou e o motivo. O dono recebe este texto por e-mail.");
+    const withheld = isNoticeWithheld(value.moderation);
+    const ownerId = typeof accountId === "string" && !withheld ? accountId : undefined;
+    await recordModerationAudit(tx, { operation: "delete", actorId, targetKind: "ad", targetId: id, title: value.title, reason, ownerNotified: ownerId !== undefined, ...(withheld ? { noticeWithheld: true } : {}), at: now() });
+    return { title: value.title, reason, ...(ownerId ? { ownerId } : {}) };
+  }
   return {
     async create(record) {
       const id = context.newId();
@@ -54,19 +64,14 @@ export function createManagementStore(context: ClassifiedsAdContext): AdManageme
     },
     async delete(id, reason) {
       let removal: AdRemoval | null = null;
+      const noticesReleased = await context.moderationReleased?.() === true;
       await persistence.transact(null, async (tx) => {
         const record = await tx.read("ad", id);
         if (record) {
           const value = await authorize(record, tx);
           authority.completed(value);
           authority.untrashed(value);
-          const ownerId = value.advertiserProfileId ? (await tx.read("profile", value.advertiserProfileId))?.body.userId : value.userId;
-          removal = null;
-          if (ownerId !== actorId) {
-            if (!reason) throw new AdOperationError("reason-required", "Este anúncio é de outra conta. Informe o motivo da exclusão, que o dono vai receber por e-mail.");
-            removal = { title: value.title, reason, ...(typeof ownerId === "string" ? { ownerId } : {}) };
-            await recordModerationAudit(tx, { operation: "delete", actorId, targetKind: "ad", targetId: id, title: value.title, reason, ownerNotified: typeof ownerId === "string", at: now() });
-          }
+          removal = noticesReleased ? await removalByOther(tx, id, value, reason) : null;
           await cleanup(tx, id, [...value.images.map(image => image.path), ...value.pendingImageCleanupPaths ?? [], ...value.pendingImageCleanupClaims ?? [], ...(value.pendingImageUploadReservations ?? []).map(item => item.path)]);
           await tx.read("retirement", id, "ad_deletions");
           tx.put({ kind: "retirement", id, namespace: "ad_deletions", body: { userId: actorId, deletedAt: now() } });

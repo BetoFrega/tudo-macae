@@ -1,4 +1,4 @@
-import type { ModerationNotice } from "@tudomacae/advertiser-identity/moderation";
+import { moderationRules, type ModerationNotice } from "@tudomacae/advertiser-identity/moderation";
 import { escapeHtml, type BusinessClaimMail } from "./businessClaimMail";
 
 type OwnerNotice = Extract<ModerationNotice, { audience: "owner" }>;
@@ -11,12 +11,13 @@ function ownerMail(notice: OwnerNotice, to: string, publicOrigin: string): Busin
   // A deletion also reaches personal profiles, which are no Negócio.
   const noun = notice.kind === "ad" ? "o anúncio" : notice.event === "deleted" ? "o perfil" : "o negócio";
   const what = `${noun} “${subject}”`;
+  const why = [...(notice.rule ? [`Regra: ${moderationRules[notice.rule]}. Leia os Termos de Uso: ${new URL("/termos-e-condicoes", publicOrigin).href}`] : []), `Motivo: ${notice.reason}`];
   const contest = `Se você não concorda, abra sua conta e use “Pedir revisão”: ${url}`;
   const { title, lines } = {
     hidden: { title: `Ocultamos ${what} no Tudo Macaé`, lines: [
       notice.kind === "ad" ? `Ocultamos ${what}. Ele não aparece mais para quem visita o site.` : `Ocultamos ${what} e os anúncios dele. Eles não aparecem mais para quem visita o site.`,
-      `Motivo: ${notice.reason}`, "Você ainda pode ver e editar tudo na sua conta. A publicação só volta quando a nossa equipe liberar.", contest] },
-    kept: { title: `Mantivemos ${what} oculto no Tudo Macaé`, lines: [`Analisamos seu pedido de revisão e mantivemos ${what} oculto.`, `Motivo: ${notice.reason}`, contest] },
+      ...why, "Você ainda pode ver e editar tudo na sua conta. A publicação só volta quando a nossa equipe liberar.", contest] },
+    kept: { title: `Mantivemos ${what} oculto no Tudo Macaé`, lines: [`Analisamos seu pedido de revisão e mantivemos ${what} oculto.`, ...why, contest] },
     restored: { title: `Liberamos ${what} no Tudo Macaé`, lines: [`Liberamos ${what}. Ele pode aparecer de novo para quem visita o site.`, `Motivo: ${notice.reason}`, `Veja na sua conta: ${url}`] },
     deleted: { title: `Excluímos ${what} do Tudo Macaé`, lines: [
       notice.kind === "ad" ? `Excluímos ${what}. Essa exclusão é definitiva.` : `Excluímos ${what} e os anúncios dele. Essa exclusão é definitiva.`,

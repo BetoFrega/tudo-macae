@@ -1,3 +1,4 @@
+import type { ModerationRule } from "@tudomacae/ads/types";
 import { z } from "zod";
 
 export type AdministrativeOperation =
@@ -12,8 +13,12 @@ export interface AdministrativeHistoryRecord {
   actorId: string;
   target: { kind: "business" | "ad" | "account"; id: string; title?: string };
   reason?: string;
-  /** Present for moderation: whether there was an owner to tell. */
+  /** The rule a hide applied. */
+  rule?: ModerationRule;
+  /** Present for moderation: whether the owner was told. */
   ownerNotified?: boolean;
+  /** The law forbade telling the owner. */
+  noticeWithheld?: true;
   /** Present for role changes: only the roles the change named. */
   roles?: { admin?: boolean; editor?: boolean };
 }

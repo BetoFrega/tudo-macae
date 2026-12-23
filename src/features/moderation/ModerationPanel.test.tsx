@@ -9,14 +9,24 @@ const mocks = vi.hoisted(() => ({ moderate: vi.fn(), requestModerationReview: vi
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
 vi.mock("./actions", () => ({ moderate: mocks.moderate, requestModerationReview: mocks.requestModerationReview }));
 
-const hidden = { hiddenAt: Date.UTC(2026, 11, 20, 15), reason: "Golpe" };
-beforeEach(() => vi.clearAllMocks());
+const hidden = { hiddenAt: Date.UTC(2026, 11, 20, 15), rule: "misleading" as const, reason: "Golpe" };
+beforeEach(() => {
+  vi.clearAllMocks();
+  window.HTMLElement.prototype.scrollIntoView = vi.fn();
+  window.HTMLElement.prototype.hasPointerCapture = vi.fn();
+});
 
 test("an administrator hides only with a reason and keeps it on failure", async () => {
   mocks.moderate.mockResolvedValueOnce({ success: false, error: "Tente novamente." }).mockResolvedValueOnce({ success: true });
   const user = userEvent.setup();
-  render(<ModerationPanel kind="business" id="oficina" hasOwner />);
+  render(<ModerationPanel canHide kind="business" id="oficina" hasOwner />);
 
+  await user.click(screen.getByRole("button", { name: "Ocultar negócio" }));
+  const rule = screen.getByRole("combobox", { name: "Regra" });
+  expect(screen.getByRole("alert")).toHaveTextContent("Escolha a regra.");
+  expect(rule).toHaveFocus();
+  await user.click(rule);
+  await user.click(screen.getByRole("option", { name: "Informações falsas ou enganosas" }));
   await user.click(screen.getByRole("button", { name: "Ocultar negócio" }));
   const reason = screen.getByLabelText("Motivo");
   expect(screen.getByRole("alert")).toHaveTextContent("Informe o motivo.");
@@ -30,13 +40,13 @@ test("an administrator hides only with a reason and keeps it on failure", async 
   await user.click(screen.getByRole("button", { name: "Ocultar negócio" }));
 
   expect(await screen.findByText("O negócio foi ocultado.")).toHaveFocus();
-  expect(mocks.moderate).toHaveBeenLastCalledWith("hide", { kind: "business", id: "oficina", reason: "Golpe" });
+  expect(mocks.moderate).toHaveBeenLastCalledWith("hide", { kind: "business", id: "oficina", rule: "misleading", withholdNotice: false, reason: "Golpe" });
   expect(mocks.refresh).toHaveBeenCalledOnce();
 });
 
 test("a pending review request can be answered by restoring or by keeping the content hidden", async () => {
   mocks.moderate.mockResolvedValue({ success: true });
-  const { rerender } = render(<ModerationPanel kind="ad" id="ad-1" moderation={{ ...hidden, review: { message: "Sou eu", requestedAt: hidden.hiddenAt } }} hasOwner />);
+  const { rerender } = render(<ModerationPanel canHide kind="ad" id="ad-1" moderation={{ ...hidden, review: { message: "Sou eu", requestedAt: hidden.hiddenAt } }} hasOwner />);
   expect(screen.getByText(/Sou eu/u)).toBeVisible();
   expect(screen.getByRole("button", { name: "Restaurar anúncio" })).toBeVisible();
   const user = userEvent.setup();
@@ -44,7 +54,7 @@ test("a pending review request can be answered by restoring or by keeping the co
   await user.click(screen.getByRole("button", { name: "Manter oculto" }));
   expect(mocks.moderate).toHaveBeenCalledWith("keep", { kind: "ad", id: "ad-1", reason: "Falta prova" });
 
-  rerender(<ModerationPanel kind="ad" id="ad-1" moderation={hidden} hasOwner={false} />);
+  rerender(<ModerationPanel canHide kind="ad" id="ad-1" moderation={hidden} hasOwner={false} />);
   expect(screen.queryByRole("button", { name: "Manter oculto" })).not.toBeInTheDocument();
   expect(screen.getByText(/não tem dono/u)).toBeVisible();
 });
@@ -53,6 +63,7 @@ test("the owner reads the reason and asks for a review once", async () => {
   mocks.requestModerationReview.mockResolvedValue({ success: true });
   const user = userEvent.setup();
   const { rerender } = render(<ModerationNotice kind="business" id="oficina" title="Oficina" moderation={hidden} />);
+  expect(screen.getByText(/Regra: Informações falsas ou enganosas/u)).toBeVisible();
   expect(screen.getByText("Motivo: Golpe")).toBeVisible();
 
   await user.click(screen.getByRole("button", { name: "Pedir revisão: Oficina" }));
@@ -69,4 +80,12 @@ test("the owner reads the reason and asks for a review once", async () => {
   rerender(<ModerationNotice kind="business" id="oficina" title="Oficina" moderation={{ ...hidden, review: { message: "Sou eu", requestedAt: hidden.hiddenAt } }} />);
   expect(screen.getByText(/Você pediu revisão em/u)).toBeVisible();
   expect(screen.queryByRole("button", { name: /Pedir revisão/u })).not.toBeInTheDocument();
+});
+
+test("without the release only hidden content keeps the panel", () => {
+  const { container, rerender } = render(<ModerationPanel canHide={false} kind="ad" id="ad-1" hasOwner />);
+  expect(container).toBeEmptyDOMElement();
+  rerender(<ModerationPanel canHide={false} kind="ad" id="ad-1" moderation={{ ...hidden, noticeWithheld: true }} hasOwner />);
+  expect(screen.getByRole("button", { name: "Restaurar anúncio" })).toBeVisible();
+  expect(screen.getByText("O dono não foi avisado, porque a lei proíbe o aviso.")).toBeVisible();
 });

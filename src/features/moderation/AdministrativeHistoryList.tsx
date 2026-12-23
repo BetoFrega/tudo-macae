@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { AdministrativeHistoryEntry, AdministrativeOperation, HistoryAccount } from "@tudomacae/advertiser-identity/administrativeHistory";
+import { moderationRules } from "@tudomacae/advertiser-identity/moderation";
 import { formatSaoPauloDateTime } from "@tudomacae/civil-time";
 
 const operations: Record<Exclude<AdministrativeOperation, "roles_changed">, string> = {
@@ -49,10 +50,11 @@ export function AdministrativeHistoryList({ items }: { items: AdministrativeHist
             {" "}
             <Target entry={entry} />
           </p>
+          {entry.rule && <p>{`Regra: ${moderationRules[entry.rule]}`}</p>}
           {entry.reason && <p className="whitespace-pre-line">{`${entry.operation === "request_review" ? "Mensagem" : "Motivo"}: ${entry.reason}`}</p>}
           {entry.ownerNotified === false && entry.operation !== "request_review" && (
             <p className="text-sm">
-              Ninguém foi avisado, porque não havia dono.
+              {entry.noticeWithheld ? "O dono não foi avisado, porque a lei proíbe o aviso." : "Ninguém foi avisado, porque não havia dono."}
             </p>
           )}
           <p className="text-sm text-muted-foreground">

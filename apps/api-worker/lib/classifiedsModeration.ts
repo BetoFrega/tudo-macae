@@ -6,7 +6,7 @@ import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence"
 import type { ClassifiedsReadOperation, ClassifiedsWriteOperation } from "@tudomacae/classifieds-client/protocol";
 import type { BusinessClaimMail } from "./businessClaimMail";
 import type { ClassifiedsActor } from "./classifiedsCapabilities";
-import { createClassifiedsHistorySource, createClassifiedsModerationStore } from "./db/classifiedsModeration";
+import { createClassifiedsHistorySource, isNoticeWithheld, createClassifiedsModerationStore } from "./db/classifiedsModeration";
 import { isSyntheticJourneyEmail } from "./humanChallenge";
 import { moderationMails } from "./moderationMail";
 
@@ -18,7 +18,7 @@ export interface ModerationAccounts {
 type ModerationDependencies = {
   persistence: ClassifiedsPersistence; now(): number; correlationId: string; environment?: string | undefined; release?: string | undefined;
   sendMail?: ((mail: BusinessClaimMail) => Promise<void>) | undefined; publicOrigin?: string | undefined;
-  administratorEmails?: (() => Promise<string[]>) | undefined; moderationAccounts?: ModerationAccounts | undefined;
+  administratorEmails?: (() => Promise<string[]>) | undefined; moderationReleased?: (() => Promise<boolean>) | undefined; moderationAccounts?: ModerationAccounts | undefined;
 };
 
 /** The decision already committed; a failed notice is reported, never retried by repeating the decision. */
@@ -45,14 +45,19 @@ export function createModerationNotifier(dependencies: ModerationDependencies) {
 const { id, reason, confirmedTitle } = deleteAdvertiserIdentitySchema.shape;
 const deletionNoticeSchema = z.object({ id, reason, confirmedTitle });
 
+async function noticeableOwner(persistence: ClassifiedsPersistence, profileId: string) {
+  const profile = (await persistence.read("profile", profileId))?.body;
+  return isNoticeWithheld(profile?.moderation) ? undefined : profile?.userId;
+}
+
 /** Deletes the identity and, when someone else owned it, tells that owner why. */
 export async function notifyingIdentityDeletion(dependencies: {
-  persistence: ClassifiedsPersistence; notify: ReturnType<typeof createModerationNotifier>;
+  persistence: ClassifiedsPersistence; moderationReleased?: (() => Promise<boolean>) | undefined; notify: ReturnType<typeof createModerationNotifier>;
   remove: ReturnType<typeof createAdvertiserIdentityDeletion>["delete"];
 }, input: Record<string, unknown> & { actorId: string }) {
   const request = deletionNoticeSchema.safeParse(input).data;
   // The owner is only readable before the deletion.
-  const ownerId = request && (await dependencies.persistence.read("profile", request.id))?.body.userId;
+  const ownerId = request && await dependencies.moderationReleased?.() ? await noticeableOwner(dependencies.persistence, request.id) : undefined;
   const result = await dependencies.remove(input);
   if (request && typeof ownerId === "string" && ownerId !== input.actorId && !result.replayed)
     await dependencies.notify([{ audience: "owner", event: "deleted", kind: "business", id: result.profileId, ownerId, title: request.confirmedTitle, reason: request.reason }]);
@@ -63,7 +68,7 @@ const noRoleChanges: HistorySource = { read: async () => ({ items: [], more: fal
 
 export function createClassifiedsModeration(dependencies: ModerationDependencies & { notify: ReturnType<typeof createModerationNotifier> }) {
   const { persistence, now, notify, moderationAccounts } = dependencies;
-  const moderation = createModeration({ store: createClassifiedsModerationStore(persistence), now, notify });
+  const moderation = createModeration({ store: createClassifiedsModerationStore(persistence), now, notify, released: async () => await dependencies.moderationReleased?.() === true });
   const history = createAdministrativeHistory({
     sources: { classifieds: createClassifiedsHistorySource(persistence), roles: moderationAccounts?.roleChanges ?? noRoleChanges },
     accounts: async ids => moderationAccounts?.find(ids) ?? new Map<string, HistoryAccount>(),

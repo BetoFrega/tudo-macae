@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Button } from "@tudomacae/react-primitives/button";
 import { AdministrativeHistoryList } from "@/features/moderation/AdministrativeHistoryList";
+import { contentModerationVisible } from "@/integrations/advertiser-identity/contentModerationVisibility";
 import { moderation } from "@/packages/classifieds-api/moderation";
 
 export const metadata: Metadata = { title: "Histórico da administração | Tudo Macaé" };
@@ -10,6 +12,7 @@ export const metadata: Metadata = { title: "Histórico da administração | Tudo
 /** The admin layout already refuses non-administrators; the Worker rechecks the role on every call. */
 export default async function AdministrativeHistoryPage({ searchParams }: { searchParams: Promise<{ antes?: string | string[] }> }) {
   await connection();
+  if (!await contentModerationVisible()) notFound();
   const { antes } = await searchParams;
   const cursor = typeof antes === "string" ? antes : undefined;
   const { items, nextCursor } = await moderation.history(cursor ? { cursor } : {});
@@ -18,7 +21,7 @@ export default async function AdministrativeHistoryPage({ searchParams }: { sear
       <div>
         <h2 className="text-2xl font-semibold">Histórico</h2>
         <p className="mt-2 max-w-prose text-muted-foreground">
-          Ocultações, exclusões, pedidos de negócios decididos e mudanças de papel. Cada registro fica guardado por um ano.
+          Ocultações, exclusões, pedidos de negócios decididos e mudanças de papel. Decisões sobre conteúdo ficam guardadas por dois anos, pedidos de revisão por 180 dias e o restante por um ano.
         </p>
       </div>
       {items.length === 0

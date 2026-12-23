@@ -2,13 +2,11 @@
 
 import { useId, useState } from "react";
 import type { ModerationHide } from "@tudomacae/ads/types";
-import { moderationReasonLimit, type ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
-import { formatSaoPauloDateTime } from "@tudomacae/civil-time";
+import type { ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
 import { Button } from "@tudomacae/react-primitives/button";
-import { Label } from "@tudomacae/react-primitives/label";
-import { Textarea } from "@tudomacae/react-primitives/textarea";
 import { moderate } from "./actions";
 import { ModerationBadge } from "./ModerationBadge";
+import { HiddenDetails, HideFields, ReasonField, type HideChoice } from "./ModerationPanelFields";
 import { useModerationForm } from "./useModerationForm";
 
 const copy = {
@@ -25,22 +23,54 @@ function decisions(noun: string, moderation: ModerationHide | undefined): { valu
   ];
 }
 
+function reasonHint(noun: string, hasOwner: boolean, withheld: boolean) {
+  if (!hasOwner) return `Este ${noun} não tem dono, então ninguém será avisado. O motivo fica no histórico.`;
+  return withheld ? "O dono não será avisado. O motivo fica só no histórico." : "O dono recebe este motivo por e-mail. Diga qual parte do conteúdo violou a regra e não cite quem denunciou.";
+}
+
 /** Every decision needs a reason because the owner receives it and the history keeps it. */
-export function ModerationPanel({ kind, id, moderation, hasOwner }: { kind: ModerationTargetKind; id: string; moderation?: ModerationHide | undefined; hasOwner: boolean }) {
+export function ModerationPanel({ kind, id, moderation, canHide, hasOwner }: { kind: ModerationTargetKind; id: string; moderation?: ModerationHide | undefined; canHide: boolean; hasOwner: boolean }) {
   const { pending, error, confirmation, confirmationRef, submit } = useModerationForm();
   const [reason, setReason] = useState("");
-  const [invalid, setInvalid] = useState(false);
+  const [hide, setHide] = useState<HideChoice>({ rule: "", withholdNotice: false });
+  const [invalid, setInvalid] = useState<"rule" | "reason">();
   const fieldId = useId();
   const { noun, hint } = copy[kind];
 
+  function missingField(decision: Decision) {
+    if (decision === "hide" && !hide.rule) return "rule";
+    return reason.trim() ? undefined : "reason";
+  }
+
   async function decide(decision: ReturnType<typeof decisions>[number]) {
-    if (!reason.trim()) {
-      setInvalid(true);
-      document.getElementById(fieldId)?.focus();
+    const missing = missingField(decision.value);
+    setInvalid(missing);
+    if (missing) {
+      document.getElementById(missing === "rule" ? `${fieldId}-rule` : fieldId)?.focus();
       return;
     }
-    if (await submit(decision.value, () => moderate(decision.value, { kind, id, reason }), decision.confirmed)) setReason("");
+    const input = { kind, id, reason, ...(decision.value === "hide" ? hide : {}) };
+    if (await submit(decision.value, () => moderate(decision.value, input), decision.confirmed)) {
+      setReason("");
+      setHide({ rule: "", withholdNotice: false });
+    }
   }
+
+  const status = (
+    <p
+      ref={confirmationRef}
+      tabIndex={-1}
+      role="status"
+      className="
+        text-sm font-medium text-primary
+        empty:hidden
+      "
+    >
+      {confirmation}
+    </p>
+  );
+  // Restoring while new hides are off leaves only the confirmation.
+  if (!moderation && !canHide) return confirmation ? status : null;
 
   return (
     <section
@@ -53,26 +83,7 @@ export function ModerationPanel({ kind, id, moderation, hasOwner }: { kind: Mode
       </div>
       {moderation
         ? (
-            <dl className="
-              grid gap-x-4 gap-y-1
-              sm:grid-cols-[auto_1fr]
-            "
-            >
-              <dt className="font-medium">Oculto desde</dt>
-              <dd>{formatSaoPauloDateTime(moderation.hiddenAt)}</dd>
-              <dt className="font-medium">Motivo</dt>
-              <dd className="wrap-anywhere whitespace-pre-line">{moderation.reason}</dd>
-              {moderation.review && (
-                <>
-                  <dt className="font-medium">Pedido de revisão</dt>
-                  <dd className="wrap-anywhere whitespace-pre-line">
-                    {formatSaoPauloDateTime(moderation.review.requestedAt)}
-                    {": "}
-                    {moderation.review.message}
-                  </dd>
-                </>
-              )}
-            </dl>
+            <HiddenDetails moderation={moderation} />
           )
         : (
             <p className="max-w-prose text-muted-foreground">
@@ -85,45 +96,30 @@ export function ModerationPanel({ kind, id, moderation, hasOwner }: { kind: Mode
               {hint}
             </p>
           )}
-      <div className="space-y-2">
-        <Label htmlFor={fieldId}>Motivo</Label>
-        <Textarea
-          id={fieldId}
-          value={reason}
-          maxLength={moderationReasonLimit}
-          required
-          aria-invalid={invalid || undefined}
-          aria-describedby={`${fieldId}-hint${invalid ? ` ${fieldId}-error` : ""}`}
-          onChange={(event) => {
-            setReason(event.target.value);
-            setInvalid(false);
+      {!moderation && (
+        <HideFields
+          id={`${fieldId}-rule`}
+          value={hide}
+          invalid={invalid === "rule"}
+          hasOwner={hasOwner}
+          onChange={(value) => {
+            setHide(value);
+            setInvalid(undefined);
           }}
         />
-        <p id={`${fieldId}-hint`} className="text-sm text-muted-foreground">
-          {hasOwner ? "O dono recebe este motivo por e-mail. Não cite quem denunciou." : `Este ${noun} não tem dono, então ninguém será avisado. O motivo fica no histórico.`}
-        </p>
-        {invalid && (
-          <p
-            id={`${fieldId}-error`}
-            role="alert"
-            className="text-sm text-destructive"
-          >
-            Informe o motivo.
-          </p>
-        )}
-      </div>
+      )}
+      <ReasonField
+        id={fieldId}
+        value={reason}
+        invalid={invalid === "reason"}
+        hint={reasonHint(noun, hasOwner, moderation ? moderation.noticeWithheld === true : hide.withholdNotice)}
+        onChange={(value) => {
+          setReason(value);
+          setInvalid(undefined);
+        }}
+      />
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <p
-        ref={confirmationRef}
-        tabIndex={-1}
-        role="status"
-        className="
-          text-sm font-medium text-primary
-          empty:hidden
-        "
-      >
-        {confirmation}
-      </p>
+      {status}
       <div className="flex flex-wrap gap-3">
         {decisions(noun, moderation).map(decision => (
           <Button

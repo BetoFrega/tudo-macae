@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
 import AdminLayout, { AdminLayoutContent } from "./layout";
 
 /**
@@ -14,6 +15,10 @@ const { currentUser } = vi.hoisted(() => ({
 vi.mock("@/features/authentication/actions/getCurrentUser", () => ({
   getCurrentUser: async () => currentUser.value,
 }));
+
+vi.mock("@/components/ui/area-navigation", () => ({ AreaNavigation: ({ items }: { items: { href: string }[] }) => items.map(({ href }) => href).join(" ") }));
+const released = vi.hoisted(() => ({ value: false }));
+vi.mock("@/integrations/advertiser-identity/contentModerationVisibility", () => ({ contentModerationVisible: async () => released.value }));
 
 vi.mock("next/navigation", () => ({
   unauthorized: () => {
@@ -50,6 +55,13 @@ describe("the admin gate", () => {
     currentUser.value = { isAdmin: true, isEditor: false };
 
     await expect(renderContent()).resolves.toBeTruthy();
+  });
+
+  test.each([[false, false], [true, true]])("with the moderation release %s the history link shows: %s", async (value, listed) => {
+    currentUser.value = { isAdmin: true, isEditor: false };
+    released.value = value;
+
+    expect(renderToStaticMarkup(await renderContent()).includes("/admin/historico")).toBe(listed);
   });
 
   test("wraps the guarded content so a slow session shows the loader", () => {

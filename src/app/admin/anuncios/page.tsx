@@ -9,6 +9,7 @@ import { AdminAdList, type AdminAd } from "@/features/ads/components/AdminAdList
 import { getAllAdvertiserProfiles } from "@/features/advertiser-profile/actions/getAllAdvertiserProfiles";
 import { getCategoriesLive } from "@/features/categories/actions/getCategories";
 import { listUsers } from "@/features/users/actions/listUsers";
+import { contentModerationVisible } from "@/integrations/advertiser-identity/contentModerationVisibility";
 
 export const metadata: Metadata = { title: "Anúncios na administração | Tudo Macaé" };
 
@@ -25,7 +26,7 @@ export default async function AdminAdsPage() {
   // The admin panel must always reflect live data, so it reads the
   // persistence uncached. That requires opting out of prerendering.
   await connection();
-  const [ads, categories, profiles, users] = await Promise.all([listAllAds(), getCategoriesLive(), getAllAdvertiserProfiles(), listUsers()]);
+  const [ads, categories, profiles, users, canModerate] = await Promise.all([listAllAds(), getCategoriesLive(), getAllAdvertiserProfiles(), listUsers(), contentModerationVisible()]);
   const profilesById = new Map(profiles.map(profile => [profile.id, profile]));
   const ownerOf = ownerAccounts(users);
 
@@ -50,7 +51,7 @@ export default async function AdminAdsPage() {
     <div className="space-y-6">
       <h2 className="text-2xl font-bold">Anúncios</h2>
 
-      <AdminAdList ads={rows} />
+      <AdminAdList ads={rows} canModerate={canModerate} />
     </div>
   );
 }

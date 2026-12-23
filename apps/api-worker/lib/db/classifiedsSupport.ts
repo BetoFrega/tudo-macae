@@ -1,3 +1,4 @@
+import { moderationHideSchema } from "@tudomacae/advertiser-identity/moderation";
 import { z } from "zod";
 import type { ClassifiedsPersistence, Json, RecordQuery, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import type { AdvertiserProfileData } from "@tudomacae/advertiser-identity/model";
@@ -17,7 +18,7 @@ export function jsonValue(value: unknown): Json {
 }
 
 export const moderationSchema = z.object({
-  hiddenAt: z.number(), reason: z.string(),
+  hiddenAt: z.number(), rule: moderationHideSchema.shape.rule, reason: z.string(), noticeWithheld: z.literal(true).optional(),
   review: z.object({ requestedAt: z.number(), message: z.string() }).optional(),
 });
 

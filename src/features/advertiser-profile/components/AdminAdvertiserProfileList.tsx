@@ -39,10 +39,14 @@ const filters: [AdminListFilter<AdminProfile>, ...AdminListFilter<AdminProfile>[
   { value: "lixeira", label: "Na lixeira", includes: profile => profile.trashed },
 ];
 
+const [allFilter, ...otherFilters] = filters;
+/** The hidden filter appears once something is hidden. */
+const filtersFor = (items: AdminProfile[]): typeof filters => items.some(({ hidden }) => hidden) ? filters : [allFilter, ...otherFilters.filter(({ value }) => value !== "ocultos")];
+
 const matches = ({ title, owner, phones }: AdminProfile, query: string) => matchesSearch(query, [title, owner?.name, owner?.email], phones);
 
 export function AdminAdvertiserProfileList({ profiles }: { profiles: AdminProfile[] }) {
-  const list = useAdminList({ items: profiles, matches, filters });
+  const list = useAdminList({ items: profiles, matches, filters: filtersFor(profiles) });
   return (
     <div className="space-y-6">
       <AdminListControls list={list} searchLabel="Buscar por nome, dono ou telefone" filterLabel="Filtrar perfis" noun={["perfil", "perfis"]} />

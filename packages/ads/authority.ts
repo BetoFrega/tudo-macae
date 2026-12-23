@@ -6,6 +6,7 @@ interface AdAuthorityRecord { userId: string; advertiserProfileId?: string | und
 interface ProfileAuthorityRecord { userId?: unknown; deleting?: unknown; trashedAt?: unknown; moderation?: unknown; title?: unknown; contacts?: unknown }
 
 const trashedProfileMessage = "Este perfil está na lixeira. Restaure o perfil antes de usar ou alterar seus anúncios.";
+const unavailableProfileMessage = "Não foi possível usar este perfil agora. Escreva para privacidade@tudomacae.com.br.";
 const hiddenProfileMessage = "A administração ocultou este negócio. Peça a revisão em Meus perfis antes de publicar ou mover anúncios.";
 
 /** These decisions use fresh transaction values; persistence owns applying the effects. */
@@ -37,7 +38,10 @@ export function createAdAuthority(actor: { id: string; admin: boolean; emailVeri
   }
   /** An ad under a hidden Negócio leaves public view with it, so it may not be published there or moved out. */
   function unhidden(value: ProfileAuthorityRecord | null) {
-    if (value?.moderation !== undefined) throw new AdOperationError("conflict", hiddenProfileMessage);
+    if (value?.moderation === undefined) return;
+    // The law may forbid telling the owner about the hide, so that refusal names none.
+    const withheld = (value.moderation as { noticeWithheld?: unknown }).noticeWithheld === true;
+    throw new AdOperationError("conflict", withheld ? unavailableProfileMessage : hiddenProfileMessage);
   }
   return {
     unhidden,

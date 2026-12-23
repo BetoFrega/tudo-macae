@@ -41,11 +41,15 @@ const filters: [AdminListFilter<AdminAd>, ...AdminListFilter<AdminAd>[]] = [
   { value: "ocultos", label: "Ocultos", includes: ad => ad.hidden === true },
 ];
 
+const [allFilter, ...otherFilters] = filters;
+/** The hidden filter appears once something is hidden. */
+const filtersFor = (items: AdminAd[]): typeof filters => items.some(({ hidden }) => hidden) ? filters : [allFilter, ...otherFilters.filter(({ value }) => value !== "ocultos")];
+
 const matches = ({ title, advertiser, owner, phones }: AdminAd, query: string) =>
   matchesSearch(query, [title, advertiser?.title, owner?.name, owner?.email], phones);
 
-export function AdminAdList({ ads }: { ads: AdminAd[] }) {
-  const list = useAdminList({ items: ads, matches, filters });
+export function AdminAdList({ ads, canModerate }: { ads: AdminAd[]; canModerate: boolean }) {
+  const list = useAdminList({ items: ads, matches, filters: filtersFor(ads) });
 
   return (
     <div className="space-y-6">
@@ -61,7 +65,7 @@ export function AdminAdList({ ads }: { ads: AdminAd[] }) {
               <TableHead scope="col">Categoria</TableHead>
               <TableHead scope="col">Data de Criação</TableHead>
               <TableHead scope="col">Status</TableHead>
-              <TableHead scope="col">Ações</TableHead>
+              {canModerate && <TableHead scope="col">Ações</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -116,11 +120,13 @@ export function AdminAdList({ ads }: { ads: AdminAd[] }) {
                     {ad.status === "active" ? "Ativo" : "Pausado"}
                   </Badge>
                 </TableCell>
-                <TableCell>
-                  <Button variant="outline" size="sm" asChild>
-                    <Link href={`/admin/anuncios/${ad.id}`} aria-label={`Moderar: ${ad.title}`}>Moderar</Link>
-                  </Button>
-                </TableCell>
+                {canModerate && (
+                  <TableCell>
+                    <Button variant="outline" size="sm" asChild>
+                      <Link href={`/admin/anuncios/${ad.id}`} aria-label={`Moderar: ${ad.title}`}>Moderar</Link>
+                    </Button>
+                  </TableCell>
+                )}
               </TableRow>
             ))}
           </TableBody>

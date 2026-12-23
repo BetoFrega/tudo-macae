@@ -1,3 +1,4 @@
+import { contentModerationReleased } from "./contentModerationRelease";
 import z from "zod";
 import { initTRPC, TRPCError } from "@trpc/server";
 import { roleChangeError } from "@tudomacae/authentication/claims";
@@ -151,8 +152,9 @@ export const router = t.router({
       );
       if (refusal)
         throw new TRPCError({ code: "BAD_REQUEST", message: refusal });
-      const { administratorChanged } = await updateIdentityRoles(ctx.authenticationDatabase, actor, input.uid, input.patch);
-      if (administratorChanged) await announceAdministratorChange(ctx, actor, input.uid, input.patch.admin === true);
+      const recorded = await contentModerationReleased(ctx.env.FLAGS);
+      const { administratorChanged } = await updateIdentityRoles(ctx.authenticationDatabase, actor, input.uid, input.patch, recorded);
+      if (recorded && administratorChanged) await announceAdministratorChange(ctx, actor, input.uid, input.patch.admin === true);
       return { success: true };
     }),
   listUsers: t.procedure

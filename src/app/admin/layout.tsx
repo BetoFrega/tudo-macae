@@ -5,6 +5,7 @@ import { AreaNavigation } from "@/components/ui/area-navigation";
 import { Loading } from "@/components/ui/loading";
 import { PendingClaimCount } from "@/features/business-claim/PendingClaimCount";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
+import { contentModerationVisible } from "@/integrations/advertiser-identity/contentModerationVisibility";
 
 const adminNavigationItems = [
   {
@@ -16,9 +17,9 @@ const adminNavigationItems = [
   { href: "/admin/usuarios", label: "Usuários" },
   { href: "/admin/anuncios", label: "Anúncios" },
   { href: "/admin/perfis", label: "Perfis de Anunciantes" },
-  { href: "/admin/historico", label: "Histórico" },
   { href: "/admin/midias", label: "Acervo de Mídia" },
 ];
+const historyNavigationItem = { href: "/admin/historico", label: "Histórico" };
 
 export default function AdminLayout({
   children,
@@ -36,6 +37,7 @@ export async function AdminLayoutContent({ children }: { children: React.ReactNo
   const user = await getCurrentUser();
   if (!user) return unauthorized();
   if (!user.isAdmin) return forbidden();
+  const items = await contentModerationVisible() ? [...adminNavigationItems, historyNavigationItem] : adminNavigationItems;
 
   return (
     <div className="container mx-auto px-4 py-8">
@@ -52,7 +54,7 @@ export async function AdminLayoutContent({ children }: { children: React.ReactNo
           md:w-64 md:shrink-0
         "
         >
-          <AreaNavigation items={adminNavigationItems} label="Navegação da Administração" />
+          <AreaNavigation items={items} label="Navegação da Administração" />
         </aside>
         <main className="flex-1">{children}</main>
       </div>

@@ -15,8 +15,9 @@ export function moderationFixture(target: Partial<ModerationTarget> = {}) {
     },
     adsOf: async () => ["ad-1", "ad-2"],
   };
-  return { state, dependencies: { store, now: () => 10, notify: async (notices: ModerationNotice[]) => void state.notices.push(...notices) } };
+  return { state, dependencies: { store, now: () => 10, released: async () => true, notify: async (notices: ModerationNotice[]) => void state.notices.push(...notices) } };
 }
 export const admin = { uid: "admin", admin: true };
 export const owner = { uid: "owner", admin: false };
+export const golpe = { rule: "misleading" as const, reason: "Golpe" };
 export const business = { kind: "business" as const, id: "oficina" };

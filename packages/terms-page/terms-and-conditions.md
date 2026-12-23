@@ -1,6 +1,6 @@
 # Termos de Uso e Condições Gerais
 
-**Revisão:** 1.0.0
+**Revisão:** 1.1.0
 
 **Em vigor desde:** a data de publicação desta revisão no site.
 
@@ -49,7 +49,9 @@ O que você põe no perfil e no Anúncio fica público. Se você publicar um tel
 
 Para avisar sobre um Anúncio ou perfil que viola estes Termos, use os contatos da Política de Privacidade.
 
-A administração pode excluir um perfil de Pessoa ou de Negócio que viole estes Termos, junto com os seus Anúncios. Essa exclusão é definitiva e não pode ser desfeita.
+**Como decidimos.** A administração analisa o conteúdo e o contexto. Ela pode manter o conteúdo, ocultá-lo ou, em casos graves, excluí-lo. Ocultar um Negócio também oculta os seus Anúncios.
+
+**Aviso e contestação.** Quem publicou recebe a decisão, o motivo e o caminho para contestar, salvo quando a lei proibir o aviso. O pedido de revisão pode ser feito em até 90 dias. Depois disso, aceitamos pedidos por correção, erro relevante ou fato novo. Pedir revisão não devolve o conteúdo ao site automaticamente. Esses prazos não limitam o seu direito de procurar a Justiça.
 
 ## 6. Seu conteúdo
 

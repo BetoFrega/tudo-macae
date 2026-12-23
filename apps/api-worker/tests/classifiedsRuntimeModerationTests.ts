@@ -11,7 +11,7 @@ const listedAd = (id: string, profileId = "profile", status = "active") => ({ ki
 const subcategory = { kind: "subcategory", id: "subcategory", namespace: "category", body: { name: "Subcategoria", slug: "subcategory", order: 1, isActive: true, categoryId: "category" } };
 const accounts = new Map([["owner", { name: "Dono", email: "dono@example.com" }], ["admin", { email: "admin@example.com" }]]);
 
-async function compose() {
+async function compose(moderationReleased = async () => true) {
   const database = await classifiedsDatabase();
   const metrics: PersistenceMetrics[] = [];
   const mails: { to: string; subject: string; text: string }[] = [];
@@ -20,7 +20,7 @@ async function compose() {
     metrics.push(entry);
   } });
   const as = (actor?: typeof owner) => createClassifiedsCapabilities({ persistence, ...(actor ? { actor } : {}), correlationId: crypto.randomUUID(), now: () => at++, offeringFlag: async () => "enabled" as const,
-    sendMail: async mail => void mails.push(mail), publicOrigin: "https://tudomacae.test", administratorEmails: async () => ["admin@example.com"],
+    sendMail: async mail => void mails.push(mail), publicOrigin: "https://tudomacae.test", administratorEmails: async () => ["admin@example.com"], moderationReleased,
     moderationAccounts: { find: async ids => new Map([...accounts].filter(([id]) => ids.includes(id))), roleChanges: { read: async () => ({ items: [], more: false }) } } });
   return { persistence, photos: createD1PhotoStore(database, persistence), metrics, mails, titular: as(owner), visitor: as(), admin: as({ ...adminActor, emailVerified: true }) };
 }
@@ -33,10 +33,10 @@ const publicIds = async (visitor: Awaited<ReturnType<typeof compose>>["visitor"]
 test("a hidden Negócio leaves every public read with its ads and returns as it was on restore", async () => {
   await save(profile(), category("category"), subcategory, listedAd("live"), listedAd("held", "profile", "paused"), listedAd("own"), profile("other"), listedAd("foreign", "other"));
   const { titular, visitor, admin, photos, mails, metrics } = await compose();
-  await admin.write("moderation.hide", { kind: "ad", id: "own", reason: "Preço falso" });
+  await admin.write("moderation.hide", { kind: "ad", id: "own", rule: "misleading", reason: "Preço falso" });
   expect(await publicIds(visitor)).toEqual({ page: ["foreign", "live"], sitemap: ["foreign", "live"] });
 
-  expect(await admin.write("moderation.hide", { kind: "business", id: "profile", reason: "Golpe" })).toMatchObject({ changed: true, hidden: true, ads: expect.arrayContaining(["live", "held", "own"]) });
+  expect(await admin.write("moderation.hide", { kind: "business", id: "profile", rule: "misleading", reason: "Golpe" })).toMatchObject({ changed: true, hidden: true, ads: expect.arrayContaining(["live", "held", "own"]) });
 
   expect(await visitor.read("business.read", { id: "profile" })).toBeNull();
   expect(await visitor.read("profiles.public", { id: "profile" })).toBeNull();
@@ -50,7 +50,7 @@ test("a hidden Negócio leaves every public read with its ads and returns as it 
   // The ad and its Negócio's moderation come back in one round trip.
   expect(metrics).toHaveLength(1);
 
-  expect(await titular.read("profiles.mine", null)).toEqual(expect.arrayContaining([expect.objectContaining({ id: "profile", moderation: { hiddenAt: expect.any(Number), reason: "Golpe" } })]));
+  expect(await titular.read("profiles.mine", null)).toEqual(expect.arrayContaining([expect.objectContaining({ id: "profile", moderation: { hiddenAt: expect.any(Number), rule: "misleading", reason: "Golpe" } })]));
   expect(await titular.read("ads.forOwner", { userId: "owner" })).toEqual(expect.arrayContaining([expect.objectContaining({ id: "live", businessHidden: true }), expect.objectContaining({ id: "own", moderation: expect.objectContaining({ reason: "Preço falso" }) })]));
 
   await admin.write("moderation.restore", { kind: "business", id: "profile", reason: "Confirmado" });
@@ -62,17 +62,17 @@ test("a hidden Negócio leaves every public read with its ads and returns as it 
     ["dono@example.com", "Ocultamos o negócio “Negócio” no Tudo Macaé"],
     ["dono@example.com", "Liberamos o negócio “Negócio” no Tudo Macaé"],
   ]);
-  expect(mails[1]!.text).toContain("Motivo: Golpe");
+  expect(mails[1]!.text).toContain("Regra: Informações falsas ou enganosas. Leia os Termos de Uso: https://tudomacae.test/termos-e-condicoes\nMotivo: Golpe\n");
   expect(mails[1]!.text).toContain("https://tudomacae.test/minha-conta/perfis");
 });
 
 test("the owner may edit and ask for a review, but only an administrator brings the content back", async () => {
   await save(profile(), category("category"), subcategory, listedAd("live"), profile("other"));
   const { titular, visitor, admin, mails } = await compose();
-  await expect(titular.write("moderation.hide", { kind: "ad", id: "live", reason: "x" })).rejects.toMatchObject({ code: "forbidden" });
-  await expect(visitor.write("moderation.hide", { kind: "ad", id: "live", reason: "x" })).rejects.toMatchObject({ reason: "forbidden" });
+  await expect(titular.write("moderation.hide", { kind: "ad", id: "live", rule: "misleading", reason: "x" })).rejects.toMatchObject({ code: "forbidden" });
+  await expect(visitor.write("moderation.hide", { kind: "ad", id: "live", rule: "misleading", reason: "x" })).rejects.toMatchObject({ reason: "forbidden" });
   await expect(titular.read("moderation.history", {})).rejects.toMatchObject({ reason: "forbidden" });
-  await admin.write("moderation.hide", { kind: "business", id: "profile", reason: "Golpe" });
+  await admin.write("moderation.hide", { kind: "business", id: "profile", rule: "misleading", reason: "Golpe" });
 
   await titular.write("profiles.update", { id: "profile", title: "Outro nome", contacts: [{ number: "22999999999", isWhatsapp: true }] });
   await titular.write("ads.status", { id: "live", status: "paused" });
@@ -101,23 +101,60 @@ test("the history lists moderation and deletions newest first, and a deletion by
   expect(await persistence.read("ad", "live")).not.toBeNull();
   await admin.write("ads.delete", { id: "live", reason: "Duplicado" });
   await titular.write("ads.delete", { id: "own" });
-  await admin.write("moderation.hide", { kind: "business", id: "profile", reason: "Golpe" });
+  await admin.write("moderation.hide", { kind: "business", id: "profile", rule: "misleading", reason: "Golpe" });
   const preview = await admin.read("profiles.identity.preview", { id: "profile" }) as { confirmationToken: string; title: string };
   await admin.write("profiles.identity.delete", { id: "profile", confirmationToken: preview.confirmationToken, confirmedTitle: preview.title, reason: "Golpe confirmado", idempotencyKey: "delete" });
 
   expect(await admin.read("moderation.history", {})).toEqual({ items: [
     expect.objectContaining({ operation: "delete_profile", actor: { email: "admin@example.com" }, target: { kind: "business", id: "profile", title: "Negócio" }, reason: "Golpe confirmado" }),
-    expect.objectContaining({ operation: "hide", target: { kind: "business", id: "profile", title: "Negócio" }, reason: "Golpe", ownerNotified: true }),
+    expect.objectContaining({ operation: "hide", target: { kind: "business", id: "profile", title: "Negócio" }, rule: "misleading", reason: "Golpe", ownerNotified: true }),
     expect.objectContaining({ operation: "delete_ad", target: { kind: "ad", id: "live", title: "Anúncio live" }, reason: "Duplicado" }),
   ] });
   expect(mails.map(mail => mail.subject)).toEqual(["Excluímos o anúncio “Anúncio live” do Tudo Macaé", "Ocultamos o negócio “Negócio” no Tudo Macaé", "Excluímos o perfil “Negócio” do Tudo Macaé"]);
 });
 
+test("a hide the law forbids telling is invisible to the owner and stays on the administrators' side", async () => {
+  await save(profile(), category("category"), subcategory, listedAd("live"));
+  const { titular, visitor, admin, mails } = await compose();
+  await admin.write("moderation.hide", { kind: "business", id: "profile", rule: "legal_order", reason: "Ordem judicial", withholdNotice: true });
+  expect(await visitor.read("ads.read", { id: "live" })).toBeNull();
+  const seen = JSON.stringify([await titular.read("profiles.mine", null), await titular.read("ads.forOwner", { userId: "owner" }), await titular.read("ads.owned", { id: "live" }), await titular.read("profiles.private", { id: "profile" })]);
+  expect(seen).not.toMatch(/moderation|businessHidden|Ordem judicial/u);
+  await expect(titular.write("ads.create", { id: "new", advertiserProfileId: "profile", title: "Anúncio novo", text: "Texto do anúncio com detalhes suficientes.", categoryId: "category", subcategoryId: "subcategory" })).rejects.toMatchObject({ message: expect.not.stringContaining("ocult") });
+  await admin.write("ads.delete", { id: "live", reason: "Ordem judicial" });
+  expect(mails.map(mail => mail.to)).toEqual(["dono@example.com"]);
+  expect(await admin.read("moderation.history", {})).toMatchObject({ items: [{ operation: "delete_ad" }, { operation: "hide", rule: "legal_order", ownerNotified: false, noticeWithheld: true }] });
+});
+
+test.each([["off", async () => false], ["unavailable", async () => Promise.reject(new Error("Flagship unavailable"))]])("with the release %s nothing new is hidden, and what was hidden can be reviewed and restored", async (state, released) => {
+  await save(profile(), category("category"), subcategory, listedAd("live"), listedAd("own"));
+  await (await compose()).admin.write("moderation.hide", { kind: "business", id: "profile", rule: "misleading", reason: "Golpe" });
+  const { titular, visitor, admin, persistence, mails } = await compose(released);
+  await titular.write("moderation.requestReview", { kind: "business", id: "profile", message: "Sou eu" });
+  await admin.write("moderation.restore", { kind: "business", id: "profile", reason: "Confirmado" });
+  expect(await visitor.read("business.read", { id: "profile" })).not.toBeNull();
+  await expect(admin.write("moderation.hide", { kind: "ad", id: "live", rule: "misleading", reason: "Golpe" })).rejects.toThrow();
+  if (state !== "off") return;
+  mails.length = 0;
+  await admin.write("ads.delete", { id: "own" });
+  expect(await persistence.read("ad", "own")).toBeNull();
+  expect(mails).toEqual([]);
+});
+
+test("the owner's own words leave the history before the decisions", async () => {
+  await save(profile(), category("category"), subcategory);
+  const { titular, admin, persistence } = await compose();
+  await admin.write("moderation.hide", { kind: "business", id: "profile", rule: "misleading", reason: "Golpe" });
+  await titular.write("moderation.requestReview", { kind: "business", id: "profile", message: "Sou eu" });
+  const { items } = await persistence.page({ kind: "audit", administrativeHistory: true, order: "createdDesc", limit: 10 });
+  expect(items.map(({ body }) => [body.operation, (Number(body.expiresAt) - Number(body.createdAt)) / 86_400_000])).toEqual([["request_review", 180], ["hide", 730]]);
+});
+
 test("a failed notice leaves the decision in place", async () => {
   await save(profile(), category("category"), subcategory);
   const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
-  const admin = createClassifiedsCapabilities({ persistence, actor: adminActor, correlationId: "notice", now: () => now, publicOrigin: "https://tudomacae.test",
+  const admin = createClassifiedsCapabilities({ persistence, actor: adminActor, correlationId: "notice", moderationReleased: async () => true, now: () => now, publicOrigin: "https://tudomacae.test",
     sendMail: async () => { throw new Error("Mail unavailable"); }, moderationAccounts: { find: async () => new Map([["owner", { email: "dono@example.com" }]]), roleChanges: { read: async () => ({ items: [], more: false }) } } });
-  await admin.write("moderation.hide", { kind: "business", id: "profile", reason: "Golpe" });
-  expect((await persistence.read("profile", "profile"))?.body.moderation).toEqual({ hiddenAt: now, reason: "Golpe" });
+  await admin.write("moderation.hide", { kind: "business", id: "profile", rule: "misleading", reason: "Golpe" });
+  expect((await persistence.read("profile", "profile"))?.body.moderation).toEqual({ hiddenAt: now, rule: "misleading", reason: "Golpe" });
 });

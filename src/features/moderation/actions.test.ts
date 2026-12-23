@@ -14,7 +14,7 @@ vi.mock("@/features/advertiser-profile/actions/invalidateActivityAreaAdvertisers
 vi.mock("@/packages/classifieds-api/moderation", () => ({ moderation: mocks.moderation }));
 
 const areas = [{ categoryId: "category", subcategoryId: "subcategory" }];
-const input = { kind: "business", id: "oficina", reason: "Golpe" };
+const input = { kind: "business", id: "oficina", rule: "misleading", withholdNotice: false, reason: "Golpe" };
 beforeEach(() => vi.resetAllMocks());
 
 test("hiding a Negócio refreshes every public page that lists it or its ads", async () => {
@@ -37,6 +37,7 @@ test("only an administrator moderates, a visitor cannot ask for a review, and in
   await expect(requestModerationReview({ kind: "ad", id: "ad-1", message: "Volta" })).rejects.toThrow("unauthorized");
   mocks.user.mockResolvedValue({ uid: "admin", isAdmin: true });
   await expect(moderate("hide", { ...input, reason: " " })).resolves.toEqual({ success: false, error: "Informe o motivo." });
+  await expect(moderate("hide", { ...input, rule: undefined })).resolves.toEqual({ success: false, error: "Escolha a regra." });
   await expect(moderate("constructor" as "hide", input)).resolves.toEqual({ success: false, error: "Decisão inválida." });
   expect(mocks.moderation.hide).not.toHaveBeenCalled();
 });

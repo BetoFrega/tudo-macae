@@ -9,6 +9,7 @@ import { formatSaoPauloDate } from "@tudomacae/civil-time";
 import { Button } from "@tudomacae/react-primitives/button";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { ModerationPanel } from "@/features/moderation/ModerationPanel";
+import { contentModerationVisible } from "@/integrations/advertiser-identity/contentModerationVisibility";
 import { verifyAdOwnershipUseCase } from "@/integrations/ads/use-cases/verifyAdOwnershipUseCase";
 import { getAdvertiserProfileUseCase } from "@/packages/classifieds-api";
 
@@ -17,7 +18,7 @@ export const metadata: Metadata = { title: "Moderar anúncio | Tudo Macaé" };
 /** The admin layout already refuses non-administrators; the Worker rechecks the role on every call. */
 export default async function AdminAdPage({ params }: { params: Promise<{ id: string }> }) {
   await connection();
-  const [{ id }, user] = await Promise.all([params, getCurrentUser()]);
+  const [{ id }, user, canHide] = await Promise.all([params, getCurrentUser(), contentModerationVisible()]);
   if (!user) return unauthorized();
   const ad = await verifyAdOwnershipUseCase({ id, userId: user.uid, isAdmin: user.isAdmin }).catch((error: unknown) => {
     if (error instanceof AdOperationError && error.code === "not-found") return null;
@@ -33,7 +34,7 @@ export default async function AdminAdPage({ params }: { params: Promise<{ id: st
         <Button variant="outline" asChild><Link href="/admin/anuncios">Voltar</Link></Button>
       </div>
       <AdDetails ad={ad} profile={profile} />
-      <ModerationPanel kind="ad" id={ad.id} moderation={ad.moderation} hasOwner={Boolean(ownerId)} />
+      <ModerationPanel kind="ad" id={ad.id} moderation={ad.moderation} canHide={canHide} hasOwner={Boolean(ownerId)} />
     </div>
   );
 }

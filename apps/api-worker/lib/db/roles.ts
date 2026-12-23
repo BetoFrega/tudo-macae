@@ -36,6 +36,7 @@ export async function updateIdentityRoles(
   actor: string,
   uid: string,
   patch: ClaimPatch,
+  recorded: boolean,
 ) {
   let administratorChanged = false;
   const roles = createRoleAdministration({
@@ -62,7 +63,7 @@ export async function updateIdentityRoles(
             .bind(claims, now, target, row.claims, actor),
         ];
         // changes() still counts the UPDATE here, so the record exists exactly when the role changed.
-        if (admin !== null || editor !== null)
+        if (recorded && (admin !== null || editor !== null))
           statements.push(
             database
               .prepare("INSERT INTO role_change (id,actorId,targetId,admin,editor,createdAt,expiresAt) SELECT ?,?,?,?,?,?,? WHERE changes()=1")

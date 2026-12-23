@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { useEffect, useState } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { AuthContext, LoginModalProvider, useLoginModal } from "../ui";
-import { UI, integrationFixture } from "./uiFixture";
+import { authContextFixture, UI, integrationFixture } from "./uiFixture";
 
 function TestConsumer({
   onSuccess,
@@ -245,7 +245,7 @@ describe("LoginModalProvider", () => {
 
 const integration = integrationFixture();
 function render(children: React.ReactNode) {
-  return testingRender(<UI integration={integration}><AuthContext.Provider value={{ user: null, isAdmin: false, isEditor: false, loading: false, login: async () => ({ success: true }), logout: async () => {} }}>{children}</AuthContext.Provider></UI>);
+  return testingRender(<UI integration={integration}><AuthContext.Provider value={authContextFixture()}>{children}</AuthContext.Provider></UI>);
 }
 async function succeed(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText("Email"), "ana@example.com");

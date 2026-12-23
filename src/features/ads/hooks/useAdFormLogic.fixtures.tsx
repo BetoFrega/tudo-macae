@@ -1,5 +1,6 @@
 import { AdFormProvider } from "@/features/ads/contexts/AdFormContext";
 import { AuthContext } from "@/features/authentication/AuthContext";
+import { authContextFixture } from "@/features/authentication/authContextFixture";
 import { LoginModalContext } from "@/features/authentication/LoginModalContext";
 import type { useAdFormLogic } from "./useAdFormLogic";
 import { vi } from "vitest";
@@ -20,8 +21,7 @@ export const mockActions = {
 export const mockOpenLoginModal = vi.fn();
 
 export const wrapper = ({ children }: { children: React.ReactNode }) => (
-  // @ts-expect-error - mock
-  <AuthContext.Provider value={{ user: { uid: "u1" }, isAdmin: false, loading: false }}>
+  <AuthContext.Provider value={authContextFixture({ user: { uid: "u1", email: null } })}>
     { /* @ts-expect-error - mock */ }
     <LoginModalContext.Provider value={{ openLoginModal: mockOpenLoginModal }}>
       <AdFormProvider profiles={mockProfiles} categories={mockCategories} actions={mockActions}>
@@ -32,8 +32,7 @@ export const wrapper = ({ children }: { children: React.ReactNode }) => (
 );
 
 export const unauthWrapper = ({ children }: { children: React.ReactNode }) => (
-  // @ts-expect-error - mock
-  <AuthContext.Provider value={{ user: null, isAdmin: false, loading: false }}>
+  <AuthContext.Provider value={authContextFixture()}>
     { /* @ts-expect-error - mock */ }
     <LoginModalContext.Provider value={{ openLoginModal: mockOpenLoginModal }}>
       <AdFormProvider profiles={[]} categories={mockCategories} actions={mockActions}>

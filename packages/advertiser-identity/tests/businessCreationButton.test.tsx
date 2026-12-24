@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { BusinessCreationButton, businessCreationSurface } from "../discovery";
-import { IdentityProvider, type IdentityIntegrations } from "../ui";
+import { IdentityProvider, type IdentityIntegrations } from "../integration";
 
 function setup(signedIn: boolean, afterSessionRead = (action: (signedIn: boolean) => void) => action(signedIn)) {
   const navigate = vi.fn();

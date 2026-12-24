@@ -1,5 +1,5 @@
 import z from "zod";
-import { authenticationRetryMessage, humanChallengeMessage } from "./passwordLogin";
+import { authenticationRetryMessage, humanChallengeMessage } from "./lib/attemptMessages";
 import type { VerificationResult } from "./emailVerification";
 
 const registration = z.object({

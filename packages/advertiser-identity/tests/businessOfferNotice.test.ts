@@ -6,7 +6,7 @@ import type { AdvertiserProfileData } from "../model";
 const day = 24 * 60 * 60 * 1000;
 const start = Date.UTC(2026, 11, 23, 15);
 const bolos: AdvertiserProfileData = { id: "bolos", userId: "ana", title: "Bolos da Ana", description: "", contacts: [], createdAt: 1, updatedAt: 1 };
-const ad = { id: "bolo-de-pote", title: "Bolo de pote", slug: "bolo-de-pote", businessId: "bolos", ownerId: "ana", published: true, hidden: false, photoPath: "ad-images/bolo.jpg" };
+const ad = { id: "bolo-de-pote", title: "Bolo de pote", slug: "bolo-de-pote", businessId: "bolos", published: true, hidden: false, photoPath: "ad-images/bolo.jpg" };
 const consented = (userId: string, email = `${userId}@example.test`): OfferNoticeCandidate => ({ userId, email, emailVerified: true, consent: { granted: true, unsubscribeToken: `token-${userId}` } });
 
 function notices(options: { earned?: number; favoriters?: OfferNoticeCandidate[]; failing?: string[]; late?: string[]; stalled?: boolean } = {}) {

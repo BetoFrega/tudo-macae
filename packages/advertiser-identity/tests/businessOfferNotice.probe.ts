@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import type { createBusinessOfferNotices } from "../businessOfferNotice";
 export async function run(module: { createBusinessOfferNotices: typeof createBusinessOfferNotices }) {
   const business = { id: "business", title: "Negócio", userId: "owner", description: "", contacts: [], createdAt: 1, updatedAt: 1 };
-  const ad = { id: "ad", title: "Anúncio", slug: "anuncio", businessId: "business", ownerId: "owner", published: true, hidden: false };
+  const ad = { id: "ad", title: "Anúncio", slug: "anuncio", businessId: "business", published: true, hidden: false };
   const sent: string[] = [];
   const notices = module.createBusinessOfferNotices({
     now: () => 1,

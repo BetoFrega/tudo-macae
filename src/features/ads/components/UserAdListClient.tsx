@@ -197,7 +197,7 @@ export function UserAdListClient({ ads, publications, offerNotice = false }: Use
                   status={ad.status}
                   createdAt={ad.createdAt}
                   imageUrl={ad.images?.[0]?.url}
-                  action={offerNotice && ad.status === "active" && !ad.moderation && !ad.businessHidden && <OfferNoticeLink adId={ad.id} />}
+                  action={offerNotice && Boolean(ad.advertiserProfileId) && ad.status === "active" && !ad.moderation && !ad.businessHidden && <OfferNoticeLink adId={ad.id} />}
                   moderation={ad.moderation}
                   businessHidden={ad.businessHidden}
                 />

@@ -24,3 +24,14 @@ test("while saving, the switch keeps the keyboard focus and ignores repeated pre
   expect(await screen.findByText("Pronto: você vai receber ofertas e promoções por e-mail.")).toBeVisible();
   expect(control).toHaveAttribute("aria-checked", "true");
 });
+
+test("a save whose answer was lost says so and lets the person try again", async () => {
+  mocks.changeOffersConsent.mockReset().mockRejectedValueOnce(new Error("lost")).mockResolvedValueOnce({ status: "saved", granted: true });
+  const user = userEvent.setup();
+  render(<OffersConsentSwitch granted={false} />);
+  const control = screen.getByRole("switch", { name: "Receber ofertas e promoções por e-mail" });
+  await user.click(control);
+  expect(await screen.findByText("Não deu para salvar agora. Tente de novo.")).toBeVisible();
+  await user.click(control);
+  expect(await screen.findByText("Pronto: você vai receber ofertas e promoções por e-mail.")).toBeVisible();
+});

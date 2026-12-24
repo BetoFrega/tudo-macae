@@ -149,3 +149,11 @@ it("notifies the global reminder only after a pending publication is deleted", a
   expect(mocks.refresh).toHaveBeenCalledOnce();
   event.mockRestore();
 });
+
+it("offers the new-ad notice only for an active Ad that belongs to a Business", () => {
+  mocks.query = "filter=all";
+  const active = { categoryId: "category", subcategoryId: "subcategory", slug: "bolo", text: "Feito no dia.", userId: "account", status: "active" as const, createdAt: 1, categoryName: "Doces", subcategoryName: "Bolos" };
+  render(<UserAdListClient ads={[{ ...active, id: "with-business", title: "Com negócio", advertiserProfileId: "bolos" }, { ...active, id: "legacy", title: "Sem negócio", advertiserProfileId: "" }]} publications={[]} offerNotice />);
+  expect(screen.getAllByRole("link", { name: "Avisar quem favoritou" })).toHaveLength(1);
+  expect(screen.getByRole("link", { name: "Avisar quem favoritou" })).toHaveAttribute("href", "/minha-conta/anuncios/with-business/avisar");
+});

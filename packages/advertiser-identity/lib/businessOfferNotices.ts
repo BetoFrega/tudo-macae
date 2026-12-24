@@ -25,7 +25,6 @@ export interface OfferNoticeAd {
   title: string;
   slug: string;
   businessId: string;
-  ownerId: string;
   /** Active, fully published and not being deleted: the state in which the public page shows it. */
   published: boolean;
   /** Moderation hid the Ad or its Business. The owner may not know of the hide, so only a neutral refusal says so. */
@@ -148,11 +147,15 @@ export function createBusinessOfferNotices(dependencies: {
 }) {
   const { store } = dependencies;
 
-  /** Only the owner of both the Ad and its Business, with the Ad published, reaches a notice; anything else is not found. A moderation hide is refused, never not found. */
+  /**
+   * Only the current owner of the Ad's Business, with the Ad published, reaches a notice; anything else is not found.
+   * The Business decides, not the Ad's creator, because a claimed Business keeps Ads its earlier owner wrote.
+   * A moderation hide is refused, never not found.
+   */
   async function owned(input: { adId: string; ownerId: string }) {
     const ad = await store.ad(input.adId);
     const business = ad && await store.business(ad.businessId);
-    if (!ad?.published || ad.ownerId !== input.ownerId || business?.userId !== input.ownerId) throw new AdvertiserProfileAccessError("not-found");
+    if (!ad?.published || business?.userId !== input.ownerId) throw new AdvertiserProfileAccessError("not-found");
     return { ad, business };
   }
 
@@ -185,12 +188,12 @@ export function createBusinessOfferNotices(dependencies: {
   }
 
   /** Keeps the spend while any message may have left; only a notice the mail service refused entirely returns it. */
-  async function deliverAll(spend: OfferNoticeSpend, ad: OfferNoticeAd, business: AdvertiserProfileData, recipients: ReturnType<typeof recipientsOf>): Promise<OfferNoticeDelivery> {
+  async function deliverAll(spend: OfferNoticeSpend, ad: OfferNoticeAd, business: AdvertiserProfileData, ownerId: string, recipients: ReturnType<typeof recipientsOf>): Promise<OfferNoticeDelivery> {
     const results = await Promise.allSettled(recipients.map(recipient => dependencies.deliver({
       ...recipient, businessTitle: business.title, ad: { id: ad.id, title: ad.title, slug: ad.slug, photoPath: ad.photoPath },
     })));
     const count = (value: "accepted" | "uncertain") => results.filter(result => result.status === "fulfilled" && result.value === value).length;
-    const delivery = { businessId: business.id, adId: ad.id, ownerId: ad.ownerId, accepted: count("accepted"), uncertain: count("uncertain"), refused: results.filter(result => result.status === "rejected").length };
+    const delivery = { businessId: business.id, adId: ad.id, ownerId, accepted: count("accepted"), uncertain: count("uncertain"), refused: results.filter(result => result.status === "rejected").length };
     const mayHaveLeft = delivery.accepted + delivery.uncertain;
     if (mayHaveLeft === 0) await store.refund(spend.id);
     else await store.finish(spend.id, { recipients: mayHaveLeft, deliveredAt: dependencies.now() });
@@ -227,7 +230,7 @@ export function createBusinessOfferNotices(dependencies: {
         if (concurrent) return concurrent.deliveredAt === undefined ? { outcome: "pending" } : replayed(concurrent);
         return { outcome: "refused", quote: (await assess(ad, business)).quote };
       }
-      await dependencies.afterResponse(deliverAll(spend, ad, business, recipients));
+      await dependencies.afterResponse(deliverAll(spend, ad, business, input.ownerId, recipients));
       return { outcome: "sending", recipients: recipients.length, balance: Math.max(0, quote.balance - offerNoticePrice) };
     },
   };

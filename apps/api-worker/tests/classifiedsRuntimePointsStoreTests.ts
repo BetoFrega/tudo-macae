@@ -148,6 +148,15 @@ test("an Ad or a Business hidden by moderation, even under a withheld notice, ge
   expect(await (await classifiedsDatabase()).prepare("SELECT count(*) AS spends FROM classifieds_point_spends").first()).toEqual({ spends: 0 });
 });
 
+test("the current owner of a claimed Business announces an Ad its earlier owner wrote", async () => {
+  await seedStore();
+  const listed = { ...ad("antigo", "bolos"), body: { ...ad("antigo", "bolos").body, userId: "former", title: "Bolo", slug: "bolo", images: [{ id: "photo", path: "ad-images/antigo/photo.jpg", order: 0 }], text: "Feito no dia.", categoryId: "category", subcategoryId: "subcategory", publicationState: "published" } };
+  const seeded = await call({ action: "importRecords", records: [listed] });
+  expect(seeded.error, seeded.message).toBeUndefined();
+  expect(quote.parse((await capability("offerNotices.quote", { adId: "antigo" }, { ...owner, accounts })).value)).toMatchObject({ recipients: 1 });
+  expect((await capability("offerNotices.quote", { adId: "antigo" }, { ...fan("former"), accounts })).error).toBe("AdvertiserProfileAccessError");
+});
+
 test("with the points store on, reactivating the referred Business's Ad credits its referrer at once", async () => {
   const subcategory = { kind: "subcategory", id: "subcategory", namespace: "category", body: { name: "Pães", slug: "paes", order: 1, isActive: true, categoryId: "category" } };
   const paused = { ...ad("pao", "paes"), body: { ...ad("pao", "paes").body, title: "Pão", slug: "pao", images: [{ id: "photo", path: "ad-images/pao/photo.jpg", order: 0 }], text: "Feito no dia.", categoryId: "category", subcategoryId: "subcategory", status: "paused", publicationState: "published" } };

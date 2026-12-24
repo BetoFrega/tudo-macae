@@ -12,7 +12,8 @@ export function OffersConsentSwitch({ granted: initial }: { granted: boolean }) 
   async function toggle() {
     setSaving(true);
     setMessage(null);
-    const result = await changeOffersConsent(!granted, "preferences");
+    // A lost transport answer reads as an error, so the switch stays usable for another try.
+    const result = await changeOffersConsent(!granted, "preferences").catch(() => ({ status: "error" as const }));
     setSaving(false);
     if (result.status === "error") {
       setMessage({ text: "Não deu para salvar agora. Tente de novo.", error: true });

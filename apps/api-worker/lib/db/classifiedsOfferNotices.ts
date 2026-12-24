@@ -25,7 +25,7 @@ export function createClassifiedsOfferNoticeStore(dependencies: { persistence: C
       const business = ad.advertiserProfileId ? await persistence.read("profile", ad.advertiserProfileId) : null;
       const photo = ad.images.filter(image => image.pending !== true).sort((left, right) => left.order - right.order)[0];
       return {
-        id: ad.id, title: ad.title, slug: ad.slug, businessId: ad.advertiserProfileId ?? "", ownerId: ad.userId,
+        id: ad.id, title: ad.title, slug: ad.slug, businessId: ad.advertiserProfileId ?? "",
         published: published(ad), hidden: ad.moderation !== undefined || business?.body.moderation !== undefined,
         photoPath: photo?.path,
       };

@@ -93,20 +93,16 @@ test("a failed check lets the registration go on and is counted", async () => {
   expect(mocks.capture).toHaveBeenCalledWith("business_existing_page_check_failed", { source_surface: "catalog", failure: "request" });
 });
 
-test("the name holds still while creation waits for the check, and declining then lets it be created", async () => {
-  const user = open();
-  await user.type(nameField(), "Pizzaria Sol");
-  const region = await notice();
+test("the name holds still while creation waits for the check", async () => {
   const answer = Promise.withResolvers<Response>();
   request.mockReturnValue(answer.promise);
-  await user.type(nameField(), " B{Enter}");
-  await waitFor(() => expect(request).toHaveBeenLastCalledWith("/api/negocios/sem-dono?nome=Pizzaria+Sol+B"));
-  await user.click(within(region).getByRole("button", { name: "Não é o meu, continuar" }));
-  await user.type(nameField(), "ar");
-  expect(nameField()).toHaveValue("Pizzaria Sol B");
-  answer.resolve(Response.json([sol]));
+  const user = open();
+  await user.type(nameField(), "Pizzaria Sol{Enter}");
+  await user.type(nameField(), " Bar");
+  expect(nameField()).toHaveValue("Pizzaria Sol");
+  answer.resolve(Response.json([]));
   await waitFor(() => expect(mocks.create).toHaveBeenCalledOnce());
-  expect((mocks.create.mock.calls[0]?.[0] as FormData).get("title")).toBe("Pizzaria Sol B");
+  expect((mocks.create.mock.calls[0]?.[0] as FormData).get("title")).toBe("Pizzaria Sol");
 });
 
 test("creation waits for the check that typing started and stops at its answer", async () => {
@@ -152,31 +148,28 @@ test("a check that fails before the typing pause ends is not repeated while the 
   expect(screen.queryByRole("region", { name: heading })).not.toBeInTheDocument();
 });
 
-test("claiming a page while creation waits for the check creates nothing", async () => {
+test("the warning leaves with the name it answers, and returns with it still asking for an answer", async () => {
   const user = open();
   await user.type(nameField(), "Pizzaria Sol");
-  const region = await notice();
-  const answer = Promise.withResolvers<Response>();
-  request.mockReturnValue(answer.promise);
-  await user.type(nameField(), " B{Enter}");
+  await notice();
+  request.mockReturnValue(new Promise(() => undefined));
+  await user.type(nameField(), " B");
+  expect(screen.queryByRole("region", { name: heading })).not.toBeInTheDocument();
+  expect(screen.getByRole("status")).toBeEmptyDOMElement();
+
   await waitFor(() => expect(request).toHaveBeenLastCalledWith("/api/negocios/sem-dono?nome=Pizzaria+Sol+B"));
-  await user.click(within(region).getByRole("button", { name: "É o meu, quero assumir: Sol Pizza" }));
-  await act(async () => answer.resolve(Response.json([])));
-  await waitFor(() => expect(create()).toBeEnabled());
-  expect(mocks.push).toHaveBeenCalledExactlyOnceWith("/negocio/sol/sol-pizza/reivindicar");
+  await user.type(nameField(), "{Backspace}{Backspace}{Enter}");
+  await waitFor(async () => expect(await notice()).toHaveFocus());
   expect(mocks.create).not.toHaveBeenCalled();
 });
 
-test("declining while the create button is disabled moves focus to the description", async () => {
+test("being asked for an answer about one name does not carry over to the next", async () => {
   const user = open();
   await user.type(nameField(), "Pizzaria Sol{Enter}");
-  const region = await notice();
-  await waitFor(() => expect(region).toHaveFocus());
-  request.mockReturnValue(new Promise(() => undefined));
-  await user.type(nameField(), " B{Enter}");
-  await waitFor(() => expect(screen.getByRole("button", { name: "Criando..." })).toBeDisabled());
-  await user.click(within(region).getByRole("button", { name: "Não é o meu, continuar" }));
-  expect(screen.getByRole("textbox", { name: "Descrição (Opcional)" })).toHaveFocus();
+  await waitFor(async () => expect(await notice()).toHaveAccessibleDescription(answerFirst));
+  request.mockImplementation(async () => Response.json([noPhone]));
+  await user.type(nameField(), " B");
+  expect(await notice()).not.toHaveAccessibleDescription();
 });
 
 test("the generic registration checks a business and leaves a personal profile alone", async () => {

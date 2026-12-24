@@ -59,7 +59,7 @@ export function ExistingBusinessNotice({ check, categories }: { check: ReturnTyp
 
   function decline() {
     // Focus leaves with the warning: a person stopped at creation goes back to it, anyone else to the next field.
-    const createButton = noticeRef.current?.closest("form")?.querySelector<HTMLButtonElement>("button[type=submit]:enabled");
+    const createButton = noticeRef.current?.closest("form")?.querySelector<HTMLButtonElement>("button[type=submit]");
     if (answerRequired && createButton) createButton.focus();
     else setFocus("description");
     check.decline();

@@ -21,36 +21,35 @@ const unanswered = (businesses: BusinessPublicData[], declinedIds: string[]) => 
 export function useExistingBusinessCheck({ control, enabled, source }: { control: Control<FormValues>; enabled: boolean; source: string }) {
   const { capture, readClaimableBusinesses } = useIdentityIntegrations();
   const name = useWatch({ control, name: "title" }).trim();
-  const [found, setFound] = useState<BusinessPublicData[]>([]);
-  const [blockedAttempts, setBlockedAttempts] = useState(0);
-  const noticeRef = useRef<HTMLElement>(null);
-  const shownIds = useRef("");
-  const latestCheck = useRef<{ name: string; found: Promise<BusinessPublicData[]> } | null>(null);
-  const claimed = useRef(false);
+  /** Answers by the name that was checked, so the warning never describes a name that is no longer typed. */
+  const [answers, setAnswers] = useState<ReadonlyMap<string, BusinessPublicData[]>>(new Map());
+  const checks = useRef(new Map<string, Promise<BusinessPublicData[]>>());
   const typingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [declinedIds, setDeclinedIds] = useState<string[]>([]);
-  /** Read by `confirm` after its wait, during which the person may decline. */
-  const latestDeclinedIds = useRef(declinedIds);
-  const businesses = enabled && name ? unanswered(found, declinedIds) : [];
+  const [stoppedCreation, setStoppedCreation] = useState<{ name: string } | null>(null);
+  const noticeRef = useRef<HTMLElement>(null);
+  const shownIds = useRef("");
+  const businesses = enabled ? unanswered(answers.get(name) ?? [], declinedIds) : [];
   const visibleIds = businesses.map(business => business.id).join(",");
   const matchCount = businesses.length;
 
   /** Typing and creation share one request per name, so creation never outruns an answer already on its way. */
   const check = useCallback((checkedName: string) => {
-    if (latestCheck.current?.name === checkedName) return latestCheck.current.found;
-    const started = { name: checkedName, found: readClaimableBusinesses(checkedName) };
-    latestCheck.current = started;
-    started.found.then(
+    const running = checks.current.get(checkedName);
+    if (running) return running;
+    const started = readClaimableBusinesses(checkedName);
+    checks.current.set(checkedName, started);
+    started.then(
       (answer) => {
-        if (latestCheck.current === started) setFound(answer);
+        if (checks.current.get(checkedName) === started) setAnswers(known => new Map(known).set(checkedName, answer));
       },
       () => {
         // The attempt to create repeats a failed check and reports its failure.
-        if (latestCheck.current === started) latestCheck.current = null;
+        if (checks.current.get(checkedName) === started) checks.current.delete(checkedName);
       },
     );
-    return started.found;
-  }, [readClaimableBusinesses]);
+    return started;
+  }, [readClaimableBusinesses, setAnswers]);
 
   useEffect(() => {
     if (!enabled || !name) return;
@@ -66,8 +65,8 @@ export function useExistingBusinessCheck({ control, enabled, source }: { control
   }, [capture, matchCount, source, visibleIds]);
 
   useEffect(() => {
-    if (blockedAttempts) noticeRef.current?.focus();
-  }, [blockedAttempts]);
+    if (stoppedCreation) noticeRef.current?.focus();
+  }, [stoppedCreation]);
 
   async function businessesNamed() {
     try {
@@ -77,8 +76,7 @@ export function useExistingBusinessCheck({ control, enabled, source }: { control
       const event = businessExistingPageCheckFailedEvent({ source, failure: error === checkTimedOut ? "timeout" : "request" });
       capture(event.name, event.properties);
       // Creation goes on, so an answer that arrives late must not open the warning over it.
-      latestCheck.current = null;
-      setFound([]);
+      checks.current.delete(name);
       return [];
     }
   }
@@ -86,30 +84,25 @@ export function useExistingBusinessCheck({ control, enabled, source }: { control
   return {
     businesses,
     noticeRef,
-    answerRequired: blockedAttempts > 0,
-    /** False after taking the person back to an unanswered warning, or when they claimed a page during the wait. */
+    answerRequired: stoppedCreation?.name === name,
+    /** False after taking the person back to an unanswered warning. */
     async confirm() {
       if (!enabled) return true;
-      claimed.current = false;
       // Left running, it would check again after a failure here and open the warning over the page being created.
       clearTimeout(typingTimer.current);
-      const named = await businessesNamed();
-      if (claimed.current) return false;
-      if (!unanswered(named, latestDeclinedIds.current).length) return true;
-      setBlockedAttempts(attempts => attempts + 1);
+      if (!unanswered(await businessesNamed(), declinedIds).length) return true;
+      setStoppedCreation({ name });
       return false;
     },
     claim(business: BusinessPublicData) {
-      claimed.current = true;
       const event = businessExistingPageNoticeEvent({ source, matchCount, outcome: "claimed", businessId: business.id });
       capture(event.name, event.properties);
     },
     decline() {
       const event = businessExistingPageNoticeEvent({ source, matchCount, outcome: "continued" });
       capture(event.name, event.properties);
-      latestDeclinedIds.current = [...declinedIds, ...businesses.map(business => business.id)];
-      setDeclinedIds(latestDeclinedIds.current);
-      setBlockedAttempts(0);
+      setDeclinedIds([...declinedIds, ...businesses.map(business => business.id)]);
+      setStoppedCreation(null);
     },
   };
 }

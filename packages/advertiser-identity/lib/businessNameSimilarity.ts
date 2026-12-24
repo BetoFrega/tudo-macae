@@ -27,10 +27,16 @@ function foldedWord(word: string) {
 }
 
 function nameWords(name: string) {
-  const words = [...new Set(normalizedWords(name).filter(word => !connectors.has(word)).map(foldedWord))];
+  const named = normalizedWords(name);
+  const meaningful = named.filter(word => !connectors.has(word));
+  // A name made only of connectors, such as "A&O", is told apart by them.
+  const words = [...new Set((meaningful.length ? meaningful : named).map(foldedWord))];
   const distinctive = words.filter(word => !commonWords.has(word));
   return { words, distinctive: distinctive.length ? distinctive : words };
 }
+
+/** The highest similarity: every word shared, in the variants and in the whole name. */
+const sameName = 11.1;
 
 const letterCount = (words: string[]) => words.join("").length;
 
@@ -63,6 +69,8 @@ function suggestSameBusiness(left: string[], right: string[]) {
 
 /** How alike two Business names are, or null when they do not suggest the same Business. Higher sorts first. */
 export function businessNameSimilarity(typed: string, existing: string): number | null {
+  // Comparing words misses names without any, and ties with other spellings of the same name.
+  if (typed.trim().toLowerCase() === existing.trim().toLowerCase()) return sameName;
   const scores = nameVariants(typed).flatMap(left => nameVariants(existing).map((right) => {
     const [from, to] = [nameWords(left), nameWords(right)];
     // The distinctive words decide; the trade words only order equal candidates.

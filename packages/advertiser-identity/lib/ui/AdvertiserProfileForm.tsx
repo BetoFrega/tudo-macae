@@ -5,7 +5,7 @@ import { useIdentityIntegrations, useProfileCommands } from "./context";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { Card, CardContent, CardHeader, CardTitle } from "@tudomacae/react-primitives/card";
+import { Card, CardContent, CardHeader } from "@tudomacae/react-primitives/card";
 import { Form } from "@tudomacae/react-primitives/form";
 
 import type { ActivityArea } from "../../model";
@@ -218,9 +218,9 @@ export default function AdvertiserProfileForm({
   return (
     <Card className="mx-auto max-w-lg">
       <CardHeader>
-        <CardTitle className="text-2xl font-bold">
+        <h1 className="text-2xl leading-none font-bold">
           {profileFormTitle(isEditing, terminology)}
-        </CardTitle>
+        </h1>
         {creationSource === "catalog" && !isEditing && (
           <p className="mt-2 text-sm/6 text-muted-foreground">
             Você pode começar agora. Para aparecer no catálogo, adicione um contato e uma área de atuação.

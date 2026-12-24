@@ -147,7 +147,7 @@ test.describe("Edit Ad Permissions", () => {
 
       await click(pageObject(page).getByRole("combobox", { name: "Perfil do Anunciante" }).filter({ visible: true }));
       await expect(pageObject(page).getByRole("option", { name: alternateProfileTitle }).filter({ visible: true })).toBeVisible();
-      await expect(pageObject(page).getByRole("link", { name: "Administrar perfis" }).filter({ visible: true })).not.toBeVisible();
+      await expect(pageObject(page).getByRole("link", { name: "Meus negócios" }).filter({ visible: true })).not.toBeVisible();
       await click(pageObject(page).getByRole("option", { name: alternateProfileTitle }).filter({ visible: true }));
       await expect(pageObject(page).getByText("Contato exibido no anúncio", { exact: true })).toBeVisible();
       await expect(pageObject(page).getByText("(22) 99999-9999 (WhatsApp)", { exact: true })).toBeVisible();

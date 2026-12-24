@@ -48,23 +48,25 @@ export async function AdminLayoutContent({ children }: { children: React.ReactNo
   const items = [...(reports ? [reportsNavigationItem] : []), ...adminNavigationItems, ...(history ? [historyNavigationItem] : [])];
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <h1 className="mb-8 text-3xl font-bold wrap-break-word">
-        <Link href="/admin">Painel Administrativo</Link>
-      </h1>
-      <div className={`
-        flex flex-col gap-6
-        md:flex-row md:gap-8
-      `}
-      >
-        <aside className="
-          w-full
-          md:w-64 md:shrink-0
-        "
+    <div className="@container">
+      <div className="container mx-auto px-4 py-8">
+        <h1 className="mb-8 text-3xl font-bold wrap-break-word">
+          <Link href="/admin">Painel Administrativo</Link>
+        </h1>
+        <div className={`
+          flex flex-col gap-6
+          @3xl:flex-row @3xl:gap-8
+        `}
         >
-          <AreaNavigation items={items} label="Navegação da Administração" />
-        </aside>
-        <main className="min-w-0 flex-1">{children}</main>
+          <aside className="
+            w-full
+            @3xl:w-64 @3xl:shrink-0
+          "
+          >
+            <AreaNavigation items={items} label="Navegação da Administração" />
+          </aside>
+          <main className="min-w-0 flex-1">{children}</main>
+        </div>
       </div>
     </div>
   );

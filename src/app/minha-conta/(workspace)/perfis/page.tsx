@@ -17,6 +17,7 @@ import { businessReferralProgramVisible } from "@/integrations/advertiser-identi
 import { BusinessReferralProgress } from "@/features/business/BusinessReferral";
 import { BusinessPromotionKit } from "@/features/business/BusinessPromotion";
 import { promotedBusiness } from "@tudomacae/advertiser-identity/businessPromotion";
+import { presentAdText } from "@tudomacae/ads/adText";
 import { businessCanonicalPath, businessMissingRequirements } from "@tudomacae/advertiser-identity/businessPresentation";
 
 export const metadata: Metadata = { title: "Meus negócios | Tudo Macaé" };
@@ -220,7 +221,7 @@ function ProfileCard({ profile, business, missing, referral }: {
           text-muted-foreground
         "
         >
-          {profile.description || "Sem descrição"}
+          {presentAdText(profile.description || "Sem descrição")}
         </p>
         {referral && <BusinessReferralProgress business={{ id: profile.id, title }} progress={referral} source="account" />}
         {referral && business && <BusinessPromotionKit business={promotedBusiness({ ...profile, title })} points={referral.points} />}

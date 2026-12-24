@@ -8,6 +8,7 @@ export function fixture() {
   const bytes = new Map<string, { generation: string; bytes: Uint8Array }>();
   const markers = new Set<string>();
   const jobs: { kind: "adCleanup"; id: string; path: string }[] = [];
+  const preserved = new Set<string>();
   const events: Parameters<PhotoDependencies["observe"]>[0][] = [];
   const store: PhotoStore = {
     async read(decide) {
@@ -36,6 +37,7 @@ export function fixture() {
       return result;
     },
     due: async (time, limit) => [...records.values()].filter(record => ["reserved", "retiring"].includes(record.status) && record.retryAt <= time && (record.claimUntil ?? 0) <= time).slice(0, limit),
+    preserved: async path => preserved.has(path),
     deletions: async () => [...jobs],
     deferDeletion: async () => {},
     completeDeletion: async (_kind, id) => { jobs.splice(jobs.findIndex(item => item.id === id), 1); },
@@ -67,7 +69,7 @@ export function fixture() {
     owners.set(`${kind}:${id}`, value);
     return value;
   }
-  return { dependencies, lifecycle: createPhotoLifecycle(dependencies), owners, records, quotas, bytes, markers, events, jobs, owner, advance: (ms: number) => {
+  return { dependencies, lifecycle: createPhotoLifecycle(dependencies), owners, records, quotas, bytes, markers, events, jobs, preserved, owner, advance: (ms: number) => {
     now += ms;
   } };
 }

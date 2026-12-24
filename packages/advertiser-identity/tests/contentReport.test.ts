@@ -172,3 +172,15 @@ test("a long queue closes in parts under one audit and one notice per person", a
   expect(state.reports.every(report => report.closed?.outcome === "kept")).toBe(true);
   expect([state.audits.length, state.notices.length]).toEqual([1, 1]);
 });
+
+test("a decision that keeps a preventive hide answers the owner's review, which the administrator must have read", async () => {
+  const { state, dependencies } = contentReportFixture();
+  const reports = createContentReports(dependencies);
+  await reports.submitIdentified(reader, intimate);
+  const review = { requestedAt: 5, message: "A foto é minha" };
+  state.target!.moderation = { ...hidden, review };
+  expect((await reports.listOpen())[0]).toMatchObject({ preventive: { review } });
+  await expect(reports.close(admin, { ...close([second], "hidden"), ...settled })).rejects.toMatchObject({ code: "changed" });
+  await reports.close(admin, { ...close([second], "hidden"), hide: { ...settled.hide, reviewedAt: 5 } });
+  expect(state.target!.moderation).toEqual({ hiddenAt: 1, rule: "adult", reason: "Conferimos" });
+});

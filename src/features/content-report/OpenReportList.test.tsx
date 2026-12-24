@@ -30,14 +30,16 @@ test("the decision on a preventive hide offers the rule and the owner's notice",
   actions.closeReports.mockReset().mockResolvedValue({ success: true });
   const user = userEvent.setup();
   const reports = [{ id: "one", category: "child_safety" as const, text: "Foto de criança", createdAt: 1 }];
-  render(<OpenReportList groups={[{ kind: "ad", id: "bike", title: "Bicicleta", state: "hidden", preventive: { rule: "adult", canNotify: true }, reports }, { kind: "ad", id: "boat", title: "Barco", state: "trashed", reports }]} readAt={2} />);
+  render(<OpenReportList groups={[{ kind: "ad", id: "bike", title: "Bicicleta", state: "hidden", preventive: { rule: "adult", canNotify: true, review: { requestedAt: 7, message: "A foto é minha" } }, reports }, { kind: "ad", id: "boat", title: "Barco", state: "trashed", reports }]} readAt={2} />);
   const [reason] = screen.getAllByLabelText("Motivo");
   expect(reason).toHaveAccessibleDescription(/^O dono recebe este motivo/u);
   await user.click(screen.getByRole("checkbox", { name: /^Não avisar o dono/u }));
   expect(reason).toHaveAccessibleDescription("O motivo fica no histórico.");
   await user.type(reason!, "Conferimos");
   await user.click(screen.getByRole("button", { name: "Encerrar e manter oculto: Bicicleta" }));
-  expect(actions.closeReports).toHaveBeenCalledWith({ kind: "ad", id: "bike", state: "hidden", reason: "Conferimos", hide: { rule: "adult", withholdNotice: true }, reports: ["one"] });
+  expect(actions.closeReports).toHaveBeenCalledWith({ kind: "ad", id: "bike", state: "hidden", reason: "Conferimos", hide: { rule: "adult", withholdNotice: true, reviewedAt: 7 }, reports: ["one"] });
+  expect(screen.getByText("A foto é minha")).toBeVisible();
+  expect(screen.getByText(/^O dono pode restaurar este conteúdo/u)).toBeVisible();
 
   expect(screen.getByText("Na lixeira do dono")).toBeVisible();
   expect(screen.getByRole("link", { name: "Abrir para analisar ou ocultar" })).toHaveAttribute("href", "/admin/anuncios/boat");

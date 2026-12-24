@@ -44,6 +44,7 @@ function ChildSafetySteps() {
           , com o endereço da página.
         </li>
         <li>Não exclua o conteúdo antes de a Polícia Federal confirmar que recebeu.</li>
+        <li>Se o dono apagar ou trocar algo, uma cópia restrita fica guardada para as autoridades. “Encerrar e manter no site” apaga essa cópia.</li>
       </ol>
     </div>
   );

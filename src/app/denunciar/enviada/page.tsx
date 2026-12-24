@@ -29,7 +29,7 @@ async function Confirmation({ searchParams }: ReportSentPageProps) {
       </p>
       {mode === "identificada-no-ar" && (
         <p className="mt-4 rounded-md bg-muted px-3 py-2 font-medium">
-          O conteúdo ainda não saiu do site. Ele continua no ar até a nossa equipe decidir.
+          Este envio não tirou o conteúdo do site. A nossa equipe vai analisar e decidir.
         </p>
       )}
       <Button asChild variant="outline" className="mt-6 min-h-11"><Link href="/">Ir para a página inicial</Link></Button>

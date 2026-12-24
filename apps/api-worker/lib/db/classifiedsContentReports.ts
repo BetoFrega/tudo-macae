@@ -1,10 +1,11 @@
 import { z } from "zod";
-import { reportCategories, reportedContent, type ContentReportStore, type ReportCategory, type StoredContentReport } from "@tudomacae/advertiser-identity/contentReport";
+import { preservedUntil, reportCategories, reportedContent, type ContentReportStore, type ReportCategory, type StoredContentReport } from "@tudomacae/advertiser-identity/contentReport";
 import type { ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
 import type { ClassifiedsPersistence, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import { asBody, persistenceLimits } from "@tudomacae/classifieds-persistence/records";
 import { readBusinessCatalogSnapshot } from "./classifiedsBusinessCatalog";
 import { readModerationTarget, recordModerationAudit, restoredSince } from "./classifiedsModeration";
+import { preserveContent, settlePreservedContent } from "./classifiedsPreservedContent";
 import { allRecords, jsonValue, parseStored } from "./classifiedsSupport";
 
 /** An audit, so the hourly expiry deletes a closed report once its `expiresAt` passes. */
@@ -32,12 +33,15 @@ async function reportsAbout(ref: { kind: ModerationTargetKind; id: string }, ids
 export function createClassifiedsContentReportStore(persistence: ClassifiedsPersistence): ContentReportStore {
   const target = (ref: { kind: ModerationTargetKind; id: string }, tx: Pick<Transaction, "read">) => readModerationTarget(ref, tx).then(found => found?.target ?? null);
   return {
-    closeLimit: persistenceLimits.commands - 2,
+    // Each report may settle a copy of the content, beside the hide and the audit.
+    closeLimit: Math.floor((persistenceLimits.commands - 2) / 2),
     async submit(ref, id, create) {
       const { value } = await persistence.transact(null, async (tx) => {
         const stored = await tx.read("audit", id, namespace);
         if (stored) return stored.body;
-        const report = create(await target(ref, tx));
+        const content = await readModerationTarget(ref, tx);
+        const report = create(content?.target ?? null);
+        if (content && reportCategories[report.category].preserves) await preserveContent(tx, id, ref.kind, content.record, report.createdAt);
         tx.put({ kind: "audit", namespace, id, body: asBody(jsonValue(report)) });
         return null;
       });
@@ -57,6 +61,7 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
         const records = await reportsAbout(ref, ids, tx);
         const change = decide(content?.target ?? null, records.map(reportOf));
         for (const { id, ...body } of change.reports) tx.put({ ...records.find(record => record.id === id)!, body: asBody(jsonValue(body)) });
+        await Promise.all(change.reports.filter(report => reportCategories[report.category].preserves).map(report => settlePreservedContent(tx, report.id, preservedUntil(report))));
         if (content && change.moderation) tx.put({ ...content.record, body: asBody(jsonValue({ ...content.record.body, moderation: change.moderation })) });
         return change.audit ? await recordModerationAudit(tx, change.audit) : null;
       })).value;

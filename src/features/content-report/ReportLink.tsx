@@ -15,6 +15,8 @@ export async function ReportLink({ kind, id }: { kind: ModerationTargetKind; id:
       {" "}
       <Link
         href={reportPath(kind, id)}
+        // A prefetch renders the whole form on the server for every page view.
+        prefetch={false}
         rel="nofollow"
         className="
           ph-no-capture inline-flex min-h-11 items-center font-medium

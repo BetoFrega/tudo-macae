@@ -2,6 +2,7 @@ import { expect, test, vi } from "vitest";
 import { createClassifiedsCapabilities, createClassifiedsPersistence } from "../classifieds";
 import { administratorDigestMail } from "../lib/administratorDigestMail";
 import { searchChangesOf } from "../lib/siteSearchChanges";
+import { isPhotoPreserved } from "../lib/db/classifiedsPreservedContent";
 import { createClassifiedsAdministratorDigestStore, recordNoticeFailures } from "../lib/db/classifiedsAdministratorDigest";
 import { now, profile, category, save, adminActor, classifiedsDatabase } from "./classifiedsRuntimeHarness";
 
@@ -16,7 +17,7 @@ async function compose(gates: { moderationReleased?: () => Promise<boolean>; rep
   const as = (actor?: typeof reader) => createClassifiedsCapabilities({ persistence, ...(actor ? { actor } : {}), correlationId: crypto.randomUUID(), now: () => now, offeringFlag: async () => "enabled" as const,
     sendMail: async mail => void mails.push(mail), publicOrigin: "https://tudomacae.test", administratorEmails: async () => ["admin@example.com"], moderationReleased: async () => true, ...gates,
     moderationAccounts: { find: async ids => new Map([...accounts].filter(([id]) => ids.includes(id))), roleChanges: { read: async () => ({ items: [], more: false }) } } });
-  return { persistence, mails, visitor: as(), reader: as(reader), admin: as({ ...adminActor, emailVerified: true }) };
+  return { persistence, mails, as, visitor: as(), reader: as(reader), admin: as({ ...adminActor, emailVerified: true }) };
 }
 type Queue = { id: string; state: string; reports: { id: string; reporter?: unknown }[] }[];
 
@@ -182,4 +183,38 @@ test("a receipt that fails reaches the administrators through the daily digest",
   expect(noticeFailures).toEqual([{ reported: { kind: "business", title: "Negócio" }, audience: "reporter", at: now }]);
   const { text } = administratorDigestMail("admin@example.com", { businesses: [], ads: [], noticeFailures, openReports: [] }, "https://tudomacae.test");
   expect(text).toContain("Um aviso sobre a denúncia de Negócio não chegou a quem denunciou.");
+});
+
+test("content reported for child abuse outlives its owner's deletion, for as long as the decision asks", async () => {
+  const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase(), observe: () => undefined });
+  const database = await classifiedsDatabase();
+  const ad = { kind: "ad" as const, id: "ad", body: { userId: "owner", advertiserProfileId: "profile", title: "Anúncio", text: "Texto", slug: "anuncio", categoryId: "category", subcategoryId: "subcategory", status: "active", publicationState: "published", createdAt: now, images: [{ id: "photo", path: "ads/photo.png", order: 0 }] } };
+  const target = { kind: "ad" as const, id: "ad" };
+  const copies = async () => (await persistence.page({ kind: "audit", namespace: "content_preserved" })).items;
+  const { visitor, admin, as } = await compose();
+  const report = async (reported: { kind: "ad" | "business"; id: string }, category: string) => {
+    const submissionId = crypto.randomUUID();
+    await visitor.write("reports.submitAnonymous", { submissionId, ...reported, category, text: "Foto de criança" });
+    return submissionId;
+  };
+  await save(profile(), category("category"), ad);
+  const fraud = await report(target, "fraud");
+  expect(await copies()).toEqual([]);
+
+  const unfounded = await report(target, "child_safety");
+  expect(await isPhotoPreserved(database, "ads/photo.png")).toBe(true);
+  await admin.write("reports.close", { ...target, state: "visible", reports: [fraud, unfounded], reason: "Nada encontrado" });
+  expect(await copies()).toEqual([]);
+  expect(await isPhotoPreserved(database, "ads/photo.png")).toBe(false);
+
+  const founded = await report(content, "child_safety");
+  expect(await copies()).toMatchObject([{ id: founded, body: { targetId: "profile", content: { title: "Negócio" }, ads: [{ id: "ad", body: { title: "Anúncio", userId: "owner" } }], photos: ["profile-photos/profile/photo.jpg", "ads/photo.png"] } }]);
+  await admin.write("moderation.hide", { ...content, rule: "illegal", reason: "Abuso", withholdNotice: true });
+  await admin.write("reports.close", { ...content, state: "hidden", reports: [founded], reason: "Comunicado" });
+  await as({ ...reader, uid: "owner" }).write("ads.delete", { id: "ad" });
+  expect(await persistence.read("ad", "ad")).toBeNull();
+  await persistence.expireAudits(now + 184 * day - 1);
+  expect(await isPhotoPreserved(database, "ads/photo.png")).toBe(true);
+  await persistence.expireAudits(now + 184 * day);
+  expect(await copies()).toEqual([]);
 });

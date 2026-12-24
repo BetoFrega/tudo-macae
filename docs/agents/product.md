@@ -95,6 +95,8 @@ Beto Frega is the product decision authority. Record explicit acceptance from th
 conversation or another identified approval source. Agents maintain records within
 the assigned documentation scope. Preserve future-effective choices separately
 from behavior currently available. A product decision is not an architecture ADR.
+Priority and scope of delivery issues follow
+[Product work](triage-labels.md#product-work).
 
 ## Discovery and writes
 

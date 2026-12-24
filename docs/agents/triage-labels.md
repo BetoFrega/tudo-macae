@@ -34,11 +34,13 @@ Product engineering starts an issue that carries both `enhancement` and
 - acceptance criteria that can be checked on screen or in the data;
 - what is out of scope;
 - the success measure and its expected value;
+- a link to Beto Frega's decision, when the issue falls under an exception below;
 - open blockers, if any.
 
-The product manager decides priority and scope. Ask Beto Frega first only when the
-issue involves new spending, legal texts or personal data, an irreversible action, or
-a conflict with one of his decisions, and does not link his decision on that point.
+The product manager decides priority and scope. Beto Frega's decision comes first only
+for new spending, legal texts or personal data, an irreversible action, or a conflict
+with one of his decisions. If its link is missing, product engineering asks him before
+starting.
 
 Product engineering adds the model recommendation required by
 [Executable Tickets](executable-tickets.md). It returns an incomplete issue with a

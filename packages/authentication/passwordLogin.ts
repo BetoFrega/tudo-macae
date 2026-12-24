@@ -1,12 +1,13 @@
 import z from "zod";
+import { authenticationRetryMessage, humanChallengeMessage } from "./lib/attemptMessages";
+
+export { authenticationRetryMessage };
 
 const loginInputSchema = z.object({
   email: z.email(),
   password: z.string(),
   challengeToken: z.string().max(2048).optional(),
 });
-
-export const humanChallengeMessage = "Confirme que você não é um robô e tente novamente.";
 
 export type PasswordLoginInput = z.infer<typeof loginInputSchema>;
 export type PasswordLoginResult
@@ -29,10 +30,6 @@ export type PasswordLoginDependencies = {
     verificationCredential?: string,
   ): Promise<{ success: true; uid: string } | { success: false }>;
 };
-
-export function authenticationRetryMessage(retryAfter: number) {
-  return `Muitas tentativas. Aguarde ${Math.max(1, Math.ceil(retryAfter))} segundos e tente novamente.`;
-}
 
 export function createPasswordLogin(dependencies: PasswordLoginDependencies) {
   return {

@@ -93,7 +93,8 @@ export function OfferNoticePanel({ quote: initial }: { quote: OfferNoticeQuote }
     key.current ??= crypto.randomUUID();
     setSending(true);
     setError("");
-    const result = await sendOfferNotice(quote.adId, key.current);
+    // A lost transport answer is the same as an error: the dialog stays usable and the retry keeps the key.
+    const result = await sendOfferNotice(quote.adId, key.current).catch(() => ({ outcome: "error" as const }));
     setSending(false);
     if (result.outcome === "error") {
       setError("Não deu para confirmar o envio. Tente de novo: se ele já tiver saído, você não paga outra vez.");

@@ -45,3 +45,16 @@ test("a send that left for delivery says the points come back if no e-mail can l
   expect(status).toHaveTextContent("Saldo: 10 pontos. O próximo aviso fica liberado em 7 dias. Se nenhum e-mail puder sair, seus pontos voltam.");
   await waitFor(() => expect(status).toHaveFocus());
 });
+
+test("a send whose answer was lost keeps the dialog usable and retries with the same key", async () => {
+  mocks.sendOfferNotice.mockRejectedValueOnce(new Error("lost")).mockResolvedValueOnce({ outcome: "sending", recipients: 2, balance: 10 });
+  const user = userEvent.setup();
+  render(<OfferNoticePanel quote={quote} />);
+  await user.click(screen.getByRole("button", { name: open }));
+  await user.click(screen.getByRole("button", { name: "Avisar agora" }));
+  await screen.findByText(/^Não deu para confirmar o envio\./u);
+  await user.click(screen.getByRole("button", { name: "Avisar agora" }));
+  expect(await screen.findByRole("status")).toHaveTextContent("Enviando o aviso para 2 pessoas");
+  const [[, first], [, second]] = mocks.sendOfferNotice.mock.calls as [string, string][];
+  expect(second).toBe(first);
+});

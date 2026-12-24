@@ -26,7 +26,7 @@ describe("AdFormProfileSelect", () => {
     render(<TestComponent />);
 
     expect(screen.getByText("Perfil do Anunciante")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Administrar perfis" })).toHaveAttribute("href", "/minha-conta/perfis");
+    expect(screen.getByRole("link", { name: "Meus negócios" })).toHaveAttribute("href", "/minha-conta/perfis");
 
     const trigger = screen.getByRole("combobox");
     expect(trigger).toBeInTheDocument();
@@ -48,7 +48,7 @@ describe("AdFormProfileSelect", () => {
       );
     };
     render(<TestComponent />);
-    expect(screen.queryByRole("link", { name: "Administrar perfis" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Meus negócios" })).not.toBeInTheDocument();
   });
 
   it("renders nothing when profiles is empty", () => {

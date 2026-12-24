@@ -56,7 +56,7 @@ describe("AdForm advertiser profile", () => {
     const contactStatus = screen.getByRole("status");
     expect(contactStatus).toHaveTextContent("Anunciante Profile 2. Contato exibido no anúncio: (22) 88888-8888.");
     expect(screen.getByRole("combobox", { name: "Perfil do Anunciante" }).getAttribute("aria-describedby")?.split(" ")).toContain(contactStatus.id);
-    expect(screen.queryByRole("link", { name: "Administrar perfis" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Meus negócios" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Corrigir contato do anunciante" })).toHaveAttribute("href", "/minha-conta/perfis/prof-2/editar?returnTo=%2Fanuncio%2Fad-1%2Feditar");
   });
 

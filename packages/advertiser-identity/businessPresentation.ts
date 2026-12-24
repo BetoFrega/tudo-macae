@@ -1,3 +1,4 @@
+import { presentAdText } from "@tudomacae/ads/adText";
 import { slugify } from "@tudomacae/text-normalization/slugify";
 import type { BusinessReadinessGap } from "./business";
 
@@ -24,7 +25,7 @@ export function businessMetadataDescription(business: {
   title: string;
   description?: string;
 }) {
-  const supplied = business.description?.trim().replace(/\s+/gu, " ");
+  const supplied = presentAdText(business.description ?? "").trim().replace(/\s+/gu, " ");
   const description = supplied
     || `Encontre informações e contatos de ${business.title}, negócio de Macaé, no Tudo Macaé.`;
   if (description.length <= 160) return description;

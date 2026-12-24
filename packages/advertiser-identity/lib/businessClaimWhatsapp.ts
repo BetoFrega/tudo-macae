@@ -176,7 +176,7 @@ export function createWhatsappBusinessClaims(dependencies: {
 
   /** What keeps a judged message from confirming: a defect of the message itself, or doubt about who holds the page. */
   async function obstacle(state: WhatsappClaimState, request: WhatsappClaimRequest, message: ReceivedMessage, publishedElsewhere: (number: string) => Promise<boolean>): Promise<Pick<WhatsappClaimRequest, "problem" | "suspension"> | undefined> {
-    if (!plainText(message.text).includes(plainText(request.message))) return { problem: "edited_message" };
+    if (plainText(message.text) !== plainText(request.message)) return { problem: "edited_message" };
     if (!message.sender) return { problem: "unidentified_sender" };
     if (!sameNumbers(comparable(state.whatsapps), request.numbers)) return { suspension: "contact_changed" };
     if (!request.numbers.includes(message.sender)) return { problem: "other_number" };

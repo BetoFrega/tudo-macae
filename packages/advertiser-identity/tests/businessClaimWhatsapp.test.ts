@@ -144,6 +144,15 @@ describe("messages that prove nothing keep the request waiting", () => {
     expect(page.business().claimable).toBe(true);
   });
 
+  test("the whole message quoted inside a refusal", async () => {
+    const page = fixture();
+    const message = messageOf(await page.start());
+
+    expect(await page.send(`Não autorizo. Recebi isto de um estranho: "${message}"`)).toBe("waiting");
+    expect((await page.view()).request).toMatchObject({ problem: "edited_message" });
+    expect(page.business().claimable).toBe(true);
+  });
+
   test("ordinary conversations and unknown codes are ignored", async () => {
     const page = fixture();
     await page.start();

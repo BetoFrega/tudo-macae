@@ -1,6 +1,5 @@
 import type { BusinessPublicData } from "@tudomacae/advertiser-identity/business";
 import { normalizedWords } from "@tudomacae/text-normalization/normalizedWords";
-import { listSitemapBusinessesUseCase } from "@/packages/classifieds-api";
 
 const resultLimit = 20;
 const connectors = new Set(["a", "as", "o", "os", "e", "de", "da", "das", "do", "dos", "em", "na", "no"]);
@@ -12,11 +11,11 @@ function searchedWords(name: string) {
   return distinctive.length ? distinctive : words;
 }
 
-/** Listed Businesses without an owner whose name starts more than half of the typed words, the closest first. */
-export async function searchClaimableBusinesses(name: string): Promise<BusinessPublicData[]> {
+/** The Businesses without an owner whose name starts more than half of the typed words, the closest first. */
+export function matchClaimableBusinesses(businesses: BusinessPublicData[], name: string): BusinessPublicData[] {
   const words = searchedWords(name);
   if (!words.length) return [];
-  return (await listSitemapBusinessesUseCase())
+  return businesses
     .filter(business => business.isClaimable === true)
     .map((business) => {
       const titleWords = normalizedWords(business.title);

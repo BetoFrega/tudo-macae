@@ -9,8 +9,9 @@ import { Button } from "@tudomacae/react-primitives/button";
 import { Input } from "@tudomacae/react-primitives/input";
 import { Label } from "@tudomacae/react-primitives/label";
 import { BusinessCreationCta } from "@/features/business/BusinessCreationCta";
-import { searchClaimableBusinesses } from "@/features/business-claim/searchClaimableBusinesses";
+import { matchClaimableBusinesses } from "@/features/business-claim/matchClaimableBusinesses";
 import { businessClaimPreviewVisible } from "@/integrations/advertiser-identity/businessClaimVisibility";
+import { listSitemapBusinessesUseCase } from "@/packages/classifieds-api";
 
 // The referrer policy keeps the typed name out of the Referer that result clicks send onward.
 export const metadata: Metadata = {
@@ -52,7 +53,7 @@ export default async function ClaimableBusinessSearchPage({ searchParams }: Page
           <Button type="submit" className="min-h-11">Procurar</Button>
         </div>
       </form>
-      {name && <SearchOutcome name={name} businesses={await searchClaimableBusinesses(name)} />}
+      {name && <SearchOutcome name={name} businesses={matchClaimableBusinesses(await listSitemapBusinessesUseCase(), name)} />}
     </main>
   );
 }

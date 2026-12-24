@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { ModerationHide } from "@tudomacae/ads/types";
-import { isHideConcealed, ModerationError, moderationTargetSchema, type ModerationAudit, type ModerationNotice, type ModerationResult, type ModerationTarget, type ModerationTargetKind } from "./moderation";
+import type { ModerationHide, ModerationRule } from "@tudomacae/ads/types";
+import { isHideConcealed, ModerationError, moderationHideSchema, moderationTargetSchema, type ModerationAudit, type ModerationNotice, type ModerationResult, type ModerationTarget, type ModerationTargetKind } from "./moderation";
 
 export type ReportCategory = "fraud" | "prohibited" | "incorrect" | "spam" | "other" | "intimate" | "violence_against_women" | "child_safety";
 interface ReportCategoryRule {
@@ -43,11 +43,14 @@ export const identifiedReportSchema = anonymousReportSchema.extend({ name: z.str
 export const closeReportsSchema = moderationTargetSchema.extend({
   reports: z.array(z.string().min(1).max(128)).min(1).max(reportsPerDecision),
   /** What the administrator saw: the outcome told to people must be the one the button named. */
-  state: z.enum(["visible", "hidden", "removed"]),
+  state: z.enum(["visible", "hidden", "trashed", "removed"]),
+  /** Settles a hide that a report caused; required when there is one, because its rule and its notice were nobody's choice. */
+  hide: moderationHideSchema.pick({ rule: true, withholdNotice: true }).optional(),
   reason: z.string().trim().min(1, "Informe o motivo.").max(500, "Use até 500 caracteres no motivo."),
 });
 export type AnonymousReportInput = z.input<typeof anonymousReportSchema>;
 export type IdentifiedReportInput = z.input<typeof identifiedReportSchema>;
+type HideChoice = NonNullable<z.output<typeof closeReportsSchema>["hide"]>;
 export type CloseReportsInput = z.input<typeof closeReportsSchema>;
 
 type Reference = { kind: ModerationTargetKind; id: string };
@@ -68,11 +71,24 @@ export interface ContentReport {
 }
 export interface StoredContentReport extends ContentReport { id: string }
 
-export type ReportedContentState = "visible" | "hidden" | "removed";
+/** The owner may take content in the trash back for 30 days. */
+export type ReportedContentState = "visible" | "hidden" | "trashed" | "removed";
 /** What the public finds: a Negócio takes its ads along when it is hidden or in the trash. */
 export function reportedContentState(target: ModerationTarget | null): ReportedContentState {
   if (target?.moderation || target?.businessModeration) return "hidden";
-  return !target || target.trashed ? "removed" : "visible";
+  if (!target) return "removed";
+  return target.trashed ? "trashed" : "visible";
+}
+
+export interface ReportedContent {
+  state: ReportedContentState;
+  /** The hide that a report caused and no administrator has decided on. `canNotify`: an owner would hear the decision. */
+  preventive?: { rule: ModerationRule; canNotify: boolean };
+}
+export function reportedContent(target: ModerationTarget | null): ReportedContent {
+  const state = reportedContentState(target);
+  if (!target?.moderation?.preventive) return { state };
+  return { state, preventive: { rule: target.moderation.rule, canNotify: Boolean(target.ownerId) && !isHideConcealed(target.moderation, target.businessModeration) } };
 }
 
 export interface ReportClosure { reports: StoredContentReport[]; moderation?: ModerationHide; audit?: ModerationAudit }
@@ -83,7 +99,7 @@ export interface ContentReportStore {
   ofTarget(ref: Reference): Promise<StoredContentReport[]>;
   /** Whether an administrator put the content back on the site at or after `since`. */
   restoredSince(ref: Reference, since: number): Promise<boolean>;
-  open(): Promise<{ report: StoredContentReport; state: ReportedContentState }[]>;
+  open(): Promise<({ report: StoredContentReport } & ReportedContent)[]>;
   /** The most reports one `close` accepts. */
   closeLimit: number;
   /** Replaces the named reports, and the hide and the audit when given, in one commit. Resolves with the audit's history id. */
@@ -94,9 +110,8 @@ export type ContentReportNotice = Reference & { title: string } & (
   | { event: "received"; accountId: string }
   | { event: "decided"; accountId: string; outcome: ReportOutcome; reason: string }
 );
-export interface OpenReportGroup extends Reference {
+export interface OpenReportGroup extends Reference, ReportedContent {
   title: string;
-  state: ReportedContentState;
   reports: { id: string; category: ReportCategory; text: string; createdAt: number; decideBy?: number; reporter?: { name: string; email?: string } }[];
 }
 
@@ -108,9 +123,9 @@ const decideBy = ({ category, createdAt }: Pick<ContentReport, "category" | "cre
 /** Content with a deadline first, then the oldest report. */
 function groupOpen(entries: Awaited<ReturnType<ContentReportStore["open"]>>, emails: Map<string, { email: string }>): OpenReportGroup[] {
   const groups = new Map<string, OpenReportGroup>();
-  for (const { report, state } of entries.toSorted((left, right) => left.report.createdAt - right.report.createdAt)) {
+  for (const { report, ...content } of entries.toSorted((left, right) => left.report.createdAt - right.report.createdAt)) {
     const key = `${report.targetKind}:${report.targetId}`;
-    const group = groups.get(key) ?? { kind: report.targetKind, id: report.targetId, title: report.title, state, reports: [] };
+    const group = groups.get(key) ?? { kind: report.targetKind, id: report.targetId, title: report.title, ...content, reports: [] };
     const deadline = decideBy(report);
     const email = report.reporter && emails.get(report.reporter.accountId)?.email;
     group.reports.push({
@@ -136,14 +151,20 @@ const isSameReport = (stored: StoredContentReport, { kind, id, category, text }:
 const closed = (report: StoredContentReport, at: number, outcome: ReportOutcome): StoredContentReport =>
   ({ ...report, closed: { at, outcome }, expiresAt: at + (report.category === "child_safety" ? childSafetyRetentionMs : reportRetentionMs) });
 
-/** The administrator's decision on content a report hid: its reason replaces the precaution, and the owner hears it unless the law forbids. */
-function confirmHide(ref: Reference, target: ModerationTarget | null, reason: string) {
-  if (!target?.moderation?.preventive) return null;
-  const { preventive: _decided, ...hide } = target.moderation;
-  const moderation: ModerationHide = { ...hide, reason };
+/** The administrator's decision on content a report hid: its reason and rule replace the precaution, and the owner hears it unless the law forbids. */
+function confirmHide(ref: Reference, target: ModerationTarget, preventive: ModerationHide, reason: string, choice: HideChoice) {
+  const { preventive: _decided, ...hide } = preventive;
+  const moderation: ModerationHide = { ...hide, rule: choice.rule, reason, ...(choice.withholdNotice ? { noticeWithheld: true } : {}) };
   const concealed = isHideConcealed(moderation, target.businessModeration);
   const notice = concealed || !target.ownerId ? undefined : { audience: "owner" as const, event: "confirmed" as const, ownerId: target.ownerId, title: target.title, reason, rule: moderation.rule, ...ref };
   return { moderation, notice, audit: { rule: moderation.rule, ownerNotified: notice !== undefined, ...(concealed ? { noticeWithheld: true as const } : {}) } };
+}
+
+/** Pairs the administrator's choice with the hide it settles; one without the other means that the queue was out of date. */
+function settleHide(ref: Reference, target: ModerationTarget | null, reason: string, choice: HideChoice | undefined) {
+  const preventive = target?.moderation?.preventive ? target.moderation : undefined;
+  if (Boolean(preventive) !== Boolean(choice)) throw new ModerationError("changed");
+  return target && preventive && choice ? confirmHide(ref, target, preventive, reason, choice) : null;
 }
 
 /**
@@ -221,7 +242,7 @@ export function createContentReports(dependencies: {
     /** Ends the named reports with what the content is now: the administrator hides it first, or keeps it. A failure midway leaves the later reports open. */
     async close(actor: { uid: string; admin: boolean }, input: unknown): Promise<{ closed: number }> {
       if (!actor.admin) throw new ModerationError("forbidden");
-      const { reports: ids, reason, state: shown, kind, id } = closeReportsSchema.parse(input);
+      const { reports: ids, reason, state: shown, hide, kind, id } = closeReportsSchema.parse(input);
       const ref = { kind, id };
       const at = now();
       const told = new Map<string, ContentReportNotice>();
@@ -229,12 +250,12 @@ export function createContentReports(dependencies: {
 
       async function closeSome(some: string[], first: boolean) {
         let committed: { accounts: string[]; title: string; ownerNotice: ModerationNotice | undefined } | undefined;
-        const outcome: ReportOutcome = shown === "visible" ? "kept" : shown;
+        const outcome: ReportOutcome = ({ visible: "kept", hidden: "hidden", trashed: "removed", removed: "removed" } as const)[shown];
         const auditId = await store.close(ref, some, (target, reports) => {
           const open = reports.filter(report => !report.closed);
           if (reportedContentState(target) !== shown || open.length !== some.length) throw new ModerationError("changed");
           const title = target?.title ?? reports[0]!.title;
-          const confirmed = first ? confirmHide(ref, target, reason) : null;
+          const confirmed = first ? settleHide(ref, target, reason, hide) : null;
           committed = { title, accounts: reports.flatMap(report => (report.reporter ? [report.reporter.accountId] : [])), ownerNotice: confirmed?.notice };
           return {
             reports: reports.map(report => closed(report, at, outcome)),

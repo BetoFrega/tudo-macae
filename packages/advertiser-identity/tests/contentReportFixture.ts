@@ -1,4 +1,4 @@
-import type { ContentReportNotice, ContentReportStore, StoredContentReport } from "../contentReport";
+import { reportedContent, type ContentReportNotice, type ContentReportStore, type StoredContentReport } from "../contentReport";
 import type { ModerationAudit, ModerationNotice, ModerationResult, ModerationTarget } from "../moderation";
 
 export const ad = { kind: "ad" as const, id: "bike" };
@@ -18,7 +18,7 @@ export function contentReportFixture() {
     },
     restoredSince: async (_ref, since) => state.restoredAt !== undefined && state.restoredAt >= since,
     ofTarget: async ({ id }) => state.reports.filter(report => report.targetId === id),
-    open: async () => state.reports.filter(report => !report.closed).map(report => ({ report, state: "visible" as const })),
+    open: async () => state.reports.filter(report => !report.closed).map(report => ({ report, ...reportedContent(state.target) })),
     closeLimit: 2,
     async close(_ref, ids, decide) {
       const { reports, moderation, audit } = decide(state.target, state.reports.filter(report => ids.includes(report.id)));

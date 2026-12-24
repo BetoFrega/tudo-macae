@@ -29,14 +29,10 @@ async function run<Result>(operation: string, execute: () => Promise<Result>, af
 }
 
 /** The reported page may be gone already, so the confirmation has an address of its own. */
-function confirm(outcome: ModerationOutcome, mode: "anonima" | "identificada") {
+function confirm(outcome: ModerationOutcome, mode: "anonima" | "identificada" | "identificada-no-ar") {
   if (outcome.success) redirect(`/denunciar/enviada?forma=${mode}`);
   return outcome;
 }
-
-const refreshHidden = ({ hidden }: { hidden: ModerationResult | null }) => {
-  if (hidden) refreshPublicPages(hidden);
-};
 
 export async function submitAnonymousReport(input: unknown): Promise<ModerationOutcome> {
   const value = anonymousReportSchema.safeParse(input);
@@ -48,7 +44,13 @@ export async function submitIdentifiedReport(input: unknown): Promise<Moderation
   if (!await getCurrentUser()) return unauthorized();
   const value = identifiedReportSchema.safeParse(input);
   if (!value.success) return { success: false, error: value.error.issues[0]!.message };
-  return confirm(await run("submit_identified", () => contentReports.submitIdentified(value.data), refreshHidden), "identificada");
+  let hidden: ModerationResult | null = null;
+  const outcome = await run("submit_identified", () => contentReports.submitIdentified(value.data), (result) => {
+    hidden = result.hidden;
+    if (hidden) refreshPublicPages(hidden);
+  });
+  // The form promised that an intimate image leaves at once, so the person must hear when it did not.
+  return confirm(outcome, value.data.category === "intimate" && !hidden ? "identificada-no-ar" : "identificada");
 }
 
 export async function closeReports(input: unknown): Promise<ModerationOutcome> {

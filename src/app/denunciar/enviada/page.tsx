@@ -13,7 +13,8 @@ export default function ReportSentPage(props: ReportSentPageProps) {
 }
 
 async function Confirmation({ searchParams }: ReportSentPageProps) {
-  const identified = (await searchParams)["forma"] === "identificada";
+  const mode = (await searchParams)["forma"];
+  const identified = mode === "identificada" || mode === "identificada-no-ar";
   return (
     <main className="
       container mx-auto max-w-2xl px-4 py-8
@@ -26,6 +27,11 @@ async function Confirmation({ searchParams }: ReportSentPageProps) {
           ? "Enviamos uma confirmação para o seu e-mail. A decisão chega no mesmo endereço."
           : "Obrigado por avisar. Como o envio foi anônimo, não temos como responder a você."}
       </p>
+      {mode === "identificada-no-ar" && (
+        <p className="mt-4 rounded-md bg-muted px-3 py-2 font-medium">
+          O conteúdo ainda não saiu do site. Ele continua no ar até a nossa equipe decidir.
+        </p>
+      )}
       <Button asChild variant="outline" className="mt-6 min-h-11"><Link href="/">Ir para a página inicial</Link></Button>
     </main>
   );

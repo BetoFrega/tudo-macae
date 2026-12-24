@@ -44,6 +44,9 @@ test("um visitante denuncia sem se identificar, uma pessoa identificada tira o N
     await click(pageObject(page).getByRole("button", { name: "Enviar denúncia" }));
     await expect(pageObject(page).getByRole("heading", { name: "Denúncia enviada" })).toBeVisible();
     await capture(page, testInfo, "02-visitante-enviou");
+    await page.goBack();
+    await expect(await waitForHydration(pageObject(page).getByRole("radio", { name: /Sem me identificar/u }))).toBeVisible();
+    await expect(pageObject(page).getByRole("button", { name: "Enviando…" })).toHaveCount(0);
     await showAdministratorMail(page, adminUserCredentials.email, "Denúncia urgente no Tudo Macaé: Suspeita de golpe", () => capture(page, testInfo, "03-email-do-administrador"), "/admin/denuncias");
 
     await signInVerified(page, userCredentials);

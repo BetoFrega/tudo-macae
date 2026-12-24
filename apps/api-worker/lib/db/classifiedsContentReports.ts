@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { reportCategories, reportedContentState, type ContentReportStore, type ReportCategory, type StoredContentReport } from "@tudomacae/advertiser-identity/contentReport";
+import { reportCategories, reportedContent, type ContentReportStore, type ReportCategory, type StoredContentReport } from "@tudomacae/advertiser-identity/contentReport";
 import type { ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
 import type { ClassifiedsPersistence, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import { asBody, persistenceLimits } from "@tudomacae/classifieds-persistence/records";
@@ -47,9 +47,9 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
     restoredSince: (ref, since) => restoredSince(persistence, ref, since),
     async open() {
       const open = await readOpenReports(persistence);
-      const states = new Map(await Promise.all([...new Map(open.map(({ targetKind: kind, targetId: id }) => [`${kind}:${id}`, { kind, id }]))]
-        .map(async ([key, ref]) => [key, reportedContentState(await target(ref, persistence))] as const)));
-      return open.map(report => ({ report, state: states.get(`${report.targetKind}:${report.targetId}`)! }));
+      const contents = new Map(await Promise.all([...new Map(open.map(({ targetKind: kind, targetId: id }) => [`${kind}:${id}`, { kind, id }]))]
+        .map(async ([key, ref]) => [key, reportedContent(await target(ref, persistence))] as const)));
+      return open.map(report => ({ report, ...contents.get(`${report.targetKind}:${report.targetId}`)! }));
     },
     async close(ref, ids, decide) {
       return (await persistence.transact(null, async (tx) => {

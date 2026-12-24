@@ -5,7 +5,7 @@ import { Badge } from "@tudomacae/react-primitives/badge";
 import { Button } from "@tudomacae/react-primitives/button";
 import { CloseReportsForm } from "./CloseReportsForm";
 
-const states: Record<OpenReportGroup["state"], string> = { visible: "No site", hidden: "Oculto", removed: "Excluído" };
+const states: Record<OpenReportGroup["state"], string> = { visible: "No site", hidden: "Oculto", trashed: "Na lixeira do dono", removed: "Excluído" };
 
 function Report({ report, readAt }: { report: OpenReportGroup["reports"][number]; readAt: number }) {
   const late = report.decideBy !== undefined && report.decideBy < readAt;
@@ -30,7 +30,7 @@ function ChildSafetySteps() {
     <div className="space-y-2 rounded-md bg-muted px-3 py-2">
       <p className="font-medium">Se houver sinal de exploração ou abuso:</p>
       <ol className="list-decimal space-y-1 pl-5">
-        <li>Oculte o conteúdo e marque “Não avisar o dono”.</li>
+        <li>Oculte o conteúdo e marque “Não avisar o dono”. Se ele já saiu do site por precaução, a opção está na decisão abaixo.</li>
         <li>Não copie, baixe nem envie o material a ninguém.</li>
         <li>
           Comunique a Polícia Federal pelo serviço Comunica PF, em
@@ -82,6 +82,7 @@ export function OpenReportList({ groups, readAt }: { groups: OpenReportGroup[]; 
               id={group.id}
               title={title}
               state={group.state}
+              preventive={group.preventive}
               reports={group.reports.map(report => report.id)}
               answers={group.reports.some(report => report.reporter)}
             />

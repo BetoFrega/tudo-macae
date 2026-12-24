@@ -62,7 +62,7 @@ test("an identified intimate report takes the Negócio down before anyone decide
 
   const [group] = await admin.read("reports.open", null) as Queue;
   expect(group).toMatchObject({ state: "hidden", reports: [{ decideBy: now + 2 * 60 * 60 * 1000, reporter: { name: "Ana", email: "leitora@example.com" } }] });
-  await admin.write("reports.close", { ...content, state: "hidden", reports: group!.reports.map(report => report.id), reason: "A imagem viola os Termos" });
+  await admin.write("reports.close", { ...content, state: "hidden", reports: group!.reports.map(report => report.id), hide: { rule: "adult" }, reason: "A imagem viola os Termos" });
   expect(to("leitora@example.com")[1]!.text).toContain("ocultamos o conteúdo do site.\nMotivo: A imagem viola os Termos");
   const [, decision, ...repeated] = to("dono@example.com");
   expect(decision!.text).toContain("decidiu manter a ocultação");
@@ -93,7 +93,7 @@ test("an ad follows its Negócio: hidden with it, gone while it is in the trash,
   expect((await queue())[0]).toMatchObject({ id: "ad", state: "visible" });
 
   await save({ ...profile(), body: { ...profile().body, trashedAt: now } });
-  expect((await queue())[0]).toMatchObject({ state: "removed" });
+  expect((await queue())[0]).toMatchObject({ state: "trashed" });
   await refuse(content, reported);
 
   await save(profile());

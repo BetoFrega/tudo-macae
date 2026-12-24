@@ -101,14 +101,15 @@ export function ContentReportForm({ kind, id, account }: { kind: ModerationTarge
     }
     setSending(true);
     const report = { submissionId: submissionIdOf(answers), kind, id, category, text };
+    // The router keeps this page, so whoever comes back after sending finds the button ready again.
     const result = await (mode === "identified" ? submitIdentifiedReport({ ...report, name }) : submitAnonymousReport(report))
       .catch((failure: unknown) => {
         unstable_rethrow(failure);
         return { success: false as const, error: "Não foi possível enviar. Tente novamente." };
-      });
+      })
+      .finally(() => setSending(false));
     // A report that was accepted leaves for the confirmation page and returns nothing.
     if (!result || result.success) return;
-    setSending(false);
     setError(result.error);
   }
 

@@ -93,3 +93,14 @@ test("leaving to confirm the address keeps the answers for the return, once and 
   render(form({ emailVerified: true }));
   expect(screen.getByLabelText("O que está errado?")).toHaveValue("");
 });
+
+test("the form is ready again for whoever returns after a report was accepted", async () => {
+  const user = userEvent.setup();
+  actions.submitAnonymousReport.mockResolvedValue(undefined);
+  render(form(null));
+  await user.click(screen.getByRole("radio", { name: "Suspeita de golpe" }));
+  await user.click(screen.getByRole("radio", { name: /Sem me identificar/u }));
+  await user.type(screen.getByLabelText("O que está errado?"), "Pediu depósito");
+  await user.click(send());
+  expect(await screen.findByRole("button", { name: "Enviar denúncia" })).toBeEnabled();
+});

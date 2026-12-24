@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { cache } from "react";
 import { createBusinessReferralInvites, referralParameter } from "@tudomacae/advertiser-identity/businessReferral";
 import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
+import { requestCorrelationId } from "@tudomacae/www-origin-routing/contract";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { businessReferralProgramVisible } from "@/integrations/advertiser-identity/businessReferralVisibility";
 import { publicImageRuntimeContext } from "@/integrations/public-images/runtimeContext";
@@ -17,12 +18,18 @@ async function readOrNull<T>(read: () => Promise<T>): Promise<T | null> {
       console.error(JSON.stringify({
         event: "business.referral_invite.read_failed", ...publicImageRuntimeContext(), outcome: "failed",
         cause: error instanceof ClassifiedsRequestError ? error.code : "unexpected",
-        correlationId: error instanceof ClassifiedsRequestError ? error.requestId : crypto.randomUUID(),
+        correlationId: failureCorrelationId(error) ?? crypto.randomUUID(),
         route: "/negocios",
       }));
     }
     return null;
   }
+}
+
+function failureCorrelationId(error: unknown) {
+  if (error instanceof ClassifiedsRequestError) return error.requestId;
+  if (!(error instanceof Error) || !("authenticationCorrelationId" in error)) return undefined;
+  return requestCorrelationId(typeof error.authenticationCorrelationId === "string" ? error.authenticationCorrelationId : undefined);
 }
 
 const invites = createBusinessReferralInvites({

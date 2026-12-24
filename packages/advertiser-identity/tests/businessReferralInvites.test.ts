@@ -40,8 +40,8 @@ test.each([undefined, "<script>", "apagado-03"])("shows no invite for a link wit
   await expect(invites().forArrival({ link, kept: bolos.id })).resolves.toBeNull();
 });
 
-test("shows no invite while the program is hidden", async () => {
-  const hidden = invites({ programVisible: async () => false });
+test("shows no invite and reads no Business while the program is hidden", async () => {
+  const hidden = invites({ programVisible: async () => false, publicBusiness: () => Promise.reject(new Error("read while hidden")) });
   await expect(hidden.linkedReferrer(trilhas.id)).resolves.toBeNull();
   await expect(hidden.forArrival({ link: trilhas.id, kept: undefined })).resolves.toBeNull();
 });

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { PhotoError, PhotoUploadLimited, photoByteLimit, photoDeliveryByteLimit, photoRecordSchema, type PhotoUpload } from "@tudomacae/classifieds-photos";
 import { ClassifiedsRequestError } from "./protocol";
-import { parseServiceOrigin } from "@tudomacae/service-origin";
+import { parseServiceOrigin, type ServiceConfiguration } from "@tudomacae/service-origin";
 import { checkProtocol, classifiedsHeaders, classifiedsRequestId, unexpectedStatusError, type ClassifiedsCredential } from "./lib/transport";
 
 const photoFailureSchema = z.object({ error: z.enum(["invalid", "forbidden", "conflict", "retired"]), message: z.string() });
@@ -58,7 +58,7 @@ async function readPhoto(result: Response, correlationId: string) {
   return { bytes: await readBoundedPhoto(result.body, responseId), mimeType };
 }
 
-export function createClassifiedsPhotoClient(configuration: { origin: string; publicOrigin: string; allowLocal?: boolean; request?: typeof fetch }) {
+export function createClassifiedsPhotoClient(configuration: ServiceConfiguration) {
   const origin = parseServiceOrigin(configuration, "Destino de fotos inválido.");
   async function invoke(path: string, body: Uint8Array | string | undefined, credential: ClassifiedsCredential, correlationId: string, metadata?: unknown, accept?: string) {
     const requestId = classifiedsRequestId(correlationId);

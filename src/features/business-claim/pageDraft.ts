@@ -84,36 +84,47 @@ export function usePageDraft(businessId: string) {
   const draft = useMemo(() => parseDraft(serialized), [serialized]);
   const photoChoice = useRef(0);
   const [preparingPhoto, setPreparingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState<string>();
   // Reads the latest draft: a photo finishes processing after later typing.
   const change = (fields: PageDraft) => savePageDraft(businessId, { ...parseDraft(readSerialized(businessId)), ...fields });
-  // Every choice, removal or erasure starts a new turn, so a photo still in preparation cannot return after it.
-  function dropPreparingPhoto() {
+  // Every choice, removal or erasure starts a new turn, so neither a photo still in preparation nor an earlier error survives it.
+  function startPhotoChoice() {
     photoChoice.current += 1;
     setPreparingPhoto(false);
+    setPhotoError(undefined);
   }
   return {
     draft,
     stored,
     preparingPhoto,
+    photoError,
     change,
     async choosePhoto(prepared: Promise<string>) {
-      dropPreparingPhoto();
+      startPhotoChoice();
       const choice = photoChoice.current;
       setPreparingPhoto(true);
       try {
         const photo = await prepared;
         if (choice === photoChoice.current) change({ photo });
       }
+      catch (failure) {
+        console.error("Page draft photo processing failed", { reason: failure instanceof Error ? failure.name : "unknown" });
+        if (choice === photoChoice.current) setPhotoError("Não conseguimos abrir esta foto. Tente outra, em JPEG ou PNG.");
+      }
       finally {
         if (choice === photoChoice.current) setPreparingPhoto(false);
       }
     },
+    refusePhoto(reason: string) {
+      startPhotoChoice();
+      setPhotoError(reason);
+    },
     removePhoto() {
-      dropPreparingPhoto();
+      startPhotoChoice();
       change({ photo: undefined });
     },
     discard() {
-      dropPreparingPhoto();
+      startPhotoChoice();
       discardPageDraft(businessId);
     },
   };

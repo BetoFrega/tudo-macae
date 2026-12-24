@@ -15,7 +15,6 @@ import type { PageDraft, PageDraftContact, usePageDraft } from "./pageDraft";
 // Browsers keep about 5 MB per site; as base64, a photo of this size leaves room for the drafts of several pages.
 const photoBytes = 400 * 1024;
 const maxContacts = 3;
-const photoFailure = "Não conseguimos abrir esta foto. Tente outra, em JPEG ou PNG.";
 
 function dataUrl(file: File) {
   return new Promise<string>((resolve, reject) => {
@@ -26,22 +25,15 @@ function dataUrl(file: File) {
   });
 }
 
-function PhotoField({ hasDraftPhoto, choosePhoto, removePhoto }: { hasDraftPhoto: boolean } & Pick<ReturnType<typeof usePageDraft>, "choosePhoto" | "removePhoto">) {
-  const [error, setError] = useState<string>();
+function PhotoField({ pageDraft }: { pageDraft: ReturnType<typeof usePageDraft> }) {
+  const { draft, photoError: error, choosePhoto, refusePhoto, removePhoto } = pageDraft;
   const input = useRef<HTMLInputElement>(null);
   async function choose(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
     const validation = validateImageFile(file);
-    setError(validation.error);
-    if (!validation.isValid) return;
-    try {
-      await choosePhoto(processImage(file, photoBytes, "image/jpeg").then(dataUrl));
-    }
-    catch (failure) {
-      console.error("Page draft photo processing failed", { reason: failure instanceof Error ? failure.name : "unknown" });
-      setError(photoFailure);
-    }
+    if (!validation.isValid) return refusePhoto(validation.error ?? "Arquivo inválido");
+    await choosePhoto(processImage(file, photoBytes, "image/jpeg").then(dataUrl));
   }
   return (
     <div className="space-y-2">
@@ -65,7 +57,7 @@ function PhotoField({ hasDraftPhoto, choosePhoto, removePhoto }: { hasDraftPhoto
           {error}
         </p>
       )}
-      {hasDraftPhoto && (
+      {draft?.photo !== undefined && (
         <Button
           type="button"
           variant="outline"
@@ -178,7 +170,7 @@ function draftStatus(hasDraft: boolean, { stored, preparingPhoto }: { stored: bo
 export function PageDraftForm({ improved, pageDraft }: { improved: MockedBusiness; pageDraft: ReturnType<typeof usePageDraft> }) {
   const { draft, change, discard } = pageDraft;
   const status = useRef<HTMLParagraphElement>(null);
-  // A new key empties the chosen file and its error, which live in the field and not in the draft.
+  // A new key empties the chosen file, which lives in the field and not in the draft.
   const [photoField, setPhotoField] = useState(0);
   return (
     <form
@@ -187,7 +179,7 @@ export function PageDraftForm({ improved, pageDraft }: { improved: MockedBusines
       onSubmit={event => event.preventDefault()}
     >
       <h3 id="page-draft-title" className="text-lg font-semibold">Experimente</h3>
-      <PhotoField key={photoField} hasDraftPhoto={draft?.photo !== undefined} choosePhoto={pageDraft.choosePhoto} removePhoto={pageDraft.removePhoto} />
+      <PhotoField key={photoField} pageDraft={pageDraft} />
       <div className="space-y-2">
         <Label htmlFor="draft-description">Descrição</Label>
         <Textarea

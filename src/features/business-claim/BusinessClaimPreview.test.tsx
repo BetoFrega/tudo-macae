@@ -104,6 +104,19 @@ test("a photo still in preparation does not return after the person erases the d
   expect(screen.getByRole("status")).toHaveTextContent("Você ainda não mudou nada.");
 });
 
+test("an error about a refused file leaves with the photo it did not replace", async () => {
+  const user = userEvent.setup({ applyAccept: false });
+  open();
+  await user.click(screen.getByRole("tab", { name: "Como pode ficar" }));
+  await user.upload(screen.getByLabelText("Foto"), new File(["x"], "x.png", { type: "image/png" }));
+  const remove = await screen.findByRole("button", { name: "Tirar esta foto" });
+  await user.upload(screen.getByLabelText("Foto"), new File(["x"], "x.pdf", { type: "application/pdf" }));
+  expect(screen.getByRole("alert")).toBeVisible();
+  await user.click(remove);
+
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
 test("taking away the only thing changed leaves no draft", async () => {
   const user = userEvent.setup();
   open();

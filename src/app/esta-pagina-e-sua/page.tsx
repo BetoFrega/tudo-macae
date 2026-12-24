@@ -53,12 +53,12 @@ export default async function ClaimableBusinessSearchPage({ searchParams }: Page
           <Button type="submit" className="min-h-11">Procurar</Button>
         </div>
       </form>
-      {name && <SearchOutcome name={name} businesses={matchClaimableBusinesses(await listSitemapBusinessesUseCase(), name)} />}
+      {name && <SearchOutcome name={name} {...matchClaimableBusinesses(await listSitemapBusinessesUseCase(), name)} />}
     </main>
   );
 }
 
-function SearchOutcome({ name, businesses }: { name: string; businesses: BusinessPublicData[] }) {
+function SearchOutcome({ name, businesses, hasMore }: { name: string; businesses: BusinessPublicData[]; hasMore: boolean }) {
   return (
     <section
       aria-labelledby="claimable-results-title"
@@ -92,6 +92,7 @@ function SearchOutcome({ name, businesses }: { name: string; businesses: Busines
           ))}
         </ul>
       )}
+      {hasMore && <p className="mt-4 font-medium">Há mais páginas parecidas. Se a sua não está na lista, escreva mais do nome.</p>}
       <p className="my-6 text-muted-foreground">
         {businesses.length ? "Não é nenhum destes? " : ""}
         Aqui aparecem só as páginas que ainda não têm dono. Tente outra parte do nome ou cadastre o seu negócio.

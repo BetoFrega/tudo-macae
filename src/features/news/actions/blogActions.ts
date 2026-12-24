@@ -8,7 +8,6 @@ import { BlogError, savePostSchema, postRevisionSchema, type SavePostInput } fro
 import { BlogInputError, BlogRequestError } from "@tudomacae/editorial-blog/client";
 import { workerBlog } from "@/packages/blog-api";
 import { publicImageRuntimeContext } from "@/integrations/public-images/runtimeContext";
-import { revalidateArticle } from "@/packages/news-cache";
 
 function failureCategory(error: unknown) {
   if (error instanceof BlogRequestError) return error.code;
@@ -64,6 +63,12 @@ async function writableBlog(route: string, operation: string, correlationId: str
   }
 }
 
+function refreshPostPages(path: string) {
+  revalidatePath(path);
+  revalidatePath("/noticias");
+  revalidatePath("/redacao", "layout");
+}
+
 const selectionFailure = { success: false as const, error: "Não foi possível acessar o Blog. Nada foi gravado; tente novamente.", field: undefined, retryable: true as const };
 
 export async function readBlogPost(id: string) {
@@ -82,9 +87,7 @@ export async function saveBlogPost(input: SavePostInput) {
     if (!target) return selectionFailure;
     const { post, synchronization } = await target.save(parsed, correlationId);
     stage = "cache-invalidation";
-    revalidateArticle({ id: post.id, slug: post.content.path.split("/").at(-1)! });
-    revalidatePath(post.content.path);
-    revalidatePath("/redacao", "layout");
+    refreshPostPages(post.content.path);
     console.info(JSON.stringify({ event: "blog.mutation", ...publicImageRuntimeContext(), outcome: "success", route: "server-action:saveBlogPost", operation: "save", correlationId, articleId: post.id, synchronization }));
     return { success: true as const, post, synchronization };
   }
@@ -105,9 +108,7 @@ export async function takeBlogPostOffline(input: z.input<typeof postRevisionSche
     if (!target) return selectionFailure;
     const { post, synchronization } = await target.takeOffline(parsed, correlationId);
     stage = "cache-invalidation";
-    revalidateArticle({ id: post.id, slug: post.content.path.split("/").at(-1)! });
-    revalidatePath(post.content.path);
-    revalidatePath("/redacao", "layout");
+    refreshPostPages(post.content.path);
     console.info(JSON.stringify({ event: "blog.mutation", ...publicImageRuntimeContext(), outcome: "success", route: "server-action:takeBlogPostOffline", operation: "takeOffline", correlationId, articleId: post.id, synchronization }));
     return { success: true as const, post, synchronization };
   }

@@ -67,7 +67,6 @@ export const unitMutationTierByName = {
       "src/components/ui/area-navigation.tsx",
       "src/features/news/components/ArticleDraftForm.tsx",
       "src/features/news/components/CorrectionsList.tsx",
-      "src/packages/news-cache/lib/articleCache.ts",
       "src/features/ads/actions/createAd.ts",
       "src/features/ads/actions/deleteAd.ts",
       "src/features/ads/actions/getFilteredAds.ts",

@@ -1,15 +1,17 @@
+import { refresh } from "next/cache";
 import { beforeEach, expect, test, vi } from "vitest";
 import { MediaRequestError, responseFailure } from "@tudomacae/editorial-media/client";
 import { workerMedia } from "@/packages/media-api";
-import { searchMediaUploadAction, selectExistingMediaAction } from "./mediaUploadActions";
+import { finalizeMediaUploadAction, searchMediaUploadAction, selectExistingMediaAction } from "./mediaUploadActions";
 
-vi.mock("next/cache", () => ({ updateTag: vi.fn() }));
+vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 vi.mock("@/packages/media-api", async importOriginal => ({ ...await importOriginal<typeof import("@/packages/media-api")>(), workerMedia: vi.fn() }));
 
 const read = vi.fn();
+const write = vi.fn();
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(workerMedia).mockResolvedValue({ read } as never);
+  vi.mocked(workerMedia).mockResolvedValue({ read, write } as never);
 });
 
 test("the Worker answers and authorizes the session", async () => {
@@ -36,4 +38,14 @@ test("a 5xx the Worker answered is logged there, not again here", async () => {
   await expect(selectExistingMediaAction("media-1")).resolves.toMatchObject({ success: false, code: "internalFailure" });
   expect(errorLog).not.toHaveBeenCalled();
   errorLog.mockRestore();
+});
+
+test("a stored upload refreshes the library on screen, and a conflicting one does not", async () => {
+  const upload = { reservationId: "reservation-1", idempotencyKey: "attempt-1" };
+  write.mockResolvedValueOnce({ status: "conflict", mediaId: "media-1", digest: "digest" });
+  await expect(finalizeMediaUploadAction(upload)).resolves.toMatchObject({ success: false, code: "revisionConflict" });
+  expect(refresh).not.toHaveBeenCalled();
+  write.mockResolvedValueOnce({ status: "created", mediaId: "media-1", digest: "digest" });
+  await expect(finalizeMediaUploadAction(upload)).resolves.toMatchObject({ success: true, mediaId: "media-1" });
+  expect(refresh).toHaveBeenCalledOnce();
 });

@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidateTag, updateTag } from "next/cache";
+import { refresh } from "next/cache";
 import type { z } from "zod";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { MediaNotFoundError, MediaRevisionConflictError } from "@tudomacae/media/errors";
@@ -83,8 +83,7 @@ export async function updateMedia(
     const rejection = await saveMetadata(user, parsed.data);
     if (rejection) return rejection;
 
-    revalidateTag("media", "max");
-    updateTag("media");
+    refresh();
 
     return { success: true };
   }

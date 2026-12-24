@@ -14,6 +14,7 @@ import { deleteProfileFixture } from "../../_helpers/auth/db/deleteFixtureDocume
 import { makeRandomString } from "../../_helpers/makeRandomString";
 import { readDisposableSignUpLink } from "../../_helpers/auth/helpers/verificationAccounts";
 import { showAdministratorMail } from "../_helpers/business/administratorMail";
+import { draftDescription, findOwnPage, openImprovedPage } from "./claimPreviewSteps";
 
 test.skip(e2eRenderer() !== "vinext", "The claim photo and contest flags are read only through the web Worker's Flagship binding.");
 // The sign-up journey follows a native verification link, which must not become a trace or video artifact.
@@ -104,7 +105,7 @@ test("dono pede a página, administrador aprova e o dono passa a administrar o N
   }
 });
 
-test("visitante cria a conta no pedido, confirma o e-mail pelo link e volta ao pedido para enviá-lo", async ({
+test("visitante acha a página, experimenta como ela pode ficar, cria a conta no pedido, confirma o e-mail pelo link e volta ao pedido para enviá-lo", async ({
   page, unregisteredCredentials, registrationPage, categoryFixture,
 }, testInfo) => {
   const title = `Hotel Reivindicado ${makeRandomString()}`;
@@ -115,8 +116,11 @@ test("visitante cria a conta no pedido, confirma o e-mail pelo link e volta ao p
     activityAreas: [{ categoryId: categoryFixture.category.id, subcategoryId: categoryFixture.subcategory.id }],
     sourceUrl: "https://example.com/hotel",
   });
+  setLocalFlag("business-claim-preview", "on");
   try {
-    await page.goto(`${businessCanonicalPath({ id, title })}/reivindicar`);
+    await findOwnPage(page, title);
+    await draftDescription(page, "Quartos com vista para o mar.");
+    await click(pageObject(page).getByRole("link", { name: "É minha, quero assumir", exact: true }));
     const signUp = pageObject(page).getByRole("button", { name: "Criar conta ou entrar" });
     // A click before hydration opens no dialog; the first spec on a fresh vinext server hits it.
     await waitForHydration(signUp);
@@ -146,8 +150,13 @@ test("visitante cria a conta no pedido, confirma o e-mail pelo link e volta ao p
     await click(pageObject(page).getByRole("button", { name: "Enviar pedido" }));
     await expect(pageObject(page).getByRole("status").filter({ hasText: "Seu pedido está em análise" })).toBeVisible();
     await capture(page, testInfo, "22-pedido-enviado");
+
+    await page.goto(businessCanonicalPath({ id, title }));
+    await click(pageObject(page).getByRole("link", { name: "Assumir esta página", exact: true }));
+    await expect(await openImprovedPage(page)).toHaveValue("Quartos com vista para o mar.");
   }
   finally {
+    setLocalFlag("business-claim-preview", "off");
     await deleteProfileFixture(id);
   }
 });

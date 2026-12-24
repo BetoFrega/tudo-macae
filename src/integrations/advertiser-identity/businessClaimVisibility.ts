@@ -16,3 +16,11 @@ export const businessClaimPhotoVisible = createReleaseVisibility({
   context: "business-claim-photo",
   read: readFlagshipFlag,
 });
+
+/** Exposes "Esta página é sua?", where an owner compares the page before the claim. Off, unavailable or unknown keeps "Assumir esta página" on the claim itself. */
+export const businessClaimPreviewVisible = createReleaseVisibility({
+  flagKey: "business-claim-preview",
+  event: "business_claim_preview_visibility_flag",
+  context: "business-claim-preview",
+  read: readFlagshipFlag,
+});

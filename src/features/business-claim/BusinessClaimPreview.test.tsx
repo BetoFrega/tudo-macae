@@ -1,0 +1,105 @@
+// @vitest-environment jsdom
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import posthog from "posthog-js";
+import { beforeEach, expect, test, vi } from "vitest";
+import { BusinessClaimPreview } from "./BusinessClaimPreview";
+
+vi.mock("posthog-js", () => ({ default: { capture: vi.fn() } }));
+vi.mock("@tudomacae/media/imageProcessing", async importOriginal => ({
+  ...await importOriginal<typeof import("@tudomacae/media/imageProcessing")>(),
+  processImage: async () => new File(["foto"], "foto.jpg", { type: "image/jpeg" }),
+}));
+
+const landline = { id: "business", title: "Café com Arte", contacts: [{ number: "2227591234", isWhatsapp: false }] };
+
+function open() {
+  return render(<BusinessClaimPreview business={landline} activities={[]} origin="https://www.test" source="claim_search"><p>Assumir é grátis.</p></BusinessClaimPreview>);
+}
+const panel = () => within(screen.getByRole("tabpanel"));
+const contacts = () => panel().getByRole("list", { name: "Contatos" }).textContent;
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+  vi.mocked(posthog.capture).mockClear();
+  window.localStorage.clear();
+});
+
+test("a landline stays in the improved page, which never shows the owner's badge", async () => {
+  open();
+  expect(panel().getByText("Informações públicas")).toBeVisible();
+  await userEvent.click(screen.getByRole("tab", { name: "Como pode ficar" }));
+
+  expect(contacts()).toBe("Ligar (22) 2759-1234");
+  expect(screen.queryByText("Administrado pelo negócio")).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "É minha, quero assumir" })).toHaveAttribute("href", "/negocio/business/cafe-com-arte/reivindicar");
+});
+
+test("what the person writes survives a reload, reaches the link preview and leaves today's page alone", async () => {
+  const user = userEvent.setup();
+  const first = open();
+  await user.click(screen.getByRole("tab", { name: "Como pode ficar" }));
+  await user.type(screen.getByLabelText("Descrição"), "Cafés e bolos");
+  await user.upload(screen.getByLabelText("Foto"), new File(["x"], "x.png", { type: "image/png" }));
+  await user.click(screen.getByRole("button", { name: "Adicionar telefone" }));
+  await user.type(screen.getByLabelText("Telefone 2"), "22999998888");
+  await user.click(screen.getByLabelText("O telefone 2 é WhatsApp"));
+  expect(await screen.findByRole("img", { name: "Foto de Café com Arte" })).toBeInTheDocument();
+  first.unmount();
+
+  open();
+  expect(panel().queryByText("Cafés e bolos")).not.toBeInTheDocument();
+  await user.keyboard("{Tab}{ArrowRight}");
+  expect(screen.getByRole("tab", { name: "Como pode ficar" })).toHaveFocus();
+  expect(contacts()).toBe("Ligar (22) 2759-1234Chamar no WhatsApp (22) 99999-8888");
+  await user.keyboard("{ArrowRight}");
+  expect(panel().getByText("Cafés e bolos")).toBeVisible();
+  expect(panel().getByRole("img", { name: "Foto de Café com Arte" }).getAttribute("src")).toMatch(/^data:image\/jpeg/u);
+});
+
+test("the person can erase what they wrote", async () => {
+  const user = userEvent.setup();
+  open();
+  await user.click(screen.getByRole("tab", { name: "Como pode ficar" }));
+  await user.type(screen.getByLabelText("Descrição"), "Cafés");
+  await user.click(screen.getByRole("button", { name: "Apagar o que escrevi" }));
+  await user.click(screen.getByRole("button", { name: "Apagar" }));
+
+  expect(screen.getByLabelText("Descrição")).toHaveValue("");
+  expect(window.localStorage).toHaveLength(0);
+  await vi.waitFor(() => expect(screen.getByRole("status")).toHaveFocus());
+});
+
+test("a browser that refuses storage still shows the result and says it will not be kept", async () => {
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("full", "QuotaExceededError");
+  });
+  open();
+  await userEvent.click(screen.getByRole("tab", { name: "Como pode ficar" }));
+  await userEvent.type(screen.getByLabelText("Descrição"), "Cafés");
+
+  expect(screen.getByLabelText("Descrição")).toHaveValue("Cafés");
+  expect(screen.getByRole("status")).toHaveTextContent("Este navegador não deixou guardar.");
+  await userEvent.click(screen.getByRole("button", { name: "Apagar o que escrevi" }));
+  await userEvent.click(screen.getByRole("button", { name: "Apagar" }));
+});
+
+test("measures each step once and never what was written", async () => {
+  const user = userEvent.setup();
+  open();
+  const improved = screen.getByRole("tab", { name: "Como pode ficar" });
+  await user.click(improved);
+  await user.type(screen.getByLabelText("Descrição"), "Segredo");
+  await user.click(screen.getByRole("tab", { name: "Hoje" }));
+  await user.click(improved);
+  const claim = screen.getByRole("link", { name: "É minha, quero assumir" });
+  claim.addEventListener("click", event => event.preventDefault());
+  await user.click(claim);
+
+  const properties = { source_surface: "claim_search", business_id: "business" };
+  expect(vi.mocked(posthog.capture).mock.calls).toEqual([
+    ["business_claim_preview_opened", properties],
+    ["business_claim_preview_improved_viewed", properties],
+    ["business_claim_preview_claim_followed", { ...properties, has_draft: true }],
+  ]);
+});

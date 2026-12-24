@@ -1,6 +1,6 @@
 "use server";
 
-import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
+import { classifiedsFailureReport } from "@tudomacae/classifieds-client/protocol";
 import { PhotoError, photoByteLimit } from "@tudomacae/classifieds-photos";
 import { AdOperationError } from "@tudomacae/ads/operationError";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
@@ -101,8 +101,8 @@ function expectedRejection(error: unknown): UploadRejection | undefined {
 function uploadFailure(error: unknown, stage: UploadStage, correlationId: string): UploadRejection {
   const expected = expectedRejection(error);
   if (expected) return expected;
-  const supportId = error instanceof ClassifiedsRequestError ? error.requestId : correlationId;
-  if (!(error instanceof ClassifiedsRequestError && error.serverReportedFailure)) console.error(JSON.stringify({
+  const { alreadyLogged, correlationId: supportId } = classifiedsFailureReport(error, correlationId);
+  if (!alreadyLogged) console.error(JSON.stringify({
     event: "ads.image_upload.failed",
     ...publicImageRuntimeContext(),
     outcome: "unexpected_failure",

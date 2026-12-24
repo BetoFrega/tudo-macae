@@ -5,7 +5,7 @@ import { verifyAdOwnershipUseCase } from "@/integrations/ads/use-cases/verifyAdO
 import { AdOperationError } from "@tudomacae/ads/operationError";
 import { authenticationRequestId } from "@tudomacae/authentication/diagnostics";
 import { requestCorrelationId } from "@tudomacae/www-origin-routing/contract";
-import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
+import { classifiedsFailureReport, ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
 import { operationalContext } from "@/lib/operationalContext";
 
 export async function canManageAd(adId: string): Promise<{ status: "allowed" | "denied" | "unavailable" }> {
@@ -24,7 +24,7 @@ export async function canManageAd(adId: string): Promise<{ status: "allowed" | "
     // A denied or missing ad should hide the controls; infrastructure failures
     // are still recorded without logging session or ad data.
     if (isDenial(error)) return { status: "denied" };
-    if (error instanceof ClassifiedsRequestError && error.serverReportedFailure) return { status: "unavailable" };
+    if (classifiedsFailureReport(error).alreadyLogged) return { status: "unavailable" };
     logPermissionFailure(error);
     return { status: "unavailable" };
   }

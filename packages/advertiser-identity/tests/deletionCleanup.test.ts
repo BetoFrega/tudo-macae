@@ -4,12 +4,6 @@ import { isAdImagePath, adImageDirectoryPrefix } from "@tudomacae/ads/imagePath"
 
 const ownsPath = (adId: string, path: string) => path.startsWith(`ad-images/${adId}/`);
 
-test.each(["negócio", "legacy id", "_legacy"])("profile deletion preserves a historical raw photo owned by %s", (id) => {
-  const path = `ad-images/${id}/foto antiga.png`;
-  expect(() => profileDeletionImageCleanup([{ id, images: [{ path }] }], isAdImagePath, 1000))
-    .toThrow("Seus dados continuam salvos");
-});
-
 test("a foreign hashed directory is not attributed to the literal legacy ad", () => {
   const path = `${adImageDirectoryPrefix("negócio")}photo.png`;
   expect(profileDeletionImageCleanup([{ id: "_legacy", images: [{ path }] }], isAdImagePath, 1000))

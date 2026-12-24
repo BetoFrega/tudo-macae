@@ -35,15 +35,6 @@ describe("administrative identity deletion", () => {
     expect(reportImageCleanupSkipped).not.toHaveBeenCalled();
   });
 
-  test("reports unsafe legacy photos as a remediation precondition", async () => {
-    const { deletion, change } = fixture();
-    change({ ads: [{ id: "ad", title: "Reparo", status: "active", categoryId: "services", images: [{ path: "ad-images/ad/legacy" }] }] });
-    const preview = await deletion.preview({ id: "profile", actorId: "admin", channel: "administration" });
-    await expect(deletion.delete({ id: "profile", actorId: "admin", channel: "administration", reason: "Duplicado", confirmedTitle: "Oficina", confirmationToken: preview.confirmationToken, idempotencyKey: "delete" })).rejects.toMatchObject({
-      code: "imageCleanupBlocked", message: expect.stringContaining("fotos antigas"),
-    });
-  });
-
   test.each([false, true])("reports retained unowned paths only for a committed mutation, replayed=%s", async (replayed) => {
     const { deletion, change, reportImageCleanupSkipped } = fixture(replayed);
     change({ ads: [{ id: "ad", title: "Reparo", status: "active", categoryId: "services", images: [{ path: "shared/path" }] }] });

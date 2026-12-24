@@ -17,7 +17,6 @@
     "./publicDiscovery": "./publicDiscovery.ts",
     "./publicationDrafts": "./publicationDrafts.ts",
     "./publicationEligibility": "./publicationEligibility.ts",
-    "./rawImagePath": "./rawImagePath.ts",
     "./syncPendingPublicationImages": "./syncPendingPublicationImages.ts",
     "./types": "./types.ts",
     "./validation": "./validation.ts",

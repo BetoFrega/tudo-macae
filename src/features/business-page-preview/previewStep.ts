@@ -27,7 +27,8 @@ export function openStep(step: PreviewStep) {
 
 /** Gives the address the step on screen. Without it, a name that becomes long enough would jump to the step the address still holds. */
 export function settleStep(step: PreviewStep) {
-  if (window.location.hash !== `#${step}`) window.location.replace(`#${step}`);
+  // Replacing the location instead would make the router scroll to the top while the person types.
+  if (window.location.hash !== `#${step}`) window.history.replaceState(window.history.state, "", `#${step}`);
 }
 
 /** An edited answer returns to the page; a first answer leads to the next question. */

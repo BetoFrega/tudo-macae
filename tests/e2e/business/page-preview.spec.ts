@@ -25,9 +25,10 @@ async function setTextSize(page: Page, size: string) {
   await page.evaluate(fontSize => document.documentElement.style.fontSize = fontSize, size);
 }
 
-async function expectContinueAboveKeyboard(page: Page) {
+async function expectContinueAboveKeyboard(page: Page, type = async () => {}) {
   await setTextSize(page, "130%");
   await page.setViewportSize(aboveKeyboard);
+  await type();
   await expect(pageObject(page).getByRole("button", { name: "Continuar", exact: true })).toBeInViewport({ ratio: 1 });
   await setTextSize(page, "100%");
   await page.setViewportSize(phone);
@@ -54,8 +55,8 @@ test("visitante monta a página em quatro perguntas, cria a conta e publica sem 
   await waitForHydration(name);
   await expect(page).toHaveURL(/\/crie-sua-pagina\?entrada=navigation$/u);
   await capture(page, testInfo, "01-nome");
-  await name.fill(title);
-  await expectContinueAboveKeyboard(page);
+  await name.focus();
+  await expectContinueAboveKeyboard(page, () => name.pressSequentially(title));
   await page.keyboard.press("Enter");
 
   const whatsapp = pageObject(page).getByLabel("Qual é o seu WhatsApp?");

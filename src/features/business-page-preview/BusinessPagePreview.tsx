@@ -71,6 +71,8 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
     // registration button and lets the header scroll away. With at least a screen of height, any step can scroll to the top and stay above a keyboard.
     <div
       ref={container}
+      // The router scrolls to the element that the address names, or to the top of the document when there is none.
+      id={step}
       data-registration-journey
       className="ph-no-capture min-h-svh scroll-mt-2"
       // The announcement describes the page at the start of the step; an answer makes it out of date.

@@ -70,9 +70,9 @@ export function MediaLibraryCatalog({
             </div>
           )}
       <div className="flex flex-wrap gap-3">
-        {cursor && <Button asChild variant="outline"><Link href={basePath}>Voltar ao início</Link></Button>}
+        {cursor && <Button asChild variant="outline" wrap><Link href={basePath}>Voltar ao início</Link></Button>}
         {nextCursor && (
-          <Button asChild variant="outline">
+          <Button asChild variant="outline" wrap>
             <Link href={`${basePath}?mediaCursor=${encodeURIComponent(nextCursor)}`}>Próxima página do acervo</Link>
           </Button>
         )}

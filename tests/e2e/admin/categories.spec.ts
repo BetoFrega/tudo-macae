@@ -35,7 +35,14 @@ test.describe("Admin Categories", () => {
       await expect(
         adminCategoriesPage.getCategoryHeading(categoryName),
       ).toBeVisible();
-      await expectEnlargedTextFits(adminCategoriesPage.page, [320, 390]);
+      await expectEnlargedTextFits(adminCategoriesPage.page, [320, 390], async () => {
+        await click(pageObject(adminCategoriesPage.page).getByRole("button", { name: "Recriar categorias iniciais" }));
+        const dialog = pageObject(adminCategoriesPage.page).getByRole("dialog");
+        await expect(dialog).toBeFocused();
+        expect(await dialog.evaluate(element => element.scrollTop)).toBe(0);
+        await adminCategoriesPage.page.keyboard.press("Escape");
+        await expect(dialog).toBeHidden();
+      });
 
       // Verify persistence by going back to edit
       await adminCategoriesPage.clickEditCategory(categoryName);

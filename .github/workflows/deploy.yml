@@ -68,13 +68,14 @@ jobs:
         run: pnpm run test:e2e:full --max-failures=1
       # The full collection above runs on the Next renderer; production serves the vinext one. This step
       # runs one journey per capability a vinext shim or binding can break: Flagship flags (claim,
-      # referral and moderation, which skip themselves on Next), sign-in, image upload with an Ad write, client
+      # referral, page preview and moderation, which skip themselves on Next), sign-in, image upload with an Ad write, client
       # navigation, search and session-dependent buttons.
       - name: Check the essential E2E journeys on the vinext renderer
         run: >-
           pnpm run test:e2e
           tests/e2e/business/claim.spec.ts
           tests/e2e/business/referral.spec.ts
+          tests/e2e/business/page-preview.spec.ts
           tests/e2e/admin/moderation.spec.ts
           tests/e2e/authentication/login.spec.ts
           tests/e2e/ads/ad-with-photo.spec.ts

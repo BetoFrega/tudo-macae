@@ -33,6 +33,8 @@ async function expectContinueAboveKeyboard(page: Page) {
   await page.setViewportSize(phone);
 }
 
+// The flag is global to the stack: while it is on, every visitor's registration button skips the login dialog that
+// creation-cta.spec.ts and registration.spec.ts expect. On vinext, run this file apart from them or with `--workers=1`.
 test.beforeAll(() => setLocalFlag("business-page-preview", "on"));
 test.afterAll(() => setLocalFlag("business-page-preview", "off"));
 

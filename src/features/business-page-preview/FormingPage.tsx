@@ -36,7 +36,7 @@ export function FormingPage({ answers }: { answers: Answers }) {
       className="rounded-xl border border-border bg-background p-2 shadow-sm"
     >
       <p className="sr-only">{describePage(answers)}</p>
-      <div aria-hidden="true" className="flex items-center gap-2">
+      <div aria-hidden="true" className="flex flex-wrap items-center gap-2">
         {photo
           ? (
               <PublicImage

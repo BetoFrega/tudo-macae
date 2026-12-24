@@ -142,7 +142,7 @@ function NavigationMenuViewport({
             text-popover-foreground shadow-sm
             data-[state=closed]:animate-out data-[state=closed]:zoom-out-95
             data-[state=open]:animate-in data-[state=open]:zoom-in-90
-            md:w-(--radix-navigation-menu-viewport-width)
+            md:box-content md:w-(--radix-navigation-menu-viewport-width)
           `,
           className,
         )}
@@ -164,7 +164,7 @@ function NavigationMenuLink({
           flex flex-col gap-1 rounded-sm p-2 text-sm transition-all outline-none
           hover:bg-accent hover:text-accent-foreground
           focus:bg-accent focus:text-accent-foreground
-          focus-visible:ring-[3px] focus-visible:ring-ring
+          focus-visible:ring-[3px] focus-visible:ring-primary
           focus-visible:outline-1
           data-[active=true]:bg-accent/50
           data-[active=true]:text-accent-foreground

@@ -67,7 +67,7 @@ function DropdownMenuItem({
           relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5
           text-sm outline-hidden select-none
           focus:bg-accent focus:text-accent-foreground
-          focus-visible:ring-[3px] focus-visible:ring-ring
+          focus-visible:ring-[3px] focus-visible:ring-primary
           focus-visible:ring-inset
           data-disabled:pointer-events-none data-disabled:opacity-50
           [&_svg]:pointer-events-none [&_svg]:shrink-0

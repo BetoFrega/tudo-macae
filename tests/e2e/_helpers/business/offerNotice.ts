@@ -64,7 +64,7 @@ export async function showOfferNoticeMail(page: Page, email: string, subject: st
   const origin = new URL(playwrightTarget().origin);
   link.protocol = origin.protocol;
   link.host = origin.host;
-  await page.setContent(`<main style="font-family:sans-serif;max-width:40rem;margin:1rem"><h1 style="font-size:1.1rem">${subject}</h1>${mail!.html}</main>`);
+  await page.setContent(`<main style="font-family:sans-serif;max-width:40rem;margin:1rem"><h1 style="font-size:1.1rem;overflow-wrap:anywhere">${subject}</h1>${mail!.html}</main>`);
   return { text: mail!.text, unsubscribe: link.href };
 }
 
@@ -162,5 +162,8 @@ export async function readNoticeMail(page: Page, email: string, subject: string,
   expect(mail.text).toContain(`/anuncio/${adId}/`);
   expect(mail.text).toContain("utm_source=aviso-favoritos&utm_medium=email");
   await page.screenshot({ path: screenshotPath, fullPage: true });
+  await expectEnlargedTextFits(page, [320, 390], async (width) => {
+    if (width === 320) await page.screenshot({ path: screenshotPath.replace(/\.png$/u, "-320px-texto-200.png"), fullPage: true });
+  });
   return mail.unsubscribe;
 }

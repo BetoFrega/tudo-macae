@@ -14,17 +14,19 @@ export function offerNoticeMail(message: OfferNoticeMessage, publicOrigin: strin
   const unsubscribeUrl = new URL(`/ofertas/parar/${encodeURIComponent(message.unsubscribeToken)}`, publicOrigin).href;
   const business = message.businessTitle;
   const opening = `${business} publicou um anúncio novo no Tudo Macaé:`;
+  // Titles may be one long word: each text that carries one breaks anywhere, or it widens a phone screen.
+  const wrap = "overflow-wrap:anywhere;word-break:break-word";
   const reason = `Você recebe este aviso porque favoritou ${business} e aceitou receber ofertas e promoções do Tudo Macaé.`;
   return {
     to: message.to,
     subject: `Novidade de ${business}: ${message.ad.title}`,
     text: [opening, message.ad.title, `Ver o anúncio: ${adUrl.href}`, `${reason} Para parar de receber: ${unsubscribeUrl}`].join("\n\n"),
     html: [
-      `<p>${escapeHtml(opening)}</p>`,
-      `<h1 style="font-size:20px;margin:16px 0">${escapeHtml(message.ad.title)}</h1>`,
+      `<p style="${wrap}">${escapeHtml(opening)}</p>`,
+      `<h1 style="font-size:20px;margin:16px 0;${wrap}">${escapeHtml(message.ad.title)}</h1>`,
       photoUrl ? `<p><a href="${escapeHtml(adUrl.href)}"><img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(message.ad.title)}" width="320" style="max-width:100%;height:auto;border-radius:8px"></a></p>` : "",
       `<p><a href="${escapeHtml(adUrl.href)}" style="display:inline-block;padding:12px 20px;background:#1d1ad6;color:#ffffff;border-radius:6px;text-decoration:none;font-weight:600">Ver o anúncio</a></p>`,
-      `<p style="color:#555;font-size:13px">${escapeHtml(reason)} <a href="${escapeHtml(unsubscribeUrl)}">Parar de receber</a>.</p>`,
+      `<p style="color:#555;font-size:13px;${wrap}">${escapeHtml(reason)} <a href="${escapeHtml(unsubscribeUrl)}">Parar de receber</a>.</p>`,
     ].join(""),
   };
 }

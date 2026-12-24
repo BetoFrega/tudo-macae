@@ -52,7 +52,8 @@ test("a saved claimable profile stays locked until the next page, and a later sa
   // The router hides the page it leaves and may show it again.
   rerender(<Activity mode="hidden">{form}</Activity>);
   rerender(<Activity>{form}</Activity>);
-  await user.click(await screen.findByRole("button", { name: "Salvar Alterações" }));
+  expect(await screen.findByRole("button", { name: "Salvar Alterações" })).not.toHaveFocus();
+  await user.click(screen.getByRole("button", { name: "Salvar Alterações" }));
   await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(2));
   const [first, second] = mocks.update.mock.calls.map(([, data]) => data as FormData);
   expect([first!.get("expectedRevision"), second!.get("expectedRevision")]).toEqual(["2", "3"]);

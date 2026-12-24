@@ -20,5 +20,9 @@ export function useSavingLock(photoPending: boolean) {
     if (value) focused.current = document.activeElement;
     setSubmitting(value);
   };
-  return { loading, fieldsLocked: photoPending || loading, setLoading, startLeaving: () => setLeaving(true) };
+  const startLeaving = () => {
+    focused.current = null;
+    setLeaving(true);
+  };
+  return { loading, fieldsLocked: photoPending || loading, setLoading, startLeaving };
 }

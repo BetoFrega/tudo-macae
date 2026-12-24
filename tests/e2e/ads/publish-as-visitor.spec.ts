@@ -85,11 +85,13 @@ test("visitante deslogado publica anúncio registrando-se no modal", async ({
     expect(privatePhotoUrl.pathname).toMatch(/^\/api\/publicacoes-pendentes\//);
     const publicPhotoUrl = new URL(privatePhotoUrl);
     publicPhotoUrl.pathname = publicPhotoUrl.pathname.replace("/api/publicacoes-pendentes/", "/api/anuncios/");
+    // The public address refuses a draft even to its owner; the private one serves the owner alone.
     expect((await page.request.get(publicPhotoUrl.href)).status()).toBe(404);
     const anonymous = await browser.newContext();
     try {
-      const response = await anonymous.request.get(privatePhotoUrl.href);
-      expect(response.status()).toBe(404);
+      for (const url of [privatePhotoUrl, publicPhotoUrl]) {
+        expect((await anonymous.request.get(url.href)).status(), url.pathname).toBe(404);
+      }
     }
     finally { await anonymous.close(); }
     await capture("fotos-retomadas");

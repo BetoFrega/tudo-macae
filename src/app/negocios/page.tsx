@@ -60,7 +60,7 @@ export async function generateMetadata({ searchParams }: BusinessCatalogPageProp
 }
 
 export default function BusinessCatalogPage(props: BusinessCatalogPageProps) {
-  return <Suspense fallback={<Loading className="min-h-96" />}><BusinessCatalogContent {...props} /></Suspense>;
+  return <Suspense fallback={<Loading className="min-h-screen" />}><BusinessCatalogContent {...props} /></Suspense>;
 }
 
 async function BusinessCatalogContent({ searchParams }: BusinessCatalogPageProps) {

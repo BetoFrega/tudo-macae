@@ -52,7 +52,8 @@ export default function RootLayout({
             <BusinessNavigationFocusRouteObserver />
           </Suspense>
           <BusinessReferralLanding />
-          <Suspense>
+          {/* Without this height the footer shows under the header and jumps when the page arrives. */}
+          <Suspense fallback={<div className="min-h-screen" />}>
             {children}
           </Suspense>
           <SiteFooter />

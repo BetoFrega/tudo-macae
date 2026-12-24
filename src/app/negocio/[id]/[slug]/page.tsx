@@ -63,7 +63,7 @@ export async function generateMetadata({ params }: BusinessPageProps): Promise<M
 }
 
 export default function BusinessPage(props: BusinessPageProps) {
-  return <Suspense fallback={<Loading className="min-h-96" />}><BusinessContent {...props} /></Suspense>;
+  return <Suspense fallback={<Loading className="min-h-screen" />}><BusinessContent {...props} /></Suspense>;
 }
 
 export async function BusinessContent({ params, searchParams }: BusinessPageProps) {

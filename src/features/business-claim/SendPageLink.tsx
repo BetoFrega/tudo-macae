@@ -6,13 +6,14 @@ import { Button } from "@tudomacae/react-primitives/button";
 import { WhatsAppIcon } from "@tudomacae/react-primitives/whatsapp-icon";
 import { CANONICAL_APP_ORIGIN } from "../../../bin/appOrigin";
 
+/** `ph-no-capture` keeps the message in the link out of autocapture; the explicit event carries only allowed fields. */
 export function SendPageLink({ business }: { business: { id: string; title: string } }) {
   return (
     <Button
       asChild
       wrap
       variant="outline"
-      className="min-h-11"
+      className="ph-no-capture min-h-11"
     >
       <a
         href={`https://wa.me/?text=${encodeURIComponent(businessShareMessage(business, CANONICAL_APP_ORIGIN))}`}

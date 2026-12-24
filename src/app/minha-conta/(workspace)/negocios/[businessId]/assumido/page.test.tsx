@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import ClaimedBusinessPage from "./page";
 
-const own = vi.hoisted(() => ({ value: { owner: true, claim: { status: "approved" } } as { owner: boolean; claim: { status: string } | null } }));
+const own = vi.hoisted(() => ({ value: { owner: true, claim: { status: "approved", submittedAt: 7 } } as { owner: boolean; claim: { status: string; submittedAt: number } | null } }));
 const owned = vi.hoisted(() => ({ value: { id: "business", title: "Café com Arte" } as { id: string; title: string } | null }));
 vi.mock("next/server", async importOriginal => ({ ...await importOriginal<typeof import("next/server")>(), connection: async () => {} }));
 vi.mock("next/navigation", async importOriginal => ({ ...await importOriginal<typeof import("next/navigation")>(), notFound: () => {
@@ -24,7 +24,7 @@ test("the new owner is invited to publish the first Ad and check the Business", 
 });
 
 test("a draft kept in this browser comes before the other steps and takes the main button", async () => {
-  window.localStorage.setItem("tudo-macae:page-draft:v1:business", JSON.stringify({ description: "Cafés" }));
+  window.localStorage.setItem("tudo-macae:page-draft:v1:business", JSON.stringify({ request: 7, description: "Cafés" }));
   render(await page());
 
   expect(screen.getByText("O que você escreveu antes do pedido está guardado. Ainda não está na página.")).toBeVisible();
@@ -34,10 +34,11 @@ test("a draft kept in this browser comes before the other steps and takes the ma
 
 test.each([
   ["without a claim", null],
-  ["with a rejected claim", { status: "rejected" }],
+  ["with a rejected claim", { status: "rejected", submittedAt: 7 }],
+  ["approved by another request", { status: "approved", submittedAt: 8 }],
 ])("an owner %s is not offered the draft of this browser", async (_, claim) => {
   own.value = { owner: true, claim };
-  window.localStorage.setItem("tudo-macae:page-draft:v1:business", JSON.stringify({ description: "Cafés" }));
+  window.localStorage.setItem("tudo-macae:page-draft:v1:business", JSON.stringify({ request: 7, description: "Cafés" }));
   render(await page());
 
   expect(screen.getByRole("link", { name: "Conferir as informações" })).toBeVisible();

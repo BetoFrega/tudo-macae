@@ -137,7 +137,7 @@ export function BusinessClaimForm({ businessId, operationId, photosEnabled = fal
     return (
       <p role="status" className="mt-6 rounded-lg border border-border p-4">
         Pedido enviado. Vamos conferir as informações e avisar no e-mail da sua conta.
-        <KeptDraftNote businessId={businessId} />
+        <KeptDraftNote businessId={businessId} request={state.request} />
       </p>
     );
   }

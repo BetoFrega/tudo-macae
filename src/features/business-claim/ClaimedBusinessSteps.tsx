@@ -5,10 +5,10 @@ import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPr
 import { Button } from "@tudomacae/react-primitives/button";
 import { usePageDraft } from "./pageDraft";
 
-/** The next steps of a new owner. A draft kept in this browser comes first and takes the main button. */
-export function ClaimedBusinessSteps({ business, offersDraft }: { business: { id: string; title: string }; offersDraft: boolean }) {
+/** The next steps of a new owner. A draft kept in this browser for the approved request comes first and takes the main button. */
+export function ClaimedBusinessSteps({ business, approvedRequest }: { business: { id: string; title: string }; approvedRequest: number | null }) {
   const { draft: kept } = usePageDraft(business.id);
-  const draft = offersDraft && kept;
+  const draft = kept?.request !== undefined && kept.request === approvedRequest;
   const editPath = `/minha-conta/perfis/${business.id}/editar`;
   return (
     <>

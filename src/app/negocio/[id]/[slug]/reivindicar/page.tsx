@@ -11,7 +11,7 @@ import { businessClaims } from "@/packages/classifieds-api/businessClaims";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { BusinessClaimForm } from "@/features/business-claim/BusinessClaimForm";
 import { BusinessClaimSignIn } from "@/features/business-claim/BusinessClaimSignIn";
-import { KeptDraftNote } from "@/features/business-claim/KeptDraftNote";
+import { KeptDraftNote, RefusedRequestDraft } from "@/features/business-claim/KeptDraftNote";
 import { businessContestOpen } from "@/features/business-claim/BusinessContestLink";
 import { formatSaoPauloDate } from "@tudomacae/civil-time";
 import type { OwnBusinessClaim } from "@tudomacae/advertiser-identity/businessClaim";
@@ -142,7 +142,7 @@ function ClaimRequest({ businessId, photosEnabled, signedIn, emailVerified, owne
         {" "}
         {formatSaoPauloDate(claim.submittedAt)}
         . Vamos avisar no e-mail da sua conta.
-        <KeptDraftNote businessId={businessId} />
+        <KeptDraftNote businessId={businessId} request={claim.submittedAt} />
       </p>
     );
   }
@@ -153,6 +153,7 @@ function ClaimRequest({ businessId, photosEnabled, signedIn, emailVerified, owne
           <p className="font-medium">Seu pedido anterior não foi aprovado.</p>
           {claim.reason && <p className="mt-1 text-muted-foreground">{claim.reason}</p>}
           <p className="mt-1">Você pode enviar um novo pedido.</p>
+          <RefusedRequestDraft businessId={businessId} request={claim.submittedAt} />
         </div>
       )}
       <BusinessClaimForm businessId={businessId} operationId={crypto.randomUUID()} photosEnabled={photosEnabled} />

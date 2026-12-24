@@ -12,13 +12,16 @@ export interface ChosenPhoto {
   preview: string;
 }
 
+/** `sending` starts every attempt, `sent` ends it, and `dropped` means no photo is left to send: the server refused it for good or the person gave it up. */
+export type PhotoUploadStep = { step: "sending"; preview: string } | { step: "sent" | "dropped" };
+
 interface PhotoUploadTarget {
   profileId: string;
   revision: number;
 }
 
 /** `chosen` is a photo picked before this form opened: it waits for the save like one picked here. */
-export function useProfilePhoto(initialPhotoUrl?: string, chosen?: ChosenPhoto) {
+export function useProfilePhoto(initialPhotoUrl?: string, chosen?: ChosenPhoto, onUpload?: (step: PhotoUploadStep) => void) {
   const uploadProfilePhoto = usePhotoUpload();
   const [photoFile, setPhotoFile] = useState<File | null>(chosen?.file ?? null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(chosen?.preview ?? initialPhotoUrl ?? null);
@@ -56,11 +59,23 @@ export function useProfilePhoto(initialPhotoUrl?: string, chosen?: ChosenPhoto) 
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
+  function announceAttempt() {
+    if (photoPreview) onUpload?.({ step: "sending", preview: photoPreview });
+  }
+
+  function forgetRefusedPhoto() {
+    uploadIntent.current = null;
+    onUpload?.({ step: "dropped" });
+    removePhoto();
+  }
+
   const uploadPhoto = async (target: PhotoUploadTarget) => {
     if (!photoFile) {
+      onUpload?.({ step: "dropped" });
       setPendingPhotoUpload(null);
       return true;
     }
+    announceAttempt();
     setUploadingPhoto(true);
     setUploadError(null);
     try {
@@ -73,18 +88,14 @@ export function useProfilePhoto(initialPhotoUrl?: string, chosen?: ChosenPhoto) 
         target.revision,
         photoFormData,
       );
-      if (!uploadResult.success && uploadResult.reason === "invalid_photo") {
-        uploadIntent.current = null;
-        removePhoto();
-        setUploadError(`O cadastro foi salvo, mas a foto não foi enviada: ${uploadResult.error}`);
-        setPendingPhotoUpload(null);
-        return false;
-      }
       if (!uploadResult.success) {
+        const refused = uploadResult.reason === "invalid_photo";
+        if (refused) forgetRefusedPhoto();
         setUploadError(`O cadastro foi salvo, mas a foto não foi enviada: ${uploadResult.error}`);
-        setPendingPhotoUpload(target);
+        setPendingPhotoUpload(refused ? null : target);
         return false;
       }
+      onUpload?.({ step: "sent" });
       setPendingPhotoUpload(null);
       return true;
     }

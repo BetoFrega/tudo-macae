@@ -26,7 +26,7 @@ import {
   submittedContacts,
   type FormValues,
 } from "./advertiserProfileFormValues";
-import { useProfilePhoto, type ChosenPhoto } from "./useProfilePhoto";
+import { useProfilePhoto, type ChosenPhoto, type PhotoUploadStep } from "./useProfilePhoto";
 import { IdentityTypeChoiceField, useIdentityTypeChoice } from "./IdentityTypeField";
 import { IdentityTypeClassification } from "./IdentityTypeClassification";
 
@@ -44,10 +44,9 @@ interface AdvertiserProfileFormProps {
   chosenPhoto?: ChosenPhoto;
   /** Where a saved edit leads, instead of the list of profiles. */
   savedPath?: string;
-  /** The data is saved; `pendingPhoto`, the preview of a photo chosen for this save, is still on its way. */
-  onSaved?: (pendingPhoto: string | undefined) => void;
-  /** The save is over, photo included. */
-  onFinished?: () => void;
+  /** The data is saved; a chosen photo is still on its way. */
+  onSaved?: () => void;
+  onPhotoUpload?: (step: PhotoUploadStep) => void;
   /** Opens the form; its controls stop while the form saves. */
   children?: ReactNode;
   creationSource?: "catalog";
@@ -63,7 +62,7 @@ export default function AdvertiserProfileForm({
   chosenPhoto,
   savedPath = "/minha-conta/perfis?salvo=1",
   onSaved,
-  onFinished,
+  onPhotoUpload,
   children,
   creationSource,
   entrySurface = "catalog",
@@ -93,7 +92,7 @@ export default function AdvertiserProfileForm({
     uploadingPhoto,
     uploadError,
     uploadPhoto,
-  } = useProfilePhoto(initialData?.photoURL, chosenPhoto);
+  } = useProfilePhoto(initialData?.photoURL, chosenPhoto, onPhotoUpload);
   const { capture } = useIdentityIntegrations();
   const commands = useProfileCommands();
   const router = commands.navigation;
@@ -124,7 +123,6 @@ export default function AdvertiserProfileForm({
   });
 
   const finishSuccessfulSubmission = () => {
-    onFinished?.();
     router.push(
       returnTo?.match(/^\/anuncio\/[a-zA-Z0-9_-]+\/editar$/)
         ? returnTo
@@ -204,7 +202,7 @@ export default function AdvertiserProfileForm({
   async function persist(formData: FormData, contactCount: number) {
     const saved = await saveProfile(formData);
     if (!saved) return;
-    onSaved?.((photoFile && photoPreview) || undefined);
+    onSaved?.();
     let photoUploadFailed = false;
     if (photoFile && saved.profileId) {
       photoUploadFailed = !await uploadPhoto({ profileId: saved.profileId, revision: saved.revision });

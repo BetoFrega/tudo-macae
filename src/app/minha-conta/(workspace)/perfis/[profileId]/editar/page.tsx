@@ -6,7 +6,6 @@ import { Loading } from "@/components/ui/loading";
 import { getAdvertiserProfile } from "@/features/advertiser-profile/actions/getAdvertiserProfile";
 import AdvertiserProfileForm from "@/features/advertiser-profile/components/AdvertiserProfileForm";
 import { DraftedProfileForm } from "@/features/business-claim/DraftedProfileForm";
-import { ownedByApprovedClaim } from "@/integrations/advertiser-identity/ownedByApprovedClaim";
 import { getCategoriesLive } from "@/features/categories/actions/getCategories";
 import { removeUndefinedFields } from "@/lib/utils";
 import { connection } from "next/server";
@@ -37,19 +36,17 @@ const AsyncComponent: React.FC<{
       && /^\/anuncio\/[a-zA-Z0-9_-]+\/editar$/.test(requestedReturn)
       ? requestedReturn
       : undefined;
-  // Whoever compares versions after a conflict needs the saved page, without the draft of this browser.
-  const comparing = versao === "atual";
-  const [profile, categories, choices, claimed] = await Promise.all([
+  const [profile, categories, choices] = await Promise.all([
     getAdvertiserProfile(profileId),
     getCategoriesLive(),
     identityTypeChoices({ id: profileId }),
-    comparing ? false : ownedByApprovedClaim(profileId),
   ]);
 
   if (!profile) {
     notFound();
   }
-  const ProfileForm = claimed ? DraftedProfileForm : AdvertiserProfileForm;
+  // Whoever compares versions after a conflict needs the saved page, without the draft of this browser.
+  const ProfileForm = versao === "atual" ? AdvertiserProfileForm : DraftedProfileForm;
   const identityTypes = withCurrentIdentityType(choices, profile.identityType);
 
   return (

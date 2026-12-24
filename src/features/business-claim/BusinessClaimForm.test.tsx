@@ -31,7 +31,7 @@ test("a refused claim keeps what was typed and focuses the invalid field with it
 });
 
 test("a sent request confirms that the team will review it", async () => {
-  submit.mockResolvedValueOnce({ status: "submitted" });
+  submit.mockResolvedValueOnce({ status: "submitted", request: 7 });
   render(<BusinessClaimForm businessId="business" operationId="op-1" />);
   const user = userEvent.setup();
 
@@ -41,7 +41,7 @@ test("a sent request confirms that the team will review it", async () => {
 });
 
 test("without a CNPJ, the claimant chooses photos and the form sends them instead", async () => {
-  submit.mockResolvedValueOnce({ status: "submitted" });
+  submit.mockResolvedValueOnce({ status: "submitted", request: 7 });
   render(<BusinessClaimForm businessId="business" operationId="op-1" photosEnabled />);
   const user = userEvent.setup();
 

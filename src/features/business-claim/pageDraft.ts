@@ -13,6 +13,8 @@ export interface PageDraft {
   contacts?: PageDraftContact[] | undefined;
   /** JPEG data URL. */
   photo?: string | undefined;
+  /** When the request this draft went with was sent. Another account that uses this browser must not receive the draft as its own. */
+  request?: number | undefined;
 }
 
 /** Drafts the browser refused to store; they last until the document closes. */
@@ -67,7 +69,7 @@ function withoutPageValues(draft: PageDraft, page: PageValues): PageDraft {
 }
 
 function savePageDraft(businessId: string, draft: PageDraft) {
-  if (Object.values(draft).every(value => value === undefined)) {
+  if ([draft.description, draft.contacts, draft.photo].every(value => value === undefined)) {
     discardPageDraft(businessId);
     return;
   }

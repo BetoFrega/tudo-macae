@@ -58,13 +58,21 @@ jobs:
         env:
           DOMAIN_SEAMS_BASE: ${{ github.sha }}^
       - name: Check Worker HTTP, authorization and persistence contracts
+        env:
+          TEST_JSON_REPORT: ${{ runner.temp }}/test-reports/worker.json
         run: pnpm run test:worker
       - name: Check Vitest unit tier
+        env:
+          TEST_JSON_REPORT: ${{ runner.temp }}/test-reports/unit.json
         run: pnpm test --tier=unit --bail=1
       - name: Check Vitest integration tier and application build before production mutation
+        env:
+          TEST_JSON_REPORT: ${{ runner.temp }}/test-reports/integration.json
         run: pnpm test --tier=integration --bail=1 && pnpm run build:check
       - run: pnpm --filter @tudomacae/e2e exec playwright install --with-deps chromium
       - name: Check E2E journeys and harness on a disposable local stack
+        env:
+          TEST_JSON_REPORT: ${{ runner.temp }}/test-reports/e2e.json
         run: pnpm run test:e2e:full --max-failures=1
       # The full collection above runs on the Next renderer; production serves the vinext one. This step
       # runs one journey per capability a vinext shim or binding can break: Flagship flags (claim,
@@ -85,6 +93,16 @@ jobs:
         env:
           E2E_RENDERER: vinext
           E2E_REQUIRE_FRESH_SERVER: "1"
+          TEST_JSON_REPORT: ${{ runner.temp }}/test-reports/e2e-vinext.json
+      - name: Retain the test reports that Rulark reads
+        uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: test-reports
+          path: ${{ runner.temp }}/test-reports/
+          retention-days: 7
+          if-no-files-found: ignore
+          overwrite: true
       - name: Retain sanitized test diagnostics
         uses: actions/upload-artifact@v6
         if: always()
@@ -255,3 +273,40 @@ jobs:
           PRODUCTION_RESULT: ${{ needs.production.result }}
           WORKERS_RESULT: ${{ needs.workers.result }}
         run: node bin/deployment-ticket.mjs
+
+  # Tells Rulark which product Rules are merged, deployed and tested. Its token is the only
+  # one Rulark trusts, so this job installs no package and runs no test.
+  rulark:
+    # A newer run cancels `checks`, and that run sends the complete evidence.
+    if: always() && github.ref == 'refs/heads/main' && needs.checks.result != 'cancelled'
+    needs: [checks, production, workers]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      deployments: read
+      id-token: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          # The merged pull requests are matched against the deployed commit's history.
+          fetch-depth: 0
+          persist-credentials: false
+      # A missing report counts no test as passed.
+      - uses: actions/download-artifact@v6
+        continue-on-error: true
+        with:
+          name: test-reports
+          path: ${{ runner.temp }}/test-reports
+      - uses: BetoFrega/rulark/send-status@main
+        with:
+          rulark-url: https://rulark.frega.workers.dev
+          product: TDM
+          test-reports: |
+            ${{ runner.temp }}/test-reports/worker.json
+            ${{ runner.temp }}/test-reports/unit.json
+            ${{ runner.temp }}/test-reports/integration.json
+            ${{ runner.temp }}/test-reports/e2e.json
+            ${{ runner.temp }}/test-reports/e2e-vinext.json

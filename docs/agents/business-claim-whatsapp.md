@@ -12,8 +12,8 @@ four settings the webhook answers 404 and the claim page keeps only the reviewed
 ## Authorization
 
 A rehearsal with the real number, any spending or number change, and turning the flag on each
-need Beto's explicit authorization. The Privacy Policy must describe the messages received
-through Meta before the flag is on for the public.
+need Beto's explicit authorization. The Privacy Policy describes these messages and the 30-day
+limit of unconfirmed requests; a change to what is received or kept needs a new revision first.
 
 ## Settings
 

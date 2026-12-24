@@ -1,23 +1,8 @@
 {
+  "extends": "../../tsconfig.workspace.json",
   "compilerOptions": {
-    "allowImportingTsExtensions": true,
-    "exactOptionalPropertyTypes": true,
-    "isolatedModules": true,
-    "lib": [
-      "ES2022"
-    ],
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "noEmit": true,
-    "skipLibCheck": true,
-    "strict": true,
-    "target": "ES2022",
-    "types": [
-      "@cloudflare/workers-types"
-    ]
+    "lib": ["ES2022"],
+    "types": ["@cloudflare/workers-types"]
   },
-  "include": [
-    "index.ts",
-    "adapters/*.ts"
-  ]
+  "include": ["index.ts", "adapters/*.ts"]
 }

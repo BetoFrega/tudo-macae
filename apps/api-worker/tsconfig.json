@@ -1,13 +1,8 @@
 {
+  "extends": "../../tsconfig.workspace.json",
   "compilerOptions": {
-    "target": "ES2022",
-    "lib": ["ES2024", "DOM"],
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "strict": true,
-    "skipLibCheck": true,
-    "noEmit": true,
-    "types": ["@cloudflare/workers-types", "node"]
+    "types": ["@cloudflare/workers-types", "node"],
+    "exactOptionalPropertyTypes": false
   },
   "include": ["*.ts", "lib/**/*.ts", "tests/**/*.ts"]
 }

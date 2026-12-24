@@ -46,8 +46,9 @@ if it is open and has no open blocker. If unassigned, assign it to yourself with
 **Claim** above and read the issue back to confirm the assignment before editing. If
 already assigned to you, continue after the state and blocker check. If another person
 owns it or the eligibility check fails, report that state instead of taking it over.
-Triage alone does not claim a ticket. If no ticket is available, report the nearest
-candidates and their blocking or assignment state.
+For an `enhancement` issue, follow [Product work](triage-labels.md#product-work)
+before claiming it. Triage alone does not claim a ticket. If no ticket is available,
+report the nearest candidates and their blocking or assignment state.
 Offer to monitor a blocker when a monitoring mechanism is available.
 
 ## Low-information-density reports

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { forbidden, unauthorized } from "next/navigation";
 import { Suspense } from "react";
 import { AreaNavigation } from "@/components/ui/area-navigation";
-import { Loading } from "@/components/ui/loading";
+import { PageLoading } from "@/components/ui/loading";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 
 const newsroomNavigationItems = [
@@ -16,7 +16,7 @@ export default function NewsroomLayout({
   children: React.ReactNode;
 }) {
   return (
-    <Suspense fallback={<Loading className="min-h-screen" />}>
+    <Suspense fallback={<PageLoading />}>
       <NewsroomLayoutContent>{children}</NewsroomLayoutContent>
     </Suspense>
   );

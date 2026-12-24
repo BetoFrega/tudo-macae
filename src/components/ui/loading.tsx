@@ -14,3 +14,11 @@ export function Loading({ className, ...props }: React.ComponentProps<"div">) {
     </div>
   );
 }
+
+/**
+ * Stands in for a whole page. The height keeps the footer below the screen, so it does not jump when the content
+ * arrives. The notice stays at the top: centered, it falls below the screen under a header enlarged to 200% text.
+ */
+export function PageLoading() {
+  return <Loading className="min-h-screen items-start" />;
+}

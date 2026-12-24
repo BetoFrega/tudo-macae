@@ -10,6 +10,12 @@ import { updateMedia } from "@/features/media/actions/updateMedia";
 import { getMediaOptionById, getMediaOptions } from "@/features/media/actions/getMediaOptions";
 import { publicImageRuntimeContext } from "@/integrations/public-images/runtimeContext";
 
+/** The route pattern, so an article ID never reaches the log. */
+function failureRoute(pathname: string) {
+  if (pathname === "/redacao/materias/nova") return pathname;
+  return pathname.startsWith("/redacao/materias/") ? "/redacao/materias/[id]" : "other";
+}
+
 const integrations: MediaIntegrations = {
   Image: props => <Image {...props} alt={props.alt} unoptimized />,
   Link,
@@ -19,8 +25,7 @@ const integrations: MediaIntegrations = {
   resolve: getMediaOptionById,
   capture: (event, properties) => posthog.capture(event, properties),
   reportFailure(event, operation) {
-    const pathname = typeof window === "undefined" ? "" : window.location.pathname;
-    const route = pathname.startsWith("/redacao/materias/") ? "/redacao/materias/[id]" : "other";
+    const route = failureRoute(typeof window === "undefined" ? "" : window.location.pathname);
     console.error(JSON.stringify({
       event, ...publicImageRuntimeContext(), service: "browser", route,
       statusClass: "unknown", executionId: crypto.randomUUID(), operation, outcome: "error",

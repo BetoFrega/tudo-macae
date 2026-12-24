@@ -24,14 +24,10 @@ export type WorkerMedia = Awaited<ReturnType<typeof workerMedia>>;
  * Logs a Media failure at the Next boundary that answers it. A refusal is not a failure, and a 5xx the Worker
  * answered is already logged there, so only requests that never got a protocol answer are reported here.
  */
-export { reportedByWorker };
-/** Neither a Worker authorization refusal nor a failure the Worker already logged. */
-export const unreportedFailure = (error: unknown) => !reportedByWorker(error) && !(error instanceof MediaRequestError && error.code === "forbidden");
-
-export function reportMediaFailure(error: unknown, operation: string, route: string) {
-  if (!unreportedFailure(error)) return;
+export function reportMediaFailure(error: unknown, operation: string, route: string, event = "media.action.failed") {
+  if (reportedByWorker(error) || (error instanceof MediaRequestError && error.code === "forbidden")) return;
   console.error(JSON.stringify({
-    event: "media.action.failed",
+    event,
     ...publicImageRuntimeContext(),
     route,
     executionId: crypto.randomUUID(),

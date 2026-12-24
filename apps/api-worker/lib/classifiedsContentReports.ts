@@ -1,6 +1,6 @@
 import { createContentReports, type ContentReportNotice } from "@tudomacae/advertiser-identity/contentReport";
 import { ModerationError, type createModeration, type ModerationNotice } from "@tudomacae/advertiser-identity/moderation";
-import type { ClassifiedsWriteOperation } from "@tudomacae/classifieds-client/protocol";
+import type { ClassifiedsReadOperation, ClassifiedsWriteOperation } from "@tudomacae/classifieds-client/protocol";
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import type { ClassifiedsActor } from "./classifiedsCapabilities";
 import type { ModerationAccounts } from "./classifiedsModeration";
@@ -54,9 +54,9 @@ export function createClassifiedsContentReports(dependencies: Dependencies) {
     },
     // Without a limiter nothing holds back abuse, so the form stays closed.
     admit: async accountId => await dependencies.admitReport?.(accountId) === true,
-    async hide(ref, unlessRestoredSince) {
+    async hide(ref, preventive) {
       try {
-        const result = await dependencies.hide({ uid: reportActorId, admin: true }, { ...ref, rule: "adult", reason: preventiveReason }, true, unlessRestoredSince);
+        const result = await dependencies.hide({ uid: reportActorId, admin: true }, { ...ref, rule: "adult", reason: preventiveReason }, preventive);
         return result.hidden ? result : null;
       }
       catch (error) {
@@ -72,7 +72,7 @@ export function createClassifiedsContentReports(dependencies: Dependencies) {
     return work;
   }
   return {
-    listOpen: reports.listOpen,
+    read: (operation: ClassifiedsReadOperation) => operation === "reports.open" ? reports.listOpen() : reports.countOpen(),
     submitAnonymous: (input: unknown) => outliveRequest(reports.submitAnonymous(input)),
     async write(operation: ClassifiedsWriteOperation, input: unknown, actor: ClassifiedsActor) {
       if (operation === "reports.submitIdentified") return outliveRequest(reports.submitIdentified(actor, input));

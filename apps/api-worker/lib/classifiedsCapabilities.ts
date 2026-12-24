@@ -263,9 +263,9 @@ export function createClassifiedsCapabilities(dependencies: {
     if (operation === "claims.contestable") return businessClaims.readPublic(input);
     if (operation.startsWith("claims.")) return businessClaims.read(operation, input, authenticated());
     if (operation.startsWith("favorites.")) return favorites.read(operation, input, authenticated());
-    if (operation === "reports.open") {
+    if (operation.startsWith("reports.")) {
       administrator();
-      return contentReports.listOpen();
+      return contentReports.read(operation);
     }
     if (operation.startsWith("moderation.")) {
       administrator();

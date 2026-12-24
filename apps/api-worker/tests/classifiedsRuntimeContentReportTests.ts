@@ -3,7 +3,8 @@ import { administratorDigestMail } from "../lib/administratorDigestMail";
 import { searchChangesOf } from "../lib/siteSearchChanges";
 import { createClassifiedsAdministratorDigestStore, recordNoticeFailures } from "../lib/db/classifiedsAdministratorDigest";
 import { accounts, compose, content, day, type Queue } from "./contentReportHarness";
-import { now, profile, category, save } from "./classifiedsRuntimeHarness";
+import { createClassifiedsPersistence } from "../classifieds";
+import { classifiedsDatabase, now, profile, category, save } from "./classifiedsRuntimeHarness";
 
 test("an anonymous report stores no account even from a signed-in browser, waits in the queue and expires after its decision", async () => {
   await save(profile(), category("category"));
@@ -197,18 +198,55 @@ test("a receipt that fails reaches the administrators through the daily digest",
   expect(text).toContain("Um aviso sobre a denúncia de Negócio não chegou a quem denunciou.");
 });
 
-test("a restoration that lands while the same account reports again is not undone", async () => {
-  await save(profile(), category("category"));
-  const { persistence, reader, admin } = await compose();
-  const intimate = () => ({ submissionId: crypto.randomUUID(), ...content, category: "intimate", name: "Ana", text: "Sou eu na foto" });
-  await reader.write("reports.submitIdentified", intimate());
+/** The first commit stores the report; the second would hide the content, and `decide` runs in between. */
+async function reportWhile(decide: () => Promise<unknown>, report: object) {
+  const { persistence } = await compose();
   let commits = 0;
   const racing = { ...persistence, transact: (async (...input) => {
-    // The first commit stores the report; the second would hide the content.
-    if (++commits === 2) await admin.write("moderation.restore", { ...content, reason: "A imagem não é íntima" });
+    if (++commits === 2) await decide();
     return persistence.transact(...input);
   }) as typeof persistence.transact };
-  const late = await compose({ reportsReleased: async () => true, admitReport: async () => true, persistence: racing });
-  expect(await late.reader.write("reports.submitIdentified", { ...intimate(), text: "Sou eu, de novo" })).toEqual({ hidden: null });
+  const { reader } = await compose({ reportsReleased: async () => true, admitReport: async () => true, persistence: racing });
+  return reader.write("reports.submitIdentified", report);
+}
+
+test("a restoration that lands while the same account reports again is not undone", async () => {
+  await save(profile(), category("category"));
+  const { reader, admin } = await compose();
+  const intimate = () => ({ submissionId: crypto.randomUUID(), ...content, category: "intimate", name: "Ana", text: "Sou eu na foto" });
+  await reader.write("reports.submitIdentified", intimate());
+  const restore = () => admin.write("moderation.restore", { ...content, reason: "A imagem não é íntima" });
+  expect(await reportWhile(restore, { ...intimate(), text: "Sou eu, de novo" })).toEqual({ hidden: null });
   expect((await admin.read("reports.open", null) as Queue)[0]).toMatchObject({ state: "visible" });
+});
+
+test("a report closed before its own hide leaves the content on the site", async () => {
+  await save(profile(), category("category"));
+  const { admin, persistence } = await compose();
+  const submissionId = crypto.randomUUID();
+  const close = () => admin.write("reports.close", { ...content, state: "visible", reports: [submissionId], reason: "A imagem não é íntima" });
+  expect(await reportWhile(close, { submissionId, ...content, category: "intimate", name: "Ana", text: "Sou eu na foto" })).toEqual({ hidden: null });
+  expect((await persistence.read("profile", content.id))?.body.moderation).toBeUndefined();
+});
+
+test("the queue takes the same D1 round trips however much content it lists, and the menu count reads none of it", async () => {
+  const ad = (n: number) => ({ kind: "ad", id: `ad-${n}`, body: { userId: "owner", advertiserProfileId: "profile", title: "Anúncio", text: "Descrição do anúncio.", slug: `anuncio-${n}`, categoryId: "category", subcategoryId: "subcategory", status: "active", createdAt: now, images: [] } });
+  const report = (n: number) => ({ kind: "audit", namespace: "content_report", id: `report-${n}`, body: { targetKind: "ad", targetId: `ad-${n}`, title: "Anúncio", category: "child_safety", text: "Repetido", createdAt: now } });
+  const metrics: { operation: string; statements: number }[] = [];
+  const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase(), observe: metric => void metrics.push(metric) });
+  const { admin } = await compose({ persistence });
+  const measured = async (operation: "reports.open" | "reports.count") => {
+    metrics.length = 0;
+    const value = await admin.read(operation, null);
+    return { value, trips: metrics.length, statements: metrics.reduce((sum, metric) => sum + metric.statements, 0) };
+  };
+  await save(profile(), category("category"), ad(0), report(0));
+  const [one, counted] = [await measured("reports.open"), await measured("reports.count")];
+  const more = Array.from({ length: 11 }, (_, n) => n + 1);
+  await save(...more.map(ad));
+  await save(...more.map(report));
+  const twelve = await measured("reports.open");
+  expect(twelve.value).toHaveLength(12);
+  expect(twelve.trips).toBe(one.trips);
+  expect(await measured("reports.count")).toEqual({ ...counted, value: 12 });
 });

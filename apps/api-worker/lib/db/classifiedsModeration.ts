@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { AdministrativeHistoryRecord, HistorySource } from "@tudomacae/advertiser-identity/administrativeHistory";
 import { identityTypeOf } from "@tudomacae/advertiser-identity/model";
-import { ModerationError, type ModerationAudit, type ModerationStore, type ModerationTarget, type ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
+import { ModerationError, type PreventiveHide, type ModerationAudit, type ModerationStore, type ModerationTarget, type ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
 import type { ModerationHide } from "@tudomacae/ads/types";
 import { hasCompletedPublication, visibleAdImages } from "@tudomacae/ads/visibility";
 import type { ClassifiedsPersistence, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
@@ -11,7 +11,9 @@ import { data } from "./classifiedsAdsRecords";
 import { identityDeletionAuditId } from "./classifiedsD1IdentityDeletion";
 import { allRecords, jsonValue, moderationSchema, parseStored, profileData } from "./classifiedsSupport";
 
+export const contentReportNamespace = "content_report";
 const moderationAuditNamespace = "content_moderation";
+const closedReport = z.object({ closed: z.object({ outcome: z.string() }) });
 const day = 24 * 60 * 60 * 1000;
 /** Published in section 6 of the Privacy Policy. The active hide also stays on the content itself, so it never outlives its reason. */
 const decisionRetentionMs = 730 * day;
@@ -89,10 +91,10 @@ export async function readModerationTarget({ kind, id }: { kind: ModerationTarge
 
 export function createClassifiedsModerationStore(persistence: ClassifiedsPersistence): ModerationStore {
   return {
-    async change(ref, decide, unlessRestoredSince) {
+    async change(ref, decide, preventive) {
       const committed = await persistence.transact(null, async (tx) => {
         const found = await readModerationTarget(ref, tx);
-        if (unlessRestoredSince !== undefined && await restoredSince(tx, ref, unlessRestoredSince)) throw new ModerationError("changed");
+        if (preventive && await decidedAgainst(tx, ref, preventive)) throw new ModerationError("changed");
         const change = decide(found?.target ?? null);
         if (!found || !change) return null;
         const { record } = found;
@@ -106,6 +108,14 @@ export function createClassifiedsModerationStore(persistence: ClassifiedsPersist
       return (await allRecords(persistence, { kind: "ad", profileId: businessId })).items.map(record => record.id);
     },
   };
+}
+
+async function decidedAgainst(tx: Transaction, ref: { kind: ModerationTargetKind; id: string }, { reportId, unlessRestoredSince }: PreventiveHide) {
+  const [report, restored] = await Promise.all([
+    tx.read("audit", reportId, contentReportNamespace),
+    unlessRestoredSince !== undefined && restoredSince(tx, ref, unlessRestoredSince),
+  ]);
+  return restored || closedReport.safeParse(report?.body).data?.closed.outcome === "kept";
 }
 
 /** One read, whatever the site's moderation history: the hide's transaction has few to spend. */

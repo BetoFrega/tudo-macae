@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { ModerationHide, ModerationRule } from "@tudomacae/ads/types";
-import { isHideConcealed, ModerationError, moderationDecisionSchema, moderationHideSchema, moderationTargetSchema, type ModerationAudit, type ModerationNotice, type ModerationResult, type ModerationTarget, type ModerationTargetKind } from "./moderation";
+import { isHideConcealed, ModerationError, moderationDecisionSchema, moderationHideSchema, moderationTargetSchema, type ModerationAudit, type ModerationNotice, type ModerationResult, type ModerationTarget, type ModerationTargetKind, type PreventiveHide } from "./moderation";
 
 export type ReportCategory = "fraud" | "prohibited" | "incorrect" | "spam" | "other" | "intimate" | "violence_against_women" | "child_safety";
 interface ReportCategoryRule {
@@ -104,6 +104,7 @@ export interface ContentReportStore {
   ofTarget(ref: Reference): Promise<StoredContentReport[]>;
   /** Whether an administrator put the content back on the site at or after `since`. */
   restoredSince(ref: Reference, since: number): Promise<boolean>;
+  countOpen(): Promise<number>;
   open(): Promise<({ report: StoredContentReport } & ReportedContent)[]>;
   /** Splits the reports into what one `close` accepts each. */
   closeBatches(ref: Reference, ids: string[]): Promise<string[][]>;
@@ -189,8 +190,8 @@ export function createContentReports(dependencies: {
   released(): Promise<boolean>;
   /** Spends one submission of the account, or of the visitor's network without one; false when none is left. */
   admit(accountId?: string): Promise<boolean>;
-  /** Hides until an administrator decides, or finds it already hidden; `null` when hiding is not available or the content was restored at or after `unlessRestoredSince`. */
-  hide(ref: Reference, unlessRestoredSince?: number): Promise<ModerationResult | null>;
+  /** Hides until an administrator decides, or finds it already hidden; `null` when hiding is not available or an administrator decided against it. */
+  hide(ref: Reference, preventive: PreventiveHide): Promise<ModerationResult | null>;
   accounts(ids: string[]): Promise<Map<string, { email: string }>>;
   notify(notices: ContentReportNotice[]): Promise<void>;
   notifyOwner(notices: ModerationNotice[]): Promise<void>;
@@ -198,7 +199,7 @@ export function createContentReports(dependencies: {
   const { store, now } = dependencies;
 
   /** Content that an administrator kept or restored after this account reported it must not leave again at its request, even before the reports are closed. */
-  async function hideRight(ref: Reference, own: StoredContentReport[]): Promise<{ unlessRestoredSince?: number } | null> {
+  async function hideRight(ref: Reference, own: StoredContentReport[]): Promise<Omit<PreventiveHide, "reportId"> | null> {
     const earlier = own.filter(report => report.category === "intimate");
     if (earlier.length === 0) return {};
     if (earlier.some(({ closed }) => closed && closed.outcome !== "removed")) return null;
@@ -232,7 +233,7 @@ export function createContentReports(dependencies: {
       return { targetKind: kind, targetId: id, title, category, text, createdAt: now(), ...(reporter ? { reporter } : {}) };
     });
     if (repeated && !isSameReport(repeated, value, accountId)) throw new ModerationError("changed");
-    const hidden = hides ? await dependencies.hide(ref, hides.unlessRestoredSince) : null;
+    const hidden = hides ? await dependencies.hide(ref, { reportId: submissionId, ...hides }) : null;
     // A repeat means that the first answer never arrived, and its notices may have been lost with it: a second e-mail costs less than none.
     await dependencies.notify(receivedNotices({ ...ref, title: repeated?.title ?? title }, category, accountId, { hidden: hidden !== null, ...(hides && !hidden ? { hideFailed: true } : {}) }));
     return { hidden };
@@ -245,7 +246,8 @@ export function createContentReports(dependencies: {
       const { name, ...value } = identifiedReportSchema.parse(input);
       return submit(value, { accountId: actor.uid, name });
     },
-    /** The caller has already required an administrator. */
+    /** The caller of these two reads has already required an administrator. */
+    countOpen: () => store.countOpen(),
     async listOpen(): Promise<OpenReportGroup[]> {
       const entries = await store.open();
       const ids = new Set(entries.flatMap(({ report }) => (report.reporter ? [report.reporter.accountId] : [])));

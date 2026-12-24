@@ -81,11 +81,17 @@ export interface ModerationAudit {
   noticeWithheld?: true;
   at: number;
 }
+/** The content report behind a preventive hide. */
+export interface PreventiveHide {
+  reportId: string;
+  /** When the same account first asked for the hide. */
+  unlessRestoredSince?: number;
+}
 /** `moderation: null` shows the content again. */
 export interface ModerationChange { moderation: ModerationHide | null; audit: ModerationAudit }
 export interface ModerationStore {
-  /** Applies the state and its audit in one commit and resolves with the audit's history id; repeats `decide` on a concurrent write. `null` changes nothing. Refuses as `changed` when the content was restored at or after `unlessRestoredSince`. */
-  change(ref: { kind: ModerationTargetKind; id: string }, decide: (target: ModerationTarget | null) => ModerationChange | null, unlessRestoredSince?: number): Promise<string | null>;
+  /** Applies the state and its audit in one commit and resolves with the audit's history id; repeats `decide` on a concurrent write. `null` changes nothing. A `preventive` hide is refused as `changed` when an administrator kept the content on the site in answer to its report, or restored it at or after `unlessRestoredSince`. */
+  change(ref: { kind: ModerationTargetKind; id: string }, decide: (target: ModerationTarget | null) => ModerationChange | null, preventive?: PreventiveHide): Promise<string | null>;
   /** Ads leaving or returning with their Negócio. */
   adsOf(businessId: string): Promise<string[]>;
 }
@@ -117,7 +123,7 @@ export function isHideConcealed(hide: ModerationHide, business: ModerationHide |
  */
 export function createModeration(dependencies: { store: ModerationStore; now(): number; /** Gates only new hides: what is already hidden can always be reviewed and restored. */ released(): Promise<boolean>; notify(notices: ModerationNotice[]): Promise<void>; /** Removes what the image CDN still serves of hidden content, then settles the `photoPurge` the hide committed. */ clearPhotos(target: { kind: ModerationTargetKind; id: string }): Promise<unknown> }) {
   const { store, now } = dependencies;
-  async function run(ref: { kind: ModerationTargetKind; id: string }, decide: (target: ModerationTarget) => { change: ModerationChange; notice?: ModerationNotice } | null, movesPages = false, unlessRestoredSince?: number) {
+  async function run(ref: { kind: ModerationTargetKind; id: string }, decide: (target: ModerationTarget) => { change: ModerationChange; notice?: ModerationNotice } | null, movesPages = false, preventive?: PreventiveHide) {
     // Read before the commit: a failure after it would leave the decision made with the owner and the caches untold.
     const ads = !movesPages ? [] : ref.kind === "ad" ? [ref.id] : await store.adsOf(ref.id);
     let outcome: { target: ModerationTarget; change: ModerationChange | null; notice?: ModerationNotice | undefined } | undefined;
@@ -126,7 +132,7 @@ export function createModeration(dependencies: { store: ModerationStore; now(): 
       const decision = decide(target);
       outcome = { target, change: decision?.change ?? null, notice: decision?.notice };
       return outcome.change;
-    }, unlessRestoredSince);
+    }, preventive);
     const { target, change, notice } = outcome!;
     const result: ModerationResult = {
       kind: ref.kind, id: ref.id, changed: change !== null, hidden: (change ? change.moderation : target.moderation ?? null) !== null,
@@ -157,8 +163,8 @@ export function createModeration(dependencies: { store: ModerationStore; now(): 
     return actor.uid;
   }
   return {
-    /** A `preventive` hide waits for an administrator, whose decision replaces its reason. It never undoes a restoration made since `unlessRestoredSince`. */
-    async hide(actor: { uid: string; admin: boolean }, input: unknown, preventive = false, unlessRestoredSince?: number) {
+    /** A `preventive` hide waits for an administrator, whose decision replaces its reason. It never undoes a decision already made about its report. */
+    async hide(actor: { uid: string; admin: boolean }, input: unknown, preventive?: PreventiveHide) {
       const actorId = administrator(actor);
       if (!await dependencies.released()) throw new ModerationError("unavailable");
       const { reason, rule, withholdNotice, ...ref } = moderationHideSchema.parse(input);
@@ -166,8 +172,8 @@ export function createModeration(dependencies: { store: ModerationStore; now(): 
         if (subject.personal) throw new ModerationError("personal");
         // Two administrators hiding at once would otherwise replace the reason the owner already received.
         if (subject.moderation) return null;
-        return decision(ref, subject, "hide", actorId, reason, { hiddenAt: now(), rule, reason, photoPurge: { startedAt: now() }, ...(withholdNotice ? { noticeWithheld: true } : {}), ...(preventive ? { preventive } : {}) });
-      }, true, unlessRestoredSince);
+        return decision(ref, subject, "hide", actorId, reason, { hiddenAt: now(), rule, reason, photoPurge: { startedAt: now() }, ...(withholdNotice ? { noticeWithheld: true } : {}), ...(preventive ? { preventive: true } : {}) });
+      }, true, preventive);
     },
     async restore(actor: { uid: string; admin: boolean }, input: unknown) {
       const actorId = administrator(actor);

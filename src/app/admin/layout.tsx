@@ -6,7 +6,7 @@ import { Loading } from "@/components/ui/loading";
 import { PendingClaimCount } from "@/features/business-claim/PendingClaimCount";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { OpenReportCount } from "@/features/content-report/OpenReportCount";
-import { readOpenReports } from "@/features/content-report/openReports";
+import { countOpenReports } from "@/features/content-report/openReports";
 import { contentReportsVisible } from "@/integrations/advertiser-identity/contentReportVisibility";
 import { contentModerationVisible } from "@/integrations/advertiser-identity/contentModerationVisibility";
 
@@ -46,7 +46,7 @@ const AdminNavigation = ({ items }: { items: NavigationItems }) => <AreaNavigati
 
 /** Reports already received still need a decision after the release closes. */
 async function OpenReportsNavigation({ items }: { items: NavigationItems }) {
-  const listed = await readOpenReports().then(({ groups }) => groups.length > 0, () => false);
+  const listed = await countOpenReports().then(count => count > 0, () => false);
   return <AdminNavigation items={listed ? [reportsNavigationItem, ...items] : items} />;
 }
 

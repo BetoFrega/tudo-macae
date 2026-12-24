@@ -9,5 +9,6 @@ export const contentReports = {
   submitAnonymous: route<(input: AnonymousReportInput) => Promise<Submitted>>("reports.submitAnonymous", input => input, true),
   submitIdentified: route<(input: IdentifiedReportInput) => Promise<Submitted>>("reports.submitIdentified", input => input, true),
   close: route<(input: CloseReportsInput) => Promise<{ closed: number }>>("reports.close", input => input, true),
+  countOpen: route<() => Promise<number>>("reports.count", () => null),
   listOpen: route<() => Promise<OpenReportGroup[]>>("reports.open", () => null),
 };

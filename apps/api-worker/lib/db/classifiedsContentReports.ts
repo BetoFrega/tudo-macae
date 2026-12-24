@@ -4,12 +4,12 @@ import type { ModerationTargetKind } from "@tudomacae/advertiser-identity/modera
 import type { ClassifiedsPersistence, RecordQuery, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import { asBody, persistenceLimits } from "@tudomacae/classifieds-persistence/records";
 import { readBusinessCatalogSnapshot } from "./classifiedsBusinessCatalog";
-import { readModerationTarget, recordModerationAudit, restoredSince } from "./classifiedsModeration";
+import { contentReportNamespace, readModerationTarget, recordModerationAudit, restoredSince } from "./classifiedsModeration";
 import { preserveContent, preservedContentChanges, settlePreservedContent } from "./classifiedsPreservedContent";
 import { allRecords, jsonValue, parseStored } from "./classifiedsSupport";
 
 /** An audit, so the hourly expiry deletes a closed report once its `expiresAt` passes. */
-const namespace = "content_report";
+const namespace = contentReportNamespace;
 const schema = z.object({
   targetKind: z.enum(["business", "ad"]), targetId: z.string(), title: z.string(), category: reportCategorySchema,
   text: z.string(), createdAt: z.number(), reporter: z.object({ accountId: z.string(), name: z.string() }).optional(),
@@ -65,6 +65,7 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
     },
     ofTarget: ref => reports(persistence, { auditedContent: ref }),
     restoredSince: (ref, since) => restoredSince(persistence, ref, since),
+    countOpen: async () => (await readOpenReports(persistence)).length,
     async open() {
       const groups = Map.groupBy(await readOpenReports(persistence), ({ targetKind, targetId }) => `${targetKind}:${targetId}`);
       return (await Promise.all([...groups.values()].map(async (group) => {

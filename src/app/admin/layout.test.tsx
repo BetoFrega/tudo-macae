@@ -17,11 +17,11 @@ vi.mock("@/features/authentication/actions/getCurrentUser", () => ({
 }));
 
 vi.mock("@/components/ui/area-navigation", () => ({ AreaNavigation: ({ items }: { items: { href: string }[] }) => items.map(({ href }) => href).join(" ") }));
-const released = vi.hoisted(() => ({ history: false, reports: false, open: [] as object[] }));
+const released = vi.hoisted(() => ({ history: false, reports: false, open: 0 }));
 vi.mock("@/integrations/advertiser-identity/contentModerationVisibility", () => ({ contentModerationVisible: async () => released.history }));
 
 vi.mock("@/integrations/advertiser-identity/contentReportVisibility", () => ({ contentReportsVisible: async () => released.reports }));
-vi.mock("@/features/content-report/openReports", () => ({ readOpenReports: async () => ({ groups: released.open }) }));
+vi.mock("@/features/content-report/openReports", () => ({ countOpenReports: async () => released.open }));
 vi.mock("@/features/content-report/OpenReportCount", () => ({ OpenReportCount: () => null }));
 
 vi.mock("next/navigation", () => ({
@@ -62,10 +62,10 @@ describe("the admin gate", () => {
   });
 
   test.each([
-    { history: false, reports: false, open: [], links: [false, false] },
-    { history: true, reports: false, open: [], links: [true, false] },
-    { history: false, reports: true, open: [], links: [false, true] },
-    { history: false, reports: false, open: [{}], links: [false, true] },
+    { history: false, reports: false, open: 0, links: [false, false] },
+    { history: true, reports: false, open: 0, links: [true, false] },
+    { history: false, reports: true, open: 0, links: [false, true] },
+    { history: false, reports: false, open: 1, links: [false, true] },
   ])("each release shows its own link, and open reports keep theirs: %o", async ({ links, ...state }) => {
     currentUser.value = { isAdmin: true, isEditor: false };
     Object.assign(released, state);

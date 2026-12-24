@@ -4,6 +4,8 @@ import { readPublication, savePublicationProfile as persistProfile } from "@/int
 import { activityAreaAdvertisersTag } from "@/features/advertiser-profile/actions/activityAreas";
 import { savePublicationProfile } from "./publication";
 
+const { cookie } = vi.hoisted(() => ({ cookie: vi.fn() }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: cookie }) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn(), updateTag: vi.fn() }));
 vi.mock("@/features/authentication/actions/getCurrentUser", () => ({ getCurrentUser: vi.fn(async () => ({ uid: "owner" })) }));
 vi.mock("../../../integrations/ads/pendingPublicationTransitions", () => ({ pendingPublicationTransitions: {} }));
@@ -20,6 +22,7 @@ const input = { publicationId: "publication-1", title: "Ana", contacts: [{ numbe
 
 beforeEach(() => {
   vi.clearAllMocks();
+  cookie.mockReset();
 });
 
 test("a new journey profile requires an explicit type", async () => {
@@ -28,6 +31,15 @@ test("a new journey profile requires an explicit type", async () => {
 
   await expect(savePublicationProfile({ ...input, identityType: "business" })).resolves.toEqual({ success: true, profileId: "profile" });
   expect(persistProfile).toHaveBeenCalledWith("owner", expect.objectContaining({ identityType: "business" }));
+});
+
+test("the referral comes from the server's cookie, never from the submitted form", async () => {
+  await savePublicationProfile({ ...input, identityType: "business", referredBy: "forged" } as Parameters<typeof savePublicationProfile>[0]);
+  expect(persistProfile).toHaveBeenLastCalledWith("owner", expect.objectContaining({ referredBy: undefined }));
+
+  cookie.mockImplementation((name: string) => name === "indicacao" ? { value: "trilhas" } : undefined);
+  await savePublicationProfile({ ...input, identityType: "business", referredBy: "forged" } as Parameters<typeof savePublicationProfile>[0]);
+  expect(persistProfile).toHaveBeenLastCalledWith("owner", expect.objectContaining({ referredBy: "trilhas" }));
 });
 
 test("editing the journey profile keeps working without a type", async () => {

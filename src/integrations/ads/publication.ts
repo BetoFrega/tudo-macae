@@ -17,6 +17,6 @@ export async function readPublication(userId: string, id: string) {
 export async function listPublications(userId: string) {
   return route<Drafts["list"]>("publications.mine", () => null)(userId);
 }
-export async function savePublicationProfile(userId: string, input: PublicationProfileInput) {
+export async function savePublicationProfile(userId: string, input: PublicationProfileInput & { referredBy: string | undefined }) {
   return route<Drafts["saveProfile"]>("publications.profile", (_userId, value) => value, true)(userId, input);
 }

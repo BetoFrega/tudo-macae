@@ -32,27 +32,29 @@ export async function NewsroomLayoutContent({
   if (!user.isAdmin && !user.isEditor) return forbidden();
 
   return (
-    <div className="
-      container mx-auto px-4 py-8
-      md:px-6
-    "
-    >
-      <h1 className="mb-8 text-3xl font-bold">
-        <Link href="/redacao">Blog</Link>
-      </h1>
+    <div className="@container">
       <div className="
-        flex flex-col gap-6
-        md:flex-row md:gap-8
+        container mx-auto px-4 py-8
+        md:px-6
       "
       >
-        <aside className="
-          w-full
-          md:w-64 md:shrink-0
+        <h1 className="mb-8 text-3xl font-bold">
+          <Link href="/redacao">Blog</Link>
+        </h1>
+        <div className="
+          flex flex-col gap-6
+          @3xl:flex-row @3xl:gap-8
         "
         >
-          <AreaNavigation items={newsroomNavigationItems} label="Navegação do blog" />
-        </aside>
-        <main className="min-w-0 flex-1">{children}</main>
+          <aside className="
+            w-full
+            @3xl:w-64 @3xl:shrink-0
+          "
+          >
+            <AreaNavigation items={newsroomNavigationItems} label="Navegação do blog" />
+          </aside>
+          <main className="min-w-0 flex-1">{children}</main>
+        </div>
       </div>
     </div>
   );

@@ -1,12 +1,6 @@
 import type { RecoveryProof } from "@tudomacae/authentication/account-recovery";
-export async function recoveryTokenHash(token: string) {
-  return Array.from(
-    new Uint8Array(
-      await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)),
-    ),
-    byte => byte.toString(16).padStart(2, "0"),
-  ).join("");
-}
+import { sha256 } from "../sha256";
+
 export async function issuePasswordRecovery(
   database: D1Database,
   token: string,
@@ -18,7 +12,7 @@ export async function issuePasswordRecovery(
     .prepare(
       "INSERT INTO password_recovery (tokenHash,userId,recipient,expiresAt) SELECT ?,?,?,? WHERE EXISTS (SELECT 1 FROM verification WHERE identifier=? AND value=? AND expiresAt>?)",
     )
-    .bind(await recoveryTokenHash(token), uid, recipient, now + 3600_000, `reset-password:${token}`, uid, now)
+    .bind(sha256(token), uid, recipient, now + 3600_000, `reset-password:${token}`, uid, now)
     .run();
   if (result.meta.changes !== 1) throw new Error("Recovery proof superseded");
 }
@@ -30,7 +24,7 @@ export async function readPasswordRecovery(
     .prepare(
       "SELECT user.id AS uid,user.email,user.disabled,user.migrated,password_recovery.recipient,password_recovery.expiresAt FROM user JOIN password_recovery ON password_recovery.userId=user.id WHERE password_recovery.tokenHash=?",
     )
-    .bind(await recoveryTokenHash(token))
+    .bind(sha256(token))
     .first<{
     uid: string;
     email: string;
@@ -49,7 +43,7 @@ export async function completePasswordRecovery(
   passwordHash: string,
   now: number,
 ) {
-  const tokenHash = await recoveryTokenHash(proof.token);
+  const tokenHash = sha256(proof.token);
   const condition = `SELECT user.id FROM user JOIN password_recovery ON password_recovery.userId=user.id WHERE password_recovery.tokenHash=? AND password_recovery.expiresAt>? AND password_recovery.recipient=user.email AND user.disabled=0`;
   const results = await database.batch([
     database

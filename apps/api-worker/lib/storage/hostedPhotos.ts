@@ -1,7 +1,7 @@
 import { createReservedPhotoObjects, PhotoObjectUnavailable, photoByteLimit, photoDeliveryByteLimit, photoLeaseMs, type PhotoObjectJournal, type PhotoRecord, type ReservedObjectRecord } from "@tudomacae/classifieds-photos";
-import { createHash } from "node:crypto";
 import { hostedPhotoVariant } from "../../hostedPhotoVariants";
 import { readBounded } from "./boundedStream";
+import { sha256 } from "../sha256";
 
 // In production `image(id)` returns a JSRPC stub; workerd warns "An RPC stub was not disposed properly" when one is collected undisposed.
 type HostedImage = Pick<ImageHandle, "details" | "bytes" | "delete" | "signedUrl"> & { [Symbol.dispose]?(): void };
@@ -9,7 +9,6 @@ type HostedImages = {
   createDirectUpload: HostedImagesBinding["createDirectUpload"];
   image(id: string): HostedImage;
 };
-const digest = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const deliveredTypes = ["image/avif", "image/webp", "image/jpeg", "image/png", "image/gif"];
 
 type DeploymentContext = { environment: string; release: string };
@@ -70,7 +69,7 @@ export function createHostedPhotoObjects<R extends ReservedObjectRecord = PhotoR
     const stream = await image.bytes();
     if (!stream) throw unavailable();
     const bytes = await readBounded(stream, Math.min(photoByteLimit, record.size), unavailable);
-    if (bytes.byteLength !== record.size || digest(bytes) !== record.digest) throw unavailable();
+    if (bytes.byteLength !== record.size || sha256(bytes) !== record.digest) throw unavailable();
     return { bytes, mimeType: record.mimeType };
   }
   /** A probe issues the same GET (HEAD semantics on signed variant URLs are unverified) but stops at the first chunk, so it fails where GET fails without buffering the variant. */
@@ -88,7 +87,7 @@ export function createHostedPhotoObjects<R extends ReservedObjectRecord = PhotoR
     if (!bytes.byteLength) throw unavailable();
     return { bytes, mimeType };
   }
-  return createReservedPhotoObjects<R>({ journal, now: input.now, newId: input.newId, digest: async bytes => digest(bytes), provider: {
+  return createReservedPhotoObjects<R>({ journal, now: input.now, newId: input.newId, digest: async bytes => sha256(bytes), provider: {
     allocate: record => input.images.createDirectUpload({ requireSignedURLs: true, expiresIn: photoLeaseMs / 1000, metadata: { operationId: record.operationId, digest: record.digest } }),
     async upload(record, reservation, bytes) {
       const form = new FormData();

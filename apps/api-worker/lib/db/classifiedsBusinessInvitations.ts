@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { z } from "zod";
 import { PersistenceConflict, type ClassifiedsPersistence, type StoredRecord } from "@tudomacae/classifieds-persistence";
 import { asBody } from "@tudomacae/classifieds-persistence/records";
@@ -6,6 +5,7 @@ import { businessInvitationSchema, stageDelivery, stagePending, type BusinessInv
 import { businessClaimPath } from "@tudomacae/advertiser-identity/businessPresentation";
 import { isClaimableAdvertiserProfile } from "@tudomacae/advertiser-identity/model";
 import { allRecords, jsonValue, parseStored, profileData } from "./classifiedsSupport";
+import { sha256 } from "../sha256";
 
 /**
  * Invitations are keyed by Business id. Operators load them straight into D1 as `pending`
@@ -18,7 +18,7 @@ const tokenSchema = z.object({ businessId: z.string().min(1) });
 
 /** Suppressions are keyed by a digest, so the unsubscribe list holds no readable address. */
 function suppressionId(email: string) {
-  return createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
+  return sha256(email.trim().toLowerCase());
 }
 
 /** A hidden Negócio has no public page to invite anyone to; its invitation waits for the restore. */

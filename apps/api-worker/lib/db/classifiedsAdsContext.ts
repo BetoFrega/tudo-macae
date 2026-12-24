@@ -1,8 +1,6 @@
 import type { AdImage, ModerationHide } from "@tudomacae/ads/types";
-import { createHash } from "node:crypto";
 import { createAdAuthority } from "@tudomacae/ads/authority";
 import { isHideConcealed } from "@tudomacae/advertiser-identity/moderation";
-import { createPhotoPathPolicy } from "@tudomacae/classifieds-photos/paths";
 import { hasCompletedPublication, visibleAdImages } from "@tudomacae/ads/visibility";
 import type { ClassifiedsPersistence, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import { PersistenceConflict } from "@tudomacae/classifieds-persistence";
@@ -10,6 +8,8 @@ import { allRecords, StoredClassifiedsDataError } from "./classifiedsSupport";
 import { data } from "./classifiedsAdsRecords";
 import { isNoticeWithheld, storedModeration } from "./classifiedsModeration";
 import { scheduleAdPhotoCleanup } from "./classifiedsAdCleanupJobs";
+import { sha256 } from "../sha256";
+import { photoPaths } from "./photoPaths";
 
 export type ClassifiedsAdDependencies = {
   persistence: ClassifiedsPersistence; actorId: string; admin: boolean; emailVerified: boolean; now(): number; newId(): string;
@@ -27,7 +27,6 @@ function concealing<T extends { moderation?: ModerationHide | undefined }>(ad: T
 export function createClassifiedsAdContext(dependencies: ClassifiedsAdDependencies) {
   const { persistence, actorId, admin, now } = dependencies;
   const authority = createAdAuthority({ id: actorId, admin, emailVerified: dependencies.emailVerified });
-  const paths = createPhotoPathPolicy(async bytes => createHash("sha256").update(bytes).digest("hex"));
   async function authorize(record: StoredRecord, tx: Pick<Transaction, "read">, allowAdmin = true) {
     const ad = data(record);
     const profile = ad.advertiserProfileId ? await tx.read("profile", ad.advertiserProfileId) : null;
@@ -50,7 +49,7 @@ export function createClassifiedsAdContext(dependencies: ClassifiedsAdDependenci
     return (await readAll({ kind: "ad", advertiserOwnerId: userId, order: "createdDesc" })).items;
   }
   async function handoffCleanup(tx: Transaction, id: string, candidates: string[]) {
-    const key = `handoff-${createHash("sha256").update(JSON.stringify([id, candidates.toSorted()])).digest("hex")}`;
+    const key = `handoff-${sha256(JSON.stringify([id, candidates.toSorted()]))}`;
     const job = await tx.read("adCleanup", key);
     if (job && (job.body.adId !== id || job.body.stage !== "handoff")) throw new StoredClassifiedsDataError(new TypeError("Intenção de limpeza incoerente."));
     if (!job) tx.put({ kind: "adCleanup", id: key, body: { adId: id, stage: "handoff", paths: candidates, status: "pending", dueAt: now(), writerCompleted: true } });
@@ -62,7 +61,7 @@ export function createClassifiedsAdContext(dependencies: ClassifiedsAdDependenci
   }
   async function urls(id: string, images: AdImage[]) {
     return Promise.all(images.map(async (image) => {
-      if (await paths.owns({ ownerKind: "ad", ownerId: id, path: image.path })) return { ...image, url: `/api/anuncios/${encodeURIComponent(id)}/fotos/${encodeURIComponent(image.id)}` };
+      if (await photoPaths.owns({ ownerKind: "ad", ownerId: id, path: image.path })) return { ...image, url: `/api/anuncios/${encodeURIComponent(id)}/fotos/${encodeURIComponent(image.id)}` };
       return image;
     }));
   }
@@ -100,5 +99,5 @@ export function createClassifiedsAdContext(dependencies: ClassifiedsAdDependenci
       return { ...value, advertiserProfileId: value.advertiserProfileId ?? "", images: await urls(record.id, visibleAdImages(value.images)) };
     }));
   }
-  return { persistence, actorId, now, newId: () => dependencies.newId(), authority, paths, authorize, readAll, ownedAds, cleanup, urls, readAd, profileReader, listAds, moderationReleased: dependencies.moderationReleased };
+  return { persistence, actorId, now, newId: () => dependencies.newId(), authority, authorize, readAll, ownedAds, cleanup, urls, readAd, profileReader, listAds, moderationReleased: dependencies.moderationReleased };
 }

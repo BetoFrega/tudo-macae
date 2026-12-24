@@ -3,18 +3,17 @@ import type { EditorialPersistence, RecordKind } from "@tudomacae/editorial-pers
 import { createStaticMediaFileInspection, mediaFrameCount, staticMediaContentTypeFromSignature } from "@tudomacae/media/fileInspection";
 import { MediaIngestionError, mediaUploadContentTypes, mediaUploadLimits } from "@tudomacae/media/ingestionPolicy";
 import type { MediaUploadReservation } from "@tudomacae/media/uploadReservation";
-import { createHash } from "node:crypto";
 import { z } from "zod";
 import { parseStoredMedia, recordBody, StoredMediaDataError, toReservation, transactMedia } from "../db/editorialMedia";
 import type { MediaBytes } from "../editorialMedia";
 import { readBounded } from "./boundedStream";
 import { byteStream } from "./classifiedsPhotoDecoder";
 import { createHostedPhotoObjects } from "./hostedPhotos";
+import { sha256 } from "../sha256";
 
 type HostedInput = Parameters<typeof createHostedPhotoObjects>[0];
 type MediaImages = Pick<ImagesBinding, "info" | "input">;
 
-const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const invalidImage = () => new MediaIngestionError("validationFailed", "Imagem inválida, animada ou acima dos limites de bytes e pixels. Envie uma imagem estática de até 1 MiB.");
 
 const journalSchema = z.object({

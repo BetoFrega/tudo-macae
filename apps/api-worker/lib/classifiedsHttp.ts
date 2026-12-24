@@ -135,7 +135,7 @@ export function classifiedsCapabilitiesFor(actor: ClassifiedsActor | undefined, 
     ...(dependencies.sendMail ? { sendMail: dependencies.sendMail, publicOrigin: env.PUBLIC_APP_ORIGIN, administratorEmails: () => readAdministratorEmails(dependencies.accounts) } : {}),
     moderationAccounts: { find: ids => readAccountNames(dependencies.accounts, ids), roleChanges: createRoleChangeHistory(dependencies.accounts) },
     referralProgramReleased: () => businessReferralProgramReleased(env.FLAGS),
-    pointsStoreReleased: () => businessPointsStoreReleased(env.FLAGS),
+    pointsStoreReleased: () => businessPointsStoreReleased(env, request.headers.get("x-request-id")),
     contactableAccounts: ids => readContactableAccounts(dependencies.accounts, ids),
     // Deployments without BUSINESS_CLAIM_PHOTOS_BUCKET drop the binding, so the declared type overstates its presence.
     ...(env.BUSINESS_CLAIM_PHOTOS as R2Bucket | undefined ? { claimPhotos: createR2BusinessClaimPhotoStore(env.BUSINESS_CLAIM_PHOTOS) } : {}),

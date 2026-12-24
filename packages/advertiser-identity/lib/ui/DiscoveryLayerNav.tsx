@@ -21,11 +21,15 @@ export function DiscoveryLayerNav({
   return (
     <nav
       aria-label={`Conteúdo de ${scopeName}`}
-      className="mt-6 border-y border-foreground/20"
+      className="mt-6 overflow-hidden border-y border-foreground/20"
     >
-      <ul className="grid grid-cols-2 divide-x divide-border">
+      {/* The links stack when enlarged text no longer fits two columns; the last border sits in the clipped 2px. */}
+      <ul className="
+        mr-[-2px] grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))]
+      "
+      >
         {layers.map(layer => (
-          <li key={layer.href}>
+          <li key={layer.href} className="border-r border-border">
             <Link
               href={layer.href}
               aria-label={layer.accessibleLabel}

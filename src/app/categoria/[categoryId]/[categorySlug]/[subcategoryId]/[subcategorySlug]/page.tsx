@@ -121,7 +121,7 @@ export async function SubcategoryContent({
   return (
     <>
       <header className="mb-6 max-w-3xl">
-        <h1 className="mb-2 text-3xl font-bold">{subcategory.name}</h1>
+        <h1 className="mb-2 text-3xl font-bold wrap-anywhere">{subcategory.name}</h1>
         <p className="text-muted-foreground">
           Encontre negócios locais e anúncios atuais em
           {" "}

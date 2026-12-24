@@ -13,7 +13,7 @@ export function BusinessAdministrationStatus({
 
   return (
     <div className="space-y-2">
-      <Badge variant="secondary">{label}</Badge>
+      <Badge variant="secondary" className="whitespace-normal">{label}</Badge>
       {!badgeOnly && (
         <p className="max-w-prose text-sm/relaxed text-muted-foreground">
           {isClaimable

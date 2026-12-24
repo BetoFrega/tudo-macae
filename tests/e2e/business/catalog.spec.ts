@@ -1,6 +1,7 @@
 import type { Locator } from "@playwright/test";
 import { expect, test } from "../_helpers/fixtures";
 import { click } from "../_helpers/click";
+import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 import { createClaimableProfileFixture, createProfileFixture } from "../_helpers/advertiser-profile/profileFixtures";
@@ -104,6 +105,8 @@ test("visitante encontra Negócios por categoria em páginas limitadas", async (
     await expect(pageObject(page).locator("article")).toHaveCount(20);
     const filteredCta = pageObject(page).getByRole("main").getByRole("button", { name: "Cadastre seu negócio ou serviço", exact: true });
     expect(await filteredCta.evaluate(button => Boolean(button.compareDocumentPosition(document.querySelector("section[aria-label=\"Resultados\"]")!) & Node.DOCUMENT_POSITION_PRECEDING))).toBe(true);
+    await expect(pageObject(page).getByText("Administrado pelo negócio", { exact: true })).not.toHaveCount(0);
+    await expectEnlargedTextFits(page, [390, 320]);
     await page.setViewportSize({ width: 1440, height: 900 });
 
     await page.goto("/negocios");
@@ -150,6 +153,7 @@ test("visitante encontra Negócios por categoria em páginas limitadas", async (
       name: "Chamar no WhatsApp (22) 99999-9999", exact: true,
     });
     await expect(contact).toHaveAttribute("href", /^https:\/\/wa\.me\//u);
+    await expectEnlargedTextFits(page, [390, 320]);
 
     await page.goBack();
     await expect(results.locator("article")).toHaveCount(21);
@@ -225,6 +229,7 @@ test("visitante encontra Negócios por categoria em páginas limitadas", async (
     const businessBox = await businessHeading.boundingBox();
     const publishBox = await publishHeading.boundingBox();
     expect(businessBox?.y).toBeLessThan(publishBox?.y ?? 0);
+    await expectEnlargedTextFits(page, [390, 320]);
 
     const syntheticQuery = `${prefix} 00`;
     await page.goto(`/negocios?categoria=${categoryFixture.category.id}&subcategoria=${categoryFixture.subcategory.id}&nome=${encodeURIComponent(syntheticQuery)}`);

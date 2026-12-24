@@ -44,6 +44,12 @@ test.describe("Admin Advertiser Profiles", () => {
       });
     });
 
+    await test.step("Ver o menu ao lado do conteúdo no computador com texto a 100%", async () => {
+      const menu = await pageObject(page).getByRole("navigation", { name: "Navegação da Administração" }).boundingBox();
+      const heading = await adminProfilesPage.heading.boundingBox();
+      expect(menu!.x + menu!.width).toBeLessThanOrEqual(heading!.x);
+    });
+
     const editHref = await row.getByRole("link", { name: "Editar", exact: true }).getAttribute("href");
     expect(editHref).toMatch(/^\/admin\/perfis\//);
     const profileId = editHref!.split("/").at(-1)!;

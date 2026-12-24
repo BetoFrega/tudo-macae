@@ -1,12 +1,11 @@
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import type { AdvertiserProfileData } from "@tudomacae/advertiser-identity/model";
-import { hasPublishableProfile } from "@tudomacae/ads/client";
+import type { PublicationPhotoSnapshot } from "@tudomacae/ads/client";
 import { readPendingPublication } from "../../client/readPendingPublication";
 import type { AdFormSchema } from "../../schemas/adFormSchema";
 import { focusJourneyTarget } from "./focusJourneyTarget";
-
-type SavedPhoto = { id: string; title: string; description: string; order: number };
+import { savedJourneyState } from "./publicationSnapshots";
 
 type PublicationRecoverySync = {
   recoveryId: string | null;
@@ -31,7 +30,7 @@ type PublicationRecoverySync = {
   setSaved: Dispatch<SetStateAction<boolean>>;
   setSavedPhotoCount: Dispatch<SetStateAction<number>>;
   setPublished: Dispatch<SetStateAction<{ adId: string; slug: string } | undefined>>;
-  setSavedPhotos: Dispatch<SetStateAction<SavedPhoto[]>>;
+  setSavedPhotos: Dispatch<SetStateAction<PublicationPhotoSnapshot[]>>;
 };
 
 type RecoveryState = Pick<PublicationRecoverySync, "authLoading" | "userId" | "sessionConfirmed" | "publicationId" | "publicationOwner" | "recoveryReady"> & { recoveryId: string };
@@ -94,22 +93,20 @@ export function syncPublicationRecovery({
     .then(({ publication, profiles: recoveredProfiles }) => {
       if (!active) return;
       if (!publication) throw new Error("Publicação não encontrada nesta conta.");
-      const selected = recoveredProfiles.find(profile => profile.id === publication.advertiserProfileId) ?? recoveredProfiles[0];
-      const images = (publication.images ?? []).map(image => ({ ...image, title: image.title ?? "", description: image.description ?? "", url: image.url ?? "" }));
+      const state = savedJourneyState(publication, recoveredProfiles);
       publicationId.current = publication.id;
       publicationOwner.current = userId;
       setProfiles(recoveredProfiles);
-      form.reset({ title: publication.title, text: publication.text, categoryId: publication.categoryId, subcategoryId: publication.subcategoryId, advertiserProfileId: selected?.id ?? "", images });
-      savedMetadata.current = JSON.stringify({ title: publication.title, text: publication.text, categoryId: publication.categoryId, subcategoryId: publication.subcategoryId, advertiserProfileId: publication.advertiserProfileId ?? "" });
-      setSavedPhotos(images.map(image => ({ id: image.id, title: image.title, description: image.description, order: image.order })));
-      setSavedPhotoCount(images.length);
-      setLocked(!!publication.published);
+      form.reset(state.values);
+      savedMetadata.current = state.savedMetadata;
+      setSavedPhotos(state.savedPhotos);
+      setSavedPhotoCount(state.savedPhotos.length);
+      setLocked(state.locked);
       setSaved(true);
       recoveryReady.current = true;
       setRecoveryUnavailable(false);
-      const next = publication.published || hasPublishableProfile(selected) ? "publication" : "profile";
-      setStep(next);
-      focusJourneyTarget(`publication-${next}`);
+      setStep(state.step);
+      focusJourneyTarget(`publication-${state.step}`);
     })
     .catch((error: unknown) => {
       if (active) setErrorState(error instanceof Error ? error.message : "Não foi possível retomar a publicação. Recarregue a página e tente novamente.");

@@ -10,27 +10,18 @@ import { Badge } from "@tudomacae/react-primitives/badge";
 import { Button } from "@tudomacae/react-primitives/button";
 import { Card, CardContent, CardHeader } from "@tudomacae/react-primitives/card";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@tudomacae/react-primitives/dialog";
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { deleteAd } from "../actions/deleteAd";
 import { updateAdStatus } from "../actions/updateAdStatus";
 import type { AdStatus, ModerationHide } from "@tudomacae/ads/types";
 import type { AdActivationIssueDetails } from "../activationRecovery";
 import { BusinessHiddenNotice, ModerationNotice } from "@/features/moderation/ModerationNotice";
 import { AdActivationFeedback } from "./AdActivationFeedback";
+import { DeleteAdDialog } from "./DeleteAdDialog";
 import { UserAdStatusBadge, UserAdStatusConfirmation } from "./UserAdCardStatus";
 
 interface UserAdCardProps {
@@ -98,10 +89,8 @@ export function UserAdCard({
   businessHidden,
 }: UserAdCardProps) {
   const router = useRouter();
-  const [isDeleting, setIsDeleting] = useState(false);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [deleteError, setDeleteError] = useState("");
   const [activationIssue, setActivationIssue] = useState<AdActivationIssueDetails | null>(null);
   const [statusConfirmation, setStatusConfirmation] = useState("");
   const statusRequestPending = useRef(false);
@@ -139,27 +128,6 @@ export function UserAdCard({
     finally {
       setIsUpdatingStatus(false);
       statusRequestPending.current = false;
-    }
-  };
-
-  const handleDelete = async () => {
-    setIsDeleting(true);
-    setDeleteError("");
-    try {
-      const result = await deleteAd(id);
-      if (!result.success) {
-        setDeleteError(result.error);
-        return;
-      }
-      setDeleteDialogOpen(false);
-      router.refresh();
-    }
-    catch (error) {
-      console.error("Error deleting ad:", error);
-      setDeleteError("Não foi possível excluir o anúncio. Tente novamente.");
-    }
-    finally {
-      setIsDeleting(false);
     }
   };
 
@@ -224,10 +192,7 @@ export function UserAdCard({
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
-                    onClick={() => {
-                      setDeleteError("");
-                      setDeleteDialogOpen(true);
-                    }}
+                    onClick={() => setDeleteDialogOpen(true)}
                     className={`
                       cursor-pointer text-destructive
                       focus:text-destructive
@@ -257,36 +222,7 @@ export function UserAdCard({
         </CardContent>
       </Card>
 
-      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Excluir Anúncio</DialogTitle>
-            <DialogDescription>
-              Tem certeza que deseja excluir este anúncio? Esta ação não pode
-              ser desfeita.
-            </DialogDescription>
-          </DialogHeader>
-          {deleteError && (
-            <p role="alert" className="text-sm text-destructive">
-              {deleteError}
-            </p>
-          )}
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline" disabled={isDeleting}>
-                Cancelar
-              </Button>
-            </DialogClose>
-            <Button
-              variant="destructive"
-              onClick={handleDelete}
-              disabled={isDeleting}
-            >
-              {isDeleting ? "Excluindo..." : deleteError ? "Tentar excluir novamente" : "Excluir"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DeleteAdDialog adId={id} open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen} onDeleted={() => router.refresh()} />
     </>
   );
 }

@@ -1,5 +1,5 @@
 "use client";
-import { authenticationRetryMessage } from "../../passwordLogin";
+import { authenticationRetryMessage } from "../attemptMessages";
 import { useState } from "react";
 import { Button } from "@tudomacae/react-primitives/button";
 import { Label } from "@tudomacae/react-primitives/label";

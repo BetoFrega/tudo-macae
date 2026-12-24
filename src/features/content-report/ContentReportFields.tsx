@@ -78,10 +78,10 @@ const guidance: Partial<Record<ReportCategory, ReactNode>> = {
   ),
 };
 
-/** The region stays mounted, because a screen reader may miss one that arrives already filled. */
+/** The region stays mounted, because a screen reader may miss one that arrives already filled; empty, it takes no space but keeps its place in the accessibility tree. */
 export function CategoryGuidance({ category }: { category: ReportCategory | undefined }) {
   return (
-    <div role="status" className="empty:hidden">
+    <div role="status" className="empty:sr-only">
       {category && guidance[category] && (
         <p className="rounded-md bg-muted px-3 py-2">
           {guidance[category]}
@@ -120,7 +120,7 @@ export function ReportAccountStep({ account, kind, id, onLeave }: { account: Rep
   return (
     <div className="space-y-3">
       <p>Entre na sua conta para enviar com identificação.</p>
-      <Button type="button" className="min-h-11" onClick={event => openLoginModal(() => router.refresh(), undefined, undefined, event.currentTarget)}>Entrar ou criar conta</Button>
+      <Button type="button" className="min-h-11" onClick={event => openLoginModal(() => router.refresh(), undefined, "report-content", event.currentTarget)}>Entrar ou criar conta</Button>
     </div>
   );
 }

@@ -121,6 +121,20 @@ test("an account cannot hide the content again between its restoration and the e
   expect(state.hides).toHaveLength(2);
 });
 
+test("only an account with an open report may correct it while the content is hidden", async () => {
+  const { state, dependencies } = contentReportFixture();
+  const reports = createContentReports(dependencies);
+  await reports.submitIdentified(reader, intimate);
+  state.target!.moderation = hidden;
+  const corrected = { ...intimate, submissionId: third, text: "Sou eu na segunda foto" };
+  await expect(reports.submitIdentified({ ...reader, uid: "other" }, corrected)).rejects.toMatchObject({ code: "not-found" });
+  await expect(reports.submitAnonymous({ ...fraud, submissionId: fourth })).rejects.toMatchObject({ code: "not-found" });
+  expect((await reports.submitIdentified(reader, corrected)).hidden).toMatchObject({ hidden: true });
+  expect(state.reports.map(({ text }) => text)).toEqual(["Sou eu na foto", "Sou eu na segunda foto"]);
+  await reports.close(admin, close([second, third], "hidden"));
+  await expect(reports.submitIdentified(reader, { ...corrected, submissionId: fourth })).rejects.toMatchObject({ code: "not-found" });
+});
+
 test("a decision that keeps a preventive hide gives the owner its reason, unless the law forbids", async () => {
   for (const withheld of [false, true]) {
     const { state, dependencies } = contentReportFixture();

@@ -5,7 +5,7 @@ import { isHideConcealed, ModerationError, moderationTargetSchema, type Moderati
 export type ReportCategory = "fraud" | "prohibited" | "incorrect" | "spam" | "other" | "intimate" | "violence_against_women" | "child_safety";
 interface ReportCategoryRule {
   label: string;
-  /** Administrators hear at once instead of in the daily digest. */
+  /** Administrators hear at once, besides finding it in the daily digest. */
   urgent: boolean;
   /** The legal deadline to decide, counted from the report. */
   decideWithinMs?: number;
@@ -166,12 +166,19 @@ export function createContentReports(dependencies: {
   const { store, now } = dependencies;
 
   /** Content that an administrator kept or restored after this account reported it must not leave again at its request, even before the reports are closed. */
-  async function mayHide(ref: Reference, category: ReportCategory, accountId: string | undefined) {
-    if (category !== "intimate" || !accountId) return false;
-    const earlier = (await store.ofTarget(ref)).filter(report => report.category === "intimate" && report.reporter?.accountId === accountId);
+  async function mayHide(ref: Reference, own: StoredContentReport[]) {
+    const earlier = own.filter(report => report.category === "intimate");
     if (earlier.length === 0) return true;
     if (earlier.some(({ closed }) => closed && closed.outcome !== "removed")) return false;
     return !await store.restoredSince(ref, Math.min(...earlier.map(({ createdAt }) => createdAt)));
+  }
+
+  /** What this account's earlier reports of the content allow the next one to do. */
+  async function rights(ref: Reference, category: ReportCategory, accountId: string | undefined) {
+    const own = accountId ? (await store.ofTarget(ref)).filter(report => report.reporter?.accountId === accountId) : [];
+    // The first report may have hidden the content without its answer arriving, and the person then corrects what they wrote.
+    const reportable: ReportedContentState[] = own.some(report => !report.closed) ? ["visible", "hidden"] : ["visible"];
+    return { hides: accountId !== undefined && category === "intimate" && await mayHide(ref, own), reportable };
   }
 
   async function admit(accountId: string | undefined) {
@@ -184,10 +191,10 @@ export function createContentReports(dependencies: {
     const ref = { kind, id };
     const accountId = reporter?.accountId;
     await admit(accountId);
-    const hides = await mayHide(ref, category, accountId);
+    const { hides, reportable } = await rights(ref, category, accountId);
     let title = "";
     const repeated = await store.submit(ref, submissionId, (target) => {
-      if (!target || target.personal || reportedContentState(target) !== "visible") throw new ModerationError("not-found");
+      if (!target || target.personal || !reportable.includes(reportedContentState(target))) throw new ModerationError("not-found");
       title = target.title;
       return { targetKind: kind, targetId: id, title, category, text, createdAt: now(), ...(reporter ? { reporter } : {}) };
     });

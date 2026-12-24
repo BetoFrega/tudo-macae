@@ -8,7 +8,6 @@ import { hasCompletedPublication, visibleAdImages } from "@tudomacae/ads/visibil
 import type { ClassifiedsPersistence, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import { asBody } from "@tudomacae/classifieds-persistence/records";
 import { data } from "./classifiedsAdsRecords";
-import { readBusinessCatalogSnapshot } from "./classifiedsBusinessCatalog";
 import { identityDeletionAuditId } from "./classifiedsD1IdentityDeletion";
 import { allRecords, jsonValue, moderationSchema, parseStored, profileData } from "./classifiedsSupport";
 
@@ -108,10 +107,16 @@ export function createClassifiedsModerationStore(persistence: ClassifiedsPersist
   };
 }
 
-/** Read only for a second report by one account, so it takes the whole namespace. */
+/** Newest first, so it stops at the first decision older than `since`. */
 export async function restoredSince(persistence: Pick<ClassifiedsPersistence, "page">, ref: { kind: ModerationTargetKind; id: string }, since: number) {
-  const { items } = await readBusinessCatalogSnapshot(() => allRecords(persistence, { kind: "audit", namespace: moderationAuditNamespace }));
-  return items.some(({ body }) => body.operation === "restore" && body.targetKind === ref.kind && body.targetId === ref.id && Number(body.createdAt) >= since);
+  let after: string | undefined;
+  do {
+    const page = await persistence.page({ kind: "audit", namespace: moderationAuditNamespace, order: "createdDesc", ...(after ? { after } : {}) });
+    const recent = page.items.filter(({ body }) => Number(body.createdAt) >= since);
+    if (recent.some(({ body }) => body.operation === "restore" && body.targetKind === ref.kind && body.targetId === ref.id)) return true;
+    after = recent.length === page.items.length ? page.next : undefined;
+  } while (after);
+  return false;
 }
 
 /** The path of every photo the public could open while the target was visible; a Negócio's include those of its ads. */

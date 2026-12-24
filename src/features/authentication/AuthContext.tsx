@@ -106,6 +106,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return "Atualizamos o acesso. Se sua conta já existia, use “Esqueceu a senha?” para definir uma nova senha pelo e-mail cadastrado.";
         if (purpose === "claim-business")
           return "Crie uma conta para pedir esta página. Depois, confirme o e-mail pelo link que vamos enviar.";
+        if (purpose === "report-content")
+          return "Crie uma conta para enviar sua denúncia com identificação. Depois, confirme o e-mail pelo link que vamos enviar.";
         if (purpose === "favorite-business")
           return "Crie uma conta para guardar seus negócios favoritos.";
         if (purpose === "create-business")

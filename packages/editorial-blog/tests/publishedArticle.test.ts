@@ -9,8 +9,7 @@ test("public reading requires the receipt", async () => {
   let available = false;
   const reader = createPublishedSubmissionReader({
     now: () => 100,
-    readPublication: async () => ({ article: { status: "published", receiptId: "operation", publishedAt: 100 }, grants: [], receipt: available ? receipt : null }),
-    readMedia: async () => [],
+    readPublication: async () => ({ article: { status: "published", receiptId: "operation", publishedAt: 100 }, grants: [], media: [], receipt: available ? receipt : null }),
   });
   expect(await reader.read("story")).toEqual({ kind: "unavailable" });
   available = true;
@@ -18,21 +17,21 @@ test("public reading requires the receipt", async () => {
   expect(await reader.read("story")).toMatchObject({ kind: "published", publishedAt: 100, content: { body: "Texto revisado." } });
 });
 
-import type { PublicationReadState } from "../publishedArticle";
+import type { PublicationEditionState } from "../publishedArticle";
 
 test.each([
-  ["unpublished Article", (state: PublicationReadState) => { state.article!.status = "draft"; }],
-  ["foreign receipt", (state: PublicationReadState) => { state.article!.receiptId = "foreign"; }],
-  ["foreign Article", (state: PublicationReadState) => { state.receipt!.articleId = "foreign"; }],
-  ["incomplete receipt", (state: PublicationReadState) => { state.receipt!.status = "granted"; }],
-  ["missing grants", (state: PublicationReadState) => { state.grants = []; }],
-  ["foreign grant", (state: PublicationReadState) => { state.grants[0].operationId = "foreign"; }],
+  ["unpublished Article", (state: PublicationEditionState) => { state.article!.status = "draft"; }],
+  ["foreign receipt", (state: PublicationEditionState) => { state.article!.receiptId = "foreign"; }],
+  ["foreign Article", (state: PublicationEditionState) => { state.receipt!.articleId = "foreign"; }],
+  ["incomplete receipt", (state: PublicationEditionState) => { state.receipt!.status = "granted"; }],
+  ["missing grants", (state: PublicationEditionState) => { state.grants = []; }],
+  ["foreign grant", (state: PublicationEditionState) => { state.grants[0].operationId = "foreign"; }],
 ] as const)("public policy refuses %s from persisted facts", async (_label, change) => {
   const fixture = publicationFixture();
   addPublicationMedia(fixture);
   const receipt = fixture.receipt;
-  const state: PublicationReadState = { article: { status: "published", receiptId: "operation", publishedAt: 100 }, receipt, grants: structuredClone(receipt.grants) };
-  const reader = createPublishedSubmissionReader({ now: () => 100, readPublication: async () => state, readMedia: async () => fixture.media });
+  const state: PublicationEditionState = { article: { status: "published", receiptId: "operation", publishedAt: 100 }, receipt, grants: structuredClone(receipt.grants), media: fixture.media };
+  const reader = createPublishedSubmissionReader({ now: () => 100, readPublication: async () => state });
   expect(await reader.read("story")).toMatchObject({ kind: "published" });
   change(state);
   expect(await reader.read("story")).toEqual({ kind: "unavailable" });
@@ -44,8 +43,7 @@ test("public reading removes an email from an already persisted byline", async (
   receipt.content.editorName = "editor@example.com";
   const reader = createPublishedSubmissionReader({
     now: () => 100,
-    readPublication: async () => ({ article: { status: "published", receiptId: "operation", publishedAt: 100 }, grants: [], receipt }),
-    readMedia: async () => [],
+    readPublication: async () => ({ article: { status: "published", receiptId: "operation", publishedAt: 100 }, grants: [], media: [], receipt }),
   });
   expect(await reader.read("story")).toMatchObject({ kind: "published", content: { editorName: "Redação Tudo Macaé" } });
   expect(receipt.content.editorName).toBe("editor@example.com");
@@ -57,8 +55,7 @@ test("public reading preserves an absent legacy byline", async () => {
   delete receipt.content.editorName;
   const reader = createPublishedSubmissionReader({
     now: () => 100,
-    readPublication: async () => ({ article: { status: "published", receiptId: "operation", publishedAt: 100 }, grants: [], receipt }),
-    readMedia: async () => [],
+    readPublication: async () => ({ article: { status: "published", receiptId: "operation", publishedAt: 100 }, grants: [], media: [], receipt }),
   });
   const result = await reader.read("story");
   expect(result).toMatchObject({ kind: "published" });
@@ -73,8 +70,7 @@ test("public reading keeps the published bytes but reflects current Media metada
   record.alt = "Metadado alterado depois";
   const reader = createPublishedSubmissionReader({
     now: () => 100,
-    readPublication: async () => ({ article: { status: "published", receiptId: "operation", publishedAt: 100 }, grants: receipt.grants, receipt }),
-    readMedia: async () => [record],
+    readPublication: async () => ({ article: { status: "published", receiptId: "operation", publishedAt: 100 }, grants: receipt.grants, receipt, media: [record] }),
   });
   expect(await reader.read("story")).toMatchObject({
     kind: "published",
@@ -92,7 +88,7 @@ test("public reading follows the current Article time, including hiding an alrea
   const receipt = fixture.receipt;
   let now = 499;
   const article = { status: "published", receiptId: "operation", publishedAt: 500 };
-  const reader = createPublishedSubmissionReader({ now: () => now, readPublication: async () => ({ article, grants: [], receipt }), readMedia: async () => [] });
+  const reader = createPublishedSubmissionReader({ now: () => now, readPublication: async () => ({ article, grants: [], media: [], receipt }) });
   expect(await reader.read("story")).toEqual({ kind: "unavailable" });
   now = 500;
   expect(await reader.read("story")).toMatchObject({ kind: "published", publishedAt: 500 });
@@ -110,8 +106,7 @@ test("public reading exposes only the latest public update time and keeps correc
   ];
   const reader = createPublishedSubmissionReader({
     now: () => 800,
-    readPublication: async () => ({ article: { status: "published", receiptId: "operation", publishedAt: 100 }, grants: [], receipt }),
-    readMedia: async () => [],
+    readPublication: async () => ({ article: { status: "published", receiptId: "operation", publishedAt: 100 }, grants: [], media: [], receipt }),
   });
   expect(await reader.read("story")).toMatchObject({
     kind: "published",

@@ -86,6 +86,24 @@ describe("public page", () => {
 
 // Each D1 batch is a round trip to the primary; one per listed article took 21 of them, 3 s, in production.
 describe("round trips", () => {
+  test("an article reads its receipt, grants and current Media in one, ignoring what another operation was granted", async () => {
+    const ids = ["lead", "body"];
+    const grant = (operationId: string, mediaId: string, seed: string) => ({ operationId, articleId: "post", mediaId, revision: 1, digest: digest(seed) });
+    const grants = [grant("receipt", "lead", "a"), grant("receipt", "body", "b")];
+    await ok("import", [
+      media("lead", "a", "active"), media("body", "b", "active"), { kind: "media", id: "stray", body: { kind: "unknown", status: "active", createdAt: now } },
+      ...[...grants, grant("other", "stray", "c")].map(body => ({ kind: "publicationGrant", id: `${body.operationId.length}-${body.operationId}${body.mediaId}`, body })),
+      { kind: "publicationReceipt", id: "receipt", body: { operationId: "receipt", articleId: "post", status: "completed", grants,
+        content: { title: "x", body: "x", path: "/noticia/post/x", sources: [], media: [readerMedia("lead", "a"), readerMedia("body", "b")] } } },
+      article("post", { publishedAt: now - 5, publicationReceiptId: "receipt", mediaIds: ids }),
+    ]);
+
+    const read = await call("publicArticle", "post");
+
+    expect(read.value).toMatchObject({ kind: "published", content: { media: [readerMedia("lead", "a"), readerMedia("body", "b")] } });
+    expect(read.roundTrips).toBe(1);
+  });
+
   test("a Blog page reads its articles and their lead Media in two, whatever the number of articles", async () => {
     const ids = Array.from({ length: 12 }, (_, index) => `post-${String(index).padStart(2, "0")}`);
     await ok("import", ids.flatMap((id, index) => [

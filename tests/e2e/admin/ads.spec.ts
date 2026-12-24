@@ -89,6 +89,16 @@ test.describe("Admin Ads", () => {
       await expect(adminAdsPage.getAdRow(adFixture.title)).toBeVisible();
       await expect.poll(() => pageObject(page).getByRole("table").evaluate(table => table.parentElement!.scrollWidth - table.parentElement!.clientWidth)).toBe(0);
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = "200%";
+      });
+      await expect.poll(() => pageObject(page).getByRole("table").evaluate(table => table.parentElement!.scrollWidth - table.parentElement!.clientWidth)).toBe(0);
+      await expect.poll(() => adminAdsPage.getAdRow(adFixture.title).getByRole("cell").evaluateAll(cells =>
+        Math.min(...cells.map(cell => cell.firstElementChild!.clientWidth / cell.clientWidth)))).toBeGreaterThan(0.75);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      await page.evaluate(() => {
+        document.documentElement.style.removeProperty("font-size");
+      });
       await page.setViewportSize(desktop);
     });
 

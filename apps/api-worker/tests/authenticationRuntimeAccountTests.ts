@@ -180,6 +180,7 @@ test("a notice sent after the response does not lose the time that the request t
   }
   finally {
     vi.useRealTimers();
+    warn.mockRestore();
   }
 });
 

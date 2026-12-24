@@ -71,6 +71,7 @@ export function StackedCell({ label, children, className }: { label: string; chi
         @max-3xl:py-1.5
         @max-3xl:before:text-muted-foreground
         @max-3xl:before:content-[attr(data-label)]
+        @max-2xs:grid-cols-[minmax(0,1fr)]
       `, className)}
     >
       <div className="

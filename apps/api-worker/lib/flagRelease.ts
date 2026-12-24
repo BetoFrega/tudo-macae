@@ -1,3 +1,5 @@
+import { eventOrigin } from "./eventOrigin";
+
 export interface FlagshipBinding {
   getBooleanDetails(flagKey: string, defaultValue: boolean): Promise<{ value: boolean; errorCode?: string }>;
 }
@@ -13,7 +15,7 @@ type FlagEnvironment = { FLAGS?: FlagshipBinding; WORKERS_ENVIRONMENT?: string; 
 
 /** For an operation that must continue when Flagship fails: the feature closes and the failure is reported. */
 export async function flagReleasedOrClosed(env: FlagEnvironment, flagKey: string, correlationId: string | null): Promise<boolean> {
-  const report = (causeCode: string) => console.warn(JSON.stringify({ severity: "WARNING", event: "feature_flag_evaluation_failed", service: "api-worker", environment: env.WORKERS_ENVIRONMENT ?? "unknown", release: env.CF_VERSION_METADATA?.id ?? "unknown", correlationId, flagKey, outcome: "closed", causeCode }));
+  const report = (causeCode: string) => console.warn(JSON.stringify({ severity: "WARNING", event: "feature_flag_evaluation_failed", ...eventOrigin(env), correlationId, flagKey, outcome: "closed", causeCode }));
   if (!env.FLAGS) return false;
   try {
     const { value, errorCode } = await env.FLAGS.getBooleanDetails(flagKey, false);

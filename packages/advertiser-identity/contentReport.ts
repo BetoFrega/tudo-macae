@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { ModerationHide, ModerationRule } from "@tudomacae/ads/types";
-import { isHideConcealed, ModerationError, moderationHideSchema, moderationTargetSchema, type ModerationAudit, type ModerationNotice, type ModerationResult, type ModerationTarget, type ModerationTargetKind } from "./moderation";
+import { isHideConcealed, ModerationError, moderationDecisionSchema, moderationHideSchema, moderationTargetSchema, type ModerationAudit, type ModerationNotice, type ModerationResult, type ModerationTarget, type ModerationTargetKind } from "./moderation";
 
 export type ReportCategory = "fraud" | "prohibited" | "incorrect" | "spam" | "other" | "intimate" | "violence_against_women" | "child_safety";
 interface ReportCategoryRule {
@@ -25,6 +25,7 @@ export const reportCategories: Record<ReportCategory, ReportCategoryRule> = {
   violence_against_women: { label: "Violência contra a mulher", urgent: true, decideWithinMs: 24 * hour },
   child_safety: { label: "Exploração ou abuso de criança ou adolescente", urgent: true, preserves: true },
 };
+export const reportCategorySchema = z.enum(Object.keys(reportCategories) as [ReportCategory, ...ReportCategory[]], "Escolha o que aconteceu.");
 export const reportTextLimit = 1000;
 /** Refused submissions tell the person to wait; the network limit is all that holds back anonymous abuse. */
 export const reportLimits = { account: { window: 24 * 60 * 60, max: 10 }, network: { window: 60 * 60, max: 5 } };
@@ -38,17 +39,16 @@ export const reportsPerDecision = 100;
 export const anonymousReportSchema = moderationTargetSchema.extend({
   /** One per filled form, so sending it again after a lost answer finds the report instead of repeating it. */
   submissionId: z.uuid(),
-  category: z.enum(Object.keys(reportCategories) as [ReportCategory, ...ReportCategory[]], "Escolha o que aconteceu."),
+  category: reportCategorySchema,
   text: z.string().trim().min(1, "Conte o que aconteceu.").max(reportTextLimit, `Use até ${reportTextLimit} caracteres.`),
 });
 export const identifiedReportSchema = anonymousReportSchema.extend({ name: z.string().trim().min(1, "Informe seu nome.").max(120, "Use até 120 caracteres no nome.") });
-export const closeReportsSchema = moderationTargetSchema.extend({
+export const closeReportsSchema = moderationDecisionSchema.extend({
   reports: z.array(z.string().min(1).max(128)).min(1).max(reportsPerDecision),
   /** What the administrator saw: the outcome told to people must be the one the button named. */
   state: z.enum(["visible", "hidden", "trashed", "removed"]),
   /** Settles a hide that a report caused; required when there is one, because its rule and its notice were nobody's choice. */
   hide: moderationHideSchema.pick({ rule: true, withholdNotice: true }).extend({ /** The review request that the administrator read, by its time. */ reviewedAt: z.number().optional() }).optional(),
-  reason: z.string().trim().min(1, "Informe o motivo.").max(500, "Use até 500 caracteres no motivo."),
 });
 export type AnonymousReportInput = z.input<typeof anonymousReportSchema>;
 export type IdentifiedReportInput = z.input<typeof identifiedReportSchema>;

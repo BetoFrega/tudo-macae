@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { reportCategories, type ReportCategory } from "@tudomacae/advertiser-identity/contentReport";
+import { reportCategorySchema, type ReportCategory } from "@tudomacae/advertiser-identity/contentReport";
 import type { ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
 import type { ReportMode } from "./ContentReportFields";
 
@@ -8,7 +8,7 @@ export interface ReportAnswers { category: ReportCategory | undefined; mode: Rep
 const storageKey = "content-report-draft";
 const draftSchema = z.object({
   kind: z.enum(["business", "ad"]), id: z.string(),
-  category: z.enum(Object.keys(reportCategories) as [ReportCategory, ...ReportCategory[]]).optional(),
+  category: reportCategorySchema.optional(),
   mode: z.enum(["anonymous", "identified"]).optional(), name: z.string(), text: z.string(),
 });
 type ReportDraft = ReportAnswers & { kind: ModerationTargetKind; id: string };

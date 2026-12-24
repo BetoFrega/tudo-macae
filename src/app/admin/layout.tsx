@@ -45,7 +45,7 @@ type NavigationItems = React.ComponentProps<typeof AreaNavigation>["items"];
 const AdminNavigation = ({ items }: { items: NavigationItems }) => <AreaNavigation items={items} label="Navegação da Administração" />;
 
 /** Reports already received still need a decision after the release closes. */
-export async function OpenReportsNavigation({ items }: { items: NavigationItems }) {
+async function OpenReportsNavigation({ items }: { items: NavigationItems }) {
   const listed = await readOpenReports().then(({ groups }) => groups.length > 0, () => false);
   return <AdminNavigation items={listed ? [reportsNavigationItem, ...items] : items} />;
 }

@@ -33,7 +33,7 @@ function Option({ name, value, checked, onSelect, describedBy, children }: { nam
         onChange={onSelect}
         className="mt-1 size-4 shrink-0 accent-primary"
       />
-      <span>{children}</span>
+      <span className="min-w-0 wrap-anywhere">{children}</span>
     </label>
   );
 }
@@ -114,13 +114,13 @@ export function ReportAccountStep({ account, kind, id, onLeave }: { account: Rep
   if (account) return (
     <div className="space-y-3">
       <p>Confirme seu e-mail para enviar com identificação. É nele que você recebe a decisão. Suas respostas ficam guardadas nesta aba.</p>
-      <Button asChild className="min-h-11"><Link href={`/minha-conta/verificar-email?report=${encodeURIComponent(reportContinuation(kind, id))}`} onClick={onLeave}>Confirmar e-mail</Link></Button>
+      <Button asChild wrap className="min-h-11"><Link href={`/minha-conta/verificar-email?report=${encodeURIComponent(reportContinuation(kind, id))}`} onClick={onLeave}>Confirmar e-mail</Link></Button>
     </div>
   );
   return (
     <div className="space-y-3">
       <p>Entre na sua conta para enviar com identificação.</p>
-      <Button type="button" className="min-h-11" onClick={event => openLoginModal(() => router.refresh(), undefined, "report-content", event.currentTarget)}>Entrar ou criar conta</Button>
+      <Button type="button" wrap className="min-h-11" onClick={event => openLoginModal(() => router.refresh(), undefined, "report-content", event.currentTarget)}>Entrar ou criar conta</Button>
     </div>
   );
 }

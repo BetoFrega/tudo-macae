@@ -138,7 +138,7 @@ export function ContentReportForm({ kind, id, account }: { kind: ModerationTarge
               {mode === "identified" && <NameField id={`${fieldId}-name`} value={name} error={errorOf("name")} onChange={answer("name")} />}
               <TextField id={`${fieldId}-text`} value={text} error={errorOf("text")} onChange={answer("text")} />
               {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-              <Button type="submit" className="min-h-11" disabled={sending}>{sending ? "Enviando…" : "Enviar denúncia"}</Button>
+              <Button type="submit" wrap className="min-h-11" disabled={sending}>{sending ? "Enviando…" : "Enviar denúncia"}</Button>
             </>
           )}
     </form>

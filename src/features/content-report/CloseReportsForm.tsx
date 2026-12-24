@@ -72,7 +72,7 @@ export function CloseReportsForm({ kind, id, title, state, preventive, reports, 
       />
       {reports.length > reportsPerDecision && <p>{`Esta decisão encerra as ${reportsPerDecision} denúncias mais antigas. Ainda ficam na fila: ${reports.length - reportsPerDecision}.`}</p>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <Button type="button" className="min-h-11" disabled={pending !== undefined} aria-label={`${labels[state]}: ${title}`} onClick={() => void close()}>
+      <Button type="button" wrap className="min-h-11" disabled={pending !== undefined} aria-label={`${labels[state]}: ${title}`} onClick={() => void close()}>
         {pending ? "Registrando…" : labels[state]}
       </Button>
     </div>

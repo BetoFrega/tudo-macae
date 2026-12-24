@@ -197,12 +197,15 @@ test("nothing about the report pages leaves with the account", async () => {
     event: "$pageview",
     properties: {
       $current_url: "https://www.tudomacae.com.br/minha-conta/verificar-email?report=ad-1", $referrer: report, $prev_pageview_pathname: "/denunciar",
-      $web_vitals_LCP_event: { $current_url: report }, title: "Tudo Macaé",
+      $web_vitals_LCP_event: { $current_url: report }, $web_vitals_CLS_event: { $current_url: "https://www.tudomacae.com.br/minha-conta/verificar-email?report=ad-1", value: 0.1 }, title: "Tudo Macaé",
     },
     $set_once: { $initial_current_url: report },
   })).toEqual({
     event: "$pageview", $set_once: {},
-    properties: { $current_url: "https://www.tudomacae.com.br/minha-conta/verificar-email", title: "Tudo Macaé" },
+    properties: {
+      $current_url: "https://www.tudomacae.com.br/minha-conta/verificar-email", title: "Tudo Macaé",
+      $web_vitals_CLS_event: { $current_url: "https://www.tudomacae.com.br/minha-conta/verificar-email", value: 0.1 },
+    },
   });
   window.history.replaceState(null, "", "/denunciar?negocio=b");
   expect(beforeSend?.({ event: "$autocapture", properties: {} })).toBeNull();

@@ -66,6 +66,10 @@ function sanitizeAutomaticUrlProperties(input: Properties): Properties {
   for (const key of AUTOMATIC_URL_PROPERTIES) {
     properties[key] = sanitizePrivateUrl(properties[key]);
   }
+  // Each web vital repeats the page address inside its own object.
+  for (const key of Object.keys(properties).filter(name => name.startsWith("$web_vitals_") && name.endsWith("_event"))) {
+    properties[key] = JSON.parse(JSON.stringify(properties[key]), (_name, value: unknown) => sanitizePrivateUrl(value));
+  }
   for (const key of AUTOMATIC_PATHNAME_PROPERTIES) {
     if (typeof properties[key] === "string"
       && /^\/minha-conta\/perfis\/[^/]+\/concluido\/?$/u.test(properties[key])) {

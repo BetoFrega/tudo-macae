@@ -4,6 +4,7 @@ import { expect, test } from "../_helpers/fixtures";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { installUserSession, signInVerified } from "../_helpers/auth/helpers/authentication";
 import { showAdministratorMail } from "../_helpers/business/administratorMail";
+import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
 import { setLocalFlag } from "../_helpers/flagship";
 import { click, waitForHydration } from "../_helpers/click";
 
@@ -44,6 +45,7 @@ test("um visitante denuncia sem se identificar, uma pessoa identificada tira o N
     await click(pageObject(page).getByRole("button", { name: "Enviar denúncia" }));
     await expect(pageObject(page).getByRole("heading", { name: "Denúncia enviada" })).toBeVisible();
     await capture(page, testInfo, "02-visitante-enviou");
+    await expectEnlargedTextFits(page, [320, 390]);
     await page.goBack();
     await expect(await waitForHydration(pageObject(page).getByRole("radio", { name: /Sem me identificar/u }))).toBeVisible();
     await expect(pageObject(page).getByRole("button", { name: "Enviando…" })).toHaveCount(0);
@@ -56,6 +58,7 @@ test("um visitante denuncia sem se identificar, uma pessoa identificada tira o N
     await pageObject(page).getByLabel("Seu nome").fill("Ana Souza");
     await pageObject(page).getByLabel("O que está errado?").fill("A foto do perfil é minha e eu não autorizei.");
     await capture(page, testInfo, "04-notificacao-identificada");
+    await expectEnlargedTextFits(page, [320, 390]);
     await click(pageObject(page).getByRole("button", { name: "Enviar denúncia" }));
     await expect(pageObject(page).getByText("Enviamos uma confirmação para o seu e-mail.")).toBeVisible();
     expect((await page.goto(businessPath))!.status()).toBe(404);
@@ -68,6 +71,7 @@ test("um visitante denuncia sem se identificar, uma pessoa identificada tira o N
     await expect(business).toContainText("Prazo legal para decidir");
     await expect(business).toContainText("Ana Souza");
     await capture(adminPage, testInfo, "05-fila");
+    await expectEnlargedTextFits(adminPage, [320, 390], width => capture(adminPage, testInfo, `05-fila-ampliada-${width}`));
     await adminPage.setViewportSize({ width: 390, height: 844 });
     await capture(adminPage, testInfo, "06-fila-celular");
     await (await waitForHydration(business.getByLabel("Motivo", { exact: true }))).fill("A foto expõe uma pessoa sem autorização.");

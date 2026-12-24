@@ -32,7 +32,7 @@ async function Confirmation({ searchParams }: ReportSentPageProps) {
           Este envio não tirou o conteúdo do site. A nossa equipe vai analisar e decidir.
         </p>
       )}
-      <Button asChild variant="outline" className="mt-6 min-h-11"><Link href="/">Ir para a página inicial</Link></Button>
+      <Button asChild wrap variant="outline" className="mt-6 min-h-11"><Link href="/">Ir para a página inicial</Link></Button>
     </main>
   );
 }

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { preservedUntil, reportCategories, reportedContent, type ContentReportStore, type ReportCategory, type StoredContentReport } from "@tudomacae/advertiser-identity/contentReport";
+import { preservedUntil, reportCategories, reportCategorySchema, reportedContent, type ContentReportStore, type StoredContentReport } from "@tudomacae/advertiser-identity/contentReport";
 import type { ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
 import type { ClassifiedsPersistence, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import { asBody, persistenceLimits } from "@tudomacae/classifieds-persistence/records";
@@ -11,13 +11,13 @@ import { allRecords, jsonValue, parseStored } from "./classifiedsSupport";
 /** An audit, so the hourly expiry deletes a closed report once its `expiresAt` passes. */
 const namespace = "content_report";
 const schema = z.object({
-  targetKind: z.enum(["business", "ad"]), targetId: z.string(), title: z.string(), category: z.enum(Object.keys(reportCategories) as [ReportCategory, ...ReportCategory[]]),
+  targetKind: z.enum(["business", "ad"]), targetId: z.string(), title: z.string(), category: reportCategorySchema,
   text: z.string(), createdAt: z.number(), reporter: z.object({ accountId: z.string(), name: z.string() }).optional(),
   closed: z.object({ at: z.number(), outcome: z.enum(["kept", "hidden", "removed"]) }).optional(), expiresAt: z.number().optional(),
 });
 const reportOf = (record: StoredRecord): StoredContentReport => ({ ...parseStored(schema, record.body), id: record.id });
 
-/** Reports are few and leave after 180 days, so every read takes the whole namespace. */
+/** Every read takes the whole namespace: the open reports, which never expire, and the closed ones until their `expiresAt`. */
 async function reports(persistence: Pick<ClassifiedsPersistence, "page">) {
   return (await readBusinessCatalogSnapshot(() => allRecords(persistence, { kind: "audit", namespace }))).items.map(reportOf);
 }

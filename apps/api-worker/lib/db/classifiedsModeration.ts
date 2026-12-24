@@ -98,14 +98,14 @@ export function createClassifiedsModerationStore(persistence: ClassifiedsPersist
   };
 }
 
-/** Every photo the public could open while the target was visible; a Negócio's include those of its ads. */
-export async function publicPhotosOf(persistence: ClassifiedsPersistence, { kind, id }: { kind: "business" | "ad"; id: string }) {
-  const adPhotos = (records: StoredRecord[]) => records.flatMap(record => visibleAdImages(data(record).images).map(({ path }) => ({ ownerKind: "ad" as const, path })));
+/** The path of every photo the public could open while the target was visible; a Negócio's include those of its ads. */
+export async function publicPhotoPathsOf(persistence: ClassifiedsPersistence, { kind, id }: { kind: "business" | "ad"; id: string }) {
+  const adPhotos = (records: StoredRecord[]) => records.flatMap(record => visibleAdImages(data(record).images).map(({ path }) => path));
   const record = await persistence.read(kind === "ad" ? "ad" : "profile", id);
   if (!record) return [];
   if (kind === "ad") return adPhotos([record]);
   const { photoPath } = profileData(record);
-  return [...(photoPath ? [{ ownerKind: "profile" as const, path: photoPath }] : []), ...adPhotos((await allRecords(persistence, { kind: "ad", profileId: id })).items)];
+  return [...(photoPath ? [photoPath] : []), ...adPhotos((await allRecords(persistence, { kind: "ad", profileId: id })).items)];
 }
 
 const recordKey = ({ kind, id }: { kind: "business" | "ad"; id: string }) => [kind === "ad" ? "ad" : "profile", id] as const;

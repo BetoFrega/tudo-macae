@@ -46,9 +46,9 @@ test("photos that stay stored leave both cache layers, and a failure names its c
     targets.push(target);
     return { success, cause: "authorization", retryable: false };
   } } });
-  expect(await purge([{ path }])).toEqual([]);
+  expect(await purge([path])).toEqual([]);
   expect(targets.map(target => [target.layer, target.files])).toEqual([["worker", [workerSource]], ["resizing", [workerSource]]]);
   success = false;
-  expect(await purge([{ path }])).toEqual(["worker_authorization", "resizing_authorization"]);
+  expect(await purge([path])).toEqual(["worker_authorization", "resizing_authorization"]);
   expect(await purge([])).toEqual([]);
 });

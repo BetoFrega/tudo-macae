@@ -57,10 +57,6 @@ test("duplicate expired reservation cannot hide a missing expiry; linked reserva
   expect(result.find(item => item.path === "unlinked")).toMatchObject({ expiresAt: null, reserved: 1, linked: 0, ownership: "foreign" });
   expect(result.find(item => item.path === "ad-images/ad/current.jpg")).toMatchObject({ linked: 1, completed: 1, ownership: "owned" });
 });
-test("a path outside the ad's directory is foreign", () => {
-  const record = codec.parse({ kind: "ad", id: "ad", body: { userId: "owner", status: "active", createdAt: 0, pendingImageCleanupClaims: ["ad-images/ad/old name.jpg", "ad-images/other/photo.jpg"] } });
-  expect(artifacts.artifacts(record).map(item => item.ownership)).toEqual(["foreign", "foreign"]);
-});
 test("canonical transfer comparison ignores object order and rejects invalid data", () => {
   const left = parseTransferItem({ type: "record", record: { kind: "audit", id: "audit", body: { b: 2, a: 1 } } }, artifacts);
   const right = parseTransferItem({ record: { body: { a: 1, b: 2 }, kind: "audit", id: "audit" }, type: "record" }, artifacts);

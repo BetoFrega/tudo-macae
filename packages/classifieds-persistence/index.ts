@@ -39,6 +39,8 @@ export interface RecordQuery {
   auditedContent?: { kind: "business" | "ad"; id: string };
   /** Decisions that put hidden content back on the site at this time or later. */
   restoredSince?: number;
+  /** Intimate-content reports of this account that an administrator closed keeping the content on the site. */
+  keptIntimateReportsOf?: string;
   /** Content reports without a decision. */
   openReports?: true;
   normalizedTitle?: string;

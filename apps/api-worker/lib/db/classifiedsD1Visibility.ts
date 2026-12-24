@@ -33,18 +33,22 @@ function addHistoryFilter(filter: Filter, query: RecordQuery) {
   filter.where.push(administrativeHistory);
 }
 
-function addAuditFilters(filter: Filter, { kind, namespace, auditedContent, openReports, restoredSince }: RecordQuery) {
-  if (!auditedContent && !openReports && restoredSince === undefined) return;
-  if (kind !== "audit" || namespace === undefined) throw new TypeError("Filtro de auditoria inválido.");
+function addAuditFilters(filter: Filter, { kind, namespace, auditedContent, openReports, keptIntimateReportsOf, restoredSince }: RecordQuery) {
+  const before = filter.where.length;
   if (openReports) filter.where.push("json_type(body, '$.closed') IS NULL");
   if (auditedContent) {
     filter.where.push("json_extract(body, '$.targetKind') = ? AND json_extract(body, '$.targetId') = ?");
     filter.bindings.push(auditedContent.kind, identifier(auditedContent.id));
   }
+  if (keptIntimateReportsOf !== undefined) {
+    filter.where.push("json_extract(body, '$.category') = 'intimate' AND json_extract(body, '$.closed.outcome') = 'kept' AND json_extract(body, '$.reporter.accountId') = ?");
+    filter.bindings.push(keptIntimateReportsOf);
+  }
   if (restoredSince !== undefined) {
     filter.where.push("json_extract(body, '$.operation') = 'restore' AND json_extract(body, '$.createdAt') >= ?");
     filter.bindings.push(restoredSince);
   }
+  if (filter.where.length > before && (kind !== "audit" || namespace === undefined)) throw new TypeError("Filtro de auditoria inválido.");
 }
 
 export function addModerationFilters(filter: Filter, query: RecordQuery) {

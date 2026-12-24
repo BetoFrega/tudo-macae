@@ -13,7 +13,6 @@ import { allRecords, jsonValue, moderationSchema, parseStored, profileData } fro
 
 export const contentReportNamespace = "content_report";
 const moderationAuditNamespace = "content_moderation";
-const closedReport = z.object({ closed: z.object({ outcome: z.string() }) });
 const day = 24 * 60 * 60 * 1000;
 /** Published in section 6 of the Privacy Policy. The active hide also stays on the content itself, so it never outlives its reason. */
 const decisionRetentionMs = 730 * day;
@@ -110,12 +109,12 @@ export function createClassifiedsModerationStore(persistence: ClassifiedsPersist
   };
 }
 
-async function decidedAgainst(tx: Transaction, ref: { kind: ModerationTargetKind; id: string }, { reportId, unlessRestoredSince }: PreventiveHide) {
-  const [report, restored] = await Promise.all([
-    tx.read("audit", reportId, contentReportNamespace),
-    unlessRestoredSince !== undefined && restoredSince(tx, ref, unlessRestoredSince),
+async function decidedAgainst(tx: Transaction, { kind, id }: { kind: ModerationTargetKind; id: string }, { accountId, unlessRestoredSince }: PreventiveHide) {
+  const [kept, restored] = await Promise.all([
+    tx.page({ kind: "audit", namespace: contentReportNamespace, auditedContent: { kind, id }, keptIntimateReportsOf: accountId, limit: 1 }),
+    unlessRestoredSince !== undefined && restoredSince(tx, { kind, id }, unlessRestoredSince),
   ]);
-  return restored || closedReport.safeParse(report?.body).data?.closed.outcome === "kept";
+  return kept.items.length > 0 || restored;
 }
 
 /** One read, whatever the site's moderation history: the hide's transaction has few to spend. */

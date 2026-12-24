@@ -220,12 +220,14 @@ test("a restoration that lands while the same account reports again is not undon
   expect((await admin.read("reports.open", null) as Queue)[0]).toMatchObject({ state: "visible" });
 });
 
-test("a report closed before its own hide leaves the content on the site", async () => {
-  await save(profile(), category("category"));
+test.each(["own", "earlier"])("an administrator who closes the account's %s report before the hide keeps the content on the site", async (closed) => {
+  const id = { own: crypto.randomUUID(), earlier: crypto.randomUUID() };
+  const intimate = { ...content, category: "intimate", name: "Ana", text: "Sou eu na foto" };
+  // The hide of the earlier report failed, so the content is still public.
+  await save(profile(), category("category"), ...(closed === "own" ? [] : [{ kind: "audit", namespace: "content_report", id: id.earlier, body: { targetKind: content.kind, targetId: content.id, title: "Negócio", category: "intimate", text: "Sou eu na foto", createdAt: now, reporter: { accountId: "reader", name: "Ana" } } }]));
   const { admin, persistence } = await compose();
-  const submissionId = crypto.randomUUID();
-  const close = () => admin.write("reports.close", { ...content, state: "visible", reports: [submissionId], reason: "A imagem não é íntima" });
-  expect(await reportWhile(close, { submissionId, ...content, category: "intimate", name: "Ana", text: "Sou eu na foto" })).toEqual({ hidden: null });
+  const close = () => admin.write("reports.close", { ...content, state: "visible", reports: [id[closed as keyof typeof id]], reason: "A imagem não é íntima" });
+  expect(await reportWhile(close, { submissionId: id.own, ...intimate })).toEqual({ hidden: null });
   expect((await persistence.read("profile", content.id))?.body.moderation).toBeUndefined();
 });
 

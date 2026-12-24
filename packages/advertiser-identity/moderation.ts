@@ -81,16 +81,17 @@ export interface ModerationAudit {
   noticeWithheld?: true;
   at: number;
 }
-/** The content report behind a preventive hide. */
+/** The intimate-content report behind a preventive hide. */
 export interface PreventiveHide {
-  reportId: string;
-  /** When the same account first asked for the hide. */
+  /** Who reported; a decision to keep the content on the site answers every report of the account. */
+  accountId: string;
+  /** When the account first asked for the hide. */
   unlessRestoredSince?: number;
 }
 /** `moderation: null` shows the content again. */
 export interface ModerationChange { moderation: ModerationHide | null; audit: ModerationAudit }
 export interface ModerationStore {
-  /** Applies the state and its audit in one commit and resolves with the audit's history id; repeats `decide` on a concurrent write. `null` changes nothing. A `preventive` hide is refused as `changed` when an administrator kept the content on the site in answer to its report, or restored it at or after `unlessRestoredSince`. */
+  /** Applies the state and its audit in one commit and resolves with the audit's history id; repeats `decide` on a concurrent write. `null` changes nothing. A `preventive` hide is refused as `changed` when an administrator kept the content on the site in answer to a report of its account, or restored it at or after `unlessRestoredSince`. */
   change(ref: { kind: ModerationTargetKind; id: string }, decide: (target: ModerationTarget | null) => ModerationChange | null, preventive?: PreventiveHide): Promise<string | null>;
   /** Ads leaving or returning with their Negócio. */
   adsOf(businessId: string): Promise<string[]>;
@@ -163,7 +164,7 @@ export function createModeration(dependencies: { store: ModerationStore; now(): 
     return actor.uid;
   }
   return {
-    /** A `preventive` hide waits for an administrator, whose decision replaces its reason. It never undoes a decision already made about its report. */
+    /** A `preventive` hide waits for an administrator, whose decision replaces its reason. It never undoes a decision already made about a report of its account. */
     async hide(actor: { uid: string; admin: boolean }, input: unknown, preventive?: PreventiveHide) {
       const actorId = administrator(actor);
       if (!await dependencies.released()) throw new ModerationError("unavailable");

@@ -21,6 +21,11 @@ export function businessClaimPath(business: { id: string; title: string }) {
   return `${businessCanonicalPath(business)}/reivindicar`;
 }
 
+/** Where the owner of a claimable Business compares the page before asking for it. */
+export function businessClaimPreviewPath(business: { id: string; title: string }) {
+  return `${businessCanonicalPath(business)}/esta-pagina-e-sua`;
+}
+
 export function businessMetadataDescription(business: {
   title: string;
   description?: string;

@@ -19,12 +19,13 @@ import { AdvertiserContactList } from "@/features/advertiser-profile/components/
 import { BusinessNavigationFocusHeading } from "@/features/business/BusinessNavigationFocus";
 import { BusinessContestLink } from "@/features/business-claim/BusinessContestLink";
 import { BusinessFavorite } from "@/features/business-favorite/BusinessFavorite";
+import { releasedClaimEntryPath } from "@/features/business-claim/releasedClaimEntryPath";
 import { businessReferralProgramVisible } from "@/integrations/advertiser-identity/businessReferralVisibility";
 import type { Category } from "@tudomacae/categories/model";
 import { getCategories } from "@/features/categories/actions/getCategories";
 import { resolveBusinessActivities } from "@tudomacae/advertiser-identity/resolveBusinessActivities";
 import { getBusinessReferralPartnersUseCase, getBusinessUseCase } from "@/packages/classifieds-api";
-import { businessCanonicalPath, businessClaimPath, businessMetadataDescription } from "@tudomacae/advertiser-identity/businessPresentation";
+import { businessCanonicalPath, businessMetadataDescription } from "@tudomacae/advertiser-identity/businessPresentation";
 import { connection } from "next/server";
 import { cache, Suspense } from "react";
 import { Loading } from "@/components/ui/loading";
@@ -69,12 +70,12 @@ export async function BusinessContent({ params, searchParams }: BusinessPageProp
   await connection();
   const { id, slug } = await params;
   if (!isPublicAdProfileId(id)) notFound();
-  const query = await searchParams;
-  const cursor = query.adCursor;
-  const [business, categories, adPage] = await Promise.all([
+  const { adCursor: cursor } = await searchParams;
+  const [business, categories, adPage, claimEntryPath] = await Promise.all([
     readBusiness(id),
     getCategories(),
     recoverAdPage(() => listAdsByProfilePage(id, cursor)),
+    releasedClaimEntryPath(),
   ]);
   if (!business) notFound();
   const canonicalPath = businessCanonicalPath(business);
@@ -170,7 +171,7 @@ export async function BusinessContent({ params, searchParams }: BusinessPageProp
             <div className="mt-4">
               <BusinessAdministrationStatus isClaimable={business.isClaimable === true} />
             </div>
-            {business.isClaimable === true && <BusinessClaimInvite href={businessClaimPath(business)} Link={IdentityAppLink} />}
+            {business.isClaimable === true && <BusinessClaimInvite href={claimEntryPath(business)} Link={IdentityAppLink} />}
           </div>
         </header>
 

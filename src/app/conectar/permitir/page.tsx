@@ -1,9 +1,12 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { forbidden, unauthorized } from "next/navigation";
 import { Loading } from "@/components/ui/loading";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { ConnectorConsent } from "@/features/authentication/connector/ConnectorConsent";
 import { redirectHost, searchParamsOf } from "@/features/authentication/connector/authorizationQuery";
+
+export const metadata: Metadata = { title: "Conectar | Tudo Macaé" };
 
 /** The OAuth consent page. Only administrators may publish through the connector, so others stop here. */
 export default function ConnectorConsentPage({ searchParams }: PageProps<"/conectar/permitir">) {

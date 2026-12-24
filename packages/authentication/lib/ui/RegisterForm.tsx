@@ -111,7 +111,7 @@ export function RegisterForm({
       className="space-y-4 py-4"
     >
       <div className="space-y-2">
-        <Label htmlFor="register-email">Email</Label>
+        <Label htmlFor="register-email">E-mail</Label>
         <Input
           id="register-email"
           name="email"
@@ -127,7 +127,8 @@ export function RegisterForm({
 
       <div className="space-y-2">
         <Label htmlFor="register-password">Senha</Label>
-        <PasswordInput id="register-password" name="new-password" autoComplete="new-password" value={password} onChange={setPassword} />
+        <PasswordInput id="register-password" name="new-password" autoComplete="new-password" value={password} onChange={setPassword} describedBy="register-password-hint" />
+        <p id="register-password-hint" className="text-sm text-muted-foreground">Use pelo menos 6 caracteres.</p>
       </div>
 
       <div className="flex items-start gap-3 py-1">

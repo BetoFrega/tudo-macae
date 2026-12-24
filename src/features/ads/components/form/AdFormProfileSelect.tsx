@@ -63,7 +63,7 @@ export function AdFormProfileSelect({ form, profiles, profileManagementHref, con
             <SelectContent>
               {profiles.map(profile => (
                 <SelectItem key={profile.id} value={profile.id!}>
-                  {profile.title || "Perfil Padrão"}
+                  {profile.title || "Sem nome"}
                 </SelectItem>
               ))}
             </SelectContent>

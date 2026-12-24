@@ -1,6 +1,5 @@
 import { expect, test } from "vitest";
 import { photoLeaseMs, PhotoError } from "../index";
-import { createPhotoTransfer } from "../transfer";
 import { fixture, actor, upload } from "./fixture";
 
 test("retirement denies reads before purge completes and rejects a delayed upload", async () => {
@@ -62,16 +61,11 @@ test("a replacement preserves unmanaged and foreign-owned previous photos", asyn
   await expect(f.lifecycle.upload(actor, { ...upload("profile"), expectedRevision: 3 })).resolves.toMatchObject({ status: "linked" });
   expect(f.records.get(other.path)?.status).toBe("linked");
 });
-test.each(["negócio 1", "x".repeat(200)])("legacy Ad identifiers retain upload and transfer ownership (%s)", async (id) => {
+test.each(["negócio 1", "x".repeat(200)])("an Ad id that is long or not ASCII still receives photos (%s)", async (id) => {
   const f = fixture();
-  const owner = f.owner("ad", id);
-  const request = { ...upload(), ownerId: id };
-  const uploaded = await f.lifecycle.upload(actor, request);
+  f.owner("ad", id);
+  const uploaded = await f.lifecycle.upload(actor, { ...upload(), ownerId: id });
   expect(await f.lifecycle.read(uploaded.path, actor)).toMatchObject({ mimeType: "image/png" });
-  const path = `ad-images/${id}/historical.png`;
-  f.owners.set(`ad:${id}`, { ...f.owners.get(`ad:${id}`)!, images: [{ id: "photo", path, order: 0, pending: false }] });
-  const transfer = createPhotoTransfer({ ...f.dependencies, source: async () => ({ bytes: request.bytes, generation: "source", mimeType: "image/png" }) });
-  await expect(transfer.importItem({ ...request, expectedRevision: owner.revision + 2, path, id: "photo", size: request.bytes.length, digest: await f.dependencies.digest(request.bytes), sourceGeneration: "source" }, false)).resolves.toMatchObject({ status: "imported", path });
 });
 test("a 212-character Profile identifier remains valid for a new photo", async () => {
   const f = fixture();

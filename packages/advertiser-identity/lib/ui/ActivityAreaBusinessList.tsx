@@ -1,3 +1,4 @@
+import { presentAdText } from "@tudomacae/ads/adText";
 import { ArrowRight, User } from "lucide-react";
 import type { IdentityLink } from "./rendering";
 import { IdentityAvatar } from "./IdentityAvatar";
@@ -29,7 +30,7 @@ export function ActivityAreaBusinessList({
   return (
     <section
       id="negocios"
-      className="mt-12 scroll-mt-24"
+      className="mt-12"
       aria-labelledby="activity-area-businesses-title"
     >
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
@@ -95,7 +96,7 @@ export function ActivityAreaBusinessList({
               </div>
               {business.description && (
                 <p className="line-clamp-3 text-sm text-muted-foreground">
-                  {business.description}
+                  {presentAdText(business.description)}
                 </p>
               )}
               <BusinessAdministrationStatus

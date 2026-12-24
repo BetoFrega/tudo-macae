@@ -70,12 +70,12 @@ export function useProfilePhoto(initialPhotoUrl?: string) {
       if (!uploadResult.success && uploadResult.reason === "invalid_photo") {
         uploadIntent.current = null;
         removePhoto();
-        setUploadError(`O Perfil foi salvo, mas a foto não foi enviada: ${uploadResult.error}`);
+        setUploadError(`O cadastro foi salvo, mas a foto não foi enviada: ${uploadResult.error}`);
         setPendingPhotoUpload(null);
         return false;
       }
       if (!uploadResult.success) {
-        setUploadError(`O Perfil foi salvo, mas a foto não foi enviada: ${uploadResult.error}`);
+        setUploadError(`O cadastro foi salvo, mas a foto não foi enviada: ${uploadResult.error}`);
         setPendingPhotoUpload(target);
         return false;
       }
@@ -84,7 +84,7 @@ export function useProfilePhoto(initialPhotoUrl?: string) {
     }
     catch (error) {
       console.error("Error uploading profile photo:", error);
-      setUploadError("O Perfil foi salvo, mas a foto não foi enviada. Tente novamente.");
+      setUploadError("O cadastro foi salvo, mas a foto não foi enviada. Tente novamente.");
       setPendingPhotoUpload(target);
       return false;
     }

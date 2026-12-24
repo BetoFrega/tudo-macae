@@ -2,12 +2,12 @@ import { z } from "zod";
 import type { EditorialPersistence, RecordBody, StoredRecord, Transaction } from "@tudomacae/editorial-persistence";
 import type { ArticleReaderContent } from "@tudomacae/editorial-blog/articleReader";
 import type { PublicArticleIndexCandidate } from "@tudomacae/editorial-blog/articleDistribution";
-import { blogHeaderMediaIds, blogOperationId, blogPublicationReceipt, legacyBlogContent, uniqueSources } from "@tudomacae/editorial-blog/blogRecords";
+import { blogHeaderMediaIds, blogOperationId, blogPublicationReceipt } from "@tudomacae/editorial-blog/blogRecords";
 import type { BlogDependencies, BlogPost, BlogPostSummary } from "@tudomacae/editorial-blog/blog";
-import { publicEditorName } from "@tudomacae/editorial-blog/editorName";
 import { retirementKeys } from "@tudomacae/editorial-blog/mediaCleanup";
 import type { Media } from "@tudomacae/media/model";
 import type { MediaPublicationGrant } from "@tudomacae/media/publicationGrants";
+import { grantId, grantSchema } from "./editorialPublicBlog";
 import { createLegacySourcePermissions } from "./editorialSourcePermissions";
 import { mediaRecord, parseStoredMedia, readPages, recordBody, toMedia, transactMedia } from "./editorialMedia";
 
@@ -17,53 +17,20 @@ const corrections = z.array(z.object({ summary: z.string(), createdAt: z.number(
 // Legacy Redação articles keep their own fields; only those the Blog reads are checked.
 const articleSchema = z.looseObject({
   status: z.string(), createdAt: z.number(), updatedAt: z.number(), revision: z.number().int().nonnegative().optional(),
-  blog: z.boolean().optional(), blogContent: content.optional(), title: z.string(), body: z.string().optional(), slug: z.string().optional(),
-  publishedAt: z.number().optional(), publishedBy: z.string().optional(), createdBy: z.string().optional(), storyId: z.string().optional(),
-  mediaIds: z.array(z.string()).optional(), leadMediaId: z.string().nullable().optional(), legacyHeaderMediaIds: z.array(z.string()).optional(),
-  publicationReceiptId: z.string().optional(), pendingMediaPurges: z.array(z.string()).optional(),
-}).refine(data => data.body !== undefined || data.blogContent !== undefined, "article without text");
-const receiptSchema = z.looseObject({ content: content.optional(), corrections: corrections.optional() });
-const grantSchema = z.object({ operationId: z.string(), submissionId: z.string().optional(), articleId: z.string(), mediaId: z.string(), revision: z.number().int().nonnegative(), digest: z.string() });
+  blog: z.boolean().optional(), blogContent: content, title: z.string(),
+  publishedAt: z.number().optional(), publishedBy: z.string().optional(), createdBy: z.string().optional(),
+  mediaIds: z.array(z.string()).optional(), publicationReceiptId: z.string().optional(), pendingMediaPurges: z.array(z.string()).optional(),
+});
+const receiptSchema = z.looseObject({ corrections: corrections.optional() });
 type ArticleData = z.infer<typeof articleSchema>;
-
-/** Live roles and public names stay with the identity owner; the store only asks. */
-export interface BlogIdentity {
-  isOperator(id: string): Promise<boolean>;
-  displayName(id: string): Promise<string | undefined>;
-}
 
 const pageSize = 20;
 /** Other Redação articles keep shapes the Blog never reads, so they are skipped before validation. */
 const isBlogArticle = (record: StoredRecord) => Boolean(record.body.blog) || Number.isFinite(record.body.publishedAt);
-const grantId = (grant: Pick<MediaPublicationGrant, "operationId" | "mediaId">) => `${grant.operationId.length}-${grant.operationId}${grant.mediaId}`;
 const isScheduled = (data: ArticleData, now: number) => data.status === "published" && (data.publishedAt ?? 0) > now;
 const articleData = (record: StoredRecord) => parseStoredMedia(articleSchema, record.body);
 
-/** Story, capture and source records are retired Redação data imported as `legacy`, so they never change under a decision. */
-function createLegacyAttribution(persistence: Pick<EditorialPersistence, "read">, identity: BlogIdentity) {
-  const legacy = async (collection: string, id: unknown) => typeof id === "string" && id ? (await persistence.read("legacy", id, collection))?.body : undefined;
-  async function captureSource(capture: RecordBody) {
-    const source = await legacy("news_sources", capture.sourceId);
-    const url = source?.canonicalUrl ?? source?.url ?? capture.sourceUrl;
-    return { name: typeof source?.name === "string" ? source.name : "Referência", ...(typeof url === "string" && url ? { url } : {}) };
-  }
-  async function storySources(storyId: string) {
-    const story = await legacy("news_stories", storyId);
-    const captureIds = Array.isArray(story?.captureIds) ? story.captureIds : [];
-    const captures = await Promise.all(captureIds.map(captureId => legacy("news_captures", captureId)));
-    const sources = await Promise.all(captures.filter(item => item !== undefined).map(captureSource));
-    return uniqueSources(sources);
-  }
-  return async function attribute(data: ArticleData, content: ArticleReaderContent) {
-    let attributed = content;
-    if (data.storyId) attributed = { ...attributed, sources: await storySources(data.storyId) };
-    if (!data.publishedBy) return attributed;
-    const editorName = publicEditorName(await identity.displayName(data.publishedBy).catch(() => undefined));
-    return editorName ? { ...attributed, editorName } : attributed;
-  };
-}
-
-/** Corrections come from the receipt; those stored in the article exist in more than one shape and are never read. */
+/** The receipt's corrections win; the article's own `corrections` field exists in more than one shape and is never read. */
 const correctionsOf = (receipt: z.infer<typeof receiptSchema> | null) => (receipt?.corrections ? { corrections: receipt.corrections } : {});
 
 function postFrom(id: string, data: ArticleData, content: ArticleReaderContent, now: number): BlogPost {
@@ -75,9 +42,9 @@ function postFrom(id: string, data: ArticleData, content: ArticleReaderContent, 
     ...(isScheduled(data, now) ? { scheduled: true } : {}) };
 }
 
-/** Keeps the fields the Blog does not own; an absent `publishedAt` is removed, and the text lives only in `blogContent`. */
+/** Keeps the fields the Blog does not own; an absent `publishedAt` is removed. */
 function articleBody(previous: RecordBody | undefined, articleId: string, post: BlogPost, pendingMediaPurges: string[]) {
-  const { publishedAt: _publishedAt, body: _body, ...kept } = previous ?? {};
+  const { publishedAt: _publishedAt, ...kept } = previous ?? {};
   return recordBody({
     ...kept,
     blog: true, blogContent: post.content, id: articleId, storyId: typeof previous?.storyId === "string" ? previous.storyId : articleId,
@@ -94,8 +61,7 @@ function articleBody(previous: RecordBody | undefined, articleId: string, post: 
 }
 
 /** Blog records over the editorial D1: the article, its receipt, Media grants and staged activation commit together. */
-export function createBlogStore(persistence: EditorialPersistence, identity: BlogIdentity, now: () => number): Omit<BlogDependencies, "now" | "newId" | "synchronize"> {
-  const attribute = createLegacyAttribution(persistence, identity);
+export function createBlogStore(persistence: EditorialPersistence, now: () => number): Omit<BlogDependencies, "isOperator" | "now" | "newId" | "synchronize"> {
   const permissions = createLegacySourcePermissions(persistence);
   async function readPost(reader: Reader, article: StoredRecord | null): Promise<BlogPost | null> {
     if (!article) return null;
@@ -103,9 +69,7 @@ export function createBlogStore(persistence: EditorialPersistence, identity: Blo
     const data = articleData(article);
     const stored = data.publicationReceiptId ? await reader.read("publicationReceipt", data.publicationReceiptId) : null;
     const receipt = stored ? parseStoredMedia(receiptSchema, stored.body) : null;
-    let content: ArticleReaderContent = data.blogContent ?? receipt?.content ?? legacyBlogContent(article.id, { ...data, body: data.body! });
-    if (!receipt) content = await attribute(data, content);
-    content = { ...content, legacyHeaderMediaIds: blogHeaderMediaIds(content, data), ...correctionsOf(receipt) };
+    const content = { ...data.blogContent, legacyHeaderMediaIds: blogHeaderMediaIds(data.blogContent, data), ...correctionsOf(receipt) };
     return postFrom(article.id, data, content, now());
   }
   async function previousGrants(tx: Transaction, articleId: string) {
@@ -121,7 +85,6 @@ export function createBlogStore(persistence: EditorialPersistence, identity: Blo
     return listed;
   }
   return {
-    isOperator: id => identity.isOperator(id),
     read: id => persistence.snapshot(async reader => readPost(reader, await reader.read("article", id))),
     async list(cursor) {
       const boundary = cursor && /^[a-zA-Z0-9_-]{1,128}$/.test(cursor) ? await persistence.read("article", cursor) : null;

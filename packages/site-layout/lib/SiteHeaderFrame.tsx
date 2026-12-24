@@ -10,7 +10,13 @@ interface SiteHeaderFrameProps {
 
 export function SiteHeaderFrame({ brand, desktopNavigation, actions, contextRail, mobileContextRail }: SiteHeaderFrameProps) {
   return (
-    <header className="sticky top-0 z-50 border-b bg-background shadow-sm">
+    <header
+      data-site-header
+      className="
+        relative top-0 z-50 border-b bg-background shadow-sm
+        [@media(min-height:30rem)]:sticky
+      "
+    >
       <div className="
         container mx-auto px-3
         lg:px-4

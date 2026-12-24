@@ -6,6 +6,7 @@ import { Loading } from "@/components/ui/loading";
 import AdList from "@/features/ads/components/AdList";
 import { getCategories } from "@/features/categories/actions/getCategories";
 import { BusinessCreationButton } from "@/features/business/BusinessCreationCta";
+import { SiteSearchForm } from "@/components/site-search/SiteSearchForm";
 import { HomepageCategoryNav } from "@/features/navigation/HomepageCategoryNav";
 
 import { siteSearchResultTypeMeta } from "@tudomacae/site-search/search";
@@ -25,7 +26,7 @@ export default function Home() {
         id="classificados"
         aria-labelledby="home-discovery"
         className="
-          scroll-mt-36 border-t border-foreground/20 py-8
+          border-t border-foreground/20 py-8
           sm:py-10
         "
       >
@@ -41,7 +42,7 @@ export default function Home() {
               Encontre em Macaé
             </h1>
             <p className="mt-2 max-w-2xl text-base/7 text-muted-foreground">
-              Escolha uma categoria para conhecer negócios locais e ver anúncios publicados agora.
+              Busque pelo nome ou escolha uma categoria para conhecer negócios locais e ver anúncios publicados agora.
             </p>
           </div>
           <Link
@@ -56,6 +57,7 @@ export default function Home() {
             <ArrowUpRight aria-hidden="true" className="size-4" />
           </Link>
         </div>
+        <SiteSearchForm surface="home" className="mb-7 max-w-2xl" />
         <div className="
           rounded-2xl bg-muted/60 p-5
           sm:p-7
@@ -77,7 +79,7 @@ export default function Home() {
             lg:col-span-8
           "
           >
-            <h3 className="mb-5 text-xl font-semibold">Anúncios recentes</h3>
+            <h2 className="mb-5 text-xl font-semibold">Anúncios recentes</h2>
             <div className="[&>div]:lg:grid-cols-2">
               <Suspense fallback={<Loading />}>
                 <AdList />
@@ -104,12 +106,12 @@ function HomePublishingCta() {
       "
       data-homepage-publish-cta
     >
-      <h3
+      <h2
         data-homepage-publish-cta-title
         className="max-w-xs text-2xl font-semibold tracking-tight"
       >
         Seu negócio pode aparecer aqui.
-      </h3>
+      </h2>
       <p
         data-homepage-publish-cta-description
         className="mt-3 max-w-sm text-base"

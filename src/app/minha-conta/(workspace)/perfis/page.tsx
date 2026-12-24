@@ -1,4 +1,5 @@
-import { Eye, LoaderCircle, Pencil, Plus, Trash2, User, Users } from "lucide-react";
+import type { Metadata } from "next";
+import { LoaderCircle, Pencil, Plus, Trash2, User, Users } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@tudomacae/react-primitives/avatar";
@@ -7,6 +8,8 @@ import { Card, CardContent, CardFooter, CardHeader } from "@tudomacae/react-prim
 import { getTrashedAdvertiserProfiles, getUserAdvertiserProfiles } from "@/features/advertiser-profile/actions/getUserAdvertiserProfiles";
 import { RestoreProfileButton, TrashProfileButton } from "@/features/advertiser-profile/components/ProfileTrashControls";
 import { assessBusinessReferralsUseCase, assessBusinessesUseCase } from "@/packages/classifieds-api";
+import { CatalogVisibility } from "@/features/advertiser-profile/components/CatalogVisibility";
+import { SavedProfileNotice } from "@/features/advertiser-profile/components/SavedProfileNotice";
 import { ModerationNotice } from "@/features/moderation/ModerationNotice";
 import { identityTrashPurgeAt } from "@tudomacae/advertiser-identity/identityTrash";
 import { formatSaoPauloDate } from "@tudomacae/civil-time";
@@ -17,7 +20,9 @@ import { BusinessPromotionKit } from "@/features/business/BusinessPromotion";
 import { promotedBusiness } from "@tudomacae/advertiser-identity/businessPromotion";
 import { businessCanonicalPath, businessMissingRequirements } from "@tudomacae/advertiser-identity/businessPresentation";
 
-export default async function AdvertiserProfilesPage() {
+export const metadata: Metadata = { title: "Meus negócios | Tudo Macaé" };
+
+export default function AdvertiserProfilesPage({ searchParams }: PageProps<"/minha-conta/perfis">) {
   return (
     <main className="
       container mx-auto max-w-6xl px-4 py-8
@@ -34,7 +39,7 @@ export default async function AdvertiserProfilesPage() {
           sm:text-3xl
         "
         >
-          Meus Perfis de Anunciante
+          Meus negócios
         </h1>
         <Button
           asChild
@@ -45,7 +50,7 @@ export default async function AdvertiserProfilesPage() {
         >
           <Link href="/minha-conta/perfis/novo">
             <Plus aria-hidden="true" />
-            Criar Novo Perfil
+            Criar negócio
           </Link>
         </Button>
       </div>
@@ -68,6 +73,7 @@ export default async function AdvertiserProfilesPage() {
         </div>
       )}
       >
+        <SavedProfileNotice searchParams={searchParams} />
         <UserProfiles />
         <TrashedProfiles />
       </Suspense>
@@ -107,7 +113,7 @@ const UserProfiles = async () => {
         >
           <Users aria-hidden="true" className="size-8 text-muted-foreground" />
           <p className="max-w-sm leading-relaxed text-muted-foreground">
-            Você ainda não tem nenhum perfil de anunciante.
+            Você ainda não tem nenhum cadastro. Crie seu negócio ou perfil pessoal para publicar anúncios.
           </p>
         </div>
       )}
@@ -132,7 +138,7 @@ const TrashedProfiles = async () => {
         Lixeira
       </h2>
       <p className="mt-2 max-w-2xl text-sm/relaxed text-muted-foreground">
-        Estes perfis e os anúncios deles não aparecem no site. Restaure um perfil para ele voltar como estava.
+        O que está aqui e os anúncios ligados não aparecem no site. Restaure para voltar como estava.
       </p>
       <ul className="
         mt-6 grid gap-6
@@ -141,7 +147,7 @@ const TrashedProfiles = async () => {
       "
       >
         {trashed.map((profile) => {
-          const title = profile.title || "Perfil Padrão";
+          const title = profile.title || "Sem nome";
           return (
             <li key={profile.id}>
               <Card
@@ -184,7 +190,7 @@ function ProfileCard({ profile, business, missing, referral, store }: {
   referral: ReferralProgress | undefined;
   store: boolean;
 }) {
-  const title = profile.title || "Perfil Padrão";
+  const title = profile.title || "Sem nome";
   return (
     <Card
       role="article"
@@ -199,12 +205,14 @@ function ProfileCard({ profile, business, missing, referral, store }: {
               <User aria-hidden="true" className="size-6" />
             </AvatarFallback>
           </Avatar>
-          <h2 className="
-            min-w-0 self-center text-lg/snug font-semibold wrap-anywhere
-          "
-          >
-            {title}
-          </h2>
+          <div className="min-w-0 self-center">
+            <h2 className="text-lg/snug font-semibold wrap-anywhere">{title}</h2>
+            {profile.identityType === "personal" && (
+              <p className="text-sm text-muted-foreground">
+                Perfil pessoal
+              </p>
+            )}
+          </div>
         </div>
       </CardHeader>
       <CardContent className="flex flex-1 flex-col gap-4">
@@ -227,34 +235,6 @@ function ProfileCard({ profile, business, missing, referral, store }: {
         <TrashProfileButton profileId={profile.id} title={title} />
       </CardFooter>
     </Card>
-  );
-}
-
-function CatalogVisibility({ visible, missing }: {
-  visible: boolean;
-  missing: Parameters<typeof businessMissingRequirements>[0];
-}) {
-  if (visible) {
-    return (
-      <p className="flex items-center gap-2 text-sm text-primary">
-        <Eye aria-hidden="true" className="size-4 shrink-0" />
-        Visível no catálogo
-      </p>
-    );
-  }
-  // Nothing is missing, so the profile is hidden and its owner must not be told.
-  if (missing.length === 0) return null;
-  return (
-    <p className="
-      rounded-md bg-muted px-3 py-2 text-sm/relaxed wrap-anywhere
-      text-foreground
-    "
-    >
-      Para aparecer no catálogo, falta:
-      {" "}
-      {businessMissingRequirements(missing)}
-      .
-    </p>
   );
 }
 

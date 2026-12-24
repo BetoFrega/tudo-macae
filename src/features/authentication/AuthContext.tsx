@@ -99,7 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       opensOnRegistration: purpose => purpose === "create-business" || purpose === "claim-business",
       describeLogin(mode, purpose) {
         if (mode === "forgot-password")
-          return "Digite seu email para receber um link de recuperação.";
+          return "Digite seu e-mail para receber um link de recuperação.";
         if (mode === "login")
           return "Atualizamos o acesso. Se sua conta já existia, use “Esqueceu a senha?” para definir uma nova senha pelo e-mail cadastrado.";
         if (purpose === "claim-business")

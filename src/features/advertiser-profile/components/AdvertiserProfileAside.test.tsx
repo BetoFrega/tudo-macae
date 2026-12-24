@@ -121,7 +121,7 @@ describe("AdvertiserProfileAside", () => {
       adId: "ad-1",
       sourcePath: "/anuncio/ad-1/bicicleta",
     }));
-    expect(screen.getByRole("link", { name: "Ver negócio completo" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Ver página do anunciante" })).toHaveAttribute(
       "href",
       "/negocio/profile-1/loja-do-joao",
     );

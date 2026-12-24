@@ -59,7 +59,7 @@ export interface EditorialMediaIngestionDependencies {
 
 export function createEditorialMediaIngestion(dependencies: EditorialMediaIngestionDependencies) {
   async function prepare(caller: EditorialMediaCaller, input: PrepareMediaUploadInput) {
-    const details = mutationDetails(caller);
+    const details = mediaMutationCallerDetails(caller);
     await dependencies.authorize(details);
     return prepareWithDetails(details, input);
   }
@@ -77,7 +77,7 @@ export function createEditorialMediaIngestion(dependencies: EditorialMediaIngest
   }
 
   async function finalize(caller: EditorialMediaCaller, input: FinalizeMediaUploadInput) {
-    const details = mutationDetails(caller);
+    const details = mediaMutationCallerDetails(caller);
     await dependencies.authorize(details);
     return finalizeWithDetails(details, input);
   }
@@ -99,7 +99,7 @@ export function createEditorialMediaIngestion(dependencies: EditorialMediaIngest
   }
 
   async function get(caller: EditorialMediaCaller, id: string) {
-    const details = mutationDetails(caller);
+    const details = mediaMutationCallerDetails(caller);
     await dependencies.authorize(details);
     const intent = await dependencies.read(details, id);
     return {
@@ -112,7 +112,7 @@ export function createEditorialMediaIngestion(dependencies: EditorialMediaIngest
   }
 
   async function reconcile(caller: EditorialMediaCaller, id: string) {
-    const details = mutationDetails(caller);
+    const details = mediaMutationCallerDetails(caller);
     await dependencies.authorize(details);
     const intent = await dependencies.read(details, id);
     return intent.operation === "prepare"
@@ -121,7 +121,7 @@ export function createEditorialMediaIngestion(dependencies: EditorialMediaIngest
   }
 
   async function search(caller: EditorialMediaCaller, input: SearchMediaUploadInput) {
-    const details = mutationDetails(caller);
+    const details = mediaMutationCallerDetails(caller);
     await dependencies.authorize(details);
     const parsed = searchMediaUploadSchema.safeParse(input);
     if (!parsed.success) throw new MediaIngestionError("validationFailed", "Informe filtros e paginação válidos para Mídia.");
@@ -151,8 +151,4 @@ export function createEditorialMediaIngestion(dependencies: EditorialMediaIngest
   }
 
   return { prepare, finalize, get, reconcile, search };
-}
-
-function mutationDetails(caller: EditorialMediaCaller): EditorialMediaMutationCallerDetails {
-  return mediaMutationCallerDetails(caller);
 }

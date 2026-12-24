@@ -8,7 +8,7 @@ import type { ClassifiedsReadOperation, ClassifiedsWriteOperation } from "@tudom
 import type { BusinessClaimMail } from "./businessClaimMail";
 import type { ClassifiedsActor } from "./classifiedsCapabilities";
 import { recordNoticeFailures } from "./db/classifiedsAdministratorDigest";
-import { createClassifiedsHistorySource, createClassifiedsModerationStore, deletionHistoryId, isNoticeWithheld, markNoticesFailed, photoPurgeStart, publicPhotosOf, setPhotoPurge } from "./db/classifiedsModeration";
+import { createClassifiedsHistorySource, createClassifiedsModerationStore, deletionHistoryId, isNoticeWithheld, markNoticesFailed, photoPurgeStart, publicPhotoPathsOf, setPhotoPurge } from "./db/classifiedsModeration";
 import { isSyntheticJourneyEmail } from "./humanChallenge";
 import { moderationMails } from "./moderationMail";
 import { noticeCause } from "./noticeCause";
@@ -18,7 +18,7 @@ export interface ModerationAccounts {
   find(ids: string[]): Promise<Map<string, HistoryAccount>>;
   roleChanges: HistorySource;
 }
-export type PurgeCachedPhotos = (photos: { ownerKind: "ad" | "profile"; path: string }[]) => Promise<string[]>;
+export type PurgeCachedPhotos = (paths: string[]) => Promise<string[]>;
 type ModerationDependencies = {
   /** Keeps the invocation alive for work that ends after the response; absent, the response waits. */
   waitUntil?: WaitUntil | undefined;
@@ -37,7 +37,7 @@ async function purgeHiddenPhotos(dependencies: ModerationDependencies, target: M
   const causeOf = (error: unknown) => error instanceof Error ? error.name : "unknown";
   try {
     const startedAt = await photoPurgeStart(persistence, target);
-    const causes = await publicPhotosOf(persistence, target).then(purgeCachedPhotos).catch((error: unknown) => [causeOf(error)]);
+    const causes = await publicPhotoPathsOf(persistence, target).then(purgeCachedPhotos).catch((error: unknown) => [causeOf(error)]);
     if (causes.length > 0) warn("moderation_photo_purge_failed", [...new Set(causes)].sort().join(","));
     // A later hide or retry owns the pending state it recorded.
     await setPhotoPurge(persistence, target, current => current?.startedAt !== startedAt ? current : causes.length > 0 ? { startedAt: now(), failed: true } : undefined);

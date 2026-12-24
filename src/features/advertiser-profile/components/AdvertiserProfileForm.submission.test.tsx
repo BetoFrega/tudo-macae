@@ -113,21 +113,21 @@ test("uploads after creation and keeps success effects when photo upload fails",
     .mockResolvedValueOnce({ success: true });
   const user = userEvent.setup();
   render(<AdvertiserProfileForm categories={categories} identityTypes={{ personalAvailable: true }} />);
-  await user.type(screen.getByLabelText("Título do Perfil"), "Perfil novo");
+  await user.type(screen.getByLabelText("Nome"), "Perfil novo");
   await user.click(screen.getByRole("radio", { name: "Um negócio" }));
   const input = document.querySelector("input[type=\"file\"]") as HTMLInputElement;
   await user.upload(input, photo);
-  await user.click(screen.getByRole("button", { name: "Criar Perfil" }));
+  await user.click(screen.getByRole("button", { name: "Salvar cadastro" }));
   await waitFor(() => expect(mocks.upload).toHaveBeenCalledWith("profile", 1, expect.any(FormData)));
   expect(mocks.reminder).toHaveBeenCalled();
   expect(mocks.capture).toHaveBeenCalledWith("advertiser_profile_created", expect.objectContaining({ has_new_photo: true }));
   expect(mocks.push).not.toHaveBeenCalled();
-  expect(screen.getByText("O Perfil foi salvo, mas a foto não foi enviada: falhou")).toBeVisible();
-  expect(screen.getByLabelText("Título do Perfil")).toBeDisabled();
+  expect(screen.getByText("O cadastro foi salvo, mas a foto não foi enviada: falhou")).toBeVisible();
+  expect(screen.getByLabelText("Nome")).toBeDisabled();
 
   await user.click(screen.getByRole("button", { name: "Tentar enviar foto novamente" }));
 
-  await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/minha-conta/perfis"));
+  await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/minha-conta/perfis?salvo=1"));
   expect(mocks.create).toHaveBeenCalledTimes(1);
   expect(mocks.upload).toHaveBeenCalledTimes(2);
 });

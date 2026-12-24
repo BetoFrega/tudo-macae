@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { normalizeBusinessName } from "@tudomacae/advertiser-identity/business";
-import { ownsRawAdImagePath } from "@tudomacae/ads/rawImagePath";
 import { PersistenceLimit, recordKinds, type Json, type RecordInput, type RecordBody, type OperationIntent, type ReceiptRecord } from "./index";
 
 export const persistenceLimits = {
@@ -174,13 +173,9 @@ export function createClassifiedsArtifactIndex(dependencies: {
   function artifacts(record: RecordInput) {
     if (record.kind !== "ad") return [];
     return artifactPaths(ad.parse(record.body)).map(item => ({
-      ...item, ownership: artifactOwnership(record.id, item.path),
+      ...item, ownership: dependencies.ownsImagePath(record.id, item.path) ? "owned" : "foreign",
       jobId: dependencies.cleanupJobId(item.path),
     }));
-  }
-  function artifactOwnership(adId: string, path: string) {
-    if (dependencies.ownsImagePath(adId, path)) return "owned";
-    return ownsRawAdImagePath(adId, path) ? "legacy" : "foreign";
   }
   function encode(record: RecordInput): string {
     const encoded = JSON.stringify(artifacts(record));

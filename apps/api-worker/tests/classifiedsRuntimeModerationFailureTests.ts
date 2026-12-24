@@ -12,8 +12,8 @@ test("hiding clears the cached photos of the Negócio and its ads, and a failed 
   const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
   const purged: string[][] = [];
   let causes = ["worker_authorization"];
-  const admin = createClassifiedsCapabilities({ persistence, actor: adminActor, correlationId: "purge", moderationReleased: async () => true, now: () => now, purgeCachedPhotos: async (photos) => {
-    purged.push(photos.map(photo => photo.path).sort());
+  const admin = createClassifiedsCapabilities({ persistence, actor: adminActor, correlationId: "purge", moderationReleased: async () => true, now: () => now, purgeCachedPhotos: async (paths) => {
+    purged.push(paths.toSorted());
     return causes;
   } });
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});

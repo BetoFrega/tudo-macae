@@ -2,7 +2,8 @@
 
 import { createContext, useContext, type ComponentType, type ReactNode } from "react";
 import type { CreateMediaResult, UpdateMediaFormInput, UpdateMediaResult } from "../../form";
-import type { MediaOption } from "../../options";
+import type { MediaKind } from "@tudomacae/media/model";
+import type { MediaOption, MediaOptionsResult } from "../../options";
 
 export interface MediaImageProps {
   src: string;
@@ -18,6 +19,7 @@ export interface MediaIntegrations {
   Link: ComponentType<MediaLinkProps>;
   create(formData: FormData): Promise<CreateMediaResult>;
   update(input: UpdateMediaFormInput): Promise<UpdateMediaResult>;
+  list(kind: MediaKind, cursor?: string): Promise<MediaOptionsResult>;
   resolve(mediaId: string): Promise<MediaOption | null>;
   capture(event: "media_registered", properties: { media_kind?: string; registration_source: "upload" | "existing_media" }): void;
   reportFailure(event: string, operation: string): void;

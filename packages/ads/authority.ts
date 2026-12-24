@@ -7,7 +7,7 @@ interface ProfileAuthorityRecord { userId?: unknown; deleting?: unknown; trashed
 
 const trashedProfileMessage = "Este perfil está na lixeira. Restaure o perfil antes de usar ou alterar seus anúncios.";
 const unavailableProfileMessage = "Não foi possível usar este perfil agora. Escreva para privacidade@tudomacae.com.br.";
-const hiddenProfileMessage = "A administração ocultou este negócio. Peça a revisão em Meus perfis antes de publicar ou mover anúncios.";
+const hiddenProfileMessage = "A administração ocultou este negócio. Peça a revisão em Meus negócios antes de publicar ou mover anúncios.";
 
 /** These decisions use fresh transaction values; persistence owns applying the effects. */
 export function createAdAuthority(actor: { id: string; admin: boolean; emailVerified: boolean }) {

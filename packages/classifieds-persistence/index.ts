@@ -81,7 +81,6 @@ export interface IdentityManifest {
   profile: StoredRecord | null;
   version: number;
   activeReservations: number;
-  legacyImages: number;
 }
 export interface PersistenceMetrics {
   operation: "read" | "page" | "commit" | "manifest" | "deleteIdentity" | "expireAudits";

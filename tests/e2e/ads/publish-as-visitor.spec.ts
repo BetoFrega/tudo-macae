@@ -177,7 +177,7 @@ test("visitante deslogado publica anúncio registrando-se no modal", async ({
     await expect(pageObject(page).getByRole("complementary", { name: "Pendência da conta" })).toHaveCount(0);
     await expect.poll(async () => {
       const heading = await pageObject(page).getByRole("heading", { name: "Seu anúncio está publicado", exact: true }).filter({ visible: true }).boundingBox();
-      const header = await pageObject(page).locator("header.sticky").filter({ visible: true }).boundingBox();
+      const header = await pageObject(page).getByRole("banner").filter({ visible: true }).boundingBox();
       return heading && header ? heading.y - (header.y + header.height) : -1;
     }).toBeGreaterThanOrEqual(0);
     await capture("publicado");

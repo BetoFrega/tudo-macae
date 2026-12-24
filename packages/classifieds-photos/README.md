@@ -59,8 +59,8 @@ routes answer 404.
   `w` resizes only through `PhotoObjects.deliver` variants. The raw origin route is reserved for the
   public-image Worker.
   Historical image IDs and valid legacy owner IDs remain readable. New keys hash
-  owner IDs that do not fit the public-image path policy; transfer preserves raw
-  historical paths after checking their owner and relative segments.
+  owner IDs that do not fit the public-image path policy; transfer keeps each
+  path after checking its owner directory.
 - `remove` acknowledges a durable retirement intent as `scheduled`. `sweep` claims
   at most 25 photo records and examines at most 25 existing deletion intents per
   invocation. Claims and retries survive restart; active reservations retain their

@@ -11,7 +11,7 @@ export class RegistrationPage extends BasePage {
   }
 
   async fillEmail(email: string) {
-    await (await waitForHydration(this.getByRole("textbox", { name: "Email" }))).fill(email);
+    await (await waitForHydration(this.getByRole("textbox", { name: "E-mail" }))).fill(email);
   }
 
   async fillPassword(password: string) {

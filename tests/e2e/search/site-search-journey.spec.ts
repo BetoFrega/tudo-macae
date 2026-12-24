@@ -48,6 +48,14 @@ test("mantenedor busca pelo cabeçalho, filtra por tipo, compartilha a busca e a
       await page.goto("/");
       const field = headerSearch(page).getByRole("searchbox", { name: "O que você procura?" });
       await waitForHydration(field);
+      await page.evaluate(() => {
+        // Sections still streaming in above the viewport would move the anchored position.
+        document.documentElement.style.overflowAnchor = "none";
+        document.querySelector("main")!.style.minHeight = "4000px";
+        window.scrollTo({ top: 1500, behavior: "instant" });
+      });
+      await field.pressSequentially("padaria");
+      expect(await page.evaluate(() => window.scrollY)).toBe(1500);
       await field.fill(title);
       await field.press("Enter");
       await expect(page).toHaveURL(url => url.pathname === "/busca" && url.searchParams.get("q") === title);

@@ -2,7 +2,7 @@ import { articleIsVisible } from "./lib/articleVisibility";
 import { samePublicationGrant, type MediaPublicationGrant } from "@tudomacae/media/publicationGrants";
 import type { Media } from "@tudomacae/media/model";
 import { publicEditorName } from "./editorName";
-import type { ArticleReaderContent } from "./articleReader";
+import { readerMedia, type ArticleReaderContent } from "./articleReader";
 import { parseArticleBodyMediaReferences } from "./articleMediaBody";
 import { resolveLegacyHeaderMediaIds } from "./articleMediaRoles";
 
@@ -79,17 +79,7 @@ async function readPublishedReceipt(
           : {}),
         bodyHasMedia: parseArticleBodyMediaReferences(receipt.content.body).length > 0,
       }),
-      media: receipt.grants.map((grant) => {
-        const current = media.find(item => item.id === grant.mediaId)!;
-        return {
-          id: current.id,
-          ...(current.digest ? { digest: current.digest } : {}),
-          alt: current.alt,
-          caption: current.caption,
-          credit: current.provenance.credit,
-          generated: current.provenance.origin === "generated",
-        };
-      }),
+      media: receipt.grants.map(grant => readerMedia(media.find(item => item.id === grant.mediaId)!)),
     } };
 }
 

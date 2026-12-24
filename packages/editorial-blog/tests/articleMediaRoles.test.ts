@@ -15,13 +15,11 @@ describe("article media roles", () => {
       .toEqual([]);
   });
 
-  test("keeps an explicitly empty legacy gallery and preserves media-only replacement order", () => {
+  test("keeps an explicitly empty legacy gallery", () => {
     expect(resolveLegacyHeaderMediaIds({ mediaIds: ["old-a", "inline"], legacyHeaderMediaIds: [], bodyHasMedia: false }))
       .toEqual([]);
     expect(resolveLegacyHeaderMediaIds({ mediaIds: ["old-a", "inline"], legacyHeaderMediaIds: ["old-a"], bodyHasMedia: true }))
       .toEqual(["old-a"]);
-    expect(resolveLegacyHeaderMediaIds({ mediaIds: ["new-b", "new-a"], legacyHeaderMediaIds: [], replaceFromMedia: true }))
-      .toEqual(["new-b", "new-a"]);
   });
 
   test("does not infer a header from body-only media when legacy state is absent", () => {

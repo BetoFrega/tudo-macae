@@ -145,7 +145,7 @@ function AccountNavigation({
         >
           <Link href="/publicar">
             <Plus />
-            Criar Anúncio
+            Criar anúncio
           </Link>
         </Button>
       </SheetClose>
@@ -157,7 +157,7 @@ function AccountNavigation({
         >
           <Link href="/minha-conta/anuncios">
             <List />
-            Meus Anúncios
+            Meus anúncios
           </Link>
         </Button>
       </SheetClose>
@@ -169,7 +169,7 @@ function AccountNavigation({
         >
           <Link href="/minha-conta/perfis">
             <Briefcase />
-            Meus Perfis
+            Meus negócios
           </Link>
         </Button>
       </SheetClose>

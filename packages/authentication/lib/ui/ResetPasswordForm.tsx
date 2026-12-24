@@ -35,7 +35,7 @@ export function ResetPasswordForm({ oobCode }: NewPasswordFormProps) {
           result.retryAfter !== undefined
             ? authenticationRetryMessage(result.retryAfter)
             : result.error === "INVALID_OOB_CODE"
-              ? "Código inválido ou expirado."
+              ? "Este link já foi usado ou venceu."
               : "Não foi possível redefinir a senha. Tente novamente.",
         );
         return;
@@ -55,12 +55,14 @@ export function ResetPasswordForm({ oobCode }: NewPasswordFormProps) {
     return (
       <div
         role="status"
-        className="w-full max-w-md text-sm text-success"
+        className="w-full max-w-md space-y-3"
       >
+        <h1 className="text-2xl font-bold">Senha redefinida</h1>
         <p>
           Senha redefinida com sucesso para
+          {" "}
           {successEmail}
-          !
+          .
         </p>
         <p>Você já pode entrar com sua nova senha.</p>
         <Button onClick={() => loginModal.openLoginModal()}>Entrar</Button>
@@ -74,9 +76,11 @@ export function ResetPasswordForm({ oobCode }: NewPasswordFormProps) {
       aria-busy={loading}
       className="w-full max-w-md space-y-4 py-4"
     >
+      <h1 className="text-2xl font-bold">Crie uma nova senha</h1>
       <div className="space-y-2">
-        <Label htmlFor="new-password">Nova Senha</Label>
-        <PasswordInput id="new-password" name="new-password" autoComplete="new-password" value={password} onChange={setPassword} />
+        <Label htmlFor="new-password">Nova senha</Label>
+        <PasswordInput id="new-password" name="new-password" autoComplete="new-password" value={password} onChange={setPassword} describedBy="new-password-hint" />
+        <p id="new-password-hint" className="text-sm text-muted-foreground">Use pelo menos 6 caracteres.</p>
       </div>
 
       {error && (
@@ -85,7 +89,7 @@ export function ResetPasswordForm({ oobCode }: NewPasswordFormProps) {
           className="text-sm text-destructive"
         >
           {error}
-          {error === "Código inválido ou expirado." && (
+          {error === "Este link já foi usado ou venceu." && (
             <Link
               href="/minha-conta/recuperar-senha"
               className="block underline"

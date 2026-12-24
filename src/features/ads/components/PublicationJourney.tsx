@@ -155,7 +155,7 @@ function profileEditorKey({ user, publicationId, profile }: Journey) {
 
 function PublicationProfileStep({ journey }: { journey: Journey }) {
   return (
-    <JourneyBlock name="profile" title="Quem anuncia e como entrar em contato" summary={journey.profile?.title || "Complete seu perfil de anunciante"} open={journey.step === "profile"} disabled={!journey.saved || !!journey.locked} onOpen={journey.goTo}>
+    <JourneyBlock name="profile" title="Quem anuncia e como entrar em contato" summary={journey.profile?.title || "Diga quem anuncia e o contato"} open={journey.step === "profile"} disabled={!journey.saved || !!journey.locked} onOpen={journey.goTo}>
       <AdFormProfileSelect form={journey.form} profiles={journey.profiles} />
       <PublicationProfile key={profileEditorKey(journey)} journey={journey} />
     </JourneyBlock>

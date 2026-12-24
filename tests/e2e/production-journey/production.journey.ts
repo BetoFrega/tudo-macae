@@ -92,8 +92,7 @@ test("visitante busca um negócio e encontra o contato", async ({ page }) => {
   await isolate(page);
   await page.goto("/");
   await shot(page, "visitante-01-inicio");
-  await click(page.getByRole("button", { name: /buscar/iu }).or(page.getByRole("link", { name: /buscar/iu })).first());
-  const search = page.getByRole("searchbox").or(page.getByRole("textbox", { name: /busca/iu })).first();
+  const search = page.getByRole("searchbox").filter({ visible: true }).first();
   await search.fill("pizzaria");
   await search.press("Enter");
   const result = page.locator("main [aria-labelledby='site-search-results-title'] a[href^='/negocio/']").filter({ visible: true }).first();
@@ -117,8 +116,8 @@ test("dono cria a conta no pedido, confirma o e-mail e envia o pedido", async ({
   await shot(page, "dono-01-pedido");
   await click(page.getByRole("button", { name: "Criar conta ou entrar" }));
   const dialog = page.getByRole("dialog");
-  await waitForHydration(dialog.getByRole("textbox", { name: "Email" }));
-  await dialog.getByRole("textbox", { name: "Email" }).fill(email);
+  await waitForHydration(dialog.getByRole("textbox", { name: "E-mail" }));
+  await dialog.getByRole("textbox", { name: "E-mail" }).fill(email);
   await dialog.getByRole("textbox", { name: "Senha" }).fill(password);
   await dialog.getByRole("checkbox").check();
   await shot(page, "dono-02-criar-conta");
@@ -160,7 +159,7 @@ test("pessoa com a conta confirmada publica um Anúncio", async ({ page }) => {
   await click(page.getByRole("button", { name: "Continuar", exact: true }));
   const signIn = page.getByRole("dialog");
   if (await signIn.isVisible().catch(() => false)) {
-    await signIn.getByRole("textbox", { name: "Email" }).fill(email);
+    await signIn.getByRole("textbox", { name: "E-mail" }).fill(email);
     await signIn.getByRole("textbox", { name: "Senha" }).fill(password);
     await click(signIn.getByRole("button", { name: "Entrar", exact: true }));
   }
@@ -189,8 +188,8 @@ test("convidado abre o convite, cadastra o negócio e cria a arte para story", a
   await shot(page, "convite-01-chegada");
   await click(await waitForHydration(page.getByRole("banner").getByRole("button", { name: "Cadastrar negócio ou serviço", exact: true }).filter({ visible: true })));
   const dialog = page.getByRole("dialog");
-  await waitForHydration(dialog.getByRole("textbox", { name: "Email" }));
-  await dialog.getByRole("textbox", { name: "Email" }).fill(invitedEmail);
+  await waitForHydration(dialog.getByRole("textbox", { name: "E-mail" }));
+  await dialog.getByRole("textbox", { name: "E-mail" }).fill(invitedEmail);
   await dialog.getByRole("textbox", { name: "Senha" }).fill(password);
   await dialog.getByRole("checkbox").check();
   await shot(page, "convite-02-criar-conta");

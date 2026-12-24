@@ -63,7 +63,7 @@ export function LoginForm({
       className="space-y-4 py-4"
     >
       <div className="space-y-2">
-        <Label htmlFor="login-email">Email</Label>
+        <Label htmlFor="login-email">E-mail</Label>
         <Input
           id="login-email"
           name="email"

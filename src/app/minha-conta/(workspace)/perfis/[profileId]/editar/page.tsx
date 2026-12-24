@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { OfferingCatalogEntry } from "@/features/business-offering-catalog/OfferingCatalogEntry";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -8,6 +9,8 @@ import { getCategoriesLive } from "@/features/categories/actions/getCategories";
 import { removeUndefinedFields } from "@/lib/utils";
 import { connection } from "next/server";
 import { identityTypeChoices, withCurrentIdentityType } from "@/features/advertiser-profile/identityTypeChoices";
+
+export const metadata: Metadata = { title: "Editar cadastro | Tudo Macaé" };
 
 export default async function EditAdvertiserProfilePage({
   params,

@@ -50,7 +50,7 @@ export const entrevista = {
  */
 export function fakeLibrary(initial: MediaOption[]) {
   const stored = [...initial];
-  const loadAction = async (
+  const list = async (
     kind: string,
     _cursor?: string,
   ): Promise<MediaOptionsResult> => ({
@@ -60,8 +60,8 @@ export function fakeLibrary(initial: MediaOption[]) {
 
   return {
     stored,
-    loadAction: vi.fn(loadAction),
-    createAction: vi.fn(async (formData: FormData): Promise<import("@tudomacae/media/form").CreateMediaResult> => {
+    list: vi.fn(list),
+    create: vi.fn(async (formData: FormData): Promise<import("@tudomacae/media/form").CreateMediaResult> => {
       const registered = articleImage({
         id: `media-${stored.length + 1}`,
         kind: formData.get("kind") as MediaOption["kind"],
@@ -76,17 +76,15 @@ export function fakeLibrary(initial: MediaOption[]) {
   };
 }
 
-export function renderPicker(library: ReturnType<typeof fakeLibrary>, resolveAction?: (id: string) => Promise<MediaOption | null>) {
+export function renderPicker(library: ReturnType<typeof fakeLibrary>, resolve: (id: string) => Promise<MediaOption | null> = async () => null) {
   const onSelectAction = vi.fn();
 
   render(
     <MediaPicker
       kind="article-image"
-      loadAction={library.loadAction}
-      onCreateAction={library.createAction}
       onSelectAction={onSelectAction}
-      resolveAction={resolveAction ?? (async () => null)}
     />,
+    { list: library.list, create: library.create, resolve },
   );
 
   return { onSelectAction };

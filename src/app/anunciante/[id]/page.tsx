@@ -66,7 +66,7 @@ export async function LegacyAdvertiser({ profileId, cursor }: { profileId: strin
   return (
     <div className="space-y-8">
       <AdvertiserProfileHeader profile={profile} sourcePath={`/anunciante/${profile.id}`} />
-      <section id="anuncios" className="mx-auto max-w-5xl scroll-mt-36" aria-labelledby="legacy-advertiser-ads">
+      <section id="anuncios" className="mx-auto max-w-5xl" aria-labelledby="legacy-advertiser-ads">
         <AdPageHeading
           id="legacy-advertiser-ads"
           className="mb-4 text-xl font-semibold"

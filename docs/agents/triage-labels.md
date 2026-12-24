@@ -38,4 +38,5 @@ the body:
 
 Product engineering adds the model recommendation required by
 [Executable Tickets](executable-tickets.md). It returns an incomplete issue with a
-comment naming the gap and replaces `ready-for-agent` with `needs-info`.
+comment naming the gap and replaces `ready-for-agent` with `needs-info`. The product
+manager completes the body and restores `ready-for-agent`.

@@ -1,7 +1,7 @@
 import { publicImageRuntimeContext } from "@/integrations/public-images/runtimeContext";
 import { classifiedsPhotoCredential, classifiedsPhotos } from "@/packages/classifieds-api/photos";
 import { publicImageDeviceSizes, publicImageSizes } from "@tudomacae/public-image-delivery/contract";
-import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
+import { classifiedsFailureReport } from "@tudomacae/classifieds-client/protocol";
 
 const headers = { "cache-control": "private, no-store", "x-content-type-options": "nosniff", "vary": "Cookie, Accept" };
 const widths = new Set<number>([...publicImageDeviceSizes, ...publicImageSizes]);
@@ -15,8 +15,8 @@ function requestedWidth(url: URL) {
 }
 
 function readFailure(error: unknown, correlationId: string) {
-  const supportId = error instanceof ClassifiedsRequestError ? error.requestId : correlationId;
-  if (!(error instanceof ClassifiedsRequestError && error.serverReportedFailure)) console.error(JSON.stringify({ event: "classifieds.photo.read_failed", ...publicImageRuntimeContext(), statusClass: "5xx", outcome: "failed", correlationId: supportId, cause: "read", route: "/api/classifieds/photos/public/[path]" }));
+  const { alreadyLogged, correlationId: supportId } = classifiedsFailureReport(error, correlationId);
+  if (!alreadyLogged) console.error(JSON.stringify({ event: "classifieds.photo.read_failed", ...publicImageRuntimeContext(), statusClass: "5xx", outcome: "failed", correlationId: supportId, cause: "read", route: "/api/classifieds/photos/public/[path]" }));
   return new Response(null, { status: 503, headers: { ...headers, "x-operation-id": supportId } });
 }
 

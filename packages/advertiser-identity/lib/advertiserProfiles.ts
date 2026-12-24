@@ -55,7 +55,11 @@ export function createAdvertiserProfiles(dependencies: {
       throw new AdvertiserProfileAccessError("forbidden");
     return profile;
   };
+  /** The referral a new profile keeps, whichever entry creates it; an existing profile never gains or changes one. */
+  const referrerOf = (value: unknown, userId: string) =>
+    acceptedReferrer(value, userId, { getById: dependencies.store.getById, activityAreas: dependencies.activityAreaCatalog }, dependencies.referralIgnored);
   return {
+    referrerOf,
     async create(input: CreateAdvertiserProfileInput & { userId: string; operationId?: string; referredBy?: unknown }) {
       const fields = createAdvertiserProfileSchema.parse({
         title: input.title,
@@ -65,7 +69,7 @@ export function createAdvertiserProfiles(dependencies: {
         identityType: input.identityType,
       });
       const activityAreas = fields.activityAreas ?? [];
-      const referredBy = await acceptedReferrer(input.referredBy, input.userId, { getById: dependencies.store.getById, activityAreas: dependencies.activityAreaCatalog }, dependencies.referralIgnored);
+      const referredBy = await referrerOf(input.referredBy, input.userId);
       const now = dependencies.now();
       const record = {
         userId: input.userId,

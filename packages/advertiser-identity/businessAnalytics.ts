@@ -9,6 +9,7 @@ const BUSINESS_SOURCES = new Set([
   "home",
   "navigation",
   "business_profile",
+  "claim_search",
 ]);
 
 export function normalizeBusinessAnalyticsSource(source: string | undefined) {
@@ -85,6 +86,18 @@ export function businessMuralFilteredEvent(input: { categoryId?: string; subcate
       source_surface: "home",
       ...(input.categoryId ? { category_id: input.categoryId } : {}),
       ...(input.subcategoryId ? { subcategory_id: input.subcategoryId } : {}),
+    },
+  } as const;
+}
+
+/** The steps of "Esta página é sua?": opened it, saw how the page can look, and went on to the claim. Never carries what the person wrote. */
+export function businessClaimPreviewEvent(input: SourceInput & { businessId: string; step: "opened" | "improved_viewed" } | SourceInput & { businessId: string; step: "claim_followed"; hasDraft: boolean }) {
+  return {
+    name: `business_claim_preview_${input.step}`,
+    properties: {
+      source_surface: input.source,
+      business_id: input.businessId,
+      ...(input.step === "claim_followed" ? { has_draft: input.hasDraft } : {}),
     },
   } as const;
 }

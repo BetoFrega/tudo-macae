@@ -34,6 +34,7 @@ export interface PublicationProfileWrite {
   createdAt?: number;
   description?: string;
   identityType?: "personal" | "business";
+  referredBy?: string;
   activityAreas?: PublicationActivityArea[];
 }
 

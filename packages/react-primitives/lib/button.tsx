@@ -8,10 +8,9 @@ const buttonVariants = cva(
   `
     inline-flex shrink-0 cursor-pointer items-center justify-center gap-2
     rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none
-    focus-visible:border-ring focus-visible:ring-[3px]
-    focus-visible:ring-ring/50
+    focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring
     disabled:pointer-events-none disabled:opacity-50
-    aria-invalid:border-destructive aria-invalid:ring-destructive/20
+    aria-invalid:border-destructive aria-invalid:ring-destructive
     [&_svg]:pointer-events-none [&_svg]:shrink-0
     [&_svg:not([class*='size-'])]:size-4
   `,
@@ -34,7 +33,6 @@ const buttonVariants = cva(
           `
             bg-destructive text-white
             hover:bg-destructive/90
-            focus-visible:ring-destructive/20
           `,
         outline:
           `
@@ -68,7 +66,21 @@ const buttonVariants = cva(
         `,
         icon: "size-9",
       },
+      /** Breaks a label wider than the screen, so enlarged text causes no sideways scroll. The side padding stops growing with the text, which leaves the label more room. */
+      wrap: {
+        true: "h-auto shrink text-center wrap-anywhere whitespace-normal",
+      },
     },
+    compoundVariants: [
+      { wrap: true, size: "default", className: `
+        min-h-9 px-[min(1rem,16px)] py-1.5
+        has-[>svg]:px-[min(0.75rem,12px)]
+      ` },
+      { wrap: true, size: "sm", className: `
+        min-h-8 px-[min(0.75rem,12px)] py-1
+        has-[>svg]:px-[min(0.625rem,10px)]
+      ` },
+    ],
     defaultVariants: {
       variant: "default",
       size: "default",
@@ -80,6 +92,7 @@ function Button({
   className,
   variant,
   size,
+  wrap,
   asChild = false,
   ...props
 }: React.ComponentProps<"button">
@@ -91,7 +104,7 @@ function Button({
   return (
     <Comp
       data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={cn(buttonVariants({ variant, size, wrap, className }))}
       {...props}
     />
   );

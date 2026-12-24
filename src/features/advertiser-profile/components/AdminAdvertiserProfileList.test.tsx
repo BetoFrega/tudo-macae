@@ -46,3 +46,15 @@ test.each([["oficina", "claimable"], ["joana@", "owned"], ["2759-1234", "claimab
   await userEvent.type(screen.getByRole("searchbox"), query);
   expect(listedTitles()).toEqual([id]);
 });
+
+test("offers the hidden filter only once a profile is hidden", async () => {
+  window.history.replaceState(null, "", "/admin/perfis?filtro=ocultos");
+  const { unmount } = render(<AdminAdvertiserProfileList profiles={profiles} />);
+  expect(screen.queryByRole("button", { name: /Ocultos/u })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Todos (4)" })).toHaveAttribute("aria-pressed", "true");
+  unmount();
+
+  render(<AdminAdvertiserProfileList profiles={[...profiles, { ...base, id: "hidden", title: "Bar oculto", hidden: true }]} />);
+  expect(screen.getByRole("button", { name: "Ocultos (1)" })).toHaveAttribute("aria-pressed", "true");
+  expect(listedTitles()).toEqual(["hidden"]);
+});

@@ -36,7 +36,7 @@ export function ActivityAreaBusinessList({
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
         <h2
           id="activity-area-businesses-title"
-          className="text-xl font-semibold"
+          className="text-xl font-semibold wrap-anywhere"
         >
           Negócios da subcategoria
           {" "}
@@ -69,7 +69,7 @@ export function ActivityAreaBusinessList({
       >
         {businesses.map(business => (
           <Card key={business.id}>
-            <CardHeader className="gap-4">
+            <CardHeader className="grid-cols-1 gap-4">
               <div className="flex items-center gap-3">
                 <IdentityAvatar
                   Image={Image}
@@ -78,10 +78,15 @@ export function ActivityAreaBusinessList({
                   width={48}
                   height={48}
                   imageClassName="aspect-square size-full object-cover"
-                  className="size-12"
-                  fallback={<User aria-hidden="true" className="size-6" />}
+                  className="size-[min(3rem,48px)]"
+                  fallback={(
+                    <User
+                      aria-hidden="true"
+                      className="size-[min(1.5rem,24px)]"
+                    />
+                  )}
                 />
-                <CardTitle className="text-lg">
+                <CardTitle className="min-w-0 text-lg wrap-anywhere">
                   <BusinessLink
                     href={businessCanonicalPath(business)}
                     source="activity_preview"
@@ -108,6 +113,7 @@ export function ActivityAreaBusinessList({
               <AdvertiserContactList
                 contacts={business.contacts ?? []}
                 sourcePath={businessCanonicalPath(business)}
+                fitWithinParent
                 analytics={{
                   source: "activity_preview",
                   businessId: business.id,

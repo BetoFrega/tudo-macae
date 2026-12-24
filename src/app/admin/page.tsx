@@ -34,7 +34,7 @@ export default function AdminPage() {
             </CardDescription>
           </CardHeader>
           <CardFooter>
-            <Button asChild>
+            <Button asChild wrap>
               <Link href="/admin/categorias">Gerenciar Categorias</Link>
             </Button>
           </CardFooter>
@@ -47,7 +47,7 @@ export default function AdminPage() {
             </CardDescription>
           </CardHeader>
           <CardFooter>
-            <Button asChild>
+            <Button asChild wrap>
               <Link href="/admin/usuarios">Ver Usuários</Link>
             </Button>
           </CardFooter>
@@ -60,7 +60,7 @@ export default function AdminPage() {
             </CardDescription>
           </CardHeader>
           <CardFooter>
-            <Button asChild>
+            <Button asChild wrap>
               <Link href="/admin/anuncios">Ver Anúncios</Link>
             </Button>
           </CardFooter>
@@ -73,7 +73,7 @@ export default function AdminPage() {
             </CardDescription>
           </CardHeader>
           <CardFooter>
-            <Button asChild>
+            <Button asChild wrap>
               <Link href="/admin/perfis">Ver Perfis</Link>
             </Button>
           </CardFooter>
@@ -86,7 +86,7 @@ export default function AdminPage() {
             </CardDescription>
           </CardHeader>
           <CardFooter>
-            <Button asChild>
+            <Button asChild wrap>
               <Link href="/admin/midias">Ver Acervo</Link>
             </Button>
           </CardFooter>

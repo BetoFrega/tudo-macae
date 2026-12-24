@@ -31,6 +31,12 @@ test.describe("Admin Advertiser Profiles", () => {
       categoryFixture.subcategory.id,
     );
     await adminProfilesPage.sourceInput.fill("https://example.com/negocio-publico");
+    await expectEnlargedTextFits(page, [320, 390], async (width) => {
+      const label = await pageObject(page).getByText("WhatsApp", { exact: true }).boundingBox();
+      const remove = await pageObject(page).getByRole("button", { name: "Remover Contato", exact: true }).boundingBox();
+      const apart = label!.x + label!.width <= remove!.x || label!.y + label!.height <= remove!.y;
+      expect(apart, `${width}px contact label clear of its remove button`).toBe(true);
+    });
     await click(adminProfilesPage.createButton);
 
     await expect(adminProfilesPage.heading).toBeVisible();
@@ -39,8 +45,10 @@ test.describe("Admin Advertiser Profiles", () => {
 
     await test.step("Ler o painel com texto a 200% sem rolagem lateral nem nomes sobrepostos", async () => {
       const menuLinks = pageObject(page).getByRole("navigation", { name: "Navegação da Administração" }).getByRole("link");
+      const profileTable = pageObject(page).getByRole("table");
       await expectEnlargedTextFits(page, [320, 390, 640, 768, 1024], async (width) => {
         await expect.poll(() => menuLinks.evaluateAll(links => Math.max(...links.map(link => link.scrollWidth - link.clientWidth))), `${width}px menu`).toBe(0);
+        await expect.poll(() => profileTable.evaluate(table => table.scrollWidth - table.clientWidth), `${width}px list`).toBe(0);
       });
     });
 

@@ -83,6 +83,7 @@ describe("business referral link", () => {
 
     const later = await proxy(new NextRequest("https://www.tudomacae.com.br/negocios?indicacao=bolos-02", { headers: { cookie: "indicacao=trilhas-01" } }));
     expect(later.headers.has("set-cookie")).toBe(false);
+    expect(later.headers.get("cache-control")).toBe("private, no-store");
     const malformed = await proxy(new NextRequest("https://www.tudomacae.com.br/negocios?indicacao=%3Cscript%3E"));
     expect(malformed.headers.has("set-cookie")).toBe(false);
   });

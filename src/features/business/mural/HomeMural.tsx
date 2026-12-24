@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { Loading } from "@/components/ui/loading";
 import AdList from "@/features/ads/components/AdList";
 import { getCategories } from "@/features/categories/actions/getCategories";
+import { businessClaimPreviewVisible } from "@/integrations/advertiser-identity/businessClaimVisibility";
 import { getBusinessCatalogCategories } from "../getBusinessCatalogCategories";
 import { resolveCatalogSelection } from "../businessCatalogSelection";
 import { MuralFilters } from "./MuralFilters";
@@ -210,6 +211,22 @@ const benefits = [
   ["Quem procura acha você", "Sua página aparece no mural, no catálogo e na busca do Tudo Macaé."],
 ] as const;
 
+const businessSearchPath = "/busca?tipo=negocios";
+
+function ClaimLink({ href }: { href: string }) {
+  return (
+    <Link href={href} className={textLink}>
+      Seu negócio já está aqui? Assuma a página
+      <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+    </Link>
+  );
+}
+
+/** "Esta página é sua?" answers 404 while its own release is off. */
+async function ReleasedClaimLink() {
+  return <ClaimLink href={await businessClaimPreviewVisible() ? "/esta-pagina-e-sua" : businessSearchPath} />;
+}
+
 function PageBenefits() {
   return (
     <section
@@ -233,10 +250,7 @@ function PageBenefits() {
         ))}
       </ul>
       <p className="mt-4">
-        <Link href="/busca?tipo=negocios" className={textLink}>
-          Seu negócio já está aqui? Assuma a página
-          <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
-        </Link>
+        <Suspense fallback={<ClaimLink href={businessSearchPath} />}><ReleasedClaimLink /></Suspense>
       </p>
     </section>
   );

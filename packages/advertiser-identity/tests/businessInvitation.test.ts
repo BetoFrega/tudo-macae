@@ -39,6 +39,7 @@ function fixture(options: { businesses?: Record<string, InvitedBusiness | null>;
       sent.push(message);
       stages.push(stage);
     },
+    failureCode: error => `refused:${(error as Error).message}`,
     now: () => 100,
     newToken: () => `token-${++tokens}`,
   });
@@ -77,10 +78,10 @@ test("never writes to an address that unsubscribed", async () => {
 });
 
 test("retries a failed send on later runs with the same token, then gives up", async () => {
-  const { invites, invitations } = fixture({ fail: () => Object.assign(new Error("rejected"), { name: "E_RECIPIENT_SUPPRESSED" }) });
+  const { invites, invitations } = fixture({ fail: () => new Error("rejected") });
 
   expect(await invites.sendDue(10)).toEqual({ sent: 0, retrying: 1, failed: 0, skipped: 0 });
-  expect(invitations.get("cafe")).toMatchObject({ status: "pending", attempts: 1, token: "token-1", failureCode: "E_RECIPIENT_SUPPRESSED" });
+  expect(invitations.get("cafe")).toMatchObject({ status: "pending", attempts: 1, token: "token-1", failureCode: "refused:rejected" });
   await invites.sendDue(10);
   expect(await invites.sendDue(10)).toEqual({ sent: 0, retrying: 0, failed: 1, skipped: 0 });
   expect(invitations.get("cafe")).toMatchObject({ status: "failed", attempts: 3, token: "token-1" });

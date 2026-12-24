@@ -1,4 +1,4 @@
-export type BusinessCreationSurface = "home" | "catalog" | "navigation" | "account";
+export type BusinessCreationSurface = "home" | "catalog" | "navigation" | "account" | "referral";
 
 /** Limit of the registration form's name field. */
 export const businessNameMaxLength = 100;
@@ -6,7 +6,7 @@ export const businessNameMaxLength = 100;
 export const businessCreationPath = "/minha-conta/perfis/novo?origem=catalogo";
 
 export function businessCreationSurface(value: unknown): BusinessCreationSurface {
-  return value === "home" || value === "navigation" || value === "account" ? value : "catalog";
+  return value === "home" || value === "navigation" || value === "account" || value === "referral" ? value : "catalog";
 }
 
 /** Analytics drops `nome` from every URL it reports, so the typed name stays private. */

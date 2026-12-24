@@ -92,7 +92,8 @@ export function BusinessCreationCta() {
     <aside
       aria-labelledby={titleId}
       className="
-        rounded-xl bg-muted/60 p-5 text-foreground
+        rounded-xl bg-muted/60 p-[min(1.25rem,20px)] wrap-anywhere
+        text-foreground
         sm:p-6
       "
     >
@@ -107,9 +108,9 @@ export function BusinessCreationCta() {
       </p>
       <BusinessCreationButton
         className="
-          mt-5 inline-flex min-h-11 items-center justify-between gap-5
-          rounded-md bg-primary px-4 py-2 font-semibold text-primary-foreground
-          transition-colors
+          mt-5 inline-flex min-h-11 items-center justify-between
+          gap-[min(1.25rem,20px)] rounded-md bg-primary px-[min(1rem,16px)] py-2
+          font-semibold text-primary-foreground transition-colors
           hover:bg-primary/90
           focus-visible:outline-2 focus-visible:outline-offset-4
           focus-visible:outline-primary

@@ -162,12 +162,14 @@ export default function AdminAdvertiserProfileForm({
         return;
       }
       adoptSaved(result.revision);
-      // Another save is another operation, not a repetition of this one.
-      operationKey.current = crypto.randomUUID();
 
       if (photoFile) {
         const target = { profileId: result.profileId, revision: result.revision };
-        if (!await uploadPhoto(target)) return;
+        if (!await uploadPhoto(target)) {
+          // The form stays open, and its next save is another operation. Any other repeated click must stay a repetition.
+          operationKey.current = crypto.randomUUID();
+          return;
+        }
       }
 
       finishSuccessfulSubmission();

@@ -1,3 +1,4 @@
+import type { MailDelivery } from "./afterResponse";
 import { businessClaimContestsReleased, businessClaimPhotosReleased } from "./businessClaimRelease";
 import { businessReferralProgramReleased } from "./businessReferralRelease";
 import type { PurgeCachedPhotos } from "./classifiedsModeration";
@@ -107,7 +108,7 @@ type CapabilityDependencies = {
   recordOfferEvent?: (event: OfferEvent) => void;
   canonicalCache?: Cache;
   searchChanges?: SiteSearchChangeQueue;
-  sendMail?: (mail: BusinessClaimMail) => Promise<void>;
+  sendMail?: (mail: BusinessClaimMail, delivery?: MailDelivery) => Promise<void>;
 };
 
 export async function classifiedsContext(dependencies: Omit<CapabilityDependencies, "persistence"> & {

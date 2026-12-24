@@ -71,8 +71,8 @@ identity epoch. The domain must authorize the actor, verify title/token/reason a
 preserve confirmation of the entire set before calling `deleteIdentity`. The storage
 primitive does not replace those decisions or impose a quantity limit.
 
-`deleteIdentity` verifies the identity epoch, rejects active unlinked reservations and
-unsafe legacy image paths, inserts cleanup intents with SQL `INSERT SELECT`, removes
+`deleteIdentity` verifies the identity epoch, rejects active unlinked reservations,
+inserts cleanup intents with SQL `INSERT SELECT`, removes
 the entire associated set and commits audit/receipt atomically. Foreign/shared paths
 are skipped. Claims, expired reservations and completed images retain the cleanup
 policy's delay and writer-completion evidence. A profile-owned photo creates a durable

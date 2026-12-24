@@ -24,26 +24,33 @@ interface DeleteAdDialogProps {
   children?: ReactNode;
 }
 
-function submitLabel(isDeleting: boolean, refusal: { reasonRequired: boolean } | undefined) {
+function submitLabel(isDeleting: boolean, failed: boolean) {
   if (isDeleting) return "Excluindo...";
-  return refusal && !refusal.reasonRequired ? "Tentar excluir novamente" : "Excluir";
+  return failed ? "Tentar excluir novamente" : "Excluir";
 }
 
-/** Stays open until the deletion answers, so a refusal or a failure is never lost. */
+/**
+ * Stays open until the deletion answers, so no answer is lost. A failed call keeps the reason typed so far, and each
+ * attempt removes the previous message, because an unchanged alert is not announced again.
+ */
 export function DeleteAdDialog({ adId, open, onOpenChange, onDeleted, children }: DeleteAdDialogProps) {
   const [isDeleting, setIsDeleting] = useState(false);
   const [refusal, setRefusal] = useState<{ reasonRequired: boolean; error: string }>();
+  const [failed, setFailed] = useState(false);
   const [reason, setReason] = useState("");
   const reasonId = useId();
 
   const changeOpen = (value: boolean) => {
     setRefusal(undefined);
+    setFailed(false);
     setReason("");
     onOpenChange(value);
   };
 
   const handleDelete = async () => {
     setIsDeleting(true);
+    setFailed(false);
+    setRefusal(current => current?.reasonRequired ? current : undefined);
     try {
       const result = await deleteAd(adId, reason);
       if (!result.success) {
@@ -55,7 +62,7 @@ export function DeleteAdDialog({ adId, open, onOpenChange, onDeleted, children }
     }
     catch (error) {
       console.error("Error deleting ad:", error);
-      setRefusal({ reasonRequired: false, error: "Não foi possível excluir o anúncio. Tente novamente." });
+      setFailed(true);
     }
     finally {
       setIsDeleting(false);
@@ -73,23 +80,14 @@ export function DeleteAdDialog({ adId, open, onOpenChange, onDeleted, children }
             desfeita.
           </DialogDescription>
         </DialogHeader>
-        {refusal && (
-          <p
-            role="alert"
-            id={`${reasonId}-hint`}
-            className={refusal.reasonRequired
-              ? `text-sm`
-              : `text-sm text-destructive`}
-          >
-            {refusal.error}
-          </p>
-        )}
+        {refusal && <p role="alert" id={`${reasonId}-hint`} className="text-sm">{refusal.error}</p>}
         {refusal?.reasonRequired && (
           <div className="space-y-2">
             <Label htmlFor={reasonId}>Motivo</Label>
             <Textarea id={reasonId} autoFocus required maxLength={500} value={reason} aria-describedby={`${reasonId}-hint`} onChange={event => setReason(event.target.value)} />
           </div>
         )}
+        {failed && <p role="alert" className="text-sm text-destructive">Não foi possível excluir o anúncio. Tente novamente.</p>}
         <DialogFooter>
           <DialogClose asChild>
             <Button variant="outline" disabled={isDeleting}>
@@ -101,7 +99,7 @@ export function DeleteAdDialog({ adId, open, onOpenChange, onDeleted, children }
             onClick={handleDelete}
             disabled={isDeleting || (refusal?.reasonRequired === true && !reason.trim())}
           >
-            {submitLabel(isDeleting, refusal)}
+            {submitLabel(isDeleting, failed)}
           </Button>
         </DialogFooter>
       </DialogContent>

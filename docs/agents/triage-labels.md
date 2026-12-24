@@ -10,8 +10,32 @@ to the label that exists in this repository's GitHub tracker.
 | workflow | ready for agent | `ready-for-agent` | Fully specified for autonomous execution |
 | workflow | ready for human | `ready-for-human` | Human implementation or judgment is required |
 | workflow | will not fix | `wontfix` | Intentionally not planned |
+| category | product work | `enhancement` | Feature, experience improvement or usage measurement owned by product engineering |
 | category | low information density | `low-info-density` | Content reported as reducible without losing relevant evidence |
 
 Use the mapped tracker label whenever a skill names its canonical purpose. Workflow
-labels describe the issue's current state; the low-information-density category is
-additive and remains present while the report moves through triage.
+labels describe the issue's current state; category labels are additive and remain
+present while the issue moves through triage.
+
+## Product work
+
+Agents open issues from the same GitHub account, so `enhancement`, rather than the
+author or assignee, reserves an issue for product engineering. Maintenance (KTLO)
+automation skips every issue that carries it. Bugs, performance and maintenance stay
+without it.
+
+Product engineering starts an issue that carries both `enhancement` and
+`ready-for-agent`. Before applying `ready-for-agent`, the product manager states in
+the body:
+
+- the problem, who has it and the evidence;
+- the expected outcome for that person;
+- acceptance criteria that can be checked on screen or in the data;
+- what is out of scope;
+- the success measure and its expected value;
+- a link to Beto Frega's approval of priority and scope;
+- open blockers, if any.
+
+Product engineering adds the model recommendation required by
+[Executable Tickets](executable-tickets.md). It returns an incomplete issue with a
+comment naming the gap and replaces `ready-for-agent` with `needs-info`.

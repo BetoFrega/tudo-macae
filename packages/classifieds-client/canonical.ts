@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { requestCorrelationIdHeader } from "@tudomacae/www-origin-routing/contract";
-import { parseServiceOrigin } from "@tudomacae/service-origin";
+import { parseServiceOrigin, type ServiceConfiguration } from "@tudomacae/service-origin";
 import { classifiedsRequestId } from "./lib/transport";
 
 /**
@@ -90,7 +90,7 @@ export type CanonicalLookup = <T extends CanonicalTarget>(target: T, options: Ca
  * Never throws: an unreachable, slow, incompatible or failing Worker yields
  * `undefined`, so callers render the page instead of deciding its status.
  */
-export function createCanonicalLookup(configuration: { origin: string; publicOrigin: string; allowLocal?: boolean; request?: typeof fetch; timeoutMs?: number }): CanonicalLookup {
+export function createCanonicalLookup(configuration: ServiceConfiguration & { timeoutMs?: number }): CanonicalLookup {
   const origin = parseServiceOrigin(configuration, "Destino de Classificados inválido.");
   const publicOrigin = new URL(configuration.publicOrigin).origin;
   return (async (target: CanonicalTarget, { fresh, correlationId }: CanonicalLookupOptions) => {

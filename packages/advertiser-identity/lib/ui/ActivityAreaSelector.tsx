@@ -58,15 +58,15 @@ export function ActivityAreaSelector({
   const hasUnavailable = hasUnavailableActivityAreas(value, categories);
   const isDuplicate = value.some(item => item.categoryId === categoryId && item.subcategoryId === subcategoryId);
   const canAdd = canAddSelection({ categoryId, subcategoryId, isDuplicate, count: value.length });
-  const reportPending = (areas: ActivityArea[], selected: string) => {
-    const added = areas.some(item => item.categoryId === categoryId && item.subcategoryId === selected);
+  const select = (selected: string) => {
+    setSubcategoryId(selected);
+    const added = value.some(item => item.categoryId === categoryId && item.subcategoryId === selected);
     onPendingSelectionChange?.(selected && !added ? { categoryId, subcategoryId: selected } : null);
   };
   const add = () => {
     if (!canAdd) return;
     onChange([...value, { categoryId, subcategoryId }]);
-    setSubcategoryId("");
-    onPendingSelectionChange?.(null);
+    select("");
   };
   return (
     <div className="space-y-3">
@@ -101,9 +101,9 @@ export function ActivityAreaSelector({
               size="icon"
               title="Remover área de atuação"
               onClick={() => {
-                const remaining = value.filter((_, itemIndex) => itemIndex !== index);
-                onChange(remaining);
-                reportPending(remaining, subcategoryId);
+                onChange(value.filter((_, itemIndex) => itemIndex !== index));
+                // Left selected, the removed area would be saved again as a pending selection.
+                if (area.categoryId === categoryId && area.subcategoryId === subcategoryId) select("");
               }}
             >
               <Trash2 className="size-4 text-destructive" />
@@ -127,8 +127,7 @@ export function ActivityAreaSelector({
           value={categoryId}
           onChange={(event) => {
             setCategoryId(event.target.value);
-            setSubcategoryId("");
-            onPendingSelectionChange?.(null);
+            select("");
           }}
           disabled={value.length === 3}
         >
@@ -147,10 +146,7 @@ export function ActivityAreaSelector({
           aria-invalid={isDuplicate}
           className="h-10 rounded-md border bg-background px-3"
           value={subcategoryId}
-          onChange={(event) => {
-            setSubcategoryId(event.target.value);
-            reportPending(value, event.target.value);
-          }}
+          onChange={event => select(event.target.value)}
           disabled={!categoryId || value.length === 3}
         >
           <option value="">Subcategoria</option>

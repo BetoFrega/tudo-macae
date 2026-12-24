@@ -97,7 +97,7 @@ test("does not block saving an area already added when it is selected again", as
   await waitFor(() => expect(mocks.update).toHaveBeenCalled());
 });
 
-test("saves a selection that stopped being a duplicate when its area was removed", async () => {
+test("does not save a removed area that is still selected in the fields", async () => {
   const user = userEvent.setup();
   render(<AdvertiserProfileForm categories={categories} identityTypes={{ personalAvailable: true }} initialData={{ title: "Perfil", activityAreas: [{ categoryId: "category", subcategoryId: "subcategory" }] }} profileId="profile-1" />);
   await user.selectOptions(screen.getByLabelText("Categoria da área de atuação"), "category");
@@ -107,7 +107,7 @@ test("saves a selection that stopped being a duplicate when its area was removed
 
   await waitFor(() => expect(mocks.update).toHaveBeenCalled());
   const submitted = vi.mocked(mocks.update).mock.calls.at(-1)?.[1] as FormData;
-  expect(JSON.parse(String(submitted.get("activityAreas")))).toEqual([{ categoryId: "category", subcategoryId: "subcategory" }]);
+  expect(JSON.parse(String(submitted.get("activityAreas")))).toEqual([]);
 });
 
 test("requires an unavailable activity area to be removed before saving", async () => {

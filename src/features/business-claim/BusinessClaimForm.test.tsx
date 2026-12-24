@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { BusinessClaimForm } from "./BusinessClaimForm";
@@ -22,7 +22,7 @@ test("a refused claim keeps what was typed and focuses the invalid field with it
   const cnpj = screen.getByLabelText("CNPJ do negócio");
   expect(cnpj).toHaveAttribute("aria-invalid", "true");
   expect(cnpj).toHaveAccessibleDescription("Pode digitar com ou sem pontos, barra e traço. Informe um CNPJ válido, com 14 dígitos.");
-  expect(cnpj).toHaveFocus();
+  await waitFor(() => expect(cnpj).toHaveFocus());
   expect(cnpj).toHaveValue("123");
   expect(screen.getByLabelText("Seu nome")).toHaveValue("Ana");
   const form = submit.mock.calls[0]![2] as FormData;

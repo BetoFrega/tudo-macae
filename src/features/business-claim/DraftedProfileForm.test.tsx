@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test } from "vitest";
 import { categories, mocks } from "@/features/advertiser-profile/components/AdvertiserProfileFormMocks";
@@ -71,4 +71,15 @@ test("erasing the draft, once confirmed, brings back what the page has today and
   expect(description()).toHaveValue("Texto de hoje");
   expect(window.localStorage).toHaveLength(0);
   await waitFor(() => expect(screen.getByText(/^Apagamos o que você escreveu/u)).toHaveFocus());
+});
+
+test("what the owner is editing stays when another tab takes the stored draft away", async () => {
+  open();
+  await userEvent.type(description(), " caseiros");
+  act(() => {
+    window.localStorage.removeItem(key);
+    window.dispatchEvent(new StorageEvent("storage", { key }));
+  });
+
+  expect(description()).toHaveValue("Cafés e bolos caseiros");
 });

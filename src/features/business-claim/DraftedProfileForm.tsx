@@ -22,11 +22,12 @@ function withDraft(profile: EditedProfile, { description, contacts }: PageDraft)
 /** The owner's edit form, filled with the draft this browser kept from before the claim. Only saving the form publishes the draft, and only then it leaves the browser. */
 export function DraftedProfileForm({ profileId, initialData, ...form }: ProfileFormProps & { profileId: string; initialData: EditedProfile }) {
   const { draft: kept, discard } = usePageDraft(profileId);
-  // The saved draft keeps the same form on screen while the photo uploads and until the navigation ends.
-  const [saved, setSaved] = useState<PageDraft | null>(null);
+  // The form keeps the draft it opened with: saving it, here or in another tab, takes the stored one away while this form is still in use.
+  const [draft, setDraft] = useState<PageDraft | null>(null);
+  const [saved, setSaved] = useState(false);
   const [erased, setErased] = useState(false);
   const status = useRef<HTMLParagraphElement>(null);
-  const draft = saved ?? kept;
+  if (!draft && kept && !erased) setDraft(kept);
   const photo = draft?.photo ? chosenPhoto(draft.photo) : undefined;
   if (!draft) {
     return (
@@ -44,7 +45,7 @@ export function DraftedProfileForm({ profileId, initialData, ...form }: ProfileF
       {...(photo ? { chosenPhoto: photo } : {})}
       savedPath={`/minha-conta/perfis/${profileId}/concluido?origem=rascunho`}
       onSaved={() => {
-        setSaved(draft);
+        setSaved(true);
         discard();
         const event = businessClaimPreviewEvent({ source: "account", businessId: profileId, step: "draft_published" });
         posthog.capture(event.name, event.properties);
@@ -55,6 +56,7 @@ export function DraftedProfileForm({ profileId, initialData, ...form }: ProfileF
           <p>Preenchemos com o que você escreveu antes do pedido. Revise e salve para publicar na página.</p>
           <DiscardDraft discard={() => {
             discard();
+            setDraft(null);
             setErased(true);
             // The trigger leaves with the draft, so the dialog has nowhere to return the focus.
             setTimeout(() => status.current?.focus());

@@ -161,6 +161,16 @@ test("content restored before its report is closed stays on the site when the sa
   expect(await admin.read("reports.open", null)).toMatchObject([{ state: "visible", reports: [{}, {}] }]);
 });
 
+test("a second report of the same account hides the content however many newer decisions other content has", async () => {
+  // The hide of the first report failed: the content is still public and nobody restored it.
+  await save(profile(), category("category"), { kind: "audit", namespace: "content_report", id: crypto.randomUUID(), body: { targetKind: content.kind, targetId: content.id, title: "Negócio", category: "intimate", text: "Sou eu na foto", createdAt: now, reporter: { accountId: "reader", name: "Ana" } } });
+  const { reader } = await compose();
+  // One page more than the 32 reads a transaction accepts.
+  const others = Array.from({ length: 33 * 25 }, (_, n) => ({ kind: "audit", namespace: "content_moderation", id: `other-${n}`, body: { operation: "restore", actorId: "admin", targetKind: "business", targetId: "other", title: "Outro", reason: "Confirmado", ownerNotified: true, createdAt: now + 1, expiresAt: now + 2 } }));
+  for (let start = 0; start < others.length; start += 14) await save(...others.slice(start, start + 14));
+  expect(await reader.write("reports.submitIdentified", { submissionId: crypto.randomUUID(), ...content, category: "intimate", name: "Ana", text: "Sou eu na foto" })).toMatchObject({ hidden: { kind: "business" } });
+});
+
 test("more failed notices than one commit accepts all reach the daily digest", async () => {
   const { persistence } = await compose();
   await recordNoticeFailures(persistence, Array.from({ length: 17 }, () => ({ reported: { kind: "ad" as const, title: "Anúncio" }, audience: "reporter" as const, at: now })), () => crypto.randomUUID());

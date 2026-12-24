@@ -108,16 +108,9 @@ export function createClassifiedsModerationStore(persistence: ClassifiedsPersist
   };
 }
 
-/** Newest first, so it stops at the first decision older than `since`. */
+/** One read, whatever the site's moderation history: the hide's transaction has few to spend. */
 export async function restoredSince(persistence: Pick<ClassifiedsPersistence, "page">, ref: { kind: ModerationTargetKind; id: string }, since: number) {
-  let after: string | undefined;
-  do {
-    const page = await persistence.page({ kind: "audit", namespace: moderationAuditNamespace, order: "createdDesc", ...(after ? { after } : {}) });
-    const recent = page.items.filter(({ body }) => Number(body.createdAt) >= since);
-    if (recent.some(({ body }) => body.operation === "restore" && body.targetKind === ref.kind && body.targetId === ref.id)) return true;
-    after = recent.length === page.items.length ? page.next : undefined;
-  } while (after);
-  return false;
+  return (await persistence.page({ kind: "audit", namespace: moderationAuditNamespace, auditedContent: { kind: ref.kind, id: ref.id }, restoredSince: since, limit: 1 })).items.length > 0;
 }
 
 /** The path of every photo the public could open while the target was visible; a Negócio's include those of its ads. */

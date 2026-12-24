@@ -18,7 +18,7 @@ const schema = z.object({
 const reportOf = (record: StoredRecord): StoredContentReport => ({ ...parseStored(schema, record.body), id: record.id });
 
 /** The closed reports stay until their `expiresAt`, so each read asks only for those it needs. */
-async function reports(persistence: Pick<ClassifiedsPersistence, "page">, filter: Pick<RecordQuery, "openReports" | "reportedContent">) {
+async function reports(persistence: Pick<ClassifiedsPersistence, "page">, filter: Pick<RecordQuery, "openReports" | "auditedContent">) {
   return (await readBusinessCatalogSnapshot(() => allRecords(persistence, { kind: "audit", namespace, ...filter }))).items.map(reportOf);
 }
 export const readOpenReports = (persistence: Pick<ClassifiedsPersistence, "page">) => reports(persistence, { openReports: true });
@@ -42,7 +42,7 @@ async function settleCopies(tx: Transaction, ref: { kind: ModerationTargetKind }
 export function createClassifiedsContentReportStore(persistence: ClassifiedsPersistence): ContentReportStore {
   return {
     async closeBatches(ref, ids) {
-      const copied = new Set(preserving(await reports(persistence, { reportedContent: ref })));
+      const copied = new Set(preserving(await reports(persistence, { auditedContent: ref })));
       const [large, small] = [ids.filter(id => copied.has(id)), ids.filter(id => !copied.has(id))];
       return [
         // Two copies, the catalog and the ads could exceed the bytes that one commit may read.
@@ -63,7 +63,7 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
       });
       return value && { ...parseStored(schema, value), id };
     },
-    ofTarget: ref => reports(persistence, { reportedContent: ref }),
+    ofTarget: ref => reports(persistence, { auditedContent: ref }),
     restoredSince: (ref, since) => restoredSince(persistence, ref, since),
     async open() {
       const groups = Map.groupBy(await readOpenReports(persistence), ({ targetKind, targetId }) => `${targetKind}:${targetId}`);

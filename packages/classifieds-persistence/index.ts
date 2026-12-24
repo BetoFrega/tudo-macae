@@ -35,8 +35,10 @@ export interface RecordQuery {
   withoutOwnHide?: true;
   /** Audits of moderation, claim reviews and deletions; every other audit stays out. */
   administrativeHistory?: true;
-  /** Content reports about one Negócio or Anúncio. */
-  reportedContent?: { kind: "business" | "ad"; id: string };
+  /** Moderation decisions or content reports about one Negócio or Anúncio. */
+  auditedContent?: { kind: "business" | "ad"; id: string };
+  /** Decisions that put hidden content back on the site at this time or later. */
+  restoredSince?: number;
   /** Content reports without a decision. */
   openReports?: true;
   normalizedTitle?: string;

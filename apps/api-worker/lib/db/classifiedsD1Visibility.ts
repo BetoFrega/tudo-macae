@@ -33,18 +33,22 @@ function addHistoryFilter(filter: Filter, query: RecordQuery) {
   filter.where.push(administrativeHistory);
 }
 
-function addReportFilters(filter: Filter, { kind, namespace, reportedContent, openReports }: RecordQuery) {
-  if (!reportedContent && !openReports) return;
-  if (kind !== "audit" || namespace === undefined) throw new TypeError("Filtro de denúncia inválido.");
+function addAuditFilters(filter: Filter, { kind, namespace, auditedContent, openReports, restoredSince }: RecordQuery) {
+  if (!auditedContent && !openReports && restoredSince === undefined) return;
+  if (kind !== "audit" || namespace === undefined) throw new TypeError("Filtro de auditoria inválido.");
   if (openReports) filter.where.push("json_type(body, '$.closed') IS NULL");
-  if (reportedContent) {
+  if (auditedContent) {
     filter.where.push("json_extract(body, '$.targetKind') = ? AND json_extract(body, '$.targetId') = ?");
-    filter.bindings.push(reportedContent.kind, identifier(reportedContent.id));
+    filter.bindings.push(auditedContent.kind, identifier(auditedContent.id));
+  }
+  if (restoredSince !== undefined) {
+    filter.where.push("json_extract(body, '$.operation') = 'restore' AND json_extract(body, '$.createdAt') >= ?");
+    filter.bindings.push(restoredSince);
   }
 }
 
 export function addModerationFilters(filter: Filter, query: RecordQuery) {
   addVisibilityFilters(filter, query);
   addHistoryFilter(filter, query);
-  addReportFilters(filter, query);
+  addAuditFilters(filter, query);
 }

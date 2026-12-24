@@ -39,8 +39,8 @@ export async function preserveContent(tx: Transaction, reportId: string, kind: M
 }
 
 const same = (left: unknown, right: unknown) => stableJson(jsonValue(left ?? null)) === stableJson(jsonValue(right ?? null));
-/** The queue already shows whether the reported content itself is hidden, and hiding it changes nothing else. */
-const withoutHide = (body: unknown) => ({ ...(body as StoredRecord["body"]), moderation: undefined });
+/** The queue already shows whether the reported content itself is hidden. Hiding and restoring it change nothing else but the `revision`, which every write of a profile raises. */
+const withoutHide = (body: unknown) => ({ ...(body as StoredRecord["body"]), moderation: undefined, revision: undefined });
 /** Whether the site still shows all that the copy holds. Any doubt counts as a change, because the copy may be the only evidence left. */
 function stillShown(copy: StoredRecord["body"], now: Awaited<ReturnType<typeof publicContent>>) {
   if (copy.partial || !Array.isArray(copy.ads) || !same(withoutHide(copy.content), withoutHide(now.content)) || !same(copy.catalog, "catalog" in now ? now.catalog : null)) return false;

@@ -90,16 +90,13 @@ test("an ad follows its Negócio: hidden with it, gone while it is in the trash,
   expect(mails.filter(mail => mail.to === "leitora@example.com").at(-1)!.text).toContain("ocultamos o conteúdo do site.");
 });
 
-test("sixteen reports of one content close together and a repeated submission stores nothing", async () => {
+test("a repeated submission stores nothing", async () => {
   await save(profile(), category("category"));
-  const { persistence, visitor, admin } = await compose();
-  const reports = Array.from({ length: 16 }, () => ({ submissionId: crypto.randomUUID(), ...content, category: "fraud", text: "Pediu depósito" }));
-  for (const report of [...reports, reports[0]!]) await visitor.write("reports.submitAnonymous", report);
+  const { visitor, admin } = await compose();
+  const report = { submissionId: crypto.randomUUID(), ...content, category: "fraud", text: "Pediu depósito" };
+  for (const submission of [report, report]) await visitor.write("reports.submitAnonymous", submission);
   const [group] = await admin.read("reports.open", null) as Queue;
-  expect(group!.reports).toHaveLength(16);
-  await admin.write("reports.close", { ...content, state: "visible", reports: group!.reports.map(report => report.id), reason: "Sem indício de golpe" });
-  expect(await admin.read("reports.open", null)).toEqual([]);
-  expect((await persistence.page({ kind: "audit", namespace: "content_moderation" })).items).toHaveLength(1);
+  expect(group!.reports).toHaveLength(1);
 });
 
 test("the notices of a stored report do not depend on the client that waits for its answer", async () => {
@@ -116,7 +113,7 @@ test("the notices of a stored report do not depend on the client that waits for 
 test("the decision on more reports than one commit takes reaches its notices without the client", async () => {
   await save(profile(), category("category"));
   let background: Promise<unknown>[] = [];
-  const { reader, admin, mails } = await compose({ reportsReleased: async () => true, admitReport: async () => true, waitUntil: work => void background.push(work) });
+  const { persistence, reader, admin, mails } = await compose({ reportsReleased: async () => true, admitReport: async () => true, waitUntil: work => void background.push(work) });
   const settle = async () => {
     for (let index = 0; index < background.length; index += 1) await background[index];
     background = [];
@@ -131,6 +128,7 @@ test("the decision on more reports than one commit takes reaches its notices wit
   await settle();
   expect(mails.map(mail => mail.subject)).toEqual(["Decidimos sobre sua denúncia no Tudo Macaé"]);
   expect(await admin.read("reports.open", null)).toEqual([]);
+  expect((await persistence.page({ kind: "audit", namespace: "content_moderation" })).items).toHaveLength(1);
 });
 
 test("content restored before its report is closed stays on the site when the same account reports it again", async () => {

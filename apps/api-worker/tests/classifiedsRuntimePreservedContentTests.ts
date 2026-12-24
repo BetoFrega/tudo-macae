@@ -82,6 +82,13 @@ test("keeping content on the site spares the copy whenever the administrator cou
   await keep(content, disabled);
   expect((await persistence.read("audit", disabled, "content_preserved"))?.body.expiresAt).toBe(now + 184 * day);
 
+  const restored = await report(content);
+  await admin.write("moderation.hide", { ...content, rule: "illegal", reason: "Cautela", withholdNotice: true });
+  await admin.write("moderation.restore", { ...content, reason: "Nada encontrado" });
+  expect((await queue()).changed).toBeUndefined();
+  await keep(content, restored);
+  expect(await persistence.read("audit", restored, "content_preserved")).toBeNull();
+
   const elsewhere = await report(content);
   expect(await isPhotoPreserved(database, "ads/draft.png")).toBe(false);
   await admin.write("moderation.hide", { ...target, rule: "illegal", reason: "Abuso", withholdNotice: true });

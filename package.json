@@ -63,7 +63,6 @@
     "@tudomacae/media": "workspace:*",
     "@tudomacae/public-image-delivery": "workspace:*",
     "@tudomacae/react-primitives": "workspace:*",
-    "@tudomacae/release-control": "workspace:*",
     "@tudomacae/site-layout": "workspace:*",
     "@tudomacae/site-search": "workspace:*",
     "@tudomacae/terms-page": "workspace:*",

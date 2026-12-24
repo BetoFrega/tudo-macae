@@ -1,4 +1,4 @@
-import { articleIsVisible } from "@tudomacae/editorial-planning/eligibility";
+import { articleIsVisible } from "./lib/articleVisibility";
 import type { PublicArticleIndexCandidate, PublicArticleSummary } from "./articleDistribution";
 
 export type { PublicArticleIndexCandidate, PublicArticleSummary };

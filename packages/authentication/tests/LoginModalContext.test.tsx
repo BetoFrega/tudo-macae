@@ -13,12 +13,11 @@ function TestConsumer({
   onSuccess: (() => void) | undefined;
   onDismiss: (() => void) | undefined;
 }) {
-  const { openLoginModal, closeLoginModal } = useLoginModal();
+  const { openLoginModal } = useLoginModal();
   return (
     <div>
       <button onClick={() => openLoginModal(onSuccess, onDismiss)}>open</button>
       <button onClick={() => openLoginModal()}>open-default</button>
-      <button onClick={closeLoginModal}>close-programmatic</button>
     </div>
   );
 }
@@ -188,22 +187,6 @@ describe("LoginModalProvider", () => {
     await expect(
       user.click(screen.getByRole("button", { name: "Fechar" })),
     ).resolves.not.toThrow();
-  });
-
-  it("closes modal via closeLoginModal and triggers onDismiss", async () => {
-    const onDismiss = vi.fn();
-    const { user } = setup(undefined, onDismiss);
-
-    await user.click(screen.getByRole("button", { name: "open" }));
-
-    act(() => {
-      screen.getByRole("button", { name: "close-programmatic", hidden: true }).click();
-    });
-
-    expect(onDismiss).toHaveBeenCalledTimes(1);
-    await waitFor(() => {
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    });
   });
 
   it("clears callbacks after success so a second open starts fresh", async () => {

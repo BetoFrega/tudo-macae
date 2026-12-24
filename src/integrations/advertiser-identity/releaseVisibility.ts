@@ -2,7 +2,7 @@ import { cache } from "react";
 import { headers } from "next/headers";
 import { edgeRequestIdHeader, requestCorrelationId } from "@tudomacae/www-origin-routing/contract";
 import { connection } from "next/server";
-import { ReleaseFlagUnavailable } from "@tudomacae/release-control/unavailable";
+import { ReleaseFlagUnavailable } from "@/integrations/release-control/releaseFlagUnavailable";
 import { operationalContext } from "@/lib/operationalContext";
 
 /** Only an explicit boolean `true` exposes the release; every other outcome keeps it hidden. */

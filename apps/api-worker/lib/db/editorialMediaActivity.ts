@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { EditorialPersistence, StoredRecord, Transaction } from "@tudomacae/editorial-persistence";
 import { stableJson } from "@tudomacae/editorial-persistence/records";
-import { editorialActivityExpiresAt, type EditorialActivity, type EditorialActivityOperation } from "@tudomacae/editorial-access/activity";
+import { editorialActivityExpiresAt, type EditorialActivity, type EditorialActivityOperation } from "@tudomacae/editorial-media/activity";
 import { mediaOwnerId } from "@tudomacae/editorial-media/owner";
 import type { MediaCorrectionDependencies, MediaCorrectionReceipt } from "@tudomacae/editorial-media/mediaCorrection";
 import type { EditorialMediaIngestionDependencies, MediaIngestionIntent } from "@tudomacae/editorial-media/mediaIngestion";

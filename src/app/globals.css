@@ -7,5 +7,4 @@
 @source "../../packages/authentication/lib";
 @source "../../packages/advertiser-identity/lib";
 @source "../../packages/categories/lib/ui";
-@source "../../packages/editorial-access/lib/ui";
 @source "../";

@@ -34,8 +34,12 @@ the body:
 - acceptance criteria that can be checked on screen or in the data;
 - what is out of scope;
 - the success measure and its expected value;
-- a link to Beto Frega's approval of priority and scope;
 - open blockers, if any.
+
+The product manager decides priority and scope, so a ready issue goes straight to
+implementation. Ask Beto Frega first only when it involves new spending, legal texts
+or personal data, an irreversible action, or a conflict with one of his decisions,
+and the issue does not link his decision on that point.
 
 Product engineering adds the model recommendation required by
 [Executable Tickets](executable-tickets.md). It returns an incomplete issue with a

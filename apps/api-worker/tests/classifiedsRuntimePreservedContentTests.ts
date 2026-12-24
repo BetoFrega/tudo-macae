@@ -127,3 +127,24 @@ test("a report corrected to child abuse after the first one hid the Negócio kee
   await as({ ...reader, uid: "owner" }).write("ads.delete", { id: "ad" });
   expect((await queue()).changed).toBe(true);
 });
+
+test("a report about a Negócio keeps the ad that an earlier report hid as a precaution, until an administrator decides on it", async () => {
+  const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase(), observe: () => undefined });
+  const database = await classifiedsDatabase();
+  const ad = (id: string) => ({ kind: "ad", id, body: { userId: "owner", advertiserProfileId: "profile", title: "Anúncio", text: "Texto", slug: "anuncio", categoryId: "category", subcategoryId: "subcategory", status: "active", publicationState: "published", createdAt: now, images: [{ id: "photo", path: `ads/${id}.png`, order: 0 }] } });
+  const { reader: person, admin, as } = await compose();
+  await save(profile(), category("category"), ad("precaution"), ad("decided"));
+  await admin.write("moderation.hide", { kind: "ad", id: "decided", rule: "illegal", reason: "Abuso" });
+  await person.write("reports.submitIdentified", { submissionId: crypto.randomUUID(), kind: "ad", id: "precaution", category: "intimate", name: "Ana", text: "Sou eu na foto" });
+  const submissionId = crypto.randomUUID();
+  await person.write("reports.submitIdentified", { submissionId, ...content, category: "child_safety", name: "Ana", text: "Foto de criança" });
+  expect((await persistence.read("audit", submissionId, "content_preserved"))?.body).toMatchObject({ ads: [{ id: "precaution", body: { text: "Texto" } }], photos: ["profile-photos/profile/photo.jpg", "ads/precaution.png"] });
+
+  const changed = async () => (await admin.read("reports.open", null) as (Queue[number] & { changed?: true })[]).find(({ id }) => id === content.id)!.changed;
+  expect(await changed()).toBeUndefined();
+  await admin.write("moderation.restore", { kind: "ad", id: "precaution", reason: "A imagem não é íntima" });
+  expect(await changed()).toBeUndefined();
+  await as({ ...reader, uid: "owner" }).write("ads.delete", { id: "precaution" });
+  expect(await isPhotoPreserved(database, "ads/precaution.png")).toBe(true);
+  expect(await changed()).toBe(true);
+});

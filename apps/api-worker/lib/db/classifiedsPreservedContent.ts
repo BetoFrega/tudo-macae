@@ -22,10 +22,10 @@ function publicCatalog(record: StoredRecord | null) {
 }
 
 type Reader = Pick<Transaction, "read" | "page">;
-/** What the page of the content shows. A Negócio takes its offering catalog and the active ads of its first page along, also while it is hidden: a corrected report may arrive after the first one hid it. */
+/** What the page of the content shows. A Negócio takes its offering catalog and the active ads of its first page along, also those that a report took off the site and no administrator has decided on: a corrected report may arrive after the first one hid the content. */
 async function publicContent(reader: Reader, kind: ModerationTargetKind, content: StoredRecord) {
   const [catalog, ads] = kind === "business"
-    ? await Promise.all([reader.read("catalog", content.id), allRecords(reader, { kind: "ad", profileId: content.id, status: "active", withoutOwnHide: true, completedPublication: true, order: "createdDesc" }, undefined, PUBLIC_AD_PAGE_SIZE).then(ads => ads.items)])
+    ? await Promise.all([reader.read("catalog", content.id), allRecords(reader, { kind: "ad", profileId: content.id, status: "active", withoutDecidedHide: true, completedPublication: true, order: "createdDesc" }, undefined, PUBLIC_AD_PAGE_SIZE).then(ads => ads.items)])
     : [null, []];
   return { content: content.body, ...publicCatalog(catalog), ads: ads.map(({ id, body }) => ({ id, body })), photos: [content, ...ads].flatMap(photosOf) };
 }
@@ -42,11 +42,12 @@ export async function preserveContent(tx: Transaction, reportId: string, kind: M
 const same = (left: unknown, right: unknown) => stableJson(jsonValue(left ?? null)) === stableJson(jsonValue(right ?? null));
 /** The queue already shows whether the reported content itself is hidden. Hiding and restoring it change nothing else but the `revision`, which every write of a profile raises. */
 const withoutHide = (body: unknown) => ({ ...(body as StoredRecord["body"]), moderation: undefined, revision: undefined });
+const withoutAdHide = (ad: unknown) => ({ ...(ad as { id: string }), body: withoutHide((ad as { body: unknown }).body) });
 /** Whether the site still shows all that the copy holds. Any doubt counts as a change, because the copy may be the only evidence left. */
 function stillShown(copy: StoredRecord["body"], now: Awaited<ReturnType<typeof publicContent>>) {
   if (copy.partial || !Array.isArray(copy.ads) || !same(withoutHide(copy.content), withoutHide(now.content)) || !same(copy.catalog, "catalog" in now ? now.catalog : null)) return false;
-  // An ad hidden or edited since then has another body; one out of the page is absent.
-  return copy.ads.every(ad => now.ads.some(current => same(ad, current)));
+  // An ad that an administrator hid since then, or out of the page, is absent.
+  return copy.ads.every(ad => now.ads.some(current => same(withoutAdHide(ad), withoutAdHide(current))));
 }
 
 /** Tells, for each of these reports with a copy, whether the content changed after it. */

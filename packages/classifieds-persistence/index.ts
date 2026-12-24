@@ -31,8 +31,8 @@ export interface RecordQuery {
   id?: string;
   /** Ads neither hidden by an administrator nor under a hidden Negócio. */
   publiclyVisible?: true;
-  /** Ads that no administrator hid one by one; those under a hidden Negócio stay in. */
-  withoutOwnHide?: true;
+  /** Ads that no administrator decided to hide one by one; those hidden as a precaution or under a hidden Negócio stay in. */
+  withoutDecidedHide?: true;
   /** Audits of moderation, claim reviews and deletions; every other audit stays out. */
   administrativeHistory?: true;
   /** Moderation decisions or content reports about one Negócio or Anúncio. */
@@ -114,6 +114,8 @@ export interface ClassifiedsPersistence {
   read(kind: RecordKind, id: string, namespace?: string): Promise<StoredRecord | null>;
   /** Pin all pages to the first page's version; restart if it changes. */
   page(query: RecordQuery, expectedVersion?: number): Promise<RecordPage>;
+  /** Counts in the database, so no audit travels. */
+  countAudits(query: Pick<RecordQuery, "openReports" | "auditedContent"> & { namespace: string }): Promise<number>;
   /** Newest active, published, non-deleting Anúncios in one statement; `limit` is at most `AD_SITEMAP_READ_LIMIT`. */
   adSitemap(limit: number): Promise<AdSitemapRow[]>;
   /** Every Perfil in normalized-title order (optionally one Área's) and every active Área, in one batch. */

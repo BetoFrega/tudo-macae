@@ -65,7 +65,7 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
     },
     ofTarget: ref => reports(persistence, { auditedContent: ref }),
     restoredSince: (ref, since) => restoredSince(persistence, ref, since),
-    countOpen: async () => (await readOpenReports(persistence)).length,
+    countOpen: () => persistence.countAudits({ namespace, openReports: true }),
     async open() {
       const groups = Map.groupBy(await readOpenReports(persistence), ({ targetKind, targetId }) => `${targetKind}:${targetId}`);
       return (await Promise.all([...groups.values()].map(async (group) => {

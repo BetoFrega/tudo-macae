@@ -1,4 +1,4 @@
-import { expect, test, vi } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { administratorDigestMail } from "../lib/administratorDigestMail";
 import { searchChangesOf } from "../lib/siteSearchChanges";
 import { createClassifiedsAdministratorDigestStore, recordNoticeFailures } from "../lib/db/classifiedsAdministratorDigest";
@@ -206,8 +206,8 @@ async function reportWhile(decide: () => Promise<unknown>, report: object) {
     if (++commits === 2) await decide();
     return persistence.transact(...input);
   }) as typeof persistence.transact };
-  const { reader } = await compose({ reportsReleased: async () => true, admitReport: async () => true, persistence: racing });
-  return reader.write("reports.submitIdentified", report);
+  const { reader, mails } = await compose({ reportsReleased: async () => true, admitReport: async () => true, persistence: racing });
+  return { ...await reader.write("reports.submitIdentified", report) as { hidden: unknown }, mails };
 }
 
 test("a restoration that lands while the same account reports again is not undone", async () => {
@@ -216,7 +216,7 @@ test("a restoration that lands while the same account reports again is not undon
   const intimate = () => ({ submissionId: crypto.randomUUID(), ...content, category: "intimate", name: "Ana", text: "Sou eu na foto" });
   await reader.write("reports.submitIdentified", intimate());
   const restore = () => admin.write("moderation.restore", { ...content, reason: "A imagem não é íntima" });
-  expect(await reportWhile(restore, { ...intimate(), text: "Sou eu, de novo" })).toEqual({ hidden: null });
+  expect(await reportWhile(restore, { ...intimate(), text: "Sou eu, de novo" })).toMatchObject({ hidden: null });
   expect((await admin.read("reports.open", null) as Queue)[0]).toMatchObject({ state: "visible" });
 });
 
@@ -227,8 +227,13 @@ test.each(["own", "earlier"])("an administrator who closes the account's %s repo
   await save(profile(), category("category"), ...(closed === "own" ? [] : [{ kind: "audit", namespace: "content_report", id: id.earlier, body: { targetKind: content.kind, targetId: content.id, title: "Negócio", category: "intimate", text: "Sou eu na foto", createdAt: now, reporter: { accountId: "reader", name: "Ana" } } }]));
   const { admin, persistence } = await compose();
   const close = () => admin.write("reports.close", { ...content, state: "visible", reports: [id[closed as keyof typeof id]], reason: "A imagem não é íntima" });
-  expect(await reportWhile(close, { submissionId: id.own, ...intimate })).toEqual({ hidden: null });
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  onTestFinished(() => warn.mockRestore());
+  const { hidden, mails } = await reportWhile(close, { submissionId: id.own, ...intimate });
+  expect(hidden).toBeNull();
   expect((await persistence.read("profile", content.id))?.body.moderation).toBeUndefined();
+  expect(warn).not.toHaveBeenCalled();
+  expect(mails.find(({ to }) => to === "admin@example.com")?.text).not.toContain("falhou");
 });
 
 test("the queue takes the same D1 round trips however much content it lists, and the menu count reads none of it", async () => {

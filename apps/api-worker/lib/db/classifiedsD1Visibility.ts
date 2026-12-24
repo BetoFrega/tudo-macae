@@ -1,10 +1,11 @@
-import type { RecordQuery } from "@tudomacae/classifieds-persistence";
+import type { ClassifiedsPersistence, RecordQuery } from "@tudomacae/classifieds-persistence";
 import { syntheticJourneyActorId } from "../humanChallenge";
-import { identifier } from "./classifiedsD1Statements";
+import { identifier, type D1Statements } from "./classifiedsD1Statements";
 
 export type Filter = { where: string[]; bindings: (string | number)[] };
 
 const withoutOwnHide = "json_type(body, '$.moderation') IS NULL";
+const withoutDecidedHide = `(${withoutOwnHide} OR json_type(body, '$.moderation.preventive') = 'true')`;
 /** INDEXED BY fails the statement instead of silently scanning every profile. */
 export const publiclyVisibleAd = `${withoutOwnHide} AND (profile_id IS NULL OR profile_id NOT IN (
   SELECT id FROM classifieds_records INDEXED BY classifieds_hidden_profile WHERE kind = 'profile' AND json_type(body, '$.moderation') IS NOT NULL
@@ -16,7 +17,7 @@ const administrativeHistory = `json_type(body, '$.createdAt') IS NOT NULL AND (n
   AND coalesce(json_extract(body, '$.actorId'), '') <> '${syntheticJourneyActorId}'`;
 
 function addVisibilityFilters(filter: Filter, query: RecordQuery) {
-  if (query.id !== undefined || query.publiclyVisible || query.withoutOwnHide) {
+  if (query.id !== undefined || query.publiclyVisible || query.withoutDecidedHide) {
     if (query.kind !== "ad") throw new TypeError("Filtro de anúncio inválido.");
   }
   if (query.id !== undefined) {
@@ -24,7 +25,7 @@ function addVisibilityFilters(filter: Filter, query: RecordQuery) {
     filter.bindings.push(identifier(query.id));
   }
   if (query.publiclyVisible) filter.where.push(publiclyVisibleAd);
-  if (query.withoutOwnHide) filter.where.push(withoutOwnHide);
+  if (query.withoutDecidedHide) filter.where.push(withoutDecidedHide);
 }
 
 function addHistoryFilter(filter: Filter, query: RecordQuery) {
@@ -55,4 +56,13 @@ export function addModerationFilters(filter: Filter, query: RecordQuery) {
   addVisibilityFilters(filter, query);
   addHistoryFilter(filter, query);
   addAuditFilters(filter, query);
+}
+
+export function createD1AuditCount({ sql, batch }: D1Statements): ClassifiedsPersistence["countAudits"] {
+  return async (query) => {
+    const filter: Filter = { where: ["kind = 'audit' AND namespace = ?"], bindings: [identifier(query.namespace)] };
+    addAuditFilters(filter, { kind: "audit", ...query });
+    const [result] = await batch([sql(`SELECT count(*) total FROM classifieds_records WHERE ${filter.where.join(" AND ")}`, ...filter.bindings)], "read");
+    return (result!.results[0] as { total: number }).total;
+  };
 }

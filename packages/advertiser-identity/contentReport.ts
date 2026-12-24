@@ -190,8 +190,8 @@ export function createContentReports(dependencies: {
   released(): Promise<boolean>;
   /** Spends one submission of the account, or of the visitor's network without one; false when none is left. */
   admit(accountId?: string): Promise<boolean>;
-  /** Hides until an administrator decides, or finds it already hidden; `null` when hiding is not available or an administrator decided against it. */
-  hide(ref: Reference, preventive: PreventiveHide): Promise<ModerationResult | null>;
+  /** Hides until an administrator decides, or finds it already hidden. `decided` when an administrator already answered that the content stays; `null` when hiding failed. */
+  hide(ref: Reference, preventive: PreventiveHide): Promise<ModerationResult | "decided" | null>;
   accounts(ids: string[]): Promise<Map<string, { email: string }>>;
   notify(notices: ContentReportNotice[]): Promise<void>;
   notifyOwner(notices: ModerationNotice[]): Promise<void>;
@@ -233,9 +233,10 @@ export function createContentReports(dependencies: {
       return { targetKind: kind, targetId: id, title, category, text, createdAt: now(), ...(reporter ? { reporter } : {}) };
     });
     if (repeated && !isSameReport(repeated, value, accountId)) throw new ModerationError("changed");
-    const hidden = hides ? await dependencies.hide(ref, hides) : null;
+    const hide = hides && await dependencies.hide(ref, hides);
+    const hidden = hide === "decided" ? null : hide;
     // A repeat means that the first answer never arrived, and its notices may have been lost with it: a second e-mail costs less than none.
-    await dependencies.notify(receivedNotices({ ...ref, title: repeated?.title ?? title }, category, accountId, { hidden: hidden !== null, ...(hides && !hidden ? { hideFailed: true } : {}) }));
+    await dependencies.notify(receivedNotices({ ...ref, title: repeated?.title ?? title }, category, accountId, { hidden: hidden !== null, ...(hides && !hide ? { hideFailed: true } : {}) }));
     return { hidden };
   }
 

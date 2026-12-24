@@ -60,6 +60,7 @@ export function createClassifiedsContentReports(dependencies: Dependencies) {
         return result.hidden ? result : null;
       }
       catch (error) {
+        if (error instanceof ModerationError && error.code === "changed") return "decided";
         // The administrators still hear at once, and the notice says the content is up.
         warn("content_report_hide_failed", { targetKind: ref.kind, targetId: ref.id, causeCode: error instanceof ModerationError ? error.code : error instanceof Error ? error.name : "unknown" });
         return null;

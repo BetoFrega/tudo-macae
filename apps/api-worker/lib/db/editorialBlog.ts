@@ -7,6 +7,7 @@ import type { BlogDependencies, BlogPost, BlogPostSummary } from "@tudomacae/edi
 import { retirementKeys } from "@tudomacae/editorial-blog/mediaCleanup";
 import type { Media } from "@tudomacae/media/model";
 import type { MediaPublicationGrant } from "@tudomacae/media/publicationGrants";
+import { grantId, grantSchema } from "./editorialPublicBlog";
 import { createLegacySourcePermissions } from "./editorialSourcePermissions";
 import { mediaRecord, parseStoredMedia, readPages, recordBody, toMedia, transactMedia } from "./editorialMedia";
 
@@ -21,13 +22,11 @@ const articleSchema = z.looseObject({
   mediaIds: z.array(z.string()).optional(), publicationReceiptId: z.string().optional(), pendingMediaPurges: z.array(z.string()).optional(),
 });
 const receiptSchema = z.looseObject({ corrections: corrections.optional() });
-const grantSchema = z.object({ operationId: z.string(), submissionId: z.string().optional(), articleId: z.string(), mediaId: z.string(), revision: z.number().int().nonnegative(), digest: z.string() });
 type ArticleData = z.infer<typeof articleSchema>;
 
 const pageSize = 20;
 /** Other Redação articles keep shapes the Blog never reads, so they are skipped before validation. */
 const isBlogArticle = (record: StoredRecord) => Boolean(record.body.blog) || Number.isFinite(record.body.publishedAt);
-const grantId = (grant: Pick<MediaPublicationGrant, "operationId" | "mediaId">) => `${grant.operationId.length}-${grant.operationId}${grant.mediaId}`;
 const isScheduled = (data: ArticleData, now: number) => data.status === "published" && (data.publishedAt ?? 0) > now;
 const articleData = (record: StoredRecord) => parseStoredMedia(articleSchema, record.body);
 

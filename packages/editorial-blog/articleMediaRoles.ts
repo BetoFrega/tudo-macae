@@ -15,10 +15,8 @@ export function articleHeaderMediaIds(roles: ArticleMediaRoles): string[] {
 /** Resolves stored legacy gallery IDs without promoting inline body media. */
 export function resolveLegacyHeaderMediaIds(input: ArticleMediaRoles & {
   bodyHasMedia?: boolean;
-  replaceFromMedia?: boolean;
 }): string[] {
   if (input.leadMediaId !== undefined) return [];
-  if (input.replaceFromMedia) return [...input.mediaIds];
   if (input.legacyHeaderMediaIds !== undefined) return [...input.legacyHeaderMediaIds];
   return input.bodyHasMedia ? [] : [...input.mediaIds];
 }

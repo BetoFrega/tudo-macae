@@ -1,10 +1,8 @@
 import type { Media } from "@tudomacae/media/model";
-import type { ArticleReaderContent } from "./articleReader";
+import { readerMedia, type ArticleReaderMedia } from "./articleReader";
 import { articleHeaderMediaIds } from "./articleMediaRoles";
 import { createPublishedSubmissionReader, type PublicationReadState } from "./publishedArticle";
 import { publicArticleIdPattern } from "./publicProtocol";
-
-export type ArticleReaderMedia = ArticleReaderContent["media"][number];
 
 /** A published article as the Blog page lists it. */
 export interface ListedArticle {
@@ -36,11 +34,6 @@ export interface PublicBlogDependencies {
   /** Visible articles at `at`, newest publication first, 20 per page after the article `cursor` names. */
   listPublished(at: number, cursor?: string): Promise<{ items: ListedArticle[]; nextCursor?: string }>;
 }
-
-const readerMedia = (item: Media): ArticleReaderMedia => ({
-  id: item.id, ...(item.digest ? { digest: item.digest } : {}), alt: item.alt, caption: item.caption,
-  credit: item.provenance.credit, generated: item.provenance.origin === "generated",
-});
 
 /**
  * Public Blog reads: a receipt decides each article, and the page shows its active, referenced Media read fresh, so a

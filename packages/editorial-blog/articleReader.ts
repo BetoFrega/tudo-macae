@@ -1,3 +1,5 @@
+import type { Media } from "@tudomacae/media/model";
+
 export interface ArticleReaderContent {
   corrections?: Array<{
     summary: string;
@@ -18,4 +20,14 @@ export interface ArticleReaderContent {
   media: Array<{ id: string; digest?: string; alt: string; caption: string; credit: string; generated?: boolean }>;
   leadMediaId?: string | null;
   legacyHeaderMediaIds?: string[];
+}
+
+export type ArticleReaderMedia = ArticleReaderContent["media"][number];
+
+/** The fields of a Media that readers see. */
+export function readerMedia(item: Media): ArticleReaderMedia {
+  return {
+    id: item.id, ...(item.digest ? { digest: item.digest } : {}), alt: item.alt, caption: item.caption,
+    credit: item.provenance.credit, generated: item.provenance.origin === "generated",
+  };
 }

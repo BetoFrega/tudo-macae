@@ -6,10 +6,10 @@ import { Input } from "@tudomacae/react-primitives/input";
 import { Textarea } from "@tudomacae/react-primitives/textarea";
 import { PhotoField } from "@/features/business-claim/PageDraftForm";
 import { FormingPage } from "./FormingPage";
-import type { useNewPageDraft } from "./newPageDraft";
+import { isNamed, type useNewPageDraft } from "./newPageDraft";
 import { phoneAnswer } from "./phoneAnswer";
 import { PhoneField } from "./PhoneField";
-import { openStep, questionSteps, stepAfter, type QuestionStep } from "./previewStep";
+import { openStep, questionSteps, settleStep, stepAfter, type QuestionStep } from "./previewStep";
 
 /** The element that takes the focus when a step opens. */
 export const stepFocusId = "passo";
@@ -81,16 +81,15 @@ function Hint({ children }: { children: ReactNode }) {
   return <p id="passo-dica" className="text-sm text-muted-foreground">{children}</p>;
 }
 
-const nameMinLength = 3;
-
-function NameQuestion({ store: { draft, answer, change }, advance }: QuestionProps) {
+function NameQuestion({ store: { draft, change }, advance }: QuestionProps) {
   const [refused, setRefused] = useState(false);
-  const error = refused && answer.title.length < nameMinLength;
+  const named = isNamed(draft?.title);
+  const error = refused && !named;
   return (
     <Question
       step="nome"
       title={<LabelTitle>Qual é o nome do seu negócio, ou o seu?</LabelTitle>}
-      proceed={() => answer.title.length < nameMinLength ? setRefused(true) : advance()}
+      proceed={() => named ? advance() : setRefused(true)}
     >
       <Hint>Sem conta e sem publicar. Vale para quem trabalha em casa.</Hint>
       <Input
@@ -102,7 +101,10 @@ function NameQuestion({ store: { draft, answer, change }, advance }: QuestionPro
         value={draft?.title ?? ""}
         aria-invalid={error || undefined}
         aria-describedby={error ? "passo-erro passo-dica" : "passo-dica"}
-        onChange={event => change({ title: event.target.value })}
+        onChange={(event) => {
+          settleStep("nome");
+          change({ title: event.target.value });
+        }}
       />
       {error && (
         <p
@@ -167,6 +169,11 @@ function OfferQuestion({ store: { draft, change }, advance }: QuestionProps) {
   );
 }
 
+function photoStatus({ preparingPhoto, answer }: PageDraftStore) {
+  if (preparingPhoto) return "Preparando a foto…";
+  return answer.photo ? "Foto pronta." : "";
+}
+
 function PhotoQuestion({ store, advance }: QuestionProps) {
   return (
     <Question
@@ -177,7 +184,7 @@ function PhotoQuestion({ store, advance }: QuestionProps) {
     >
       <Hint>Pode ser do seu trabalho, do lugar ou o seu logotipo.</Hint>
       <PhotoField pageDraft={store} />
-      {store.preparingPhoto && <p role="status" className="text-sm">Preparando a foto…</p>}
+      <p role="status" className="text-sm">{photoStatus(store)}</p>
     </Question>
   );
 }

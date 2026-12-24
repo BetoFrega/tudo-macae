@@ -2,17 +2,19 @@
 
 import { useRouter } from "next/navigation";
 import posthog from "posthog-js";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { businessPagePreviewEvent } from "@tudomacae/advertiser-identity/businessAnalytics";
 import { businessPagePreviewPublicationPath, type BusinessCreationSurface } from "@tudomacae/advertiser-identity/discovery";
 import { useAuth } from "@/features/authentication/AuthContext";
 import { useLoginModal } from "@/features/authentication/LoginModalContext";
 import { BeforePublishing } from "./BeforePublishing";
 import { describePage } from "./FormingPage";
-import { useNewPageDraft } from "./newPageDraft";
+import { isNamed, useNewPageDraft } from "./newPageDraft";
 import { PreviewQuestions, stepFocusId } from "./PreviewQuestions";
 import { openStep, usePreviewStep } from "./previewStep";
 import { ReadyPage } from "./ReadyPage";
+
+const journeyMarker = "data-registration-journey";
 
 /** Four questions that form the page in this browser. Nothing leaves it before the person decides to publish. */
 export function BusinessPagePreview({ origin, surface }: { origin: string; surface: BusinessCreationSurface }) {
@@ -20,7 +22,7 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
   const { afterSessionRead } = useAuth();
   const { openLoginModal } = useLoginModal();
   const store = useNewPageDraft();
-  const step = usePreviewStep({ named: store.answer.title !== "", ready: store.draft?.ready ?? false });
+  const step = usePreviewStep({ named: isNamed(store.answer.title), ready: store.draft?.ready ?? false });
   const container = useRef<HTMLDivElement>(null);
   const shownStep = useRef(step);
   const [announcement, setAnnouncement] = useState("");
@@ -49,10 +51,19 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
   useEffect(() => {
     // A keyboard that opens over the page hides "Continuar" while the browser scrolls only as far as the field.
     function keepStepAboveKeyboard() {
+      // Zooming also resizes the visual viewport, and then the person chooses what to look at.
+      if (window.visualViewport?.scale !== 1) return;
       if (container.current?.contains(document.activeElement) && document.activeElement?.matches("input, textarea")) container.current.scrollIntoView({ block: "start" });
     }
     window.visualViewport?.addEventListener("resize", keepStepAboveKeyboard);
     return () => window.visualViewport?.removeEventListener("resize", keepStepAboveKeyboard);
+  }, []);
+
+  useLayoutEffect(() => {
+    // The router keeps the page it leaves mounted and hidden; the marker must not change the header of the next one.
+    const element = container.current;
+    element?.setAttribute(journeyMarker, "");
+    return () => element?.removeAttribute(journeyMarker);
   }, []);
 
   return (
@@ -62,6 +73,8 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
       ref={container}
       data-registration-journey
       className="ph-no-capture min-h-svh scroll-mt-2"
+      // The announcement describes the page at the start of the step; an answer makes it out of date.
+      onChange={() => setAnnouncement("")}
     >
       <p role="status" className="sr-only">{announcement}</p>
       {step === "pagina" && (

@@ -117,6 +117,8 @@ test("visitante monta a página em quatro perguntas, cria a conta e publica sem 
 
   await expect(page).toHaveURL(/\/minha-conta\/perfis\/[^/]+\/concluido$/u);
   await expect(pageObject(page).getByText("Seu negócio já aparece no catálogo.", { exact: true })).toBeVisible();
+  // The router keeps the questions mounted and hidden; the header must have its button back.
+  await expect(cta).toBeVisible();
   await capture(page, testInfo, "12-publicada");
   await click(pageObject(page).getByRole("link", { name: "Ver negócio", exact: true }));
   await expect(pageObject(page).getByRole("link", { name: "Chamar no WhatsApp (22) 99888-7777", exact: true })).toBeVisible();

@@ -13,7 +13,7 @@ function subscribe(listener: () => void) {
   return () => window.removeEventListener("hashchange", listener);
 }
 
-/** The step lives in the address, so the browser's Back returns to the question before. Without a name there is only the first question. */
+/** The step lives in the address, so the browser's Back returns to the question before. Without a name there is only the first question, whatever the address says. */
 export function usePreviewStep({ named, ready }: { named: boolean; ready: boolean }): PreviewStep {
   const hash = useSyncExternalStore(subscribe, () => window.location.hash.slice(1), () => "");
   if (!named) return "nome";
@@ -23,6 +23,11 @@ export function usePreviewStep({ named, ready }: { named: boolean; ready: boolea
 
 export function openStep(step: PreviewStep) {
   window.location.hash = step;
+}
+
+/** Gives the address the step on screen. Without it, a name that becomes long enough would jump to the step the address still holds. */
+export function settleStep(step: PreviewStep) {
+  if (window.location.hash !== `#${step}`) window.location.replace(`#${step}`);
 }
 
 /** An edited answer returns to the page; a first answer leads to the next question. */

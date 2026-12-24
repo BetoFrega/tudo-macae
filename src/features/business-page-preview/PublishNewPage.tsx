@@ -14,7 +14,8 @@ import { createAdvertiserProfile } from "@/features/advertiser-profile/actions/c
 import { uploadProfilePhoto } from "@/features/advertiser-profile/actions/uploadProfilePhoto";
 import { notifyAccountReminderChanged } from "@/features/authentication/accountReminderEvents";
 import { IdentityIntegration } from "@/integrations/advertiser-identity/IdentityIntegration";
-import { useNewPageDraft, type NewPageDraft } from "./newPageDraft";
+import type { PageDraftContact } from "@/features/business-claim/pageDraft";
+import { isNamed, useNewPageDraft, type NewPageDraft } from "./newPageDraft";
 import { phoneAnswer } from "./phoneAnswer";
 import { PhoneField } from "./PhoneField";
 
@@ -37,18 +38,38 @@ export function PublishNewPage(props: PublishNewPageProps) {
   );
 }
 
+/** A draft that can be published. */
+type NamedDraft = NewPageDraft & { title: string; operationId: string };
+
 function KeptPage(props: PublishNewPageProps) {
   const store = useNewPageDraft();
-  // Publishing erases the kept draft; this copy holds the screen until the navigation ends.
-  const [draft] = useState(store.draft);
-  if (!draft?.title?.trim()) return (
+  const kept = store.draft;
+  // What is being, or was, published. Publishing erases the kept draft, and this copy holds the screen after that.
+  const [held, setHeld] = useState<NamedDraft>();
+  const draft = held && (!kept || kept.operationId === held.operationId) ? held : kept;
+  const named = isNamed(draft?.title);
+  useEffect(() => {
+    // One id from the opening of the form until the draft is erased: neither a second tap nor a second tab creates a second page.
+    if (named && !draft?.operationId) store.change({ operationId: crypto.randomUUID() });
+  });
+  if (!draft || !named) return (
     <div className="space-y-4">
       <h1 className="text-3xl font-semibold tracking-tight">Vamos montar a sua página</h1>
       <p>Não achamos o que você escreveu neste aparelho. Responda quatro perguntas rápidas e volte para publicar.</p>
       <Button asChild className="h-auto min-h-11 whitespace-normal"><Link href={businessPagePreviewPath(props.surface)}>Começar</Link></Button>
     </div>
   );
-  return <PublicationForm {...props} draft={{ ...draft, title: draft.title.trim() }} store={store} />;
+  if (!draft.operationId) return <Loading />;
+  return (
+    <PublicationForm
+      {...props}
+      // The router shows this form again after the person goes back and changes an answer; the photo is read only when the form mounts.
+      key={`${draft.operationId} ${draft.photo ?? ""}`}
+      draft={{ ...draft, title: draft.title!.trim(), operationId: draft.operationId }}
+      hold={setHeld}
+      discard={store.discard}
+    />
+  );
 }
 
 function chosenPhoto(preview: string) {
@@ -65,13 +86,11 @@ type Problem = "area" | "contact" | "technical";
 /** What stands between a page already created and its address. */
 type Leftover = "photo" | "earlier_answers";
 
-interface Contact { number: string; isWhatsapp: boolean }
-
-function publicationData(draft: NewPageDraft & { title: string }, { operationId, area, contact }: { operationId: string; area: string; contact: Contact }) {
+function publicationData(draft: NamedDraft, { area, contact }: { area: string; contact: PageDraftContact }) {
   const [categoryId, subcategoryId] = area.split(":");
   const form = new FormData();
   form.append("identityType", "business");
-  form.append("operationId", operationId);
+  form.append("operationId", draft.operationId);
   form.append("title", draft.title);
   form.append("description", draft.description?.trim() ?? "");
   form.append("contacts", JSON.stringify([contact]));
@@ -79,11 +98,11 @@ function publicationData(draft: NewPageDraft & { title: string }, { operationId,
   return form;
 }
 
-function PublicationForm({ categories, surface, draft, store }: PublishNewPageProps & { draft: NewPageDraft & { title: string }; store: ReturnType<typeof useNewPageDraft> }) {
+function PublicationForm({ categories, surface, draft, hold, discard }: PublishNewPageProps & { draft: NamedDraft; hold: (draft: NamedDraft | undefined) => void; discard: () => void }) {
   const router = useRouter();
   const kept = keptContact(draft);
   const [area, setArea] = useState("");
-  const [typed, setTyped] = useState<Contact>({ number: draft.contacts?.[0]?.number ?? "", isWhatsapp: false });
+  const [typed, setTyped] = useState<PageDraftContact>({ number: draft.contacts?.[0]?.number ?? "", isWhatsapp: false });
   const [problem, setProblem] = useState<Problem>();
   const [publishing, setPublishing] = useState(false);
   const [created, setCreated] = useState<{ id: string; leftover?: Leftover }>();
@@ -100,16 +119,15 @@ function PublicationForm({ categories, surface, draft, store }: PublishNewPagePr
   }
 
   async function publish() {
-    const operationId = store.draft?.operationId ?? crypto.randomUUID();
-    store.change({ operationId });
-    const result = await createAdvertiserProfile(publicationData(draft, { operationId, area, contact }));
+    const result = await createAdvertiserProfile(publicationData(draft, { area, contact }));
     if (!result.success && result.outcome !== "already_created") throw new Error(`Unexpected refusal of a business: ${result.outcome}`);
-    store.discard();
+    discard();
     notifyAccountReminderChanged();
     if (!result.success) return setCreated({ id: result.profileId, leftover: "earlier_answers" });
     reportPublished(result.profileId);
-    if (await photo.uploadPhoto(result)) finish(result.profileId);
-    else setCreated({ id: result.profileId, leftover: "photo" });
+    if (!await photo.uploadPhoto(result)) return setCreated({ id: result.profileId, leftover: "photo" });
+    setCreated({ id: result.profileId });
+    finish(result.profileId);
   }
 
   function missingAnswer(): Problem | undefined {
@@ -123,11 +141,13 @@ function PublicationForm({ categories, surface, draft, store }: PublishNewPagePr
     // The key press that submits also decides where the person goes on: the field to answer.
     if (missing) return document.getElementById(missing === "area" ? "tipo" : "contato")?.focus();
     setPublishing(true);
+    hold(draft);
     try {
       await publish();
     }
     catch (error) {
       console.error("New page publication failed", { reason: error instanceof Error ? error.name : "unknown" });
+      hold(undefined);
       setProblem("technical");
     }
     finally {
@@ -135,7 +155,9 @@ function PublicationForm({ categories, surface, draft, store }: PublishNewPagePr
     }
   }
 
-  if (created?.leftover) return <CreatedPage id={created.id} leftover={created.leftover} photo={photo} finish={() => finish(created.id)} />;
+  useEffect(() => document.getElementById("tipo")?.focus(), []);
+
+  if (created) return <CreatedPage {...created} photo={photo} finish={() => finish(created.id)} />;
   return (
     <form
       noValidate
@@ -205,7 +227,7 @@ function BusinessTypeField({ categories, area, refused, choose }: { categories: 
   );
 }
 
-function ContactFields({ contact, refused, change }: { contact: Contact; refused: boolean; change: (contact: Contact) => void }) {
+function ContactFields({ contact, refused, change }: { contact: PageDraftContact; refused: boolean; change: (contact: PageDraftContact) => void }) {
   return (
     <div className="space-y-3">
       <Label htmlFor="contato" className="text-lg">Telefone para o cliente falar com você</Label>
@@ -219,7 +241,7 @@ function ContactFields({ contact, refused, change }: { contact: Contact; refused
   );
 }
 
-function CreatedPage({ id, leftover, photo, finish }: { id: string; leftover: Leftover; photo: ReturnType<typeof useProfilePhoto>; finish: () => void }) {
+function CreatedPage({ id, leftover, photo, finish }: { id: string; leftover?: Leftover; photo: ReturnType<typeof useProfilePhoto>; finish: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   return (
@@ -231,11 +253,13 @@ function CreatedPage({ id, leftover, photo, finish }: { id: string; leftover: Le
       >
         Sua página já está publicada
       </h1>
-      <p role="alert">
-        {leftover === "photo"
-          ? photo.uploadError
-          : "Ela foi publicada na tentativa anterior, com as respostas daquela hora. Abra para mudar o que for preciso."}
-      </p>
+      {leftover && (
+        <p role="alert">
+          {leftover === "photo"
+            ? photo.uploadError
+            : "Ela foi publicada na tentativa anterior, com as respostas daquela hora. Abra para mudar o que for preciso."}
+        </p>
+      )}
       <div className="flex flex-wrap gap-3">
         {photo.hasPendingPhotoUpload && (
           <Button type="button" className="h-auto min-h-11 whitespace-normal" disabled={photo.uploadingPhoto} onClick={() => void photo.retryPhotoUpload(finish)}>Enviar a foto de novo</Button>

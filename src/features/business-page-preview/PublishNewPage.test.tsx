@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Activity } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { PublishNewPage } from "./PublishNewPage";
 
@@ -87,6 +88,41 @@ test("a photo that did not arrive can be sent again to the page already publishe
   await userEvent.click(screen.getByRole("button", { name: "Enviar a foto de novo" }));
   expect(mocks.create).toHaveBeenCalledOnce();
   expect(mocks.push).toHaveBeenCalledWith("/minha-conta/perfis/profile/concluido");
+});
+
+test("a tap repeated after the publication does not publish again", async () => {
+  open({ contacts: [whatsapp] });
+  await chooseCakes();
+  await userEvent.dblClick(screen.getByRole("button", { name: "Publicar minha página" }));
+  expect(await screen.findByRole("heading", { name: "Sua página já está publicada" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Publicar minha página" })).not.toBeInTheDocument();
+  expect(mocks.create).toHaveBeenCalledOnce();
+});
+
+test("answers changed while the router kept the form hidden are the ones published, and a later draft gets its own page", async () => {
+  const form = <PublishNewPage categories={categories} surface="home" />;
+  const rewrite = (draft: Record<string, unknown>) => {
+    window.localStorage.setItem(draftKey, JSON.stringify(draft));
+    window.dispatchEvent(new StorageEvent("storage"));
+  };
+  window.localStorage.setItem(draftKey, JSON.stringify({ title: "Nome antigo" }));
+  const { rerender } = render(<Activity>{form}</Activity>);
+  expect(screen.getByLabelText("Telefone para o cliente falar com você")).toBeVisible();
+  rerender(<Activity mode="hidden">{form}</Activity>);
+  rewrite({ ...JSON.parse(window.localStorage.getItem(draftKey)!) as object, title: "Nome novo", contacts: [whatsapp] });
+  rerender(<Activity>{form}</Activity>);
+  expect(screen.queryByLabelText("Telefone para o cliente falar com você")).not.toBeInTheDocument();
+  await chooseCakes();
+  await publish();
+  expect(sent(0)).toMatchObject({ title: "Nome novo", contacts: JSON.stringify([whatsapp]) });
+
+  rerender(<Activity mode="hidden">{form}</Activity>);
+  rewrite({ title: "Outro negócio", contacts: [whatsapp] });
+  rerender(<Activity>{form}</Activity>);
+  await chooseCakes();
+  await publish();
+  expect(sent(1).title).toBe("Outro negócio");
+  expect(sent(1).operationId).not.toBe(sent(0).operationId);
 });
 
 test("without a draft in this browser, offers to start", () => {

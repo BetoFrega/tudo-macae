@@ -12,6 +12,13 @@ export interface NewPageDraft extends PageDraft {
   operationId?: string;
 }
 
+const nameMinLength = 3;
+
+/** Below this the draft has no page to show or publish. */
+export function isNamed(title = "") {
+  return title.trim().length >= nameMinLength;
+}
+
 function answersOf(draft: NewPageDraft | null) {
   const { title = "", description = "", contacts = [], photo } = draft ?? {};
   return { title: title.trim(), description: description.trim(), phone: contacts[0]?.number ?? "", photo };

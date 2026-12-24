@@ -83,7 +83,7 @@ test("the draft lasts 30 days after the last answer and then leaves the browser"
   expect(window.localStorage).toHaveLength(0);
 });
 
-test("erasing the answers returns to an empty first question", async () => {
+test("erasing the answers returns to an empty first question, where a new name can be typed", async () => {
   open();
   await answerOnlyTheName();
   await press("Apagar o que escrevi");
@@ -92,4 +92,8 @@ test("erasing the answers returns to an empty first question", async () => {
   expect(name).toHaveValue("");
   await waitFor(() => expect(name).toHaveFocus());
   expect(window.localStorage).toHaveLength(0);
+  await userEvent.type(name, "Padaria");
+  expect(name).toHaveValue("Padaria");
+  await press("Continuar");
+  expect(await screen.findByLabelText("Qual é o seu WhatsApp?")).toHaveFocus();
 });

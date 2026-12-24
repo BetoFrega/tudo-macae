@@ -13,7 +13,8 @@ import {
   type CatalogSelection,
 } from "@/features/business/businessCatalogSelection";
 import { BusinessCatalogGateway } from "@/features/business/BusinessCatalogGateway";
-import { BusinessCreationCta } from "@/features/business/BusinessCreationCta";
+import { BusinessCreationCta, BusinessReferralInvite } from "@/features/business/BusinessCreationCta";
+import { readCreditedReferrer, readLinkedReferrer } from "@/features/business/readReferralInvite";
 import { BusinessResults } from "@/features/business/BusinessResults";
 import { BusinessCatalogAnalytics } from "@/features/business/BusinessTracking";
 import { listBusinessCatalogPage, type BusinessCatalogPage } from "@/features/business/listBusinessCatalogPage";
@@ -22,9 +23,14 @@ import { getBusinessCatalogCategories } from "@/features/business/getBusinessCat
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Loading } from "@/components/ui/loading";
+import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
+import { createOpenGraph } from "@/lib/socialMetadata";
+import { referralParameter } from "@tudomacae/advertiser-identity/businessReferral";
 import { SiteSearchForm } from "@/components/site-search/SiteSearchForm";
 
-export const metadata: Metadata = {
+const searchFieldId = "busca-negocios";
+
+const catalogMetadata: Metadata = {
   other: siteSearchResultTypeMeta("page"),
   title: "Catálogo de negócios em Macaé | Tudo Macaé",
   description: "Explore lojas, serviços e profissionais de Macaé por categoria e fale diretamente com cada negócio.",
@@ -38,6 +44,20 @@ interface BusinessCatalogPageProps {
 
 function value(input: string | string[] | undefined) {
   return Array.isArray(input) ? input[0] : input;
+}
+
+export async function generateMetadata({ searchParams }: BusinessCatalogPageProps): Promise<Metadata> {
+  const referrer = await readLinkedReferrer(value((await searchParams)[referralParameter]));
+  if (!referrer) return catalogMetadata;
+  return {
+    ...catalogMetadata,
+    openGraph: createOpenGraph({
+      title: `${referrer.title} convidou você para o Tudo Macaé`,
+      description: "Cadastre seu negócio no catálogo de Macaé. É grátis.",
+      // Readers that follow og:url must land on the invite, not on the plain catalog.
+      url: `/negocios?${referralParameter}=${referrer.id}`,
+    }),
+  };
 }
 
 export default function BusinessCatalogPage(props: BusinessCatalogPageProps) {
@@ -55,7 +75,8 @@ async function BusinessCatalogContent({ searchParams }: BusinessCatalogPageProps
     value(params.categoria),
     value(params.subcategoria),
   );
-  const [catalogCategories, page] = await Promise.all([
+  const [referralInvite, catalogCategories, page] = await Promise.all([
+    readReferralInvite(value(params[referralParameter])),
     getBusinessCatalogCategories(categories),
     listBusinessCatalogPage({
       ...catalogFilter(selection),
@@ -70,6 +91,7 @@ async function BusinessCatalogContent({ searchParams }: BusinessCatalogPageProps
     "
     >
       <BusinessCatalogAnalytics source={source} {...analyticsActivityArea(selection)} />
+      {referralInvite && <BusinessReferralInvite {...referralInvite} searchFieldId={searchFieldId} />}
       <div className="
         grid gap-8
         lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-10
@@ -96,6 +118,11 @@ async function BusinessCatalogContent({ searchParams }: BusinessCatalogPageProps
   );
 }
 
+async function readReferralInvite(linkValue: string | undefined) {
+  const referrer = await readCreditedReferrer(linkValue);
+  return referrer && { referrerTitle: referrer.title, signedIn: await getCurrentUser() !== null };
+}
+
 function CatalogHeader({ selection: { category, subcategory } }: { selection: CatalogSelection }) {
   return (
     <header className="max-w-3xl">
@@ -111,7 +138,7 @@ function CatalogHeader({ selection: { category, subcategory } }: { selection: Ca
       <p className="mt-2 text-muted-foreground">
         Explore lojas, serviços e profissionais que atendem em Macaé.
       </p>
-      <SiteSearchForm surface="catalog" filter="businesses" className="mt-4" />
+      <SiteSearchForm surface="catalog" filter="businesses" className="mt-4" fieldId={searchFieldId} />
       {category && (
         <p className="mt-2 text-sm font-medium text-primary">
           {category.name}

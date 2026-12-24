@@ -6,6 +6,8 @@ export { BusinessCreationCta, BusinessCreationButton } from "./lib/ui/BusinessCr
 export type { BusinessCreationButtonProps } from "./lib/ui/BusinessCreationCta";
 export { BusinessCatalogAnalytics } from "./lib/ui/BusinessTracking";
 export { BusinessReferralProgress } from "./lib/ui/BusinessReferralProgress";
+export { BusinessReferralInvite } from "./lib/ui/BusinessReferralInvite";
+export type { BusinessReferralInviteProps } from "./lib/ui/BusinessReferralInvite";
 export { BusinessReferralLanding } from "./lib/ui/BusinessReferralLanding";
 export type { ResolvedBusinessActivity } from "./businessPresentation";
 export { businessCreationDestination, businessCreationSurface } from "./businessCreation";

@@ -88,10 +88,11 @@ function forwardedResponse(request: NextRequest, home: boolean): NextResponse {
     : NextResponse.next();
 }
 
-/** Keeps the first valid referral a visitor follows; a shared cache must never replay its cookie to someone else. */
+/** Keeps the first valid referral a visitor follows. Answers whether the link carries one: that page names the kept referrer and may set the cookie, so a shared cache must never replay it to someone else. */
 function rememberReferral(request: NextRequest, response: NextResponse) {
   const referrerId = referrerIdFrom(request.nextUrl.searchParams.get(referralParameter));
-  if (!referrerId || request.cookies.has(referralParameter)) return false;
+  if (!referrerId) return false;
+  if (request.cookies.has(referralParameter)) return true;
   response.cookies.set(referralParameter, referrerId, {
     maxAge: referralCookieMaxAgeSeconds, path: "/", httpOnly: true, sameSite: "lax", secure: request.nextUrl.protocol === "https:",
   });
@@ -108,8 +109,8 @@ export function createProxy(dependencies: ProxyDependencies) {
     if (canonical) return canonical;
     const home = request.nextUrl.pathname === "/";
     const response = forwardedResponse(request, home);
-    const rememberedReferral = rememberReferral(request, response);
-    if (home || rememberedReferral || request.cookies.has("session")) {
+    const referralLink = rememberReferral(request, response);
+    if (home || referralLink || request.cookies.has("session")) {
       response.headers.set("cache-control", home ? "private, no-store, max-age=0, must-revalidate" : "private, no-store");
       response.headers.set("cdn-cache-control", "no-store");
     }

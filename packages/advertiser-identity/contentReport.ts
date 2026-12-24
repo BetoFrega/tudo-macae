@@ -105,8 +105,8 @@ export interface ContentReportStore {
   /** Whether an administrator put the content back on the site at or after `since`. */
   restoredSince(ref: Reference, since: number): Promise<boolean>;
   open(): Promise<({ report: StoredContentReport } & ReportedContent)[]>;
-  /** The most reports one `close` accepts. */
-  closeLimit: number;
+  /** Splits the reports into what one `close` accepts each. */
+  closeBatches(ref: Reference, ids: string[]): Promise<string[][]>;
   /** Replaces the named reports, settles their copies as `preservedUntil` says, and replaces the hide and the audit when given, in one commit. Resolves with the audit's history id. */
   close(ref: Reference, ids: string[], decide: (target: ModerationTarget | null, reports: StoredContentReport[]) => ReportClosure): Promise<string | null>;
 }
@@ -280,7 +280,7 @@ export function createContentReports(dependencies: {
         if (ownerNotice) ownerNotices.push({ ...ownerNotice, ...(auditId ? { auditId } : {}) });
       }
       try {
-        for (let start = 0; start < ids.length; start += store.closeLimit) await closeSome(ids.slice(start, start + store.closeLimit), start === 0);
+        for (const [index, batch] of (await store.closeBatches(ref, ids)).entries()) await closeSome(batch, index === 0);
       }
       finally {
         await Promise.all([dependencies.notify([...told.values()]), dependencies.notifyOwner(ownerNotices)]);

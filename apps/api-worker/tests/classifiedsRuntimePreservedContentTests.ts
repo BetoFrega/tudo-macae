@@ -34,13 +34,16 @@ test("content reported for child abuse outlives its owner's deletion, for as lon
   const founded = await report(content, "child_safety");
   const [copy, ...others] = await copies();
   expect(others).toEqual([]);
-  expect(copy).toMatchObject({ id: founded, body: { targetId: "profile", content: { title: "Negócio" }, catalog: items } });
+  expect(copy).toMatchObject({ id: founded, body: { targetId: "profile", content: { title: "Negócio" }, catalog: { enabled: true, items } } });
   const texts = copy!.body.ads as unknown[];
   expect(texts[0]).toMatchObject({ id: "ad", body: { title: "Anúncio", userId: "owner" } });
   expect(texts.length).toBeLessThan(25);
   expect(copy!.body.photos).toEqual(["profile-photos/profile/photo.jpg", "ads/photo.png", ...longAds.map(({ body }) => body.images[0]!.path)]);
+  const more = [];
+  for (let count = 0; count < 6; count += 1) more.push(await report(content, "child_safety"));
   await admin.write("moderation.hide", { ...content, rule: "illegal", reason: "Abuso", withholdNotice: true });
-  await admin.write("reports.close", { ...content, state: "hidden", reports: [founded], reason: "Comunicado" });
+  const repeated = [founded, ...more];
+  await admin.write("reports.close", { ...content, state: "hidden", reports: repeated, reason: "Comunicado" });
   await as({ ...reader, uid: "owner" }).write("ads.delete", { id: "ad" });
   expect(await persistence.read("ad", "ad")).toBeNull();
   await persistence.expireAudits(now + 184 * day - 1);
@@ -70,6 +73,14 @@ test("keeping content on the site spares the copy whenever the administrator cou
   expect((await queue()).changed).toBe(true);
   await keep(target, swapped);
   expect(await isPhotoPreserved(database, "ads/first.png")).toBe(true);
+
+  const catalog = { kind: "catalog" as const, id: "profile", body: { enabled: true, revision: 1, items: [{ id: "item", name: "Oferta", description: "", visible: true, price: { mode: "on_request" } }] } };
+  await save(catalog);
+  const disabled = await report(content);
+  await save({ ...catalog, body: { ...catalog.body, enabled: false } });
+  expect((await queue()).changed).toBe(true);
+  await keep(content, disabled);
+  expect((await persistence.read("audit", disabled, "content_preserved"))?.body.expiresAt).toBe(now + 184 * day);
 
   const elsewhere = await report(content);
   expect(await isPhotoPreserved(database, "ads/draft.png")).toBe(false);

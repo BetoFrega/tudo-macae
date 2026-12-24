@@ -19,7 +19,7 @@ export function contentReportFixture() {
     restoredSince: async (_ref, since) => state.restoredAt !== undefined && state.restoredAt >= since,
     ofTarget: async ({ id }) => state.reports.filter(report => report.targetId === id),
     open: async () => state.reports.filter(report => !report.closed).map(report => ({ report, ...reportedContent(state.target) })),
-    closeLimit: 2,
+    closeBatches: async (_ref, ids) => Array.from({ length: Math.ceil(ids.length / 2) }, (_, index) => ids.slice(index * 2, index * 2 + 2)),
     async close(_ref, ids, decide) {
       const { reports, moderation, audit } = decide(state.target, state.reports.filter(report => ids.includes(report.id)));
       state.reports = state.reports.map(report => reports.find(({ id }) => id === report.id) ?? report);

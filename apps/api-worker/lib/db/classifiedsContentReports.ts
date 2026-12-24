@@ -30,6 +30,7 @@ async function reportsAbout(ref: { kind: ModerationTargetKind; id: string }, ids
   return records.filter(record => record !== null && record.body.targetId === ref.id && record.body.targetKind === ref.kind) as StoredRecord[];
 }
 
+const closeLimit = persistenceLimits.commands - 2;
 const preserving = (reports: StoredContentReport[]) => reports.filter(report => reportCategories[report.category].preserves).map(report => report.id);
 
 async function settleCopies(tx: Transaction, ref: { kind: ModerationTargetKind }, content: StoredRecord | null, closed: StoredContentReport[]) {
@@ -42,8 +43,16 @@ async function settleCopies(tx: Transaction, ref: { kind: ModerationTargetKind }
 
 export function createClassifiedsContentReportStore(persistence: ClassifiedsPersistence): ContentReportStore {
   return {
-    // Each report may settle a copy of the content, beside the hide and the audit.
-    closeLimit: Math.floor((persistenceLimits.commands - 2) / 2),
+    async closeBatches(ref, ids) {
+      const copied = new Set(preserving((await reports(persistence)).filter(report => report.targetKind === ref.kind && report.targetId === ref.id)));
+      const [large, small] = [ids.filter(id => copied.has(id)), ids.filter(id => !copied.has(id))];
+      return [
+        // Two copies, the catalog and the ads could exceed the bytes that one commit may read.
+        ...large.map(id => [id]),
+        // The hide and the audit share the first commit with the reports.
+        ...Array.from({ length: Math.ceil(small.length / closeLimit) }, (_, index) => small.slice(index * closeLimit, (index + 1) * closeLimit)),
+      ];
+    },
     async submit(ref, id, create) {
       const { value } = await persistence.transact(null, async (tx) => {
         const stored = await tx.read("audit", id, namespace);

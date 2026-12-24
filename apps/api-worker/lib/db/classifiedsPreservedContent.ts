@@ -17,7 +17,7 @@ const copyBytes = persistenceLimits.recordBytes - 100_000;
 /** What the public reads of an offering; the `source` addresses alone could fill a record. */
 function publicCatalog(record: StoredRecord | null) {
   if (!Array.isArray(record?.body.items)) return {};
-  return { catalog: record.body.items.map(item => (item !== null && typeof item === "object" && !Array.isArray(item) ? { ...item, source: undefined } : item)) };
+  return { catalog: { enabled: record.body.enabled ?? null, items: record.body.items.map(item => (item !== null && typeof item === "object" && !Array.isArray(item) ? { ...item, source: undefined } : item)) } };
 }
 
 type Reader = Pick<Transaction, "read" | "page">;

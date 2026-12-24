@@ -1,7 +1,7 @@
 import { defineConfig } from "@playwright/test";
 import application from "./playwright.config";
 import harness from "./playwright.harness.config";
-import { standaloneHarnessTests } from "./bin/playwrightCollections";
+import { standaloneHarnessTests, vinextOnlyTests } from "./bin/playwrightCollections";
 
 /** Complete local verification shares one application stack across both collections. */
 export default defineConfig(application, {
@@ -9,7 +9,7 @@ export default defineConfig(application, {
   projects: [
     ...application.projects!.map(project => ({
       ...project,
-      testIgnore: standaloneHarnessTests,
+      testIgnore: process.env.E2E_RENDERER === "vinext" ? standaloneHarnessTests : [...standaloneHarnessTests, ...vinextOnlyTests],
     })),
     ...harness.projects!.map(project => ({
       ...project,

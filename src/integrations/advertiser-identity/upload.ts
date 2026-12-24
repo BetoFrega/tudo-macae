@@ -1,7 +1,7 @@
 import { publicImageRuntimeContext } from "@/integrations/public-images/runtimeContext";
 import { classifiedsPhotos, classifiedsPhotoCredential } from "@/packages/classifieds-api/photos";
 import { PhotoError, photoByteLimit, photoMimeType } from "@tudomacae/classifieds-photos";
-import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
+import { classifiedsFailureReport } from "@tudomacae/classifieds-client/protocol";
 import { z } from "zod";
 const failed = (error: string) => ({ success: false as const, error });
 
@@ -21,8 +21,8 @@ function photoRefusal(error: PhotoError) {
 function uploadFailure(error: unknown, correlationId: string) {
   if (error instanceof PhotoError && error.code !== "unavailable") return photoRefusal(error);
   if (error instanceof z.ZodError) return failed("Identificador de envio inválido.");
-  const supportId = error instanceof ClassifiedsRequestError ? error.requestId : correlationId;
-  if (!(error instanceof ClassifiedsRequestError && error.serverReportedFailure)) console.error(JSON.stringify({ event: "profile-photo-upload", ...publicImageRuntimeContext(), outcome: "failed", cause: "upload", correlationId: supportId, operation: "profile_photo_replace" }));
+  const { alreadyLogged, correlationId: supportId } = classifiedsFailureReport(error, correlationId);
+  if (!alreadyLogged) console.error(JSON.stringify({ event: "profile-photo-upload", ...publicImageRuntimeContext(), outcome: "failed", cause: "upload", correlationId: supportId, operation: "profile_photo_replace" }));
   return failed(`Não foi possível enviar a foto do perfil. Código de suporte: ${supportId}.`);
 }
 

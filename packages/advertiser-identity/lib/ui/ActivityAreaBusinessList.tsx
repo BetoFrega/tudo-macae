@@ -113,6 +113,7 @@ export function ActivityAreaBusinessList({
               <AdvertiserContactList
                 contacts={business.contacts ?? []}
                 sourcePath={businessCanonicalPath(business)}
+                fitWithinParent
                 analytics={{
                   source: "activity_preview",
                   businessId: business.id,

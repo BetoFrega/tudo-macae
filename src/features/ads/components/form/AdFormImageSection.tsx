@@ -156,7 +156,7 @@ export function AdFormImageSection({ maxOutputSize, showSaveStatus = false, onPr
                 justify-center gap-3 rounded-xl border-2 border-dashed
                 bg-secondary/30 p-6 text-center transition-colors
                 focus-within:border-ring focus-within:ring-[3px]
-                focus-within:ring-ring/50
+                focus-within:ring-ring
                 hover:border-primary/40 hover:bg-primary/5
               "
             >

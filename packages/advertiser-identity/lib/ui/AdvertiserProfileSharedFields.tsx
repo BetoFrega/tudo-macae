@@ -8,7 +8,7 @@ import { Checkbox } from "@tudomacae/react-primitives/checkbox";
 import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@tudomacae/react-primitives/form";
 import { Input } from "@tudomacae/react-primitives/input";
 import { Textarea } from "@tudomacae/react-primitives/textarea";
-import { formatPhoneNumber } from "../../phonePresentation";
+import { formatPhoneNumber, normalizePhoneInput } from "../../phonePresentation";
 import type { ActivityArea } from "../../model";
 import { nameLabel, type ProfileTerminology } from "./advertiserProfileFormValues";
 import { ActivityAreaSelector, type ActivityAreaCategory } from "./ActivityAreaSelector";
@@ -18,13 +18,6 @@ export interface AdvertiserProfileSharedValues extends FieldValues {
   description?: string;
   contacts: { number: string; isWhatsapp: boolean }[];
   activityAreas: ActivityArea[];
-}
-
-function normalizePhoneInput(value: string): string {
-  const digits = value.replace(/\D/g, "");
-  return digits.startsWith("55") && (digits.length === 13 || digits.length === 12)
-    ? digits.slice(2)
-    : digits;
 }
 
 export function AdvertiserProfileSharedFields({

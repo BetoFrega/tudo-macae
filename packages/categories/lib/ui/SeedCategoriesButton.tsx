@@ -25,7 +25,8 @@ export function SeedCategoriesButton() {
       await seedCategories();
       setState("done");
     }
-    catch {
+    catch (error) {
+      console.error("Error seeding categories:", error);
       setState("failed");
     }
   };

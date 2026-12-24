@@ -34,6 +34,7 @@ export function DeleteAdButton({ adId, onDialogOpenChange }: DeleteAdButtonProps
   const handleOpenChange = (value: boolean) => {
     setOpen(value);
     setRefusal(undefined);
+    setReason("");
     onDialogOpenChange?.(value);
   };
 
@@ -58,7 +59,7 @@ export function DeleteAdButton({ adId, onDialogOpenChange }: DeleteAdButtonProps
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={value => !isDeleting && handleOpenChange(value)}>
       <DialogTrigger asChild>
         <Button variant="destructive" size="sm" className="gap-2">
           <Trash2 className="size-4" />

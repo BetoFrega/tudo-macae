@@ -8,5 +8,6 @@ export function useSavingLock(photoPending: boolean) {
   const [submitting, setLoading] = useState(false);
   const [leaving, setLeaving] = useState(false);
   useEffect(() => () => setLeaving(false), []);
-  return { loading: submitting || leaving, fieldsLocked: photoPending || leaving, setLoading, startLeaving: () => setLeaving(true) };
+  const loading = submitting || leaving;
+  return { loading, fieldsLocked: photoPending || loading, setLoading, startLeaving: () => setLeaving(true) };
 }

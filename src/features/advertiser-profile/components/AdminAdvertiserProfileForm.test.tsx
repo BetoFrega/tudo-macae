@@ -22,12 +22,16 @@ beforeEach(() => {
 });
 
 test("keeps administrative navigation and submits the administrative action", async () => {
-  mocks.update.mockResolvedValue({ success: true, revision: 3 });
+  const answer = Promise.withResolvers<{ success: true; revision: number }>();
+  mocks.update.mockReturnValue(answer.promise);
   render(<AdminAdvertiserProfileForm initialData={initialData} profileId="profile" categories={categories} />);
   expect(screen.getByRole("textbox", { name: "Número de contato 1" })).toHaveAttribute("autocomplete", "off");
   await userEvent.setup().click(screen.getByRole("button", { name: "Salvar Alterações" }));
   await waitFor(() => expect(mocks.update).toHaveBeenCalledWith("profile", expect.any(FormData)));
-  expect(mocks.push).toHaveBeenCalledWith("/admin/perfis");
+  // Text typed now would not be sent.
+  expect(screen.getByLabelText("Título do Perfil")).toBeDisabled();
+  answer.resolve({ success: true, revision: 3 });
+  await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/admin/perfis"));
   expect(mocks.refresh).toHaveBeenCalled();
 });
 

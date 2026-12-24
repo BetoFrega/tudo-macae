@@ -42,7 +42,11 @@ export default defineConfig({
   // CI stays at 1 until runs at 4 on the GitHub runner pass: deploy runs 46993529348,
   // 47059045864 and 47108444973 each failed a different journey there.
   workers: process.env.CI ? 1 : 4,
-  reporter: [["html", { open: "never", outputFolder: fileURLToPath(new URL("playwright-report", import.meta.url)) }]],
+  reporter: [
+    ["html", { open: "never", outputFolder: fileURLToPath(new URL("playwright-report", import.meta.url)) }],
+    // Delivery sets this path on each E2E step and sends the reports to Rulark.
+    ...(process.env.TEST_JSON_REPORT ? [["json", { outputFile: process.env.TEST_JSON_REPORT }] as const] : []),
+  ],
   outputDir: fileURLToPath(new URL("test-results", import.meta.url)),
   use: {
     baseURL: appUrl,

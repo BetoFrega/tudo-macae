@@ -22,3 +22,23 @@ test.each<[string, PageDraft | null]>([
   });
   expect(window.localStorage.getItem(key)).toBe(left && JSON.stringify(left));
 });
+
+test("a photo removed or chosen again in another tab wins over one still in preparation", async () => {
+  window.localStorage.setItem(key, JSON.stringify({ id: "first", photo: "data:image/jpeg;base64,antiga" }));
+  const [first, second] = [renderHook(() => usePageDraft("business")), renderHook(() => usePageDraft("business"))];
+  const prepare = async (when: () => Promise<void> | void) => {
+    let finish: (photo: string) => void = () => undefined;
+    let chosen: Promise<void> | undefined;
+    act(() => void (chosen = first.result.current.choosePhoto(new Promise(resolve => finish = resolve))));
+    await act(when);
+    await act(async () => {
+      finish("data:image/jpeg;base64,atrasada");
+      await chosen;
+    });
+  };
+
+  await prepare(() => second.result.current.removePhoto());
+  expect(first.result.current.draft?.photo).toBeUndefined();
+  await prepare(() => second.result.current.choosePhoto(Promise.resolve("data:image/jpeg;base64,nova")));
+  expect(first.result.current.draft?.photo).toBe("data:image/jpeg;base64,nova");
+});

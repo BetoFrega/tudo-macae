@@ -55,7 +55,7 @@ async function BusinessCompletion({
         <CardHeader>
           <CompletionHeading title={profile.title} />
         </CardHeader>
-        <CardContent className="space-y-6">
+        <CardContent className="space-y-6 px-[min(1.5rem,6.25vw)]">
           <p>{catalogStatus(readiness)}</p>
           {referral && <BusinessReferralProgress business={profile} progress={referral} source="completion" />}
           {referral && readiness.business && <BusinessPromotionKit business={promotedBusiness(profile)} points={referral.points} />}
@@ -66,19 +66,19 @@ async function BusinessCompletion({
           >
             {readiness.business
               ? (
-                  <Button asChild>
+                  <Button asChild wrap>
                     <Link href={businessCanonicalPath(readiness.business)}>Ver negócio</Link>
                   </Button>
                 )
               : (
-                  <Button asChild>
+                  <Button asChild wrap>
                     <Link href={`/minha-conta/perfis/${profile.id}/editar`}>{readiness.missing.length > 0 ? "Completar cadastro" : "Editar"}</Link>
                   </Button>
                 )}
-            <Button asChild variant="outline">
+            <Button asChild wrap variant="outline">
               <Link href="/minha-conta/perfis">Meus negócios</Link>
             </Button>
-            <Button asChild variant="outline" className="sm:col-span-2">
+            <Button asChild wrap variant="outline" className="sm:col-span-2">
               <Link href="/negocios">Voltar ao catálogo</Link>
             </Button>
           </div>

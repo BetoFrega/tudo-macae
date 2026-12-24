@@ -15,10 +15,15 @@ export function describePage({ title, description, phone, photo }: Answers) {
   ].join(" ");
 }
 
+/** One line each, so the card stays short, until enlarged text would hide what the person wrote. */
+const lineClass = "truncate @max-[14rem]:wrap-anywhere @max-[14rem]:whitespace-normal";
+
 function Line({ text, missing }: { text: string; missing: string }) {
   return (
     <p className={`
-      truncate text-sm
+      ${lineClass}
+      text-sm
+      @max-[14rem]:line-clamp-3
       ${text ? "" : "text-muted-foreground"}
     `}
     >
@@ -33,7 +38,9 @@ export function FormingPage({ answers }: { answers: Answers }) {
   return (
     <section
       aria-label="Prévia da sua página"
-      className="rounded-xl border border-border bg-background p-2 shadow-sm"
+      className="
+        @container rounded-xl border border-border bg-background p-2 shadow-sm
+      "
     >
       <p className="sr-only">{describePage(answers)}</p>
       <div aria-hidden="true" className="flex flex-wrap items-center gap-2">
@@ -58,7 +65,8 @@ export function FormingPage({ answers }: { answers: Answers }) {
             )}
         <div className="min-w-0 flex-[1_1_9rem]">
           <p className={`
-            truncate font-bold
+            ${lineClass}
+            font-bold
             ${title
       ? ""
       : `text-muted-foreground`}

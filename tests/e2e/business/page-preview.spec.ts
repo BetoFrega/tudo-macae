@@ -6,6 +6,7 @@ import { e2eRenderer } from "../../../bin/e2eStack";
 import { expect, test } from "../_helpers/fixtures";
 import { click, waitForHydration } from "../_helpers/click";
 import { setLocalFlag } from "../_helpers/flagship";
+import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 
@@ -59,6 +60,11 @@ test("visitante monta a página em quatro perguntas, cria a conta e publica sem 
 
   const whatsapp = pageObject(page).getByLabel("Qual é o seu WhatsApp?");
   await expect(whatsapp).toBeFocused();
+  await expectEnlargedTextFits(page, [320, 390], async () => {
+    // The card cuts what does not fit, which leaves the page width unchanged.
+    const formingName = pageObject(page).getByRole("region", { name: "Prévia da sua página" }).getByText(title, { exact: true });
+    await expect.poll(() => formingName.evaluate(name => name.scrollWidth - name.clientWidth)).toBe(0);
+  });
   await whatsapp.fill("998887777");
   await page.keyboard.press("Enter");
   await capture(page, testInfo, "02-whatsapp-sem-ddd");
@@ -119,6 +125,7 @@ test("visitante monta a página em quatro perguntas, cria a conta e publica sem 
   // The router keeps the questions mounted and hidden; the header must have its button back.
   await expect(cta).toBeVisible();
   await capture(page, testInfo, "12-publicada");
+  await expectEnlargedTextFits(page, [320, 390]);
   await click(pageObject(page).getByRole("link", { name: "Ver negócio", exact: true }));
   await expect(pageObject(page).getByRole("link", { name: "Chamar no WhatsApp (22) 99888-7777", exact: true })).toBeVisible();
   await expect(pageObject(page).getByRole("main").getByText("Bolos caseiros por encomenda.", { exact: true })).toBeVisible();

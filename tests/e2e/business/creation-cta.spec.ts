@@ -1,5 +1,6 @@
 import { expect, test } from "../_helpers/fixtures";
 import { click, waitForHydration } from "../_helpers/click";
+import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 
@@ -111,6 +112,7 @@ test("visitante encontra cadastro na home e menu e conclui o negócio", async ({
   await expect(pageObject(page).getByRole("link", { name: "Ver negócio", exact: true })).toBeVisible();
   await expect(pageObject(page).getByRole("link", { name: "Meus negócios", exact: true })).toBeVisible();
   await expect(pageObject(page).getByRole("link", { name: "Voltar ao catálogo", exact: true })).toBeVisible();
+  await expectEnlargedTextFits(page, [320, 390]);
   const publicLink = pageObject(page).getByRole("link", { name: "Ver negócio", exact: true });
   await publicLink.focus();
   await expect(publicLink).toBeFocused();

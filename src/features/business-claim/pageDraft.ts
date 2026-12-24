@@ -15,6 +15,8 @@ export interface PageDraft {
   contacts?: PageDraftContact[];
   /** JPEG data URL. */
   photo?: string | undefined;
+  /** Changes with every choice or removal of the photo, in any tab, so a photo prepared for an earlier one is dropped. */
+  photoChoice?: string;
   /** Epoch in milliseconds; past it the draft is erased. Absent keeps the draft until the person discards it. */
   expiresAt?: number;
 }
@@ -58,7 +60,8 @@ function parseDraft<Draft extends PageDraft>(serialized: string | null): Draft |
 }
 
 function savePageDraft(businessId: string, draft: PageDraft) {
-  if (Object.values(draft).every(value => value === undefined)) {
+  const { photoChoice: _, ...answers } = draft;
+  if (Object.values(answers).every(value => value === undefined)) {
     discardPageDraft(businessId);
     return;
   }
@@ -119,12 +122,16 @@ export function usePageDraft<Draft extends PageDraft = PageDraft>(businessId: st
       startPhotoChoice();
       const choice = photoChoice.current;
       setPreparingPhoto(true);
+      if (latest()) change({ photoChoice: crypto.randomUUID() } as Partial<Draft>);
       const before = latest();
-      // Another tab may erase the draft while the photo is prepared.
-      const erased = () => before !== null && (latest() === null || latest()?.id !== before.id);
+      // Another tab may erase the draft, or choose or remove its photo, while this one is prepared.
+      const superseded = () => {
+        const now = latest();
+        return (before !== null && now?.id !== before.id) || now?.photoChoice !== before?.photoChoice;
+      };
       try {
         const photo = await prepared;
-        if (choice === photoChoice.current && !erased()) change({ photo } as Partial<Draft>);
+        if (choice === photoChoice.current && !superseded()) change({ photo } as Partial<Draft>);
       }
       catch (failure) {
         console.error("Page draft photo processing failed", { reason: failure instanceof Error ? failure.name : "unknown" });
@@ -140,7 +147,7 @@ export function usePageDraft<Draft extends PageDraft = PageDraft>(businessId: st
     },
     removePhoto() {
       startPhotoChoice();
-      change({ photo: undefined } as Partial<Draft>);
+      change({ photo: undefined, photoChoice: crypto.randomUUID() } as Partial<Draft>);
     },
     discard() {
       startPhotoChoice();

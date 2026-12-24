@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import Link from "next/link";
 import { CalendarClock, CheckCircle2, Coins, Mail, Users } from "lucide-react";
 import { formatSaoPauloDateTime } from "@tudomacae/civil-time";
 import type { OfferNoticeQuote } from "@tudomacae/advertiser-identity/businessOfferNotice";
 import { Button } from "@tudomacae/react-primitives/button";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@tudomacae/react-primitives/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@tudomacae/react-primitives/dialog";
 import { sendOfferNotice } from "./actions";
 
 const people = (count: number) => (count === 1 ? "1 pessoa" : `${count} pessoas`);
@@ -18,7 +18,27 @@ function openingTime(epoch: number) {
   return `${date}, às ${time}`;
 }
 
-function Blocked({ quote }: { quote: OfferNoticeQuote }) {
+/** Focusable, because it replaces the button that opened the dialog when a send is refused. */
+function Blocked({ quote, focusTarget }: { quote: OfferNoticeQuote; focusTarget: RefObject<HTMLDivElement | null> }) {
+  return (
+    <div
+      ref={focusTarget}
+      tabIndex={-1}
+      className="
+        focus-visible:outline-2 focus-visible:outline-offset-2
+        focus-visible:outline-ring
+      "
+    >
+      <Refusal quote={quote} />
+    </div>
+  );
+}
+
+function Refusal({ quote }: { quote: OfferNoticeQuote }) {
+  // The same words for any moderation hide: the owner may not know of it, and the reason stays with moderation.
+  if (quote.refusal === "unavailable") {
+    return <p className="rounded-md bg-muted p-4 text-sm/relaxed">Este anúncio não pode ser avisado agora.</p>;
+  }
   if (quote.refusal === "no-recipients") {
     return (
       <p className="rounded-md bg-muted p-4 text-sm/relaxed">
@@ -55,14 +75,19 @@ export function OfferNoticePanel({ quote: initial }: { quote: OfferNoticeQuote }
   const [open, setOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
-  const [sent, setSent] = useState<{ recipients: number; balance: number } | null>(null);
+  const [sent, setSent] = useState<{ recipients: number; balance: number; finished: boolean } | null>(null);
+  const [refused, setRefused] = useState(false);
   // One key per decision to send: a retry after a lost answer repeats it, so the Worker never charges twice.
   const key = useRef<string | null>(null);
-  // The result replaces the button that opened the dialog, so the keyboard focus moves to the result.
+  // The result or the refusal replaces the button that opened the dialog, so the keyboard focus moves to it.
   const result = useRef<HTMLDivElement>(null);
+  const refusal = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (sent) result.current?.focus();
   }, [sent]);
+  useEffect(() => {
+    if (refused) refusal.current?.focus();
+  }, [refused]);
 
   async function confirm() {
     key.current ??= crypto.randomUUID();
@@ -79,13 +104,16 @@ export function OfferNoticePanel({ quote: initial }: { quote: OfferNoticeQuote }
       return;
     }
     setOpen(false);
-    if (result.outcome === "sent") {
-      setSent({ recipients: result.recipients, balance: result.balance });
+    if (result.outcome === "sending" || result.outcome === "sent") {
+      setSent({ recipients: result.recipients, balance: result.balance, finished: result.outcome === "sent" });
       return;
     }
     key.current = null;
-    if (result.outcome === "refused") setQuote(result.quote);
-    else setError("O e-mail não saiu agora e seus pontos não foram usados. Tente de novo mais tarde.");
+    if (result.outcome === "refused") {
+      setQuote(result.quote);
+      setRefused(true);
+    }
+    else setError("O envio não terminou e seus pontos voltaram. Tente de novo mais tarde.");
   }
 
   if (sent) {
@@ -101,8 +129,11 @@ export function OfferNoticePanel({ quote: initial }: { quote: OfferNoticeQuote }
         "
       >
         <CheckCircle2 aria-hidden="true" className="size-8 text-primary" />
-        <p className="text-lg font-semibold">{`Aviso enviado para ${people(sent.recipients)}`}</p>
-        <p className="text-sm/relaxed">{`Saldo: ${points(sent.balance)}. O próximo aviso fica liberado em 7 dias.`}</p>
+        <p className="text-lg font-semibold">{sent.finished ? `Aviso enviado para ${people(sent.recipients)}` : `Enviando o aviso para ${people(sent.recipients)}`}</p>
+        <p className="text-sm/relaxed">
+          {`Saldo: ${points(sent.balance)}. O próximo aviso fica liberado em 7 dias.`}
+          {!sent.finished && " Se nenhum e-mail puder sair, seus pontos voltam."}
+        </p>
         <Button asChild className="min-h-11 w-full">
           <Link href="/minha-conta/anuncios">Voltar para Meus anúncios</Link>
         </Button>
@@ -137,15 +168,20 @@ export function OfferNoticePanel({ quote: initial }: { quote: OfferNoticeQuote }
         <p className="font-semibold wrap-break-word">{`Novidade de ${quote.businessTitle}: ${quote.adTitle}`}</p>
         <p className="text-muted-foreground">Com o link do anúncio e a foto, se ele tiver. Ninguém vê o e-mail de outra pessoa.</p>
       </figure>
-      {quote.refusal
-        ? <Blocked quote={quote} />
-        : (
-            <Button className="h-auto min-h-11 w-full py-2 whitespace-normal" onClick={() => setOpen(true)}>
-              {`Avisar ${people(quote.recipients)} por ${points(quote.price)}`}
-            </Button>
-          )}
-      {error && !open && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <Dialog open={open} onOpenChange={value => !sending && setOpen(value)}>
+        {quote.refusal
+          ? <Blocked quote={quote} focusTarget={refusal} />
+          : (
+              <DialogTrigger asChild>
+                <Button className="
+                  h-auto min-h-11 w-full py-2 whitespace-normal
+                "
+                >
+                  {`Avisar ${people(quote.recipients)} por ${points(quote.price)}`}
+                </Button>
+              </DialogTrigger>
+            )}
+        {error && !open && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{`Avisar ${people(quote.recipients)} por ${points(quote.price)}?`}</DialogTitle>

@@ -245,7 +245,7 @@ test("dono avisa quem favoritou e aceitou ofertas por 10 pontos, e a pessoa para
       await expect(notice.getByText("1 pessoa", { exact: true })).toBeVisible();
       await capture(ownerPage, testInfo, "23-loja-de-pontos");
       const sent = await confirmOfferNotice(ownerPage, "1 pessoa", testInfo.outputPath("journey/24-confirmacao.png"));
-      await expect(sent).toContainText("Aviso enviado para 1 pessoa");
+      await expect(sent).toContainText("Enviando o aviso para 1 pessoa");
       await expect(sent).toBeFocused();
       await expect(sent).toContainText("Saldo: 10 pontos.");
       await capture(ownerPage, testInfo, "25-aviso-enviado");

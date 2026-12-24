@@ -35,12 +35,9 @@ export async function blogContext(dependencies: BlogContextDependencies) {
   const { persistence } = service;
   const blog = createEditorialBlog({
     persistence,
-    identity: {
-      async isOperator(id) {
-        const operator = await readAccount(dependencies.accounts, id);
-        return !!operator && !operator.disabled && (operator.claims.admin === true || operator.claims.editor === true);
-      },
-      displayName: async id => (await readAccount(dependencies.accounts, id))?.displayName,
+    async isOperator(id) {
+      const operator = await readAccount(dependencies.accounts, id);
+      return !!operator && !operator.disabled && (operator.claims.admin === true || operator.claims.editor === true);
     },
     synchronize: createBlogSynchronization({ persistence, index: dependencies.index, context: dependencies.context,
       cleanup: cleanup(persistence, dependencies) }),

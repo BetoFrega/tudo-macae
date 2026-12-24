@@ -838,6 +838,17 @@
     "remainingOperations": []
   },
   {
+    "id": "business-referral-invites",
+    "entry": "packages/advertiser-identity/businessReferral.ts",
+    "factory": "createBusinessReferralInvites",
+    "operations": [
+      "linkedReferrer",
+      "forArrival"
+    ],
+    "probe": "packages/advertiser-identity/tests/businessReferralInvites.probe.ts",
+    "remainingOperations": []
+  },
+  {
     "id": "business-favorites",
     "entry": "packages/advertiser-identity/businessFavorite.ts",
     "factory": "createBusinessFavorites",

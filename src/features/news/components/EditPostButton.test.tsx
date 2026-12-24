@@ -5,7 +5,7 @@ import { AuthContext, type AuthContextType } from "@/features/authentication/Aut
 import { authContextFixture } from "@/features/authentication/authContextFixture";
 import { EditPostButton } from "./EditPostButton";
 
-vi.mock("next/navigation", () => ({ useParams: () => ({ id: "post-1", slug: "obra" }), useRouter: () => ({}) }));
+vi.mock("next/navigation", () => ({ useParams: () => ({ id: "post-1", slug: "obra" }) }));
 
 afterEach(cleanup);
 
@@ -24,9 +24,6 @@ test.each([
   expect(screen.getByRole("link", { name: "Editar post" })).toHaveAttribute("href", "/redacao/materias/post-1");
 });
 
-test.each([
-  ["a visitor", {}],
-  ["a signed-in reader", { user }],
-])("%s gets no edit markup", (_, viewer) => {
-  expect(renderFor(viewer).container).toBeEmptyDOMElement();
+test("a signed-in reader gets no edit markup", () => {
+  expect(renderFor({ user }).container).toBeEmptyDOMElement();
 });

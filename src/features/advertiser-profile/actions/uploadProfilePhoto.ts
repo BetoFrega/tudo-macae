@@ -1,6 +1,6 @@
 "use server";
 
-import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
+import { classifiedsFailureReport } from "@tudomacae/classifieds-client/protocol";
 import { publicImageRuntimeContext } from "@/integrations/public-images/runtimeContext";
 import { updateTag } from "next/cache";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
@@ -27,8 +27,8 @@ export async function uploadProfilePhoto(profileId: string, expectedRevision: nu
     return result;
   }
   catch (error) {
-    const supportId = error instanceof ClassifiedsRequestError ? error.requestId : crypto.randomUUID();
-    if (!(error instanceof ClassifiedsRequestError && error.serverReportedFailure)) console.error(JSON.stringify({ event: "profile-photo-upload", ...publicImageRuntimeContext(), statusClass: "5xx", correlationId: supportId, outcome: "failed", cause: "action", operation: "profile_photo_replace" }));
+    const { alreadyLogged, correlationId: supportId } = classifiedsFailureReport(error);
+    if (!alreadyLogged) console.error(JSON.stringify({ event: "profile-photo-upload", ...publicImageRuntimeContext(), statusClass: "5xx", correlationId: supportId, outcome: "failed", cause: "action", operation: "profile_photo_replace" }));
     return { success: false, error: `Não foi possível enviar a foto do perfil. Código de suporte: ${supportId}.` };
   }
 }

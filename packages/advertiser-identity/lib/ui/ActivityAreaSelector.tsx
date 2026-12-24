@@ -160,7 +160,7 @@ export function ActivityAreaSelector({
           type="button"
           variant="outline"
           wrap
-          className="self-start px-2"
+          className="self-start"
           onClick={add}
           disabled={!canAdd}
         >

@@ -31,7 +31,7 @@ test("visitante encontra Negócios por categoria em páginas limitadas", async (
     const claimableTitle = `${prefix} 00`;
     const { id: claimableId } = await createClaimableProfileFixture({
       title: claimableTitle,
-      description: "Informações públicas de um negócio local.",
+      description: "Informações públicas de um negócio local. Fale com contato@negociolocaldemacae.com.br.",
       contacts: [{ number: "22999999999", isWhatsapp: true }],
       activityAreas: [area],
       sourceUrl: "https://example.com/catalog-test",

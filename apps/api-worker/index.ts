@@ -1,4 +1,5 @@
 import type { MailDelivery } from "./lib/afterResponse";
+import { eventOrigin } from "./lib/eventOrigin";
 import { createProductionClassifiedsDependencies } from "./production";
 import { PhotoObjectUnavailable } from "@tudomacae/classifieds-photos";
 import { isClassifiedsPhotoRoute } from "./lib/classifiedsPhotoHttp";
@@ -142,8 +143,7 @@ function logUnobservedFailure({ env, state, classifiedsRequest, requestId, pathn
     failureCategory: state.failureCategory ?? "handler_failure",
     ...(classifiedsRequest ? classifiedsFailureFields(state) : {}),
     ...(mediaFailureRoute(pathname) || blogFailureRoute(pathname) || blogPublicFailureRoute(pathname) ? mediaFailureFields(state) : {}),
-    service: "api-worker", environment: env.WORKERS_ENVIRONMENT ?? "unknown",
-    release: env.CF_VERSION_METADATA?.id ?? "unknown", outcome: "failed",
+    ...eventOrigin(env), outcome: "failed",
     route: failureRoute(pathname),
     requestId, correlationId: state.correlationId, statusClass: `${Math.floor(status / 100)}xx`,
   }));

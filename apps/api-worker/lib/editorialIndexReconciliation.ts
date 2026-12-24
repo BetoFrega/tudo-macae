@@ -5,6 +5,7 @@ import { articleIndexCandidate } from "./db/editorialBlog";
 import { readPages } from "./db/editorialMedia";
 import type { ArticleIndexWriter } from "./editorialBlogSynchronization";
 import type { WorkerDependencies } from "./workerDependencies";
+import { eventOrigin } from "./eventOrigin";
 
 /** The `ArticleIndexWriter` entrypoint with the read a reconciliation needs. */
 export interface ArticleIndexReconciler extends ArticleIndexWriter {
@@ -21,7 +22,7 @@ const loggedDifferences = 50;
 const everyPublication = Number.MAX_SAFE_INTEGER;
 
 function reconciliationEvent(env: Env) {
-  return { event: "public_article_index_reconciliation", service: "api-worker", environment: env.WORKERS_ENVIRONMENT ?? "unknown", release: env.CF_VERSION_METADATA?.id ?? "unknown" };
+  return { event: "public_article_index_reconciliation", ...eventOrigin(env) };
 }
 
 /** An article's current D1 state: its public summary while visible, and its version when D1 holds it. */

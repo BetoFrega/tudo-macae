@@ -45,7 +45,7 @@ test("Meus negócios reflows long content and keeps catalogue and edit actions k
     document.documentElement.style.fontSize = "200%";
   });
   for (const card of [completeCard, incompleteCard]) {
-    expect(await card.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await expect.poll(() => card.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   }
   await page.evaluate(() => {
     document.documentElement.style.fontSize = "";

@@ -41,7 +41,7 @@ export function SeedCategoriesButton() {
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="outline">Recriar categorias iniciais</Button>
+        <Button variant="outline" wrap>Recriar categorias iniciais</Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>

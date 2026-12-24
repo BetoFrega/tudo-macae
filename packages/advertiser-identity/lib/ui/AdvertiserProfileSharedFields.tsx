@@ -85,13 +85,14 @@ export function AdvertiserProfileSharedFields({
         )}
       />
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-y-2">
           <FormLabel>Contatos</FormLabel>
           {fields.length < 3 && (
             <Button
               type="button"
               variant="outline"
               size="sm"
+              wrap
               onClick={() => {
                 append({ number: "", isWhatsapp: false });
                 onProgrammaticChange?.();

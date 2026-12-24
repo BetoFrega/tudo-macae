@@ -21,6 +21,7 @@ test.describe("Admin Advertiser Profiles", () => {
     await adminProfilesPage.goto();
     await click(adminProfilesPage.createClaimableLink);
     await expect(adminProfilesPage.createPageHeading).toBeVisible();
+    await expectEnlargedTextFits(page, [320, 390]);
 
     await adminProfilesPage.titleInput.fill(profileName);
     await adminProfilesPage.descriptionInput.fill("Informações de atendimento em Macaé.");
@@ -39,8 +40,10 @@ test.describe("Admin Advertiser Profiles", () => {
 
     await test.step("Ler o painel com texto a 200% sem rolagem lateral nem nomes sobrepostos", async () => {
       const menuLinks = pageObject(page).getByRole("navigation", { name: "Navegação da Administração" }).getByRole("link");
+      const profileTable = pageObject(page).getByRole("table");
       await expectEnlargedTextFits(page, [320, 390, 640, 768, 1024], async (width) => {
         await expect.poll(() => menuLinks.evaluateAll(links => Math.max(...links.map(link => link.scrollWidth - link.clientWidth))), `${width}px menu`).toBe(0);
+        await expect.poll(() => profileTable.evaluate(table => table.scrollWidth - table.clientWidth), `${width}px list`).toBe(0);
       });
     });
 

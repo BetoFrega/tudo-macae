@@ -2,6 +2,7 @@ import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { expect, test } from "../_helpers/fixtures";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 import { click, waitForHydration } from "../_helpers/click";
+import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
 
 // Note: Access control for non-admin users is covered in access-control.spec.ts
 test.describe("Admin Categories", () => {
@@ -34,6 +35,7 @@ test.describe("Admin Categories", () => {
       await expect(
         adminCategoriesPage.getCategoryHeading(categoryName),
       ).toBeVisible();
+      await expectEnlargedTextFits(adminCategoriesPage.page, [320, 390]);
 
       // Verify persistence by going back to edit
       await adminCategoriesPage.clickEditCategory(categoryName);

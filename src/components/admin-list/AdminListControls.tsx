@@ -33,9 +33,7 @@ export function AdminListControls({ list, searchLabel, filterLabel, noun }: {
             key={value}
             variant={selected ? "default" : "outline"}
             size="sm"
-            className="
-              h-auto min-h-8 shrink py-1 wrap-anywhere whitespace-normal
-            "
+            wrap
             onClick={() => list.select(value)}
             aria-pressed={selected}
           >

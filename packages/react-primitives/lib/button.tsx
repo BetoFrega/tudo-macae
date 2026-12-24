@@ -68,7 +68,17 @@ const buttonVariants = cva(
         `,
         icon: "size-9",
       },
+      /** Breaks a label wider than the screen, so enlarged text causes no sideways scroll. The side padding stops growing with the text, which leaves the label more room. */
+      wrap: {
+        true: "h-auto shrink text-center wrap-anywhere whitespace-normal",
+      },
     },
+    compoundVariants: [
+      { wrap: true, size: "default", className: `
+        min-h-9 px-[min(1rem,16px)] py-1.5
+      ` },
+      { wrap: true, size: "sm", className: "min-h-8 px-[min(0.75rem,12px)] py-1" },
+    ],
     defaultVariants: {
       variant: "default",
       size: "default",
@@ -80,6 +90,7 @@ function Button({
   className,
   variant,
   size,
+  wrap,
   asChild = false,
   ...props
 }: React.ComponentProps<"button">
@@ -91,7 +102,7 @@ function Button({
   return (
     <Comp
       data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={cn(buttonVariants({ variant, size, wrap, className }))}
       {...props}
     />
   );

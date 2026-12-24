@@ -44,7 +44,7 @@ test.describe("Posts da redação", () => {
     await test.step("Salvar um rascunho novo", async () => {
       await page.goto("/redacao/materias/nova");
       await waitForHydration(view.getByLabel("Título", { exact: true }));
-      await expectEnlargedTextFits(page, [768, 1024]);
+      await expectEnlargedTextFits(page, [320, 390, 768, 1024]);
       await view.getByLabel("Título", { exact: true }).fill(title);
       await view.getByLabel("Texto", { exact: true }).fill(body);
       await click(view.getByRole("button", { name: "Escolher capa", exact: true }));

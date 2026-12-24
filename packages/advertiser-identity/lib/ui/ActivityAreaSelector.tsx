@@ -70,7 +70,7 @@ export function ActivityAreaSelector({
   };
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between">
         <FormLabel>Áreas de atuação</FormLabel>
         <span className="text-sm text-muted-foreground">
           {value.length}
@@ -117,7 +117,7 @@ export function ActivityAreaSelector({
         </p>
       )}
       <div className="
-        grid gap-2
+        grid grid-cols-1 gap-2
         sm:grid-cols-3
       "
       >
@@ -159,6 +159,8 @@ export function ActivityAreaSelector({
         <Button
           type="button"
           variant="outline"
+          wrap
+          className="self-start px-2"
           onClick={add}
           disabled={!canAdd}
         >

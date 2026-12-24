@@ -230,7 +230,7 @@ export function MediaForm({
           onUse={selectExistingMedia}
           onPrepareNew={prepareNewUpload}
         />
-        <Button type="submit" disabled={isBusy}>
+        <Button type="submit" wrap disabled={isBusy}>
           {form.formState.isSubmitting ? "Cadastrando..." : submitLabel}
         </Button>
       </form>

@@ -24,7 +24,7 @@ function refreshPages(ad: AdData) {
   }
 }
 
-type DeleteAdOutcome = { success: true; byAdministrator: boolean } | { success: false; reasonRequired: true; error: string };
+type DeleteAdOutcome = { success: true; byAdministrator: boolean } | { success: false; reasonRequired: boolean; error: string };
 
 /** An administrator deleting someone else's ad must give the reason its owner receives. */
 export async function deleteAd(adId: string, reason?: string): Promise<DeleteAdOutcome> {
@@ -48,7 +48,8 @@ export async function deleteAd(adId: string, reason?: string): Promise<DeleteAdO
     return { success: true, byAdministrator: user.isAdmin };
   }
   catch (error) {
-    if (error instanceof AdOperationError && error.code === "reason-required") return { success: false, reasonRequired: true, error: error.message };
+    if (error instanceof AdOperationError && (error.code === "reason-required" || error.code === "conflict"))
+      return { success: false, reasonRequired: error.code === "reason-required", error: error.message };
     if (error instanceof Error && error.message === "Ad not found") {
       return notFound();
     }

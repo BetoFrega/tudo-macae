@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
-import { Table, TableCell, TableRow } from "@tudomacae/react-primitives/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@tudomacae/react-primitives/table";
 import { cn } from "@/lib/utils";
 
 /**
@@ -31,6 +31,18 @@ export function StackedTable({ headerHasLinks = false, className, ...props }: Co
       />
     </div>
   );
+}
+
+export function StackedHeader({ children }: { children: ReactNode }) {
+  return <TableHeader role="rowgroup"><TableRow role="row">{children}</TableRow></TableHeader>;
+}
+
+export function StackedHead(props: ComponentProps<typeof TableHead>) {
+  return <TableHead role="columnheader" scope="col" {...props} />;
+}
+
+export function StackedBody(props: ComponentProps<typeof TableBody>) {
+  return <TableBody role="rowgroup" {...props} />;
 }
 
 export function StackedRow({ className, ...props }: ComponentProps<typeof TableRow>) {

@@ -27,12 +27,13 @@ export function DeleteAdButton({ adId, onDialogOpenChange }: DeleteAdButtonProps
   const router = useRouter();
   const [isDeleting, setIsDeleting] = useState(false);
   const [open, setOpen] = useState(false);
-  const [reasonMessage, setReasonMessage] = useState("");
+  const [refusal, setRefusal] = useState<{ reasonRequired: boolean; error: string }>();
   const [reason, setReason] = useState("");
   const reasonId = useId();
 
   const handleOpenChange = (value: boolean) => {
     setOpen(value);
+    setRefusal(undefined);
     onDialogOpenChange?.(value);
   };
 
@@ -41,7 +42,7 @@ export function DeleteAdButton({ adId, onDialogOpenChange }: DeleteAdButtonProps
     try {
       const result = await deleteAd(adId, reason);
       if (!result.success) {
-        setReasonMessage(result.error);
+        setRefusal(result);
         return;
       }
       handleOpenChange(false);
@@ -72,9 +73,9 @@ export function DeleteAdButton({ adId, onDialogOpenChange }: DeleteAdButtonProps
             desfeita.
           </DialogDescription>
         </DialogHeader>
-        {reasonMessage && (
+        {refusal && <p role="alert" id={`${reasonId}-hint`} className="text-sm">{refusal.error}</p>}
+        {refusal?.reasonRequired && (
           <div className="space-y-2">
-            <p role="alert" id={`${reasonId}-hint`} className="text-sm">{reasonMessage}</p>
             <Label htmlFor={reasonId}>Motivo</Label>
             <Textarea id={reasonId} autoFocus required maxLength={500} value={reason} aria-describedby={`${reasonId}-hint`} onChange={event => setReason(event.target.value)} />
           </div>
@@ -88,7 +89,7 @@ export function DeleteAdButton({ adId, onDialogOpenChange }: DeleteAdButtonProps
           <Button
             variant="destructive"
             onClick={handleDelete}
-            disabled={isDeleting || (reasonMessage !== "" && !reason.trim())}
+            disabled={isDeleting || (refusal?.reasonRequired === true && !reason.trim())}
           >
             {isDeleting ? "Excluindo..." : "Excluir"}
           </Button>

@@ -84,10 +84,10 @@ export function businessExistingPageNoticeEvent(input: SourceInput & { matchCoun
   } as const;
 }
 
-export function businessExistingPageCheckFailedEvent(input: SourceInput) {
+export function businessExistingPageCheckFailedEvent(input: SourceInput & { failure: "timeout" | "request" }) {
   return {
     name: "business_existing_page_check_failed",
-    properties: { source_surface: input.source },
+    properties: { source_surface: input.source, failure: input.failure },
   } as const;
 }
 

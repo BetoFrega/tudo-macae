@@ -153,11 +153,12 @@ export default function AdvertiserProfileForm({
     setInvalidFields([]);
     setOperationError(null);
 
-    setLoading(true);
-    if (!await existingBusiness.confirm()) return setLoading(false);
+    // Fields stay editable during the check below; only the values validated above are sent.
     const values = form.getValues();
     const contacts = submittedContacts(values.contacts);
     const formData = profileFormData(values, contacts, submissionTarget());
+    setLoading(true);
+    if (!await existingBusiness.confirm()) return setLoading(false);
 
     try {
       await persist(formData, contacts.length);

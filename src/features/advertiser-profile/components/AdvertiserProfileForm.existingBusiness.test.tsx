@@ -88,7 +88,22 @@ test("a failed check lets the registration go on and is counted", async () => {
   await user.type(nameField(), "Pizzaria Sol");
   await user.click(create());
   await waitFor(() => expect(mocks.create).toHaveBeenCalledOnce());
-  expect(mocks.capture).toHaveBeenCalledWith("business_existing_page_check_failed", { source_surface: "catalog" });
+  expect(mocks.capture).toHaveBeenCalledWith("business_existing_page_check_failed", { source_surface: "catalog", failure: "request" });
+});
+
+test("declining and editing while creation waits for the check still sends the name that was checked", async () => {
+  const user = open();
+  await user.type(nameField(), "Pizzaria Sol");
+  const region = await notice();
+  const answer = Promise.withResolvers<Response>();
+  request.mockReturnValue(answer.promise);
+  await user.type(nameField(), " B{Enter}");
+  await waitFor(() => expect(request).toHaveBeenLastCalledWith("/api/negocios/sem-dono?nome=Pizzaria+Sol+B", expect.anything()));
+  await user.click(within(region).getByRole("button", { name: "Não é o meu, continuar" }));
+  await user.type(nameField(), "ar");
+  answer.resolve(Response.json([sol]));
+  await waitFor(() => expect(mocks.create).toHaveBeenCalledOnce());
+  expect((mocks.create.mock.calls[0]?.[0] as FormData).get("title")).toBe("Pizzaria Sol B");
 });
 
 test("the generic registration checks a business and leaves a personal profile alone", async () => {

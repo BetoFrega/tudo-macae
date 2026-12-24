@@ -19,6 +19,7 @@ test.each([
   ["Goiano Lanche", "Goiano Lanches e Petiscos", "plurals and extra trade words"],
   ["Subway", "Subway - Shopping Plaza Macaé", "a branch after a dash"],
   ["Doce Alma", "Doce Alma Confeitaria Saudável", "a longer registered name"],
+  ["Auto Escola Sol", "Sol Autoescola", "a trade word written apart"],
   ["Pizzaria", "Pizzaria", "a name made only of trade words"],
 ])("typing %s finds the ownerless page %s despite %s", async (typed, title) => {
   expect(await found(typed, [claimable("page", title), claimable("other", "Oficina Central")])).toEqual([title]);

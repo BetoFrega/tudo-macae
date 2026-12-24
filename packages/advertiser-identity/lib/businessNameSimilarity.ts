@@ -4,12 +4,18 @@ const connectors = new Set(["a", "as", "com", "da", "das", "de", "do", "dos", "e
 
 /** Folded words that say what a Business is or where it stands, not which one it is. */
 const commonWords = new Set([
-  "academia", "acai", "atelie", "autoescola", "autopeca", "bar", "barbearia", "bistro", "boteco", "burger", "burguer", "cafe",
-  "cafeteria", "churrascaria", "clinica", "colegio", "confeitaria", "consultorio", "creche", "distribuidora", "doceria",
-  "drogaria", "empresa", "engenharia", "escola", "esmalteria", "espaco", "estudio", "farmacia", "floricultura", "forneria", "gastronomia", "gelateria", "hamburgueria",
-  "hospital", "hotel", "imobiliaria", "imovei", "informatica", "laboratorio", "lanche", "lanchonete", "lavanderia", "livraria", "loja", "marmitaria",
-  "materiai", "mecanica", "mercado", "moda", "oficina", "otica", "padaria", "panificadora", "papelaria", "pastelaria", "petisco", "petshop",
-  "pizza", "pizzaria", "pizzeria", "pousada", "quiosque", "restaurante", "salao", "servico", "sorveteria", "studio", "supermercado",
+  "academia", "acai", "advocacia", "advogado", "advogados", "assessoria", "atelie", "auto", "autoescola", "autopeca", "bar",
+  "barbearia", "beleza", "bistro", "boteco", "burger", "burguer", "cafe", "cafeteria", "churrascaria", "clinica", "colegio",
+  "comercio", "confeitaria", "construcao", "construtora", "consultoria", "consultorio", "contabil", "contabilidade",
+  "conveniencia", "corretora", "creche", "distribuidora", "doceria", "drogaria", "educacional", "eletrica", "empresa",
+  "engenharia", "escola", "esmalteria", "espaco", "estudio", "farmacia", "floricultura", "forneria", "gastronomia",
+  "gelateria", "gourmet", "grill", "hamburguer", "hamburgueria", "hidraulica", "hortifruti", "hospital", "hotel", "idiomas",
+  "imobiliaria", "imoveis", "informatica", "instituto", "joalheria", "joias", "laboratorio", "lanche", "lanchonete",
+  "lavanderia", "livraria", "loja", "marmitaria", "materiais", "mecanica", "mercadinho", "mercado", "moda", "moveis",
+  "negocios", "odontologia", "odontologica", "odontologico", "oficina", "otica", "padaria", "panificadora", "papelaria",
+  "pastelaria", "peca", "perfumaria", "perfume", "pet", "petisco", "petshop", "pizza", "pizzaria", "pizzeria", "pousada",
+  "quiosque", "restaurante", "salao", "seguros", "servico", "shop", "sorveteria", "studio", "supermercado", "sushi", "tintas",
+  "transportes", "turismo", "veiculos",
   // Place and legal form.
   "centro", "ltda", "macae", "me", "plaza", "rj", "shopping",
 ].map(foldedWord));

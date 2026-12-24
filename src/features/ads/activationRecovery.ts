@@ -1,3 +1,4 @@
+import { AdOperationError } from "@tudomacae/ads/operationError";
 import type { AdStatus } from "@tudomacae/ads/types";
 import {
   profileRequirementMessage,
@@ -13,6 +14,8 @@ export type AdActivationIssue = { success: false } & AdActivationIssueDetails;
 export type UpdateAdStatusResult =
   | { success: true; status: AdStatus }
   | AdActivationIssue;
+
+export const isOwnerConflict = (error: unknown): error is AdOperationError => error instanceof AdOperationError && error.code === "conflict";
 
 export function activationIssueFromError(
   error: unknown,
@@ -44,7 +47,8 @@ export function activationIssueFromError(
   return {
     success: false,
     reason: "technical",
-    error: context.technicalMessage,
+    // A conflict names what the owner must do first; trying again would fail the same way.
+    error: isOwnerConflict(error) ? error.message : context.technicalMessage,
     adId: context.adId,
   };
 }

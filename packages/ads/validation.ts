@@ -66,7 +66,11 @@ export const updateAdStatusSchema = z.object({
   id: z.string().min(1, "Ad ID is required"),
   status: adStatusSchema,
 });
-export const deleteAdSchema = z.object({ id: z.string().min(1, "Ad ID is required") });
+export const deleteAdSchema = z.object({
+  id: z.string().min(1, "Ad ID is required"),
+  /** Required when an administrator deletes someone else's ad: the owner receives it. */
+  reason: z.string().trim().min(1, "Informe o motivo da exclusão.").max(500, "Use até 500 caracteres no motivo.").optional(),
+});
 export const getAdSchema = z.object({ id: z.string().min(1, "Ad ID is required") });
 export const listAdsByUserSchema = z.object({ userId: z.string().min(1, "User ID is required") });
 export const listAdsByProfileSchema = z.object({ profileId: z.string().min(1, "Profile ID is required") });

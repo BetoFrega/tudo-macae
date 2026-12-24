@@ -108,7 +108,7 @@ test("removing an ad, a profile or a profile's identity drops their stored answe
   expect((await lookup(worker, "profiles/claimable")).body).toMatchObject({ exists: true });
   await client.write("profiles.admin.delete", { id: "claimable", expectedRevision: 1, idempotencyKey: "claimable" }, credential);
   expect((await lookup(worker, "profiles/claimable")).body).toEqual({ exists: false });
-  await client.write("ads.delete", { id: "paused" }, credential);
+  await client.write("ads.delete", { id: "paused", reason: "Solicitado" }, credential);
   expect((await lookup(worker, "ads/paused")).body).toEqual({ exists: false });
   const preview = z.object({ title: z.string(), confirmationToken: z.string() }).parse(await client.read("profiles.identity.preview", { id: "business" }, credential));
   await client.write("profiles.identity.delete", { id: " business ", confirmedTitle: preview.title, confirmationToken: preview.confirmationToken, reason: "Solicitado", idempotencyKey: "canonical" }, credential);

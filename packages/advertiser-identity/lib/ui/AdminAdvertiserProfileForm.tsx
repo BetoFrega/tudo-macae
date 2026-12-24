@@ -30,6 +30,7 @@ import {
   type AdminProfileInitialData,
 } from "./adminAdvertiserProfileSubmission";
 import { AdvertiserProfileSharedFields } from "./AdvertiserProfileSharedFields";
+import { useOpenedRevision } from "./useOpenedRevision";
 import { useProfilePhoto } from "./useProfilePhoto";
 
 type FormValues = AdminAdvertiserProfileFormValues;
@@ -103,6 +104,7 @@ export default function AdminAdvertiserProfileForm({
   const [duplicates, setDuplicates] = useState<{ id: string; title: string }[]>([]);
   const [duplicateConfirmationToken, setDuplicateConfirmationToken] = useState<string>();
   const [verifySource, setVerifySource] = useState(mode === "create-claimable");
+  const { revision, contentChanged, adoptSaved } = useOpenedRevision(initialData);
   const operationKey = useRef(crypto.randomUUID());
   const commands = useAdminCommands();
   const router = commands.navigation;
@@ -147,7 +149,7 @@ export default function AdminAdvertiserProfileForm({
     const formData = adminProfileFormData(values, {
       isClaimable,
       idempotencyKey: operationKey.current,
-      revision: initialData.revision,
+      revision,
       verifySource,
       duplicateConfirmationToken: confirmDuplicate ? duplicateConfirmationToken : undefined,
     });
@@ -159,6 +161,9 @@ export default function AdminAdvertiserProfileForm({
         setDuplicateConfirmationToken(result.confirmationToken);
         return;
       }
+      adoptSaved(result.revision);
+      // Another save is another operation, not a repetition of this one.
+      operationKey.current = crypto.randomUUID();
 
       if (photoFile) {
         const target = { profileId: result.profileId, revision: result.revision };
@@ -169,7 +174,7 @@ export default function AdminAdvertiserProfileForm({
     }
     catch (error) {
       console.error("Error submitting form:", error);
-      alert("Erro ao salvar perfil");
+      alert(contentChanged ? "O perfil mudou depois que você abriu esta página. Recarregue-a e refaça as alterações." : "Erro ao salvar perfil");
     }
     finally {
       setLoading(false);
@@ -187,7 +192,7 @@ export default function AdminAdvertiserProfileForm({
     try {
       const result = await commands.adminDeleteClaimableAdvertiserProfile(
         profileId,
-        initialData.revision ?? 1,
+        revision ?? 1,
         crypto.randomUUID(),
       );
       if (!result.success) {

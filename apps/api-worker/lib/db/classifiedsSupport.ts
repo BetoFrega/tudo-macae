@@ -1,3 +1,4 @@
+import { moderationHideSchema } from "@tudomacae/advertiser-identity/moderation";
 import { z } from "zod";
 import type { ClassifiedsPersistence, Json, RecordQuery, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import type { AdvertiserProfileData } from "@tudomacae/advertiser-identity/model";
@@ -16,13 +17,18 @@ export function jsonValue(value: unknown): Json {
   return z.json().parse(JSON.parse(JSON.stringify(value)));
 }
 
+export const moderationSchema = z.object({
+  hiddenAt: z.number(), rule: moderationHideSchema.shape.rule, reason: z.string(), noticeWithheld: z.literal(true).optional(),
+  review: z.object({ requestedAt: z.number(), message: z.string() }).optional(), photoPurge: z.object({ startedAt: z.number(), failed: z.literal(true).optional() }).optional(),
+});
+
 const profileSchema = z.object({
   id: z.string(), title: z.string(), description: z.string().default(""),
   userId: z.string().optional(), identityType: z.enum(["personal", "business"]).optional(), claimable: z.literal(true).optional(),
   source: z.object({ url: z.string(), checkedAt: z.number() }).optional(),
   contacts: z.array(z.object({ number: z.string(), isWhatsapp: z.boolean() })).default([]),
   activityAreas: z.array(z.object({ categoryId: z.string(), subcategoryId: z.string() })).default([]),
-  photoPath: z.string().optional(), referredBy: z.string().optional(), testFixture: z.literal(true).optional(), trashedAt: z.number().optional(), revision: z.number().int().positive().default(1),
+  photoPath: z.string().optional(), referredBy: z.string().optional(), testFixture: z.literal(true).optional(), trashedAt: z.number().optional(), moderation: moderationSchema.optional(), revision: z.number().int().positive().default(1),
   createdAt: z.number(), updatedAt: z.number().optional(),
 });
 

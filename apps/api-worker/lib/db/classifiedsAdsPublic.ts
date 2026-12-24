@@ -20,7 +20,7 @@ export function createPublicAdReads(context: ClassifiedsAdContext) {
   const { persistence, urls } = context;
   /** Reads one record beyond `limit` from a single snapshot version to detect more pages. */
   async function scanPublicPage({ scope, limit, after: start }: PublicPageInput) {
-    const query = { kind: "ad" as const, order: "createdDesc" as const, status: "active", completedPublication: true, ...publicPageScope(scope) };
+    const query = { kind: "ad" as const, order: "createdDesc" as const, status: "active", completedPublication: true, publiclyVisible: true as const, ...publicPageScope(scope) };
     const records: StoredRecord[] = [];
     let after = start ? JSON.stringify([start.createdAt, "", start.id]) : undefined;
     let version: number | undefined;
@@ -48,7 +48,7 @@ export function createPublicAdReads(context: ClassifiedsAdContext) {
       return (await persistence.adSitemap(AD_SITEMAP_READ_LIMIT)).map(toAdSitemapEntry);
     },
     async publicRead(id: string) {
-      const record = await persistence.read("ad", id);
+      const record = (await persistence.page({ kind: "ad", id, publiclyVisible: true, limit: 1 })).items[0];
       if (!record) return null;
       const value = data(record);
       if (!hasCompletedPublication(value) || value.deleting || value.trashRestoreStatus) return null;

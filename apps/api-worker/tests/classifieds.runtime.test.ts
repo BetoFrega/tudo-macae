@@ -15,3 +15,5 @@ import "./classifiedsRuntimeBusinessInvitationTests";
 import "./classifiedsRuntimeAdministratorDigestTests";
 import "./classifiedsRuntimeSiteSearchTests";
 import "./classifiedsRuntimeIdentityTrashTests";
+import "./classifiedsRuntimeModerationTests";
+import "./classifiedsRuntimeModerationFailureTests";

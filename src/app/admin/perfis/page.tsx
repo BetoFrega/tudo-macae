@@ -15,7 +15,7 @@ export default async function AdminProfilesPage() {
   const rows = profiles.map((profile): AdminProfile => {
     const owner = ownerOf(profile.userId);
     return {
-      id: profile.id, title: profile.title, claimable: isClaimableAdvertiserProfile(profile), trashed: profile.trashedAt !== undefined,
+      id: profile.id, title: profile.title, claimable: isClaimableAdvertiserProfile(profile), trashed: profile.trashedAt !== undefined, hidden: profile.moderation !== undefined,
       phones: (profile.contacts ?? []).map(contact => contact.number), createdAt: profile.createdAt, updatedAt: profile.updatedAt,
       ...(owner ? { owner } : {}),
     };

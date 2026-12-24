@@ -27,8 +27,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { deleteAd } from "../actions/deleteAd";
 import { updateAdStatus } from "../actions/updateAdStatus";
-import type { AdStatus } from "@tudomacae/ads/types";
+import type { AdStatus, ModerationHide } from "@tudomacae/ads/types";
 import type { AdActivationIssueDetails } from "../activationRecovery";
+import { BusinessHiddenNotice, ModerationNotice } from "@/features/moderation/ModerationNotice";
 import { AdActivationFeedback } from "./AdActivationFeedback";
 import { UserAdStatusBadge, UserAdStatusConfirmation } from "./UserAdCardStatus";
 
@@ -42,6 +43,45 @@ interface UserAdCardProps {
   status: AdStatus;
   createdAt: number;
   imageUrl?: string | undefined;
+  moderation?: ModerationHide | undefined;
+  businessHidden?: boolean | undefined;
+}
+
+function Summary({ title, text }: { title: string; text: string }) {
+  return (
+    <>
+      <h3 className="mb-2 line-clamp-2 text-lg font-semibold transition-colors">{title}</h3>
+      <p className="
+        line-clamp-3 leading-relaxed whitespace-pre-wrap text-muted-foreground
+      "
+      >
+        {text}
+      </p>
+    </>
+  );
+}
+
+/** A hidden ad has no public page to link to; the owner reads why instead. */
+function AdSummary({ id, slug, title, text, moderation, businessHidden }: Pick<UserAdCardProps, "id" | "slug" | "title" | "text" | "moderation" | "businessHidden">) {
+  if (!moderation && !businessHidden) return (
+    <Link
+      href={`/anuncio/${id}/${slug}`}
+      className="
+        block
+        hover:[&_h3]:text-primary
+      "
+    >
+      <Summary title={title} text={text} />
+    </Link>
+  );
+  return (
+    <>
+      <Summary title={title} text={text} />
+      <div className="mt-4">
+        {moderation ? <ModerationNotice kind="ad" id={id} title={title} moderation={moderation} /> : <BusinessHiddenNotice />}
+      </div>
+    </>
+  );
 }
 
 export function UserAdCard({
@@ -54,6 +94,8 @@ export function UserAdCard({
   status,
   createdAt,
   imageUrl,
+  moderation,
+  businessHidden,
 }: UserAdCardProps) {
   const router = useRouter();
   const [isDeleting, setIsDeleting] = useState(false);
@@ -64,6 +106,7 @@ export function UserAdCard({
   const [statusConfirmation, setStatusConfirmation] = useState("");
   const statusRequestPending = useRef(false);
 
+  const hidden = Boolean(moderation ?? businessHidden);
   const date = createdAt
     ? formatSaoPauloDate(createdAt)
     : "Data desconhecida";
@@ -103,7 +146,11 @@ export function UserAdCard({
     setIsDeleting(true);
     setDeleteError("");
     try {
-      await deleteAd(id);
+      const result = await deleteAd(id);
+      if (!result.success) {
+        setDeleteError(result.error);
+        return;
+      }
       setDeleteDialogOpen(false);
       router.refresh();
     }
@@ -138,7 +185,7 @@ export function UserAdCard({
               <span className="text-xs font-medium">{subcategory}</span>
             </div>
             <div className="flex items-center gap-2">
-              <UserAdStatusBadge status={status} />
+              <UserAdStatusBadge status={status} hidden={hidden} />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="icon" className="size-8">
@@ -195,24 +242,7 @@ export function UserAdCard({
           </div>
         </CardHeader>
         <CardContent>
-          <Link href={`/anuncio/${id}/${slug}`} className="block">
-            <h3
-              className={`
-                mb-2 line-clamp-2 text-lg font-semibold transition-colors
-                hover:text-primary
-              `}
-            >
-              {title}
-            </h3>
-            <p
-              className={`
-                line-clamp-3 leading-relaxed whitespace-pre-wrap
-                text-muted-foreground
-              `}
-            >
-              {text}
-            </p>
-          </Link>
+          <AdSummary {...{ id, slug, title, text, moderation, businessHidden }} />
           <p className="mt-3 text-xs text-muted-foreground">{date}</p>
           {activationIssue && (
             <div className="mt-4">
@@ -223,7 +253,7 @@ export function UserAdCard({
               />
             </div>
           )}
-          {statusConfirmation && <UserAdStatusConfirmation message={statusConfirmation} href={`/anuncio/${id}/${slug}`} />}
+          {statusConfirmation && <UserAdStatusConfirmation message={statusConfirmation} href={`/anuncio/${id}/${slug}`} hidden={hidden} />}
         </CardContent>
       </Card>
 

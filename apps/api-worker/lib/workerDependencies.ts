@@ -1,5 +1,6 @@
 import type { createAuthenticationDiagnostics, AuthenticationDiagnosticEvent } from "@tudomacae/authentication/diagnostics";
 import type { ClassifiedsPhotos } from "./classifiedsPhotoHttp";
+import type { createCachedPhotoPurge } from "./classifiedsPhotoPurge";
 import type { CatalogFlagDecision } from "@tudomacae/advertiser-identity/offeringCatalog";
 import type { HumanChallengeUnavailable, HumanChallengeVerifier } from "./humanChallenge";
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
@@ -31,6 +32,10 @@ export type WorkerDependencies = {
   /** The CLASSIFIEDS_DB behind `classifiedsPersistence`, for its tables outside the generic records; absent makes favorites unavailable. */
   classifiedsDatabase?: (env: Env) => D1Database;
   classifiedsPhotos?: (env: Env, context?: { requestId?: string; sweepOperationId?: string }) => ClassifiedsPhotos;
+  /** Clears the image CDN when content is hidden; absent, a cached photo of it keeps opening by its address. */
+  classifiedsCachedPhotoPurge?: (env: Env) => ReturnType<typeof createCachedPhotoPurge>;
+  /** The invocation's `waitUntil`; absent, work that may end after the response is awaited. */
+  waitUntil?: (work: Promise<unknown>) => void;
   classifiedsOfferingFlag?: (env: Env) => (id: string) => Promise<CatalogFlagDecision>;
   classifiedsPhotoUrl?: (path: string) => string;
   /** Records committed Classifieds supply; absent, each request composes PostHog delivery from the Worker's own token. */

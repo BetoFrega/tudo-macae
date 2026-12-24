@@ -55,12 +55,13 @@ export function createClassifiedsAdministrationStore(dependencies: {
       throw error;
     }
   }
-  async function audit(tx: Transaction, input: { actorId: string; idempotencyKey: string; channel: string; correlationId?: string }, operation: string, result: z.infer<typeof resultSchema>, previousRevision: number | null, now: number) {
+  async function audit(tx: Transaction, input: { actorId: string; idempotencyKey: string; channel: string; correlationId?: string }, operation: string, result: z.infer<typeof resultSchema>, previousRevision: number | null, now: number, title?: string) {
     const id = dependencies.digest(JSON.stringify([input.actorId, input.idempotencyKey]));
     await tx.read("audit", id, "advertiser_profile_administrative_activity");
     tx.put({ kind: "audit", id, namespace: "advertiser_profile_administrative_activity", body: {
       actorId: input.actorId, channel: input.channel, operation, profileId: result.profileId, previousRevision,
       resultingRevision: result.revision, outcome: result.outcome, at: now, createdAt: now, expiresAt: now + advertiserProfileAuditRetentionMs,
+      ...(title ? { title } : {}),
       ...(input.correlationId ? { correlationId: input.correlationId } : {}),
     } });
   }
@@ -154,7 +155,7 @@ export function createClassifiedsAdministrationStore(dependencies: {
         }
         tx.remove("profile", input.id);
         tx.remove("catalog", input.id);
-        await audit(tx, input, "delete", plan.result, current ? map(current).revision ?? 1 : null, now);
+        await audit(tx, input, "delete", plan.result, current ? map(current).revision ?? 1 : null, now, current ? map(current).title : undefined);
         return plan.result;
       });
     },

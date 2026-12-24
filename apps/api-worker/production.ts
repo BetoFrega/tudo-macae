@@ -4,7 +4,7 @@ import { createEditorialImagePurge } from "@tudomacae/public-image-delivery/edit
 import { createHostedPhotoVisibilityVerifier } from "./lib/hostedPhotoVisibility";
 import { createHostedClassifiedsPhotos } from "./hostedPhotos";
 import { createClassifiedsPersistence } from "./classifieds";
-import { createD1PhotoStore, createClassifiedsPhotoPurge } from "./classifiedsPhotos";
+import { createCachedPhotoPurge, createD1PhotoStore, createClassifiedsPhotoPurge } from "./classifiedsPhotos";
 import type { WorkerDependencies } from "./lib/workerDependencies";
 import type { SiteSearchChangeQueue, SiteSearchIndexWriter } from "./lib/siteSearchChanges";
 import { createSiteverify } from "./lib/siteverify";
@@ -48,6 +48,8 @@ export function createProductionClassifiedsDependencies(env: Env & { PUBLIC_IMAG
   const database = env.CLASSIFIEDS_DB;
   const d1Usage = createD1RequestUsage();
   const persistence = () => createClassifiedsPersistence({ database, observe: d1Usage.observe });
+  const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+  const imagePurge = () => createCloudflareImagePurge({ fetchPurge: send, token: env.PUBLIC_IMAGE_PURGE_TOKEN, zoneId: env.PUBLIC_IMAGE_PURGE_ZONE_ID });
   return {
     d1Usage,
     reportOperation: d1Usage.nameOperation,
@@ -86,13 +88,13 @@ export function createProductionClassifiedsDependencies(env: Env & { PUBLIC_IMAG
       reportFailed: count => console.warn(JSON.stringify({ severity: "WARNING", event: "business_claim_reminder_failed", service: "api-worker", environment: env.WORKERS_ENVIRONMENT ?? "unknown", release: env.CF_VERSION_METADATA?.id ?? "unknown", outcome: "failed", count })),
     }),
     classifiedsPhotoUrl: path => `/api/classifieds/photos/public/${encodeURIComponent(path)}`,
+    classifiedsCachedPhotoPurge: () => createCachedPhotoPurge({ adapter: imagePurge(), classifiedsOrigin: env.API_ORIGIN, wait }),
     classifiedsPhotos: (_environment, context) => {
       const store = createD1PhotoStore(database, persistence());
-      const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
       return createHostedClassifiedsPhotos({ database, images: env.IMAGES, send, observeD1: d1Usage.observe,
         context: { environment: env.WORKERS_ENVIRONMENT, release: env.CF_VERSION_METADATA?.id ?? "unknown" },
         purge: createClassifiedsPhotoPurge({ store, classifiedsOrigin: env.API_ORIGIN,
-          adapter: createCloudflareImagePurge({ fetchPurge: send, token: env.PUBLIC_IMAGE_PURGE_TOKEN, zoneId: env.PUBLIC_IMAGE_PURGE_ZONE_ID }), wait,
+          adapter: imagePurge(), wait,
           verifyVisibility: createHostedPhotoVisibilityVerifier({ send, sendOrigin, classifiedsOrigin: env.API_ORIGIN, imageOrigin: env.PUBLIC_IMAGE_ORIGIN, purgeToken: env.PUBLIC_IMAGE_PURGE_TOKEN, wait,
             context: { environment: env.WORKERS_ENVIRONMENT, release: env.CF_VERSION_METADATA?.id ?? "unknown" } }),
         }),

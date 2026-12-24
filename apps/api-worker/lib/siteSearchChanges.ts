@@ -55,6 +55,11 @@ function namedIds(input: unknown, result: unknown) {
 /** The search pages a committed write may have changed; reading each one's current state decides what happens to it. */
 export function searchChangesOf(operation: ClassifiedsWriteOperation, input: unknown, result: unknown): SiteSearchChange[] {
   if (taxonomyOperations.has(operation)) return [{ kind: "all" }];
+  if (operation === "moderation.hide" || operation === "moderation.restore") {
+    const target = z.object({ kind: z.enum(["business", "ad"]), id: z.string() }).parse(result);
+    // A Negócio takes all its Ads with it, as in the trash.
+    return target.kind === "ad" ? [{ kind: "ad", id: target.id }] : [{ kind: "all" }];
+  }
   const kind = businessOperations.has(operation) ? "business" : adOperations.has(operation) ? "ad" : undefined;
   return kind ? namedIds(input, result).map(id => ({ kind, id })) : [];
 }

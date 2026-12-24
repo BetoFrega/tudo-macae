@@ -1,3 +1,5 @@
+import type { ModerationHide } from "@tudomacae/ads/types";
+
 export interface ActivityArea {
   categoryId: string;
   subcategoryId: string;
@@ -25,6 +27,8 @@ export interface AdvertiserProfileRecord {
   testFixture?: true;
   /** Set while the titular keeps the identity in the trash; it is absent from every public surface. */
   trashedAt?: number;
+  /** Set while an administrator hides the Negócio; it and its ads are absent from every public surface. */
+  moderation?: ModerationHide;
   revision?: number;
 }
 

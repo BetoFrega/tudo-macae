@@ -110,6 +110,7 @@ export function isPubliclyEligible(profile: AdvertiserProfileData): boolean {
   return hasCoherentOwnership
     && profile.testFixture !== true
     && profile.trashedAt === undefined
+    && profile.moderation === undefined
     && profile.title.trim().length > 0
     && (profile.contacts?.length ?? 0) > 0;
 }

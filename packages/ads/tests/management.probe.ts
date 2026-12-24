@@ -14,7 +14,10 @@ export async function run(module: { createAdManagement: typeof createAdManagemen
       async getAll() { return record ? [record] : []; },
       async getByUserId() { return record ? [record] : []; },
       async getActiveByProfileId() { return record ? [record] : []; },
-      async delete() { record = null; },
+      async delete() {
+        record = null;
+        return null;
+      },
     },
   });
   await ads.create({ userId: "owner", advertiserProfileId: "profile", categoryId: "category", subcategoryId: "subcategory", title: "Serviço em Macaé", text: "Descrição do serviço oferecido na cidade" });

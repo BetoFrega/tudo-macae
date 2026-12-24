@@ -1,6 +1,6 @@
 # Política de Privacidade
 
-**Revisão:** 1.0.0
+**Revisão:** 1.1.0
 
 **Em vigor desde:** a data de publicação desta revisão no site.
 
@@ -27,6 +27,7 @@ Nunca envie senha, código de verificação ou link de recuperação por esses c
 | Anúncio | Título, categoria, descrição, preço, fotos e perfil que publicou | Guardar, editar e mostrar a oferta | Execução do serviço |
 | Diretório de Negócios | Nome, descrição, áreas de atuação, foto e contatos de Negócios obtidos de fontes públicas, com a origem registrada | Mostrar Negócios locais, marcados como "Informações públicas" | Legítimo interesse, com direito de correção e retirada |
 | Uso do site | Páginas visitadas, cliques, erros e um identificador do visitante ou da conta | Entender como o site é usado e corrigir problemas | Legítimo interesse |
+| Decisão e contestação | Conteúdo atingido, medida, motivo, datas e o que você escrever ao contestar | Explicar a decisão, garantir a sua defesa e rever a medida | Cumprimento de obrigação legal e exercício regular de direitos |
 | Atendimento | O que você nos enviar num pedido | Responder ao seu pedido | Cumprimento de obrigação legal ou execução do serviço, conforme o pedido |
 
 O cadastro não pede nome completo, CPF, CNPJ nem documentos.
@@ -70,6 +71,10 @@ O Tudo Macaé não vende dados pessoais. Pedidos de autoridades são atendidos s
 | Registros técnicos de erros e acessos | Os poucos dias em que a Cloudflare os guarda, até 7 dias. |
 | Análise de uso | Até 30 dias no PostHog. A medição do Zaraz segue o prazo da Cloudflare. |
 | Pedidos de privacidade | 5 anos, para comprovar que o pedido foi atendido. |
+| Contestações completas | Até 180 dias depois da última decisão. A exclusão pode levar mais 7 dias. |
+| Histórico mínimo da decisão sobre um conteúdo | Até 24 meses depois que a decisão deixar de ter efeito. |
+| Registro das ações dos administradores | 12 meses. |
+| Dados que a lei, uma ordem ou um processo mandar preservar | Pelo tempo exigido, só para esse fim. |
 | Cópias de segurança | Até 30 dias. Depois desse prazo, um dado apagado também some das cópias. |
 
 ## 7. Seus direitos

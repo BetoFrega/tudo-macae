@@ -69,7 +69,7 @@ beforeEach(async () => {
       return new RuntimeResponse(null);
     } } }, manifest: { mainModule: bundle, modules: { [bundle]: { type: "esm", contents: await readFile(join(directory, bundle), "utf8") } }, modulesRoot: directory },
   } }] };
-  await copyMigratedDatabase(options, join(directory, "template"), "CLASSIFIEDS_DB", ["0001_classifieds.sql", "0002_classifieds_lookups.sql", "0003_classifieds_photos.sql", "0004_classifieds_ad_order.sql", "0005_classifieds_cleanup_handoffs.sql", "0007_classifieds_private_owner.sql"]);
+  await copyMigratedDatabase(options, join(directory, "template"), "CLASSIFIEDS_DB", ["0001_classifieds.sql", "0002_classifieds_lookups.sql", "0003_classifieds_photos.sql", "0004_classifieds_ad_order.sql", "0005_classifieds_cleanup_handoffs.sql", "0007_classifieds_private_owner.sql", "0011_classifieds_moderation.sql"]);
   startRuntime();
   await runtime.ready;
   // The production scheduled path also expires authentication rows.

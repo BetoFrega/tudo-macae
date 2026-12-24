@@ -98,6 +98,7 @@ export function createPublicationWrites(context: ClassifiedsAdContext, drafts: P
         const firstPublication = await scoped.complete(actorId, id, reviewed);
         await adapter.flush();
         const profile = firstPublication ? await tx.read("profile", result.advertiserProfileId) : null;
+        authority.unhidden(profile?.body ?? null);
         // Telemetry context only: an unreadable value must not abort the publication.
         const identityType = z.enum(["personal", "business"]).safeParse(profile?.body.identityType).data;
         return jsonValue({ ...result, firstPublication, ...(identityType ? { identityType } : {}) });

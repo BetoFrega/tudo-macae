@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import type { PhotoRecord, PhotoStore, PhotoTransaction } from "@tudomacae/classifieds-photos";
 import { publicImageCacheGeneration } from "@tudomacae/public-image-delivery/cacheTag";
 import type { PublicImagePurgeTarget } from "@tudomacae/public-image-delivery/purge";
-import { createClassifiedsPhotoPurge } from "../lib/classifiedsPhotoPurge";
+import { createCachedPhotoPurge, createClassifiedsPhotoPurge } from "../lib/classifiedsPhotoPurge";
 
 const path = "ad-images/ad-1/photo.webp";
 const workerSource = `https://api.example/api/classifieds/photos/public/${encodeURIComponent(path)}?cache_generation=${publicImageCacheGeneration}`;
@@ -37,4 +37,20 @@ test("a retirement already holding sources of another origin purges them as reco
   expect(current().purgeSources).toEqual(recorded);
   expect(await purge.verify(current())).toEqual({ success: true });
   expect(targets.find(target => target.layer === "resizing")).toMatchObject({ tags: ["public-image-recorded"], files: recorded });
+});
+
+test("photos that stay stored leave both cache layers, legacy paths by their raw source, and a failure names its cause", async () => {
+  const targets: PublicImagePurgeTarget[] = [];
+  let success = true;
+  const purge = createCachedPhotoPurge({ classifiedsOrigin: "https://api.example", wait: async () => {}, adapter: { isConfigured: () => true, purge: async (target) => {
+    targets.push(target);
+    return { success, cause: "authorization", retryable: false };
+  } } });
+  const legacy = "ads/antiga foto.jpg";
+  expect(await purge([{ ownerKind: "ad", path }, { ownerKind: "ad", path: legacy }])).toEqual([]);
+  const legacySource = `https://api.example/api/classifieds/photos/public/${encodeURIComponent(legacy)}?cache_generation=${publicImageCacheGeneration}`;
+  expect(targets.map(target => [target.layer, target.files])).toEqual([["worker", [workerSource, legacySource]], ["resizing", [workerSource, legacySource]]]);
+  success = false;
+  expect(await purge([{ ownerKind: "ad", path }])).toEqual(["worker_authorization", "resizing_authorization"]);
+  expect(await purge([])).toEqual([]);
 });

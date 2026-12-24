@@ -1,6 +1,6 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import z from "zod";
-import { start, serviceToken, authenticationDatabase } from "./authenticationRuntimeHarness";
+import { start, serviceToken, authenticationDatabase, emails } from "./authenticationRuntimeHarness";
 
 test("creates an account with the existing six-character password and reads the same session", async () => {
   const worker = await start();
@@ -108,32 +108,50 @@ test("disabled accounts cannot log in or retain an existing session", async () =
   });
 });
 
+async function signup(worker: Awaited<ReturnType<typeof start>>, email: string) {
+  const response = await worker.dispatchFetch(
+    "http://authentication.test/api/auth/sign-up/email",
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "origin": "http://authentication.test",
+      },
+      body: JSON.stringify({ email, password: "abc123" }),
+    },
+  );
+  return {
+    uid: z
+      .object({ user: z.object({ id: z.string() }) })
+      .parse(await response.json()).user.id,
+    cookie: response.headers
+      .getSetCookie()
+      .find(value => value.startsWith("session="))!
+      .split(";")[0],
+  };
+}
+
+test("a role change answers before a slow notice to the administrators", async () => {
+  const worker = await start();
+  const admin = await signup(worker, "admin@example.com");
+  const target = await signup(worker, "delivery-slow@example.com");
+  const database = await authenticationDatabase();
+  await database.prepare("UPDATE user SET claims=? WHERE id=?").bind(JSON.stringify({ admin: true }), admin.uid).run();
+  const began = performance.now();
+  const response = await worker.dispatchFetch("http://authentication.test/api/trpc/updateRoles", {
+    method: "POST",
+    headers: { "content-type": "application/json", "origin": "http://authentication.test", "cookie": admin.cookie },
+    body: JSON.stringify({ uid: target.uid, patch: { admin: true } }),
+  });
+  // `sendMail` gives up on a delivery after 2 seconds, so waiting for this one takes at least that long.
+  expect([response.status, performance.now() - began < 2000]).toEqual([200, true]);
+  await vi.waitFor(() => expect(emails.some(mail => mail.to === "admin@example.com" && mail.text.includes("delivery-slow@example.com"))).toBe(true));
+});
+
 test("role administration keeps unrelated claims and revokes sessions on removal", async () => {
   const worker = await start();
-  async function signup(email: string) {
-    const response = await worker.dispatchFetch(
-      "http://authentication.test/api/auth/sign-up/email",
-      {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "origin": "http://authentication.test",
-        },
-        body: JSON.stringify({ email, password: "abc123" }),
-      },
-    );
-    return {
-      uid: z
-        .object({ user: z.object({ id: z.string() }) })
-        .parse(await response.json()).user.id,
-      cookie: response.headers
-        .getSetCookie()
-        .find(value => value.startsWith("session="))!
-        .split(";")[0],
-    };
-  }
-  const admin = await signup("admin@example.com");
-  const target = await signup("target@example.com");
+  const admin = await signup(worker, "admin@example.com");
+  const target = await signup(worker, "target@example.com");
   const database = await authenticationDatabase();
   await database
     .prepare("UPDATE user SET claims=? WHERE id=?")
@@ -175,6 +193,14 @@ test("role administration keeps unrelated claims and revokes sessions on removal
   expect(await session.json()).toMatchObject({
     result: { data: { status: "invalid" } },
   });
+  // Every change is recorded with its author; administrators hear only about the administrator role.
+  const changes = await database.prepare("SELECT actorId, targetId, admin, editor FROM role_change ORDER BY createdAt, rowid").all();
+  expect(changes.results).toHaveLength(2);
+  expect(changes.results).toEqual(expect.arrayContaining([
+    { actorId: admin.uid, targetId: target.uid, admin: 1, editor: null },
+    { actorId: admin.uid, targetId: target.uid, admin: null, editor: 0 },
+  ]));
+  await vi.waitFor(() => expect(emails.filter(mail => mail.text.includes("target@example.com") && mail.text.includes("administra")).map(mail => mail.to).sort()).toEqual(["admin@example.com", "target@example.com"]));
   expect(
     (
       await worker.dispatchFetch(

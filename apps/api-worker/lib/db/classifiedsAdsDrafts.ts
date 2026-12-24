@@ -100,6 +100,11 @@ export function createDraftStore(context: ClassifiedsAdContext): PublicationDraf
 
 export function createMutationStore(context: ClassifiedsAdContext): AdMutationStore {
   const { persistence, actorId, authority, authorize, cleanup } = context;
+  /** Moving an ad out of a hidden Negócio would put it back in public view. */
+  async function assertMovable(tx: Transaction, from: string | undefined, to: unknown) {
+    if (typeof to !== "string" || to === from) return;
+    for (const profileId of [from, to]) if (profileId) authority.unhidden((await tx.read("profile", profileId))?.body ?? null);
+  }
   return {
     async transact(id, decide) {
       await persistence.transact(null, async (tx) => {
@@ -123,6 +128,7 @@ export function createMutationStore(context: ClassifiedsAdContext): AdMutationSt
         const { record, fields } = changes;
         if (record && fields) {
           const current = data(record);
+          await assertMovable(tx, current.advertiserProfileId, fields.advertiserProfileId);
           authority.mutate(current, typeof fields.status === "string" ? fields.status : undefined);
           const pendingCleanup = z.array(z.string()).parse(fields.pendingImageCleanupPaths ?? current.pendingImageCleanupPaths ?? []);
           await cleanup(tx, id, pendingCleanup);

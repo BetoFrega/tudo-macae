@@ -27,6 +27,12 @@ export interface RecordQuery {
   subcategoryId?: string;
   status?: string;
   completedPublication?: boolean;
+  /** One ad by its id; combined with `publiclyVisible` it reads the ad and its Negócio's moderation in one round trip. */
+  id?: string;
+  /** Ads neither hidden by an administrator nor under a hidden Negócio. */
+  publiclyVisible?: true;
+  /** Audits of moderation, claim reviews and deletions; every other audit stays out. */
+  administrativeHistory?: true;
   normalizedTitle?: string;
   /** Profiles whose normalized title starts with this already-normalized prefix. */
   normalizedTitlePrefix?: string;
@@ -63,7 +69,7 @@ export interface OperationIntent {
   input: Json;
 }
 export interface ReceiptRecord { intent: OperationIntent; result: Json }
-export interface IdentityDeletionAudit { reason: string; channel?: "administration" | "mcp" }
+export interface IdentityDeletionAudit { reason: string; channel?: "administration" | "mcp"; ownerNotified?: boolean; noticeWithheld?: true }
 export interface Transaction {
   read(kind: RecordKind, id: string, namespace?: string): Promise<StoredRecord | null>;
   page(query: RecordQuery, expectedVersion?: number): Promise<RecordPage>;

@@ -8,6 +8,8 @@ import { createClassifiedsBusinessClaims } from "./classifiedsBusinessClaims";
 import { createClassifiedsBusinessInvitationStore } from "./db/classifiedsBusinessInvitations";
 import type { BusinessClaimMail } from "./businessClaimMail";
 import { createBusinessClaimNotifier } from "./businessClaimNotifier";
+import { createClassifiedsModeration, createModerationNotifier, notifyingIdentityDeletion, type ModerationAccounts, type PurgeCachedPhotos } from "./classifiedsModeration";
+import { withoutWithheldModeration } from "@tudomacae/advertiser-identity/moderation";
 import type { BusinessClaimPhotoStore } from "@tudomacae/advertiser-identity/businessClaim";
 import type { CatalogFlagDecision } from "@tudomacae/advertiser-identity/offeringCatalog";
 import { createHash, randomUUID } from "node:crypto";
@@ -55,6 +57,12 @@ function actorOfferEvents(actor: ClassifiedsActor | undefined, record: ((event: 
   return (event: OfferEvent) => record?.({ ...event, ...internal });
 }
 
+/** One request decides the release once, so what a deletion records about its notice matches the notice it sends. */
+function decidedOnce(read: (() => Promise<boolean>) | undefined) {
+  let decision: Promise<boolean> | undefined;
+  return read && (() => decision ??= read());
+}
+
 /** Only verified actors enter this composition: HTTP authentication builds them, and `syntheticJourney.ts` holds the one fixed actor. */
 export function createClassifiedsCapabilities(dependencies: {
   persistence: ClassifiedsPersistence; actor?: ClassifiedsActor; correlationId: string;
@@ -68,19 +76,29 @@ export function createClassifiedsCapabilities(dependencies: {
   publicOrigin?: string;
   /** Addresses of the active administrators; absent, new claims reach only the review queue. */
   administratorEmails?: () => Promise<string[]>;
+  /** Names and addresses behind account ids, and role changes; absent, owners get no moderation notice. */
+  moderationAccounts?: ModerationAccounts;
+  /** Absent, hiding leaves cached photos to the image CDN. */
+  purgeCachedPhotos?: PurgeCachedPhotos;
+  waitUntil?: (work: Promise<unknown>) => void;
   /** Private storage for claim photos; absent makes photo claims unavailable. */
   claimPhotos?: BusinessClaimPhotoStore;
   /** The `business-claim-photo` release decision; absent keeps photo claims closed. */
   claimPhotosReleased?: () => Promise<boolean>;
   /** The `business-claim-contest` release decision; absent keeps contests closed. */
   claimContestsReleased?: () => Promise<boolean>;
+  /** The `content-moderation` release decision; absent keeps new hides and deletion notices closed. */
+  moderationReleased?: () => Promise<boolean>;
 }) {
   const { actor, persistence } = dependencies;
   const unsubscribeInput = z.strictObject({ token: z.string().min(1).max(100) });
   const now = dependencies.now ?? Date.now;
   const newId = dependencies.newId ?? randomUUID;
   const recordOfferEvent = actorOfferEvents(actor, dependencies.recordOfferEvent);
-  const ads = createClassifiedsAds({ ...dependencies, now, newId, recordOfferEvent });
+  const moderationReleased = decidedOnce(dependencies.moderationReleased);
+  const notifyModeration = createModerationNotifier({ ...dependencies, now });
+  const moderation = createClassifiedsModeration({ ...dependencies, moderationReleased, now, notify: notifyModeration });
+  const ads = createClassifiedsAds({ ...dependencies, moderationReleased, now, newId, recordOfferEvent, notifyModeration });
   const digest = (value: string) => createHash("sha256").update(value).digest("hex");
   const taxonomy = createClassifiedsCategoryStores({ persistence, actorId: actor?.uid ?? "", now, newId });
   const management = createCategoryManagement({ store: taxonomy.management, slugify, isSupportedIcon: name => icons.has(name) });
@@ -99,7 +117,7 @@ export function createClassifiedsCapabilities(dependencies: {
   const { progress: referralProgress, partners: referralPartners } = createClassifiedsBusinessReferrals(persistence);
   const favorites = createClassifiedsFavorites({ persistence, database: dependencies.database, photoUrl: dependencies.photoUrl, now, released: dependencies.referralProgramReleased });
   const identityDeletion = createAdvertiserIdentityDeletion({
-    store: createClassifiedsIdentityDeletionStore({ persistence, now }), digest, ownsImagePath: isAdImagePath, now,
+    store: createClassifiedsIdentityDeletionStore({ persistence, now, noticesReleased: moderationReleased }), digest, ownsImagePath: isAdImagePath, now,
     reportImageCleanupSkipped: value => console.info(JSON.stringify({ event: "identity_deletion_shared_images_preserved", service: "api-worker", environment: dependencies.environment ?? "qualification", release: dependencies.release ?? "unknown", outcome: "preserved", correlationId: value.correlationId, count: value.count })),
   });
   const identityTrash = createClassifiedsIdentityTrashOperations({ persistence, now, titular: () => authenticated().uid, profiles });
@@ -215,7 +233,7 @@ export function createClassifiedsCapabilities(dependencies: {
       authenticated();
       return profiles.classify({ ...fields.parse(input), userId: authenticated().uid } as Parameters<typeof profiles.classify>[0]);
     },
-    "profiles.identity.delete": input => identityDeletion.delete(adminInput(input)),
+    "profiles.identity.delete": input => notifyingIdentityDeletion({ persistence, moderationReleased, notify: notifyModeration, remove: identityDeletion.delete }, adminInput(input)),
     ...identityTrash.writes,
     "profiles.admin.create": input => administration.create(adminInput(input)),
     "profiles.admin.update": input => administration.update(adminInput(input)),
@@ -237,17 +255,25 @@ export function createClassifiedsCapabilities(dependencies: {
     "subcategories.update": input => maintenance.updateSubcategory(input),
     "subcategories.delete": input => subcategories.delete(area.parse(input)),
   };
+  async function answer(operation: ClassifiedsReadOperation, input: unknown) {
+    if (isAdOperation(operation)) return ads.read(operation, input);
+    if (operation.startsWith("offerings.")) {
+      if (operation === "offerings.management") authenticated();
+      return offerings.read(operation, input, actor);
+    }
+    if (operation === "claims.contestable") return businessClaims.readPublic(input);
+    if (operation.startsWith("claims.")) return businessClaims.read(operation, input, authenticated());
+    if (operation.startsWith("favorites.")) return favorites.read(operation, input, authenticated());
+    if (operation.startsWith("moderation.")) {
+      administrator();
+      return moderation.read(operation, input);
+    }
+    return readHandlers[operation]?.(input);
+  }
   return {
     async read(operation: ClassifiedsReadOperation, input: unknown) {
-      if (isAdOperation(operation)) return ads.read(operation, input);
-      if (operation.startsWith("offerings.")) {
-        if (operation === "offerings.management") authenticated();
-        return offerings.read(operation, input, actor);
-      }
-      if (operation === "claims.contestable") return businessClaims.readPublic(input);
-      if (operation.startsWith("claims.")) return businessClaims.read(operation, input, authenticated());
-      if (operation.startsWith("favorites.")) return favorites.read(operation, input, authenticated());
-      return readHandlers[operation]?.(input);
+      const value = await answer(operation, input);
+      return actor?.admin ? value : withoutWithheldModeration(value);
     },
     async write(operation: ClassifiedsWriteOperation, input: unknown) {
       // The unsubscribe token is the recipient's only credential; it can do nothing but stop invitations.
@@ -258,6 +284,7 @@ export function createClassifiedsCapabilities(dependencies: {
       if (operation.startsWith("offerings.")) return offerings.write(operation, input, authenticated());
       if (operation.startsWith("claims.")) return businessClaims.write(operation, input, authenticated());
       if (operation.startsWith("favorites.")) return favorites.write(operation, input, authenticated());
+      if (operation.startsWith("moderation.")) return moderation.write(operation, input, authenticated());
       const handler = writeHandlers[operation];
       if (handler) return handler(input);
       administrator();

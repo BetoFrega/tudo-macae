@@ -30,6 +30,27 @@ test("keeps administrative navigation and submits the administrative action", as
   expect(mocks.refresh).toHaveBeenCalled();
 });
 
+test("a page refresh keeps the save tied to the content that the administrator opened", async () => {
+  mocks.update.mockRejectedValue(new Error("conflict"));
+  const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  const form = (data: typeof initialData) => <AdminAdvertiserProfileForm initialData={data} profileId="profile" categories={categories} />;
+  const { rerender } = render(form(initialData));
+  const user = userEvent.setup();
+  const save = async () => {
+    await user.click(screen.getByRole("button", { name: "Salvar Alterações" }));
+    return (mocks.update.mock.lastCall?.[1] as FormData).get("expectedRevision");
+  };
+  // Hiding moves only the revision.
+  rerender(form({ ...initialData, revision: 3 }));
+  expect(await save()).toBe("3");
+  rerender(form({ ...initialData, title: "Oficina do dono", revision: 4 }));
+  expect(await save()).toBe("2");
+  await waitFor(() => expect(alert).toHaveBeenLastCalledWith(expect.stringContaining("O perfil mudou depois que você abriu esta página.")));
+  alert.mockRestore();
+  error.mockRestore();
+});
+
 test("asks admin to add a complete pending area before saving", async () => {
   const user = userEvent.setup();
   const twoCategories = [...categories, { id: "food", name: "Comida", isActive: true, subcategories: [{ id: "snacks", name: "Lanches", isActive: true }] }];
@@ -78,6 +99,31 @@ test("keeps a partial photo upload failure visible without navigating away", asy
   await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/admin/perfis"));
   expect(mocks.update).toHaveBeenCalledTimes(1);
   expect(mocks.upload).toHaveBeenCalledTimes(2);
+});
+
+test("a refused photo leaves the saved profile ready for another save", async () => {
+  const image = await import("@tudomacae/media/imageProcessing");
+  vi.mocked(image.validateImageFile).mockReturnValue({ isValid: true });
+  const photo = new File(["photo"], "profile.webp", { type: "image/webp" });
+  vi.mocked(image.processImage).mockResolvedValue(photo);
+  mocks.update.mockResolvedValueOnce({ success: true, revision: 3 }).mockResolvedValueOnce({ success: true, revision: 4 });
+  mocks.upload.mockResolvedValue({ success: false, reason: "invalid_photo", error: "inválida" });
+  const form = (data: typeof initialData) => <AdminAdvertiserProfileForm initialData={data} profileId="profile" categories={categories} />;
+  const { rerender } = render(form(initialData));
+  const user = userEvent.setup();
+  const title = screen.getByLabelText("Título do Perfil");
+  await user.clear(title);
+  await user.type(title, "Oficina nova");
+  await user.upload(document.querySelector("input[type=\"file\"]") as HTMLInputElement, photo);
+  await user.click(screen.getByRole("button", { name: "Salvar Alterações" }));
+  await screen.findByText("O Perfil foi salvo, mas a foto não foi enviada: inválida");
+
+  rerender(form({ ...initialData, title: "Oficina nova", revision: 3 }));
+  await user.click(screen.getByRole("button", { name: "Salvar Alterações" }));
+  await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/admin/perfis"));
+  const [first, second] = mocks.update.mock.calls.map(([, data]) => data as FormData);
+  expect([first!.get("expectedRevision"), second!.get("expectedRevision")]).toEqual(["2", "3"]);
+  expect(second!.get("idempotencyKey")).not.toBe(first!.get("idempotencyKey"));
 });
 
 test("locks claimable source fields while retrying a saved profile photo", async () => {

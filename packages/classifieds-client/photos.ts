@@ -78,8 +78,8 @@ export function createClassifiedsPhotoClient(configuration: { origin: string; pu
       if (result.status === 404) return null;
       return readPhoto(result, correlationId);
     },
-    async readPublic(path: string, width?: number, correlationId = crypto.randomUUID(), accept?: string) {
-      const result = await invoke(`/api/classifieds/photos/public/${encodeURIComponent(path)}${width === undefined ? "" : `?w=${width}`}`, undefined, {}, correlationId, undefined, accept);
+    async readPublic(path: string, width?: number, correlationId = crypto.randomUUID(), accept?: string, credential: ClassifiedsCredential = {}) {
+      const result = await invoke(`/api/classifieds/photos/public/${encodeURIComponent(path)}${width === undefined ? "" : `?w=${width}`}`, undefined, credential, correlationId, undefined, accept);
       if ([404, 410].includes(result.status)) return { status: result.status as 404 | 410 };
       return { status: 200 as const, ...await readPhoto(result, correlationId) };
     },

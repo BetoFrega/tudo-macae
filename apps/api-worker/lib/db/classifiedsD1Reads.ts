@@ -2,10 +2,10 @@ import { AD_SITEMAP_READ_LIMIT } from "@tudomacae/ads/publicAdSitemap";
 import { PersistenceConflict, PersistenceLimit, type AdSitemapRow, type BusinessCatalogRows, type CatalogActivityArea, type CategoryCatalogRows, type RecordKind, type RecordPage, type RecordQuery, type StoredRecord } from "@tudomacae/classifieds-persistence";
 import { byteLength, persistenceLimits } from "@tudomacae/classifieds-persistence/records";
 import { normalizeBusinessName } from "@tudomacae/advertiser-identity/business";
+import { addModerationFilters, publiclyVisibleAd, type Filter } from "./classifiedsD1Visibility";
 import { codec, identifier, identityScope, kindScope, pointScope, stored, type D1Statements, type Epoch, type Row } from "./classifiedsD1Statements";
 
 type Binding = string | number;
-type Filter = { where: string[]; bindings: Binding[] };
 type Ordering = { descending: boolean; orderColumns: string; sort: string };
 type Candidates = { sql: string; bindings: Binding[] };
 
@@ -26,7 +26,7 @@ function assertDuplicityFilter(query: RecordQuery) {
 
 function assertOrder({ order, kind }: RecordQuery) {
   if (order && !["rank", "rankDesc", "createdDesc", "title"].includes(order)) throw new TypeError("Ordem inválida.");
-  if ((order === "createdDesc" && !["profile", "ad"].includes(kind))
+  if ((order === "createdDesc" && !["profile", "ad", "audit"].includes(kind))
     || (order === "title" && kind !== "profile")
     || ((order === "rank" || order === "rankDesc") && !["category", "subcategory"].includes(kind))) throw new TypeError("Ordem incompatível.");
 }
@@ -219,6 +219,7 @@ export function createD1Reads({ sql, epochSql, batch, readTogether }: D1Statemen
     addColumnFilters(filter, query);
     assertAdvertiserQuery(query);
     addAdFilters(filter, query);
+    addModerationFilters(filter, query);
     addProfileFilters(filter, query);
     addReferralFilter(filter, query);
     addReferredAdsFilter(filter, query);
@@ -248,7 +249,7 @@ export function createD1Reads({ sql, epochSql, batch, readTogether }: D1Statemen
       WHERE kind = 'ad' AND json_extract(body, '$.status') = 'active'
         AND coalesce(json_extract(body, '$.publicationState'), 'published') = 'published'
         AND coalesce(json_extract(body, '$.deleting'), 0) = 0
-        AND json_extract(body, '$.testFixture') IS NULL
+        AND json_extract(body, '$.testFixture') IS NULL AND ${publiclyVisibleAd}
       ORDER BY json_extract(body, '$.createdAt') DESC, namespace DESC, id DESC LIMIT ?`, limit)], "page");
     return (result!.results as { id: string; slug: unknown; last_modified: unknown }[])
       .map(row => ({ id: row.id, slug: row.slug, lastModified: row.last_modified }));

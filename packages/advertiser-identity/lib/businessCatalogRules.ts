@@ -159,6 +159,7 @@ function hasCoherentPublicIdentity(profile: AdvertiserProfileData) {
 
 export function isPublicCatalogCandidate(profile: AdvertiserProfileData) {
   return hasCoherentPublicIdentity(profile)
+    && profile.moderation === undefined
     && profile.title.trim().length > 0
     && (profile.contacts?.length ?? 0) > 0;
 }
@@ -219,6 +220,7 @@ export async function assessBusiness(
   const missing = profileGaps(profile);
   const activityAreas = await activeAreas(profile, catalog);
   if (activityAreas.length === 0) missing.push("activityArea");
-  if (missing.length > 0) return { business: null, missing };
+  // A hidden Negócio has no gap its owner can fill; its panel shows the moderation instead.
+  if (missing.length > 0 || profile.moderation !== undefined) return { business: null, missing };
   return { business: publicBusiness(profile, activityAreas), missing };
 }

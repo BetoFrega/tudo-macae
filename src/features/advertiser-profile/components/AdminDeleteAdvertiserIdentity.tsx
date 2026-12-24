@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { adminDeleteAdvertiserIdentity, previewAdminAdvertiserIdentityDeletion } from "../actions/adminDeleteAdvertiserIdentity";
 import type { IdentityDeletionPreview } from "@tudomacae/advertiser-identity/identityDeletion";
 
-export function AdminDeleteAdvertiserIdentity({ profileId, disabled }: { profileId: string; disabled: boolean }) {
+export function AdminDeleteAdvertiserIdentity({ profileId, disabled, ownerReceivesReason }: { profileId: string; disabled: boolean; ownerReceivesReason: boolean }) {
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState<IdentityDeletionPreview>();
   const [reason, setReason] = useState("");
@@ -96,7 +96,13 @@ export function AdminDeleteAdvertiserIdentity({ profileId, disabled }: { profile
               )}
               <div className="mt-4 space-y-2">
                 <Label htmlFor="identity-deletion-reason">Motivo da exclusão</Label>
-                <Textarea id="identity-deletion-reason" required maxLength={1000} value={reason} onChange={event => setReason(event.target.value)} disabled={loading} />
+                <Textarea id="identity-deletion-reason" required maxLength={1000} aria-describedby="identity-deletion-reason-hint" value={reason} onChange={event => setReason(event.target.value)} disabled={loading} />
+                <p
+                  id="identity-deletion-reason-hint"
+                  className="text-sm text-muted-foreground"
+                >
+                  {ownerReceivesReason ? "O dono recebe este motivo por e-mail. Não cite quem denunciou." : "O dono não será avisado. O motivo fica só no registro."}
+                </p>
               </div>
               <div className="mt-4 space-y-2">
                 <Label htmlFor="identity-deletion-title">Digite o nome do perfil para confirmar</Label>

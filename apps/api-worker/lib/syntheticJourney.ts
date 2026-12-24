@@ -8,7 +8,7 @@ import { classifiedsCapabilitiesFor } from "./classifiedsHttp";
 import { deleteSyntheticAccount, readExpiredSyntheticAccountIds, readSyntheticAccountId } from "./db/identityAccounts";
 import { deleteAccountFavorites } from "./db/classifiedsFavorites";
 import { createSyntheticJourneyFixtureStore } from "./db/syntheticJourneyFixtures";
-import { sameSecret, syntheticJourneyDomain, type HumanChallengeEnv } from "./humanChallenge";
+import { sameSecret, syntheticJourneyActorId, syntheticJourneyDomain, type HumanChallengeEnv } from "./humanChallenge";
 import type { WorkerDependencies } from "./workerDependencies";
 
 export const syntheticJourneyBusinessPath = "/api/jornada/negocios";
@@ -21,7 +21,7 @@ const expiryBatch = 10;
  * Never a person: it owns no account, so no session can act as it, and it exists only inside this module.
  * Its test-domain address marks what it creates as test data, as for the journey's own accounts.
  */
-const journeyActor: ClassifiedsActor = { uid: "synthetic-journey", admin: true, editor: false, email: `jornada${syntheticJourneyDomain}`, channel: "administration" };
+const journeyActor: ClassifiedsActor = { uid: syntheticJourneyActorId, admin: true, editor: false, email: `jornada${syntheticJourneyDomain}`, channel: "administration" };
 const journeyArea = { categorySlug: "servicos", subcategorySlug: "consultoria-empresarial" };
 
 type JourneyEnv = Env & Pick<HumanChallengeEnv, "SYNTHETIC_JOURNEY_TOKEN">;
@@ -117,7 +117,7 @@ async function deleteAccountData(composed: ComposedJourney, userId: string) {
   if (!database) throw new Error("Deleting a journey account's favorites needs the Classifieds database.");
   await deleteAccountDrafts(composed, userId);
   for (const profile of ownedProfiles.parse(await classifieds.read("profiles.forOwner", { userId }))) await deleteIdentity(classifieds, profile.id);
-  for (const ad of ownedProfiles.parse(await classifieds.read("ads.forOwner", { userId }))) await classifieds.write("ads.delete", { id: ad.id });
+  for (const ad of ownedProfiles.parse(await classifieds.read("ads.forOwner", { userId }))) await classifieds.write("ads.delete", { id: ad.id, reason: "Fim da jornada de teste." });
   await deleteAccountFavorites(database, userId);
 }
 

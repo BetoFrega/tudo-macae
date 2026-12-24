@@ -11,6 +11,7 @@ import { adListingTags } from "@tudomacae/ads";
 import type { AdStatus } from "@tudomacae/ads/types";
 import {
   activationIssueFromError,
+  isOwnerConflict,
   type AdActivationIssue,
 } from "../activationRecovery";
 import { updateAdUseCase } from "../../../integrations/ads/use-cases/updateAdUseCase";
@@ -85,7 +86,7 @@ export async function updateAd(
 }
 
 function updateFailure(error: unknown, adId: string, advertiserProfileId: string | undefined) {
-  if (!(error instanceof PublicationRequirementError)) {
+  if (!(error instanceof PublicationRequirementError) && !isOwnerConflict(error)) {
     console.error("Error updating ad:", error);
   }
   return activationIssueFromError(error, {

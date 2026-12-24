@@ -7,7 +7,7 @@ type QueuedRead = {
   reject(error: unknown): void;
 };
 
-/** Whole reads in arrival order; one read's statements never span two groups, because its epoch must match its rows. */
+/** Whole reads in arrival order; one read's statements never span two groups, because its rows, and any epoch, must come from one transaction. */
 function groupsWithin(reads: QueuedRead[], maxStatements: number) {
   const groups: QueuedRead[][] = [];
   let size = Infinity;

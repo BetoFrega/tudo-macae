@@ -38,6 +38,10 @@ intents. Point epochs outlive deletion, so absence and create/delete/recreate ar
 guarded. Pages guard the narrowest scope that covers their filter: the article for
 `articleId`, the Media for `mediaId` or revisions, otherwise the kind.
 
+`publication` reads an article with its receipt, grants and their Media in one batch.
+Use it for public reads: following each pointer with point reads costs one D1 round
+trip per step.
+
 `RecordQuery` documents each filter's kind and order. Limits live in
 `persistenceLimits`: 25 items or about 1 MB per page; per attempt 128 reads, 96
 guards and 64 written records; 192 statements per batch; 4 attempts. One Blog save

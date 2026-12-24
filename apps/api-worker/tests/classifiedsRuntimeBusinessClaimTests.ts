@@ -1,11 +1,9 @@
-import { createHmac } from "node:crypto";
 import { expect, test } from "vitest";
 import { createClassifiedsPersistence, createClassifiedsCapabilities } from "../classifieds";
 import { now, profile, save, adminActor, ownerActor, classifiedsDatabase } from "./classifiedsRuntimeHarness";
 import type { BusinessClaimPhotoStore } from "@tudomacae/advertiser-identity/businessClaim";
 import { createClassifiedsBusinessClaimReminders } from "../lib/classifiedsBusinessClaimReminders";
 import { businessClaimContestsReleased, businessClaimPhotosReleased } from "../lib/businessClaimRelease";
-import { serveWhatsappWebhook } from "../lib/whatsappWebhook";
 
 const claimable = () => {
   const { userId: _, ...body } = profile("business").body;
@@ -253,22 +251,4 @@ test("the WhatsApp path is measured without phones, and its release and settings
     { ...common, name: "business_claim_whatsapp_suspended", actorId: "third", reason: "competing_claim" },
     { ...common, name: "business_claim_review_requested", actorId: "third", reason: "competing_claim" },
   ]);
-});
-
-test("the webhook does not exist without its settings and drops deliveries while the release is off", async () => {
-  await save(claimable());
-  const body = JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: { metadata: { phone_number_id: "1" }, messages: [{ type: "text", from: "5522999999999", text: { body: "TM-0000000000000000-00000000" } }] } }] }] });
-  const signature = `sha256=${createHmac("sha256", "secret").update(body).digest("hex")}`;
-  const deliver = (env: object) => serveWhatsappWebhook(new Request("https://api.test/api/whatsapp/webhook", { method: "POST", body, headers: { "x-hub-signature-256": signature } }), env as Env, {
-    accounts: undefined as unknown as D1Database, recordOfferEvent: undefined, sendMail: async () => {},
-    persistence: new Proxy({}, { get: () => {
-      throw new Error("The delivery reached the records");
-    } }) as ReturnType<typeof createClassifiedsPersistence>,
-  });
-  const configured = { WHATSAPP_APP_SECRET: "secret", WHATSAPP_VERIFY_TOKEN: "token", WHATSAPP_PHONE_NUMBER_ID: "1", WHATSAPP_RECEIVER_NUMBER: "552231880088" };
-  const flag = (value: boolean) => ({ FLAGS: { getBooleanDetails: async () => ({ value }) } });
-
-  expect((await deliver({ ...configured, WHATSAPP_APP_SECRET: undefined, ...flag(true) })).status).toBe(404);
-  expect((await deliver({ ...configured, ...flag(false) })).status).toBe(200);
-  await expect(deliver({ ...configured, ...flag(true) })).rejects.toThrow("The delivery reached the records");
 });

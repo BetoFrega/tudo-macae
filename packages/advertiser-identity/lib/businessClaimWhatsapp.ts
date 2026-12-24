@@ -62,6 +62,8 @@ export type WhatsappClaimEvent = { businessId: string; claimantId: string } & (
 /** What the claimant sees. `numbers` is empty when the page has no WhatsApp to confirm with. */
 export interface WhatsappClaimView {
   owner: boolean;
+  /** `false` once an account holds the page or it left the site; then there is nothing to confirm. */
+  claimable: boolean;
   numbers: string[];
   request:
     | { status: "waiting"; message: string; expiresAt: number; problem?: WhatsappClaimProblem }
@@ -81,6 +83,8 @@ export type WhatsappClaimReviewReason = WhatsappClaimSuspension | WhatsappClaimP
 /** Actor of the transfers a WhatsApp message confirmed; no account has this id. */
 export const whatsappConfirmationActorId = "whatsapp-confirmation";
 export const whatsappClaimLifetimeMs = 60 * 60 * 1000;
+/** How long a request that confirmed nothing stays stored, counted from its start. */
+export const whatsappClaimRetentionMs = 30 * 24 * 60 * 60 * 1000;
 
 /** `sender` is comparable, or `null` when WhatsApp gave no Brazilian number. */
 type ReceivedMessage = { code: string; text: string; sender: string | null; email: string };
@@ -107,11 +111,12 @@ const hasCompetingClaim = (ledger: BusinessClaimLedger, claimantId: string) =>
 function viewOf(state: WhatsappClaimState, claimantId: string, now: number): WhatsappClaimView {
   const { request } = state;
   const owner = state.business?.ownerId === claimantId;
-  const numbers = isOpen(state) ? state.whatsapps.filter(value => publishedWhatsappNumber(value)) : [];
-  if (!request || !isOpen(state)) return { owner, numbers, request: null };
-  if (now >= request.expiresAt) return { owner, numbers, request: { status: "expired" } };
-  if (request.suspension) return { owner, numbers, request: { status: "suspended", reason: request.suspension } };
-  return { owner, numbers, request: { status: "waiting", message: request.message, expiresAt: request.expiresAt, ...(request.problem ? { problem: request.problem } : {}) } };
+  if (!isOpen(state)) return { owner, claimable: false, numbers: [], request: null };
+  const page = { owner, claimable: true, numbers: state.whatsapps.filter(value => publishedWhatsappNumber(value)) };
+  if (!request) return { ...page, request: null };
+  if (now >= request.expiresAt) return { ...page, request: { status: "expired" } };
+  if (request.suspension) return { ...page, request: { status: "suspended", reason: request.suspension } };
+  return { ...page, request: { status: "waiting", message: request.message, expiresAt: request.expiresAt, ...(request.problem ? { problem: request.problem } : {}) } };
 }
 
 export function whatsappClaimReviewReason({ request, numbers }: WhatsappClaimView): WhatsappClaimReviewReason {

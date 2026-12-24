@@ -47,18 +47,34 @@ const envelope = z.object({
 const messagesValue = z.object({ metadata: z.object({ phone_number_id: z.string() }), messages: z.array(z.unknown()).default([]) });
 /** Meta omits `from` when it only knows the sender's WhatsApp id. */
 const textMessage = z.object({ type: z.literal("text"), from: z.string().optional().catch(undefined), text: z.object({ body: z.string() }) });
+const otherMessage = z.object({ type: z.string().refine(type => type !== "text") });
 
-/** Text messages sent to our number; everything else Meta reports, including messages to its other numbers, is dropped. */
+type DroppedReason = "unrecognized_payload" | "other_receiver";
+type Received = { text: string; sender: string | undefined };
+
+/** A text message, the reason it was dropped, or nothing for the types people also send, such as images. */
+function receivedMessage(message: unknown): Received | DroppedReason | undefined {
+  const { data } = textMessage.safeParse(message);
+  if (data) return { text: data.text.body, sender: data.from };
+  return otherMessage.safeParse(message).success ? undefined : "unrecognized_payload";
+}
+
+/** What Meta reports outside `messages` never confirms a request, so it is ignored. */
+function receivedChange(change: { field: string; value: unknown }, phoneNumberId: string) {
+  if (change.field !== "messages") return [];
+  const { data } = messagesValue.safeParse(change.value);
+  if (!data) return ["unrecognized_payload" as const];
+  return data.metadata.phone_number_id === phoneNumberId ? data.messages.map(receivedMessage) : ["other_receiver" as const];
+}
+
+/** Text messages sent to our number, and why anything that could have been one was dropped. */
 function receivedMessages(payload: unknown, phoneNumberId: string) {
-  const changes = envelope.safeParse(payload).data?.entry.flatMap(entry => entry.changes) ?? [];
-  return changes.flatMap((change) => {
-    const value = change.field === "messages" ? messagesValue.safeParse(change.value).data : undefined;
-    if (value?.metadata.phone_number_id !== phoneNumberId) return [];
-    return value.messages.flatMap((message) => {
-      const { data } = textMessage.safeParse(message);
-      return data ? [{ text: data.text.body, sender: data.from }] : [];
-    });
-  });
+  const { data } = envelope.safeParse(payload);
+  const received = data ? data.entry.flatMap(entry => entry.changes).flatMap(change => receivedChange(change, phoneNumberId)) : ["unrecognized_payload" as const];
+  return {
+    messages: received.filter(item => typeof item === "object"),
+    dropped: new Set(received.filter(item => typeof item === "string")),
+  };
 }
 
 /** Meta checks the address once, when it is registered. */
@@ -77,9 +93,19 @@ type WebhookDependencies = {
   sendMail: (mail: BusinessClaimMail, delivery?: MailDelivery) => Promise<void>;
 };
 
+const logContext = (env: Env, correlationId: string | null) =>
+  ({ service: "api-worker", environment: env.WORKERS_ENVIRONMENT ?? "unknown", release: env.CF_VERSION_METADATA?.id ?? "unknown", correlationId });
+
+/** A delivery that confirmed nothing because of its signature, its shape or a failure of ours. It never carries content or phones. */
+function reportDelivery(env: Env, correlationId: string | null, reason: DroppedReason | "invalid_signature" | "failed", errorName?: string) {
+  const entry = { event: "business_claim_whatsapp_delivery", ...logContext(env, correlationId), outcome: "failed", reason, ...(errorName ? { errorName } : {}) };
+  if (reason === "failed") console.error(JSON.stringify({ severity: "ERROR", ...entry }));
+  else console.warn(JSON.stringify({ severity: "WARNING", ...entry }));
+}
+
 /** Applies each message to the request its code names; only the outcome is logged. */
-async function applyMessages(messages: ReturnType<typeof receivedMessages>, env: Env, correlationId: string | null, { accounts, persistence, recordOfferEvent, sendMail }: WebhookDependencies & { persistence: ClassifiedsPersistence }) {
-  const context = { service: "api-worker", environment: env.WORKERS_ENVIRONMENT ?? "unknown", release: env.CF_VERSION_METADATA?.id ?? "unknown", correlationId };
+async function applyMessages(messages: ReturnType<typeof receivedMessages>["messages"], env: Env, correlationId: string | null, { accounts, persistence, recordOfferEvent, sendMail }: WebhookDependencies & { persistence: ClassifiedsPersistence }) {
+  const context = logContext(env, correlationId);
   const claims = composeWhatsappClaims({
     persistence, now: Date.now, newId: randomUUID, record: recordOfferEvent, claimant: uid => readClaimant(accounts, uid),
     notify: createBusinessClaimNotifier({ persistence, actorEmail: undefined, now: Date.now, sendMail, publicOrigin: env.PUBLIC_APP_ORIGIN, administratorEmails: undefined,
@@ -97,27 +123,38 @@ async function readClaimant(accounts: D1Database, uid: string) {
   return { email: account.email, internal: account.claims.admin === true || account.claims.editor === true };
 }
 
-async function receiveDelivery(request: Request, env: WhatsappEnv, receiver: Receiver, dependencies: WebhookDependencies) {
+async function receiveDelivery(request: Request, env: WhatsappEnv, receiver: Receiver, correlationId: string | null, dependencies: WebhookDependencies) {
   const body = await request.arrayBuffer();
-  if (!await signedByMeta(request, body, receiver.appSecret)) return 401;
-  const messages = receivedMessages(JSON.parse(new TextDecoder().decode(body)), receiver.phoneNumberId);
-  const correlationId = request.headers.get("x-request-id");
+  if (!await signedByMeta(request, body, receiver.appSecret)) {
+    reportDelivery(env, correlationId, "invalid_signature");
+    return 401;
+  }
+  const { messages, dropped } = receivedMessages(JSON.parse(new TextDecoder().decode(body)), receiver.phoneNumberId);
+  // Meta does not repeat an acknowledged delivery, so a wrong setting or a new format shows only here.
+  for (const reason of dropped) reportDelivery(env, correlationId, reason);
   // With the release off a delivery is acknowledged and dropped, so turning it on later replays nothing.
   if (!messages.length || !await flagReleasedOrClosed(env, businessClaimWhatsappFlag, correlationId)) return 200;
   const { persistence } = dependencies;
-  if (!persistence) return 503;
+  if (!persistence) throw new Error("Classifieds persistence is not configured");
   await applyMessages(messages, env, correlationId, { ...dependencies, persistence });
   return 200;
 }
 
 /**
  * Receives what people send to our WhatsApp number. Only a message carrying a request's code has any effect; the text and
- * the sender of every message are neither stored nor logged. A thrown failure answers 503, and Meta delivers again.
+ * the sender of every message are neither stored nor logged. A failure answers 503, and Meta delivers again.
  */
 export async function serveWhatsappWebhook(request: Request, env: WhatsappEnv, dependencies: WebhookDependencies) {
   const receiver = whatsappReceiver(env);
   if (!receiver) return new Response(null, { status: 404 });
   if (request.method === "GET") return handshake(request, receiver);
   if (request.method !== "POST") return new Response(null, { status: 405, headers: { allow: "GET, POST" } });
-  return new Response(null, { status: await receiveDelivery(request, env, receiver, dependencies) });
+  const correlationId = request.headers.get("x-request-id");
+  try {
+    return new Response(null, { status: await receiveDelivery(request, env, receiver, correlationId, dependencies) });
+  }
+  catch (error) {
+    reportDelivery(env, correlationId, "failed", error instanceof Error ? error.name : "unknown");
+    return new Response(null, { status: 503 });
+  }
 }

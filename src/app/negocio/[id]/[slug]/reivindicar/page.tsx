@@ -60,6 +60,8 @@ export default async function BusinessClaimPage({ params }: BusinessClaimPagePro
   const { transferred, ...account } = await accountClaim(business, { contest, whatsappEnabled });
   if (!open && !transferred) notFound();
   const offersWhatsapp = whatsappEnabled && !contest;
+  // Before signing in, the published contact is all that is known; after it, the account's own read decides.
+  const confirmable = offersWhatsapp && publishesWhatsapp(business) && (!account.emailVerified || account.whatsapp !== null);
 
   return (
     <main className="
@@ -84,7 +86,7 @@ export default async function BusinessClaimPage({ params }: BusinessClaimPagePro
         ? <ClaimedBusiness business={business} Heading="h1" />
         : (
             <>
-              <ClaimIntroduction title={business.title} contest={contest} photosEnabled={photosEnabled} confirmable={offersWhatsapp && publishesWhatsapp(business)} />
+              <ClaimIntroduction title={business.title} contest={contest} photosEnabled={photosEnabled} confirmable={confirmable} />
               <section
                 aria-labelledby="business-claim-request-title"
                 className="mt-10 border-t border-border pt-8"
@@ -115,7 +117,7 @@ function ClaimIntroduction({ title, contest, photosEnabled, confirmable }: { tit
       </h1>
       <p className="mt-4 text-lg/8 text-muted-foreground">
         {contest
-          ? "Outra conta assumiu esta página depois de um pedido aprovado pela nossa equipe. Se o negócio é seu, peça uma nova análise. Enquanto analisamos, a página continua como está, e quem a administra hoje recebe um aviso por e-mail."
+          ? "Outra conta assumiu esta página. Se o negócio é seu, peça uma nova análise. Enquanto analisamos, a página continua como está, e quem a administra hoje recebe um aviso por e-mail."
           : "Ao assumir, você passa a manter as informações e os contatos desta página, vê quantas pessoas visitaram e procuraram o negócio e pode publicar anúncios."}
       </p>
       <h2 className="mt-8 text-xl font-semibold">Como funciona</h2>
@@ -161,6 +163,19 @@ function ClaimUnderReview({ submittedAt, followed }: { submittedAt: number; foll
   );
 }
 
+function ClaimRejected({ reason }: { reason: string | undefined }) {
+  return (
+    <div className="mt-3 rounded-lg border border-border p-4">
+      <p className="font-medium">Seu pedido anterior não foi aprovado.</p>
+      {reason && <p className="mt-1 text-muted-foreground">{reason}</p>}
+      <p className="mt-1">Você pode enviar um novo pedido.</p>
+    </div>
+  );
+}
+
+/** A request under review can also be confirmed by message, unless only the review can settle it. */
+const canStillConfirm = (whatsapp: OfferedWhatsappClaim): whatsapp is NonNullable<OfferedWhatsappClaim> => whatsapp !== null && whatsapp.numbers.length > 0 && whatsapp.request?.status !== "suspended";
+
 type ClaimRequestProps = {
   business: { id: string; title: string }; photosEnabled: boolean; signedIn: boolean; emailVerified: boolean; owner: boolean; claim: OwnBusinessClaim | null; whatsapp: OfferedWhatsappClaim;
   /** Whether the public page links back to a request under review. */
@@ -193,17 +208,18 @@ function ClaimRequest({ business, photosEnabled, signedIn, emailVerified, owner,
     );
   }
   if (owner) return <p role="status" className="mt-3">Esta página já é administrada pela sua conta.</p>;
-  if (claim?.status === "pending") return <ClaimUnderReview submittedAt={claim.submittedAt} followed={followed} />;
+  if (claim?.status === "pending") {
+    return (
+      <>
+        <ClaimUnderReview submittedAt={claim.submittedAt} followed={followed} />
+        {canStillConfirm(whatsapp) && <WhatsappClaim business={{ id: business.id, title: business.title }} initial={whatsapp} />}
+      </>
+    );
+  }
   const reviewForm = <BusinessClaimForm businessId={business.id} operationId={crypto.randomUUID()} photosEnabled={photosEnabled} />;
   return (
     <>
-      {claim?.status === "rejected" && (
-        <div className="mt-3 rounded-lg border border-border p-4">
-          <p className="font-medium">Seu pedido anterior não foi aprovado.</p>
-          {claim.reason && <p className="mt-1 text-muted-foreground">{claim.reason}</p>}
-          <p className="mt-1">Você pode enviar um novo pedido.</p>
-        </div>
-      )}
+      {claim?.status === "rejected" && <ClaimRejected reason={claim.reason} />}
       {whatsapp ? <WhatsappClaim business={{ id: business.id, title: business.title }} initial={whatsapp} reviewForm={reviewForm} /> : reviewForm}
     </>
   );

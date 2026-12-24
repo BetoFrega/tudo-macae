@@ -1,9 +1,9 @@
 import type { ClassifiedsPersistence, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import { asBody } from "@tudomacae/classifieds-persistence/records";
 import { createBusinessReader } from "@tudomacae/advertiser-identity/business";
-import { whatsappClaimRequestSchema, whatsappNumberSpellings, type WhatsappClaimState, type WhatsappClaimStore } from "@tudomacae/advertiser-identity/businessClaimWhatsapp";
+import { whatsappClaimRequestSchema, whatsappClaimRetentionMs, whatsappNumberSpellings, type WhatsappClaimState, type WhatsappClaimStore } from "@tudomacae/advertiser-identity/businessClaimWhatsapp";
 import { businessOf, ledgerNamespace, ledgerOf, putClaimChange } from "./classifiedsBusinessClaims";
-import { activityAreaActive, jsonValue, parseStored, profileData } from "./classifiedsSupport";
+import { activityAreaActive, allRecords, jsonValue, parseStored, profileData } from "./classifiedsSupport";
 
 /** One request per Business and account, keyed by its reference; no phone of a sender and no message received is stored. */
 export const whatsappClaimNamespace = "business_claim_whatsapp";
@@ -50,4 +50,27 @@ export function createClassifiedsWhatsappClaimStore(dependencies: { persistence:
       });
     },
   };
+}
+
+/** Requests deleted per hourly run; a backlog drains over later runs. */
+const purgeBatch = 100;
+
+/** Deletes requests that confirmed nothing within the retention period; a transfer already deletes its own. */
+export async function purgeWhatsappClaimRequests(persistence: ClassifiedsPersistence, now: number) {
+  const due = (record: StoredRecord | null) => {
+    const request = requestOf(record);
+    return request !== null && request.startedAt + whatsappClaimRetentionMs <= now;
+  };
+  const { items } = await allRecords(persistence, { kind: "operation", namespace: whatsappClaimNamespace });
+  let purged = 0;
+  for (const { id } of items.filter(due).slice(0, purgeBatch)) {
+    // Read again with the removal: the person may have started a new request under the same reference.
+    const { value } = await persistence.transact(null, async (tx) => {
+      const stale = due(await tx.read("operation", id, whatsappClaimNamespace));
+      if (stale) tx.remove("operation", id, whatsappClaimNamespace);
+      return stale;
+    });
+    if (value) purged++;
+  }
+  return purged;
 }

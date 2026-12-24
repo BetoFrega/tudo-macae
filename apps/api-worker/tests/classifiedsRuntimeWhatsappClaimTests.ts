@@ -1,0 +1,82 @@
+import { createHmac } from "node:crypto";
+import { expect, test, vi } from "vitest";
+import { whatsappClaimRetentionMs } from "@tudomacae/advertiser-identity/businessClaimWhatsapp";
+import { createClassifiedsPersistence, createClassifiedsCapabilities } from "../classifieds";
+import { createClassifiedsWhatsappClaims } from "../lib/classifiedsWhatsappClaims";
+import { purgeWhatsappClaimRequests, whatsappClaimNamespace } from "../lib/db/classifiedsWhatsappClaims";
+import { serveWhatsappWebhook } from "../lib/whatsappWebhook";
+import { category, now, profile, save, ownerActor, classifiedsDatabase } from "./classifiedsRuntimeHarness";
+
+const claimable = () => {
+  const { userId: _, ...body } = profile("business").body;
+  return { kind: "profile", id: "business", body: { ...body, claimable: true, source: { url: "https://source.test/business", checkedAt: now } } };
+};
+
+test("a contest is not counted as a page without WhatsApp", async () => {
+  await save(profile("business"));
+  const claims = createClassifiedsWhatsappClaims({ persistence: createClassifiedsPersistence({ database: await classifiedsDatabase() }), now: () => now, newId: () => "id", recordOfferEvent: () => {}, receiver: async () => "552231880088" });
+
+  expect(await claims.reviewReason({ businessId: "business" }, { ...ownerActor, uid: "rival" })).toBeUndefined();
+});
+
+test("the hourly purge deletes only the requests that confirmed nothing for 30 days", async () => {
+  await save(claimable(), category("category"), { kind: "subcategory", namespace: "category", id: "subcategory", body: { categoryId: "category", name: "Pintura", slug: "pintura", order: 1, isActive: true } });
+  const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
+  const startAt = (uid: string, at: number) => createClassifiedsCapabilities({ persistence, correlationId: "claim", now: () => at, whatsappReceiver: async () => "552231880088", actor: { ...ownerActor, uid, email: `${uid}@example.test` } })
+    .write("claims.whatsapp.start", { businessId: "business" });
+  await startAt("old", now);
+  await startAt("recent", now + 1);
+  const claimants = async () => (await persistence.page({ kind: "operation", namespace: whatsappClaimNamespace })).items.map(item => item.body.claimantId);
+
+  expect(await purgeWhatsappClaimRequests(persistence, now + whatsappClaimRetentionMs - 1)).toBe(0);
+  expect(await purgeWhatsappClaimRequests(persistence, now + whatsappClaimRetentionMs)).toBe(1);
+  expect(await claimants()).toEqual(["recent"]);
+});
+
+/** One signed delivery and the failures it reported. */
+async function deliverWhatsapp(env: object, payload: string, secret = "secret") {
+  const failures: Array<Record<string, unknown>> = [];
+  const spies = (["warn", "error"] as const).map(level => vi.spyOn(console, level).mockImplementation(line => void failures.push(JSON.parse(String(line)))));
+  const signature = `sha256=${createHmac("sha256", secret).update(payload).digest("hex")}`;
+  const response = await serveWhatsappWebhook(new Request("https://api.test/api/whatsapp/webhook", { method: "POST", body: payload, headers: { "x-hub-signature-256": signature } }), env as Env, {
+    accounts: undefined as unknown as D1Database, recordOfferEvent: undefined, sendMail: async () => {},
+    persistence: new Proxy({}, { get: () => {
+      throw new RangeError("The delivery reached the records of 5522999999999");
+    } }) as ReturnType<typeof createClassifiedsPersistence>,
+  });
+  for (const spy of spies) spy.mockRestore();
+  return { status: response.status, reasons: failures.map(({ event, reason }) => [event, reason]), log: JSON.stringify(failures) };
+}
+const whatsappSettings = { WHATSAPP_APP_SECRET: "secret", WHATSAPP_VERIFY_TOKEN: "token", WHATSAPP_PHONE_NUMBER_ID: "1", WHATSAPP_RECEIVER_NUMBER: "552231880088" };
+const whatsappFlag = (value: boolean) => ({ FLAGS: { getBooleanDetails: async () => ({ value }) } });
+const whatsappPayload = (value: object) => JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value }] }] });
+const codeMessage = { type: "text", from: "5522999999999", text: { body: "TM-0000000000000000-00000000" } };
+
+test("the webhook does not exist without its settings and drops deliveries while the release is off", async () => {
+  const payload = whatsappPayload({ metadata: { phone_number_id: "1" }, messages: [codeMessage] });
+
+  expect((await deliverWhatsapp({ ...whatsappSettings, WHATSAPP_APP_SECRET: undefined, ...whatsappFlag(true) }, payload)).status).toBe(404);
+  expect(await deliverWhatsapp({ ...whatsappSettings, ...whatsappFlag(false) }, payload)).toMatchObject({ status: 200, reasons: [] });
+  const failed = await deliverWhatsapp({ ...whatsappSettings, ...whatsappFlag(true) }, payload);
+  expect(failed).toMatchObject({ status: 503, reasons: [["business_claim_whatsapp_delivery", "failed"]] });
+  expect(failed.log).toContain("RangeError");
+  expect(failed.log).not.toContain("5522999999999");
+});
+
+test.each<[string, string, string[]]>([
+  ["another envelope", JSON.stringify({ object: "page", entry: [] }), ["unrecognized_payload"]],
+  ["messages without our number's id", whatsappPayload({ messages: [codeMessage] }), ["unrecognized_payload"]],
+  ["a text message in another shape", whatsappPayload({ metadata: { phone_number_id: "1" }, messages: [{ type: "text", body: "TM" }] }), ["unrecognized_payload"]],
+  ["another receiving number", whatsappPayload({ metadata: { phone_number_id: "2" }, messages: [codeMessage] }), ["other_receiver"]],
+  ["an image and a delivery status", whatsappPayload({ metadata: { phone_number_id: "1" }, messages: [{ type: "image" }], statuses: [{}] }), []],
+])("a dropped delivery leaves its reason in the log: %s", async (_case, payload, reasons) => {
+  const { status, ...logged } = await deliverWhatsapp({ ...whatsappSettings, ...whatsappFlag(true) }, payload);
+
+  expect(status).toBe(200);
+  expect(logged.reasons).toEqual(reasons.map(reason => ["business_claim_whatsapp_delivery", reason]));
+  expect(logged.log).not.toContain("5522999999999");
+});
+
+test("a signature made with another secret is refused and reported", async () => {
+  expect(await deliverWhatsapp({ ...whatsappSettings, ...whatsappFlag(true) }, whatsappPayload({}), "another")).toMatchObject({ status: 401, reasons: [["business_claim_whatsapp_delivery", "invalid_signature"]] });
+});

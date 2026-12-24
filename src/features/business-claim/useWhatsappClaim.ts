@@ -3,26 +3,28 @@ import type { OfferedWhatsappClaim } from "@tudomacae/advertiser-identity/busine
 import { startWhatsappClaim } from "./actions";
 import { readWhatsappClaimFromBrowser } from "./readWhatsappClaim";
 
-type Claim = NonNullable<OfferedWhatsappClaim>;
 export type WhatsappClaimCheck = "checking" | "not_received" | "failed";
 
 const checkEveryMs = 5_000;
 
-/** While the request waits, the page checks it when the person comes back from WhatsApp and every few seconds in view. */
-export function useWhatsappClaim(businessId: string, initial: Claim) {
-  const [claim, setClaim] = useState(initial);
+/**
+ * While the request waits, the page checks it when the person comes back from WhatsApp and every few seconds in view.
+ * `claim` turns `null` when the site stops offering the path, which also ends the checks.
+ */
+export function useWhatsappClaim(businessId: string, initial: NonNullable<OfferedWhatsappClaim>) {
+  const [claim, setClaim] = useState<OfferedWhatsappClaim>(initial);
   const [check, setCheck] = useState<WhatsappClaimCheck>();
   const [startError, setStartError] = useState<string>();
   const [starting, startTransition] = useTransition();
   const current = useRef<AbortController>(undefined);
-  const waiting = !claim.owner && claim.request?.status === "waiting";
+  const waiting = claim?.owner === false && claim.request?.status === "waiting";
 
   const read = useCallback(async () => {
     const controller = new AbortController();
     current.current = controller;
     try {
       const next = await readWhatsappClaimFromBrowser(businessId, controller.signal);
-      if (next && !controller.signal.aborted) setClaim(next);
+      if (!controller.signal.aborted) setClaim(next);
       return !controller.signal.aborted;
     }
     finally {
@@ -30,8 +32,9 @@ export function useWhatsappClaim(businessId: string, initial: Claim) {
     }
   }, [businessId]);
 
-  /** Replaces a background check in flight, never the reverse. */
+  /** Replaces a background check in flight, never the reverse; a second tap waits for the first. */
   async function checkNow() {
+    if (check === "checking") return;
     current.current?.abort();
     setCheck("checking");
     const outcome = await read().then(finished => (finished ? "not_received" as const : undefined), () => "failed" as const);

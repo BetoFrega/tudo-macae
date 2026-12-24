@@ -56,24 +56,35 @@ function Step({ title, state, children }: { title: string; state: string; childr
   );
 }
 
-function OtherProof({ children }: { children: ReactNode }) {
+/**
+ * The other proof keeps one position in every stage, so a stage that changes by itself never discards what the person typed.
+ * It starts open when it is the only way left.
+ */
+function OtherProof({ only, children }: { only: boolean; children: ReactNode }) {
   return (
-    <details className="mt-6 border-t border-border pt-4">
-      <summary className="
-        flex min-h-11 cursor-pointer items-center font-medium text-primary
-        underline underline-offset-4
-      "
+    <details
+      open={only}
+      className={only
+        ? undefined
+        : `mt-6 border-t border-border pt-4`}
+    >
+      <summary className={only
+        ? "hidden"
+        : `
+          flex min-h-11 cursor-pointer items-center font-medium text-primary
+          underline underline-offset-4
+        `}
       >
         Não uso esse WhatsApp: enviar outra prova
       </summary>
-      <p className="mt-2 text-muted-foreground">Nossa equipe confere a prova e avisa no e-mail da sua conta.</p>
+      {!only && <p className="mt-2 text-muted-foreground">Nossa equipe confere a prova e avisa no e-mail da sua conta.</p>}
       {children}
     </details>
   );
 }
 
-function Waiting({ claim, request, check, onCheck, reviewForm }: {
-  claim: Claim; request: Extract<Claim["request"], { status: "waiting" }>; check: WhatsappClaimCheck | undefined; onCheck: () => void; reviewForm: ReactNode;
+function Waiting({ claim, request, check, onCheck }: {
+  claim: Claim; request: Extract<Claim["request"], { status: "waiting" }>; check: WhatsappClaimCheck | undefined; onCheck: () => void;
 }) {
   return (
     <>
@@ -109,7 +120,7 @@ function Waiting({ claim, request, check, onCheck, reviewForm }: {
         sm:flex-row
       "
       >
-        <Button asChild className="h-auto min-h-11 whitespace-normal">
+        <Button asChild wrap className="min-h-11">
           <a href={conversationHref(claim, request.message)} target="_blank" rel="noopener noreferrer">
             <WhatsAppIcon aria-hidden="true" className="size-4" />
             Abrir a conversa no WhatsApp
@@ -118,7 +129,8 @@ function Waiting({ claim, request, check, onCheck, reviewForm }: {
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-11 whitespace-normal"
+          wrap
+          className="min-h-11"
           onClick={onCheck}
           aria-disabled={check === "checking"}
         >
@@ -137,12 +149,11 @@ function Waiting({ claim, request, check, onCheck, reviewForm }: {
         {formatSaoPauloDateTime(request.expiresAt)}
         . Você pode sair e voltar por “Acompanhar pedido”, na página do negócio.
       </p>
-      <OtherProof>{reviewForm}</OtherProof>
     </>
   );
 }
 
-function Start({ claim, starting, error, onStart, reviewForm }: { claim: Claim; starting: boolean; error: string | undefined; onStart: () => void; reviewForm: ReactNode }) {
+function Start({ claim, starting, error, onStart }: { claim: Claim; starting: boolean; error: string | undefined; onStart: () => void }) {
   return (
     <>
       <h3 tabIndex={-1} className="text-lg font-semibold">Confirmar pelo WhatsApp publicado</h3>
@@ -158,45 +169,83 @@ function Start({ claim, starting, error, onStart, reviewForm }: { claim: Claim; 
         , envie uma mensagem pronta para o Tudo Macaé. Não cobramos nada, e a página passa para a sua conta assim que a mensagem chegar.
       </p>
       {error && <p role="alert" className="mt-3 font-medium text-destructive">{error}</p>}
-      <Button type="button" className="mt-4 h-auto min-h-11 whitespace-normal" onClick={onStart} aria-disabled={starting}>{starting ? "Preparando a mensagem…" : "Confirmar pelo WhatsApp"}</Button>
-      <OtherProof>{reviewForm}</OtherProof>
+      <Button type="button" wrap className="mt-4 min-h-11" onClick={onStart} aria-disabled={starting}>{starting ? "Preparando a mensagem…" : "Confirmar pelo WhatsApp"}</Button>
     </>
   );
 }
 
-function ReviewOnly({ title, reason, children }: { title: string; reason: string; children: ReactNode }) {
+function Closed({ title, children }: { title: string; children: ReactNode }) {
   return (
     <>
       <h3 tabIndex={-1} className="text-lg font-semibold">{title}</h3>
-      <p className="mt-2">
-        {reason}
-        {" "}
-        Envie uma prova abaixo. Até a decisão, a página continua como está.
-      </p>
-      {children}
+      <p className="mt-2">{children}</p>
     </>
   );
 }
 
-/** Takes the page with a message from its published WhatsApp; `reviewForm` asks for a review when that path does not serve. */
-export function WhatsappClaim({ business, initial, reviewForm }: { business: { id: string; title: string }; initial: Claim; reviewForm: ReactNode }) {
-  const { claim, check, checkNow, start, starting, startError } = useWhatsappClaim(business.id, initial);
+/** Why the WhatsApp path does not serve, when a review still can. */
+function reviewOnly(claim: OfferedWhatsappClaim) {
+  if (!claim) return { title: "A confirmação pelo WhatsApp não está disponível agora", reason: "Se você já enviou a mensagem e a página não passou para a sua conta, nossa equipe pode conferir o pedido." };
+  if (claim.numbers.length === 0) return { title: "Pedir a conferência da equipe", reason: "Esta página não publica um WhatsApp que possa confirmar o pedido." };
+  if (claim.request?.status === "suspended") return { title: "Este pedido precisa de conferência", reason: suspensions[claim.request.reason] };
+  return undefined;
+}
+
+type Stage = "owner" | "unavailable" | "review" | "waiting" | "expired" | "none";
+
+function stageOf(claim: OfferedWhatsappClaim): Stage {
+  if (!claim) return "review";
+  if (claim.owner) return "owner";
+  if (!claim.claimable) return "unavailable";
+  if (claim.numbers.length === 0 || claim.request?.status === "suspended") return "review";
+  return claim.request?.status ?? "none";
+}
+
+/** Moves focus to the new stage, unless the person is filling in the other proof; then the change is only announced. */
+function useStageFocus(stage: Stage) {
   const regionRef = useRef<HTMLDivElement>(null);
-  const stage = claim.owner ? "owner" : claim.request?.status ?? "none";
+  const proofRef = useRef<HTMLDivElement>(null);
+  const announcementRef = useRef<HTMLParagraphElement>(null);
   const shown = useRef(stage);
   useEffect(() => {
-    // A new stage replaces the control the person was using, so focus moves to what replaced it.
     if (shown.current === stage) return;
     shown.current = stage;
-    regionRef.current?.querySelector("h3")?.focus();
+    const heading = regionRef.current?.querySelector("h3");
+    const typing = proofRef.current?.contains(document.activeElement) === true;
+    if (announcementRef.current) announcementRef.current.textContent = typing ? [heading, heading?.nextElementSibling].map(part => part?.textContent).join(". ") : "";
+    if (!typing) heading?.focus();
   }, [stage]);
+  return { regionRef, proofRef, announcementRef };
+}
+
+/** Takes the page with a message from its published WhatsApp; `reviewForm`, absent while a request is under review, asks for one when that path does not serve. */
+export function WhatsappClaim({ business, initial, reviewForm }: { business: { id: string; title: string }; initial: Claim; reviewForm?: ReactNode }) {
+  const { claim, check, checkNow, start, starting, startError } = useWhatsappClaim(business.id, initial);
+  const stage = stageOf(claim);
+  const { regionRef, proofRef, announcementRef } = useStageFocus(stage);
 
   function content() {
-    if (claim.owner) return <ClaimedBusiness business={business} Heading="h3" />;
-    if (claim.numbers.length === 0) return <ReviewOnly title="Pedir a conferência da equipe" reason="Esta página não publica um WhatsApp que possa confirmar o pedido.">{reviewForm}</ReviewOnly>;
-    if (claim.request?.status === "suspended") return <ReviewOnly title="Este pedido precisa de conferência" reason={suspensions[claim.request.reason]}>{reviewForm}</ReviewOnly>;
-    if (claim.request?.status === "waiting") return <Waiting claim={claim} request={claim.request} check={check} onCheck={checkNow} reviewForm={reviewForm} />;
-    return <Start claim={claim} starting={starting} error={startError} onStart={start} reviewForm={reviewForm} />;
+    if (claim?.owner) return <ClaimedBusiness business={business} Heading="h3" />;
+    if (stage === "unavailable") return <Closed title="Esta página não pode mais ser assumida por aqui">Outra conta assumiu a página, ou ela saiu do site. O seu pedido não teve efeito. Volte para a página do negócio para ver como ela está.</Closed>;
+    const review = reviewOnly(claim);
+    if (review) {
+      return (
+        <Closed title={review.title}>
+          {review.reason}
+          {reviewForm ? " Envie uma prova abaixo." : ""}
+          {" Até a decisão, a página continua como está."}
+        </Closed>
+      );
+    }
+    if (!claim) return null;
+    if (claim.request?.status === "waiting") return <Waiting claim={claim} request={claim.request} check={check} onCheck={checkNow} />;
+    return <Start claim={claim} starting={starting} error={startError} onStart={start} />;
   }
-  return <div ref={regionRef} className="mt-4">{content()}</div>;
+  return (
+    <div ref={regionRef} className="mt-4">
+      <div>{content()}</div>
+      <p ref={announcementRef} role="status" className="sr-only" />
+      {reviewForm && stage !== "owner" && stage !== "unavailable" && <div ref={proofRef}><OtherProof only={stage === "review"}>{reviewForm}</OtherProof></div>}
+    </div>
+  );
 }

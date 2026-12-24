@@ -56,10 +56,10 @@ export function createClassifiedsWhatsappClaims(dependencies: {
   return {
     read: (input: unknown, actor: ClassifiedsActor) => offered(() => claims.readOwn({ ...reference.parse(input), actor: actorOf(actor) })),
     start: (input: unknown, actor: ClassifiedsActor) => offered(() => claims.start({ ...reference.parse(input), actor: actorOf(actor) })),
-    /** Why this account asks for a review although the path was offered; `undefined` when it was not. */
+    /** Why this account asks for a review although the path was offered; `undefined` when it was not, as in a contest. */
     async reviewReason(input: unknown, actor: ClassifiedsActor) {
       const view = await offered(() => claims.readOwn({ ...reference.parse(input), actor: actorOf(actor) }));
-      return view ? whatsappClaimReviewReason(view) : undefined;
+      return view?.claimable ? whatsappClaimReviewReason(view) : undefined;
     },
     reviewRequested({ businessId, claimantId, reason }: { businessId: string; claimantId: string; reason: WhatsappClaimReviewReason }) {
       dependencies.recordOfferEvent({ name: "business_claim_review_requested", actorId: claimantId, identityId: businessId, identityType: "business", reason });

@@ -1,7 +1,7 @@
 export {
   createWhatsappBusinessClaims,
   whatsappClaimRequestSchema,
-  whatsappClaimReviewReason,
+  whatsappClaimRetentionMs, whatsappClaimReviewReason,
   whatsappConfirmationActorId,
   type OfferedWhatsappClaim,
   type WhatsappClaimEvent,

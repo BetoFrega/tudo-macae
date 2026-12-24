@@ -25,8 +25,8 @@ export function ClaimedBusiness({ business, Heading }: { business: { id: string;
         sm:flex-row
       "
       >
-        <Button asChild className="min-h-11"><Link href={`/minha-conta/perfis/${business.id}/editar`}>Editar a página</Link></Button>
-        <Button asChild variant="outline" className="min-h-11"><Link href={`/minha-conta/negocios/${business.id}/assumido`}>Ver os próximos passos</Link></Button>
+        <Button asChild wrap className="min-h-11"><Link href={`/minha-conta/perfis/${business.id}/editar`}>Editar a página</Link></Button>
+        <Button asChild wrap variant="outline" className="min-h-11"><Link href={`/minha-conta/negocios/${business.id}/assumido`}>Ver os próximos passos</Link></Button>
       </div>
     </div>
   );

@@ -90,7 +90,7 @@ describe("confirming with the published WhatsApp", () => {
     expect(await page.send(message)).toBe("unknown");
 
     expect(page.business()).toMatchObject({ claimable: false, ownerId: "owner" });
-    expect(await page.view()).toEqual({ owner: true, numbers: [], request: null });
+    expect(await page.view()).toEqual({ owner: true, claimable: false, numbers: [], request: null });
     expect(page.ledger()).toMatchObject({ revision: 1, publishedPhones: ["(22) 99999-0000"], claims: [{ claimantId: "owner", status: "approved", evidence: { kind: "whatsapp" } }] });
     expect(page.audits).toEqual([expect.objectContaining({ outcome: "approved", verification: "published_whatsapp_message", actorId: "whatsapp-confirmation" })]);
     expect(page.notices).toEqual([expect.objectContaining({ claimantEmail: owner.email, outcome: "approved" })]);
@@ -199,6 +199,8 @@ describe("requests that can no longer transfer the page", () => {
     expect(await page.send(first)).toBe("confirmed");
     expect(await page.send(second)).toBe("unavailable");
     expect(page.business().ownerId).toBe("owner");
+    // The person who lost it learns that the page is gone, not that it lacks a WhatsApp.
+    expect(await page.view(rival)).toEqual({ owner: false, claimable: false, numbers: [], request: null });
   });
 });
 
@@ -259,12 +261,12 @@ describe("conflicts suspend the automatic transfer", () => {
 test("a page without WhatsApp offers no request", async () => {
   const page = fixture([]);
 
-  expect(await page.start()).toEqual({ owner: false, numbers: [], request: null });
+  expect(await page.start()).toEqual({ owner: false, claimable: true, numbers: [], request: null });
 });
 
 test("a review request carries why the WhatsApp path did not serve", () => {
   const waiting = { status: "waiting", message: "", expiresAt: 1 } as const;
-  const reasonOf = (request: WhatsappClaimView["request"], numbers = ["22999990000"]) => whatsappClaimReviewReason({ owner: false, numbers, request });
+  const reasonOf = (request: WhatsappClaimView["request"], numbers = ["22999990000"]) => whatsappClaimReviewReason({ owner: false, claimable: true, numbers, request });
 
   expect(reasonOf({ status: "suspended", reason: "shared_number" })).toBe("shared_number");
   expect(reasonOf({ ...waiting, problem: "other_number" })).toBe("other_number");

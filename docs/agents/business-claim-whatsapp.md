@@ -35,12 +35,23 @@ settings first.
 
 `GET` on the webhook without a token answers 403 when configured and 404 when not. Each
 message that carries a request code logs `business_claim_whatsapp_message` with its outcome.
+A delivery that could not be judged logs `business_claim_whatsapp_delivery` with a `reason`:
+
+| Reason | Meaning |
+| --- | --- |
+| `invalid_signature` | `WHATSAPP_APP_SECRET` is wrong, or the sender is not Meta |
+| `unrecognized_payload` | Meta's format differs from the one the webhook reads |
+| `other_receiver` | `WHATSAPP_PHONE_NUMBER_ID` is wrong, or the message went to another number of the account |
+| `failed` | Our failure, with `errorName`; the webhook answers 503 and Meta delivers again |
+
+Meta does not repeat the two middle cases, because the webhook answers 200.
 PostHog receives `business_claim_whatsapp_started`, `business_claimed` with
 `claim_method: "whatsapp"`, `business_claim_whatsapp_suspended` and
 `business_claim_review_requested`, the last two with `reason`.
 
 ## Disable
 
-Turn the flag off. Pending requests stop confirming at once, their messages are dropped, and
+Turn the flag off. Pending requests stop confirming at once, their messages are dropped, open
+pages switch to the reviewed request at their next check, and
 finished transfers and contests keep working. Do not revert the code after the first WhatsApp
 transfer: earlier code cannot read its evidence.

@@ -135,7 +135,7 @@ test("a stale slug moves to the canonical claim page", async () => {
 describe("with the WhatsApp path released", () => {
   beforeEach(() => {
     state.whatsappReleased = true;
-    state.whatsapp = { owner: false, numbers: ["22999990000"], receiver: "552231880088", request: null };
+    state.whatsapp = { owner: false, claimable: true, numbers: ["22999990000"], receiver: "552231880088", request: null };
   });
 
   test("the owner is offered the published WhatsApp first, with the reviewed proof as the alternative", async () => {
@@ -151,6 +151,7 @@ describe("with the WhatsApp path released", () => {
     await claimRequest();
 
     expect(screen.queryByRole("button", { name: "Confirmar pelo WhatsApp" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/a mensagem pronta que vamos mostrar/u)).not.toBeInTheDocument();
     expect(screen.getByRole("form", { name: "Pedido para assumir" })).toBeVisible();
   });
 
@@ -158,7 +159,21 @@ describe("with the WhatsApp path released", () => {
     state.claim = { status: "pending", submittedAt: Date.UTC(2026, 10, 6, 15) };
     await claimRequest();
 
-    expect(screen.getByRole("status")).toHaveTextContent("Seu pedido está em análise desde 06/11/2026. Vamos avisar no e-mail da sua conta. Até a decisão, você ainda não pode editar a página. Para voltar a este pedido, use “Acompanhar pedido”, na página do negócio.");
+    expect(screen.getAllByRole("status")[0]).toHaveTextContent("Seu pedido está em análise desde 06/11/2026. Vamos avisar no e-mail da sua conta. Até a decisão, você ainda não pode editar a página. Para voltar a este pedido, use “Acompanhar pedido”, na página do negócio.");
+    expect(screen.getByRole("button", { name: "Confirmar pelo WhatsApp" })).toBeVisible();
+    expect(screen.queryByRole("form")).not.toBeInTheDocument();
+  });
+
+  test.each([
+    ["no WhatsApp", { numbers: [] }],
+    ["a conflict", { request: { status: "suspended", reason: "competing_claim" } }],
+  ])("a request under review stands alone on a page with %s", async (_case, change) => {
+    state.claim = { status: "pending", submittedAt: 1 };
+    state.whatsapp = { ...state.whatsapp as object, ...change };
+    await claimRequest();
+
+    expect(screen.getByRole("status")).toHaveTextContent("Seu pedido está em análise");
+    expect(screen.queryByRole("heading", { level: 3 })).not.toBeInTheDocument();
   });
 
   test("reloading after the transfer shows the page as taken to its new owner only", async () => {

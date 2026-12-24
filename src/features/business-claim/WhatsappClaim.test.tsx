@@ -11,12 +11,12 @@ const fetched = vi.fn();
 
 type Claim = NonNullable<OfferedWhatsappClaim>;
 const message = "Confirmo que a conta an***@example.test pode administrar a página \"Café\" no Tudo Macaé. Código: TM-0123456789abcdef-01234567";
-const offered: Claim = { owner: false, numbers: ["22999990000"], receiver: "552231880088", request: null };
+const offered: Claim = { owner: false, claimable: true, numbers: ["22999990000"], receiver: "552231880088", request: null };
 const waiting: Claim = { ...offered, request: { status: "waiting", message, expiresAt: Date.UTC(2026, 11, 24, 18, 30) } };
-const taken: Claim = { ...offered, owner: true, numbers: [] };
+const taken: Claim = { ...offered, owner: true, claimable: false, numbers: [] };
 
-const show = (initial: Claim) => render(<WhatsappClaim business={{ id: "cafe", title: "Café" }} initial={initial} reviewForm={<form aria-label="Outra prova" />} />);
-const answer = (claim: Claim) => fetched.mockResolvedValue(new Response(JSON.stringify(claim)));
+const show = (initial: Claim) => render(<WhatsappClaim business={{ id: "cafe", title: "Café" }} initial={initial} reviewForm={<form aria-label="Outra prova"><input aria-label="Seu nome" /></form>} />);
+const answer = (claim: OfferedWhatsappClaim) => fetched.mockResolvedValue(new Response(JSON.stringify(claim)));
 
 beforeEach(() => {
   vi.stubGlobal("fetch", fetched);
@@ -114,4 +114,63 @@ test("an expired request offers a new one", () => {
 
   expect(screen.getByText(/O pedido pelo WhatsApp venceu sem confirmação/u)).toBeVisible();
   expect(screen.getByRole("button", { name: "Confirmar pelo WhatsApp" })).toBeVisible();
+});
+
+test.each<[string, OfferedWhatsappClaim, RegExp]>([
+  ["expires", { ...offered, request: { status: "expired" } }, /venceu sem confirmação/u],
+  ["is suspended", { ...offered, request: { status: "suspended", reason: "competing_claim" } }, /Este pedido precisa de conferência/u],
+  ["stops being offered", null, /não está disponível agora/u],
+])("what was typed in the other proof survives a request that %s, which is announced without moving focus", async (_case, next, announcement) => {
+  show(waiting);
+  await userEvent.click(screen.getByText("Não uso esse WhatsApp: enviar outra prova"));
+  const name = screen.getByRole("textbox", { name: "Seu nome" });
+  await userEvent.type(name, "Ana");
+
+  answer(next);
+  fireEvent(document, new Event("visibilitychange"));
+
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(announcement));
+  expect(name).toBeVisible();
+  expect(name).toHaveValue("Ana");
+  expect(name).toHaveFocus();
+});
+
+test("a path that stops being offered ends the wait and leaves the review", async () => {
+  vi.useFakeTimers();
+  answer(null);
+  show(waiting);
+
+  await act(() => vi.advanceTimersByTimeAsync(5_000));
+  await act(() => vi.advanceTimersByTimeAsync(60_000));
+
+  expect(fetched).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole("heading", { name: "A confirmação pelo WhatsApp não está disponível agora" })).toHaveFocus();
+  expect(screen.getByRole("form", { name: "Outra prova" })).toBeVisible();
+});
+
+test("a page that someone else took says so and asks for no proof", async () => {
+  answer({ ...offered, claimable: false, numbers: [] });
+  show(waiting);
+
+  fireEvent(document, new Event("visibilitychange"));
+
+  expect(await screen.findByRole("heading", { name: "Esta página não pode mais ser assumida por aqui" })).toHaveFocus();
+  expect(screen.queryByRole("form")).toBeNull();
+});
+
+test("a second tap waits for the check in progress", async () => {
+  let respond!: (response: Response) => void;
+  fetched.mockReturnValue(new Promise<Response>((resolve) => {
+    respond = resolve;
+  }));
+  show(waiting);
+  const check = screen.getByRole("button", { name: "Já enviei, verificar agora" });
+
+  await userEvent.click(check);
+  await userEvent.click(check);
+  expect(fetched).toHaveBeenCalledTimes(1);
+  expect(screen.getByText("Verificando…")).toBeVisible();
+
+  await act(async () => respond(new Response(JSON.stringify(waiting))));
+  expect(screen.getByText("Ainda não recebemos uma mensagem que confirme o pedido.")).toBeVisible();
 });

@@ -29,9 +29,11 @@ function createClassifiedsBusinessReferralStore(persistence: ClassifiedsPersiste
       return new Set(ads.items.filter(record => record.body.deleting !== true).map(record => String(record.body.advertiserProfileId ?? record.body.profileId)));
     },
     async credit({ referrerId, referredIds, creditedAt }) {
-      const insert = points().prepare("INSERT INTO classifieds_referral_credits (referrer_id, referred_id, credited_at) VALUES (?, ?, ?) ON CONFLICT (referrer_id, referred_id) DO NOTHING");
+      // `WHERE true` lets SQLite parse the upsert after a SELECT.
+      const insert = points().prepare(`INSERT INTO classifieds_referral_credits (referrer_id, referred_id, credited_at)
+        SELECT ?1, value, ?3 FROM json_each(?2) WHERE true ON CONFLICT (referrer_id, referred_id) DO NOTHING`).bind(referrerId, JSON.stringify(referredIds), creditedAt);
       const count = points().prepare("SELECT count(*) AS credited FROM classifieds_referral_credits WHERE referrer_id = ?").bind(referrerId);
-      const results = await points().batch([...referredIds.map(id => insert.bind(referrerId, id, creditedAt)), count]);
+      const results = await points().batch([insert, count]);
       return Number((results.at(-1)!.results[0] as { credited: number }).credited);
     },
     async spentPoints(businessId) {

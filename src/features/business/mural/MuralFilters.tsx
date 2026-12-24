@@ -18,7 +18,7 @@ interface MuralFiltersProps {
  * One line of business types; on phones it scrolls sideways and shows the chosen one.
  * Links carry the search, so `ph-no-capture` keeps their addresses out of autocapture and replay.
  */
-export function MuralFilters({ categories, selection: { search, categoryId } }: MuralFiltersProps) {
+export function MuralFilters({ categories, selection: { search, categoryId, subcategoryId } }: MuralFiltersProps) {
   const router = useRouter();
   const listRef = useRef<HTMLUListElement>(null);
   const hrefOf = (id: string | undefined) => muralHref({ ...(search ? { search } : {}), ...(id ? { categoryId: id } : {}) });
@@ -29,13 +29,15 @@ export function MuralFilters({ categories, selection: { search, categoryId } }: 
     const chosen = waiting.current;
     waiting.current = null;
     if (chosen?.search !== (search ?? "")) return;
+    // A search that leaves a nearby type also leaves its category, so only the answer tells if the choice is already open.
+    if (chosen.categoryId === categoryId && !subcategoryId) return;
     router.push(hrefOf(chosen.categoryId), { scroll: false });
   });
 
   // The type opens only after its search is in history, so Back undoes one at a time.
   useEffect(() => {
     chooseWaiting();
-  }, [search, categoryId]);
+  }, [search, categoryId, subcategoryId]);
 
   useEffect(() => {
     const list = listRef.current;
@@ -64,7 +66,7 @@ export function MuralFilters({ categories, selection: { search, categoryId } }: 
                 waiting.current = null;
                 if (typed === undefined) return;
                 event.preventDefault();
-                if (id !== categoryId) waiting.current = { search: typed, categoryId: id };
+                waiting.current = { search: typed, categoryId: id };
                 requestTypedSearch();
               }}
               onClick={() => {

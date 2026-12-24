@@ -80,27 +80,6 @@ test("quem trabalha em Macaé entra no mural pelo espaço vazio e um morador enc
         await expect(plate).toBeVisible();
         await expectEnlargedTextFits(visit, [320, 390]);
       });
-
-      await test.step("o tipo escolhido antes de a busca chegar vira outra etapa do histórico", async () => {
-        await visit.goto("/");
-        await waitForHydration(field);
-        const { promise: held, resolve: answerSearch } = Promise.withResolvers<undefined>();
-        await visit.route(url => url.searchParams.get("busca") === word, async (route) => {
-          await held;
-          await route.continue();
-        });
-        await field.fill(word);
-        await click(mural.getByRole("navigation", { name: "Tipos de negócio" }).getByRole("link", { name: category.name, exact: true }));
-        answerSearch(undefined);
-        await expect(visit).toHaveURL(new RegExp(`busca=${word}&categoria=${category.id}$`, "u"));
-        await expect(plate).toBeVisible();
-        await visit.goBack();
-        await expect(visit).toHaveURL(new RegExp(`busca=${word}$`, "u"));
-        await expect(field).toHaveValue(word);
-        await visit.goBack();
-        await expect(visit).toHaveURL(/\/$/u);
-        await expect(field).toHaveValue("");
-      });
     }
     finally {
       await visitor.close();

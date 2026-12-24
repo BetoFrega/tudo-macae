@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { readPublicBlogArticle } from "@/packages/editorial/publicBlogProduction";
 import { articleHeaderMediaIds } from "@tudomacae/editorial-blog/articleMediaRoles";
 import { ArticleReaderView } from "@/features/news/components/ArticleReaderView";
+import { EditPostButton } from "@/features/news/components/EditPostButton";
 import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -66,7 +67,8 @@ export default async function NewsArticlePage(props: ArticlePageProps) {
       "
       >
         <div className="
-          mx-auto mb-6 max-w-2xl
+          mx-auto mb-6 flex max-w-2xl flex-wrap items-center justify-between
+          gap-2
           md:mb-8
         "
         >
@@ -82,6 +84,7 @@ export default async function NewsArticlePage(props: ArticlePageProps) {
               Voltar ao início
             </Link>
           </Button>
+          <EditPostButton />
         </div>
         <Suspense fallback={<Loading />}>
           <DataLoader params={props.params} />

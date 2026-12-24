@@ -17,21 +17,6 @@ export interface MockedBusiness {
   contacts: PageDraftContact[];
 }
 
-function Photo({ src, alt, width, height, className }: { src: string; alt: string; width: number; height: number; className: string }) {
-  return (
-    <PublicImage
-      src={src}
-      alt={alt}
-      width={width}
-      height={height}
-      className={`
-        object-cover
-        ${className}
-      `}
-    />
-  );
-}
-
 function Space({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <p className={`
@@ -91,12 +76,12 @@ function Page({ business, activities, photo, children }: { business: MockedBusin
     >
       {business.photoURL
         ? (
-            <Photo
+            <PublicImage
               src={business.photoURL}
               alt={`Foto de ${business.title}`}
               width={96}
               height={96}
-              className="size-24 rounded-2xl"
+              className="size-24 rounded-2xl object-cover"
             />
           )
         : photo}
@@ -191,12 +176,12 @@ export function WhatsAppLink({ business, origin }: { business: MockedBusiness; o
         "
         >
           <div className="overflow-hidden rounded-md bg-[#cdf0c7]">
-            <Photo
+            <PublicImage
               src={business.photoURL ?? DEFAULT_SOCIAL_IMAGE.url}
               alt={business.photoURL ? `Foto de ${business.title}` : "Imagem do Tudo Macaé"}
               width={600}
               height={315}
-              className="aspect-[1.91] w-full"
+              className="aspect-[1.91] w-full object-cover"
             />
             <div className="space-y-1 p-3">
               <h3 className="font-semibold wrap-anywhere">{business.title}</h3>

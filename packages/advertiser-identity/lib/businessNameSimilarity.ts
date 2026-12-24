@@ -34,9 +34,10 @@ function nameWords(name: string) {
 
 const letterCount = (words: string[]) => words.join("").length;
 
-/** Share of letters in words both sides have, from 0 to 1. */
+/** Share of letters in words both sides have, from 0 to 1. Words split differently are the same: "Jiu-Jitsu" and "Jiujitsu". */
 function sharedLetters(left: string[], right: string[]) {
   const total = letterCount(left) + letterCount(right);
+  if (total && left.join("") === right.join("")) return 1;
   return total ? 2 * letterCount(left.filter(word => right.includes(word))) / total : 0;
 }
 

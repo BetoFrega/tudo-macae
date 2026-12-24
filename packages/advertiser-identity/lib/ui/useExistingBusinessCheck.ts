@@ -27,6 +27,7 @@ export function useExistingBusinessCheck({ control, enabled, source }: { control
   const shownIds = useRef("");
   const latestCheck = useRef<{ name: string; found: Promise<BusinessPublicData[]> } | null>(null);
   const claimed = useRef(false);
+  const typingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [declinedIds, setDeclinedIds] = useState<string[]>([]);
   /** Read by `confirm` after its wait, during which the person may decline. */
   const latestDeclinedIds = useRef(declinedIds);
@@ -53,8 +54,8 @@ export function useExistingBusinessCheck({ control, enabled, source }: { control
 
   useEffect(() => {
     if (!enabled || !name) return;
-    const timer = setTimeout(() => void check(name).catch(() => undefined), typingPauseMs);
-    return () => clearTimeout(timer);
+    typingTimer.current = setTimeout(() => void check(name).catch(() => undefined), typingPauseMs);
+    return () => clearTimeout(typingTimer.current);
   }, [check, enabled, name]);
 
   useEffect(() => {
@@ -92,6 +93,8 @@ export function useExistingBusinessCheck({ control, enabled, source }: { control
     async confirm() {
       if (!enabled) return true;
       claimed.current = false;
+      // Left running, it would check again after a failure here and open the warning over the page being created.
+      clearTimeout(typingTimer.current);
       const found = await businessesNamed();
       if (claimed.current) return false;
       if (!unanswered(found, latestDeclinedIds.current).length) return true;

@@ -20,6 +20,7 @@ test.each([
   ["Subway", "Subway - Shopping Plaza Macaé", "a branch after a dash"],
   ["Doce Alma", "Doce Alma Confeitaria Saudável", "a longer registered name"],
   ["Auto Escola Sol", "Sol Autoescola", "a trade word written apart"],
+  ["Alliance Jiujitsu", "Alliance Jiu-Jitsu Macaé", "a missing hyphen"],
   ["Estética Farol", "Farol", "a trade the list lacks"],
   ["Unimed", "Unimed Costa do Sol", "a longer name that opens with the typed one"],
   ["Pizzaria", "Pizzaria", "a name made only of trade words"],

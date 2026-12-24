@@ -139,6 +139,19 @@ test("a check over the limit lets the registration go on, and its late answer op
   expect(screen.queryByRole("region", { name: heading })).not.toBeInTheDocument();
 });
 
+test("a check that fails before the typing pause ends is not repeated while the page is created", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  request.mockRejectedValueOnce(new Error("offline"));
+  mocks.create.mockReturnValue(new Promise(() => undefined));
+  open();
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  await user.type(nameField(), "Pizzaria Sol{Enter}");
+  await act(() => vi.advanceTimersByTimeAsync(1_000));
+  expect(mocks.create).toHaveBeenCalledOnce();
+  expect(request).toHaveBeenCalledOnce();
+  expect(screen.queryByRole("region", { name: heading })).not.toBeInTheDocument();
+});
+
 test("claiming a page while creation waits for the check creates nothing", async () => {
   const user = open();
   await user.type(nameField(), "Pizzaria Sol");

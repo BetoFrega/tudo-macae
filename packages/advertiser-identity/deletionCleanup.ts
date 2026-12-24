@@ -1,5 +1,4 @@
 import { adImageUploadCleanupDelayMs } from "@tudomacae/ads/imageUploadLease";
-import { ownsRawAdImagePath } from "@tudomacae/ads/rawImagePath";
 
 export interface AssociatedAdImageRecord {
   id: string;
@@ -11,9 +10,8 @@ export interface AssociatedAdImageRecord {
 
 export class ProfileDeletionImageCleanupBlocked extends Error {}
 
-export function profileDeletionCleanupPolicy(summary: { activeReservations: number; legacyImages: number }, now: number) {
+export function profileDeletionCleanupPolicy(summary: { activeReservations: number }, now: number) {
   if (summary.activeReservations) throw new ProfileDeletionImageCleanupBlocked("Aguarde o envio das fotos terminar antes de excluir o perfil.");
-  if (summary.legacyImages) throw new ProfileDeletionImageCleanupBlocked("Este perfil tem fotos antigas que precisam ser removidas antes da exclusão. Exclua o anúncio publicado em Meus anúncios e tente novamente. Se for uma publicação pendente, peça ajuda ao suporte. Seus dados continuam salvos.");
   return { dueAt: now, pendingDueAt: now + adImageUploadCleanupDelayMs, writerCompleted: true as const };
 }
 export function ownedProfileDeletionPhoto(id: string, photoPath?: string): string | undefined {
@@ -72,12 +70,9 @@ export function profileDeletionImageCleanup(
   let skippedCount = 0;
   for (const record of records) {
     const paths = recordImagePaths(record);
-    const policy = profileDeletionCleanupPolicy({ activeReservations: Number(hasActiveReservation(paths.unlinkedReservations, now)), legacyImages: 0 }, now);
+    const policy = profileDeletionCleanupPolicy({ activeReservations: Number(hasActiveReservation(paths.unlinkedReservations, now)) }, now);
     for (const path of paths.all) {
       if (ownsPath(record.id, path)) jobs.push(cleanupJob(record.id, path, paths, policy));
-      else if (ownsRawAdImagePath(record.id, path)) {
-        profileDeletionCleanupPolicy({ activeReservations: 0, legacyImages: 1 }, now);
-      }
       else skippedCount++;
     }
   }

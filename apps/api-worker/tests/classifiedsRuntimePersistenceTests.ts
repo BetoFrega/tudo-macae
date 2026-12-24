@@ -229,13 +229,9 @@ test("profile/catalog lookups remain indexed as unrelated identities grow", asyn
   expect((await call({ action: "read", kind: "catalog", id: "unrelated-99" })).value).not.toBeNull();
 });
 
-test.each(["active", "missing", "legacy"])("deletion blocks %s image evidence without deleting anything", async (kind) => {
+test.each(["active", "missing"])("deletion blocks %s image evidence without deleting anything", async (kind) => {
   const value = ad();
-  const body = { ...value.body,
-    ...(kind === "legacy"
-      ? { images: [{ path: "ad-images/ad/../unsafe.jpg", order: 0 }] }
-      : { pendingImageUploadReservations: [{ path: "ad-images/ad/unlinked.jpg", ...(kind === "active" ? { expiresAt: now + 1 } : {}) }] }),
-  };
+  const body = { ...value.body, pendingImageUploadReservations: [{ path: "ad-images/ad/unlinked.jpg", ...(kind === "active" ? { expiresAt: now + 1 } : {}) }] };
   await save(profile(), { ...value, body });
   const version = z.object({ version: z.number() }).parse((await call({ action: "manifest", id: "profile" })).value).version;
   expect((await call({ action: "delete", id: "profile", version, intent: intent(kind) })).error).toBe("IdentityCleanupBlocked");

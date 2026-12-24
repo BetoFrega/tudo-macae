@@ -1,13 +1,7 @@
 import { PhotoError, PhotoPurgeError, type PhotoDependencies, type PhotoRecord, type PhotoStore } from "@tudomacae/classifieds-photos";
-import { publicImageCacheTag, publicImageCacheGeneration, isValidPublicImageKey } from "@tudomacae/public-image-delivery/cacheTag";
-import { createHash } from "node:crypto";
+import { publicImageCacheTag, publicImageCacheGeneration } from "@tudomacae/public-image-delivery/cacheTag";
 import { classifiedsImageSourceUrl } from "@tudomacae/public-image-delivery/source";
 import { createPublicImagePurger, type PublicImagePurgeAdapter } from "@tudomacae/public-image-delivery/purge";
-
-type PublicPhoto = Pick<PhotoRecord, "ownerKind" | "path">;
-const cacheKey = (photo: PublicPhoto) => isValidPublicImageKey(photo.path)
-  ? photo.path
-  : `${photo.ownerKind === "ad" ? "ad-images" : "profile-photos"}/_legacy/${createHash("sha256").update(photo.path).digest("hex")}/source`;
 
 function cachedSourceUrl(path: string, classifiedsOrigin: string) {
   const original = classifiedsImageSourceUrl(path, classifiedsOrigin);
@@ -19,11 +13,8 @@ function cachedSourceUrl(path: string, classifiedsOrigin: string) {
 
 /** Removes the cached variants of photos that stay stored, such as those of hidden content; their origin already refuses the public. Resolves with the causes of what stayed cached. */
 export function createCachedPhotoPurge(input: { adapter: PublicImagePurgeAdapter; classifiedsOrigin: string; wait(ms: number): Promise<void> }) {
-  return async (photos: PublicPhoto[]): Promise<string[]> => {
-    // A legacy path cannot name a tag, so its alias key does; the cached source keeps the raw path.
-    const sources = new Map(photos.map(photo => [cachedSourceUrl(cacheKey(photo), input.classifiedsOrigin), cachedSourceUrl(photo.path, input.classifiedsOrigin)]));
-    const adapter: PublicImagePurgeAdapter = { isConfigured: () => input.adapter.isConfigured(), purge: (target, signal) => input.adapter.purge({ ...target, files: target.files.map(file => sources.get(file) ?? file) }, signal) };
-    const { failures } = await createPublicImagePurger({ ...input, adapter }).purgeMany(photos.map(cacheKey));
+  return async (photos: Pick<PhotoRecord, "path">[]): Promise<string[]> => {
+    const { failures } = await createPublicImagePurger(input).purgeMany(photos.map(photo => photo.path));
     return failures.map(({ layer, cause }) => `${layer}_${cause}`);
   };
 }
@@ -36,9 +27,7 @@ export function createClassifiedsPhotoPurge(input: {
     async prepare(record) {
       const source = cachedSourceUrl(record.path, input.classifiedsOrigin);
       if (!source) throw new PhotoPurgeError([{ layer: "resizing", cause: "configuration" }]);
-      // Raw legacy keys bypass Worker caching. Their source URLs still require
-      // both purge layers; a safe alias supplies the shared retry protocol's tag.
-      const tag = await publicImageCacheTag(cacheKey(record));
+      const tag = await publicImageCacheTag(record.path);
       await input.store.transact(async (tx) => {
         const live = await tx.photo(record.path);
         if (!live || live.status !== "retiring" || live.claimToken !== record.claimToken) throw new PhotoError("conflict", "A limpeza mudou antes da purga.");
@@ -51,7 +40,7 @@ export function createClassifiedsPhotoPurge(input: {
       // The adapter purges the sources recorded by `prepare`, whichever origin they name.
       const purger = createPublicImagePurger({ classifiedsOrigin: input.classifiedsOrigin, wait: input.wait,
         adapter: { isConfigured: () => input.adapter.isConfigured(), purge: (target, signal) => input.adapter.purge({ ...target, tags: [live.purgeTag!], files: live.purgeSources! }, signal) } });
-      const result = await purger.purge(cacheKey(record));
+      const result = await purger.purge(record.path);
       if (!result.success) return { success: false, failures: result.failures.map(({ layer, cause }) => ({ layer, cause })) };
       try {
         return await input.verifyVisibility(record) ? { success: true } : { success: false, failures: [{ layer: "visibility", cause: "verification" }] };

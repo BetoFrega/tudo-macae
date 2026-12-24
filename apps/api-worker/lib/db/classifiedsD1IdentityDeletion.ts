@@ -31,15 +31,13 @@ export function createD1IdentityDeletion(
     const results = await batch([
       epochSql(identityScope(profileId)),
       sql("SELECT kind, namespace, id, body, version, source_version FROM classifieds_records WHERE kind = 'profile' AND namespace = '' AND id = ?", profileId),
-      sql(`SELECT coalesce(sum(reserved = 1 AND linked = 0 AND (expires_at IS NULL OR expires_at > ?)), 0) activeReservations,
-        coalesce(sum(ownership = 'legacy'), 0) legacyImages
+      sql(`SELECT coalesce(sum(reserved = 1 AND linked = 0 AND (expires_at IS NULL OR expires_at > ?)), 0) activeReservations
         FROM classifieds_artifacts WHERE ad_id IN (SELECT id FROM classifieds_records WHERE kind = 'ad' AND profile_id = ?)`, now, profileId),
     ], "manifest");
     const profile = results[1]!.results[0] as Row | undefined;
-    const artifacts = results[2]!.results[0] as Pick<IdentityManifest, "activeReservations" | "legacyImages">;
+    const artifacts = results[2]!.results[0] as Pick<IdentityManifest, "activeReservations">;
     return {
       profile: profile ? stored(profile) : null, version: (results[0]!.results[0] as Epoch).version,
-      legacyImages: artifacts.legacyImages,
       activeReservations: artifacts.activeReservations + (profile ? profileReservations(stored(profile).body, now) : 0),
     };
   }

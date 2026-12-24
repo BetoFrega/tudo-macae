@@ -84,21 +84,15 @@ for (const change of ["profile", "catalog", "membership", "photos"] as const) {
     expect((await persistence.manifest("profile", now)).profile).not.toBeNull();
   });
 }
-for (const blocker of ["reservation", "legacy"] as const) {
-  test(`identity ${blocker} blocks deletion and offers recovery without removing content`, async () => {
-    await save(profile(), { ...ad(), body: { ...ad().body,
-      ...(blocker === "reservation"
-        ? { pendingImageUploadReservations: [{ path: "ad-images/ad/reserved.jpg", expiresAt: now + 1000 }] }
-        : { images: [{ path: "ad-images/ad/old name.jpg", order: 0 }] }),
-    } });
-    const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
-    const core = createClassifiedsCapabilities({ persistence, actor: adminActor, correlationId: crypto.randomUUID(), now: () => now });
-    const preview = z.object({ title: z.string(), confirmationToken: z.string() }).parse(await core.read("profiles.identity.preview", { id: "profile" }));
-    await expect(core.write("profiles.identity.delete", { id: "profile", confirmedTitle: preview.title, confirmationToken: preview.confirmationToken, reason: "Solicitado", idempotencyKey: "blocked" })).rejects.toMatchObject({ code: "imageCleanupBlocked", message: expect.stringContaining(blocker === "reservation" ? "Aguarde" : "Meus anúncios") });
-    expect(await persistence.read("profile", "profile")).not.toBeNull();
-    expect(await persistence.read("ad", "ad")).not.toBeNull();
-  });
-}
+test("an active photo reservation blocks identity deletion without removing content", async () => {
+  await save(profile(), { ...ad(), body: { ...ad().body, pendingImageUploadReservations: [{ path: "ad-images/ad/reserved.jpg", expiresAt: now + 1000 }] } });
+  const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
+  const core = createClassifiedsCapabilities({ persistence, actor: adminActor, correlationId: crypto.randomUUID(), now: () => now });
+  const preview = z.object({ title: z.string(), confirmationToken: z.string() }).parse(await core.read("profiles.identity.preview", { id: "profile" }));
+  await expect(core.write("profiles.identity.delete", { id: "profile", confirmedTitle: preview.title, confirmationToken: preview.confirmationToken, reason: "Solicitado", idempotencyKey: "blocked" })).rejects.toMatchObject({ code: "imageCleanupBlocked", message: expect.stringContaining("Aguarde") });
+  expect(await persistence.read("profile", "profile")).not.toBeNull();
+  expect(await persistence.read("ad", "ad")).not.toBeNull();
+});
 test("identity deletion preserves the administrator boundary and the restricted legacy delete", async () => {
   await save(profile(), ad());
   const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });

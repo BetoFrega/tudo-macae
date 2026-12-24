@@ -39,18 +39,16 @@ test("a retirement already holding sources of another origin purges them as reco
   expect(targets.find(target => target.layer === "resizing")).toMatchObject({ tags: ["public-image-recorded"], files: recorded });
 });
 
-test("photos that stay stored leave both cache layers, legacy paths by their raw source, and a failure names its cause", async () => {
+test("photos that stay stored leave both cache layers, and a failure names its cause", async () => {
   const targets: PublicImagePurgeTarget[] = [];
   let success = true;
   const purge = createCachedPhotoPurge({ classifiedsOrigin: "https://api.example", wait: async () => {}, adapter: { isConfigured: () => true, purge: async (target) => {
     targets.push(target);
     return { success, cause: "authorization", retryable: false };
   } } });
-  const legacy = "ads/antiga foto.jpg";
-  expect(await purge([{ ownerKind: "ad", path }, { ownerKind: "ad", path: legacy }])).toEqual([]);
-  const legacySource = `https://api.example/api/classifieds/photos/public/${encodeURIComponent(legacy)}?cache_generation=${publicImageCacheGeneration}`;
-  expect(targets.map(target => [target.layer, target.files])).toEqual([["worker", [workerSource, legacySource]], ["resizing", [workerSource, legacySource]]]);
+  expect(await purge([{ path }])).toEqual([]);
+  expect(targets.map(target => [target.layer, target.files])).toEqual([["worker", [workerSource]], ["resizing", [workerSource]]]);
   success = false;
-  expect(await purge([{ ownerKind: "ad", path }])).toEqual(["worker_authorization", "resizing_authorization"]);
+  expect(await purge([{ path }])).toEqual(["worker_authorization", "resizing_authorization"]);
   expect(await purge([])).toEqual([]);
 });

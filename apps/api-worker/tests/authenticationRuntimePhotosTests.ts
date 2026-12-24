@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vitest";
 import z from "zod";
+import { adImageDirectoryPrefix } from "@tudomacae/ads/imagePath";
 import { createClassifiedsPersistence } from "../classifieds";
 import { createHash } from "node:crypto";
 import sharp from "sharp";
@@ -133,7 +134,7 @@ test("photo HTTP binds uploads to the session, preserves private/public routes a
   expect((await worker.dispatchFetch(`http://authentication.test/api/anuncios/photo-ad/fotos/${gifRecord.id}`)).status).toBe(200);
 });
 
-test("legacy photo routes preserve historical image IDs and raw Unicode owner paths", async () => {
+test("photo routes serve an imported photo whose image and owner IDs are not in the current format", async () => {
   const worker = await start();
   const created = await worker.dispatchFetch("http://authentication.test/api/auth/sign-up/email", { method: "POST", headers: { "content-type": "application/json", "origin": "http://authentication.test" }, body: JSON.stringify({ email: "legacy-photos@example.com", password: "abc123" }) });
   const uid = z.object({ user: z.object({ id: z.string() }) }).parse(await created.json()).user.id;
@@ -141,7 +142,7 @@ test("legacy photo routes preserve historical image IDs and raw Unicode owner pa
   const database = await classifiedsDatabase();
   const store = createClassifiedsPersistence({ database });
   const ownerId = "negócio 1";
-  const path = `ad-images/${ownerId}/old.png`;
+  const path = `${adImageDirectoryPrefix(ownerId)}old.png`;
   await store.transact(null, async (tx) => {
     await tx.read("ad", ownerId);
     tx.put({ kind: "ad", id: ownerId, body: { userId: uid, status: "active", publicationState: "pending", createdAt: 1_800_000_000_000, images: [{ id: "image", path, order: 0, pending: false }] } });

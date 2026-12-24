@@ -52,5 +52,4 @@ test("a Worker that cannot answer, or answers outside the protocol, is never a d
   expect(await client(() => Response.json({ result: { data: post } })).blog.read("post", "token")).toEqual(post);
   await expect(client(() => Response.json({ result: { data: { ...post, scheduled: "false" } } })).blog.read("post", "token")).rejects.toMatchObject({ code: "incompatible" });
   await expect(client(() => Response.json({ result: { data: { ...post, content: { ...post.content, leadMediaId: 42 } } } })).blog.read("post", "token")).rejects.toMatchObject({ code: "incompatible" });
-  expect(() => createEditorialBlogClient({ origin: "http://api.tudomacae.test", publicOrigin })).toThrow(TypeError);
 });

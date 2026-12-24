@@ -159,13 +159,13 @@ test("a notice sent after the response does not lose the time that the request t
   await database.prepare("UPDATE user SET claims=? WHERE id=?").bind(JSON.stringify({ admin: true }), admin.uid).run();
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   const background: Promise<unknown>[] = [];
-  // Only the clock is simulated: after 3.9 seconds, mail that the response waits for would have 100 ms.
-  const sendMail = vi.fn(() => new Promise<void>(resolve => setTimeout(resolve, 400)));
+  // Only the clock is simulated: after 4 seconds, mail that the response waits for would have 1 ms.
+  const sendMail = vi.fn(() => new Promise<void>(resolve => setTimeout(resolve, 20)));
   const api = createApiWorker({ sendMail });
   vi.useFakeTimers({ toFake: ["Date"] });
   try {
     const slowFlag = async () => {
-      vi.setSystemTime(Date.now() + 3900);
+      vi.setSystemTime(Date.now() + 4000);
       return { value: true };
     };
     const env = { AUTHENTICATION_DB: database, BETTER_AUTH_SECRET: "disposable-test-secret-longer-than-thirty-two-characters", EMAIL_FROM: "aviso@example.com",

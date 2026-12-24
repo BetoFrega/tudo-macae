@@ -72,8 +72,8 @@ test("um visitante denuncia sem se identificar, uma pessoa identificada tira o N
     await expect(business).toHaveCount(0);
 
     const ad = queue.filter({ hasText: adFixture.title });
-    await (await waitForHydration(ad.getByLabel("Motivo", { exact: true }))).fill("Sem indício de golpe.");
-    await click(ad.getByRole("button", { name: /^Encerrar e manter no site/u }));
+    await (await waitForHydration(ad.getByLabel("Motivo", { exact: true }))).fill("O anúncio saiu do site com o negócio.");
+    await click(ad.getByRole("button", { name: /^Encerrar e manter oculto/u }));
     await expect(ad).toHaveCount(0);
 
     await showAdministratorMail(page, userCredentials.email, "Decidimos sobre sua denúncia no Tudo Macaé", () => capture(page, testInfo, "07-email-da-decisao"), "Motivo: A foto expõe uma pessoa sem autorização.");

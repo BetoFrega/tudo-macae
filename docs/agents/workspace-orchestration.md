@@ -4,7 +4,7 @@ pnpm installs dependencies; Turborepo schedules and caches tasks. Each workspace
 declares its runtime/tool dependencies and scripts; pnpm links only declared
 dependencies, so an undeclared import fails to resolve. Import through declared package
 exports, never source aliases. Source TypeScript is compiled by consumers.
-Workspace `tsconfig.json` files extend `tsconfig.workspace.json` and state only what differs.
+`tsconfig.json` files under `apps/` and `packages/` extend `tsconfig.workspace.json` and state only what differs.
 Package tests use public entries; adapter tests belong with their composition.
 
 ## Selection, caching and verification

@@ -61,6 +61,7 @@ describe.skipIf(inWorkers)("uploadAdImage", () => {
         order: 0,
         url: "/api/anuncios/ad-1/fotos/image-1",
       },
+      advertiserProfileId: "profile-1",
       categoryId: "category-1",
       subcategoryId: "subcategory-1",
     });
@@ -82,6 +83,7 @@ describe.skipIf(inWorkers)("uploadAdImage", () => {
     expect(revalidateTag).not.toHaveBeenCalled();
     expect(updateTag).toHaveBeenCalledWith("ad-ad-1");
     expect(updateTag).toHaveBeenCalledWith("ads");
+    expect(updateTag).toHaveBeenCalledWith("ads-by-profile-profile-1");
     expect(revalidatePath).toHaveBeenCalledWith("/");
     expect(listingTagCalls()).toEqual([
       "ads-category-category-1",

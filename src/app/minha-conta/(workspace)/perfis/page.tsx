@@ -102,7 +102,7 @@ const UserProfiles = async () => {
           business={readiness[index]?.business}
           missing={readiness[index]?.missing ?? []}
           referral={referrals[index]}
-          store={store}
+          balance={store ? referrals[index]?.balance : undefined}
         />
       ))}
       {profiles.length === 0 && (
@@ -183,12 +183,13 @@ type BusinessReadiness = Awaited<ReturnType<typeof assessBusinessesUseCase>>[num
 type CatalogBusiness = NonNullable<BusinessReadiness["business"]>;
 type ReferralProgress = Awaited<ReturnType<typeof assessBusinessReferralsUseCase>>[number];
 
-function ProfileCard({ profile, business, missing, referral, store }: {
+function ProfileCard({ profile, business, missing, referral, balance }: {
   profile: AdvertiserProfile;
   business: BusinessReadiness["business"] | undefined;
   missing: Parameters<typeof businessMissingRequirements>[0];
   referral: ReferralProgress | undefined;
-  store: boolean;
+  /** Present only with the points store on. */
+  balance: number | undefined;
 }) {
   const title = profile.title || "Sem nome";
   return (
@@ -227,7 +228,7 @@ function ProfileCard({ profile, business, missing, referral, store }: {
           {profile.description || "Sem descrição"}
         </p>
         {referral && <BusinessReferralProgress business={{ id: profile.id, title }} progress={referral} source="account" />}
-        {referral && business && <BusinessPromotionKit business={promotedBusiness({ ...profile, title })} points={referral.points} balance={store ? referral.balance : undefined} />}
+        {referral && business && <BusinessPromotionKit business={promotedBusiness({ ...profile, title })} points={referral.points} balance={balance} />}
       </CardContent>
       <CardFooter className="mx-6 flex-col gap-2 border-t px-0 pt-4">
         {business && <BusinessLink business={business} title={title} />}

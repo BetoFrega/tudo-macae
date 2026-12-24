@@ -150,13 +150,13 @@ describe("new-ad notice", () => {
     expect(stalled.released).toEqual([{ businessId: "bolos", spends: 1 }]);
   });
 
-  test("writes to at most the recipient limit in one notice", async () => {
+  test("writes to at most 100 people in one notice, the limit the product owner chose to protect the mail quota", async () => {
     const favoriters = Array.from({ length: offerNoticeRecipientLimit + 1 }, (_, index) => consented(`fan-${index}`));
     const { module, sent, delivered } = notices({ favoriters });
-    expect(await module.quote(owner)).toMatchObject({ recipients: 1000 });
-    expect(await module.send({ ...owner, idempotencyKey: "k" })).toMatchObject({ outcome: "sending", recipients: 1000 });
+    expect(await module.quote(owner)).toMatchObject({ recipients: 100 });
+    expect(await module.send({ ...owner, idempotencyKey: "k" })).toMatchObject({ outcome: "sending", recipients: 100 });
     await delivered();
-    expect(sent.map(message => message.to)).toEqual(favoriters.slice(0, 1000).map(fan => fan.email));
+    expect(sent.map(message => message.to)).toEqual(favoriters.slice(0, 100).map(fan => fan.email));
   });
 
   test("hides the notice of an Ad that is paused or owned by someone else", async () => {

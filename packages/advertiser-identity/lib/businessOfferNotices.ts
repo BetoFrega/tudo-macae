@@ -14,12 +14,11 @@ export const offerNoticeInterval = 7 * 24 * 60 * 60 * 1000;
  */
 export const offerNoticeDeliveryWindow = 60 * 1000;
 /**
- * The most messages one notice writes. Each message is one subrequest, and a Workers Paid invocation
- * allows 10,000 of them, shared with the D1 and account reads of the same request
- * (https://developers.cloudflare.com/workers/platform/limits/#subrequests): far above this, the send
- * fails midway with "Too many subrequests".
+ * The most messages one notice writes, chosen by the product owner to keep the account's daily mail
+ * quota, shared with sign-up confirmation and password recovery, safe. Raising it needs that quota
+ * known and the product owner's approval; the Workers subrequest limit (10,000) is far above it.
  */
-export const offerNoticeRecipientLimit = 1000;
+export const offerNoticeRecipientLimit = 100;
 
 export interface OfferNoticeAd {
   id: string;

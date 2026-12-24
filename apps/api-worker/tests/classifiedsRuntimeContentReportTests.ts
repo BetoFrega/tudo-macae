@@ -128,6 +128,26 @@ test("the notices of a stored report do not depend on the client that waits for 
   expect(mails.map(mail => mail.to).sort()).toEqual(["admin@example.com", "dono@example.com", "leitora@example.com"]);
 });
 
+test("the decision on more reports than one commit takes reaches its notices without the client", async () => {
+  await save(profile(), category("category"));
+  let background: Promise<unknown>[] = [];
+  const { reader, admin, mails } = await compose({ reportsReleased: async () => true, admitReport: async () => true, waitUntil: work => void background.push(work) });
+  const settle = async () => {
+    for (let index = 0; index < background.length; index += 1) await background[index];
+    background = [];
+  };
+  for (let count = 0; count < 15; count += 1) await reader.write("reports.submitIdentified", { submissionId: crypto.randomUUID(), ...content, category: "spam", name: "Ana", text: "Repetido" });
+  await settle();
+  const [group] = await admin.read("reports.open", null) as Queue;
+  mails.length = 0;
+  void admin.write("reports.close", { ...content, state: "visible", reports: group!.reports.map(report => report.id), reason: "Sem indício" });
+  await vi.waitFor(() => expect(background).not.toHaveLength(0));
+  expect(mails).toEqual([]);
+  await settle();
+  expect(mails.map(mail => mail.subject)).toEqual(["Decidimos sobre sua denúncia no Tudo Macaé"]);
+  expect(await admin.read("reports.open", null)).toEqual([]);
+});
+
 test("content restored before its report is closed stays on the site when the same account reports it again", async () => {
   await save(profile(), category("category"));
   const { reader, admin } = await compose();

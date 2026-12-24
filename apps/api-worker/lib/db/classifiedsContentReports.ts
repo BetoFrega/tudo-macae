@@ -25,12 +25,8 @@ export async function readOpenReports(persistence: Pick<ClassifiedsPersistence, 
 }
 
 async function reportsAbout(ref: { kind: ModerationTargetKind; id: string }, ids: string[], tx: Pick<Transaction, "read">) {
-  const records: StoredRecord[] = [];
-  for (const id of ids) {
-    const record = await tx.read("audit", id, namespace);
-    if (record?.body.targetId === ref.id && record.body.targetKind === ref.kind) records.push(record);
-  }
-  return records;
+  const records = await Promise.all(ids.map(id => tx.read("audit", id, namespace)));
+  return records.filter(record => record !== null && record.body.targetId === ref.id && record.body.targetKind === ref.kind) as StoredRecord[];
 }
 
 export function createClassifiedsContentReportStore(persistence: ClassifiedsPersistence): ContentReportStore {

@@ -3,17 +3,17 @@ import { cache } from "react";
 import type { BusinessPublicData } from "@tudomacae/advertiser-identity/business";
 import { referralParameter, referrerIdFrom } from "@tudomacae/advertiser-identity/businessReferral";
 import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
+import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { businessReferralProgramVisible } from "@/integrations/advertiser-identity/businessReferralVisibility";
 import { publicImageRuntimeContext } from "@/integrations/public-images/runtimeContext";
-import { getBusinessUseCase } from "@/packages/classifieds-api";
+import { getBusinessUseCase, getUserAdvertiserProfilesUseCase } from "@/packages/classifieds-api";
 
-/** One read per request: metadata and the page body share it. */
-const readInvitingBusiness = cache(async (id: string): Promise<BusinessPublicData | null> => {
+/** The catalog stays up without the invite; a failure the Worker logged is not logged twice. */
+async function readOrNull<T>(read: () => Promise<T>): Promise<T | null> {
   try {
-    return await getBusinessUseCase({ id });
+    return await read();
   }
   catch (error) {
-    // The catalog stays up without the invite; a failure the Worker logged is not logged twice.
     if (!(error instanceof ClassifiedsRequestError && error.serverReportedFailure)) {
       console.error(JSON.stringify({
         event: "business.referral_invite.read_failed", ...publicImageRuntimeContext(), outcome: "failed",
@@ -24,7 +24,10 @@ const readInvitingBusiness = cache(async (id: string): Promise<BusinessPublicDat
     }
     return null;
   }
-});
+}
+
+/** One read per request: metadata and the page body share it. */
+const readInvitingBusiness = cache((id: string) => readOrNull(() => getBusinessUseCase({ id })));
 
 /** The public Business named by the link itself. Link previews use it because their readers send no cookies. */
 export async function readLinkedReferrer(linkValue: unknown): Promise<BusinessPublicData | null> {
@@ -33,10 +36,22 @@ export async function readLinkedReferrer(linkValue: unknown): Promise<BusinessPu
   return readInvitingBusiness(id);
 }
 
-/** The Business that will receive the referral: the one this browser already keeps wins over a valid link. */
-export async function readCreditedReferrer(linkValue: unknown): Promise<BusinessPublicData | null> {
+/** The Business this browser already keeps wins over a valid link, as in the proxy. */
+async function readKeptReferrer(linkValue: unknown) {
   const linked = await readLinkedReferrer(linkValue);
   const kept = (await cookies()).get(referralParameter)?.value;
   if (!linked || kept === undefined || kept === linked.id) return linked;
   return readLinkedReferrer(kept);
+}
+
+/** Names the Business that will receive the referral. A person's own Business never does, so its owner sees no invite. */
+export async function readReferralInvite(linkValue: unknown): Promise<{ referrerTitle: string; signedIn: boolean } | null> {
+  const referrer = await readKeptReferrer(linkValue);
+  if (!referrer) return null;
+  const user = await getCurrentUser();
+  if (user) {
+    const own = await readOrNull(() => getUserAdvertiserProfilesUseCase(user.uid));
+    if (!own || own.some(profile => profile.id === referrer.id)) return null;
+  }
+  return { referrerTitle: referrer.title, signedIn: user !== null };
 }

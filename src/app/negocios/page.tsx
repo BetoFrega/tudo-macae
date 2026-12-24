@@ -14,7 +14,7 @@ import {
 } from "@/features/business/businessCatalogSelection";
 import { BusinessCatalogGateway } from "@/features/business/BusinessCatalogGateway";
 import { BusinessCreationCta, BusinessReferralInvite } from "@/features/business/BusinessCreationCta";
-import { readCreditedReferrer, readLinkedReferrer } from "@/features/business/readReferralInvite";
+import { readLinkedReferrer, readReferralInvite } from "@/features/business/readReferralInvite";
 import { BusinessResults } from "@/features/business/BusinessResults";
 import { BusinessCatalogAnalytics } from "@/features/business/BusinessTracking";
 import { listBusinessCatalogPage, type BusinessCatalogPage } from "@/features/business/listBusinessCatalogPage";
@@ -23,7 +23,6 @@ import { getBusinessCatalogCategories } from "@/features/business/getBusinessCat
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Loading } from "@/components/ui/loading";
-import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { createOpenGraph } from "@/lib/socialMetadata";
 import { referralParameter } from "@tudomacae/advertiser-identity/businessReferral";
 import { SiteSearchForm } from "@/components/site-search/SiteSearchForm";
@@ -116,11 +115,6 @@ async function BusinessCatalogContent({ searchParams }: BusinessCatalogPageProps
       </div>
     </main>
   );
-}
-
-async function readReferralInvite(linkValue: string | undefined) {
-  const referrer = await readCreditedReferrer(linkValue);
-  return referrer && { referrerTitle: referrer.title, signedIn: await getCurrentUser() !== null };
 }
 
 function CatalogHeader({ selection: { category, subcategory } }: { selection: CatalogSelection }) {

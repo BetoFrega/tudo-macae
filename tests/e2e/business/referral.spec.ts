@@ -5,7 +5,6 @@ import { click, waitForHydration } from "../_helpers/click";
 import { setLocalFlag } from "../_helpers/flagship";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { confirmDisposableEmail } from "../../_helpers/auth/helpers/verificationAccounts";
-import { loginUser } from "../_helpers/auth/helpers/authentication";
 import { CreateAdPage } from "../_helpers/ads/POMs/CreateAdPage";
 import { createAdFixture } from "../_helpers/ads/createAdFixture";
 import { createProfileFixture, listProfileFixtures } from "../_helpers/advertiser-profile/profileFixtures";
@@ -13,6 +12,7 @@ import { deleteProfileFixture } from "../../_helpers/auth/db/deleteFixtureDocume
 import { makeRandomString } from "../../_helpers/makeRandomString";
 import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPresentation";
 import type { AdvertiserProfileData } from "@tudomacae/advertiser-identity/model";
+import { arriveThroughInvite, bannerLeadsToSearchAndSignIn, invitationPreviewNamesReferrer, referrerSeesPoints } from "../_helpers/business/referralArrival";
 import { captureJourneyStep as capture } from "../_helpers/journeyCapture";
 import { confirmOfferNotice, noticeWaitsForTheWeek, ownerOpensNotice, publishNoticeAds, readNoticeMail, seedNoticeBusinesses, signUpAcceptingOffersAndFavorite, unsubscribeThroughMailLink } from "../_helpers/business/offerNotice";
 
@@ -39,38 +39,14 @@ test("visitante chega pelo convite de um negócio, cria o seu e recebe o próxim
   const created: string[] = [];
   try {
     const invitation = `${referrerTitle} convidou você para o Tudo Macaé`;
-    await test.step("a prévia no WhatsApp cita quem convidou e mantém o endereço canônico", async () => {
-      const preview = await (await request.get(`/negocios?indicacao=${referrerId}`, { headers: { "user-agent": "WhatsApp/2.23.20.0" } })).text();
-      const head = preview.slice(0, preview.indexOf("</head>"));
-      expect(head).toContain(`<meta property="og:title" content="${invitation}"/>`);
-      expect(head).toMatch(/<link rel="canonical" href="[^"?]*\/negocios"\/>/u);
-    });
+    await test.step("a prévia no WhatsApp cita quem convidou e mantém o endereço canônico", () => invitationPreviewNamesReferrer(request, referrerId, invitation));
 
     await test.step("o convite guarda a indicação no navegador", async () => {
-      await page.goto(`/negocios?indicacao=${referrerId}&utm_source=whatsapp&utm_medium=indicacao&utm_campaign=convite-negocio`);
-      await expect(pageObject(page).getByRole("main")).toBeVisible();
-      expect((await page.context().cookies()).find(cookie => cookie.name === "indicacao")).toMatchObject({ value: referrerId, httpOnly: true });
+      await arriveThroughInvite(page, referrerId);
       await capture(page, testInfo, "00-visitante-chega-pelo-convite");
     });
 
-    await test.step("a faixa cita quem convidou, leva à busca e ao cadastro com a conta", async () => {
-      const banner = pageObject(page).getByRole("region", { name: invitation, exact: true });
-      const register = await waitForHydration(banner.getByRole("button", { name: "Cadastrar meu negócio", exact: true }));
-      await expect(register).toBeInViewport({ ratio: 1 });
-      await banner.getByRole("link", { name: "Procure pelo nome", exact: true }).focus();
-      await page.keyboard.press("Enter");
-      const search = pageObject(page).getByRole("main").getByRole("searchbox", { name: "O que você procura?", exact: true });
-      await expect(search).toBeFocused();
-      await expect(search).toBeInViewport({ ratio: 1 });
-
-      await click(register);
-      const dialog = pageObject(page).getByRole("dialog");
-      await click(dialog.getByRole("button", { name: "Já tem conta? Fazer login", exact: true }));
-      await dialog.getByLabel("E-mail", { exact: true }).fill(userCredentials.email);
-      await dialog.getByLabel("Senha", { exact: true }).fill(userCredentials.password);
-      await click(dialog.getByRole("button", { name: "Entrar", exact: true }));
-      await expect(page).toHaveURL(/\/minha-conta\/perfis\/novo\?origem=catalogo&entrada=referral$/u);
-    });
+    await test.step("a faixa cita quem convidou, leva à busca e ao cadastro com a conta", () => bannerLeadsToSearchAndSignIn(page, invitation, userCredentials));
 
     const businessName = `Bolos ${makeRandomString()}`;
     await test.step("o negócio criado pela pessoa indicada vê 2 de 5 passos e 10 pontos", async () => {
@@ -136,14 +112,7 @@ test("visitante chega pelo convite, anuncia grátis e dá pontos a quem convidou
     await expect(pageObject(page).getByRole("region", { name: `Próximos passos de ${businessName}` }).getByText("10 pontos", { exact: true })).toBeVisible();
     await capture(page, testInfo, "14-anunciou-pelo-convite");
 
-    const guide = await browser.newContext({ baseURL: new URL(page.url()).origin });
-    try {
-      const guidePage = await guide.newPage();
-      await loginUser(guidePage, verifiedUserCredentials);
-      await guidePage.goto("/minha-conta/perfis");
-      await expect(pageObject(guidePage).getByRole("region", { name: `Próximos passos de ${referrer.title}` }).getByText("10 pontos", { exact: true })).toBeVisible();
-    }
-    finally { await guide.close(); }
+    await referrerSeesPoints(browser, new URL(page.url()).origin, verifiedUserCredentials, referrer.title);
   }
   finally {
     const created = (await listProfileFixtures(userCredentials)).map(profile => profile.id);

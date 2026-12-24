@@ -3,17 +3,11 @@
 import Link from "next/link";
 import { Badge } from "@tudomacae/react-primitives/badge";
 import { Button } from "@tudomacae/react-primitives/button";
-import {
-  TableBody,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@tudomacae/react-primitives/table";
 import { formatSaoPauloDate } from "@tudomacae/civil-time";
 import { ContactDetails, OwnerDetails } from "@/components/admin-list/AdminListCells";
 import { AdminListControls, AdminListMore } from "@/components/admin-list/AdminListControls";
 import { ModerationBadge } from "@/features/moderation/ModerationBadge";
-import { StackedCell, StackedRow, StackedTable } from "@/components/admin-list/StackedTable";
+import { StackedBody, StackedCell, StackedHead, StackedHeader, StackedRow, StackedTable } from "@/components/admin-list/StackedTable";
 import { matchesSearch } from "@/components/admin-list/matchesSearch";
 import type { OwnerAccount } from "@/components/admin-list/ownerAccount";
 import { useAdminList, type AdminListFilter } from "@/components/admin-list/useAdminList";
@@ -51,17 +45,15 @@ export function AdminAdvertiserProfileList({ profiles }: { profiles: AdminProfil
       <AdminListControls list={list} searchLabel="Buscar por nome, dono ou telefone" filterLabel="Filtrar perfis" noun={["perfil", "perfis"]} />
       {list.total > 0 && (
         <StackedTable>
-          <TableHeader>
-            <TableRow>
-              <TableHead scope="col">Título</TableHead>
-              <TableHead scope="col">Dono</TableHead>
-              <TableHead scope="col">Contato</TableHead>
-              <TableHead scope="col">Data de Criação</TableHead>
-              <TableHead scope="col">Última Atualização</TableHead>
-              <TableHead scope="col">Ações</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
+          <StackedHeader>
+            <StackedHead>Título</StackedHead>
+            <StackedHead>Dono</StackedHead>
+            <StackedHead>Contato</StackedHead>
+            <StackedHead>Data de Criação</StackedHead>
+            <StackedHead>Última Atualização</StackedHead>
+            <StackedHead>Ações</StackedHead>
+          </StackedHeader>
+          <StackedBody>
             {list.visible.map(profile => (
               <StackedRow key={profile.id}>
                 <StackedCell label="Título" className="@3xl:max-w-xs">
@@ -101,7 +93,7 @@ export function AdminAdvertiserProfileList({ profiles }: { profiles: AdminProfil
                 </StackedCell>
               </StackedRow>
             ))}
-          </TableBody>
+          </StackedBody>
         </StackedTable>
       )}
       <AdminListMore list={list} />

@@ -2,19 +2,13 @@
 
 import Link from "next/link";
 import { Badge } from "@tudomacae/react-primitives/badge";
-import {
-  TableBody,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@tudomacae/react-primitives/table";
 import type { AdStatus } from "@tudomacae/ads/types";
 import { ModerationBadge } from "@/features/moderation/ModerationBadge";
 import { formatSaoPauloDate } from "@tudomacae/civil-time";
 import { Button } from "@tudomacae/react-primitives/button";
 import { ContactDetails, OwnerDetails } from "@/components/admin-list/AdminListCells";
 import { AdminListControls, AdminListMore } from "@/components/admin-list/AdminListControls";
-import { StackedCell, StackedRow, StackedTable } from "@/components/admin-list/StackedTable";
+import { StackedBody, StackedCell, StackedHead, StackedHeader, StackedRow, StackedTable } from "@/components/admin-list/StackedTable";
 import { matchesSearch } from "@/components/admin-list/matchesSearch";
 import type { OwnerAccount } from "@/components/admin-list/ownerAccount";
 import { useAdminList, type AdminListFilter } from "@/components/admin-list/useAdminList";
@@ -55,19 +49,17 @@ export function AdminAdList({ ads, canModerate }: { ads: AdminAd[]; canModerate:
       <AdminListControls list={list} searchLabel="Buscar por título, anunciante, dono ou telefone" filterLabel="Filtrar anúncios" noun={["anúncio", "anúncios"]} />
       {list.total > 0 && (
         <StackedTable>
-          <TableHeader>
-            <TableRow>
-              <TableHead scope="col">Anúncio</TableHead>
-              <TableHead scope="col">Anunciante</TableHead>
-              <TableHead scope="col">Dono</TableHead>
-              <TableHead scope="col">Contato</TableHead>
-              <TableHead scope="col">Categoria</TableHead>
-              <TableHead scope="col">Data de Criação</TableHead>
-              <TableHead scope="col">Status</TableHead>
-              {canModerate && <TableHead scope="col">Ações</TableHead>}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
+          <StackedHeader>
+            <StackedHead>Anúncio</StackedHead>
+            <StackedHead>Anunciante</StackedHead>
+            <StackedHead>Dono</StackedHead>
+            <StackedHead>Contato</StackedHead>
+            <StackedHead>Categoria</StackedHead>
+            <StackedHead>Data de Criação</StackedHead>
+            <StackedHead>Status</StackedHead>
+            {canModerate && <StackedHead>Ações</StackedHead>}
+          </StackedHeader>
+          <StackedBody>
             {list.visible.map(ad => (
               <StackedRow key={ad.id}>
                 <StackedCell label="Anúncio" className="@3xl:max-w-xs">
@@ -134,7 +126,7 @@ export function AdminAdList({ ads, canModerate }: { ads: AdminAd[]; canModerate:
                 )}
               </StackedRow>
             ))}
-          </TableBody>
+          </StackedBody>
         </StackedTable>
       )}
       <AdminListMore list={list} />

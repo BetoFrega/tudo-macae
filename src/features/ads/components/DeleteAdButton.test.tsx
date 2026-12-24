@@ -21,3 +21,16 @@ test.each([
 
   expect(push).toHaveBeenLastCalledWith(destination);
 });
+
+test("a refusal that no reason solves shows only its explanation", async () => {
+  push.mockClear();
+  vi.mocked(deleteAd).mockResolvedValue({ success: false, reasonRequired: false, error: "Este perfil está na lixeira." });
+  render(<DeleteAdButton adId="ad-1" />);
+
+  await userEvent.click(screen.getByRole("button", { name: "Excluir" }));
+  await userEvent.click(screen.getByRole("button", { name: "Excluir" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Este perfil está na lixeira.");
+  expect(screen.queryByLabelText("Motivo")).not.toBeInTheDocument();
+  expect(push).not.toHaveBeenCalled();
+});

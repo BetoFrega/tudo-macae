@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vitest";
 import z from "zod";
+import { createApiWorker } from "../index";
 import { router } from "../lib/trpcRouter";
 import { start, serviceToken, authenticationDatabase, emails } from "./authenticationRuntimeHarness";
 
@@ -148,6 +149,38 @@ test("a role change answers before its notice reaches the administrators", async
   delivery.resolve();
   await Promise.all(background);
   expect(sendMail).toHaveBeenCalledWith(expect.objectContaining({ to: "admin@example.com" }), { afterResponse: true });
+});
+
+test("a notice sent after the response does not lose the time that the request took", async () => {
+  const worker = await start();
+  const admin = await signup(worker, "admin@example.com");
+  const target = await signup(worker, "target@example.com");
+  const database = await authenticationDatabase();
+  await database.prepare("UPDATE user SET claims=? WHERE id=?").bind(JSON.stringify({ admin: true }), admin.uid).run();
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const background: Promise<unknown>[] = [];
+  // Only the clock is simulated: after 3.9 seconds, mail that the response waits for would have 100 ms.
+  const sendMail = vi.fn(() => new Promise<void>(resolve => setTimeout(resolve, 400)));
+  const api = createApiWorker({ sendMail });
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const slowFlag = async () => {
+      vi.setSystemTime(Date.now() + 3900);
+      return { value: true };
+    };
+    const env = { AUTHENTICATION_DB: database, BETTER_AUTH_SECRET: "disposable-test-secret-longer-than-thirty-two-characters", EMAIL_FROM: "aviso@example.com",
+      PUBLIC_APP_ORIGIN: "http://authentication.test", WORKERS_ENVIRONMENT: "production", FLAGS: { getBooleanDetails: slowFlag } } as unknown as Env;
+    const request = new Request("http://authentication.test/api/trpc/updateRoles", { method: "POST", body: JSON.stringify({ uid: target.uid, patch: { admin: true } }),
+      headers: { "content-type": "application/json", "origin": "http://authentication.test", "cookie": admin.cookie } });
+    const response = await api.fetch(request, env, { waitUntil: (work: Promise<unknown>) => void background.push(work) } as unknown as ExecutionContext);
+    expect(response.status, await response.clone().text()).toBe(200);
+    await Promise.all(background);
+    expect(sendMail).toHaveBeenCalled();
+    expect(warn.mock.calls.filter(([line]) => String(line).includes("administrator_change_notice_failed"))).toEqual([]);
+  }
+  finally {
+    vi.useRealTimers();
+  }
 });
 
 test("role administration keeps unrelated claims and revokes sessions on removal", async () => {

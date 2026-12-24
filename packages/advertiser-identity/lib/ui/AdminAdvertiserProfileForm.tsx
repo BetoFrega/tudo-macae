@@ -32,6 +32,7 @@ import {
 import { AdvertiserProfileSharedFields } from "./AdvertiserProfileSharedFields";
 import { useOpenedRevision } from "./useOpenedRevision";
 import { useProfilePhoto } from "./useProfilePhoto";
+import { useSavingLock } from "./useSavingLock";
 
 type FormValues = AdminAdvertiserProfileFormValues;
 
@@ -87,7 +88,6 @@ export default function AdminAdvertiserProfileForm({
   renderDeletion,
 }: AdminAdvertiserProfileFormProps) {
   const isClaimable = mode === "create-claimable" || initialData.claimable === true;
-  const [loading, setLoading] = useState(false);
   const pendingAreaSelection = usePendingAreaSelection();
   const {
     fileInputRef,
@@ -101,6 +101,7 @@ export default function AdminAdvertiserProfileForm({
     uploadError,
     uploadPhoto,
   } = useProfilePhoto(initialData.photoURL);
+  const { loading, fieldsLocked, setLoading, startLeaving } = useSavingLock(hasPendingPhotoUpload);
   const [duplicates, setDuplicates] = useState<{ id: string; title: string }[]>([]);
   const [duplicateConfirmationToken, setDuplicateConfirmationToken] = useState<string>();
   const [verifySource, setVerifySource] = useState(mode === "create-claimable");
@@ -124,6 +125,7 @@ export default function AdminAdvertiserProfileForm({
   );
 
   const finishSuccessfulSubmission = () => {
+    startLeaving();
     router.push("/admin/perfis");
     router.refresh();
   };
@@ -162,14 +164,12 @@ export default function AdminAdvertiserProfileForm({
         return;
       }
       adoptSaved(result.revision);
+      // The key identifies the save together with its revision, so the next save is another operation.
+      operationKey.current = crypto.randomUUID();
 
       if (photoFile) {
         const target = { profileId: result.profileId, revision: result.revision };
-        if (!await uploadPhoto(target)) {
-          // The form stays open, and its next save is another operation. Any other repeated click must stay a repetition.
-          operationKey.current = crypto.randomUUID();
-          return;
-        }
+        if (!await uploadPhoto(target)) return;
       }
 
       finishSuccessfulSubmission();
@@ -240,7 +240,7 @@ export default function AdminAdvertiserProfileForm({
             {hasPendingPhotoUpload && (
               <p className="text-sm text-muted-foreground">Os dados do perfil já foram salvos. Conclua o envio da foto para voltar à edição.</p>
             )}
-            <fieldset className="space-y-6" disabled={hasPendingPhotoUpload}>
+            <fieldset className="space-y-6" disabled={fieldsLocked}>
               <AdvertiserProfileSharedFields
                 categories={categories}
                 {...pendingAreaSelection.fieldProps}
@@ -249,7 +249,7 @@ export default function AdminAdvertiserProfileForm({
             {isClaimable && (
               <AdminAdvertiserProfileSourceFields
                 control={form.control}
-                disabled={hasPendingPhotoUpload}
+                disabled={fieldsLocked}
                 showVerifySource={mode === "edit"}
                 verifySource={verifySource}
                 onVerifySourceChange={setVerifySource}

@@ -18,8 +18,8 @@ const systemActors: Partial<Record<string, string>> = {
   "identity-trash-purge": "Sistema, ao fim do prazo da lixeira",
   "content-report": "Sistema, após denúncia identificada de imagem íntima",
 };
-/** Nothing in these reached or concerned the owner. */
-const withoutOwnerNotice: readonly AdministrativeOperation[] = ["request_review", "close_reports"];
+/** A review request goes to the administrators, and closing reports concerns the owner only when it confirms a hide, which names its rule. */
+const concernsOwner = ({ operation, rule }: AdministrativeHistoryEntry) => operation !== "request_review" && (operation !== "close_reports" || rule !== undefined);
 const deleted: readonly AdministrativeOperation[] = ["delete_ad", "delete_profile"];
 
 function accountName(account: HistoryAccount | undefined, id: string) {
@@ -59,7 +59,7 @@ export function AdministrativeHistoryList({ items }: { items: AdministrativeHist
           </p>
           {entry.rule && <p>{`Regra: ${moderationRules[entry.rule]}`}</p>}
           {entry.reason && <p className="whitespace-pre-line">{`${entry.operation === "request_review" ? "Mensagem" : "Motivo"}: ${entry.reason}`}</p>}
-          {entry.ownerNotified === false && !withoutOwnerNotice.includes(entry.operation) && (
+          {entry.ownerNotified === false && concernsOwner(entry) && (
             <p className="text-sm">
               {entry.noticeWithheld ? "O dono não foi avisado, porque a lei proíbe o aviso." : "Ninguém foi avisado, porque não havia dono."}
             </p>

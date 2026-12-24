@@ -56,6 +56,25 @@ test("sending with identification needs an account with a confirmed address, and
   expect(actions.submitIdentifiedReport).toHaveBeenCalledWith({ submissionId: expect.any(String) as string, kind: "ad", id: "bike", category: "intimate", text: "Sou eu", name: "Ana" });
 });
 
+test("answers corrected after a failed attempt are sent as another report", async () => {
+  const user = userEvent.setup();
+  const failed = { success: false, error: "Tente novamente." };
+  actions.submitAnonymousReport.mockResolvedValue(failed);
+  actions.submitIdentifiedReport.mockResolvedValue(failed);
+  render(form({ emailVerified: true }));
+  await user.click(screen.getByRole("radio", { name: "Imagem íntima publicada sem autorização" }));
+  await user.click(screen.getByRole("radio", { name: /Sem me identificar/u }));
+  await user.type(screen.getByLabelText("O que está errado?"), "Sou eu");
+  await user.click(send());
+  await user.type(await screen.findByLabelText("O que está errado?"), " na foto");
+  await user.click(send());
+  await user.click(screen.getByRole("radio", { name: /Com meu nome e e-mail/u }));
+  await user.type(screen.getByLabelText("Seu nome"), "Ana");
+  await user.click(send());
+  const sent = [...actions.submitAnonymousReport.mock.calls, ...actions.submitIdentifiedReport.mock.calls].map(([report]) => (report as { submissionId: string }).submissionId);
+  expect([sent.length, new Set(sent).size]).toEqual([3, 3]);
+});
+
 test("leaving to confirm the address keeps the answers for the return, once and for the same content", async () => {
   const user = userEvent.setup();
   const first = render(form({ emailVerified: false }));

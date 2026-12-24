@@ -41,17 +41,21 @@ export default function AdminLayout({
   );
 }
 
+type NavigationItems = React.ComponentProps<typeof AreaNavigation>["items"];
+const AdminNavigation = ({ items }: { items: NavigationItems }) => <AreaNavigation items={items} label="Navegação da Administração" />;
+
 /** Reports already received still need a decision after the release closes. */
-async function reportsListed() {
-  return await contentReportsVisible() || await readOpenReports().then(({ groups }) => groups.length > 0, () => false);
+export async function OpenReportsNavigation({ items }: { items: NavigationItems }) {
+  const listed = await readOpenReports().then(({ groups }) => groups.length > 0, () => false);
+  return <AdminNavigation items={listed ? [reportsNavigationItem, ...items] : items} />;
 }
 
 export async function AdminLayoutContent({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
   if (!user.isAdmin) return forbidden();
-  const [history, reports] = await Promise.all([contentModerationVisible(), reportsListed()]);
-  const items = [...(reports ? [reportsNavigationItem] : []), ...adminNavigationItems, ...(history ? [historyNavigationItem] : [])];
+  const [history, reports] = await Promise.all([contentModerationVisible(), contentReportsVisible()]);
+  const items = [...adminNavigationItems, ...(history ? [historyNavigationItem] : [])];
 
   return (
     <div className="@container">
@@ -69,7 +73,9 @@ export async function AdminLayoutContent({ children }: { children: React.ReactNo
             @3xl:w-64 @3xl:shrink-0
           "
           >
-            <AreaNavigation items={items} label="Navegação da Administração" />
+            {reports
+              ? <AdminNavigation items={[reportsNavigationItem, ...items]} />
+              : <Suspense fallback={<AdminNavigation items={items} />}><OpenReportsNavigation items={items} /></Suspense>}
           </aside>
           <main className="min-w-0 flex-1">{children}</main>
         </div>

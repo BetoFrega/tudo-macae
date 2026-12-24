@@ -81,6 +81,8 @@ export interface ContentReportStore {
   submit(ref: Reference, id: string, create: (target: ModerationTarget | null) => ContentReport): Promise<StoredContentReport | null>;
   /** Every report of one content still kept, open or closed. */
   ofTarget(ref: Reference): Promise<StoredContentReport[]>;
+  /** Whether an administrator put the content back on the site at or after `since`. */
+  restoredSince(ref: Reference, since: number): Promise<boolean>;
   open(): Promise<{ report: StoredContentReport; state: ReportedContentState }[]>;
   /** The most reports one `close` accepts. */
   closeLimit: number;
@@ -128,8 +130,8 @@ function receivedNotices(content: Reference & { title: string }, category: Repor
   ];
 }
 
-const isSameReport = (stored: StoredContentReport, { kind, id, category }: z.output<typeof anonymousReportSchema>, accountId: string | undefined) =>
-  !stored.closed && stored.targetKind === kind && stored.targetId === id && stored.category === category && stored.reporter?.accountId === accountId;
+const isSameReport = (stored: StoredContentReport, { kind, id, category, text }: z.output<typeof anonymousReportSchema>, accountId: string | undefined) =>
+  !stored.closed && stored.targetKind === kind && stored.targetId === id && stored.category === category && stored.text === text && stored.reporter?.accountId === accountId;
 
 const closed = (report: StoredContentReport, at: number, outcome: ReportOutcome): StoredContentReport =>
   ({ ...report, closed: { at, outcome }, expiresAt: at + (report.category === "child_safety" ? childSafetyRetentionMs : reportRetentionMs) });
@@ -163,10 +165,13 @@ export function createContentReports(dependencies: {
 }) {
   const { store, now } = dependencies;
 
-  /** Content on the site after a decision on this account's report was kept or restored by an administrator, so the same account must not take it down again. */
+  /** Content that an administrator kept or restored after this account reported it must not leave again at its request, even before the reports are closed. */
   async function mayHide(ref: Reference, category: ReportCategory, accountId: string | undefined) {
     if (category !== "intimate" || !accountId) return false;
-    return !(await store.ofTarget(ref)).some(report => report.category === "intimate" && report.closed && report.closed.outcome !== "removed" && report.reporter?.accountId === accountId);
+    const earlier = (await store.ofTarget(ref)).filter(report => report.category === "intimate" && report.reporter?.accountId === accountId);
+    if (earlier.length === 0) return true;
+    if (earlier.some(({ closed }) => closed && closed.outcome !== "removed")) return false;
+    return !await store.restoredSince(ref, Math.min(...earlier.map(({ createdAt }) => createdAt)));
   }
 
   async function admit(accountId: string | undefined) {
@@ -188,8 +193,8 @@ export function createContentReports(dependencies: {
     });
     if (repeated && !isSameReport(repeated, value, accountId)) throw new ModerationError("changed");
     const hidden = hides ? await dependencies.hide(ref) : null;
-    if (repeated) return { hidden };
-    await dependencies.notify(receivedNotices({ ...ref, title }, category, accountId, { hidden: hidden !== null, ...(hides && !hidden ? { hideFailed: true } : {}) }));
+    // A repeat means that the first answer never arrived, and its notices may have been lost with it: a second e-mail costs less than none.
+    await dependencies.notify(receivedNotices({ ...ref, title: repeated?.title ?? title }, category, accountId, { hidden: hidden !== null, ...(hides && !hidden ? { hideFailed: true } : {}) }));
     return { hidden };
   }
 

@@ -8,6 +8,7 @@ import { hasCompletedPublication, visibleAdImages } from "@tudomacae/ads/visibil
 import type { ClassifiedsPersistence, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import { asBody } from "@tudomacae/classifieds-persistence/records";
 import { data } from "./classifiedsAdsRecords";
+import { readBusinessCatalogSnapshot } from "./classifiedsBusinessCatalog";
 import { identityDeletionAuditId } from "./classifiedsD1IdentityDeletion";
 import { allRecords, jsonValue, moderationSchema, parseStored, profileData } from "./classifiedsSupport";
 
@@ -105,6 +106,12 @@ export function createClassifiedsModerationStore(persistence: ClassifiedsPersist
       return (await allRecords(persistence, { kind: "ad", profileId: businessId })).items.map(record => record.id);
     },
   };
+}
+
+/** Read only for a second report by one account, so it takes the whole namespace. */
+export async function restoredSince(persistence: Pick<ClassifiedsPersistence, "page">, ref: { kind: ModerationTargetKind; id: string }, since: number) {
+  const { items } = await readBusinessCatalogSnapshot(() => allRecords(persistence, { kind: "audit", namespace: moderationAuditNamespace }));
+  return items.some(({ body }) => body.operation === "restore" && body.targetKind === ref.kind && body.targetId === ref.id && Number(body.createdAt) >= since);
 }
 
 /** The path of every photo the public could open while the target was visible; a Negócio's include those of its ads. */

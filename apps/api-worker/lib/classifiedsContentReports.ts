@@ -66,11 +66,16 @@ export function createClassifiedsContentReports(dependencies: Dependencies) {
       }
     },
   });
+  /** A stored report must reach its hide and its notices even when the web client stops waiting for the answer. */
+  function outliveRequest<Result>(work: Promise<Result>) {
+    dependencies.waitUntil?.(work.catch(() => undefined));
+    return work;
+  }
   return {
     listOpen: reports.listOpen,
-    submitAnonymous: reports.submitAnonymous,
+    submitAnonymous: (input: unknown) => outliveRequest(reports.submitAnonymous(input)),
     async write(operation: ClassifiedsWriteOperation, input: unknown, actor: ClassifiedsActor) {
-      if (operation === "reports.submitIdentified") return reports.submitIdentified(actor, input);
+      if (operation === "reports.submitIdentified") return outliveRequest(reports.submitIdentified(actor, input));
       if (operation === "reports.close") return reports.close(actor, input);
     },
   };

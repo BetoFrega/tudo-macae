@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { renderToStaticMarkup } from "react-dom/server";
+import { prerender } from "react-dom/static";
 import AdminLayout, { AdminLayoutContent } from "./layout";
 
 /**
@@ -70,7 +70,8 @@ describe("the admin gate", () => {
     currentUser.value = { isAdmin: true, isEditor: false };
     Object.assign(released, state);
 
-    const markup = renderToStaticMarkup(await renderContent());
+    const { prelude } = await prerender(await renderContent());
+    const markup = await new Response(prelude).text();
     expect([markup.includes("/admin/historico"), markup.includes("/admin/denuncias")]).toEqual(links);
   });
 

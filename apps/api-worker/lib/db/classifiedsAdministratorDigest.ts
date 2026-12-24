@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { AdministratorDigestStore, NoticeFailure } from "@tudomacae/advertiser-identity/administratorDigest";
 import type { ClassifiedsPersistence, StoredRecord } from "@tudomacae/classifieds-persistence";
-import { asBody } from "@tudomacae/classifieds-persistence/records";
+import { asBody, persistenceLimits } from "@tudomacae/classifieds-persistence/records";
 import { readBusinessCatalogSnapshot } from "./classifiedsBusinessCatalog";
 import { readOpenReports } from "./classifiedsContentReports";
 import { allRecords, jsonValue, parseStored, profileData } from "./classifiedsSupport";
@@ -72,8 +72,8 @@ export function createClassifiedsAdministratorDigestStore(persistence: Classifie
 
 /** Keeps the notices that failed for the next daily digest. No address is stored. */
 export async function recordNoticeFailures(persistence: ClassifiedsPersistence, failures: NoticeFailure[], newId: () => string) {
-  await persistence.transact(null, async (tx) => {
-    await Promise.all(failures.map(async (failure) => {
+  for (let start = 0; start < failures.length; start += persistenceLimits.commands) await persistence.transact(null, async (tx) => {
+    await Promise.all(failures.slice(start, start + persistenceLimits.commands).map(async (failure) => {
       const id = newId();
       await tx.read("audit", id, failureNamespace);
       tx.put({ kind: "audit", namespace: failureNamespace, id, body: asBody(jsonValue({ ...failure, createdAt: failure.at, expiresAt: failure.at + failureRetentionMs })) });

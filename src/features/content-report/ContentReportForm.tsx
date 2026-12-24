@@ -68,7 +68,7 @@ export function ContentReportForm({ kind, id, account }: { kind: ModerationTarge
   const [invalid, setInvalid] = useState<Field>();
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
-  const [submissionId] = useState(() => crypto.randomUUID());
+  const attempt = useRef<{ id: string; report: string }>(undefined);
   const form = useRef<HTMLFormElement>(null);
   const blocked = mode === "identified" && account?.emailVerified !== true;
 
@@ -84,6 +84,13 @@ export function ContentReportForm({ kind, id, account }: { kind: ModerationTarge
     setInvalid(current => (current === field ? undefined : current));
   };
 
+  /** The same answers repeat their submission, which the server stores once; corrected answers are another report. */
+  function submissionIdOf(report: object) {
+    const sent = JSON.stringify(report);
+    if (attempt.current?.report !== sent) attempt.current = { id: crypto.randomUUID(), report: sent };
+    return attempt.current.id;
+  }
+
   async function send() {
     const missing = missingField(answers);
     setInvalid(missing);
@@ -93,7 +100,7 @@ export function ContentReportForm({ kind, id, account }: { kind: ModerationTarge
       return;
     }
     setSending(true);
-    const report = { submissionId, kind, id, category, text };
+    const report = { submissionId: submissionIdOf(answers), kind, id, category, text };
     const result = await (mode === "identified" ? submitIdentifiedReport({ ...report, name }) : submitAnonymousReport(report))
       .catch((failure: unknown) => {
         unstable_rethrow(failure);

@@ -4,7 +4,7 @@ import type { ModerationTargetKind } from "@tudomacae/advertiser-identity/modera
 import type { ClassifiedsPersistence, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import { asBody, persistenceLimits } from "@tudomacae/classifieds-persistence/records";
 import { readBusinessCatalogSnapshot } from "./classifiedsBusinessCatalog";
-import { readModerationTarget, recordModerationAudit } from "./classifiedsModeration";
+import { readModerationTarget, recordModerationAudit, restoredSince } from "./classifiedsModeration";
 import { allRecords, jsonValue, parseStored } from "./classifiedsSupport";
 
 /** An audit, so the hourly expiry deletes a closed report once its `expiresAt` passes. */
@@ -48,6 +48,7 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
       return value && { ...parseStored(schema, value), id };
     },
     ofTarget: async ({ kind, id }) => (await reports(persistence)).filter(report => report.targetKind === kind && report.targetId === id),
+    restoredSince: (ref, since) => restoredSince(persistence, ref, since),
     async open() {
       const open = await readOpenReports(persistence);
       const states = new Map(await Promise.all([...new Map(open.map(({ targetKind: kind, targetId: id }) => [`${kind}:${id}`, { kind, id }]))]

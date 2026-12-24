@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 import { createClassifiedsCapabilities, createClassifiedsPersistence } from "../classifieds";
 import { administratorDigestMail } from "../lib/administratorDigestMail";
 import { searchChangesOf } from "../lib/siteSearchChanges";
-import { createClassifiedsAdministratorDigestStore } from "../lib/db/classifiedsAdministratorDigest";
+import { createClassifiedsAdministratorDigestStore, recordNoticeFailures } from "../lib/db/classifiedsAdministratorDigest";
 import { now, profile, category, save, adminActor, classifiedsDatabase } from "./classifiedsRuntimeHarness";
 
 const reader = { ...adminActor, uid: "reader", admin: false, editor: false, emailVerified: true };
@@ -10,7 +10,7 @@ const accounts = new Map([["owner", { email: "dono@example.com" }], ["reader", {
 const content = { kind: "business" as const, id: "profile" };
 const day = 24 * 60 * 60 * 1000;
 
-async function compose(gates: { moderationReleased?: () => Promise<boolean>; reportsReleased?: () => Promise<boolean>; admitReport?: () => Promise<boolean> } = { reportsReleased: async () => true, admitReport: async () => true }) {
+async function compose(gates: { moderationReleased?: () => Promise<boolean>; reportsReleased?: () => Promise<boolean>; admitReport?: () => Promise<boolean>; waitUntil?: (work: Promise<unknown>) => void } = { reportsReleased: async () => true, admitReport: async () => true }) {
   const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase(), observe: () => undefined });
   const mails: { to: string; subject: string; text: string }[] = [];
   const as = (actor?: typeof reader) => createClassifiedsCapabilities({ persistence, ...(actor ? { actor } : {}), correlationId: crypto.randomUUID(), now: () => now, offeringFlag: async () => "enabled" as const,
@@ -115,6 +115,33 @@ test("sixteen reports of one content close together and a repeated submission st
   await admin.write("reports.close", { ...content, state: "visible", reports: group!.reports.map(report => report.id), reason: "Sem indício de golpe" });
   expect(await admin.read("reports.open", null)).toEqual([]);
   expect((await persistence.page({ kind: "audit", namespace: "content_moderation" })).items).toHaveLength(1);
+});
+
+test("the notices of a stored report do not depend on the client that waits for its answer", async () => {
+  await save(profile(), category("category"));
+  const background: Promise<unknown>[] = [];
+  const { reader, mails } = await compose({ reportsReleased: async () => true, admitReport: async () => true, waitUntil: work => void background.push(work) });
+  void reader.write("reports.submitIdentified", { submissionId: crypto.randomUUID(), ...content, category: "intimate", name: "Ana", text: "Sou eu na foto" });
+  await vi.waitFor(() => expect(background).not.toHaveLength(0));
+  expect(mails).toEqual([]);
+  for (let index = 0; index < background.length; index += 1) await background[index];
+  expect(mails.map(mail => mail.to).sort()).toEqual(["admin@example.com", "dono@example.com", "leitora@example.com"]);
+});
+
+test("content restored before its report is closed stays on the site when the same account reports it again", async () => {
+  await save(profile(), category("category"));
+  const { reader, admin } = await compose();
+  const report = () => reader.write("reports.submitIdentified", { submissionId: crypto.randomUUID(), ...content, category: "intimate", name: "Ana", text: "Sou eu na foto" });
+  await report();
+  await admin.write("moderation.restore", { ...content, reason: "A imagem não é íntima" });
+  expect(await report()).toEqual({ hidden: null });
+  expect(await admin.read("reports.open", null)).toMatchObject([{ state: "visible", reports: [{}, {}] }]);
+});
+
+test("more failed notices than one commit accepts all reach the daily digest", async () => {
+  const { persistence } = await compose();
+  await recordNoticeFailures(persistence, Array.from({ length: 17 }, () => ({ reported: { kind: "ad" as const, title: "Anúncio" }, audience: "reporter" as const, at: now })), () => crypto.randomUUID());
+  expect((await createClassifiedsAdministratorDigestStore(persistence).readSince(now - 1)).noticeFailures).toHaveLength(17);
 });
 
 test("a receipt that fails reaches the administrators through the daily digest", async () => {

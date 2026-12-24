@@ -85,13 +85,15 @@ test("the queue groups reports by content, the legal deadline first", async () =
   expect((await reports.listOpen())[1]!.reports[0]).not.toHaveProperty("reporter");
 });
 
-test("sending the same form again finds its report, retries the hide and tells nobody twice", async () => {
+test("sending the same form again finds its report, retries the hide and sends the receipts again", async () => {
   const { state, dependencies } = contentReportFixture();
   await createContentReports({ ...dependencies, hide: async () => null }).submitIdentified(reader, intimate);
   expect(state.notices).toMatchObject([{ event: "urgent", hidden: false, hideFailed: true }, { event: "received" }]);
   const reports = createContentReports(dependencies);
   expect((await reports.submitIdentified(reader, intimate)).hidden).not.toBeNull();
-  expect([state.reports.length, state.notices.length, state.hides.length]).toEqual([1, 2, 1]);
+  expect([state.reports.length, state.hides.length]).toEqual([1, 1]);
+  expect(state.notices.slice(2)).toEqual([{ ...ad, title: "Bicicleta", event: "urgent", category: "intimate", hidden: true }, { ...ad, title: "Bicicleta", event: "received", accountId: "reader" }]);
+  await expect(reports.submitIdentified(reader, { ...intimate, text: "Outro texto" })).rejects.toMatchObject({ code: "changed" });
   await expect(reports.submitIdentified({ ...reader, uid: "other" }, intimate)).rejects.toMatchObject({ code: "changed" });
   await expect(reports.submitIdentified(reader, { ...intimate, id: "boat" })).rejects.toMatchObject({ code: "changed" });
   expect(state.hides).toHaveLength(1);
@@ -105,6 +107,18 @@ test("an account whose report was upheld cannot hide the content again after an 
   await reports.close(admin, close([second], "hidden"));
   delete state.target!.moderation;
   expect((await reports.submitIdentified(reader, { ...intimate, submissionId: third })).hidden).toBeNull();
+});
+
+test("an account cannot hide the content again between its restoration and the end of its report", async () => {
+  const { state, dependencies } = contentReportFixture();
+  const reports = createContentReports(dependencies);
+  await reports.submitIdentified(reader, intimate);
+  // Still open and never restored: a later report may repeat a hide that failed.
+  expect((await reports.submitIdentified(reader, { ...intimate, submissionId: third })).hidden).not.toBeNull();
+  state.restoredAt = ++state.at;
+  expect((await reports.submitIdentified(reader, { ...intimate, submissionId: fourth })).hidden).toBeNull();
+  expect((await reports.submitIdentified(reader, intimate)).hidden).toBeNull();
+  expect(state.hides).toHaveLength(2);
 });
 
 test("a decision that keeps a preventive hide gives the owner its reason, unless the law forbids", async () => {

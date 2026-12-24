@@ -13,14 +13,18 @@ test("says when a decision reached nobody and why", () => {
         { ...decision, id: "ownerless", operation: "delete_profile", ownerNotified: false },
         { ...decision, id: "failed", operation: "delete_profile", ownerNotified: true, noticeFailed: true },
         { ...decision, id: "review", operation: "request_review", ownerNotified: false, noticeFailed: true },
+        { ...decision, id: "confirmed", operation: "close_reports", rule: "adult", ownerNotified: false, noticeWithheld: true },
+        { ...decision, id: "closed", operation: "close_reports", ownerNotified: false },
         { ...decision, id: "delivered", operation: "delete_profile", ownerNotified: true },
       ]}
     />,
   );
-  const [withheld, ownerless, failed, review, delivered] = screen.getAllByRole("listitem");
+  const [withheld, ownerless, failed, review, confirmed, closed, delivered] = screen.getAllByRole("listitem");
   expect(withheld).toHaveTextContent("O dono não foi avisado, porque a lei proíbe o aviso.");
   expect(ownerless).toHaveTextContent("Ninguém foi avisado, porque não havia dono.");
   expect(failed).toHaveTextContent("O e-mail ao dono não foi entregue.");
   expect(review).toHaveTextContent("O e-mail não chegou a algum administrador.");
+  expect(confirmed).toHaveTextContent("O dono não foi avisado, porque a lei proíbe o aviso.");
+  expect(closed).not.toHaveTextContent(/avisad|entregue/u);
   expect(delivered).not.toHaveTextContent(/avisad|entregue/u);
 });

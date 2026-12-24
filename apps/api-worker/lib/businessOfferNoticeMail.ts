@@ -1,11 +1,6 @@
 import type { OfferNoticeMessage } from "@tudomacae/advertiser-identity/businessOfferNotice";
 import { escapeHtml, type BusinessClaimMail } from "./businessClaimMail";
 
-/** Site path of the confirmation page the "parar de receber" link opens; only its button revokes consent, because scanners follow links. */
-export function offersUnsubscribePath(token: string) {
-  return `/ofertas/parar/${encodeURIComponent(token)}`;
-}
-
 /**
  * The fixed new-ad notice: the owner chooses only the Ad, never the text, so a Business cannot use it
  * to write anything else to the people who favorited it. The product owner approves changes to this text.
@@ -15,7 +10,8 @@ export function offerNoticeMail(message: OfferNoticeMessage, publicOrigin: strin
   adUrl.searchParams.set("utm_source", "aviso-favoritos");
   adUrl.searchParams.set("utm_medium", "email");
   const photoUrl = message.ad.photoPath && new URL(`/api/classifieds/photos/public/${encodeURIComponent(message.ad.photoPath)}?w=640`, publicOrigin).href;
-  const unsubscribeUrl = new URL(offersUnsubscribePath(message.unsubscribeToken), publicOrigin).href;
+  // The link opens a confirmation page; only its button revokes consent, because scanners follow links.
+  const unsubscribeUrl = new URL(`/ofertas/parar/${encodeURIComponent(message.unsubscribeToken)}`, publicOrigin).href;
   const business = message.businessTitle;
   const opening = `${business} publicou um anúncio novo no Tudo Macaé:`;
   const reason = `Você recebe este aviso porque favoritou ${business} e aceitou receber ofertas e promoções do Tudo Macaé.`;

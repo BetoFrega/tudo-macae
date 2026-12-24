@@ -1,3 +1,4 @@
+import { afterResponse, type WaitUntil } from "./afterResponse";
 import { createAdministrativeHistory, type HistoryAccount, type HistorySource } from "@tudomacae/advertiser-identity/administrativeHistory";
 import { deleteAdvertiserIdentitySchema, type createAdvertiserIdentityDeletion } from "@tudomacae/advertiser-identity/identityDeletion";
 import { z } from "zod";
@@ -20,7 +21,7 @@ export interface ModerationAccounts {
 export type PurgeCachedPhotos = (photos: { ownerKind: "ad" | "profile"; path: string }[]) => Promise<string[]>;
 type ModerationDependencies = {
   /** Keeps the invocation alive for work that ends after the response; absent, the response waits. */
-  waitUntil?: ((work: Promise<unknown>) => void) | undefined;
+  waitUntil?: WaitUntil | undefined;
   purgeCachedPhotos?: PurgeCachedPhotos | undefined;
   persistence: ClassifiedsPersistence; now(): number; correlationId: string; environment?: string | undefined; release?: string | undefined;
   sendMail?: ((mail: BusinessClaimMail) => Promise<void>) | undefined; publicOrigin?: string | undefined;
@@ -44,12 +45,6 @@ async function purgeHiddenPhotos(dependencies: ModerationDependencies, target: M
   catch (error) {
     warn("moderation_photo_purge_unrecorded", causeOf(error));
   }
-}
-
-/** The web client stops waiting after 5 seconds, and a decision without an answer leaves the public pages cached; so purges and notices outlive the request. */
-async function afterResponse(dependencies: ModerationDependencies, work: Promise<unknown>) {
-  if (dependencies.waitUntil) dependencies.waitUntil(work);
-  else await work;
 }
 
 /** The decision already committed; a failed notice is reported, kept for the daily digest and marked in the history, never retried by repeating the decision. */
@@ -91,7 +86,7 @@ export function createModerationNotifier(dependencies: ModerationDependencies) {
     warn("moderation_notice_failed", { count: errors.length, causeCode: noticeCause(errors) });
     await record(notices.filter((_, index) => failures[index]!.length > 0));
   }
-  return (notices: ModerationNotice[]) => afterResponse(dependencies, deliverAll(notices));
+  return (notices: ModerationNotice[]) => afterResponse(dependencies.waitUntil, deliverAll(notices));
 }
 
 const { id, reason, confirmedTitle, idempotencyKey } = deleteAdvertiserIdentitySchema.shape;
@@ -120,7 +115,7 @@ const noRoleChanges: HistorySource = { read: async () => ({ items: [], more: fal
 
 export function createClassifiedsModeration(dependencies: ModerationDependencies & { notify: ReturnType<typeof createModerationNotifier> }) {
   const { persistence, now, notify, moderationAccounts } = dependencies;
-  const moderation = createModeration({ store: createClassifiedsModerationStore(persistence), now, notify, clearPhotos: target => afterResponse(dependencies, purgeHiddenPhotos(dependencies, target)), released: async () => await dependencies.moderationReleased?.() === true });
+  const moderation = createModeration({ store: createClassifiedsModerationStore(persistence), now, notify, clearPhotos: target => afterResponse(dependencies.waitUntil, purgeHiddenPhotos(dependencies, target)), released: async () => await dependencies.moderationReleased?.() === true });
   const history = createAdministrativeHistory({
     sources: { classifieds: createClassifiedsHistorySource(persistence), roles: moderationAccounts?.roleChanges ?? noRoleChanges },
     accounts: async ids => moderationAccounts?.find(ids) ?? new Map<string, HistoryAccount>(),
@@ -140,7 +135,7 @@ export function createClassifiedsModeration(dependencies: ModerationDependencies
           if (!actor.admin) throw new ModerationError("forbidden");
           const target = moderationTargetSchema.parse(input);
           if (!await setPhotoPurge(persistence, target, () => ({ startedAt: now() }))) throw new ModerationError("not-hidden");
-          await afterResponse(dependencies, purgeHiddenPhotos(dependencies, target));
+          await afterResponse(dependencies.waitUntil, purgeHiddenPhotos(dependencies, target));
           return null;
         }
         case "moderation.requestReview": return moderation.requestReview(actor, input);

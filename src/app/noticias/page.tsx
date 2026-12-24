@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { readPublicBlogPage } from "@/packages/editorial/publicBlogProduction";
-import { editorialListingLeadImageUrl } from "@/integrations/public-images/editorial";
+import { editorialLeadImageUrl } from "@/integrations/public-images/editorial";
 import { EditorialImage } from "@/integrations/public-images/EditorialImage";
 import { MediaFigure } from "@tudomacae/media/figure";
 import { formatSaoPauloDateTime } from "@tudomacae/civil-time";
@@ -36,7 +36,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
           const href = `/noticia/${article.id}/${article.slug}`;
           return (
             <li key={article.id} className="overflow-hidden rounded-md border" data-testid="news-card">
-              {lead && <MediaFigure caption={lead.caption} credit={lead.credit}><EditorialImage src={editorialListingLeadImageUrl(article, lead, `/noticia/${article.id}/midias/${lead.id}`)} alt={lead.alt} width={600} height={400} /></MediaFigure>}
+              {lead && <MediaFigure caption={lead.caption} credit={lead.credit}><EditorialImage src={editorialLeadImageUrl(lead, `/noticia/${article.id}/midias/${lead.id}`)} alt={lead.alt} width={600} height={400} /></MediaFigure>}
               <div className="space-y-2 p-4">
                 <h2>
                   <Link

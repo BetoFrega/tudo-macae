@@ -1,3 +1,4 @@
+import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { createProfileFixture } from "../_helpers/advertiser-profile/profileFixtures";
 import { photoReleasedFixture, readPublicationFixture, savePublicationFixture, savePublicationProfileFixture } from "../_helpers/ads/publicationFixtures";
@@ -78,6 +79,8 @@ test("recalcula publicações pendentes após editar perfis e excluir anúncios"
 
     await page.goto("/minha-conta/anuncios?filter=pending");
     const secondPublication = pageObject(page).getByRole("heading", { name: secondAdTitle }).filter({ visible: true }).locator("..");
+    await expect(secondPublication).toBeVisible();
+    await expectEnlargedTextFits(page, [320, 390]);
     page.once("dialog", dialog => dialog.accept());
     await click(secondPublication.getByRole("button", { name: "Excluir" }));
     await expect(pageObject(page).getByRole("heading", { name: secondAdTitle })).toHaveCount(0);

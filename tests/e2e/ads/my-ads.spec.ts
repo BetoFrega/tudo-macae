@@ -1,4 +1,5 @@
 import { workerFixture } from "../../_helpers/auth/helpers/workerFixture";
+import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { expect, test } from "../_helpers/fixtures/readonly-category-test";
 
@@ -25,6 +26,12 @@ test("Titular atual administra o anúncio da identidade transferida", async ({ p
   await authentication.login(anotherUserCredentials);
   await page.goto("/minha-conta/anuncios");
   await expect(myAdsPage.card(adFixture.title)).toBeVisible();
+  await expectEnlargedTextFits(page, [320, 390], async () => {
+    // The card hides its overflow, so a menu pushed out of it leaves the page width unchanged.
+    const card = (await myAdsPage.card(adFixture.title).boundingBox())!;
+    const menu = (await myAdsPage.card(adFixture.title).getByRole("button", { name: "Abrir menu" }).boundingBox())!;
+    expect(menu.x + menu.width).toBeLessThanOrEqual(card.x + card.width);
+  });
   await myAdsPage.pauseAd(adFixture.title);
   await myAdsPage.activateAd(adFixture.title);
   await myAdsPage.editAd(adFixture.title);

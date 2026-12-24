@@ -41,14 +41,14 @@ export function AdActivationFeedback({ issue, onRetry, busy = false }: AdActivat
       )}
       <div className="flex flex-wrap gap-2">
         {issue.reason !== "technical" && (
-          <Button asChild size="sm" variant="outline">
+          <Button asChild size="sm" variant="outline" wrap>
             <Link href={recoveryHref} target="_blank" rel="noreferrer">
               {issue.reason === "profile" ? "Corrigir perfil" : "Verificar e-mail"}
             </Link>
           </Button>
         )}
         {onRetry && (
-          <Button size="sm" variant="outline" disabled={busy} onClick={onRetry}>
+          <Button size="sm" variant="outline" wrap disabled={busy} onClick={onRetry}>
             {busy ? "Tentando..." : "Tentar novamente"}
           </Button>
         )}

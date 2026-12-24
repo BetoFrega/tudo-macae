@@ -2,7 +2,6 @@ export { IdentityProvider } from "./lib/ui/context";
 export type { IdentityIntegrations, BusinessPage, ProfileCommands, AdminCommands, OfferingCommands, CreationCta, PhotoUpload } from "./lib/ui/context";
 export { default as AdvertiserProfileForm } from "./lib/ui/AdvertiserProfileForm";
 export { default as AdminAdvertiserProfileForm } from "./lib/ui/AdminAdvertiserProfileForm";
-export { ActivityAreaSelector, hasUnavailableActivityAreas } from "./lib/ui/ActivityAreaSelector";
 export type { ActivityAreaCategory } from "./lib/ui/ActivityAreaSelector";
 export { AdvertiserProfileSharedFields } from "./lib/ui/AdvertiserProfileSharedFields";
 export { useProfilePhoto } from "./lib/ui/useProfilePhoto";

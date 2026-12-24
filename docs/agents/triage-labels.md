@@ -11,6 +11,7 @@ to the label that exists in this repository's GitHub tracker.
 | workflow | ready for human | `ready-for-human` | Human implementation or judgment is required |
 | workflow | will not fix | `wontfix` | Intentionally not planned |
 | category | product work | `enhancement` | Feature, experience improvement or usage measurement owned by product engineering |
+| category | performance | `performance` | Slow or heavy pages, queries or deliveries, owned by maintenance (KTLO) |
 | category | low information density | `low-info-density` | Content reported as reducible without losing relevant evidence |
 
 Use the mapped tracker label whenever a skill names its canonical purpose. Workflow
@@ -21,8 +22,8 @@ present while the issue moves through triage.
 
 Agents open issues from the same GitHub account, so `enhancement`, rather than the
 author or assignee, reserves an issue for product engineering. In maintenance (KTLO)
-work, skip every issue that carries it. Bugs, performance and maintenance stay
-without it.
+work, skip every issue that carries it. Performance issues carry `performance`
+instead. Bugs and other maintenance stay without `enhancement`.
 
 Product engineering starts an issue that carries both `enhancement` and
 `ready-for-agent`. Before applying `ready-for-agent`, the product manager states in
@@ -38,4 +39,5 @@ the body:
 
 Product engineering adds the model recommendation required by
 [Executable Tickets](executable-tickets.md). It returns an incomplete issue with a
-comment naming the gap and replaces `ready-for-agent` with `needs-info`.
+comment naming the gap and replaces `ready-for-agent` with `needs-info`. The product
+manager completes the body and restores `ready-for-agent`.

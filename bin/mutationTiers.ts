@@ -83,7 +83,6 @@ export const unitMutationTierByName = {
       "packages/media/lib/ui/MediaMetadataFields.tsx",
       "packages/media/lib/ui/MediaPicker.tsx",
       "packages/media/lib/ui/MediaPickerOptions.tsx",
-      "packages/media/lib/ui/MediaPickerPreview.tsx",
       "packages/media/lib/mediaForm.ts",
       "src/features/media/mediaOptions.ts",
       "src/app/midia/[id]/route.ts",

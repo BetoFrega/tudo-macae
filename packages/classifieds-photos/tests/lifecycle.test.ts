@@ -153,4 +153,14 @@ test.each(["ad", "profile"] as const)("a trashed identity's %s photo leaves publ
 
   expect(await f.lifecycle.read(linked.path)).toBeNull();
   expect(await f.lifecycle.read(linked.path, actor)).not.toBeNull();
+  expect(await f.lifecycle.read(linked.path, { ...actor, publicAddress: true })).not.toBeNull();
+});
+test("a draft's photo opens for its owner only away from the public address", async () => {
+  const f = fixture();
+  f.owner("ad");
+  const linked = await f.lifecycle.upload(actor, upload("ad"));
+  f.owners.set("ad:ad", { ...f.owners.get("ad:ad")!, publicationState: "pending" });
+
+  expect(await f.lifecycle.read(linked.path, actor)).not.toBeNull();
+  expect(await f.lifecycle.read(linked.path, { ...actor, publicAddress: true })).toBeNull();
 });

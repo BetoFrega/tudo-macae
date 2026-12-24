@@ -41,7 +41,7 @@ export async function AdminLayoutContent({ children }: { children: React.ReactNo
 
   return (
     <div className="container mx-auto px-4 py-8">
-      <h1 className="mb-8 text-3xl font-bold">
+      <h1 className="mb-8 text-3xl font-bold wrap-break-word">
         <Link href="/admin">Painel Administrativo</Link>
       </h1>
       <div className={`
@@ -56,7 +56,7 @@ export async function AdminLayoutContent({ children }: { children: React.ReactNo
         >
           <AreaNavigation items={items} label="Navegação da Administração" />
         </aside>
-        <main className="flex-1">{children}</main>
+        <main className="min-w-0 flex-1">{children}</main>
       </div>
     </div>
   );

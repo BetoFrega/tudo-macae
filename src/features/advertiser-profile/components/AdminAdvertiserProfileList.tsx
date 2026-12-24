@@ -3,18 +3,11 @@
 import Link from "next/link";
 import { Badge } from "@tudomacae/react-primitives/badge";
 import { Button } from "@tudomacae/react-primitives/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@tudomacae/react-primitives/table";
 import { formatSaoPauloDate } from "@tudomacae/civil-time";
 import { ContactDetails, OwnerDetails } from "@/components/admin-list/AdminListCells";
 import { AdminListControls, AdminListMore } from "@/components/admin-list/AdminListControls";
 import { ModerationBadge } from "@/features/moderation/ModerationBadge";
+import { StackedBody, StackedCell, StackedHead, StackedHeader, StackedRow, StackedTable } from "@/components/admin-list/StackedTable";
 import { matchesSearch } from "@/components/admin-list/matchesSearch";
 import type { OwnerAccount } from "@/components/admin-list/ownerAccount";
 import { useAdminList, type AdminListFilter } from "@/components/admin-list/useAdminList";
@@ -51,34 +44,42 @@ export function AdminAdvertiserProfileList({ profiles }: { profiles: AdminProfil
     <div className="space-y-6">
       <AdminListControls list={list} searchLabel="Buscar por nome, dono ou telefone" filterLabel="Filtrar perfis" noun={["perfil", "perfis"]} />
       {list.total > 0 && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead scope="col">Título</TableHead>
-              <TableHead scope="col">Dono</TableHead>
-              <TableHead scope="col">Contato</TableHead>
-              <TableHead scope="col">Data de Criação</TableHead>
-              <TableHead scope="col">Última Atualização</TableHead>
-              <TableHead scope="col">Ações</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
+        <StackedTable>
+          <StackedHeader>
+            <StackedHead>Título</StackedHead>
+            <StackedHead>Dono</StackedHead>
+            <StackedHead>Contato</StackedHead>
+            <StackedHead>Data de Criação</StackedHead>
+            <StackedHead>Última Atualização</StackedHead>
+            <StackedHead>Ações</StackedHead>
+          </StackedHeader>
+          <StackedBody>
             {list.visible.map(profile => (
-              <TableRow key={profile.id}>
-                <TableCell className="max-w-xs whitespace-normal">
+              <StackedRow key={profile.id}>
+                <StackedCell label="Título" className="@3xl:max-w-xs">
                   <div className="flex flex-wrap items-center gap-2">
                     <span>{profile.title || "Sem título"}</span>
                     {profile.claimable && <Badge variant="secondary">Reivindicável</Badge>}
                     {profile.trashed && <Badge variant="outline">Na lixeira</Badge>}
                     {profile.hidden && <ModerationBadge />}
                   </div>
-                </TableCell>
-                <TableCell><OwnerDetails owner={profile.owner} /></TableCell>
-                <TableCell><ContactDetails phones={profile.phones} /></TableCell>
-                <TableCell>{formatSaoPauloDate(profile.createdAt)}</TableCell>
-                <TableCell>{profile.updatedAt ? formatSaoPauloDate(profile.updatedAt) : "-"}</TableCell>
-                <TableCell>
-                  <div className="flex gap-2">
+                </StackedCell>
+                <StackedCell label="Dono"><OwnerDetails owner={profile.owner} /></StackedCell>
+                <StackedCell label="Contato"><ContactDetails phones={profile.phones} /></StackedCell>
+                <StackedCell
+                  label="Data de Criação"
+                  className="whitespace-nowrap"
+                >
+                  {formatSaoPauloDate(profile.createdAt)}
+                </StackedCell>
+                <StackedCell
+                  label="Última Atualização"
+                  className="whitespace-nowrap"
+                >
+                  {profile.updatedAt ? formatSaoPauloDate(profile.updatedAt) : "-"}
+                </StackedCell>
+                <StackedCell label="Ações">
+                  <div className="flex flex-wrap gap-2">
                     <Button variant="outline" size="sm" asChild>
                       <Link href={`/admin/perfis/${profile.id}`}>Editar</Link>
                     </Button>
@@ -89,11 +90,11 @@ export function AdminAdvertiserProfileList({ profiles }: { profiles: AdminProfil
                       </Button>
                     )}
                   </div>
-                </TableCell>
-              </TableRow>
+                </StackedCell>
+              </StackedRow>
             ))}
-          </TableBody>
-        </Table>
+          </StackedBody>
+        </StackedTable>
       )}
       <AdminListMore list={list} />
     </div>

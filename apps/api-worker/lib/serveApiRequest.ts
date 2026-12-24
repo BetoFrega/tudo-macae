@@ -98,10 +98,10 @@ function serveTrpc(request: Request, env: Env, dependencies: RequestDependencies
         ...(dependencies.editorialImagePurge ? { purge: dependencies.editorialImagePurge(env) } : {}),
         context: { environment: env.WORKERS_ENVIRONMENT, release: env.CF_VERSION_METADATA?.id ?? "unknown" } }),
       classifieds: () => classifiedsContext({ request, env, accounts: dependencies.authenticationDatabase, persistence: dependencies.classifiedsPersistence?.(env), database: dependencies.classifiedsDatabase?.(env), photoUrl: dependencies.classifiedsPhotoUrl, offeringFlag: dependencies.classifiedsOfferingFlag?.(env), photos: dependencies.classifiedsPhotos?.(env), purgeCachedPhotos: dependencies.classifiedsCachedPhotoPurge?.(env), waitUntil: dependencies.waitUntil, recordOfferEvent: dependencies.offerEvents?.(env), canonicalCache: colocationCache(), searchChanges: dependencies.siteSearchChanges?.(env), session: () => auth.api.getSession({ headers: request.headers }),
-        sendMail: mail => dependencies.sendMail ? dependencies.sendMail({ ...mail, from: env.EMAIL_FROM }, env) : env.EMAIL.send({ ...mail, from: env.EMAIL_FROM }).then(() => undefined) }),
-      sendMail: mail =>
+        sendMail: (mail, delivery) => dependencies.sendMail ? dependencies.sendMail({ ...mail, from: env.EMAIL_FROM }, env, delivery) : env.EMAIL.send({ ...mail, from: env.EMAIL_FROM }).then(() => undefined) }),
+      sendMail: (mail, delivery) =>
         dependencies.sendMail
-          ? dependencies.sendMail(mail, env)
+          ? dependencies.sendMail(mail, env, delivery)
           : env.EMAIL.send(mail).then(() => undefined),
     }),
   });

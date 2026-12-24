@@ -1,9 +1,7 @@
-import { getMediaOptions } from "@/features/media/actions/getMediaOptions";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@tudomacae/react-primitives/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@tudomacae/react-primitives/card";
 import { getMedia } from "@/features/media/actions/getMedia";
 import { MediaForm } from "@/integrations/media/MediaComponents";
 import { MediaLibraryCatalog } from "@/integrations/media/MediaComponents";
-import { MediaPickerPreview } from "@/integrations/media/MediaComponents";
 
 export default async function NewsroomMediaLibraryPage(
   { searchParams }: PageProps<"/redacao/acervo">,
@@ -18,13 +16,6 @@ export default async function NewsroomMediaLibraryPage(
       <Card>
         <CardHeader><CardTitle>Cadastrar mídia</CardTitle></CardHeader>
         <CardContent><MediaForm /></CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Seletor de mídia</CardTitle>
-          <CardDescription>Escolha uma Mídia para reutilizar em um trabalho editorial.</CardDescription>
-        </CardHeader>
-        <CardContent><MediaPickerPreview loadAction={getMediaOptions} kind="article-image" /></CardContent>
       </Card>
       <MediaLibraryCatalog
         media={libraryPage.media}

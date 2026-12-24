@@ -1,3 +1,4 @@
+import type { MailDelivery } from "./afterResponse";
 import { createBusinessCatalog } from "@tudomacae/advertiser-identity/business";
 import { createAdvertiserIdentityDeletion } from "@tudomacae/advertiser-identity/identityDeletion";
 import { isAdImagePath } from "@tudomacae/ads/imagePath";
@@ -72,7 +73,7 @@ export function createClassifiedsCapabilities(dependencies: {
   offeringFlag?: (id: string) => Promise<CatalogFlagDecision>;
   recordOfferEvent?: (event: OfferEvent) => void;
   /** Present with `publicOrigin`; without both, claim decisions are recorded but not e-mailed. */
-  sendMail?: (mail: BusinessClaimMail) => Promise<void>;
+  sendMail?: (mail: BusinessClaimMail, delivery?: MailDelivery) => Promise<void>;
   publicOrigin?: string;
   /** Addresses of the active administrators; absent, new claims reach only the review queue. */
   administratorEmails?: () => Promise<string[]>;

@@ -1,3 +1,4 @@
+import type { MailDelivery } from "./lib/afterResponse";
 import { createProductionClassifiedsDependencies } from "./production";
 import { PhotoObjectUnavailable } from "@tudomacae/classifieds-photos";
 import { isClassifiedsPhotoRoute } from "./lib/classifiedsPhotoHttp";
@@ -243,10 +244,10 @@ export function createApiWorker(dependencies: WorkerDependencies = {}) {
           state.operation = name;
         },
 
-        async sendMail(mail: AuthenticationMail, environment: Env) {
+        async sendMail(mail: AuthenticationMail, environment: Env, delivery?: MailDelivery) {
           // Mail must leave time to return the committed account/session within
           // the HTTP client's five-second deadline, including slow providers.
-          const budget = Math.max(1, Math.min(2000, 4000 - (Date.now() - startedAt)));
+          const budget = delivery?.afterResponse ? 2000 : Math.max(1, Math.min(2000, 4000 - (Date.now() - startedAt)));
           let timer: ReturnType<typeof setTimeout> | undefined;
           try {
             await Promise.race([

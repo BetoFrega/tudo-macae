@@ -1,4 +1,4 @@
-import { afterResponse, type WaitUntil } from "./afterResponse";
+import { afterResponse, type MailDelivery, type WaitUntil } from "./afterResponse";
 import { noticeCause } from "./noticeCause";
 import { contentModerationReleased } from "./contentModerationRelease";
 import z from "zod";
@@ -37,7 +37,7 @@ const t = initTRPC
   media(): ReturnType<typeof mediaContext>;
   blog(): ReturnType<typeof blogContext>;
   blogPublic(): ReturnType<typeof blogPublicContext>;
-  sendMail(mail: AuthenticationMail): Promise<void>;
+  sendMail(mail: AuthenticationMail, delivery?: MailDelivery): Promise<void>;
   waitUntil?: WaitUntil | undefined;
   reportOperation?: ((operation: string) => void) | undefined;
 }>()
@@ -100,7 +100,7 @@ async function administrator(ctx: {
   return account.uid;
 }
 /** The role is already stored; a failed notice is reported, never answered by undoing it. */
-async function announceAdministratorChange(ctx: { request: Request; authenticationDatabase: D1Database; env: Env; sendMail(mail: AuthenticationMail): Promise<void> }, actor: string, target: string, admin: boolean) {
+async function announceAdministratorChange(ctx: { request: Request; authenticationDatabase: D1Database; env: Env; sendMail(mail: AuthenticationMail, delivery?: MailDelivery): Promise<void>; waitUntil?: WaitUntil | undefined }, actor: string, target: string, admin: boolean) {
   const report = (errors: unknown[]) => console.warn(JSON.stringify({ severity: "WARNING", event: "administrator_change_notice_failed", service: "api-worker", environment: ctx.env.WORKERS_ENVIRONMENT ?? "unknown", release: ctx.env.CF_VERSION_METADATA?.id ?? "unknown", correlationId: ctx.request.headers.get("x-request-id"), outcome: "failed", causeCode: noticeCause(errors) }));
   try {
     const [accounts, administrators] = await Promise.all([readAccountNames(ctx.authenticationDatabase, [actor, target]), readAdministratorEmails(ctx.authenticationDatabase)]);
@@ -113,7 +113,7 @@ async function announceAdministratorChange(ctx: { request: Request; authenticati
     const removed = admin ? undefined : accounts.get(target)?.email;
     const recipients = [...new Set([...administrators, ...(removed ? [removed] : [])])];
     const mails = administratorChangeMails({ actor: name(actor), target: name(target), admin }, ctx.env.PUBLIC_APP_ORIGIN, recipients);
-    const results = await Promise.allSettled(mails.map(mail => ctx.sendMail({ ...mail, from: ctx.env.EMAIL_FROM })));
+    const results = await Promise.allSettled(mails.map(mail => ctx.sendMail({ ...mail, from: ctx.env.EMAIL_FROM }, { afterResponse: ctx.waitUntil !== undefined })));
     const failures = results.flatMap(result => result.status === "rejected" ? [result.reason as unknown] : []);
     if (failures.length > 0) report(failures);
   }

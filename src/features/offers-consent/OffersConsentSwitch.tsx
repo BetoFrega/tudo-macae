@@ -26,10 +26,11 @@ export function OffersConsentSwitch({ granted: initial }: { granted: boolean }) 
   return (
     <div className="space-y-3">
       <div className="
-        flex items-center justify-between gap-4 rounded-lg border p-4
+        flex flex-wrap items-center justify-between gap-4 rounded-lg border p-4
       "
       >
-        <div>
+        {/* The 12rem basis grows with enlarged text, so the switch moves below the text instead of past the edge. */}
+        <div className="min-w-0 flex-[1_1_12rem]">
           <p id="offers-consent-label" className="font-medium">Receber ofertas e promoções por e-mail</p>
           <p
             id="offers-consent-hint"

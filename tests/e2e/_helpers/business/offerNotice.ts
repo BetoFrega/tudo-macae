@@ -7,6 +7,7 @@ import { RegistrationPage } from "../auth/POMs/RegistrationPage";
 import { click, waitForHydration } from "../click";
 import { pageObject } from "../fixtures/POMs/pageObject";
 import { loginUser } from "../auth/helpers/authentication";
+import { expectDialogFitsEnlarged, expectEnlargedTextFits } from "../expectEnlargedTextFits";
 import { createAdFixture } from "../ads/createAdFixture";
 import { createProfileFixture } from "../advertiser-profile/profileFixtures";
 import type { CategorySubcategoryFixture } from "../categories/categories-test-utils";
@@ -30,6 +31,7 @@ export async function signUpAcceptingOffersAndFavorite(page: Page, credentials: 
   const optIn = pageObject(page).getByRole("checkbox", { name: "Desejo receber comunicações de ofertas e promoções", exact: true });
   await expect(optIn).not.toBeChecked();
   await optIn.check();
+  await expectDialogFitsEnlarged(page, pageObject(page).getByRole("dialog"), [320, 390]);
   await capture();
   await registration.submit();
   await expect(pageObject(page).getByRole("button", { name: "Minha conta" })).toBeVisible();
@@ -48,6 +50,7 @@ export async function confirmOfferNotice(page: Page, people: string, screenshot:
   const dialog = pageObject(page).getByRole("dialog", { name: `Avisar ${people} por 10 pontos?` });
   await expect(dialog).toContainText("Seu saldo fica em 10 pontos");
   await dialog.evaluate(element => Promise.all(element.getAnimations({ subtree: true }).map(animation => animation.finished)));
+  await expectDialogFitsEnlarged(page, dialog, [320, 390]);
   await page.screenshot({ path: screenshot });
   await click(dialog.getByRole("button", { name: "Avisar agora", exact: true }));
   return notice.getByRole("status");
@@ -91,6 +94,8 @@ export async function ownerOpensNotice(page: Page, credentials: { email: string;
   await page.setViewportSize({ width: 390, height: 844 });
   await click(link);
   await expect(page).toHaveURL(new RegExp(`/minha-conta/anuncios/${adId}/avisar$`, "u"));
+  await expect(pageObject(page).getByRole("main").getByText("Vão receber", { exact: true })).toBeVisible();
+  await expectEnlargedTextFits(page, [320, 390]);
 }
 
 /** After a send, the notice page shows when the next one opens and offers no button; an Ad the owner lacks is not found. */
@@ -119,6 +124,7 @@ export async function unsubscribeThroughMailLink(page: Page, link: string, captu
   await capture("29-ofertas-desligadas");
   await page.goto("/minha-conta/preferencias");
   await expect(pageObject(page).getByRole("switch", { name: "Receber ofertas e promoções por e-mail" })).toHaveAttribute("aria-checked", "false");
+  await expectEnlargedTextFits(page, [320, 390]);
   await capture("30-preferencias-ofertas-desligadas");
 }
 

@@ -141,7 +141,8 @@ export function RegisterForm({
         <Label
           htmlFor="terms"
           className="
-            block cursor-pointer text-sm/6 font-normal text-muted-foreground
+            block min-w-0 cursor-pointer text-sm/6 font-normal wrap-break-word
+            hyphens-auto text-muted-foreground
           "
         >
           <span>
@@ -188,7 +189,8 @@ export function RegisterForm({
           <Label
             htmlFor="offers-consent"
             className="
-              block cursor-pointer text-sm/6 font-normal text-muted-foreground
+              block min-w-0 cursor-pointer text-sm/6 font-normal wrap-break-word
+              hyphens-auto text-muted-foreground
             "
           >
             Desejo receber comunicações de ofertas e promoções
@@ -215,6 +217,7 @@ export function RegisterForm({
         <Button
           type="button"
           variant="link"
+          wrap
           onClick={onSwitchToLogin}
           className="text-sm"
         >

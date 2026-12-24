@@ -144,7 +144,10 @@ export function OfferNoticePanel({ quote: initial }: { quote: OfferNoticeQuote }
 
   return (
     <div className="space-y-5">
-      <dl className="grid grid-cols-2 gap-3">
+      <dl className="
+        grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3
+      "
+      >
         <div className="rounded-lg border p-4">
           <dt className="flex items-center gap-2 text-sm text-muted-foreground">
             <Coins aria-hidden="true" className="size-4" />
@@ -180,7 +183,10 @@ export function OfferNoticePanel({ quote: initial }: { quote: OfferNoticeQuote }
               </DialogTrigger>
             )}
         {error && !open && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <DialogContent>
+        <DialogContent className="
+          max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] overflow-y-auto
+        "
+        >
           <DialogHeader>
             <DialogTitle>{`Avisar ${people(quote.recipients)} por ${points(quote.price)}?`}</DialogTitle>
             <DialogDescription>

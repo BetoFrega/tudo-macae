@@ -91,7 +91,10 @@ export function LoginModal({ isOpen, onClose, onSuccess, purpose, returnFocusTo 
   return (
     <Dialog open={isOpen} onOpenChange={open => !open && onClose()}>
       <DialogContent
-        className="sm:max-w-[425px]"
+        className="
+          max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] overflow-y-auto
+          sm:max-w-[425px]
+        "
         onCloseAutoFocus={(event) => {
           // Safari does not focus buttons on click, so the recorded opener can
           // be the body; that is no opener to return to.

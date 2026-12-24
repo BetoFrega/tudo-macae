@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /** At 200% text, the page has no sideways scroll at each width. `check` runs further assertions at that width. */
 export async function expectEnlargedTextFits(page: Page, widths: number[], check?: (width: number) => Promise<void>) {
@@ -19,6 +19,26 @@ export async function expectEnlargedTextFits(page: Page, widths: number[], check
   await page.evaluate(() => {
     document.documentElement.style.removeProperty("font-size");
     document.getElementById("without-transitions")!.remove();
+  });
+  await page.setViewportSize(desktop);
+}
+
+/** At 200% text, the open `dialog` stays inside the window at each width and scrolls its own content instead of spilling past its edges. */
+export async function expectDialogFitsEnlarged(page: Page, dialog: Locator, widths: number[]) {
+  const desktop = page.viewportSize()!;
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect.poll(() => dialog.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      const outside = Math.max(0, -box.top, box.bottom - innerHeight, -box.left, box.right - innerWidth);
+      return outside + Math.max(0, node.scrollWidth - node.clientWidth);
+    }), `${width}px dialog`).toBeLessThanOrEqual(0);
+  }
+  await page.evaluate(() => {
+    document.documentElement.style.removeProperty("font-size");
   });
   await page.setViewportSize(desktop);
 }

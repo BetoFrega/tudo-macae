@@ -74,3 +74,27 @@ test("nothing is accepted while the release is off or unknown, or without a limi
     expect((await persistence.page({ kind: "audit", namespace: "content_report" })).items).toEqual([]);
   }
 });
+
+test("an ad follows its Negócio: hidden with it, gone while it is in the trash, and closed to new reports in both", async () => {
+  await save(profile(), category("category"), { kind: "ad", id: "ad", body: { userId: "owner", advertiserProfileId: "profile", title: "Anúncio", text: "Descrição do anúncio.", slug: "anuncio", categoryId: "category", subcategoryId: "subcategory", status: "active", createdAt: now, images: [] } });
+  const { mails, reader, visitor, admin } = await compose();
+  const reported = { kind: "ad" as const, id: "ad" };
+  const queue = async () => await admin.read("reports.open", null) as Queue;
+  const refuse = async (...targets: { kind: "business" | "ad"; id: string }[]) => {
+    for (const target of targets) await expect(visitor.write("reports.submitAnonymous", { ...target, category: "spam", text: "Repetido" })).rejects.toMatchObject({ name: "ModerationError" });
+  };
+  await reader.write("reports.submitIdentified", { ...reported, category: "fraud", name: "Ana", text: "Pediu depósito" });
+  expect((await queue())[0]).toMatchObject({ id: "ad", state: "visible" });
+
+  await save({ ...profile(), body: { ...profile().body, trashedAt: now } });
+  expect((await queue())[0]).toMatchObject({ state: "removed" });
+  await refuse(content, reported);
+
+  await save(profile());
+  await admin.write("moderation.hide", { ...content, rule: "misleading", reason: "Golpe confirmado" });
+  const [group] = await queue();
+  expect(group).toMatchObject({ state: "hidden" });
+  await refuse(content, reported);
+  await admin.write("reports.close", { ...reported, reports: group!.reports.map(report => report.id), reason: "O negócio aplicava golpes" });
+  expect(mails.filter(mail => mail.to === "leitora@example.com").at(-1)!.text).toContain("ocultamos o conteúdo do site.");
+});

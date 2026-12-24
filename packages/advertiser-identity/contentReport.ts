@@ -61,12 +61,19 @@ export interface ContentReport {
 }
 export interface StoredContentReport extends ContentReport { id: string }
 
+export type ReportedContentState = "visible" | "hidden" | "removed";
+/** What the public finds: a Negócio takes its ads along when it is hidden or in the trash. */
+export function reportedContentState(target: ModerationTarget | null): ReportedContentState {
+  if (target?.moderation || target?.businessModeration) return "hidden";
+  return !target || target.trashed ? "removed" : "visible";
+}
+
 export interface ContentReportStore {
   /** Reads the content and stores the report in one commit. */
   submit(ref: Reference, create: (target: ModerationTarget | null) => ContentReport): Promise<void>;
   /** Every report of one content still kept, open or closed. */
   ofTarget(ref: Reference): Promise<StoredContentReport[]>;
-  open(): Promise<{ report: StoredContentReport; state: "visible" | "hidden" | "removed" }[]>;
+  open(): Promise<{ report: StoredContentReport; state: ReportedContentState }[]>;
   /** Replaces the named reports and records the audit in one commit. */
   close(ref: Reference, ids: string[], decide: (target: ModerationTarget | null, reports: StoredContentReport[]) => { reports: StoredContentReport[]; audit: ModerationAudit }): Promise<void>;
 }
@@ -77,7 +84,7 @@ export type ContentReportNotice = Reference & { title: string } & (
 );
 export interface OpenReportGroup extends Reference {
   title: string;
-  state: "visible" | "hidden" | "removed";
+  state: ReportedContentState;
   reports: { id: string; category: ReportCategory; text: string; createdAt: number; decideBy?: number; reporter?: { name: string; email?: string } }[];
 }
 
@@ -136,7 +143,7 @@ export function createContentReports(dependencies: {
     const hides = await mayHide(ref, category, reporter?.accountId);
     let title = "";
     await store.submit(ref, (target) => {
-      if (!target || target.personal || target.moderation) throw new ModerationError("not-found");
+      if (!target || target.personal || reportedContentState(target) !== "visible") throw new ModerationError("not-found");
       title = target.title;
       return { targetKind: kind, targetId: id, title, category, text, createdAt: now(), ...(reporter ? { reporter } : {}) };
     });
@@ -170,7 +177,8 @@ export function createContentReports(dependencies: {
       await store.close(ref, ids, (target, reports) => {
         if (reports.length !== ids.length || reports.some(report => report.closed)) throw new ModerationError("changed");
         const at = now();
-        const outcome: ReportOutcome = target ? target.moderation ? "hidden" : "kept" : "removed";
+        const state = reportedContentState(target);
+        const outcome: ReportOutcome = state === "visible" ? "kept" : state;
         const title = target?.title ?? reports[0]!.title;
         const accounts = new Set(reports.flatMap(report => (report.reporter ? [report.reporter.accountId] : [])));
         notices = [...accounts].map(accountId => ({ ...ref, title, event: "decided", accountId, outcome, reason }));

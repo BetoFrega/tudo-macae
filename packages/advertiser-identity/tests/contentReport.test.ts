@@ -42,7 +42,8 @@ test("refuses a closed release, a spent limit, an unverified account and content
   await expect(createContentReports({ ...dependencies, released: async () => false }).submitAnonymous(fraud)).rejects.toMatchObject({ code: "unavailable" });
   await expect(createContentReports({ ...dependencies, admit: async () => false }).submitAnonymous(fraud)).rejects.toMatchObject({ code: "limit" });
   await expect(createContentReports(dependencies).submitIdentified({ uid: "reader", emailVerified: false }, intimate)).rejects.toMatchObject({ code: "unverified" });
-  for (const target of [null, { ...state.target!, personal: true }, { ...state.target!, moderation: { hiddenAt: 1, rule: "adult" as const, reason: "x" } }]) {
+  const hide = { hiddenAt: 1, rule: "adult" as const, reason: "x" };
+  for (const target of [null, { ...state.target!, personal: true }, { ...state.target!, moderation: hide }, { ...state.target!, businessModeration: hide }, { ...state.target!, trashed: true as const }]) {
     state.target = target;
     await expect(createContentReports(dependencies).submitAnonymous(fraud)).rejects.toMatchObject({ code: "not-found" });
   }

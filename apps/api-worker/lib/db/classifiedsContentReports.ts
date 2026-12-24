@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { reportCategories, type ContentReportStore, type ReportCategory, type StoredContentReport } from "@tudomacae/advertiser-identity/contentReport";
-import type { ModerationTarget, ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
+import { reportCategories, reportedContentState, type ContentReportStore, type ReportCategory, type StoredContentReport } from "@tudomacae/advertiser-identity/contentReport";
+import type { ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
 import type { ClassifiedsPersistence, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import { asBody } from "@tudomacae/classifieds-persistence/records";
 import { readModerationTarget, recordModerationAudit } from "./classifiedsModeration";
@@ -15,7 +15,6 @@ const schema = z.object({
   closed: z.object({ at: z.number(), outcome: z.enum(["kept", "hidden", "removed"]) }).optional(), expiresAt: z.number().optional(),
 });
 const reportOf = (record: StoredRecord): StoredContentReport => ({ ...parseStored(schema, record.body), id: record.id });
-const stateOf = (target: ModerationTarget | null) => (target ? target.moderation ? "hidden" as const : "visible" as const : "removed" as const);
 
 /** Reports are few and leave after 180 days, so every read takes the whole namespace. */
 async function reports(persistence: Pick<ClassifiedsPersistence, "page">) {
@@ -41,7 +40,7 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
     async open() {
       const open = await readOpenReports(persistence);
       const states = new Map(await Promise.all([...new Map(open.map(({ targetKind: kind, targetId: id }) => [`${kind}:${id}`, { kind, id }]))]
-        .map(async ([key, ref]) => [key, stateOf(await target(ref, persistence))] as const)));
+        .map(async ([key, ref]) => [key, reportedContentState(await target(ref, persistence))] as const)));
       return open.map(report => ({ report, state: states.get(`${report.targetKind}:${report.targetId}`)! }));
     },
     async close(ref, ids, decide) {

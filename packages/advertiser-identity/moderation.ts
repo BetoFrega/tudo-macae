@@ -61,6 +61,8 @@ export interface ModerationTarget {
   profileId?: string;
   /** The hide of the Negócio an ad belongs to. Never copied to the ad: what it forbids telling ends with it. */
   businessModeration?: ModerationHide;
+  /** The owner keeps the Negócio, or the identity an ad belongs to, in the trash. */
+  trashed?: true;
   /** Where the public lists the target. */
   areas: ActivityArea[];
 }

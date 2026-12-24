@@ -53,11 +53,13 @@ export function deletionNoticeFacts(profile: { userId?: string | undefined; mode
   return { ownerNotified: profile.userId !== undefined };
 }
 
+const trashOf = (profile: StoredRecord | null) => (profile?.body.trashedAt === undefined ? {} : { trashed: true as const });
+
 function businessTarget(record: StoredRecord): ModerationTarget {
   const profile = profileData(record);
   return {
     title: profile.title, personal: identityTypeOf(profile) === "personal", profileId: record.id, areas: profile.activityAreas ?? [],
-    ...(profile.userId ? { ownerId: profile.userId } : {}), ...(profile.moderation ? { moderation: profile.moderation } : {}),
+    ...(profile.userId ? { ownerId: profile.userId } : {}), ...(profile.moderation ? { moderation: profile.moderation } : {}), ...trashOf(record),
   };
 }
 
@@ -74,7 +76,7 @@ async function adTarget(record: StoredRecord, tx: Pick<Transaction, "read">): Pr
   return {
     title: ad.title, personal: false, areas: [{ categoryId: ad.categoryId, subcategoryId: ad.subcategoryId }],
     ...(ad.advertiserProfileId ? { profileId: ad.advertiserProfileId } : {}),
-    ...(ownerId ? { ownerId } : {}), ...(ad.moderation ? { moderation: ad.moderation } : {}), ...businessHide(profile),
+    ...(ownerId ? { ownerId } : {}), ...(ad.moderation ? { moderation: ad.moderation } : {}), ...businessHide(profile), ...trashOf(profile),
   };
 }
 

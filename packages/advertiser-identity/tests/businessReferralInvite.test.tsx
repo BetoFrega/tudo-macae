@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { BusinessReferralInvite } from "../discovery";
-import { IdentityProvider, type IdentityIntegrations } from "../ui";
+import { IdentityProvider, type IdentityIntegrations } from "../integration";
 
 const accountSentence = /Você só precisa criar uma conta, com e-mail e senha\./u;
 

@@ -10,7 +10,7 @@ type AreaNavigationItem = {
   badge?: React.ReactNode;
 };
 
-/** The nearest `@container` sizes the menu in rem, so larger text gets fewer columns. */
+/** Needs an ancestor `@container`: its width in rem decides between columns and the side list. */
 export function AreaNavigation({ items, label }: { items: AreaNavigationItem[]; label?: string }) {
   const pathname = usePathname();
   const currentHref = items

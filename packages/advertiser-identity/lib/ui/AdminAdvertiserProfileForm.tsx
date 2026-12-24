@@ -216,7 +216,7 @@ export default function AdminAdvertiserProfileForm({
   return (
     <Card className="mx-auto max-w-lg">
       <CardHeader>
-        <CardTitle className="text-2xl font-bold">
+        <CardTitle className="min-w-0 text-2xl font-bold wrap-break-word">
           {formTitles[mode]}
         </CardTitle>
       </CardHeader>
@@ -240,7 +240,7 @@ export default function AdminAdvertiserProfileForm({
             {hasPendingPhotoUpload && (
               <p className="text-sm text-muted-foreground">Os dados do perfil já foram salvos. Conclua o envio da foto para voltar à edição.</p>
             )}
-            <fieldset className="space-y-6" disabled={fieldsLocked}>
+            <fieldset className="min-w-0 space-y-6 wrap-break-word" disabled={fieldsLocked}>
               <AdvertiserProfileSharedFields
                 categories={categories}
                 {...pendingAreaSelection.fieldProps}

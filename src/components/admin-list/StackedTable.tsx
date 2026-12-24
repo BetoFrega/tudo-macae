@@ -19,7 +19,8 @@ export function StackedTable({ headerHasLinks = false, className, ...props }: Co
           `,
           headerHasLinks
             ? `
-              @max-3xl:[&_th]:h-11 @max-3xl:[&_th]:content-center
+              @max-3xl:[&_th]:h-auto @max-3xl:[&_th]:min-h-11
+              @max-3xl:[&_th]:content-center @max-3xl:[&_th]:whitespace-normal
               @max-3xl:[&_thead]:block
               @max-3xl:[&_thead_tr]:flex @max-3xl:[&_thead_tr]:flex-wrap
               @max-3xl:[&_thead_tr]:border-0
@@ -68,7 +69,7 @@ export function StackedCell({ label, children, className }: { label: string; chi
       className={cn(`
         whitespace-normal
         @max-3xl:grid @max-3xl:grid-cols-[8.5rem_minmax(0,1fr)] @max-3xl:gap-3
-        @max-3xl:py-1.5
+        @max-3xl:py-1.5 @max-3xl:wrap-anywhere
         @max-3xl:before:text-muted-foreground
         @max-3xl:before:content-[attr(data-label)]
         @max-2xs:grid-cols-[minmax(0,1fr)]

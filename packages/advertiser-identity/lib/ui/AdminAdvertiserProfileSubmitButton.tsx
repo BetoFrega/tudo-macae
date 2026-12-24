@@ -21,6 +21,7 @@ export function AdminAdvertiserProfileSubmitButton({
   return (
     <Button
       type="submit"
+      wrap
       className="w-full"
       disabled={disabled}
     >

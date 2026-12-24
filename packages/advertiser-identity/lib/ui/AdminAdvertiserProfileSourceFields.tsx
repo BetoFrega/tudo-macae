@@ -28,7 +28,7 @@ export function AdminAdvertiserProfileSourceFields({
   onVerifySourceChange,
 }: AdminAdvertiserProfileSourceFieldsProps) {
   return (
-    <fieldset className="space-y-3" disabled={disabled}>
+    <fieldset className="min-w-0 space-y-3" disabled={disabled}>
       <FormField
         control={control}
         name="sourceUrl"

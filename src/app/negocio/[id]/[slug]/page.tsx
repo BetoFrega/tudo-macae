@@ -292,10 +292,6 @@ async function BusinessOfferings({ businessId }: { businessId: string }) {
 
 async function BusinessPartners({ businessId }: { businessId: string }) {
   if (!await businessReferralProgramVisible()) return null;
-  let partners;
-  try {
-    partners = await getBusinessReferralPartnersUseCase({ id: businessId });
-  }
-  catch { return null; }
-  return <BusinessReferralPartners partners={partners} Link={IdentityAppLink} />;
+  const partners = await getBusinessReferralPartnersUseCase({ id: businessId }).catch(() => null);
+  return partners && <BusinessReferralPartners partners={partners} Link={IdentityAppLink} />;
 }

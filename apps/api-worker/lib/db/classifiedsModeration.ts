@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { AdministrativeHistoryRecord, HistorySource } from "@tudomacae/advertiser-identity/administrativeHistory";
 import { identityTypeOf } from "@tudomacae/advertiser-identity/model";
-import type { ModerationAudit, ModerationStore, ModerationTarget, ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
+import { ModerationError, type ModerationAudit, type ModerationStore, type ModerationTarget, type ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
 import type { ModerationHide } from "@tudomacae/ads/types";
 import { hasCompletedPublication, visibleAdImages } from "@tudomacae/ads/visibility";
 import type { ClassifiedsPersistence, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
@@ -89,9 +89,10 @@ export async function readModerationTarget({ kind, id }: { kind: ModerationTarge
 
 export function createClassifiedsModerationStore(persistence: ClassifiedsPersistence): ModerationStore {
   return {
-    async change(ref, decide) {
+    async change(ref, decide, unlessRestoredSince) {
       const committed = await persistence.transact(null, async (tx) => {
         const found = await readModerationTarget(ref, tx);
+        if (unlessRestoredSince !== undefined && await restoredSince(tx, ref, unlessRestoredSince)) throw new ModerationError("changed");
         const change = decide(found?.target ?? null);
         if (!found || !change) return null;
         const { record } = found;

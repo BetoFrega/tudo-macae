@@ -54,9 +54,9 @@ export function createClassifiedsContentReports(dependencies: Dependencies) {
     },
     // Without a limiter nothing holds back abuse, so the form stays closed.
     admit: async accountId => await dependencies.admitReport?.(accountId) === true,
-    async hide(ref) {
+    async hide(ref, unlessRestoredSince) {
       try {
-        const result = await dependencies.hide({ uid: reportActorId, admin: true }, { ...ref, rule: "adult", reason: preventiveReason }, true);
+        const result = await dependencies.hide({ uid: reportActorId, admin: true }, { ...ref, rule: "adult", reason: preventiveReason }, true, unlessRestoredSince);
         return result.hidden ? result : null;
       }
       catch (error) {

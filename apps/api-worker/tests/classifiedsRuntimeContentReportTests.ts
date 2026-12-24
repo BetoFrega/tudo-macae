@@ -11,7 +11,7 @@ const accounts = new Map([["owner", { email: "dono@example.com" }], ["reader", {
 const content = { kind: "business" as const, id: "profile" };
 const day = 24 * 60 * 60 * 1000;
 
-async function compose(gates: { moderationReleased?: () => Promise<boolean>; reportsReleased?: () => Promise<boolean>; admitReport?: () => Promise<boolean>; waitUntil?: (work: Promise<unknown>) => void } = { reportsReleased: async () => true, admitReport: async () => true }) {
+async function compose(gates: { persistence?: ReturnType<typeof createClassifiedsPersistence>; moderationReleased?: () => Promise<boolean>; reportsReleased?: () => Promise<boolean>; admitReport?: () => Promise<boolean>; waitUntil?: (work: Promise<unknown>) => void } = { reportsReleased: async () => true, admitReport: async () => true }) {
   const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase(), observe: () => undefined });
   const mails: { to: string; subject: string; text: string }[] = [];
   const as = (actor?: typeof reader) => createClassifiedsCapabilities({ persistence, ...(actor ? { actor } : {}), correlationId: crypto.randomUUID(), now: () => now, offeringFlag: async () => "enabled" as const,
@@ -197,7 +197,12 @@ test("content reported for child abuse outlives its owner's deletion, for as lon
     await visitor.write("reports.submitAnonymous", { submissionId, ...reported, category, text: "Foto de criança" });
     return submissionId;
   };
-  await save(profile(), category("category"), ad);
+  // The largest catalog and texts that the forms accept, and more: the copy must still fit one record.
+  const items = Array.from({ length: 100 }, (_, n) => ({ id: `item-${n}`, name: "界".repeat(100), description: "界".repeat(1000), visible: true, price: { mode: "on_request" } }));
+  const sourced = items.map(item => ({ ...item, source: { url: `https://example.com/${"界".repeat(1900)}`, checkedAt: now } }));
+  const longAds = Array.from({ length: 24 }, (_, n) => ({ ...ad, id: `long-${n}`, body: { ...ad.body, createdAt: now - 1 - n, text: "界".repeat(10_000), images: [{ id: "photo", path: `ads/long-${n}.png`, order: 0 }] } }));
+  await save(profile(), category("category"), ad, { kind: "catalog", id: "profile", body: { enabled: true, revision: 1, items: sourced } });
+  for (let start = 0; start < longAds.length; start += 4) await save(...longAds.slice(start, start + 4));
   const fraud = await report(target, "fraud");
   expect(await copies()).toEqual([]);
 
@@ -208,7 +213,13 @@ test("content reported for child abuse outlives its owner's deletion, for as lon
   expect(await isPhotoPreserved(database, "ads/photo.png")).toBe(false);
 
   const founded = await report(content, "child_safety");
-  expect(await copies()).toMatchObject([{ id: founded, body: { targetId: "profile", content: { title: "Negócio" }, ads: [{ id: "ad", body: { title: "Anúncio", userId: "owner" } }], photos: ["profile-photos/profile/photo.jpg", "ads/photo.png"] } }]);
+  const [copy, ...others] = await copies();
+  expect(others).toEqual([]);
+  expect(copy).toMatchObject({ id: founded, body: { targetId: "profile", content: { title: "Negócio" }, catalog: items } });
+  const texts = copy!.body.ads as unknown[];
+  expect(texts[0]).toMatchObject({ id: "ad", body: { title: "Anúncio", userId: "owner" } });
+  expect(texts.length).toBeLessThan(25);
+  expect(copy!.body.photos).toEqual(["profile-photos/profile/photo.jpg", "ads/photo.png", ...longAds.map(({ body }) => body.images[0]!.path)]);
   await admin.write("moderation.hide", { ...content, rule: "illegal", reason: "Abuso", withholdNotice: true });
   await admin.write("reports.close", { ...content, state: "hidden", reports: [founded], reason: "Comunicado" });
   await as({ ...reader, uid: "owner" }).write("ads.delete", { id: "ad" });
@@ -217,4 +228,20 @@ test("content reported for child abuse outlives its owner's deletion, for as lon
   expect(await isPhotoPreserved(database, "ads/photo.png")).toBe(true);
   await persistence.expireAudits(now + 184 * day);
   expect(await copies()).toEqual([]);
+});
+
+test("a restoration that lands while the same account reports again is not undone", async () => {
+  await save(profile(), category("category"));
+  const { persistence, reader, admin } = await compose();
+  const intimate = () => ({ submissionId: crypto.randomUUID(), ...content, category: "intimate", name: "Ana", text: "Sou eu na foto" });
+  await reader.write("reports.submitIdentified", intimate());
+  let commits = 0;
+  const racing = { ...persistence, transact: (async (...input) => {
+    // The first commit stores the report; the second would hide the content.
+    if (++commits === 2) await admin.write("moderation.restore", { ...content, reason: "A imagem não é íntima" });
+    return persistence.transact(...input);
+  }) as typeof persistence.transact };
+  const late = await compose({ reportsReleased: async () => true, admitReport: async () => true, persistence: racing });
+  expect(await late.reader.write("reports.submitIdentified", { ...intimate(), text: "Sou eu, de novo" })).toEqual({ hidden: null });
+  expect((await admin.read("reports.open", null) as Queue)[0]).toMatchObject({ state: "visible" });
 });

@@ -187,8 +187,8 @@ export function createContentReports(dependencies: {
   released(): Promise<boolean>;
   /** Spends one submission of the account, or of the visitor's network without one; false when none is left. */
   admit(accountId?: string): Promise<boolean>;
-  /** Hides until an administrator decides, or finds it already hidden; `null` when hiding is not available. */
-  hide(ref: Reference): Promise<ModerationResult | null>;
+  /** Hides until an administrator decides, or finds it already hidden; `null` when hiding is not available or the content was restored at or after `unlessRestoredSince`. */
+  hide(ref: Reference, unlessRestoredSince?: number): Promise<ModerationResult | null>;
   accounts(ids: string[]): Promise<Map<string, { email: string }>>;
   notify(notices: ContentReportNotice[]): Promise<void>;
   notifyOwner(notices: ModerationNotice[]): Promise<void>;
@@ -196,11 +196,12 @@ export function createContentReports(dependencies: {
   const { store, now } = dependencies;
 
   /** Content that an administrator kept or restored after this account reported it must not leave again at its request, even before the reports are closed. */
-  async function mayHide(ref: Reference, own: StoredContentReport[]) {
+  async function hideRight(ref: Reference, own: StoredContentReport[]): Promise<{ unlessRestoredSince?: number } | null> {
     const earlier = own.filter(report => report.category === "intimate");
-    if (earlier.length === 0) return true;
-    if (earlier.some(({ closed }) => closed && closed.outcome !== "removed")) return false;
-    return !await store.restoredSince(ref, Math.min(...earlier.map(({ createdAt }) => createdAt)));
+    if (earlier.length === 0) return {};
+    if (earlier.some(({ closed }) => closed && closed.outcome !== "removed")) return null;
+    const unlessRestoredSince = Math.min(...earlier.map(({ createdAt }) => createdAt));
+    return await store.restoredSince(ref, unlessRestoredSince) ? null : { unlessRestoredSince };
   }
 
   /** What this account's earlier reports of the content allow the next one to do. */
@@ -208,7 +209,7 @@ export function createContentReports(dependencies: {
     const own = accountId ? (await store.ofTarget(ref)).filter(report => report.reporter?.accountId === accountId) : [];
     // The first report may have hidden the content without its answer arriving, and the person then corrects what they wrote.
     const reportable: ReportedContentState[] = own.some(report => !report.closed) ? ["visible", "hidden"] : ["visible"];
-    return { hides: accountId !== undefined && category === "intimate" && await mayHide(ref, own), reportable };
+    return { hides: accountId !== undefined && category === "intimate" ? await hideRight(ref, own) : null, reportable };
   }
 
   async function admit(accountId: string | undefined) {
@@ -229,7 +230,7 @@ export function createContentReports(dependencies: {
       return { targetKind: kind, targetId: id, title, category, text, createdAt: now(), ...(reporter ? { reporter } : {}) };
     });
     if (repeated && !isSameReport(repeated, value, accountId)) throw new ModerationError("changed");
-    const hidden = hides ? await dependencies.hide(ref) : null;
+    const hidden = hides ? await dependencies.hide(ref, hides.unlessRestoredSince) : null;
     // A repeat means that the first answer never arrived, and its notices may have been lost with it: a second e-mail costs less than none.
     await dependencies.notify(receivedNotices({ ...ref, title: repeated?.title ?? title }, category, accountId, { hidden: hidden !== null, ...(hides && !hidden ? { hideFailed: true } : {}) }));
     return { hidden };

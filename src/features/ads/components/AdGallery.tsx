@@ -42,7 +42,6 @@ export function AdGallery({ images, title }: AdGalleryProps) {
           alt={selectedImage.title || title}
           fill
           loading="eager"
-          fetchPriority="high"
           className="object-contain"
           sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
         />

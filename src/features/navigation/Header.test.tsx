@@ -29,7 +29,7 @@ test("registration actions render in the initial header shell while live data is
   expect(registration).toHaveLength(2);
 });
 
-test("header links never prefetch, because every page shows them", () => {
+test("links in the initial header shell never prefetch, because every page shows them", () => {
   const container = document.createElement("div");
   container.innerHTML = renderToString(<Header />);
   const links = [...container.querySelectorAll("header a")];

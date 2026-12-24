@@ -5,6 +5,7 @@ import { createClassifiedsBusinessInvitationStore } from "../lib/db/classifiedsB
 import { businessInvitationMail, businessInvitationReminderMail } from "../lib/businessInvitationMail";
 import { businessInvitationRemindersReleased, businessInvitationsReleased } from "../lib/businessClaimRelease";
 import { now, profile, save, classifiedsDatabase } from "./classifiedsRuntimeHarness";
+import { noticeCause } from "../lib/noticeCause";
 
 const claimable = (id: string, title: string) => {
   const { userId: _, ...body } = profile(id).body;
@@ -39,6 +40,7 @@ test("loaded invitations go out once, link the claim page, and an unsubscribe st
     send: async (message) => {
       sent.push(message);
     },
+    failureCode: error => noticeCause([error]),
     now: () => now,
     newToken: () => `token-${sent.length + 1}`,
   });
@@ -83,7 +85,7 @@ test("the invitation of a hidden Negócio waits for the restore without holding 
   const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
   const sent: string[] = [];
   const store = createClassifiedsBusinessInvitationStore(persistence);
-  const invitations = createBusinessInvitations({ store, send: async ({ to }) => void sent.push(to), now: () => now, newToken: () => `token-${sent.length + 1}` });
+  const invitations = createBusinessInvitations({ store, send: async ({ to }) => void sent.push(to), failureCode: error => noticeCause([error]), now: () => now, newToken: () => `token-${sent.length + 1}` });
 
   const pending = { email: "dono@cafe.test", status: "pending" as const, createdAt: now, attempts: 0 };
   expect(await store.claim("cafe", pending, { ...pending, status: "sending", attempts: 1, token: "raced" }, "invitation")).toBe(false);
@@ -93,6 +95,25 @@ test("the invitation of a hidden Negócio waits for the restore without holding 
   await save(cafe);
   expect(await invitations.sendDue(1)).toEqual({ sent: 1, retrying: 0, failed: 0, skipped: 0 });
   expect(sent).toEqual(["dono@bar.test", "dono@cafe.test"]);
+});
+
+test("a refused invitation stores the provider's code and waits for a retry", async () => {
+  await save(claimable("cafe", "Café com Arte"));
+  await load("cafe", "dono@cafe.test");
+  const store = createClassifiedsBusinessInvitationStore(createClassifiedsPersistence({ database: await classifiedsDatabase() }));
+  const invitations = createBusinessInvitations({
+    store,
+    // Cloudflare throws a plain Error and names the refusal in `code`.
+    send: async () => {
+      throw Object.assign(new Error("dono@cafe.test refused"), { code: "E_DAILY_LIMIT_EXCEEDED" });
+    },
+    failureCode: error => noticeCause([error]),
+    now: () => now,
+    newToken: () => "token-1",
+  });
+
+  expect(await invitations.sendDue(10)).toEqual({ sent: 0, retrying: 1, failed: 0, skipped: 0 });
+  expect(await store.pending(10, "invitation")).toMatchObject([{ businessId: "cafe", invitation: { attempts: 1, failureCode: "E_DAILY_LIMIT_EXCEEDED" } }]);
 });
 
 test("a queued reminder goes out once to a sent invitation, with its unsubscribe link", async () => {
@@ -106,6 +127,7 @@ test("a queued reminder goes out once to a sent invitation, with its unsubscribe
     send: async (message, stage) => {
       sent.push([stage, message]);
     },
+    failureCode: error => noticeCause([error]),
     now: () => now,
     newToken: () => `token-${sent.length + 1}`,
   });

@@ -13,8 +13,8 @@ function cachedSourceUrl(path: string, classifiedsOrigin: string) {
 
 /** Removes the cached variants of photos that stay stored, such as those of hidden content; their origin already refuses the public. Resolves with the causes of what stayed cached. */
 export function createCachedPhotoPurge(input: { adapter: PublicImagePurgeAdapter; classifiedsOrigin: string; wait(ms: number): Promise<void> }) {
-  return async (photos: Pick<PhotoRecord, "path">[]): Promise<string[]> => {
-    const { failures } = await createPublicImagePurger(input).purgeMany(photos.map(photo => photo.path));
+  return async (paths: string[]): Promise<string[]> => {
+    const { failures } = await createPublicImagePurger(input).purgeMany(paths);
     return failures.map(({ layer, cause }) => `${layer}_${cause}`);
   };
 }

@@ -4,7 +4,7 @@ import { deleteCategoryUseCase } from "@/packages/classifieds-api";
 import { deleteCategory } from "./deleteCategory";
 
 vi.mock("next/cache", () => ({ updateTag: vi.fn() }));
-vi.mock("./authorizeCategoryManagement", () => ({ authorizeCategoryManagement: vi.fn() }));
+vi.mock("@/features/authentication/requireAdministrator", () => ({ requireAdministrator: vi.fn() }));
 vi.mock("@/packages/classifieds-api", () => ({ deleteCategoryUseCase: vi.fn() }));
 
 test.each([false, true])("invalidates Category discovery after deletion, including partial failure (%s)", async (fails) => {

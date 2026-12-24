@@ -9,6 +9,7 @@ import { Label } from "@tudomacae/react-primitives/label";
 import { Textarea } from "@tudomacae/react-primitives/textarea";
 import { submitBusinessClaim } from "./actions";
 import type { BusinessClaimFormState } from "./formState";
+import { KeptDraftNote } from "./KeptDraftNote";
 
 const initial: BusinessClaimFormState = { status: "idle" };
 const maxPhotos = 3;
@@ -136,6 +137,7 @@ export function BusinessClaimForm({ businessId, operationId, photosEnabled = fal
     return (
       <p role="status" className="mt-6 rounded-lg border border-border p-4">
         Pedido enviado. Vamos conferir as informações e avisar no e-mail da sua conta.
+        <KeptDraftNote businessId={businessId} />
       </p>
     );
   }

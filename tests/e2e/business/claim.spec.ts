@@ -1,6 +1,4 @@
-import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import type { Page, TestInfo } from "@playwright/test";
 import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPresentation";
 import { repositoryRoot } from "../../../bin/appPorts";
 import { e2eRenderer } from "../../../bin/e2eStack";
@@ -14,21 +12,12 @@ import { deleteProfileFixture } from "../../_helpers/auth/db/deleteFixtureDocume
 import { makeRandomString } from "../../_helpers/makeRandomString";
 import { readDisposableSignUpLink } from "../../_helpers/auth/helpers/verificationAccounts";
 import { showAdministratorMail } from "../_helpers/business/administratorMail";
-import { draftDescription, findOwnPage, openImprovedPage } from "./claimPreviewSteps";
+import { capture } from "./captureJourney";
+import { draftDescription, draftPhoto, findOwnPage, openImprovedPage, publishDraft } from "./claimPreviewSteps";
 
 test.skip(e2eRenderer() !== "vinext", "The claim photo and contest flags are read only through the web Worker's Flagship binding.");
 // The sign-up journey follows a native verification link, which must not become a trace or video artifact.
 test.use({ trace: "off", video: "off" });
-
-async function capture(page: Page, testInfo: TestInfo, name: string) {
-  const directory = testInfo.outputPath("journey");
-  mkdirSync(directory, { recursive: true });
-  const path = `${directory}/${name}.png`;
-  // A full-page capture of a scrolled page paints the sticky header mid-image.
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.screenshot({ path, fullPage: true });
-  await testInfo.attach(name, { path, contentType: "image/png" });
-}
 
 test.beforeAll(() => {
   setLocalFlag("business-claim-photo", "on");
@@ -53,6 +42,11 @@ test("dono pede a página, administrador aprova e o dono passa a administrar o N
   const publicPath = businessCanonicalPath({ id, title });
   const admin = await browser.newContext();
   try {
+    setLocalFlag("business-claim-preview", "on");
+    await findOwnPage(page, title);
+    await draftDescription(page, "Pães de fermentação natural.");
+    await draftPhoto(page, title);
+    setLocalFlag("business-claim-preview", "off");
     await page.goto(publicPath);
     const invite = pageObject(page).getByRole("link", { name: "Assumir esta página" });
     await expect(invite).toBeVisible();
@@ -73,6 +67,7 @@ test("dono pede a página, administrador aprova e o dono passa a administrar o N
     await pageObject(page).getByLabel("Mensagem para a equipe (opcional)").fill("Pode ligar de manhã.");
     await click(pageObject(page).getByRole("button", { name: "Enviar pedido" }));
     await expect(pageObject(page).getByRole("status").filter({ hasText: "Seu pedido está em análise" })).toBeVisible();
+    await expect(pageObject(page).getByText("continua guardado neste aparelho")).toBeVisible();
     await capture(page, testInfo, "03-pedido-em-analise");
 
     const adminPage = await admin.newPage();
@@ -93,10 +88,13 @@ test("dono pede a página, administrador aprova e o dono passa a administrar o N
     await page.goto(`/minha-conta/negocios/${id}/assumido`);
     await expect(pageObject(page).getByRole("heading", { name: `Agora você administra ${title}` })).toBeVisible();
     await capture(page, testInfo, "06-boas-vindas-do-novo-dono");
+    await publishDraft(page, name => capture(page, testInfo, name));
 
     await page.goto(publicPath);
     await expect(pageObject(page).getByRole("heading", { name: title, level: 1 })).toBeVisible();
     await expect(pageObject(page).getByRole("link", { name: "Assumir esta página" })).toHaveCount(0);
+    await expect(pageObject(page).getByText("Pães de fermentação natural.")).toBeVisible();
+    await expect(pageObject(page).getByRole("img", { name: title, exact: true })).toBeVisible();
     await capture(page, testInfo, "07-pagina-sem-convite");
   }
   finally {

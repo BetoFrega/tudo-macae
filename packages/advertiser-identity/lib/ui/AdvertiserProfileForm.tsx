@@ -3,7 +3,7 @@ import type { BusinessCreationSurface } from "../../businessCreation";
 import { useIdentityIntegrations, useProfileCommands } from "./context";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Card, CardContent, CardHeader } from "@tudomacae/react-primitives/card";
 import { Form } from "@tudomacae/react-primitives/form";
@@ -26,7 +26,7 @@ import {
   submittedContacts,
   type FormValues,
 } from "./advertiserProfileFormValues";
-import { useProfilePhoto } from "./useProfilePhoto";
+import { useProfilePhoto, type ChosenPhoto } from "./useProfilePhoto";
 import { IdentityTypeChoiceField, useIdentityTypeChoice } from "./IdentityTypeField";
 import { IdentityTypeClassification } from "./IdentityTypeClassification";
 
@@ -41,6 +41,13 @@ interface AdvertiserProfileFormProps {
   };
   profileId?: string;
   returnTo?: string;
+  chosenPhoto?: ChosenPhoto;
+  /** Where a saved edit leads, instead of the list of profiles. */
+  savedPath?: string;
+  /** The data is saved; the photo may still be on its way. */
+  onSaved?: () => void;
+  /** Opens the form; its controls stop while the form saves. */
+  children?: ReactNode;
   creationSource?: "catalog";
   entrySurface?: BusinessCreationSurface;
   categories: ActivityAreaCategory[];
@@ -51,6 +58,10 @@ export default function AdvertiserProfileForm({
   initialData,
   profileId,
   returnTo,
+  chosenPhoto,
+  savedPath = "/minha-conta/perfis?salvo=1",
+  onSaved,
+  children,
   creationSource,
   entrySurface = "catalog",
   categories,
@@ -79,7 +90,7 @@ export default function AdvertiserProfileForm({
     uploadingPhoto,
     uploadError,
     uploadPhoto,
-  } = useProfilePhoto(initialData?.photoURL);
+  } = useProfilePhoto(initialData?.photoURL, chosenPhoto);
   const { capture } = useIdentityIntegrations();
   const commands = useProfileCommands();
   const router = commands.navigation;
@@ -115,7 +126,7 @@ export default function AdvertiserProfileForm({
         ? returnTo
         : creationSource === "catalog" && !profileId && createdProfileId.current
           ? `/minha-conta/perfis/${createdProfileId.current}/concluido`
-          : "/minha-conta/perfis?salvo=1",
+          : savedPath,
     );
     setPhotoFile(null);
     setPhotoPreview(null);
@@ -189,6 +200,7 @@ export default function AdvertiserProfileForm({
   async function persist(formData: FormData, contactCount: number) {
     const saved = await saveProfile(formData);
     if (!saved) return;
+    onSaved?.();
     let photoUploadFailed = false;
     if (photoFile && saved.profileId) {
       photoUploadFailed = !await uploadPhoto({ profileId: saved.profileId, revision: saved.revision });
@@ -228,6 +240,7 @@ export default function AdvertiserProfileForm({
         )}
       </CardHeader>
       <CardContent>
+        {children && <fieldset disabled={loading} className="mb-6 min-w-0">{children}</fieldset>}
         <IdentityTypeClassification profileId={profileId} identityTypes={identityTypes} />
         <Form {...form}>
           <form

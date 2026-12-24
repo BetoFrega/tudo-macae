@@ -73,8 +73,8 @@ export function businessActivityEvent(input: SourceInput & {
   } as const;
 }
 
-/** The steps of "Esta página é sua?": opened it, saw how the page can look, and went on to the claim. Never carries what the person wrote. */
-export function businessClaimPreviewEvent(input: SourceInput & { businessId: string; step: "opened" | "improved_viewed" } | SourceInput & { businessId: string; step: "claim_followed"; hasDraft: boolean }) {
+/** The steps of "Esta página é sua?": opened it, saw how the page can look, went on to the claim and, once approved, published the draft. Never carries what the person wrote. */
+export function businessClaimPreviewEvent(input: SourceInput & { businessId: string; step: "opened" | "improved_viewed" | "draft_published" } | SourceInput & { businessId: string; step: "claim_followed"; hasDraft: boolean }) {
   return {
     name: `business_claim_preview_${input.step}`,
     properties: {

@@ -21,6 +21,11 @@ export function businessClaimPath(business: { id: string; title: string }) {
   return `${businessCanonicalPath(business)}/reivindicar`;
 }
 
+/** What the owner sends with the link of the page, on WhatsApp. */
+export function businessShareMessage(business: { id: string; title: string }, origin: string) {
+  return `Conheça ${business.title} no Tudo Macaé: ${origin}${businessCanonicalPath(business)}`;
+}
+
 /** Where the owner of a claimable Business compares the page before asking for it. */
 export function businessClaimPreviewPath(business: { id: string; title: string }) {
   return `${businessCanonicalPath(business)}/esta-pagina-e-sua`;

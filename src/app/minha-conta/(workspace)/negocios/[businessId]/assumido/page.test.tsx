@@ -21,6 +21,15 @@ test("the new owner is invited to publish the first Ad and check the Business", 
   expect(screen.getByRole("link", { name: "Ver a página pública" })).toHaveAttribute("href", "/negocio/business/cafe-com-arte");
 });
 
+test("a draft kept in this browser comes before the other steps and takes the main button", async () => {
+  window.localStorage.setItem("tudo-macae:page-draft:v1:business", JSON.stringify({ description: "Cafés" }));
+  render(await page());
+
+  expect(screen.getByText("O que você escreveu antes do pedido está guardado. Ainda não está na página.")).toBeVisible();
+  expect(screen.getAllByRole("link")[0]).toHaveAccessibleName("Revisar e publicar o que escrevi");
+  window.localStorage.clear();
+});
+
 test("someone who does not own the Business cannot open its welcome", async () => {
   owned.value = null;
   await expect(page()).rejects.toThrow("NEXT_NOT_FOUND");

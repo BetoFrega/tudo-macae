@@ -29,6 +29,8 @@ function withDraft(business: MockedBusiness, draft: PageDraft | null): MockedBus
 function TabList({ selected, select }: { selected: Tab; select: (tab: Tab) => void }) {
   const list = useRef<HTMLDivElement>(null);
   function move(event: KeyboardEvent) {
+    // Alt+arrow and the like belong to the browser, which goes back a page with them.
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
     const position = tabs.findIndex(tab => tab.id === selected);
     const target = { ArrowRight: position + 1, ArrowLeft: position - 1, Home: 0, End: tabs.length - 1 }[event.key];
     if (target === undefined) return;
@@ -79,7 +81,7 @@ export function BusinessClaimPreview({ business, activities, origin, source, chi
   children: ReactNode;
 }) {
   const [tab, setTab] = useState<Tab>("today");
-  const pageDraft = usePageDraft(business.id);
+  const pageDraft = usePageDraft(business.id, business);
   const { draft } = pageDraft;
   const improved = withDraft(business, draft);
   const reported = useRef(new Set<string>());

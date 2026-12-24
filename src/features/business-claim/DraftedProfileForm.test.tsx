@@ -1,0 +1,74 @@
+// @vitest-environment jsdom
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, expect, test } from "vitest";
+import { categories, mocks } from "@/features/advertiser-profile/components/AdvertiserProfileFormMocks";
+import { DraftedProfileForm } from "./DraftedProfileForm";
+
+const key = "tudo-macae:page-draft:v1:business";
+const page = { title: "Café com Arte", description: "Texto de hoje", contacts: [{ number: "2227591234", isWhatsapp: false }], activityAreas: [], revision: 3 };
+const open = () => render(<DraftedProfileForm profileId="business" initialData={page} categories={categories} identityTypes={{ current: "business", personalAvailable: true }} />);
+const description = () => screen.getByRole("textbox", { name: /^Descrição/u });
+
+beforeEach(() => {
+  mocks.update.mockReset();
+  mocks.push.mockReset();
+  window.localStorage.setItem(key, JSON.stringify({ description: "Cafés e bolos", photo: `data:image/jpeg;base64,${btoa("foto")}` }));
+});
+
+test("saving publishes the draft with what it did not change, then forgets it", async () => {
+  mocks.update.mockResolvedValue({ success: true, revision: 4 });
+  mocks.upload.mockResolvedValue({ success: true });
+  open();
+  expect(description()).toHaveValue("Cafés e bolos");
+  expect(screen.getByRole("textbox", { name: "Número de contato 1" })).toHaveValue("(22) 2759-1234");
+  await userEvent.click(screen.getByRole("button", { name: /^Salvar/u }));
+
+  await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/minha-conta/perfis/business/concluido?origem=rascunho"));
+  expect((mocks.update.mock.calls[0]![1] as FormData).get("description")).toBe("Cafés e bolos");
+  expect(mocks.upload).toHaveBeenCalledOnce();
+  expect(window.localStorage).toHaveLength(0);
+  expect(description()).toHaveValue("Cafés e bolos");
+});
+
+test("a refused save keeps the draft", async () => {
+  mocks.update.mockRejectedValue(new Error("offline"));
+  open();
+  await userEvent.click(screen.getByRole("button", { name: /^Salvar/u }));
+
+  expect(await screen.findByText(/Não foi possível salvar agora/u)).toBeVisible();
+  expect(window.localStorage).toHaveLength(1);
+});
+
+test("the published text does not return as the old draft when the photo fails", async () => {
+  mocks.update.mockResolvedValue({ success: true, revision: 4 });
+  mocks.upload.mockResolvedValue({ success: false, reason: "upload_failed", error: "tente de novo" });
+  open();
+  await userEvent.clear(description());
+  await userEvent.type(description(), "Texto revisado");
+  await userEvent.click(screen.getByRole("button", { name: /^Salvar/u }));
+
+  expect(await screen.findByText(/a foto não foi enviada/u)).toBeVisible();
+  expect(description()).toHaveValue("Texto revisado");
+  expect(window.localStorage).toHaveLength(0);
+  expect(screen.queryByRole("button", { name: "Apagar o que escrevi" })).not.toBeInTheDocument();
+});
+
+test("the draft cannot be erased while it is being published", async () => {
+  mocks.update.mockReturnValue(new Promise(() => {}));
+  open();
+  await userEvent.click(screen.getByRole("button", { name: /^Salvar/u }));
+
+  expect(screen.getByRole("button", { name: "Apagar o que escrevi" })).toBeDisabled();
+});
+
+test("erasing the draft, once confirmed, brings back what the page has today and says so", async () => {
+  open();
+  await userEvent.click(screen.getByRole("button", { name: "Apagar o que escrevi" }));
+  expect(window.localStorage).toHaveLength(1);
+  await userEvent.click(screen.getByRole("button", { name: "Apagar" }));
+
+  expect(description()).toHaveValue("Texto de hoje");
+  expect(window.localStorage).toHaveLength(0);
+  await waitFor(() => expect(screen.getByText(/^Apagamos o que você escreveu/u)).toHaveFocus());
+});

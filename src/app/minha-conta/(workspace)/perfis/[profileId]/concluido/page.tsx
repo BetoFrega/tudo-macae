@@ -13,16 +13,18 @@ import { BusinessReferralProgress } from "@/features/business/BusinessReferral";
 import { BusinessPromotionKit } from "@/features/business/BusinessPromotion";
 import { promotedBusiness } from "@tudomacae/advertiser-identity/businessPromotion";
 import { businessCanonicalPath, businessMissingRequirements } from "@tudomacae/advertiser-identity/businessPresentation";
+import { SendPageLink } from "@/features/business-claim/SendPageLink";
 import { CompletionHeading } from "./CompletionHeading";
 
 export const metadata: Metadata = { title: "Cadastro salvo | Tudo Macaé" };
 
 export default function BusinessCompletionPage({
   params,
+  searchParams,
 }: PageProps<"/minha-conta/perfis/[profileId]/concluido">) {
   return (
     <Suspense fallback={<Loading role="status" aria-live="polite" />}>
-      <BusinessCompletion params={params} />
+      <BusinessCompletion params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
@@ -36,9 +38,11 @@ function catalogStatus({ business, missing }: Awaited<ReturnType<typeof assessBu
 
 async function BusinessCompletion({
   params,
-}: Pick<PageProps<"/minha-conta/perfis/[profileId]/concluido">, "params">) {
+  searchParams,
+}: Pick<PageProps<"/minha-conta/perfis/[profileId]/concluido">, "params" | "searchParams">) {
   await connection();
   const { profileId } = await params;
+  const publishedDraft = (await searchParams).origem === "rascunho";
   const profile = await getAdvertiserProfile(profileId);
   if (!profile) notFound();
 
@@ -67,7 +71,7 @@ async function BusinessCompletion({
             {readiness.business
               ? (
                   <Button asChild>
-                    <Link href={businessCanonicalPath(readiness.business)}>Ver negócio</Link>
+                    <Link href={businessCanonicalPath(readiness.business)}>{publishedDraft ? "Ver página" : "Ver negócio"}</Link>
                   </Button>
                 )
               : (
@@ -75,6 +79,7 @@ async function BusinessCompletion({
                     <Link href={`/minha-conta/perfis/${profile.id}/editar`}>{readiness.missing.length > 0 ? "Completar cadastro" : "Editar"}</Link>
                   </Button>
                 )}
+            {publishedDraft && readiness.business && <SendPageLink business={{ id: profile.id, title: profile.title }} />}
             <Button asChild variant="outline">
               <Link href="/minha-conta/perfis">Meus negócios</Link>
             </Button>

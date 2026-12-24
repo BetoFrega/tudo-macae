@@ -9,8 +9,8 @@ export interface PageDraftContact {
 
 /** What the person changed before asking for the page; an absent field keeps the page's current value. */
 export interface PageDraft {
-  description?: string;
-  contacts?: PageDraftContact[];
+  description?: string | undefined;
+  contacts?: PageDraftContact[] | undefined;
   /** JPEG data URL. */
   photo?: string | undefined;
 }
@@ -52,6 +52,20 @@ function parseDraft(serialized: string | null): PageDraft | null {
   }
 }
 
+type PageValues = Pick<PageDraft, "description" | "contacts">;
+
+/** What the page already says is no change, so writing something and undoing it leaves no draft. */
+function withoutPageValues(draft: PageDraft, page: PageValues): PageDraft {
+  const { contacts } = draft;
+  const sameContacts = contacts?.length === (page.contacts ?? []).length
+    && contacts.every(({ number, isWhatsapp }, index) => number === page.contacts?.[index]?.number && isWhatsapp === page.contacts[index].isWhatsapp);
+  return {
+    ...draft,
+    description: draft.description === (page.description ?? "") ? undefined : draft.description,
+    contacts: sameContacts ? undefined : contacts,
+  };
+}
+
 function savePageDraft(businessId: string, draft: PageDraft) {
   if (Object.values(draft).every(value => value === undefined)) {
     discardPageDraft(businessId);
@@ -78,7 +92,7 @@ function discardPageDraft(businessId: string) {
 }
 
 /** The draft lives only in this browser. `stored` is false while the browser refuses to keep it past this document. */
-export function usePageDraft(businessId: string) {
+export function usePageDraft(businessId: string, page: PageValues = {}) {
   const serialized = useSyncExternalStore(subscribe, () => readSerialized(businessId), () => null);
   const stored = useSyncExternalStore(subscribe, () => !unstored.has(businessId), () => true);
   const draft = useMemo(() => parseDraft(serialized), [serialized]);
@@ -86,7 +100,7 @@ export function usePageDraft(businessId: string) {
   const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState<string>();
   // Reads the latest draft: a photo finishes processing after later typing.
-  const change = (fields: PageDraft) => savePageDraft(businessId, { ...parseDraft(readSerialized(businessId)), ...fields });
+  const change = (fields: PageDraft) => savePageDraft(businessId, withoutPageValues({ ...parseDraft(readSerialized(businessId)), ...fields }, page));
   // Every choice, removal or erasure starts a new turn, so neither a photo still in preparation nor an earlier error survives it.
   function startPhotoChoice() {
     photoChoice.current += 1;

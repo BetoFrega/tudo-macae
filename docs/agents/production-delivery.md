@@ -18,6 +18,13 @@ renderer; a last step repeats one journey per capability a vinext shim or bindin
 break with `E2E_RENDERER=vinext` (list in `.github/workflows/deploy.yml`). Test jobs
 receive no production secrets.
 
+After the deliveries, the `rulark` job sends [Rulark](https://rulark.frega.workers.dev) the merged
+pull requests, the latest production deployment and the JSON report of each test step, which
+become the Merged, Deployed and Tested marks of the product's Rules (prefix TDM). A step
+that runs tests writes its report to `TEST_JSON_REPORT`, and the job lists that file. A skipped
+or missing test counts as not passed, so `playwright.full.config.ts` leaves out the journeys
+that only run on vinext (`vinextOnlyTests`).
+
 The bundle smoke serves the Build Output (`.cloudflare/output`) with `vite preview` and requires one page per
 route family (`PAGES` in `bin/web-bundle-smoke.mjs`) to answer 200 with a closed document
 and its markers within 20 s. It proves GET rendering only, on the production-env build; the

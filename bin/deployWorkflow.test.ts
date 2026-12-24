@@ -27,7 +27,7 @@ test("checks every Worker app, not only the affected ones, before production mut
 test("delivers only the pushed main SHA in every job", () => {
   const { checks, production, workers, outcome } = workflow.jobs;
   expect(checks.if).toBe("github.ref == 'refs/heads/main'");
-  for (const job of [checks, production, workers, outcome])
+  for (const job of [checks, production, workers, outcome, workflow.jobs.rulark])
     expect(job.steps[0].with.ref).toBe("${{ github.sha }}");
   for (const job of [checks, production, workers])
     expect(job.env.RELEASE_SHA).toBe("${{ github.sha }}");
@@ -189,4 +189,18 @@ test("a newer push cancels superseded checks but never a production mutation in 
   expect(JSON.stringify(workflow.jobs.checks)).not.toMatch(/secrets\./);
   // `queue: max` cannot combine with `cancel-in-progress: true`, and the newest pending run should win.
   expect(JSON.stringify(workflow.jobs)).not.toContain("\"queue\"");
+});
+
+test("sends Rulark one report per test step, from a job that runs no repository code", () => {
+  type Step = { run?: string; uses?: string; env?: Record<string, string>; with?: Record<string, string> };
+  const { rulark, checks } = workflow.jobs;
+  const testSteps = (checks.steps as Step[]).filter(step => /test:worker|pnpm test |test:e2e/.test(step.run ?? ""));
+  const reports = testSteps.map(step => step.env?.TEST_JSON_REPORT);
+  const send = (rulark.steps as Step[]).find(step => step.uses?.startsWith("BetoFrega/rulark/send-status"));
+  // A listed report that no step writes would leave every Rule without its Tested mark.
+  expect(send?.with?.["test-reports"].trim().split("\n")).toEqual(reports);
+  expect(rulark.steps.every((step: Step) => step.run === undefined)).toBe(true);
+  // Rulark trusts this job's token, so no other job may request one.
+  const jobsWithToken = Object.keys(workflow.jobs).filter(name => workflow.jobs[name].permissions?.["id-token"]);
+  expect(jobsWithToken).toEqual(["rulark"]);
 });

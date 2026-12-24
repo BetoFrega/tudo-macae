@@ -7,8 +7,9 @@ import { stepFocusId } from "./PreviewQuestions";
 import { openStep } from "./previewStep";
 
 /** What is left between the preview and the published page, said before the account form opens. */
-export function BeforePublishing({ proceed }: { proceed: () => void }) {
+export function BeforePublishing({ preparingPhoto, proceed }: { preparingPhoto: boolean; proceed: () => void }) {
   const { user } = useAuth();
+  const nextLabel = user ? "Continuar" : "Criar a conta ou entrar";
   return (
     <div className="space-y-5">
       <h1
@@ -41,9 +42,11 @@ export function BeforePublishing({ proceed }: { proceed: () => void }) {
           type="button"
           size="lg"
           className="min-h-12 flex-[1_1_12rem]"
+          // The publication opens on another page, which would not see a photo still in preparation.
+          disabled={preparingPhoto}
           onClick={proceed}
         >
-          {user ? "Continuar" : "Criar a conta ou entrar"}
+          {preparingPhoto ? "Preparando a foto…" : nextLabel}
         </Button>
         <Button
           wrap

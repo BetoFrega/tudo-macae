@@ -6,8 +6,14 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { AuthContext } from "@/features/authentication/AuthContext";
 import { authContextFixture } from "@/features/authentication/authContextFixture";
 import { BusinessPagePreview } from "./BusinessPagePreview";
+import { openStep } from "./previewStep";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const preparation = vi.hoisted(() => ({ finish: (_photo: File) => undefined as void }));
+vi.mock("@tudomacae/media/imageProcessing", async original => ({
+  ...await original<object>(),
+  processImage: () => new Promise<File>(resolve => preparation.finish = resolve),
+}));
 vi.mock("posthog-js", () => ({ default: { capture: vi.fn() } }));
 
 const day = 24 * 60 * 60 * 1000;
@@ -81,6 +87,21 @@ test("the draft lasts 30 days after the last answer and then leaves the browser"
   open();
   expect(screen.getByLabelText("Qual é o nome do seu negócio, ou o seu?")).toHaveValue("");
   expect(window.localStorage).toHaveLength(0);
+});
+
+test("a photo in preparation holds the way to the publication", async () => {
+  open();
+  await answerOnlyTheName();
+  await press("Pôr uma foto");
+  await userEvent.upload(await screen.findByLabelText("Foto"), new File(["x"], "x.png", { type: "image/png" }));
+  expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Pular" })).toBeDisabled();
+  act(() => openStep("publicar"));
+  expect(await screen.findByRole("button", { name: "Preparando a foto…" })).toBeDisabled();
+
+  preparation.finish(new File(["x"], "x.jpg", { type: "image/jpeg" }));
+  expect(await screen.findByRole("button", { name: "Criar a conta ou entrar" })).toBeEnabled();
+  expect(window.localStorage.getItem("tudo-macae:page-draft:v1:novo")).toContain("data:image/jpeg");
 });
 
 test("the draft expires in a tab left open", async () => {

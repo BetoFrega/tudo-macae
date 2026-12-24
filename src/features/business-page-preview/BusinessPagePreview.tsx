@@ -105,7 +105,7 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
                   }}
                 />
               )}
-              {step === "publicar" && <BeforePublishing proceed={goPublish} />}
+              {step === "publicar" && <BeforePublishing preparingPhoto={store.preparingPhoto} proceed={goPublish} />}
               {step !== "pagina" && step !== "publicar" && <PreviewQuestions key={step} step={step} store={store} started={() => reportOnce("started")} />}
             </>
           )}

@@ -17,7 +17,7 @@ export const stepFocusId = "passo";
 type PageDraftStore = ReturnType<typeof useNewPageDraft>;
 type QuestionProps = { store: PageDraftStore; advance: () => void };
 
-function Question({ step, title, proceed, skip, children }: { step: QuestionStep; title: ReactNode; proceed: () => void; skip?: (() => void) | undefined; children: ReactNode }) {
+function Question({ step, title, proceed, skip, waiting, children }: { step: QuestionStep; title: ReactNode; proceed: () => void; skip?: (() => void) | undefined; waiting?: boolean; children: ReactNode }) {
   const position = questionSteps.indexOf(step);
   return (
     <form
@@ -52,6 +52,7 @@ function Question({ step, title, proceed, skip, children }: { step: QuestionStep
           wrap
           type="submit"
           size="lg"
+          disabled={waiting}
           className="min-h-12 flex-[1_1_9rem]"
         >
           Continuar
@@ -62,6 +63,7 @@ function Question({ step, title, proceed, skip, children }: { step: QuestionStep
             type="button"
             size="lg"
             variant="outline"
+            disabled={waiting}
             className="min-h-12 flex-[1_1_6rem]"
             onClick={skip}
           >
@@ -183,6 +185,7 @@ function PhotoQuestion({ store, advance }: QuestionProps) {
       title={<h1 id={stepFocusId} tabIndex={-1} className={titleClass}>Quer pôr uma foto?</h1>}
       proceed={advance}
       skip={store.answer.photo ? undefined : advance}
+      waiting={store.preparingPhoto}
     >
       <Hint>Pode ser do seu trabalho, do lugar ou o seu logotipo.</Hint>
       <PhotoField pageDraft={store} />

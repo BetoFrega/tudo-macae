@@ -44,6 +44,8 @@ test.describe("Admin Advertiser Profiles", () => {
       });
       for (const width of [320, 390, 640]) {
         await page.setViewportSize({ width, height: 844 });
+        // Buttons animate their size, and a page measured midway still fits.
+        await page.evaluate(() => Promise.all(document.getAnimations().map(animation => animation.finished)).then(() => undefined));
         await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}px page`).toBeLessThanOrEqual(0);
         await expect.poll(() => menuLinks.evaluateAll(links => Math.max(...links.map(link => link.scrollWidth - link.clientWidth))), `${width}px menu`).toBe(0);
       }

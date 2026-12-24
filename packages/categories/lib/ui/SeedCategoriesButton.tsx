@@ -46,7 +46,7 @@ export function SeedCategoriesButton() {
         <DialogHeader>
           <DialogTitle>Recriar as categorias iniciais?</DialogTitle>
           <DialogDescription>
-            As categorias e subcategorias que vieram com o site voltam ao nome, à ordem e à situação originais. O que você mudou nelas se perde. As que você criou não mudam.
+            As categorias e subcategorias com o slug de uma inicial voltam ao nome, à ordem e à situação originais, mesmo as que você criou. O que você mudou nelas se perde. As outras não mudam.
           </DialogDescription>
         </DialogHeader>
         {state === "failed" && (

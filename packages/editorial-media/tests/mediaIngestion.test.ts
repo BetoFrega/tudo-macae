@@ -4,7 +4,7 @@ import {
   type EditorialMediaIngestionDependencies,
   type MediaIngestionIntent,
 } from "../mediaIngestion";
-import { firstPartyEditorialCaller } from "@tudomacae/editorial-access/caller";
+import { firstPartyEditorialCaller } from "../caller";
 import { MediaIngestionError } from "@tudomacae/media/ingestionPolicy";
 
 const operationId = "a".repeat(64);

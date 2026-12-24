@@ -1,4 +1,4 @@
-import { firstPartyEditorialCaller } from "@tudomacae/editorial-access/caller";
+import { firstPartyEditorialCaller } from "../caller";
 import type * as entry from "../mediaIngestion";
 
 export async function run(module: typeof entry) {

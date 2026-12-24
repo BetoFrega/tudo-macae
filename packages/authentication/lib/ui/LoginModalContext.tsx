@@ -10,13 +10,11 @@ interface LoginModalContextType {
     purpose?: string,
     returnFocusTo?: HTMLElement | null,
   ) => void;
-  closeLoginModal: () => void;
   registerDefaultOnSuccess: (callback: () => void) => () => void;
 }
 
 export const LoginModalContext = createContext<LoginModalContextType>({
   openLoginModal: () => {},
-  closeLoginModal: () => {},
   registerDefaultOnSuccess: () => () => undefined,
 });
 
@@ -85,7 +83,7 @@ export function LoginModalProvider({
   }, [onSuccessCallback, resetModal]);
 
   return (
-    <LoginModalContext.Provider value={{ openLoginModal, closeLoginModal, registerDefaultOnSuccess }}>
+    <LoginModalContext.Provider value={{ openLoginModal, registerDefaultOnSuccess }}>
       {children}
       <LoginModal
         key={openings}

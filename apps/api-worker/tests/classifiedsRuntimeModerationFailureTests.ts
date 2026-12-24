@@ -50,6 +50,59 @@ test("the hide answers before a slow purge ends, already carrying it as pending"
   expect(await stored()).toEqual({ hiddenAt: now, rule: "misleading", reason: "Golpe" });
 });
 
+test("a purge that outlives its hide leaves the pending state of the next hide", async () => {
+  await save(profile());
+  const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
+  const purges = [Promise.withResolvers<string[]>(), Promise.withResolvers<string[]>()];
+  const running = [...purges];
+  const background: Promise<unknown>[] = [];
+  let clock = now;
+  const admin = createClassifiedsCapabilities({ persistence, actor: adminActor, correlationId: "overlap", moderationReleased: async () => true, now: () => clock, purgeCachedPhotos: () => running.shift()!.promise, waitUntil: work => void background.push(work) });
+  const target = { kind: "business", id: "profile" };
+  const hide = async () => {
+    const remaining = running.length - 1;
+    const purge = background.length;
+    await admin.write("moderation.hide", { ...target, rule: "misleading", reason: "Golpe" });
+    // The purge must have reached the cache before the next decision.
+    await vi.waitFor(() => expect(running).toHaveLength(remaining));
+    return { purge: background[purge] };
+  };
+  const first = await hide();
+  await admin.write("moderation.restore", { ...target, reason: "Engano" });
+  clock += 1000;
+  const second = await hide();
+  const pending = async () => ((await persistence.read("profile", "profile"))?.body.moderation as { photoPurge?: unknown }).photoPurge;
+  purges[0]!.resolve([]);
+  await first.purge;
+  expect(await pending()).toEqual({ startedAt: now + 1000 });
+  purges[1]!.resolve([]);
+  await second.purge;
+  expect(await pending()).toBeUndefined();
+});
+
+test("hiding and deleting answer before a slow notice, whose failure is still recorded", async () => {
+  await save(profile(), { ...ad("own"), body: { ...ad("own").body, advertiserProfileId: "profile", text: "Texto", categoryId: "category", subcategoryId: "subcategory", images: [] } });
+  const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
+  const delivery = Promise.withResolvers<void>();
+  const background: Promise<unknown>[] = [];
+  const admin = createClassifiedsCapabilities({ persistence, actor: adminActor, correlationId: "slow-notice", moderationReleased: async () => true, now: () => now, publicOrigin: "https://tudomacae.test", waitUntil: work => void background.push(work),
+    sendMail: () => delivery.promise, moderationAccounts: { find: async () => new Map([["owner", { email: "dono@example.com" }]]), roleChanges: { read: async () => ({ items: [], more: false }) } } });
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    await admin.write("ads.delete", { id: "own", reason: "Golpe" });
+    await admin.write("moderation.hide", { kind: "business", id: "profile", rule: "misleading", reason: "Golpe" });
+    delivery.reject(new TypeError("Mail unavailable"));
+    await Promise.all(background);
+    expect(warn.mock.calls.map(([line]) => JSON.parse(String(line)) as unknown)).toContainEqual(expect.objectContaining({ event: "moderation_notice_failed", causeCode: "TypeError" }));
+  }
+  finally {
+    warn.mockRestore();
+  }
+  expect(await admin.read("moderation.history", {})).toEqual({ items: expect.arrayContaining([
+    expect.objectContaining({ operation: "delete_ad", noticeFailed: true }), expect.objectContaining({ operation: "hide", noticeFailed: true }),
+  ]) });
+});
+
 test("a deletion records and sends its notice from one release decision", async () => {
   await save(profile());
   const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });

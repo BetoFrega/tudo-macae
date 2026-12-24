@@ -12,7 +12,7 @@ vi.mock("./actions", () => ({ setBusinessFavorite: mocks.setBusinessFavorite }))
 
 function renderButton(props: { signedIn: boolean; initialFavorited: boolean }) {
   return render(
-    <LoginModalContext.Provider value={{ openLoginModal: mocks.openLoginModal, closeLoginModal: vi.fn(), registerDefaultOnSuccess: () => () => undefined }}>
+    <LoginModalContext.Provider value={{ openLoginModal: mocks.openLoginModal, registerDefaultOnSuccess: () => () => undefined }}>
       <BusinessFavoriteButton businessId="trilhas" {...props} />
     </LoginModalContext.Provider>,
   );

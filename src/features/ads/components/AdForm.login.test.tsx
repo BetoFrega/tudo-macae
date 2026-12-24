@@ -36,7 +36,7 @@ describe("AdForm login for unauthenticated visitors", () => {
 
     render(
       <AuthContext.Provider value={authContextFixture()}>
-        <LoginModalContext.Provider value={{ openLoginModal: mockOpenLoginModal, closeLoginModal: vi.fn(), registerDefaultOnSuccess: () => () => undefined }}>
+        <LoginModalContext.Provider value={{ openLoginModal: mockOpenLoginModal, registerDefaultOnSuccess: () => () => undefined }}>
           <AdFormProvider profiles={[]} categories={mockCategories} actions={mockActions}>
             <AdForm />
           </AdFormProvider>
@@ -74,7 +74,7 @@ describe("AdForm login for unauthenticated visitors", () => {
 
     render(
       <AuthContext.Provider value={authContextFixture()}>
-        <LoginModalContext.Provider value={{ openLoginModal: mockOpenLoginModal, closeLoginModal: vi.fn(), registerDefaultOnSuccess: () => () => undefined }}>
+        <LoginModalContext.Provider value={{ openLoginModal: mockOpenLoginModal, registerDefaultOnSuccess: () => () => undefined }}>
           <AdFormProvider profiles={[]} categories={mockCategories} actions={mockActions}>
             <AdForm />
           </AdFormProvider>
@@ -112,7 +112,7 @@ describe("AdForm login for unauthenticated visitors", () => {
 
     render(
       <AuthContext.Provider value={authContextFixture()}>
-        <LoginModalContext.Provider value={{ openLoginModal: mockOpenLoginModal, closeLoginModal: vi.fn(), registerDefaultOnSuccess: () => () => undefined }}>
+        <LoginModalContext.Provider value={{ openLoginModal: mockOpenLoginModal, registerDefaultOnSuccess: () => () => undefined }}>
           <AdFormProvider profiles={[]} categories={mockCategories} actions={mockActions}>
             <AdForm />
           </AdFormProvider>

@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { editorialCallerDetails, type EditorialCaller } from "@tudomacae/editorial-access/caller";
+import { editorialCallerDetails, type EditorialCaller } from "@tudomacae/editorial-media/caller";
 import type { EditorialPersistence } from "@tudomacae/editorial-persistence";
 import { createMediaCorrection } from "@tudomacae/editorial-media/mediaCorrection";
 import type { CorrectMediaMetadataInput } from "@tudomacae/editorial-media/mediaCorrectionPolicy";

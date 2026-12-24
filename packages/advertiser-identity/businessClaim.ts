@@ -23,10 +23,6 @@ export {
   type ClaimedBusiness,
 } from "./lib/businessClaimLedger";
 export {
-  businessClaimPhotoKey,
-  businessClaimPhotoType,
-  businessClaimPhotoTypes,
-  businessClaimVerifications,
   maxBusinessClaimPhotoBytes,
   maxBusinessClaimPhotos,
   normalizeCnpj,

@@ -246,9 +246,6 @@ importers:
       '@tudomacae/react-primitives':
         specifier: workspace:*
         version: link:packages/react-primitives
-      '@tudomacae/release-control':
-        specifier: workspace:*
-        version: link:packages/release-control
       '@tudomacae/site-layout':
         specifier: workspace:*
         version: link:packages/site-layout
@@ -472,9 +469,6 @@ importers:
       '@tudomacae/classifieds-photos':
         specifier: workspace:*
         version: link:../../packages/classifieds-photos
-      '@tudomacae/editorial-access':
-        specifier: workspace:*
-        version: link:../../packages/editorial-access
       '@tudomacae/editorial-blog':
         specifier: workspace:*
         version: link:../../packages/editorial-blog
@@ -964,23 +958,8 @@ importers:
         specifier: ^1.5.0
         version: 1.5.0
 
-  packages/editorial-access:
-    devDependencies:
-      '@types/node':
-        specifier: ^26
-        version: 26.6.12
-      typescript:
-        specifier: ^6
-        version: 6.0.3
-      vitest:
-        specifier: ^5.1.2
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(jsdom@31.3.0(@noble/hashes@2.4.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
-
   packages/editorial-blog:
     dependencies:
-      '@tudomacae/editorial-planning':
-        specifier: workspace:*
-        version: link:../editorial-planning
       '@tudomacae/media':
         specifier: workspace:*
         version: link:../media
@@ -1015,9 +994,6 @@ importers:
 
   packages/editorial-media:
     dependencies:
-      '@tudomacae/editorial-access':
-        specifier: workspace:*
-        version: link:../editorial-access
       '@tudomacae/media':
         specifier: workspace:*
         version: link:../media
@@ -1053,15 +1029,6 @@ importers:
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(jsdom@31.3.0(@noble/hashes@2.4.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
-
-  packages/editorial-planning:
-    devDependencies:
-      '@types/node':
-        specifier: ^26
-        version: 26.6.12
-      typescript:
-        specifier: ^6
-        version: 6.0.3
 
   packages/media:
     dependencies:
@@ -1202,15 +1169,6 @@ importers:
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(jsdom@31.3.0(@noble/hashes@2.4.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
-
-  packages/release-control:
-    devDependencies:
-      '@types/node':
-        specifier: ^26
-        version: 26.6.12
-      typescript:
-        specifier: ^6
-        version: 6.0.3
 
   packages/service-origin:
     devDependencies:
@@ -1389,15 +1347,9 @@ importers:
       '@tudomacae/classifieds-client':
         specifier: workspace:*
         version: link:../../packages/classifieds-client
-      '@tudomacae/editorial-access':
-        specifier: workspace:*
-        version: link:../../packages/editorial-access
       '@tudomacae/editorial-blog':
         specifier: workspace:*
         version: link:../../packages/editorial-blog
-      '@tudomacae/editorial-planning':
-        specifier: workspace:*
-        version: link:../../packages/editorial-planning
       '@tudomacae/media':
         specifier: workspace:*
         version: link:../../packages/media

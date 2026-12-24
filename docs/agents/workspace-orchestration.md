@@ -145,30 +145,6 @@ dependencies; protected replacements retain every existing operation/probe throu
   in root account composition through existing Classifieds interfaces. UID authorizes.
 - **Categories:** Category owns maintenance/default seeds. App injects functional
   UI operations and Ads catalog. Ads/identities do not depend on categories.
-### Editorial authority, credentials and Activity
-
-Rules own callers, Editor/live roles, PAT profiles/
-legacy scopes, issuance, sessions, clients and Activity validation. Inject cursor
-codec; retain SHA-256/base64url compatibility without Node in rules/browser.
-Persistence adapters own storage and cryptography, writing Activity inside caller transactions;
-history stays capability-owned. Credential ownership uses transaction reads.
-Preserve session parents, limits, expiry, revocation, cleanup and collections;
-extraction performs no credential cutover. `/activityUI` injects links. Integration
-inputs retain Editorial fixtures and Authentication composition until extraction.
-
-### Editorial Sources and Captures
-
-Inject persistence, live roles, time and cursor decoding;
-revision/conflict/invalidation use transaction-read values. Persistence preserves
-records, canonical URLs, immutable Captures, history, Activity and cursor wire
-format. Focused records serve Story/Article adapters and Planning; Articles remain
-legacy. Next injects invalidation refresh. Integration retains legacy Editorial fixtures.
-
-### Editorial Planning
-
-Rules own Stories/Topics, priority, Capture association, live Sections
-and Topic navigation. Inject verified callers, adapters and cursors; policies use
-transaction-read values. `/queueUI` and `/navigationUI` inject links. Persistence
-preserves records, receipts, identities, conflicts and Activity. App composition
-injects legacy Article/Submission readers; workspaces never import them. Retain
-transitional Editorial integration fixtures. No planning board is implemented.
+- **Editorial Media:** `@tudomacae/editorial-media/caller` mints callers from verified
+  authentication, never from request data. `/activity` owns history retention; the API
+  Worker writes each history record inside the caller's transaction.

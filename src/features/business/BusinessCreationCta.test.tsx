@@ -15,7 +15,6 @@ function renderCta(auth: Partial<AuthContextType> = {}) {
   return render(
     <LoginModalContext.Provider value={{
       openLoginModal: mocks.openLoginModal,
-      closeLoginModal: vi.fn(),
       registerDefaultOnSuccess: () => () => undefined,
     }}
     >

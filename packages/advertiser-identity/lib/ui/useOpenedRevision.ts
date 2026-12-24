@@ -1,0 +1,15 @@
+import { useState } from "react";
+import type { AdminProfileInitialData } from "./adminAdvertiserProfileSubmission";
+
+const contentOf = ({ revision: _revision, ...content }: AdminProfileInitialData) => JSON.stringify(content);
+
+/**
+ * The revision that the form's fields came from. The page refreshes while the form keeps its fields, so a refresh that
+ * brings other content must leave the older revision, for the save to be refused. Hiding the profile also moves the
+ * revision without touching this content, and must not block the save.
+ */
+export function useOpenedRevision(latest: AdminProfileInitialData) {
+  const [opened] = useState(latest);
+  const contentChanged = contentOf(latest) !== contentOf(opened);
+  return { revision: contentChanged ? opened.revision : latest.revision, contentChanged };
+}

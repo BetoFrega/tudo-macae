@@ -20,7 +20,6 @@
     "./uploadPreparation": "./uploadPreparation.ts",
     "./uploadQueries": "./uploadQueries.ts",
     "./ui": "./ui.ts",
-    ".": "./index.ts",
     "./options": "./options.ts",
     "./reader": "./reader.ts",
     "./image": "./image.ts"

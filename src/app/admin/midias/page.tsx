@@ -66,12 +66,12 @@ export default async function AdminMediaLibraryPage(
             )}
         <div className="flex flex-wrap gap-3">
           {reportCursor && (
-            <Button asChild variant="outline">
+            <Button asChild variant="outline" wrap>
               <Link href="/admin/midias">Voltar ao início</Link>
             </Button>
           )}
           {unreferencedPage.nextCursor && (
-            <Button asChild variant="outline">
+            <Button asChild variant="outline" wrap>
               <Link
                 href={`/admin/midias?reportCursor=${encodeURIComponent(unreferencedPage.nextCursor)}`}
               >

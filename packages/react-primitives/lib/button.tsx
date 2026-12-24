@@ -76,8 +76,12 @@ const buttonVariants = cva(
     compoundVariants: [
       { wrap: true, size: "default", className: `
         min-h-9 px-[min(1rem,16px)] py-1.5
+        has-[>svg]:px-[min(0.75rem,12px)]
       ` },
-      { wrap: true, size: "sm", className: "min-h-8 px-[min(0.75rem,12px)] py-1" },
+      { wrap: true, size: "sm", className: `
+        min-h-8 px-[min(0.75rem,12px)] py-1
+        has-[>svg]:px-[min(0.625rem,10px)]
+      ` },
     ],
     defaultVariants: {
       variant: "default",

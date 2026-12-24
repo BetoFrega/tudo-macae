@@ -43,7 +43,7 @@ export function SeedCategoriesButton() {
       <DialogTrigger asChild>
         <Button variant="outline" wrap>Recriar categorias iniciais</Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[85vh] overflow-y-auto wrap-anywhere">
         <DialogHeader>
           <DialogTitle>Recriar as categorias iniciais?</DialogTitle>
           <DialogDescription>
@@ -61,10 +61,10 @@ export function SeedCategoriesButton() {
         {state === "done" && <p role="status" className="text-sm font-medium">As categorias iniciais foram recriadas.</p>}
         <DialogFooter>
           <DialogClose asChild>
-            <Button variant="outline" disabled={state === "seeding"}>{state === "done" ? "Fechar" : "Cancelar"}</Button>
+            <Button variant="outline" wrap disabled={state === "seeding"}>{state === "done" ? "Fechar" : "Cancelar"}</Button>
           </DialogClose>
           {state !== "done" && (
-            <Button variant="destructive" disabled={state === "seeding"} onClick={handleSeed}>
+            <Button variant="destructive" wrap disabled={state === "seeding"} onClick={handleSeed}>
               {state === "seeding" ? "Recriando…" : "Recriar categorias"}
             </Button>
           )}

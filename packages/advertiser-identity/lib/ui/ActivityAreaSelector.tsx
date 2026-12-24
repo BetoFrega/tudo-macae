@@ -94,7 +94,7 @@ export function ActivityAreaSelector({
             key={`${area.categoryId}-${area.subcategoryId}`}
             className="flex items-center justify-between rounded-md border p-3"
           >
-            <span>{label}</span>
+            <span className="min-w-0 wrap-anywhere">{label}</span>
             <Button
               type="button"
               variant="ghost"

@@ -16,7 +16,7 @@ export function AdminAdvertiserProfileDuplicates({
 }: AdminAdvertiserProfileDuplicatesProps) {
   const { Link } = useIdentityIntegrations();
   return (
-    <div className="space-y-3 rounded-xl bg-muted p-4" role="alert">
+    <div className="space-y-3 rounded-xl bg-muted p-4 wrap-anywhere" role="alert">
       <p className="font-medium">Encontramos perfis que podem representar o mesmo negócio.</p>
       <ul className="space-y-2 text-sm">
         {duplicates.map(duplicate => (
@@ -31,7 +31,7 @@ export function AdminAdvertiserProfileDuplicates({
           </li>
         ))}
       </ul>
-      <Button type="button" variant="outline" onClick={onConfirm} disabled={disabled}>
+      <Button type="button" variant="outline" wrap onClick={onConfirm} disabled={disabled}>
         Criar mesmo assim
       </Button>
     </div>

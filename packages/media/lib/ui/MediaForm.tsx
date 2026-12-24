@@ -68,6 +68,7 @@ function DuplicateMatches({ matches, onUse, onPrepareNew }: {
           key={match.id}
           type="button"
           variant="outline"
+          wrap
           onClick={() => onUse(match.id)}
         >
           Usar
@@ -75,7 +76,7 @@ function DuplicateMatches({ matches, onUse, onPrepareNew }: {
           {match.alt}
         </Button>
       ))}
-      <Button type="button" variant="outline" onClick={onPrepareNew}>
+      <Button type="button" variant="outline" wrap onClick={onPrepareNew}>
         Preparar novo envio
       </Button>
     </div>

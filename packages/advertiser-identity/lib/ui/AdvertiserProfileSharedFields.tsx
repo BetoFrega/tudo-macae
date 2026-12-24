@@ -98,7 +98,7 @@ export function AdvertiserProfileSharedFields({
                 onProgrammaticChange?.();
               }}
             >
-              <Plus className="mr-2 size-4" />
+              <Plus className="mr-[min(0.5rem,8px)] size-4" />
               {" "}
               Adicionar Contato
             </Button>
@@ -112,19 +112,15 @@ export function AdvertiserProfileSharedFields({
           <div
             key={field.id}
             className="
-              grid grid-cols-[minmax(0,1fr)_auto] gap-2
-              sm:grid-cols-[minmax(0,1fr)_auto_auto]
+              flex flex-wrap gap-2
+              sm:grid sm:grid-cols-[minmax(0,1fr)_auto_auto]
             "
           >
             <FormField
               control={form.control}
               name={`contacts.${index}.number`}
               render={({ field: inputField }) => (
-                <FormItem className="
-                  col-span-2
-                  sm:col-span-1
-                "
-                >
+                <FormItem className="basis-full">
                   <FormControl>
                     <Input
                       {...inputField}
@@ -157,12 +153,12 @@ export function AdvertiserProfileSharedFields({
               name={`contacts.${index}.isWhatsapp`}
               render={({ field: checkField }) => (
                 <FormItem className="
-                  flex flex-row items-center space-y-0 space-x-2 rounded-md
-                  border p-3
+                  flex min-w-0 grow flex-row items-center space-y-0 space-x-2
+                  rounded-md border p-3
                 "
                 >
                   <FormControl><Checkbox aria-label={`WhatsApp para contato ${index + 1}`} checked={checkField.value} onCheckedChange={checkField.onChange} /></FormControl>
-                  <div className="leading-none" aria-hidden="true">
+                  <div className="min-w-0 leading-none wrap-anywhere" aria-hidden="true">
                     <span className="
                       text-sm leading-none font-medium
                       peer-disabled:cursor-not-allowed peer-disabled:opacity-70

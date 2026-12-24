@@ -21,7 +21,6 @@ test.describe("Admin Advertiser Profiles", () => {
     await adminProfilesPage.goto();
     await click(adminProfilesPage.createClaimableLink);
     await expect(adminProfilesPage.createPageHeading).toBeVisible();
-    await expectEnlargedTextFits(page, [320, 390]);
 
     await adminProfilesPage.titleInput.fill(profileName);
     await adminProfilesPage.descriptionInput.fill("Informações de atendimento em Macaé.");
@@ -32,6 +31,12 @@ test.describe("Admin Advertiser Profiles", () => {
       categoryFixture.subcategory.id,
     );
     await adminProfilesPage.sourceInput.fill("https://example.com/negocio-publico");
+    await expectEnlargedTextFits(page, [320, 390], async (width) => {
+      const label = await pageObject(page).getByText("WhatsApp", { exact: true }).boundingBox();
+      const remove = await pageObject(page).getByRole("button", { name: "Remover Contato", exact: true }).boundingBox();
+      const apart = label!.x + label!.width <= remove!.x || label!.y + label!.height <= remove!.y;
+      expect(apart, `${width}px contact label clear of its remove button`).toBe(true);
+    });
     await click(adminProfilesPage.createButton);
 
     await expect(adminProfilesPage.heading).toBeVisible();

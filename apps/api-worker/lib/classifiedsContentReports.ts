@@ -1,3 +1,4 @@
+import { afterResponse, type MailDelivery, type WaitUntil } from "./afterResponse";
 import { noticeCause } from "./noticeCause";
 import { createContentReports, type ContentReportNotice } from "@tudomacae/advertiser-identity/contentReport";
 import { ModerationError, type createModeration } from "@tudomacae/advertiser-identity/moderation";
@@ -22,8 +23,9 @@ export interface ContentReportGates {
   admitReport?: (accountId?: string) => Promise<boolean>;
 }
 type Dependencies = ContentReportGates & {
+  waitUntil?: WaitUntil | undefined;
   persistence: ClassifiedsPersistence; now(): number; correlationId: string; environment?: string | undefined; release?: string | undefined;
-  sendMail?: ((mail: BusinessClaimMail) => Promise<void>) | undefined; publicOrigin?: string | undefined;
+  sendMail?: ((mail: BusinessClaimMail, delivery?: MailDelivery) => Promise<void>) | undefined; publicOrigin?: string | undefined;
   administratorEmails?: (() => Promise<string[]>) | undefined; moderationAccounts?: ModerationAccounts | undefined;
   hide: ReturnType<typeof createModeration>["hide"];
 };
@@ -41,22 +43,23 @@ export function createClassifiedsContentReports(dependencies: Dependencies) {
     return [email];
   }
   /** Resolves with what went wrong, one error per undelivered message. */
-  async function deliver(notice: ContentReportNotice, sendMail: (mail: BusinessClaimMail) => Promise<void>, publicOrigin: string): Promise<unknown[]> {
+  async function deliver(notice: ContentReportNotice, sendMail: (mail: BusinessClaimMail, delivery?: MailDelivery) => Promise<void>, publicOrigin: string): Promise<unknown[]> {
     try {
       const mails = contentReportMails(notice, publicOrigin, (await recipients(notice)).filter(email => !isSyntheticJourneyEmail(email)));
-      return (await Promise.allSettled(mails.map(sendMail))).flatMap(result => result.status === "rejected" ? [result.reason as unknown] : []);
+      return (await Promise.allSettled(mails.map(mail => sendMail(mail, { afterResponse: dependencies.waitUntil !== undefined })))).flatMap(result => result.status === "rejected" ? [result.reason as unknown] : []);
     }
     catch (error) {
       return [error];
     }
   }
   /** The report already committed and stays in the queue and the daily digest; a failed notice is reported. */
-  async function notify(notices: ContentReportNotice[]) {
+  async function deliverAll(notices: ContentReportNotice[]) {
     const { sendMail, publicOrigin } = dependencies;
     if (!sendMail || !publicOrigin) return;
     const errors = (await Promise.all(notices.map(notice => deliver(notice, sendMail, publicOrigin)))).flat();
     if (errors.length > 0) warn("content_report_notice_failed", { count: errors.length, causeCode: noticeCause(errors) });
   }
+  const notify = (notices: ContentReportNotice[]) => afterResponse(dependencies.waitUntil, deliverAll(notices));
   const reports = createContentReports({
     store: createClassifiedsContentReportStore(persistence), now, accounts, notify,
     released: async () => await dependencies.reportsReleased?.() === true,

@@ -1,18 +1,13 @@
 import type { Metadata } from "next";
-import { PageExits } from "@/components/ui/page-exits";
+import { DeadEndPage } from "@/components/ui/dead-end-page";
 import { SiteSearchForm } from "@/components/site-search/SiteSearchForm";
 
 export const metadata: Metadata = { title: "Página não encontrada | Tudo Macaé" };
 
 export default function NotFound() {
   return (
-    <main className="container mx-auto max-w-2xl px-4 py-12">
-      <h1 className="text-3xl font-bold tracking-tight text-balance">Página não encontrada</h1>
-      <p className="mt-2 text-muted-foreground">
-        O endereço pode estar errado, ou o conteúdo saiu do ar.
-      </p>
+    <DeadEndPage title="Página não encontrada" description="O endereço pode estar errado, ou o conteúdo saiu do ar.">
       <SiteSearchForm surface="not_found" className="mt-6" />
-      <PageExits />
-    </main>
+    </DeadEndPage>
   );
 }

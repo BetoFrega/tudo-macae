@@ -20,7 +20,6 @@ export interface ArticleEditionReceipt {
 export interface PublicationReadState<
   Receipt extends ArticleEditionReceipt = ArticleEditionReceipt,
 > {
-  managed: boolean;
   article: { status: string; receiptId: string; publishedAt: number } | null;
   receipt: Receipt | null;
   grants: MediaPublicationGrant[];
@@ -96,10 +95,8 @@ async function readPublishedReceipt(
 
 export function createPublishedSubmissionReader(dependencies: PublishedSubmissionDependencies) {
   return {
-    async read(articleId: string): Promise<{ kind: "legacy" } | PublishedSubmission> {
-      const state = await dependencies.readPublication(articleId);
-      if (!state.managed) return { kind: "legacy" };
-      return readPublishedReceipt(dependencies, articleId, state);
+    async read(articleId: string): Promise<PublishedSubmission> {
+      return readPublishedReceipt(dependencies, articleId, await dependencies.readPublication(articleId));
     },
   };
 }

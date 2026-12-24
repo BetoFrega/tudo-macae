@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { preservedUntil, reportCategories, reportCategorySchema, reportedContent, type ContentReportStore, type StoredContentReport } from "@tudomacae/advertiser-identity/contentReport";
 import type { ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
-import type { ClassifiedsPersistence, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
+import type { ClassifiedsPersistence, RecordQuery, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import { asBody, persistenceLimits } from "@tudomacae/classifieds-persistence/records";
 import { readBusinessCatalogSnapshot } from "./classifiedsBusinessCatalog";
 import { readModerationTarget, recordModerationAudit, restoredSince } from "./classifiedsModeration";
@@ -17,13 +17,11 @@ const schema = z.object({
 });
 const reportOf = (record: StoredRecord): StoredContentReport => ({ ...parseStored(schema, record.body), id: record.id });
 
-/** Every read takes the whole namespace: the open reports, which never expire, and the closed ones until their `expiresAt`. */
-async function reports(persistence: Pick<ClassifiedsPersistence, "page">) {
-  return (await readBusinessCatalogSnapshot(() => allRecords(persistence, { kind: "audit", namespace }))).items.map(reportOf);
+/** The closed reports stay until their `expiresAt`, so each read asks only for those it needs. */
+async function reports(persistence: Pick<ClassifiedsPersistence, "page">, filter: Pick<RecordQuery, "openReports" | "reportedContent">) {
+  return (await readBusinessCatalogSnapshot(() => allRecords(persistence, { kind: "audit", namespace, ...filter }))).items.map(reportOf);
 }
-export async function readOpenReports(persistence: Pick<ClassifiedsPersistence, "page">) {
-  return (await reports(persistence)).filter(report => !report.closed);
-}
+export const readOpenReports = (persistence: Pick<ClassifiedsPersistence, "page">) => reports(persistence, { openReports: true });
 
 async function reportsAbout(ref: { kind: ModerationTargetKind; id: string }, ids: string[], tx: Pick<Transaction, "read">) {
   const records = await Promise.all(ids.map(id => tx.read("audit", id, namespace)));
@@ -44,7 +42,7 @@ async function settleCopies(tx: Transaction, ref: { kind: ModerationTargetKind }
 export function createClassifiedsContentReportStore(persistence: ClassifiedsPersistence): ContentReportStore {
   return {
     async closeBatches(ref, ids) {
-      const copied = new Set(preserving((await reports(persistence)).filter(report => report.targetKind === ref.kind && report.targetId === ref.id)));
+      const copied = new Set(preserving(await reports(persistence, { reportedContent: ref })));
       const [large, small] = [ids.filter(id => copied.has(id)), ids.filter(id => !copied.has(id))];
       return [
         // Two copies, the catalog and the ads could exceed the bytes that one commit may read.
@@ -65,14 +63,14 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
       });
       return value && { ...parseStored(schema, value), id };
     },
-    ofTarget: async ({ kind, id }) => (await reports(persistence)).filter(report => report.targetKind === kind && report.targetId === id),
+    ofTarget: ref => reports(persistence, { reportedContent: ref }),
     restoredSince: (ref, since) => restoredSince(persistence, ref, since),
     async open() {
       const groups = Map.groupBy(await readOpenReports(persistence), ({ targetKind, targetId }) => `${targetKind}:${targetId}`);
       return (await Promise.all([...groups.values()].map(async (group) => {
         const ref = { kind: group[0]!.targetKind, id: group[0]!.targetId };
         const content = await readModerationTarget(ref, persistence);
-        const copies = await preservedContentChanges(persistence, ref.kind, content?.record ?? null, preserving(group));
+        const copies = await readBusinessCatalogSnapshot(() => preservedContentChanges(persistence, ref.kind, content?.record ?? null, preserving(group)));
         const changed = [...copies.values()].some(copy => copy.changed);
         return group.map(report => ({ report, ...reportedContent(content?.target ?? null), ...(changed ? { changed: true as const } : {}) }));
       }))).flat();

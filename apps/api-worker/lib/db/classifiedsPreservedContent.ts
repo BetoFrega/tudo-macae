@@ -1,7 +1,8 @@
+import { PUBLIC_AD_PAGE_SIZE } from "@tudomacae/ads/publicDiscovery";
 import type { ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
 import type { StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import { asBody, byteLength, persistenceLimits, stableJson } from "@tudomacae/classifieds-persistence/records";
-import { jsonValue } from "./classifiedsSupport";
+import { allRecords, jsonValue } from "./classifiedsSupport";
 
 /** An audit named after the report that asked for it, so the hourly expiry deletes it once its `expiresAt` passes. */
 const namespace = "content_preserved";
@@ -21,10 +22,10 @@ function publicCatalog(record: StoredRecord | null) {
 }
 
 type Reader = Pick<Transaction, "read" | "page">;
-/** What the page of the content shows. A Negócio takes its offering catalog and its 25 newest active ads along, also while it is hidden: a corrected report may arrive after the first one hid it. */
+/** What the page of the content shows. A Negócio takes its offering catalog and the active ads of its first page along, also while it is hidden: a corrected report may arrive after the first one hid it. */
 async function publicContent(reader: Reader, kind: ModerationTargetKind, content: StoredRecord) {
   const [catalog, ads] = kind === "business"
-    ? await Promise.all([reader.read("catalog", content.id), reader.page({ kind: "ad", profileId: content.id, status: "active", withoutOwnHide: true, completedPublication: true, order: "createdDesc" }).then(page => page.items)])
+    ? await Promise.all([reader.read("catalog", content.id), allRecords(reader, { kind: "ad", profileId: content.id, status: "active", withoutOwnHide: true, completedPublication: true, order: "createdDesc" }, undefined, PUBLIC_AD_PAGE_SIZE).then(ads => ads.items)])
     : [null, []];
   return { content: content.body, ...publicCatalog(catalog), ads: ads.map(({ id, body }) => ({ id, body })), photos: [content, ...ads].flatMap(photosOf) };
 }

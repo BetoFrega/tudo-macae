@@ -33,7 +33,18 @@ function addHistoryFilter(filter: Filter, query: RecordQuery) {
   filter.where.push(administrativeHistory);
 }
 
+function addReportFilters(filter: Filter, { kind, namespace, reportedContent, openReports }: RecordQuery) {
+  if (!reportedContent && !openReports) return;
+  if (kind !== "audit" || namespace === undefined) throw new TypeError("Filtro de denúncia inválido.");
+  if (openReports) filter.where.push("json_type(body, '$.closed') IS NULL");
+  if (reportedContent) {
+    filter.where.push("json_extract(body, '$.targetKind') = ? AND json_extract(body, '$.targetId') = ?");
+    filter.bindings.push(reportedContent.kind, identifier(reportedContent.id));
+  }
+}
+
 export function addModerationFilters(filter: Filter, query: RecordQuery) {
   addVisibilityFilters(filter, query);
   addHistoryFilter(filter, query);
+  addReportFilters(filter, query);
 }

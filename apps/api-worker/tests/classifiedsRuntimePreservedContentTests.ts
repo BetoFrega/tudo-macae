@@ -19,7 +19,7 @@ test("content reported for child abuse outlives its owner's deletion, for as lon
   // The largest catalog and texts that the forms accept, and more: the copy must still fit one record.
   const items = Array.from({ length: 100 }, (_, n) => ({ id: `item-${n}`, name: "界".repeat(100), description: "界".repeat(1000), visible: true, price: { mode: "on_request" } }));
   const sourced = items.map(item => ({ ...item, source: { url: `https://example.com/${"界".repeat(1900)}`, checkedAt: now } }));
-  const longAds = Array.from({ length: 24 }, (_, n) => ({ ...ad, id: `long-${n}`, body: { ...ad.body, createdAt: now - 1 - n, text: "界".repeat(10_000), images: [{ id: "photo", path: `ads/long-${n}.png`, order: 0 }] } }));
+  const longAds = Array.from({ length: 30 }, (_, n) => ({ ...ad, id: `long-${n}`, body: { ...ad.body, createdAt: now - 1 - n, text: "界".repeat(10_000), images: [{ id: "photo", path: `ads/long-${n}.png`, order: 0 }] } }));
   await save(profile(), category("category"), ad, { kind: "catalog", id: "profile", body: { enabled: true, revision: 1, items: sourced } });
   for (let start = 0; start < longAds.length; start += 4) await save(...longAds.slice(start, start + 4));
   const fraud = await report(target, "fraud");
@@ -37,8 +37,8 @@ test("content reported for child abuse outlives its owner's deletion, for as lon
   expect(copy).toMatchObject({ id: founded, body: { targetId: "profile", content: { title: "Negócio" }, catalog: { enabled: true, items } } });
   const texts = copy!.body.ads as unknown[];
   expect(texts[0]).toMatchObject({ id: "ad", body: { title: "Anúncio", userId: "owner" } });
-  expect(texts.length).toBeLessThan(25);
-  expect(copy!.body.photos).toEqual(["profile-photos/profile/photo.jpg", "ads/photo.png", ...longAds.map(({ body }) => body.images[0]!.path)]);
+  expect(texts.length).toBeLessThan(30);
+  expect(copy!.body.photos).toEqual(["profile-photos/profile/photo.jpg", "ads/photo.png", ...longAds.slice(0, 29).map(({ body }) => body.images[0]!.path)]);
   const more = [];
   for (let count = 0; count < 6; count += 1) more.push(await report(content, "child_safety"));
   await admin.write("moderation.hide", { ...content, rule: "illegal", reason: "Abuso", withholdNotice: true });

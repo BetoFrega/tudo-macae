@@ -35,6 +35,10 @@ export interface RecordQuery {
   withoutOwnHide?: true;
   /** Audits of moderation, claim reviews and deletions; every other audit stays out. */
   administrativeHistory?: true;
+  /** Content reports about one Negócio or Anúncio. */
+  reportedContent?: { kind: "business" | "ad"; id: string };
+  /** Content reports without a decision. */
+  openReports?: true;
   normalizedTitle?: string;
   /** Profiles whose normalized title starts with this already-normalized prefix. */
   normalizedTitlePrefix?: string;

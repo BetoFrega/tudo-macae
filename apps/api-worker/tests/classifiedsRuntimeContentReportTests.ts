@@ -66,6 +66,26 @@ test("nothing is accepted while the release or the hiding it relies on is off or
   }
 });
 
+test("decided reports and reports of other content cost no extra read", async () => {
+  await save(profile(), category("category"));
+  const decided = Array.from({ length: 52 }, (_, n) => ({ kind: "audit", namespace: "content_report", id: `decided-${n}`, body: { targetKind: "ad", targetId: "other", title: "Outro", category: "spam", text: "Repetido", createdAt: now, closed: { at: now, outcome: "kept" }, expiresAt: now + 1 } }));
+  for (let start = 0; start < decided.length; start += 13) await save(...decided.slice(start, start + 13));
+  const { persistence } = await compose();
+  let pages = 0;
+  const counted = { ...persistence, page: (...args: Parameters<typeof persistence.page>) => {
+    if (args[0].namespace === "content_report") pages += 1;
+    return persistence.page(...args);
+  } };
+  const { reader, admin } = await compose({ persistence: counted, reportsReleased: async () => true, admitReport: async () => true });
+  const submissionId = crypto.randomUUID();
+  await reader.write("reports.submitIdentified", { submissionId, ...content, category: "fraud", name: "Ana", text: "Pediu depósito" });
+  expect(pages).toBe(1);
+  expect(await admin.read("reports.open", null)).toMatchObject([{ reports: [{ id: submissionId }] }]);
+  expect(pages).toBe(2);
+  await admin.write("reports.close", { ...content, state: "visible", reports: [submissionId], reason: "Sem indício" });
+  expect(pages).toBe(3);
+});
+
 test("an ad follows its Negócio: hidden with it, gone while it is in the trash, and closed to new reports in both", async () => {
   await save(profile(), category("category"), { kind: "ad", id: "ad", body: { userId: "owner", advertiserProfileId: "profile", title: "Anúncio", text: "Descrição do anúncio.", slug: "anuncio", categoryId: "category", subcategoryId: "subcategory", status: "active", createdAt: now, images: [] } });
   const { mails, reader, visitor, admin } = await compose();

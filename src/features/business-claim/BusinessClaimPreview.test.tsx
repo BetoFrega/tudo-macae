@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import posthog from "posthog-js";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -22,6 +22,16 @@ function open() {
 }
 const panel = () => within(screen.getByRole("tabpanel"));
 const contacts = () => panel().getByRole("list", { name: "Contatos" }).textContent;
+
+/** Resolves once the held photo was read and its late result was handled. */
+async function finishPreparingPhoto() {
+  const read = vi.spyOn(FileReader.prototype, "readAsDataURL");
+  preparation.finish?.();
+  await vi.waitFor(() => expect(read).toHaveBeenCalled());
+  const reader = read.mock.contexts[0] as FileReader;
+  if (reader.readyState !== FileReader.DONE) await new Promise(resolve => reader.addEventListener("loadend", resolve));
+  await act(async () => {});
+}
 
 beforeEach(() => {
   vi.restoreAllMocks();
@@ -67,10 +77,13 @@ test("the person can erase what they wrote", async () => {
   open();
   await user.click(screen.getByRole("tab", { name: "Como pode ficar" }));
   await user.type(screen.getByLabelText("Descrição"), "Cafés");
+  await user.upload(screen.getByLabelText("Foto"), new File(["x"], "x.png", { type: "image/png" }));
+  await screen.findByRole("img", { name: "Foto de Café com Arte" });
   await user.click(screen.getByRole("button", { name: "Apagar o que escrevi" }));
   await user.click(screen.getByRole("button", { name: "Apagar" }));
 
   expect(screen.getByLabelText("Descrição")).toHaveValue("");
+  expect(screen.getByLabelText<HTMLInputElement>("Foto").files).toHaveLength(0);
   expect(window.localStorage).toHaveLength(0);
   await vi.waitFor(() => expect(screen.getByRole("status")).toHaveFocus());
 });
@@ -85,8 +98,7 @@ test("a photo still in preparation does not return after the person erases the d
   expect(screen.getByRole("status")).toHaveTextContent("Preparando a foto…");
   await user.click(screen.getByRole("button", { name: "Apagar o que escrevi" }));
   await user.click(screen.getByRole("button", { name: "Apagar" }));
-  preparation.finish?.();
-  await new Promise(resolve => setTimeout(resolve, 20));
+  await finishPreparingPhoto();
 
   expect(window.localStorage).toHaveLength(0);
   expect(screen.getByRole("status")).toHaveTextContent("Você ainda não mudou nada.");

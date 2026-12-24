@@ -16,6 +16,10 @@ vi.mock("next/navigation", async importOriginal => ({
     throw new Error(`NEXT_REDIRECT ${url}`);
   },
 }));
+vi.mock("@/integrations/advertiser-identity/businessClaimVisibility", async importOriginal => ({
+  ...await importOriginal<typeof import("@/integrations/advertiser-identity/businessClaimVisibility")>(),
+  businessClaimPreviewVisible: async () => false,
+}));
 vi.mock("@/packages/classifieds-api", () => ({
   getBusinessUseCase: async ({ id }: { id: string }) => ({ id, title: "Café com Arte" }),
   getCategoriesUseCase: async () => [],

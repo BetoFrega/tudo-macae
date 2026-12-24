@@ -178,6 +178,8 @@ function draftStatus(hasDraft: boolean, { stored, preparingPhoto }: { stored: bo
 export function PageDraftForm({ improved, pageDraft }: { improved: MockedBusiness; pageDraft: ReturnType<typeof usePageDraft> }) {
   const { draft, change, discard } = pageDraft;
   const status = useRef<HTMLParagraphElement>(null);
+  // A new key empties the chosen file and its error, which live in the field and not in the draft.
+  const [photoField, setPhotoField] = useState(0);
   return (
     <form
       aria-labelledby="page-draft-title"
@@ -185,7 +187,7 @@ export function PageDraftForm({ improved, pageDraft }: { improved: MockedBusines
       onSubmit={event => event.preventDefault()}
     >
       <h3 id="page-draft-title" className="text-lg font-semibold">Experimente</h3>
-      <PhotoField hasDraftPhoto={draft?.photo !== undefined} choosePhoto={pageDraft.choosePhoto} removePhoto={pageDraft.removePhoto} />
+      <PhotoField key={photoField} hasDraftPhoto={draft?.photo !== undefined} choosePhoto={pageDraft.choosePhoto} removePhoto={pageDraft.removePhoto} />
       <div className="space-y-2">
         <Label htmlFor="draft-description">Descrição</Label>
         <Textarea
@@ -201,6 +203,7 @@ export function PageDraftForm({ improved, pageDraft }: { improved: MockedBusines
       {draft && (
         <DiscardDraft discard={() => {
           discard();
+          setPhotoField(current => current + 1);
           // The trigger leaves with the draft, so the dialog has nowhere to return the focus.
           setTimeout(() => status.current?.focus());
         }}

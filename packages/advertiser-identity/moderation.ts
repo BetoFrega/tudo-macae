@@ -1,4 +1,5 @@
 import type { ModerationHide, ModerationRule } from "@tudomacae/ads/types";
+import { isPublicAdProfileId } from "@tudomacae/ads/publicDiscovery";
 import { z } from "zod";
 import type { ActivityArea } from "./model";
 
@@ -35,7 +36,7 @@ export const moderationRules: Record<ModerationRule, string> = {
 };
 export const moderationReasonLimit = 500;
 export const moderationReviewLimit = 1000;
-export const moderationTargetSchema = z.object({ kind: z.enum(["business", "ad"]), id: z.string().trim().min(1).max(128) });
+export const moderationTargetSchema = z.object({ kind: z.enum(["business", "ad"]), id: z.string().refine(isPublicAdProfileId, "Identificador inválido.") });
 export const moderationDecisionSchema = moderationTargetSchema.extend({
   reason: z.string().trim().min(1, "Informe o motivo.").max(moderationReasonLimit, `Use até ${moderationReasonLimit} caracteres no motivo.`),
 });

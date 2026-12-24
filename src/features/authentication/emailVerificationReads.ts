@@ -70,14 +70,15 @@ export function verificationContinueUrl(destination: string, continuation: Verif
   if (!origin) return undefined;
   const target = new URL("/minha-conta/verificar-email", origin);
   const kept = destination.startsWith("/publicar?")
-    ? ["publication", continuation.publication]
+    ? "publication"
     : destination.startsWith("/anuncio/")
-      ? ["ad", continuation.ad]
+      ? "ad"
       : isClaimDestination(destination)
-        ? ["claim", continuation.claim]
-        : destination.startsWith("/denunciar?") ? ["report", continuation.report] : undefined;
-  const id = kept && continuationId(kept[1]);
-  if (kept && id) target.searchParams.set(kept[0]!, id);
+        ? "claim"
+        : destination.startsWith("/denunciar?") ? "report" : undefined;
+  // The destination came from this identifier, which was checked then.
+  const id = kept && continuation[kept];
+  if (id) target.searchParams.set(kept, id);
   return target.href;
 }
 

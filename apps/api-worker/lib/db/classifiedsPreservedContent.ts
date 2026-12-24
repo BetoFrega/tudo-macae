@@ -42,12 +42,13 @@ export async function preserveContent(tx: Transaction, reportId: string, kind: M
 const same = (left: unknown, right: unknown) => stableJson(jsonValue(left ?? null)) === stableJson(jsonValue(right ?? null));
 /** The queue already shows whether the reported content itself is hidden. Hiding and restoring it change nothing else but the `revision`, which every write of a profile raises. */
 const withoutHide = (body: unknown) => ({ ...(body as StoredRecord["body"]), moderation: undefined, revision: undefined });
-const withoutAdHide = (ad: unknown) => ({ ...(ad as { id: string }), body: withoutHide((ad as { body: unknown }).body) });
+type PreservedAd = { id: string; body: StoredRecord["body"] };
 /** Whether the site still shows all that the copy holds. Any doubt counts as a change, because the copy may be the only evidence left. */
 function stillShown(copy: StoredRecord["body"], now: Awaited<ReturnType<typeof publicContent>>) {
   if (copy.partial || !Array.isArray(copy.ads) || !same(withoutHide(copy.content), withoutHide(now.content)) || !same(copy.catalog, "catalog" in now ? now.catalog : null)) return false;
-  // An ad that an administrator hid since then, or out of the page, is absent.
-  return copy.ads.every(ad => now.ads.some(current => same(withoutAdHide(ad), withoutAdHide(current))));
+  // Nobody judges a hidden ad by the Negócio's page, even one already hidden when the report arrived. An ad out of the page is absent.
+  const shown = now.ads.filter(({ body }) => body.moderation === undefined);
+  return (copy.ads as PreservedAd[]).every(ad => shown.some(({ id, body }) => id === ad.id && same(withoutHide(ad.body), withoutHide(body))));
 }
 
 /** Tells, for each of these reports with a copy, whether the content changed after it. */

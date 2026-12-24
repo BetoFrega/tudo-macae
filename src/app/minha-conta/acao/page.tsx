@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { continuedReportPath } from "@/features/content-report/reportPath";
 import { EmailVerificationAction } from "@/features/authentication/components/EmailVerificationAction";
 import { Suspense } from "react";
 import { Loading } from "@/components/ui/loading";
@@ -41,12 +42,12 @@ function continuationTargets(continueUrl: AccountActionParameter) {
   const publication = continuationId(target, "publication");
   const ad = continuationId(target, "ad");
   const claim = continuationId(target, "claim");
-  const report = continuationId(target, "report");
+  const report = target.searchParams.get("report") ?? undefined;
   return {
     ...(publication ? { publication } : {}),
     ...(ad ? { ad } : {}),
     ...(claim ? { claim } : {}),
-    ...(report ? { report } : {}),
+    ...(continuedReportPath(report) ? { report: report! } : {}),
   };
 }
 

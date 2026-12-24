@@ -1,3 +1,4 @@
+import { isPublicAdProfileId } from "@tudomacae/ads/publicDiscovery";
 import type { ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
 
 const parameters: Record<ModerationTargetKind, string> = { ad: "anuncio", business: "negocio" };
@@ -8,8 +9,8 @@ export const reportPath = (kind: ModerationTargetKind, id: string) => `/denuncia
 export const reportContinuation = (kind: ModerationTargetKind, id: string) => `${kind}-${id}`;
 
 export function continuedReportPath(continuation: string | undefined) {
-  const [, kind, id] = /^(ad|business)-([a-zA-Z0-9_-]{1,100})$/u.exec(continuation ?? "") ?? [];
-  return kind && id ? reportPath(kind as ModerationTargetKind, id) : undefined;
+  const [, kind, id] = /^(ad|business)-([\s\S]+)$/u.exec(continuation ?? "") ?? [];
+  return kind && isPublicAdProfileId(id) ? reportPath(kind as ModerationTargetKind, id) : undefined;
 }
 
 export function openReportContinuation({ pathname, search }: { pathname: string; search: string }) {

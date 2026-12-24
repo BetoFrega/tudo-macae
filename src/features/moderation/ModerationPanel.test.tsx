@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -116,10 +116,12 @@ test("the photo purge is announced in place while it runs, when it stops and whe
     expect(region).toHaveTextContent("não terminou");
     await user.click(screen.getByRole("button", { name: "Limpar as fotos de novo" }));
     expect(mocks.clearHiddenPhotos).toHaveBeenCalledWith({ kind: "ad", id: "ad-1" });
-    expect(await screen.findByText("Nova tentativa iniciada.")).toHaveFocus();
+    await waitFor(() => expect(screen.getByText("Nova tentativa iniciada.")).toHaveFocus());
 
     // An interrupted purge records nothing, so only its age tells.
-    rerender(panel(purging()));
+    rerender(panel({ ...hidden, photoPurge: { startedAt: Date.now() - 60_000 } }));
+    // The server's clock may be behind the administrator's.
+    expect(region).toHaveTextContent("em andamento");
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     expect(region).toHaveTextContent("não terminou");
     rerender(panel(hidden));

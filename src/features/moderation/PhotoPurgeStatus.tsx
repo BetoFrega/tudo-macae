@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import type { ModerationHide } from "@tudomacae/ads/types";
 import { Button } from "@tudomacae/react-primitives/button";
 
-/** The Worker may run at most 30 seconds past its response, so a purge without a result by then was interrupted. */
+/** The Worker may run at most 30 seconds past its response, so a purge without a result by then was interrupted. Counted from when the panel first shows the purge, because the administrator's clock may differ from the server's. */
 const purgeDeadlineMs = 45_000;
 const refreshMs = 5_000;
 const reach = "Quem tem o endereço direto de uma foto talvez ainda consiga abri-la.";
@@ -19,7 +19,7 @@ function usePhotoPurge(purge: ModerationHide["photoPurge"]) {
   const clearing = purge !== undefined && !unfinished;
   useEffect(() => {
     if (!clearing || startedAt === undefined) return;
-    const deadline = setTimeout(() => setOverdue(startedAt), Math.max(0, startedAt + purgeDeadlineMs - Date.now()));
+    const deadline = setTimeout(() => setOverdue(startedAt), purgeDeadlineMs);
     const refresh = setInterval(() => router.refresh(), refreshMs);
     return () => {
       clearTimeout(deadline);

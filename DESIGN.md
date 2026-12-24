@@ -16,10 +16,10 @@ colors:
   warm-wash: "oklch(96% 0.025 65)"
   blue-accent: "oklch(43.989% 0.30488 264.073 / 30%)"
   cool-mist: "oklch(96.8% 0.007 247.896)"
-  quiet-slate: "oklch(55.4% 0.046 257.417)"
+  quiet-slate: "oklch(50% 0.046 257.417)"
   cool-line: "oklch(92.9% 0.013 255.508)"
   focus-slate: "oklch(70.4% 0.04 256.788)"
-  danger-red: "oklch(57.7% 0.245 27.325)"
+  danger-red: "oklch(53.5% 0.235 27.325)"
   success-green: "oklch(30.936% 0.09324 136.737)"
 typography:
   display:

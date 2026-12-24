@@ -26,4 +26,11 @@ describe("business presentation", () => {
     expect(businessMetadataDescription({ title: "Café com Arte" }))
       .toBe("Encontre informações e contatos de Café com Arte, negócio de Macaé, no Tudo Macaé.");
   });
+
+  test("drops pasted Markdown markers from the link description", () => {
+    expect(businessMetadataDescription({
+      title: "Café com Arte",
+      description: "### Sobre\n**Cafeteria** no Centro",
+    })).toBe("Sobre Cafeteria no Centro");
+  });
 });

@@ -20,7 +20,7 @@ export function createD1EditorialPersistence(dependencies: D1PersistenceDependen
   }
   return {
     read: async (kind, id, namespace) => (await reads.readPoint(kind, id, namespace)).record,
-    page: reads.page, snapshot, transact, importRecord,
+    page: reads.page, publication: reads.publication, snapshot, transact, importRecord,
     readReceipt: receipts.readReceipt, importReceipt: receipts.importReceipt, expireActivity,
   };
 }

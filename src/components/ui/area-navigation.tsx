@@ -10,6 +10,7 @@ type AreaNavigationItem = {
   badge?: React.ReactNode;
 };
 
+/** The nearest `@container` sizes the menu in rem, so larger text gets fewer columns. */
 export function AreaNavigation({ items, label }: { items: AreaNavigationItem[]; label?: string }) {
   const pathname = usePathname();
   const currentHref = items
@@ -22,8 +23,8 @@ export function AreaNavigation({ items, label }: { items: AreaNavigationItem[]; 
       className={`
         grid grid-cols-[repeat(auto-fill,minmax(max(8.5rem,50%-0.25rem),1fr))]
         gap-2
-        sm:grid-cols-[repeat(auto-fill,minmax(max(8.5rem,(100%-1rem)/3),1fr))]
-        md:flex md:flex-col
+        @min-[40rem]:grid-cols-3
+        @3xl:flex @3xl:flex-col
       `}
     >
       {items.map((item) => {

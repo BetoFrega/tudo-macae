@@ -40,7 +40,7 @@ export async function generateMetadata(
   }
 
   const description = createSocialDescription(
-    ad.text,
+    presentAdText(ad.text),
     `Veja o anúncio ${ad.title} no Tudo Macaé.`,
   );
   const canonicalUrl = `/anuncio/${id}/${ad.slug}`;

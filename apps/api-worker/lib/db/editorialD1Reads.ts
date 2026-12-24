@@ -1,4 +1,4 @@
-import { PersistenceConflict, PersistenceLimit, type RecordKind, type RecordPage, type RecordQuery, type StoredRecord } from "@tudomacae/editorial-persistence";
+import { PersistenceConflict, PersistenceLimit, type PublicationRecords, type RecordKind, type RecordPage, type RecordQuery, type StoredRecord } from "@tudomacae/editorial-persistence";
 import { byteLength, persistenceLimits } from "@tudomacae/editorial-persistence/records";
 import { articleScope, codec, identifier, kindScope, mediaScope, pointScope, stored, type D1Statements, type Epoch, type Row } from "./editorialD1Statements";
 
@@ -144,5 +144,19 @@ export function createD1Reads({ sql, epochSql, readTogether }: D1Statements) {
     const last = items.at(-1);
     return { items, scope, version, ...(last && rows[0]!.total > items.length ? nextCursor(last, query.order) : {}) };
   }
-  return { readPoint, page };
+  /** One batch is one transaction, so its rows are coherent without epochs. */
+  async function publication(articleId: string): Promise<PublicationRecords> {
+    codec.key("article", articleId);
+    const point = `SELECT ${columns} FROM editorial_records WHERE kind = ? AND namespace = '' AND id`;
+    const articleGrants = "FROM editorial_records WHERE kind = 'publicationGrant' AND article_id = ?";
+    const results = await readTogether([
+      sql(`${point} = ?`, "article", articleId),
+      sql(`${point} = (SELECT json_extract(body, '$.publicationReceiptId') FROM editorial_records WHERE kind = 'article' AND namespace = '' AND id = ?)`, "publicationReceipt", articleId),
+      sql(`SELECT ${columns} ${articleGrants}`, articleId),
+      sql(`${point} IN (SELECT media_id ${articleGrants})`, "media", articleId),
+    ], "read");
+    const [article, receipt, grants, media] = results.map(result => (result.results as Row[]).map(stored));
+    return { article: article![0] ?? null, receipt: receipt![0] ?? null, grants: grants!, media: media! };
+  }
+  return { readPoint, page, publication };
 }

@@ -25,6 +25,9 @@ export interface PublicationReadState<
   grants: MediaPublicationGrant[];
 }
 
+/** A publication with the current Media its receipt grants. */
+export interface PublicationEditionState extends PublicationReadState { media: Media[] }
+
 export function publishedReceipt<Receipt extends ArticleEditionReceipt>(
   articleId: string,
   state: PublicationReadState<Receipt>,
@@ -40,22 +43,17 @@ export function publishedReceipt<Receipt extends ArticleEditionReceipt>(
 
 export interface PublishedSubmissionDependencies {
   now(): number;
-  readPublication(articleId: string): Promise<PublicationReadState>;
-  readMedia(ids: string[]): Promise<Media[]>;
+  readPublication(articleId: string): Promise<PublicationEditionState>;
 }
 
 type PublishedSubmission =
   | { kind: "published"; content: ArticleReaderContent; publishedAt: number; updatedAt?: number }
   | { kind: "unavailable" };
 
-async function readPublishedReceipt(
-  dependencies: PublishedSubmissionDependencies,
-  articleId: string,
-  state: PublicationReadState,
-): Promise<PublishedSubmission> {
-  const receipt = publishedReceipt(articleId, state, dependencies.now());
+function publishedSubmission(articleId: string, state: PublicationEditionState, now: number): PublishedSubmission {
+  const receipt = publishedReceipt(articleId, state, now);
   if (!receipt) return { kind: "unavailable" };
-  const media = await dependencies.readMedia(receipt.grants.map(item => item.mediaId));
+  const { media } = state;
   if (receipt.grants.some(grant =>
     !media.some(item => item.id === grant.mediaId && item.digest === grant.digest)
     || !receipt.content.media.some(item => item.id === grant.mediaId))) {
@@ -86,7 +84,8 @@ async function readPublishedReceipt(
 export function createPublishedSubmissionReader(dependencies: PublishedSubmissionDependencies) {
   return {
     async read(articleId: string): Promise<PublishedSubmission> {
-      return readPublishedReceipt(dependencies, articleId, await dependencies.readPublication(articleId));
+      const state = await dependencies.readPublication(articleId);
+      return publishedSubmission(articleId, state, dependencies.now());
     },
   };
 }

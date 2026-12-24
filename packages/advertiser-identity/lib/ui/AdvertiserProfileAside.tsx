@@ -30,7 +30,7 @@ export function AdvertiserProfileAside({ profile, business, adId, sourcePath, Li
   return (
     <Card className="border-primary/20 bg-muted/5" role="complementary">
       <CardHeader>
-        <h3 className="text-lg font-semibold">Quem anuncia</h3>
+        <h2 className="text-lg font-semibold">Quem anuncia</h2>
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="flex items-center gap-4">
@@ -45,7 +45,7 @@ export function AdvertiserProfileAside({ profile, business, adId, sourcePath, Li
             fallback={<User className="size-8 text-muted-foreground" />}
           />
           <div>
-            <h4 className="text-lg font-semibold">{title}</h4>
+            <h3 className="text-lg font-semibold">{title}</h3>
             {profile.description && (
               <p className="line-clamp-2 text-sm text-muted-foreground">
                 {presentAdText(profile.description)}

@@ -22,24 +22,14 @@ export const articleReaderContentSchema = z.looseObject({
   sources: z.array(z.looseObject({ name: z.string(), url: z.string().optional(), reportedAt: z.number().nullable().optional(), accessedAt: z.number().optional() })),
   media: z.array(readerMedia), leadMediaId: z.string().nullable().optional(), legacyHeaderMediaIds: z.array(z.string()).optional(),
 });
-const publicArticle = z.looseObject({
-  id: z.string(), storyId: z.string(), title: z.string(), slug: z.string(), body: z.string(), mediaIds: z.array(z.string()),
-  leadMediaId: z.string().nullable().optional(), legacyHeaderMediaIds: z.array(z.string()).optional(), status: z.string(),
-  publishedAt: z.number().optional(), publicationReceiptId: z.string().optional(),
-  corrections: z.array(z.looseObject({ correctedAt: z.number(), summary: z.string() })), createdAt: z.number(), updatedAt: z.number(),
-});
 /** A Worker answer to `article`, checked whole so a skewed or corrupt answer is incompatible rather than rendered. */
 export const publicBlogArticleSchema = z.discriminatedUnion("kind", [
   z.looseObject({ kind: z.literal("published"), content: articleReaderContentSchema, publishedAt: z.number(), updatedAt: z.number().optional() }),
-  z.looseObject({ kind: z.literal("legacy"), article: publicArticle, media: z.array(readerMedia),
-    story: z.looseObject({ occurredAt: z.number() }).nullable(),
-    sources: z.array(z.looseObject({ id: z.string(), name: z.string(), url: z.string().optional(), canonicalUrl: z.string().optional() })),
-    editorName: z.string().nullable() }),
   z.looseObject({ kind: z.literal("unavailable") }),
 ]);
 /** A Worker answer to `page`. */
 export const publicBlogPageSchema = z.looseObject({
-  items: z.array(z.looseObject({ id: z.string(), title: z.string(), slug: z.string(), publishedAt: z.number().optional(), publicationReceiptId: z.string().optional(), lead: readerMedia.optional() })),
+  items: z.array(z.looseObject({ id: z.string(), title: z.string(), slug: z.string(), publishedAt: z.number().optional(), lead: readerMedia.optional() })),
   nextCursor: z.string().optional(),
 });
 /**

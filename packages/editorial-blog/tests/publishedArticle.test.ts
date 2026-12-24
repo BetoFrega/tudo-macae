@@ -9,7 +9,7 @@ test("public reading uses the receipt and never falls back for an incomplete man
   let available = false;
   const reader = createPublishedSubmissionReader({
     now: () => 100,
-    readPublication: async () => ({ managed: true, article: { status: "published", receiptId: "operation", publishedAt: 100 }, grants: [], receipt: available ? receipt : null }),
+    readPublication: async () => ({ article: { status: "published", receiptId: "operation", publishedAt: 100 }, grants: [], receipt: available ? receipt : null }),
     readMedia: async () => [],
   });
   expect(await reader.read("story")).toEqual({ kind: "unavailable" });
@@ -31,7 +31,7 @@ test.each([
   const fixture = publicationFixture();
   addPublicationMedia(fixture);
   const receipt = fixture.receipt;
-  const state: PublicationReadState = { managed: true, article: { status: "published", receiptId: "operation", publishedAt: 100 }, receipt, grants: structuredClone(receipt.grants) };
+  const state: PublicationReadState = { article: { status: "published", receiptId: "operation", publishedAt: 100 }, receipt, grants: structuredClone(receipt.grants) };
   const reader = createPublishedSubmissionReader({ now: () => 100, readPublication: async () => state, readMedia: async () => fixture.media });
   expect(await reader.read("story")).toMatchObject({ kind: "published" });
   change(state);
@@ -44,7 +44,7 @@ test("public reading removes an email from an already persisted byline", async (
   receipt.content.editorName = "editor@example.com";
   const reader = createPublishedSubmissionReader({
     now: () => 100,
-    readPublication: async () => ({ managed: true, article: { status: "published", receiptId: "operation", publishedAt: 100 }, grants: [], receipt }),
+    readPublication: async () => ({ article: { status: "published", receiptId: "operation", publishedAt: 100 }, grants: [], receipt }),
     readMedia: async () => [],
   });
   expect(await reader.read("story")).toMatchObject({ kind: "published", content: { editorName: "Redação Tudo Macaé" } });
@@ -57,7 +57,7 @@ test("public reading preserves an absent legacy byline", async () => {
   delete receipt.content.editorName;
   const reader = createPublishedSubmissionReader({
     now: () => 100,
-    readPublication: async () => ({ managed: true, article: { status: "published", receiptId: "operation", publishedAt: 100 }, grants: [], receipt }),
+    readPublication: async () => ({ article: { status: "published", receiptId: "operation", publishedAt: 100 }, grants: [], receipt }),
     readMedia: async () => [],
   });
   const result = await reader.read("story");
@@ -73,7 +73,7 @@ test("public reading keeps the published bytes but reflects current Media metada
   record.alt = "Metadado alterado depois";
   const reader = createPublishedSubmissionReader({
     now: () => 100,
-    readPublication: async () => ({ managed: true, article: { status: "published", receiptId: "operation", publishedAt: 100 }, grants: receipt.grants, receipt }),
+    readPublication: async () => ({ article: { status: "published", receiptId: "operation", publishedAt: 100 }, grants: receipt.grants, receipt }),
     readMedia: async () => [record],
   });
   expect(await reader.read("story")).toMatchObject({
@@ -92,7 +92,7 @@ test("public reading follows the current Article time, including hiding an alrea
   const receipt = fixture.receipt;
   let now = 499;
   const article = { status: "published", receiptId: "operation", publishedAt: 500 };
-  const reader = createPublishedSubmissionReader({ now: () => now, readPublication: async () => ({ managed: true, article, grants: [], receipt }), readMedia: async () => [] });
+  const reader = createPublishedSubmissionReader({ now: () => now, readPublication: async () => ({ article, grants: [], receipt }), readMedia: async () => [] });
   expect(await reader.read("story")).toEqual({ kind: "unavailable" });
   now = 500;
   expect(await reader.read("story")).toMatchObject({ kind: "published", publishedAt: 500 });
@@ -110,7 +110,7 @@ test("public reading exposes only the latest public update time and keeps correc
   ];
   const reader = createPublishedSubmissionReader({
     now: () => 800,
-    readPublication: async () => ({ managed: true, article: { status: "published", receiptId: "operation", publishedAt: 100 }, grants: [], receipt }),
+    readPublication: async () => ({ article: { status: "published", receiptId: "operation", publishedAt: 100 }, grants: [], receipt }),
     readMedia: async () => [],
   });
   expect(await reader.read("story")).toMatchObject({

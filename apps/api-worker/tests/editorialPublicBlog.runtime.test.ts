@@ -11,7 +11,6 @@ function media(id: string, seed: string, status = "staged") {
     storagePath: `media-staged/sha256-${digest(seed)}.webp`, mimeType: "image/webp", digest: digest(seed), createdAt: now, updatedAt: now,
   } };
 }
-const legacy = (namespace: string, id: string, body: object) => ({ kind: "legacy", namespace, id, body });
 const article = (id: string, body: object) => ({ kind: "article", id, body: { status: "published", title: id, body: "Texto.", slug: id, createdAt: now - 10, updatedAt: now - 10, ...body } });
 const readerMedia = (id: string, seed: string) => ({ id, digest: digest(seed), alt: `Foto ${id}`, caption: `Legenda ${id}`, credit: provenance.credit, generated: false });
 
@@ -32,46 +31,15 @@ describe("public article", () => {
   });
 
   test("refuses a receipt whose grant the store does not hold", async () => {
-    // A managed article reads as unavailable, never as its stored fields.
+    // The article reads as unavailable, never as its stored fields.
     await ok("import", [media("lead", "a", "active"),
       { kind: "publicationReceipt", id: "receipt", body: { operationId: "receipt", articleId: "drift", status: "completed", content: { title: "x", body: "x", path: "/noticia/drift/x", sources: [], media: [readerMedia("lead", "a")] }, grants: [{ operationId: "receipt", articleId: "drift", mediaId: "lead", revision: 1, digest: digest("a") }] } },
       article("drift", { publishedAt: now - 5, publicationReceiptId: "receipt", mediaIds: ["lead"] })]);
     expect(await ok("publicArticle", "drift")).toEqual({ kind: "unavailable" });
   });
 
-  test("renders an article without a receipt from its fields, active Media and imported Redação records", async () => {
-    await ok("import", [
-      media("one", "a", "active"), media("two", "b", "staged"),
-      article("antigo", { publishedAt: now - 5, storyId: "story", publishedBy: "author", mediaIds: ["two", "one"], corrections: [{ summary: "Ajuste", correctedAt: now - 1 }] }),
-      legacy("news_stories", "story", { occurredAt: now - 100, captureIds: ["c1", "c2", "c3", "missing"] }),
-      legacy("news_captures", "c1", { sourceId: "s1" }),
-      legacy("news_captures", "c2", { sourceId: "s1" }),
-      legacy("news_captures", "c3", { sourceId: "gone" }),
-      legacy("news_sources", "s1", { name: "Prefeitura", canonicalUrl: "https://prefeitura.test" }),
-    ]);
-    expect(await ok("publicArticle", "antigo", { names: { author: "Ana Lima" } })).toEqual({
-      kind: "legacy",
-      article: { id: "antigo", storyId: "story", title: "antigo", slug: "antigo", body: "Texto.", mediaIds: ["two", "one"], status: "published",
-        legacyHeaderMediaIds: ["two", "one"], corrections: [{ summary: "Ajuste", correctedAt: now - 1 }], createdAt: now - 10, updatedAt: now - 10,
-        publishedAt: now - 5 },
-      media: [readerMedia("one", "a")],
-      story: { occurredAt: now - 100 },
-      sources: [{ id: "s1", name: "Prefeitura", canonicalUrl: "https://prefeitura.test" }],
-      editorName: "Ana Lima",
-    });
-    expect((await ok("publicArticle", "antigo")).editorName).toBeNull();
-  });
-
-  test.each([
-    ["a draft", { status: "draft", publishedAt: now - 5 }],
-    ["a scheduled article", { publishedAt: now + 5 }],
-  ])("does not serve %s without a receipt", async (_label, body) => {
-    await ok("import", [article("antigo", body)]);
-    expect(await ok("publicArticle", "antigo")).toEqual({ kind: "unavailable" });
-  });
-
-  test.each([7, 0, false, ""])("a receipt pointer %j that is no receipt ID still marks the article managed, so it is unavailable", async (pointer) => {
-    await ok("import", [article("pointer", { publishedAt: now - 5, publicationReceiptId: pointer })]);
+  test.each([undefined, null, 7, 0, false, ""])("does not serve a published article whose receipt pointer is %j", async (pointer) => {
+    await ok("import", [article("pointer", { publishedAt: now - 5, ...(pointer === undefined ? {} : { publicationReceiptId: pointer }) })]);
     expect(await ok("publicArticle", "pointer")).toEqual({ kind: "unavailable" });
   });
 
@@ -81,11 +49,6 @@ describe("public article", () => {
       article("corrupt", { publishedAt: now - 5, publicationReceiptId: "receipt" }),
     ]);
     expect((await call("publicArticle", "corrupt")).error).toBeDefined();
-  });
-
-  test("a publication claim makes an article without a receipt unavailable", async () => {
-    await ok("import", [article("claimed", { publishedAt: now - 5 }), legacy("news_publication_claims", "claimed", {})]);
-    expect(await ok("publicArticle", "claimed")).toEqual({ kind: "unavailable" });
   });
 });
 
@@ -100,7 +63,7 @@ describe("public page", () => {
     ]);
     const first = await ok("publicPage", undefined);
     expect(first.items).toHaveLength(20);
-    expect(first.items[0]).toEqual({ id: "featured", title: "featured", slug: "featured", publishedAt: now - 1, publicationReceiptId: "blog-featured", lead: readerMedia("lead", "a") });
+    expect(first.items[0]).toEqual({ id: "featured", title: "featured", slug: "featured", publishedAt: now - 1, lead: readerMedia("lead", "a") });
     expect(first.items.slice(1).map((item: { id: string }) => item.id)).toEqual(published.slice(2).reverse().map(item => item.id));
     expect(first.nextCursor).toBe("post-02");
     const second = await ok("publicPage", first.nextCursor);
@@ -125,14 +88,5 @@ describe("round trips", () => {
 
     expect(page.value.items.map((item: { lead?: { id: string } }) => item.lead?.id)).toEqual(ids.map(id => `media-${id}`));
     expect(page.roundTrips).toBe(2);
-  });
-
-  test("an article without a receipt starts its own read with the receipt's", async () => {
-    await ok("import", [media("one", "a", "active"), article("antigo", { publishedAt: now - 5, mediaIds: ["one"] })]);
-
-    const read = await call("publicArticle", "antigo");
-
-    expect(read.value.kind).toBe("legacy");
-    expect(read.roundTrips).toBe(3);
   });
 });

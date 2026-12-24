@@ -14,8 +14,7 @@ test("a complete Worker answer is returned as the Blog reads it", async () => {
 
 test.each([
   ["a published edition without its content", { kind: "published", content: {}, publishedAt: 1 }],
-  ["a legacy article without its fields", { kind: "legacy", article: { id: "post" }, media: [], story: null, sources: [], editorName: null }],
-  ["an unknown kind", { kind: "draft" }],
+  ["an unknown kind", { kind: "legacy" }],
 ])("%s is incompatible, never rendered", async (_label, data) => {
   await expect(client(data).article("post")).rejects.toMatchObject({ code: "incompatible" });
 });

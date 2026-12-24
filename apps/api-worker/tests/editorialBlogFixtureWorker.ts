@@ -153,7 +153,7 @@ async function run(input: FixtureInput, env: FixtureEnv, onRoundTrip: () => void
       },
   });
   const value = input.input;
-  const reader = () => createPublicBlog({ now: () => input.now, ...createPublicBlogStore(base, async id => input.names[id]) });
+  const reader = () => createPublicBlog({ now: () => input.now, ...createPublicBlogStore(base) });
   const actions: Record<FixtureInput["action"], () => Promise<unknown>> = {
     import: async () => Promise.all((value as RecordInput[]).map(record => base.importRecord(record))),
     read: () => blog.read(input.actorId, value),

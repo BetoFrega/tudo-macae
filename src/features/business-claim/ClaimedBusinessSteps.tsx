@@ -6,8 +6,9 @@ import { Button } from "@tudomacae/react-primitives/button";
 import { usePageDraft } from "./pageDraft";
 
 /** The next steps of a new owner. A draft kept in this browser comes first and takes the main button. */
-export function ClaimedBusinessSteps({ business }: { business: { id: string; title: string } }) {
-  const { draft } = usePageDraft(business.id);
+export function ClaimedBusinessSteps({ business, offersDraft }: { business: { id: string; title: string }; offersDraft: boolean }) {
+  const { draft: kept } = usePageDraft(business.id);
+  const draft = offersDraft && kept;
   const editPath = `/minha-conta/perfis/${business.id}/editar`;
   return (
     <>

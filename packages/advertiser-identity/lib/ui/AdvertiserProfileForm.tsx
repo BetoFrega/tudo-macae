@@ -46,6 +46,8 @@ interface AdvertiserProfileFormProps {
   savedPath?: string;
   /** The data is saved; the photo may still be on its way. */
   onSaved?: () => void;
+  /** The save is over, photo included. */
+  onFinished?: () => void;
   /** Opens the form; its controls stop while the form saves. */
   children?: ReactNode;
   creationSource?: "catalog";
@@ -61,6 +63,7 @@ export default function AdvertiserProfileForm({
   chosenPhoto,
   savedPath = "/minha-conta/perfis?salvo=1",
   onSaved,
+  onFinished,
   children,
   creationSource,
   entrySurface = "catalog",
@@ -121,6 +124,7 @@ export default function AdvertiserProfileForm({
   });
 
   const finishSuccessfulSubmission = () => {
+    onFinished?.();
     router.push(
       returnTo?.match(/^\/anuncio\/[a-zA-Z0-9_-]+\/editar$/)
         ? returnTo
@@ -208,9 +212,7 @@ export default function AdvertiserProfileForm({
 
     commands.notifyAccountReminderChanged();
     capture(
-      profileId
-        ? "advertiser_profile_updated"
-        : "advertiser_profile_created",
+      profileId ? "advertiser_profile_updated" : "advertiser_profile_created",
       {
         contact_count: contactCount,
         has_new_photo: Boolean(photoFile),

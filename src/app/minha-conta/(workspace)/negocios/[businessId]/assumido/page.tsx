@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getAdvertiserProfile } from "@/features/advertiser-profile/actions/getAdvertiserProfile";
 import { ClaimedBusinessSteps } from "@/features/business-claim/ClaimedBusinessSteps";
+import { ownedByApprovedClaim } from "@/integrations/advertiser-identity/ownedByApprovedClaim";
 
 export const metadata: Metadata = { title: "Negócio assumido | Tudo Macaé", robots: { index: false, follow: false } };
 
@@ -10,7 +11,7 @@ export const metadata: Metadata = { title: "Negócio assumido | Tudo Macaé", ro
 export default async function ClaimedBusinessPage({ params }: PageProps<"/minha-conta/negocios/[businessId]/assumido">) {
   await connection();
   const { businessId } = await params;
-  const business = await getAdvertiserProfile(businessId);
+  const [business, claimed] = await Promise.all([getAdvertiserProfile(businessId), ownedByApprovedClaim(businessId)]);
   if (!business) notFound();
   return (
     <main className="container mx-auto max-w-2xl px-4 py-10">
@@ -19,7 +20,7 @@ export default async function ClaimedBusinessPage({ params }: PageProps<"/minha-
         {" "}
         {business.title}
       </h1>
-      <ClaimedBusinessSteps business={{ id: business.id, title: business.title }} />
+      <ClaimedBusinessSteps business={{ id: business.id, title: business.title }} offersDraft={claimed} />
     </main>
   );
 }

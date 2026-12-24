@@ -64,26 +64,26 @@ async function BusinessCompletion({
           {referral && <BusinessReferralProgress business={profile} progress={referral} source="completion" />}
           {referral && readiness.business && <BusinessPromotionKit business={promotedBusiness(profile)} points={referral.points} />}
           <div className="
-            grid gap-3
+            grid grid-cols-1 gap-3
             sm:grid-cols-2
           "
           >
             {readiness.business
               ? (
-                  <Button asChild>
+                  <Button asChild wrap>
                     <Link href={businessCanonicalPath(readiness.business)}>{publishedDraft ? "Ver página" : "Ver negócio"}</Link>
                   </Button>
                 )
               : (
-                  <Button asChild>
+                  <Button asChild wrap>
                     <Link href={`/minha-conta/perfis/${profile.id}/editar`}>{readiness.missing.length > 0 ? "Completar cadastro" : "Editar"}</Link>
                   </Button>
                 )}
             {publishedDraft && readiness.business && <SendPageLink business={{ id: profile.id, title: profile.title }} />}
-            <Button asChild variant="outline">
+            <Button asChild wrap variant="outline">
               <Link href="/minha-conta/perfis">Meus negócios</Link>
             </Button>
-            <Button asChild variant="outline" className="sm:col-span-2">
+            <Button asChild wrap variant="outline" className="sm:col-span-2">
               <Link href="/negocios">Voltar ao catálogo</Link>
             </Button>
           </div>

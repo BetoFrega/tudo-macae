@@ -1,13 +1,15 @@
 "use client";
 
 import posthog from "posthog-js";
-import { useRef, useState, type ComponentProps } from "react";
+import { useRef, useState, useSyncExternalStore, type ComponentProps } from "react";
 import { businessClaimPreviewEvent } from "@tudomacae/advertiser-identity/businessAnalytics";
 import AdvertiserProfileForm from "@/features/advertiser-profile/components/AdvertiserProfileForm";
 import { DiscardDraft } from "./PageDraftForm";
 import { usePageDraft, type PageDraft } from "./pageDraft";
 
 type ProfileFormProps = ComponentProps<typeof AdvertiserProfileForm>;
+const subscribeToNothing = () => () => {};
+
 type EditedProfile = NonNullable<ProfileFormProps["initialData"]>;
 
 function chosenPhoto(preview: string) {
@@ -19,15 +21,16 @@ function withDraft(profile: EditedProfile, { description, contacts }: PageDraft)
   return { ...profile, ...(description !== undefined ? { description } : {}), ...(contacts ? { contacts } : {}) };
 }
 
-/** The owner's edit form, filled with the draft this browser kept from before the claim. Only saving the form publishes the draft, and only then it leaves the browser. */
+/** The owner's edit form, filled with the draft this browser kept from before the claim. Only saving the form publishes the draft: the text leaves the browser once saved, the photo once uploaded. */
 export function DraftedProfileForm({ profileId, initialData, ...form }: ProfileFormProps & { profileId: string; initialData: EditedProfile }) {
-  const { draft: kept, discard } = usePageDraft(profileId);
-  // The form keeps the draft it opened with: saving it, here or in another tab, takes the stored one away while this form is still in use.
-  const [draft, setDraft] = useState<PageDraft | null>(null);
+  const { draft: kept, change, discard } = usePageDraft(profileId);
+  const hydrated = useSyncExternalStore(subscribeToNothing, () => true, () => false);
+  // The form keeps the draft, or the lack of one, it opened with. Another tab may write, publish or erase the stored draft, and swapping forms would drop what is typed here.
+  const [draft, setDraft] = useState<PageDraft | null>();
   const [saved, setSaved] = useState(false);
   const [erased, setErased] = useState(false);
   const status = useRef<HTMLParagraphElement>(null);
-  if (!draft && kept && !erased) setDraft(kept);
+  if (draft === undefined && hydrated) setDraft(kept);
   const photo = draft?.photo ? chosenPhoto(draft.photo) : undefined;
   if (!draft) {
     return (
@@ -46,6 +49,9 @@ export function DraftedProfileForm({ profileId, initialData, ...form }: ProfileF
       savedPath={`/minha-conta/perfis/${profileId}/concluido?origem=rascunho`}
       onSaved={() => {
         setSaved(true);
+        change({ description: undefined, contacts: undefined });
+      }}
+      onFinished={() => {
         discard();
         const event = businessClaimPreviewEvent({ source: "account", businessId: profileId, step: "draft_published" });
         posthog.capture(event.name, event.properties);

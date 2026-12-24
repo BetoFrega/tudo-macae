@@ -10,8 +10,9 @@ export function SendPageLink({ business }: { business: { id: string; title: stri
   return (
     <Button
       asChild
+      wrap
       variant="outline"
-      className="h-auto min-h-11 whitespace-normal"
+      className="min-h-11"
     >
       <a
         href={`https://wa.me/?text=${encodeURIComponent(businessShareMessage(business, CANONICAL_APP_ORIGIN))}`}

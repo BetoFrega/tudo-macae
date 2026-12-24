@@ -40,9 +40,11 @@ test("a refused save keeps the draft", async () => {
   expect(window.localStorage).toHaveLength(1);
 });
 
-test("the published text does not return as the old draft when the photo fails", async () => {
+test("when the photo fails, only it stays kept, and the draft counts as published once it arrives", async () => {
+  mocks.capture.mockClear();
+  const published = () => mocks.capture.mock.calls.filter(([name]) => name === "business_claim_preview_draft_published");
   mocks.update.mockResolvedValue({ success: true, revision: 4 });
-  mocks.upload.mockResolvedValue({ success: false, reason: "upload_failed", error: "tente de novo" });
+  mocks.upload.mockResolvedValueOnce({ success: false, reason: "upload_failed", error: "tente de novo" }).mockResolvedValue({ success: true });
   open();
   await userEvent.clear(description());
   await userEvent.type(description(), "Texto revisado");
@@ -50,8 +52,13 @@ test("the published text does not return as the old draft when the photo fails",
 
   expect(await screen.findByText(/a foto não foi enviada/u)).toBeVisible();
   expect(description()).toHaveValue("Texto revisado");
-  expect(window.localStorage).toHaveLength(0);
+  expect(JSON.parse(window.localStorage.getItem(key)!)).toEqual({ photo: expect.any(String) });
   expect(screen.queryByRole("button", { name: "Apagar o que escrevi" })).not.toBeInTheDocument();
+  expect(published()).toHaveLength(0);
+
+  await userEvent.click(screen.getByRole("button", { name: "Tentar enviar foto novamente" }));
+  await waitFor(() => expect(published()).toHaveLength(1));
+  expect(window.localStorage).toHaveLength(0);
 });
 
 test("the draft cannot be erased while it is being published", async () => {
@@ -82,4 +89,16 @@ test("what the owner is editing stays when another tab takes the stored draft aw
   });
 
   expect(description()).toHaveValue("Cafés e bolos caseiros");
+});
+
+test("what the owner is editing stays when another tab writes a draft", async () => {
+  window.localStorage.clear();
+  open();
+  await userEvent.type(description(), " e bolos");
+  act(() => {
+    window.localStorage.setItem(key, JSON.stringify({ description: "De outra aba" }));
+    window.dispatchEvent(new StorageEvent("storage", { key }));
+  });
+
+  expect(description()).toHaveValue("Texto de hoje e bolos");
 });

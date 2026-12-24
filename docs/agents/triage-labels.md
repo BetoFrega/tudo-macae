@@ -20,8 +20,8 @@ present while the issue moves through triage.
 ## Product work
 
 Agents open issues from the same GitHub account, so `enhancement`, rather than the
-author or assignee, reserves an issue for product engineering. Maintenance (KTLO)
-automation skips every issue that carries it. Bugs, performance and maintenance stay
+author or assignee, reserves an issue for product engineering. In maintenance (KTLO)
+work, skip every issue that carries it. Bugs, performance and maintenance stay
 without it.
 
 Product engineering starts an issue that carries both `enhancement` and

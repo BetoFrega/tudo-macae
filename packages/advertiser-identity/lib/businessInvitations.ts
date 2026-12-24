@@ -80,6 +80,8 @@ export interface BusinessInvitationRun {
 export function createBusinessInvitations(dependencies: {
   store: BusinessInvitationStore;
   send(message: BusinessInvitationMessage, stage: BusinessInvitationStage): Promise<void>;
+  /** Names why the provider refused; never its message, which may quote the address. */
+  failureCode(error: unknown): string;
   now(): number;
   newToken(): string;
   maxAttempts?: number;
@@ -102,9 +104,8 @@ export function createBusinessInvitations(dependencies: {
       await dependencies.send({ to: sending.email, businessTitle: business.title, claimPath: business.claimPath, unsubscribeToken: token }, stage);
     }
     catch (error) {
-      const failureCode = error instanceof Error && error.name !== "Error" ? error.name : "send_failed";
       const exhausted = sendingDelivery.attempts >= maxAttempts;
-      await store.save(businessId, withStage(sending, stage, { ...sendingDelivery, status: exhausted ? "failed" : "pending", failureCode }));
+      await store.save(businessId, withStage(sending, stage, { ...sendingDelivery, status: exhausted ? "failed" : "pending", failureCode: dependencies.failureCode(error) }));
       return exhausted ? "failed" : "retrying";
     }
     await store.save(businessId, withStage(sending, stage, { ...sendingDelivery, status: "sent", sentAt: now() }));

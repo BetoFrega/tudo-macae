@@ -19,6 +19,7 @@ import { readAdministratorEmails, readInternalAccountIds } from "./lib/db/identi
 import { createBusinessInvitations } from "@tudomacae/advertiser-identity/businessInvitation";
 import { createClassifiedsBusinessInvitationStore } from "./lib/db/classifiedsBusinessInvitations";
 import { businessInvitationMail, businessInvitationReminderMail } from "./lib/businessInvitationMail";
+import { noticeCause } from "./lib/noticeCause";
 import { createAdministratorDigest } from "@tudomacae/advertiser-identity/administratorDigest";
 import { createClassifiedsAdministratorDigestStore } from "./lib/db/classifiedsAdministratorDigest";
 import { administratorDigestMail } from "./lib/administratorDigestMail";
@@ -72,6 +73,7 @@ export function createProductionClassifiedsDependencies(env: Env & { PUBLIC_IMAG
     classifiedsBusinessInvitations: () => createBusinessInvitations({
       store: createClassifiedsBusinessInvitationStore(persistence()),
       send: (message, stage) => env.EMAIL.send({ ...(stage === "reminder" ? businessInvitationReminderMail : businessInvitationMail)(message, env.PUBLIC_APP_ORIGIN), from: env.EMAIL_FROM }).then(() => undefined),
+      failureCode: error => noticeCause([error]),
       now: Date.now,
       newToken: () => crypto.randomUUID(),
     }),

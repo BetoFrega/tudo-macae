@@ -2,7 +2,7 @@ import type {
   EmailVerificationDependencies,
   VerificationAttempt,
 } from "@tudomacae/authentication/email-verification";
-import { sha256 } from "../sha256";
+import { recoveryTokenHash } from "./passwordRecovery";
 export function verificationAttempts(
   database: D1Database,
 ): EmailVerificationDependencies["attempts"] {
@@ -64,7 +64,7 @@ export async function issueEmailConfirmation(
   attemptRevision: number,
 ) {
   const token = crypto.randomUUID() + crypto.randomUUID();
-  const tokenHash = sha256(token);
+  const tokenHash = await recoveryTokenHash(token);
   const current = "SELECT 1 FROM verification_attempt WHERE userId=? AND nextSendAt=?";
   const results = await database.batch([
     database.prepare(`DELETE FROM email_confirmation WHERE userId=? AND EXISTS (${current})`).bind(uid, uid, attemptRevision),
@@ -82,7 +82,7 @@ export async function confirmEmailRecipient(
   token: string,
   now: number,
 ) {
-  const tokenHash = sha256(token);
+  const tokenHash = await recoveryTokenHash(token);
   const proof = await database
     .prepare("SELECT recipient FROM email_confirmation WHERE tokenHash=?")
     .bind(tokenHash)

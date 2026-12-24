@@ -31,10 +31,7 @@
     "@tudomacae/text-normalization": "workspace:*",
     "@tudomacae/advertiser-identity": "workspace:*",
     "@tudomacae/categories": "workspace:*",
-    "@tudomacae/editorial-access": "workspace:*",
     "@tudomacae/editorial-blog": "workspace:*",
-    "@tudomacae/editorial-sourcing": "workspace:*",
-    "@tudomacae/editorial-planning": "workspace:*",
     "@tudomacae/classifieds-client": "workspace:*"
   }
 }

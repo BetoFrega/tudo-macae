@@ -2,7 +2,7 @@ import { siteSearchResultTypeMeta } from "@tudomacae/site-search/search";
 import type { Metadata } from "next";
 import content from "../../../packages/terms-page/terms-and-conditions.md?raw";
 import { cacheLife } from "next/cache";
-import MarkdownRenderer from "@/components/ui/MarkdownRenderer";
+import MarkdownRenderer from "@tudomacae/terms-page/renderer";
 import TermsPageFrame from "@tudomacae/terms-page/page-frame";
 
 export const metadata: Metadata = {

@@ -6,7 +6,6 @@ export type ProcessGroup = {
   pid: number | undefined;
   signal(signal: NodeJS.Signals): boolean;
   terminateAndWait(signal?: NodeJS.Signals): Promise<void>;
-  waitForExit(): Promise<void>;
 };
 
 export function spawnProcessGroup(
@@ -52,9 +51,6 @@ export function spawnProcessGroup(
         await waitForProcessGroupExit(() => signal(0), platform);
       }
     },
-    waitForExit: () => pid === undefined
-      ? Promise.resolve()
-      : waitForProcessGroupExit(() => signal(0), platform),
   };
 }
 

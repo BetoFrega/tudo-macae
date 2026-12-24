@@ -87,6 +87,7 @@ function serveTrpc(request: Request, env: Env, dependencies: RequestDependencies
       auth,
       request,
       reportOperation: dependencies.reportOperation,
+      waitUntil: dependencies.waitUntil,
       authenticationDatabase: dependencies.authenticationDatabase,
       env,
       media: () => mediaContext(mediaDependencies(request, env, dependencies, auth)),
@@ -96,7 +97,7 @@ function serveTrpc(request: Request, env: Env, dependencies: RequestDependencies
         ...(env.ARTICLE_INDEX ? { index: env.ARTICLE_INDEX as unknown as ArticleIndexWriter } : {}),
         ...(dependencies.editorialImagePurge ? { purge: dependencies.editorialImagePurge(env) } : {}),
         context: { environment: env.WORKERS_ENVIRONMENT, release: env.CF_VERSION_METADATA?.id ?? "unknown" } }),
-      classifieds: () => classifiedsContext({ request, env, accounts: dependencies.authenticationDatabase, persistence: dependencies.classifiedsPersistence?.(env), database: dependencies.classifiedsDatabase?.(env), qualification: dependencies.classifiedsQualification, photoUrl: dependencies.classifiedsPhotoUrl, offeringFlag: dependencies.classifiedsOfferingFlag?.(env), photos: dependencies.classifiedsPhotos?.(env), recordOfferEvent: dependencies.offerEvents?.(env), canonicalCache: colocationCache(), searchChanges: dependencies.siteSearchChanges?.(env), session: () => auth.api.getSession({ headers: request.headers }),
+      classifieds: () => classifiedsContext({ request, env, accounts: dependencies.authenticationDatabase, persistence: dependencies.classifiedsPersistence?.(env), database: dependencies.classifiedsDatabase?.(env), photoUrl: dependencies.classifiedsPhotoUrl, offeringFlag: dependencies.classifiedsOfferingFlag?.(env), photos: dependencies.classifiedsPhotos?.(env), purgeCachedPhotos: dependencies.classifiedsCachedPhotoPurge?.(env), waitUntil: dependencies.waitUntil, recordOfferEvent: dependencies.offerEvents?.(env), canonicalCache: colocationCache(), searchChanges: dependencies.siteSearchChanges?.(env), session: () => auth.api.getSession({ headers: request.headers }),
         sendMail: mail => dependencies.sendMail ? dependencies.sendMail({ ...mail, from: env.EMAIL_FROM }, env) : env.EMAIL.send({ ...mail, from: env.EMAIL_FROM }).then(() => undefined) }),
       sendMail: mail =>
         dependencies.sendMail
@@ -176,7 +177,7 @@ async function routeResponse(request: Request, env: Env, path: string, dependenc
 /** Canonical lookups answer before admission: they carry no session and change nothing. */
 function serveCanonicalRead(request: Request, env: Env, path: string, dependencies: RequestDependencies) {
   if (isClassifiedsCanonicalRoute(path))
-    return serveClassifiedsCanonical(request, path, { persistence: dependencies.classifiedsPersistence?.(env), qualification: dependencies.classifiedsQualification, cache: colocationCache() });
+    return serveClassifiedsCanonical(request, path, { persistence: dependencies.classifiedsPersistence?.(env), cache: colocationCache() });
   return undefined;
 }
 
@@ -190,7 +191,7 @@ export async function serveApiRequest(
   const photoRequest = isClassifiedsPhotoRoute(path);
   const canonical = serveCanonicalRead(request, env, path, requestDependencies);
   if (canonical) return canonical;
-  const rejection = await rejectRequest(request, env, path, photoRequest, requestDependencies);
+  const rejection = rejectRequest(request, env, path, photoRequest, requestDependencies);
   if (rejection) return rejection;
   const buffered = await readBoundedBody(request, requestBodyLimit(path, photoRequest));
   if (!buffered) return new Response(null, { status: 413 });

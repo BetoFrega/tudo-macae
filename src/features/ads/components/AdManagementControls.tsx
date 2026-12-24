@@ -37,7 +37,7 @@ export function AdManagementControls({ adId }: { adId: string }) {
   return permission.allowed ? <Controls adId={adId} onDialogOpenChange={onDialogOpenChange} /> : null;
 }
 
-function Controls({ adId, onDialogOpenChange }: { adId: string; onDialogOpenChange?: ((open: boolean) => void) | undefined }) {
+function Controls({ adId, onDialogOpenChange }: { adId: string; onDialogOpenChange: (open: boolean) => void }) {
   return (
     <>
       <EditAdButton adId={adId} />

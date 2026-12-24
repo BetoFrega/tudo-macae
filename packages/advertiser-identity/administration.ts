@@ -16,16 +16,11 @@ export {
   createAdvertiserProfileAdministrationInputSchema,
   createAdvertiserProfileToolInputSchema,
   deleteAdvertiserProfileAdministrationInputSchema,
-  deleteAdvertiserProfileToolInputSchema,
   findAdvertiserProfileDuplicatesInputSchema,
-  getAdvertiserProfileAdministrationInputSchema,
-  listAdvertiserProfilesInputSchema,
   updateAdvertiserProfileAdministrationInputSchema,
-  updateAdvertiserProfileToolInputSchema,
 } from "./lib/administrationSchemas";
 export {
   advertiserProfileAdministrationState,
-  applyAdvertiserProfileAdministrationUpdate,
   matchAdvertiserProfileDuplicate,
   summarizeAdvertiserProfile,
   type AdvertiserProfileDuplicateSummary,

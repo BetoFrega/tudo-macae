@@ -16,7 +16,7 @@ beforeEach(() => {
 
 test("shows associated content and requires the exact title and a reason", async () => {
   const user = userEvent.setup();
-  render(<AdminDeleteAdvertiserIdentity profileId="profile" disabled={false} />);
+  render(<AdminDeleteAdvertiserIdentity profileId="profile" disabled={false} ownerReceivesReason />);
   await user.click(screen.getByRole("button", { name: "Excluir perfil" }));
   await screen.findByText("Reparo");
   expect(screen.getByRole("list", { name: "Itens de catálogo que serão excluídos" })).toHaveTextContent("Consulta");
@@ -24,6 +24,7 @@ test("shows associated content and requires the exact title and a reason", async
   expect(confirmation).toBeDisabled();
   await user.type(screen.getByLabelText("Digite o nome do perfil para confirmar"), "Oficina");
   expect(confirmation).toBeDisabled();
+  expect(screen.getByLabelText("Motivo da exclusão")).toHaveAccessibleDescription("O dono recebe este motivo por e-mail. Não cite quem denunciou.");
   await user.type(screen.getByLabelText("Motivo da exclusão"), "Duplicado");
   await user.click(confirmation);
   await waitFor(() => expect(mocks.remove).toHaveBeenCalledWith(expect.objectContaining({ id: "profile", reason: "Duplicado", confirmedTitle: "Oficina", confirmationToken: "token" })));
@@ -33,7 +34,7 @@ test("shows associated content and requires the exact title and a reason", async
 test("keeps failure visible and preserves the operation key on retry", async () => {
   mocks.remove.mockRejectedValueOnce(new Error("network"));
   const user = userEvent.setup();
-  render(<AdminDeleteAdvertiserIdentity profileId="profile" disabled={false} />);
+  render(<AdminDeleteAdvertiserIdentity profileId="profile" disabled={false} ownerReceivesReason />);
   await user.click(screen.getByRole("button", { name: "Excluir perfil" }));
   await screen.findByText("Reparo");
   await user.type(screen.getByLabelText("Digite o nome do perfil para confirmar"), "Oficina");
@@ -44,4 +45,10 @@ test("keeps failure visible and preserves the operation key on retry", async () 
   await user.click(screen.getByRole("button", { name: "Confirmar exclusão" }));
   await waitFor(() => expect(mocks.remove).toHaveBeenCalledTimes(2));
   expect(mocks.remove.mock.calls[1][0]).toEqual(mocks.remove.mock.calls[0][0]);
+});
+
+test("says the owner is not told when no notice is sent", async () => {
+  render(<AdminDeleteAdvertiserIdentity profileId="profile" disabled={false} ownerReceivesReason={false} />);
+  await userEvent.click(screen.getByRole("button", { name: "Excluir perfil" }));
+  expect(await screen.findByLabelText("Motivo da exclusão")).toHaveAccessibleDescription("O dono não será avisado. O motivo fica só no registro.");
 });

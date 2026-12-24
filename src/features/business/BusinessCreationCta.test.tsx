@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import { AuthContext, type AuthContextType } from "@/features/authentication/AuthContext";
+import { authContextFixture } from "@/features/authentication/authContextFixture";
 import { LoginModalContext } from "@/features/authentication/LoginModalContext";
 import { BusinessCreationCta } from "./BusinessCreationCta";
 
@@ -10,24 +11,14 @@ const mocks = vi.hoisted(() => ({ push: vi.fn(), openLoginModal: vi.fn(), captur
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock("posthog-js", () => ({ default: { capture: mocks.capture } }));
 
-const baseAuth: AuthContextType = {
-  user: null,
-  isAdmin: false,
-  isEditor: false,
-  loading: false,
-  logout: vi.fn(),
-  login: vi.fn(),
-};
-
 function renderCta(auth: Partial<AuthContextType> = {}) {
   return render(
     <LoginModalContext.Provider value={{
       openLoginModal: mocks.openLoginModal,
-      closeLoginModal: vi.fn(),
       registerDefaultOnSuccess: () => () => undefined,
     }}
     >
-      <AuthContext.Provider value={{ ...baseAuth, ...auth }}>
+      <AuthContext.Provider value={authContextFixture(auth)}>
         <BusinessCreationCta />
       </AuthContext.Provider>
     </LoginModalContext.Provider>,

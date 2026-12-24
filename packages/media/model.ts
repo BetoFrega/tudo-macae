@@ -66,8 +66,6 @@ export const mediaProvenanceSchema = z.union([
   error: "Informe a origem estruturada da mídia.",
 });
 
-export type MediaProvenance = z.infer<typeof mediaProvenanceSchema>;
-
 const altSchema = requiredText("Informe o texto alternativo da imagem.")
   .describe("Descrição visual acessível no atributo alt da imagem. Não usar como legenda ou crédito. Não exige aviso de geração por IA.");
 

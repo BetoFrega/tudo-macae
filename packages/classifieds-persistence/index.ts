@@ -27,6 +27,12 @@ export interface RecordQuery {
   subcategoryId?: string;
   status?: string;
   completedPublication?: boolean;
+  /** One ad by its id; combined with `publiclyVisible` it reads the ad and its Negócio's moderation in one round trip. */
+  id?: string;
+  /** Ads neither hidden by an administrator nor under a hidden Negócio. */
+  publiclyVisible?: true;
+  /** Audits of moderation, claim reviews and deletions; every other audit stays out. */
+  administrativeHistory?: true;
   normalizedTitle?: string;
   /** Profiles whose normalized title starts with this already-normalized prefix. */
   normalizedTitlePrefix?: string;
@@ -54,6 +60,8 @@ export interface AdSitemapRow { id: string; slug: unknown; lastModified: unknown
 export interface CatalogActivityArea { categoryId: string; subcategoryId: string }
 /** `complete` is false when the response budget cut the Perfis; page the rest pinned to `version`. */
 export interface BusinessCatalogRows { profiles: StoredRecord[]; activeAreas: CatalogActivityArea[]; version: number; complete: boolean }
+/** `complete` is false when the response budget cut the rows; page both kinds instead. */
+export interface CategoryCatalogRows { categories: StoredRecord[]; subcategories: StoredRecord[]; complete: boolean }
 export interface OperationIntent {
   actorId: string;
   key: string;
@@ -61,7 +69,7 @@ export interface OperationIntent {
   input: Json;
 }
 export interface ReceiptRecord { intent: OperationIntent; result: Json }
-export interface IdentityDeletionAudit { reason: string; channel?: "administration" | "mcp" }
+export interface IdentityDeletionAudit { reason: string; channel?: "administration" | "mcp"; ownerNotified?: boolean; noticeWithheld?: true }
 export interface Transaction {
   read(kind: RecordKind, id: string, namespace?: string): Promise<StoredRecord | null>;
   page(query: RecordQuery, expectedVersion?: number): Promise<RecordPage>;
@@ -101,6 +109,8 @@ export interface ClassifiedsPersistence {
   adSitemap(limit: number): Promise<AdSitemapRow[]>;
   /** Every Perfil in normalized-title order (optionally one Área's) and every active Área, in one batch. */
   businessCatalog(filter: { activityArea?: CatalogActivityArea }): Promise<BusinessCatalogRows>;
+  /** Every Categoria and Subcategoria, each in rank order, in one statement. */
+  categoryCatalog(): Promise<CategoryCatalogRows>;
   /** Decision may repeat on a verified concurrent write; no external effects. */
   transact<T extends Json>(intent: OperationIntent | null, decide: (tx: Transaction) => Promise<T>): Promise<{ value: T; replayed: boolean }>;
   /** Constant-size confirmation evidence; full associated contents are paged. */

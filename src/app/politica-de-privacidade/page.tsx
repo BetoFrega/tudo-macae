@@ -2,7 +2,7 @@ import { siteSearchResultTypeMeta } from "@tudomacae/site-search/search";
 import type { Metadata } from "next";
 import content from "@/content/privacy-policy.md?raw";
 import { cacheLife } from "next/cache";
-import MarkdownRenderer from "@/components/ui/MarkdownRenderer";
+import MarkdownRenderer from "@tudomacae/terms-page/renderer";
 
 export const metadata: Metadata = {
   other: siteSearchResultTypeMeta("page"),

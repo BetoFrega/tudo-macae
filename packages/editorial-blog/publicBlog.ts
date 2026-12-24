@@ -1,4 +1,4 @@
-import { articleIsVisible } from "@tudomacae/editorial-planning/eligibility";
+import { articleIsVisible } from "./lib/articleVisibility";
 import type { Media } from "@tudomacae/media/model";
 import type { ArticleReaderContent } from "./articleReader";
 import { articleHeaderMediaIds } from "./articleMediaRoles";
@@ -75,11 +75,14 @@ export function createPublicBlog(dependencies: PublicBlogDependencies) {
   return {
     async article(id: string): Promise<PublicBlogArticle> {
       if (!publicArticleIdPattern.test(id)) return { kind: "unavailable" };
+      const unmanaged = dependencies.readArticle(id);
+      // A managed article may not fit the unmanaged shape, so a failed read counts only when this function awaits it.
+      unmanaged.catch(() => undefined);
       const exact = await receipts.read(id);
       // Corrections keep what readers see; the editor's account ID stays inside the receipt.
       if (exact.kind === "published") return { ...exact, content: { ...exact.content, ...(exact.content.corrections ? { corrections: exact.content.corrections.map(({ summary, createdAt }) => ({ summary, createdAt })) } : {}) } };
       if (exact.kind === "unavailable") return { kind: "unavailable" };
-      const article = await dependencies.readArticle(id);
+      const article = await unmanaged;
       if (!article || !articleIsVisible(article, dependencies.now())) return { kind: "unavailable" };
       const [media, sources, story, editorName] = await Promise.all([
         referencedMedia(article, article.mediaIds),

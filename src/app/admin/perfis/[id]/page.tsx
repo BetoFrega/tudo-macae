@@ -9,7 +9,9 @@ import { adminGetAdvertiserProfile } from "@/features/advertiser-profile/actions
 import AdminAdvertiserProfileForm from "@/features/advertiser-profile/components/AdminAdvertiserProfileForm";
 import { getCategoriesLive } from "@/features/categories/actions/getCategories";
 import { removeUndefinedFields } from "@/lib/utils";
-import { isClaimableAdvertiserProfile } from "@tudomacae/advertiser-identity/model";
+import { ModerationPanel } from "@/features/moderation/ModerationPanel";
+import { contentModerationVisible } from "@/integrations/advertiser-identity/contentModerationVisibility";
+import { identityTypeOf, isClaimableAdvertiserProfile } from "@tudomacae/advertiser-identity/model";
 import { connection } from "next/server";
 
 interface EditAdvertiserProfilePageProps {
@@ -33,9 +35,10 @@ const AsyncComponent: React.FC<{
 }> = async ({ params }) => {
   await connection();
   const { id } = await params;
-  const [profile, categories] = await Promise.all([
+  const [profile, categories, canHide] = await Promise.all([
     adminGetAdvertiserProfile(id),
     getCategoriesLive(),
+    contentModerationVisible(),
   ]);
 
   if (!profile) {
@@ -53,8 +56,12 @@ const AsyncComponent: React.FC<{
       <Suspense fallback={null}>
         <OfferingCatalogEntry businessId={profile.id} />
       </Suspense>
+      {canHide && !profile.moderation && identityTypeOf(profile) === "personal"
+        ? <p className="rounded-md bg-muted px-3 py-2 text-sm">Um perfil pessoal não pode ser ocultado. Oculte os anúncios dele um a um.</p>
+        : <ModerationPanel kind="business" id={profile.id} moderation={profile.moderation} canHide={canHide} hasOwner={Boolean(profile.userId)} />}
       <AdminAdvertiserProfileForm
         profileId={profile.id}
+        ownerReceivesReason={canHide && Boolean(profile.userId) && !profile.moderation?.noticeWithheld}
         initialData={removeUndefinedFields({
           title: profile.title,
           description: profile.description,

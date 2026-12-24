@@ -3,6 +3,18 @@ import { checkAgentHarness } from "./agentHarnessChecker.mjs";
 import { checkImpeccableArtifacts } from "./impeccableArtifacts.mjs";
 
 /**
+ * @param {string[]} commandArguments
+ * @returns {{ artifactsRoot?: string, argumentFailures: string[] }}
+ */
+function readArtifactsRoot(commandArguments) {
+  const optionIndex = commandArguments.indexOf("--artifacts-root");
+  if (optionIndex === -1) return { argumentFailures: [] };
+  const artifactsRoot = commandArguments[optionIndex + 1];
+  if (!artifactsRoot || artifactsRoot.startsWith("--")) return { argumentFailures: ["--artifacts-root requires a path"] };
+  return { artifactsRoot, argumentFailures: [] };
+}
+
+/**
  * @param {{
  *   commandArguments: string[],
  *   repositoryRoot: string,
@@ -20,31 +32,10 @@ export async function runAgentHarnessCli({
   writeStdout = value => process.stdout.write(value),
   writeStderr = value => process.stderr.write(value),
 }) {
-  const argumentFailures = [];
-
-  function optionValue(name) {
-    const optionIndex = commandArguments.indexOf(name);
-    if (optionIndex === -1) return undefined;
-
-    const value = commandArguments[optionIndex + 1];
-    if (!value || value.startsWith("--")) {
-      argumentFailures.push(`${name} requires a path`);
-      return undefined;
-    }
-
-    return value;
-  }
-
-  const lockedSkillsRoot = optionValue("--locked-skills-root");
-  const contextRoot = optionValue("--context-root");
-  const artifactsRoot = optionValue("--artifacts-root");
-  const checkerResult = await checkHarness({
-    contextRoot,
-    lockedSkillsRoot,
-    repositoryRoot,
-  });
+  const { artifactsRoot = repositoryRoot, argumentFailures } = readArtifactsRoot(commandArguments);
+  const checkerResult = await checkHarness({ repositoryRoot });
   const artifactFailures = await checkArtifacts({
-    repositoryRoot: path.resolve(artifactsRoot ?? repositoryRoot),
+    repositoryRoot: path.resolve(artifactsRoot),
     staged: commandArguments.includes("--staged"),
   });
   const failures = [
@@ -53,8 +44,7 @@ export async function runAgentHarnessCli({
     ...artifactFailures,
   ];
 
-  if (argumentFailures.length === 0
-    && checkerResult.ok && artifactFailures.length === 0) {
+  if (failures.length === 0) {
     writeStdout("Agent harness is consistent.\n");
     return 0;
   }

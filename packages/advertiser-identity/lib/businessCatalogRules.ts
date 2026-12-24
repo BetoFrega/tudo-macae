@@ -159,6 +159,7 @@ function hasCoherentPublicIdentity(profile: AdvertiserProfileData) {
 
 export function isPublicCatalogCandidate(profile: AdvertiserProfileData) {
   return hasCoherentPublicIdentity(profile)
+    && profile.moderation === undefined
     && profile.title.trim().length > 0
     && (profile.contacts?.length ?? 0) > 0;
 }
@@ -167,11 +168,9 @@ async function activeAreas(
   profile: AdvertiserProfileData,
   catalog: ActiveActivityAreas,
 ): Promise<ActivityArea[]> {
-  const active: ActivityArea[] = [];
-  for (const area of profile.activityAreas ?? []) {
-    if (await catalog.isActive(area)) active.push(area);
-  }
-  return active;
+  const areas = profile.activityAreas ?? [];
+  const active = await Promise.all(areas.map(area => catalog.isActive(area)));
+  return areas.filter((_, index) => active[index]);
 }
 
 /** A Business the catalog lists: public and not a production journey's test data. */
@@ -221,6 +220,7 @@ export async function assessBusiness(
   const missing = profileGaps(profile);
   const activityAreas = await activeAreas(profile, catalog);
   if (activityAreas.length === 0) missing.push("activityArea");
-  if (missing.length > 0) return { business: null, missing };
+  // A hidden Negócio has no gap its owner can fill; its panel shows the moderation instead.
+  if (missing.length > 0 || profile.moderation !== undefined) return { business: null, missing };
   return { business: publicBusiness(profile, activityAreas), missing };
 }

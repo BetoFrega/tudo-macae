@@ -1,2 +1,2 @@
-export { administrativeMediaCaller } from "./lib/editorialMediaCaller";
-export type { EditorialMediaCaller, MediaMutationCallerDetails } from "./lib/editorialMediaCaller";
+export { administrativeMediaCaller, editorialCallerDetails, firstPartyEditorialCaller } from "./lib/editorialMediaCaller";
+export type { EditorialCaller, EditorialMediaCaller, MediaMutationCallerDetails } from "./lib/editorialMediaCaller";

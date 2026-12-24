@@ -14,6 +14,7 @@ import {
 import { formatSaoPauloDate } from "@tudomacae/civil-time";
 import { ContactDetails, OwnerDetails } from "@/components/admin-list/AdminListCells";
 import { AdminListControls, AdminListMore } from "@/components/admin-list/AdminListControls";
+import { ModerationBadge } from "@/features/moderation/ModerationBadge";
 import { matchesSearch } from "@/components/admin-list/matchesSearch";
 import type { OwnerAccount } from "@/components/admin-list/ownerAccount";
 import { useAdminList, type AdminListFilter } from "@/components/admin-list/useAdminList";
@@ -23,6 +24,7 @@ export interface AdminProfile {
   title: string;
   claimable: boolean;
   trashed: boolean;
+  hidden: boolean;
   owner?: OwnerAccount;
   phones: string[];
   createdAt: number;
@@ -33,13 +35,18 @@ const filters: [AdminListFilter<AdminProfile>, ...AdminListFilter<AdminProfile>[
   { value: "todos", label: "Todos", includes: () => true },
   { value: "reivindicaveis", label: "Reivindicáveis", includes: profile => profile.claimable && !profile.trashed },
   { value: "com-dono", label: "Com dono", includes: profile => !profile.claimable && !profile.trashed },
+  { value: "ocultos", label: "Ocultos", includes: profile => profile.hidden && !profile.trashed },
   { value: "lixeira", label: "Na lixeira", includes: profile => profile.trashed },
 ];
+
+const [allFilter, ...otherFilters] = filters;
+/** The hidden filter appears once something is hidden. */
+const filtersFor = (items: AdminProfile[]): typeof filters => items.some(({ hidden }) => hidden) ? filters : [allFilter, ...otherFilters.filter(({ value }) => value !== "ocultos")];
 
 const matches = ({ title, owner, phones }: AdminProfile, query: string) => matchesSearch(query, [title, owner?.name, owner?.email], phones);
 
 export function AdminAdvertiserProfileList({ profiles }: { profiles: AdminProfile[] }) {
-  const list = useAdminList({ items: profiles, matches, filters });
+  const list = useAdminList({ items: profiles, matches, filters: filtersFor(profiles) });
   return (
     <div className="space-y-6">
       <AdminListControls list={list} searchLabel="Buscar por nome, dono ou telefone" filterLabel="Filtrar perfis" noun={["perfil", "perfis"]} />
@@ -63,6 +70,7 @@ export function AdminAdvertiserProfileList({ profiles }: { profiles: AdminProfil
                     <span>{profile.title || "Sem título"}</span>
                     {profile.claimable && <Badge variant="secondary">Reivindicável</Badge>}
                     {profile.trashed && <Badge variant="outline">Na lixeira</Badge>}
+                    {profile.hidden && <ModerationBadge />}
                   </div>
                 </TableCell>
                 <TableCell><OwnerDetails owner={profile.owner} /></TableCell>
@@ -75,7 +83,7 @@ export function AdminAdvertiserProfileList({ profiles }: { profiles: AdminProfil
                       <Link href={`/admin/perfis/${profile.id}`}>Editar</Link>
                     </Button>
                     {/* The advertiser page redirects a public Business to its canonical address. */}
-                    {!profile.trashed && (
+                    {!profile.trashed && !profile.hidden && (
                       <Button variant="ghost" size="sm" asChild>
                         <Link href={`/anunciante/${profile.id}`} prefetch={false} aria-label={`Ver página de ${profile.title || "perfil sem título"}`}>Ver página</Link>
                       </Button>

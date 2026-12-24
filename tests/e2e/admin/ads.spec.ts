@@ -1,5 +1,5 @@
-import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { expect, test } from "../_helpers/fixtures/readonly-category-test";
+import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { click } from "../_helpers/click";
 
 test.describe("Admin Ads", () => {
@@ -33,7 +33,7 @@ test.describe("Admin Ads", () => {
     await test.step("Buscar os anúncios pelo nome do anunciante", async () => {
       await adminAdsPage.search(adProfileFixture.title);
       await expect(
-        pageObject(adminAdsPage.page).getByRole("link", { name: adFixture.title }),
+        adminAdsPage.getAdLink(adFixture.title),
       ).toBeVisible();
     });
 
@@ -92,7 +92,10 @@ test.describe("Admin Ads", () => {
     await test.step("Excluir o anúncio de outra pessoa e voltar à lista administrativa", async () => {
       const visible = pageObject(page);
       await click(visible.getByRole("button", { name: "Excluir", exact: true }).filter({ visible: true }));
-      await click(visible.getByRole("dialog").getByRole("button", { name: "Excluir", exact: true }));
+      const dialog = visible.getByRole("dialog");
+      await click(dialog.getByRole("button", { name: "Excluir", exact: true }));
+      await dialog.getByLabel("Motivo", { exact: true }).fill("Oferta repetida.");
+      await click(dialog.getByRole("button", { name: "Excluir", exact: true }));
       await expect(page).toHaveURL("/admin/anuncios");
       await expect(adminAdsPage.searchInput).toHaveValue("");
       await adminAdsPage.search(adProfileFixture.title);

@@ -75,6 +75,26 @@ test("loaded invitations go out once, link the claim page, and an unsubscribe st
   expect(JSON.stringify(suppressions.items)).not.toContain("dono@cafe.test");
 });
 
+test("the invitation of a hidden Negócio waits for the restore without holding back the next one", async () => {
+  const cafe = claimable("cafe", "Café com Arte");
+  await save({ ...cafe, body: { ...cafe.body, moderation: { hiddenAt: now, rule: "misleading", reason: "Golpe" } } }, claimable("bar", "Bar do Zé"));
+  await load("cafe", "dono@cafe.test");
+  await load("bar", "dono@bar.test");
+  const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
+  const sent: string[] = [];
+  const store = createClassifiedsBusinessInvitationStore(persistence);
+  const invitations = createBusinessInvitations({ store, send: async ({ to }) => void sent.push(to), now: () => now, newToken: () => `token-${sent.length + 1}` });
+
+  const pending = { email: "dono@cafe.test", status: "pending" as const, createdAt: now, attempts: 0 };
+  expect(await store.claim("cafe", pending, { ...pending, status: "sending", attempts: 1, token: "raced" }, "invitation")).toBe(false);
+  expect(await invitations.sendDue(1)).toEqual({ sent: 1, retrying: 0, failed: 0, skipped: 0 });
+  expect(sent).toEqual(["dono@bar.test"]);
+
+  await save(cafe);
+  expect(await invitations.sendDue(1)).toEqual({ sent: 1, retrying: 0, failed: 0, skipped: 0 });
+  expect(sent).toEqual(["dono@bar.test", "dono@cafe.test"]);
+});
+
 test("a queued reminder goes out once to a sent invitation, with its unsubscribe link", async () => {
   await save(claimable("cafe", "Café com Arte"), claimable("bar", "Bar do Zé"));
   await load("cafe", "dono@cafe.test");

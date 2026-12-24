@@ -2,7 +2,7 @@
 import { act, render as testingRender, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { AuthContext } from "../ui";
-import { integrationFixture, UI } from "./uiFixture";
+import { authContextFixture, integrationFixture, UI } from "./uiFixture";
 const clientLink = vi.fn((props: React.ComponentProps<"a">) => <a {...props} />);
 const integration = integrationFixture({ Link: clientLink });
 const applyEmailVerification = integration.applyEmailVerification;
@@ -14,7 +14,7 @@ test("preserves the identified Ad through the native confirmation callback", asy
     email: "ana@example.com",
   });
   render(
-    <AuthContext.Provider value={{ user: null, isAdmin: false, isEditor: false, loading: false, logout: async () => {}, login: async () => ({ success: true }) }}>
+    <AuthContext.Provider value={authContextFixture()}>
       <EmailVerificationAction code="one-use-code" continuation={{ href: "/minha-conta/verificar-email?ad=ad-1", label: "Voltar ao anúncio" }} confirmationMessage="Seu anúncio continua como você deixou." />
     </AuthContext.Provider>,
   );
@@ -35,7 +35,7 @@ test("redacts callback parameters while preserving navigation state and awaiting
   const replaceState = vi.spyOn(window.history, "replaceState");
 
   render(
-    <AuthContext.Provider value={{ user: null, isAdmin: false, isEditor: false, loading: false, logout: async () => {}, login: async () => ({ success: true }), refreshSession }}>
+    <AuthContext.Provider value={authContextFixture({ refreshSession })}>
       <EmailVerificationAction code="one-use-code" continuation={{ href: "/minha-conta/verificar-email?ad=ad-1", label: "Voltar ao anúncio" }} confirmationMessage="Seu anúncio continua como você deixou." />
     </AuthContext.Provider>,
   );
@@ -57,7 +57,7 @@ test("preserves successful confirmation when session synchronization fails", asy
   const refreshSession = vi.fn().mockRejectedValueOnce(new Error("session unavailable"));
   window.history.replaceState({ callback: "confirmation" }, "", "/minha-conta/acao?oobCode=one-use-code");
   render(
-    <AuthContext.Provider value={{ user: null, isAdmin: false, isEditor: false, loading: false, logout: async () => {}, login: async () => ({ success: true }), refreshSession }}>
+    <AuthContext.Provider value={authContextFixture({ refreshSession })}>
       <EmailVerificationAction code="one-use-code" continuation={{ href: "/minha-conta/verificar-email?ad=ad-1", label: "Voltar ao anúncio" }} confirmationMessage="Seu anúncio continua como você deixou." />
     </AuthContext.Provider>,
   );
@@ -76,7 +76,7 @@ test("bounds the confirmation wait when session synchronization never settles", 
     const refreshSession = vi.fn(() => new Promise<null>(() => {}));
     clientLink.mockClear();
     render(
-      <AuthContext.Provider value={{ user: null, isAdmin: false, isEditor: false, loading: false, logout: async () => {}, login: async () => ({ success: true }), refreshSession }}>
+      <AuthContext.Provider value={authContextFixture({ refreshSession })}>
         <EmailVerificationAction code="one-use-code" continuation={{ href: "/minha-conta/verificar-email?ad=ad-1", label: "Voltar ao anúncio" }} confirmationMessage="Seu anúncio continua como você deixou." />
       </AuthContext.Provider>,
     );
@@ -107,7 +107,7 @@ test("redacts callback parameters even when confirmation fails", async () => {
   window.history.replaceState(null, "", "/minha-conta/acao?oobCode=one-use-code");
   const replaceState = vi.spyOn(window.history, "replaceState");
   render(
-    <AuthContext.Provider value={{ user: null, isAdmin: false, isEditor: false, loading: false, logout: async () => {}, login: async () => ({ success: true }) }}>
+    <AuthContext.Provider value={authContextFixture()}>
       <EmailVerificationAction code="one-use-code" continuation={{ href: "/minha-conta/verificar-email?ad=ad-1", label: "Voltar ao anúncio" }} confirmationMessage="Seu anúncio continua como você deixou." />
     </AuthContext.Provider>,
   );

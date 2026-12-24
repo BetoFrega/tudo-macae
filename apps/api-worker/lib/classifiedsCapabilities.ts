@@ -6,15 +6,13 @@ import { createClassifiedsIdentityTrashOperations } from "./db/classifiedsIdenti
 import { createClassifiedsOfferings } from "./classifiedsOfferings";
 import { createClassifiedsBusinessClaims } from "./classifiedsBusinessClaims";
 import { createClassifiedsBusinessInvitationStore } from "./db/classifiedsBusinessInvitations";
-import type { BusinessClaimMail } from "./businessClaimMail";
 import { createBusinessClaimNotifier } from "./businessClaimNotifier";
-import type { BusinessClaimPhotoStore } from "@tudomacae/advertiser-identity/businessClaim";
-import type { CatalogFlagDecision } from "@tudomacae/advertiser-identity/offeringCatalog";
+import { createClassifiedsModeration, createModerationNotifier, notifyingIdentityDeletion } from "./classifiedsModeration";
+import { withoutWithheldModeration } from "@tudomacae/advertiser-identity/moderation";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createClassifiedsAds } from "./classifiedsAds";
 import type { OfferEvent } from "./offerEvents";
-import type { ClassifiedsPhotos } from "./classifiedsPhotoHttp";
 import supportedIcons from "./supportedIcons.json";
 import { slugify } from "@tudomacae/text-normalization/slugify";
 import { createCategoryManagement } from "@tudomacae/categories/categoryManagement";
@@ -25,7 +23,6 @@ import { createSubcategoryLifecycle } from "@tudomacae/categories/subcategoryLif
 import initialCategories from "@tudomacae/categories/initialCategories";
 import { createAdvertiserProfiles, AdvertiserProfileAccessError } from "@tudomacae/advertiser-identity/advertiserProfiles";
 import { createAdvertiserProfileAdministration } from "@tudomacae/advertiser-identity/administration";
-import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import type { ClassifiedsReadOperation, ClassifiedsWriteOperation } from "@tudomacae/classifieds-client/protocol";
 import { createClassifiedsCategoryStores } from "./db/classifiedsCategories";
 import { createClassifiedsProfileStore } from "./db/classifiedsProfiles";
@@ -35,7 +32,7 @@ import { createClassifiedsBusinessCatalogStore, readBusinessCatalogSnapshot } fr
 import { createClassifiedsBusinessReferrals } from "./db/classifiedsBusinessReferrals";
 import { createClassifiedsFavorites } from "./classifiedsFavorites";
 import { createClassifiedsOfferNotices } from "./classifiedsOfferNotices";
-import type { ContactableAccounts } from "./db/classifiedsOfferNotices";
+import type { ClassifiedsCapabilityDependencies } from "./classifiedsCapabilityDependencies";
 
 /** `mcp` marks an administrator acting through the OAuth-protected MCP endpoint. */
 export type ClassifiedsChannel = "administration" | "mcp";
@@ -57,38 +54,27 @@ function actorOfferEvents(actor: ClassifiedsActor | undefined, record: ((event: 
   return (event: OfferEvent) => record?.({ ...event, ...internal });
 }
 
+/** One request decides the release once, so what a deletion records about its notice matches the notice it sends. */
+function decidedOnce(read: (() => Promise<boolean>) | undefined) {
+  let decision: Promise<boolean> | undefined;
+  return read && (() => decision ??= read());
+}
+
 /** Only verified actors enter this composition: HTTP authentication builds them, and `syntheticJourney.ts` holds the one fixed actor. */
-export function createClassifiedsCapabilities(dependencies: {
-  persistence: ClassifiedsPersistence; actor?: ClassifiedsActor; correlationId: string;
-  now?: () => number; newId?: () => string; photoUrl?: (path: string) => string; photos?: ClassifiedsPhotos; database?: D1Database;
-  observeOffering?: Parameters<typeof createClassifiedsOfferings>[0]["observe"];
-  environment?: string; release?: string; /** The `business-referral-program` release decision; absent keeps favorites closed. */ referralProgramReleased?: () => Promise<boolean>;
-  offeringFlag?: (id: string) => Promise<CatalogFlagDecision>;
-  recordOfferEvent?: (event: OfferEvent) => void;
-  /** Present with `publicOrigin`; without both, claim decisions are recorded but not e-mailed. */
-  sendMail?: (mail: BusinessClaimMail) => Promise<void>;
-  publicOrigin?: string;
-  /** Addresses of the active administrators; absent, new claims reach only the review queue. */
-  administratorEmails?: () => Promise<string[]>;
-  /** Private storage for claim photos; absent makes photo claims unavailable. */
-  claimPhotos?: BusinessClaimPhotoStore;
-  /** The `business-claim-photo` release decision; absent keeps photo claims closed. */
-  claimPhotosReleased?: () => Promise<boolean>;
-  /** The `business-claim-contest` release decision; absent keeps contests closed. */
-  claimContestsReleased?: () => Promise<boolean>;
-  /** The `business-points-store` release decision, and the favoriters' addresses the new-ad notice needs. */
-  pointsStoreReleased?: () => Promise<boolean>; contactableAccounts?: ContactableAccounts;
-}) {
+export function createClassifiedsCapabilities(dependencies: ClassifiedsCapabilityDependencies) {
   const { actor, persistence } = dependencies;
   const unsubscribeInput = z.strictObject({ token: z.string().min(1).max(100) });
   const now = dependencies.now ?? Date.now;
   const newId = dependencies.newId ?? randomUUID;
   const recordOfferEvent = actorOfferEvents(actor, dependencies.recordOfferEvent);
-  const ads = createClassifiedsAds({ ...dependencies, now, newId, recordOfferEvent });
+  const moderationReleased = decidedOnce(dependencies.moderationReleased);
+  const notifyModeration = createModerationNotifier({ ...dependencies, now });
+  const moderation = createClassifiedsModeration({ ...dependencies, moderationReleased, now, notify: notifyModeration });
+  const ads = createClassifiedsAds({ ...dependencies, moderationReleased, now, newId, recordOfferEvent, notifyModeration });
   const digest = (value: string) => createHash("sha256").update(value).digest("hex");
   const taxonomy = createClassifiedsCategoryStores({ persistence, actorId: actor?.uid ?? "", now, newId });
   const management = createCategoryManagement({ store: taxonomy.management, slugify, isSupportedIcon: name => icons.has(name) });
-  const catalog = createCategoryCatalog(management);
+  const catalog = createCategoryCatalog(taxonomy.catalog);
   const maintenance = createCategoryMaintenance({ management, categories: taxonomy.categories, subcategories: taxonomy.subcategories, slugify, newIdempotencyKey: newId });
   const profiles = createAdvertiserProfiles({
     store: createClassifiedsProfileStore({ persistence, actorId: actor?.uid ?? "", admin: actor?.admin === true, now, newId, photoUrl: dependencies.photoUrl }),
@@ -104,7 +90,7 @@ export function createClassifiedsCapabilities(dependencies: {
   const offerNotices = createClassifiedsOfferNotices({ ...dependencies, now, progress: referralProgress, recordOfferEvent });
   const favorites = createClassifiedsFavorites({ persistence, database: dependencies.database, photoUrl: dependencies.photoUrl, now, released: dependencies.referralProgramReleased });
   const identityDeletion = createAdvertiserIdentityDeletion({
-    store: createClassifiedsIdentityDeletionStore({ persistence, now }), digest, ownsImagePath: isAdImagePath, now,
+    store: createClassifiedsIdentityDeletionStore({ persistence, now, noticesReleased: moderationReleased }), digest, ownsImagePath: isAdImagePath, now,
     reportImageCleanupSkipped: value => console.info(JSON.stringify({ event: "identity_deletion_shared_images_preserved", service: "api-worker", environment: dependencies.environment ?? "qualification", release: dependencies.release ?? "unknown", outcome: "preserved", correlationId: value.correlationId, count: value.count })),
   });
   const identityTrash = createClassifiedsIdentityTrashOperations({ persistence, now, titular: () => authenticated().uid, profiles });
@@ -233,7 +219,7 @@ export function createClassifiedsCapabilities(dependencies: {
       authenticated();
       return profiles.classify({ ...fields.parse(input), userId: authenticated().uid } as Parameters<typeof profiles.classify>[0]);
     },
-    "profiles.identity.delete": input => identityDeletion.delete(adminInput(input)),
+    "profiles.identity.delete": input => notifyingIdentityDeletion({ persistence, moderationReleased, notify: notifyModeration, remove: identityDeletion.delete }, adminInput(input)),
     ...identityTrash.writes,
     "profiles.admin.create": input => administration.create(adminInput(input)),
     "profiles.admin.update": input => administration.update(adminInput(input)),
@@ -255,18 +241,26 @@ export function createClassifiedsCapabilities(dependencies: {
     "subcategories.update": input => maintenance.updateSubcategory(input),
     "subcategories.delete": input => subcategories.delete(area.parse(input)),
   };
+  async function answer(operation: ClassifiedsReadOperation, input: unknown) {
+    if (isAdOperation(operation)) return ads.read(operation, input);
+    if (operation.startsWith("offerings.")) {
+      if (operation === "offerings.management") authenticated();
+      return offerings.read(operation, input, actor);
+    }
+    if (operation === "claims.contestable") return businessClaims.readPublic(input);
+    if (operation.startsWith("claims.")) return businessClaims.read(operation, input, authenticated());
+    if (operation.startsWith("favorites.")) return favorites.read(operation, input, authenticated());
+    if (operation.startsWith("moderation.")) {
+      administrator();
+      return moderation.read(operation, input);
+    }
+    if (isPointsStoreOperation(operation)) return offerNotices.read(operation, input, authenticated);
+    return readHandlers[operation]?.(input);
+  }
   return {
     async read(operation: ClassifiedsReadOperation, input: unknown) {
-      if (isAdOperation(operation)) return ads.read(operation, input);
-      if (operation.startsWith("offerings.")) {
-        if (operation === "offerings.management") authenticated();
-        return offerings.read(operation, input, actor);
-      }
-      if (operation === "claims.contestable") return businessClaims.readPublic(input);
-      if (operation.startsWith("claims.")) return businessClaims.read(operation, input, authenticated());
-      if (operation.startsWith("favorites.")) return favorites.read(operation, input, authenticated());
-      if (isPointsStoreOperation(operation)) return offerNotices.read(operation, input, authenticated);
-      return readHandlers[operation]?.(input);
+      const value = await answer(operation, input);
+      return actor?.admin ? value : withoutWithheldModeration(value);
     },
     async write(operation: ClassifiedsWriteOperation, input: unknown) {
       // The unsubscribe token is the recipient's only credential; it can do nothing but stop invitations.
@@ -278,6 +272,7 @@ export function createClassifiedsCapabilities(dependencies: {
       if (operation.startsWith("offerings.")) return offerings.write(operation, input, authenticated());
       if (operation.startsWith("claims.")) return businessClaims.write(operation, input, authenticated());
       if (operation.startsWith("favorites.")) return favorites.write(operation, input, authenticated());
+      if (operation.startsWith("moderation.")) return moderation.write(operation, input, authenticated());
       const handler = writeHandlers[operation];
       if (handler) return handler(input);
       administrator();

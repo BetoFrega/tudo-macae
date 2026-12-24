@@ -17,6 +17,8 @@ export type HumanChallengeEnv = Env & {
 
 // A journey creates and signs in to its own account; it never resets a password.
 const syntheticJourneyPaths = new Set(["/sign-up/email", "/sign-in/email"]);
+/** The production journey's fixed administrator; no account or session carries it. */
+export const syntheticJourneyActorId = "synthetic-journey";
 // Mail to this domain lands in the test mailbox, never in a person's inbox.
 export const syntheticJourneyDomain = "@tests.tudomacae.com.br";
 

@@ -5,8 +5,9 @@ import { vi, describe, it, expect, beforeEach } from "vitest";
 import AdForm from "./AdForm";
 import { AdFormProvider } from "../contexts/AdFormContext";
 import { AuthContext } from "@/features/authentication/AuthContext";
+import { authContextFixture } from "@/features/authentication/authContextFixture";
 import { LoginModalContext } from "@/features/authentication/LoginModalContext";
-import { installDomPolyfills, mockActions, mockCategories } from "./AdForm.fixtures";
+import { mockActions, mockCategories } from "./AdForm.fixtures";
 
 // Mocks
 vi.mock("next/navigation", () => ({
@@ -27,7 +28,6 @@ vi.mock("@tudomacae/media/imageProcessing", () => ({
 describe("AdForm login for unauthenticated visitors", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    installDomPolyfills();
   });
 
   it("opens login modal when unauthenticated visitor submits with valid content", async () => {
@@ -35,9 +35,8 @@ describe("AdForm login for unauthenticated visitors", () => {
     const mockOpenLoginModal = vi.fn();
 
     render(
-      // @ts-expect-error - partial mock
-      <AuthContext.Provider value={{ user: null, isAdmin: false, loading: false }}>
-        <LoginModalContext.Provider value={{ openLoginModal: mockOpenLoginModal, closeLoginModal: vi.fn(), registerDefaultOnSuccess: () => () => undefined }}>
+      <AuthContext.Provider value={authContextFixture()}>
+        <LoginModalContext.Provider value={{ openLoginModal: mockOpenLoginModal, registerDefaultOnSuccess: () => () => undefined }}>
           <AdFormProvider profiles={[]} categories={mockCategories} actions={mockActions}>
             <AdForm />
           </AdFormProvider>
@@ -74,9 +73,8 @@ describe("AdForm login for unauthenticated visitors", () => {
     });
 
     render(
-      // @ts-expect-error - partial mock
-      <AuthContext.Provider value={{ user: null, isAdmin: false, loading: false }}>
-        <LoginModalContext.Provider value={{ openLoginModal: mockOpenLoginModal, closeLoginModal: vi.fn(), registerDefaultOnSuccess: () => () => undefined }}>
+      <AuthContext.Provider value={authContextFixture()}>
+        <LoginModalContext.Provider value={{ openLoginModal: mockOpenLoginModal, registerDefaultOnSuccess: () => () => undefined }}>
           <AdFormProvider profiles={[]} categories={mockCategories} actions={mockActions}>
             <AdForm />
           </AdFormProvider>
@@ -113,9 +111,8 @@ describe("AdForm login for unauthenticated visitors", () => {
     const mockOpenLoginModal = vi.fn();
 
     render(
-      // @ts-expect-error - partial mock
-      <AuthContext.Provider value={{ user: null, isAdmin: false, loading: false }}>
-        <LoginModalContext.Provider value={{ openLoginModal: mockOpenLoginModal, closeLoginModal: vi.fn(), registerDefaultOnSuccess: () => () => undefined }}>
+      <AuthContext.Provider value={authContextFixture()}>
+        <LoginModalContext.Provider value={{ openLoginModal: mockOpenLoginModal, registerDefaultOnSuccess: () => () => undefined }}>
           <AdFormProvider profiles={[]} categories={mockCategories} actions={mockActions}>
             <AdForm />
           </AdFormProvider>

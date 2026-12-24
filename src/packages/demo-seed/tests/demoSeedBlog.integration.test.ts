@@ -21,6 +21,8 @@ let fixture: Awaited<ReturnType<typeof import("../../../../apps/api-worker/testi
 let directory: string;
 let bootTime: number;
 let runs: DemoSeedSummary[];
+/** A test reports it, as in `demoSeedFixture.ts`. */
+let setupError: unknown;
 
 let editorSession: string | undefined;
 
@@ -47,13 +49,19 @@ beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), "demo-seed-blog-"));
   const configurationFile = join(directory, "fixture.json");
   const { startAuthenticationFixture } = await import("../../../../apps/api-worker/testing.mjs");
-  fixture = await startAuthenticationFixture({ publicOrigin, configurationFile, classifiedsQualification: true,
+  fixture = await startAuthenticationFixture({ publicOrigin, configurationFile,
     offeringFlagHost: undefined, mediaUploadOrigin: undefined });
   vi.stubEnv("AUTHENTICATION_FIXTURE_CONFIGURATION", configurationFile);
   vi.stubEnv("AUTHENTICATION_API_URL", fixture.env.AUTHENTICATION_API_URL);
   vi.stubEnv("PUBLIC_APP_ORIGIN", publicOrigin);
   vi.stubEnv("NEXT_RUNTIME", "nodejs");
   vi.stubEnv("NODE_ENV", "development");
+  await seedTwice(configurationFile).catch((error: unknown) => {
+    setupError = error;
+  });
+}, 240_000);
+
+async function seedTwice(configurationFile: string) {
   const first = await seedDemoData();
   // A run that stopped after saving a post leaves it dated at save time; the next run has to date it.
   const interrupted = (await editorPosts()).find(post => post.status === "published")!;
@@ -65,7 +73,7 @@ beforeAll(async () => {
   if (!backdate.ok) throw new Error(`Fixture refused /backdate-post (${backdate.status})`);
   bootTime = Date.now();
   runs = [first, await seedDemoData()];
-}, 240_000);
+}
 
 afterAll(async () => {
   vi.unstubAllEnvs();
@@ -74,6 +82,10 @@ afterAll(async () => {
 });
 
 describe("seedDemoData Matérias", () => {
+  it("completes, also after a run that stopped midway", () => {
+    if (setupError) throw setupError;
+  });
+
   it("writes each Matéria once as a Blog post", async () => {
     const posts = await editorPosts();
     expect(posts.map(post => post.content.title).sort()).toEqual(articles.map(article => article.title).sort());

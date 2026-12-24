@@ -10,9 +10,11 @@ const unit = mergeConfig(ordinary, {
 // time and CPU by about a third, but only files that leave no state behind can
 // share it. A file that mocks modules or touches the environment or globals
 // keeps a fresh one, and so does a file that writes to a browser global or a
-// prototype.
+// prototype. Only the test file's own text is read, so a helper that mocks
+// modules for its importers needs a name ending in `Mocks`.
 const keepsState = new RegExp([
   /vi\.(mock|doMock|stubEnv|stubGlobal|resetModules)|process\.env/.source,
+  /(from|import) "[^"]*Mocks"/.source,
   /\b(globalThis|global|window|document|navigator)\.[\w.]+\s*=[^=]/.source,
   /\.prototype\.\w+\s*=[^=]/.source,
   /Object\.(defineProperty|assign)\(\s*(globalThis|global|window|document|navigator|\w+\.prototype)\b/.source,

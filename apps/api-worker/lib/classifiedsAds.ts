@@ -5,8 +5,9 @@ import { createAdMutations } from "@tudomacae/ads/adMutations";
 import { createAdUpdate } from "@tudomacae/ads/adUpdate";
 import { createPublicationPhotos, publicationPhotosInput } from "@tudomacae/ads/publicationPhotos";
 import { createPublicationDrafts } from "@tudomacae/ads/publicationDrafts";
-import { publicationIdentifier, publicationReviewInput, pendingPublicationInput, publicationProfileInput, createAdInput, updateAdInput, updateAdStatusSchema } from "@tudomacae/ads/validation";
+import { publicationIdentifier, publicationReviewInput, pendingPublicationInput, publicationProfileInput, createAdInput, updateAdInput, updateAdStatusSchema, deleteAdSchema } from "@tudomacae/ads/validation";
 import { AdvertiserProfileAccessError } from "@tudomacae/advertiser-identity/advertiserProfiles";
+import type { ModerationNotice } from "@tudomacae/advertiser-identity/moderation";
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import type { ClassifiedsPhotos } from "./classifiedsPhotoHttp";
 import type { ClassifiedsActor } from "./classifiedsCapabilities";
@@ -16,6 +17,8 @@ import type { OfferEvent } from "./offerEvents";
 const reference = z.object({ id: publicationIdentifier });
 export function createClassifiedsAds(dependencies: {
   persistence: ClassifiedsPersistence; actor?: ClassifiedsActor; now(): number; newId(): string; photos?: ClassifiedsPhotos;
+  moderationReleased?: (() => Promise<boolean>) | undefined;
+  notifyModeration?(notices: ModerationNotice[]): Promise<void>;
   recordOfferEvent?(event: OfferEvent): void;
 }) {
   const { actor } = dependencies;
@@ -62,6 +65,12 @@ export function createClassifiedsAds(dependencies: {
     }
     return profileId;
   }
+  async function deleteAd(input: unknown) {
+    const value = deleteAdSchema.extend(reference.shape).parse(input);
+    const removal = await management.delete(value);
+    if (!removal?.ownerId) return;
+    await dependencies.notifyModeration?.([{ audience: "owner", event: "deleted", kind: "ad", id: value.id, ownerId: removal.ownerId, title: removal.title, reason: removal.reason, auditId: removal.auditId }]);
+  }
   return {
     async read(operation: ClassifiedsReadOperation, input: unknown) {
       if (operation === "ads.read") return stores.publicRead(reference.parse(input).id);
@@ -89,7 +98,7 @@ export function createClassifiedsAds(dependencies: {
           await mutations.updateStatus(updateAdStatusSchema.parse(input));
           return null;
         case "ads.delete":
-          await management.delete(reference.parse(input));
+          await deleteAd(input);
           return null;
         case "publications.photos": return metadata.sync(publicationPhotosInput.parse(input));
         case "publications.save": return drafts.save(owner.uid, pendingPublicationInput.parse(input));

@@ -187,16 +187,16 @@ describe("queries", () => {
     await save(...Array.from({ length: 12 }, (_, index) => article(`a${String(index).padStart(2, "0")}`, { createdAt: now + index })));
     await save(...Array.from({ length: 12 }, (_, index) => article(`b${String(index).padStart(2, "0")}`, { createdAt: now + 100 + index })));
     await save(article("tie-a", { createdAt: now + 50 }), article("tie-b", { createdAt: now + 50 }));
-    const seen: string[] = [];
+    const seen: string[] = [], sizes: number[] = [];
     let next: string | undefined;
     let version: number | undefined;
     do {
-      const result = await page({ kind: "article", order: "createdDesc", limit: 10, ...(next ? { after: next } : {}) }, version);
+      const result = await page({ kind: "article", order: "createdDesc", limit: 13, ...(next ? { after: next } : {}) }, version);
       version ??= result.version;
-      seen.push(...ids(result));
-      next = result.items.length ? result.next : undefined;
+      sizes.push(seen.push(...ids(result)));
+      next = result.next;
     } while (next);
-    expect(seen).toHaveLength(26);
+    expect(sizes).toEqual([13, 26]);
     expect(seen.slice(0, 2)).toEqual(["b11", "b10"]);
     expect(seen.indexOf("tie-b")).toBe(seen.indexOf("tie-a") - 1);
     expect(seen.at(-1)).toBe("a00");

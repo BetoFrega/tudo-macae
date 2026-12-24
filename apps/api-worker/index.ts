@@ -182,6 +182,7 @@ function finalizeResponse(response: Response, context: RequestContext) {
   return response;
 }
 
+const backgroundWork = (execution: ExecutionContext | undefined) => execution ? { waitUntil: (work: Promise<unknown>) => execution.waitUntil(work) } : {};
 export type { AuthenticationMail, WorkerDependencies } from "./lib/workerDependencies";
 export function createApiWorker(dependencies: WorkerDependencies = {}) {
   return {
@@ -214,6 +215,7 @@ export function createApiWorker(dependencies: WorkerDependencies = {}) {
         ...(dependencies.classifiedsPhotos ? { classifiedsPhotos: (environment: Env) => dependencies.classifiedsPhotos!(environment, { requestId }) } : {}),
         diagnostics,
         verifyRuntimeIdentity,
+        ...backgroundWork(execution),
         offerEvents: dependencies.offerEvents ?? ((environment: Env) => createOfferEvents({
           projectToken: environment.POSTHOG_PROJECT_TOKEN, environment: environment.WORKERS_ENVIRONMENT, release: environment.CF_VERSION_METADATA?.id,
           fetch, waitUntil: promise => execution?.waitUntil(promise), log: line => console.warn(line), now: Date.now,

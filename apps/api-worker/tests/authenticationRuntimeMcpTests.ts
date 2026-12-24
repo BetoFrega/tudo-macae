@@ -91,7 +91,7 @@ async function seedActivityArea(worker: Miniflare, cookie: string) {
 }
 
 test("an administrator's Claude connector publishes a claimable Business with receipt, replay, duplicate refusal and audit", async () => {
-  const worker = await start(true, true);
+  const worker = await start();
   const cookie = await signUp(worker, "admin@example.com", true);
   const area = await seedActivityArea(worker, cookie);
   const call = mcp(worker, await connect(worker, cookie));
@@ -130,7 +130,7 @@ test("an administrator's Claude connector publishes a claimable Business with re
 });
 
 test("the MCP endpoint refuses missing, foreign-issuer and non-administrator credentials", async () => {
-  const worker = await start(true, true);
+  const worker = await start();
   const { privateKey } = await generateKeyPair("EdDSA");
   const foreign = await new SignJWT({ scope: "offline_access" }).setProtectedHeader({ alg: "EdDSA", kid: "foreign" })
     .setIssuer("https://other-issuer.test").setAudience(resource).setSubject("someone").setIssuedAt().setExpirationTime("5m").sign(privateKey);

@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { createStaticMediaFileInspection, type StaticMediaFileDetails } from "@tudomacae/media/fileInspection";
-import { mediaUploadLimits } from "@tudomacae/media";
+import { mediaUploadLimits } from "@tudomacae/media/ingestionPolicy";
 
 const signatures = {
   "image/jpeg": new Uint8Array([0xff, 0xd8, 0xff]),

@@ -37,7 +37,7 @@ function linkUpload(tx: PhotoTransaction, owner: PhotoOwner, record: PhotoRecord
   return result;
 }
 function publiclyVisible(owner: PhotoOwner | null, record: PhotoRecord, path: string) {
-  if (owner?.trashed) return false;
+  if (owner?.hidden) return false;
   if (record.ownerKind !== "ad") return true;
   if (owner?.publicationState && owner.publicationState !== "published") return false;
   return !owner?.images.some(image => image.path === path && image.pending);
@@ -50,6 +50,10 @@ async function confirmedImage(tx: PhotoTransaction, image: PhotoOwner["images"][
   const record = await tx.photo(image.path);
   if (image.pending || record?.status !== "linked" || !record.generation || record.ownerKind !== "ad" || record.ownerId !== adId || record.id !== image.id) throw new PhotoError("conflict", "Uma foto ainda não foi confirmada.");
   return record;
+}
+async function readUpload(tx: PhotoTransaction, actor: PhotoActor, record: PhotoRecord) {
+  const [stored, live] = await Promise.all([tx.owner(record.ownerKind, record.ownerId), tx.photo(record.path)]);
+  return { owner: authorizeMutation(stored, actor), live };
 }
 export function buildPhotoLifecycle(d: PhotoDependencies) {
   const paths = createPhotoPathPolicy(d.digest);
@@ -96,8 +100,7 @@ export function buildPhotoLifecycle(d: PhotoDependencies) {
   /** Claims one of three processing attempts so retries and concurrent producers never decode twice at once. */
   async function claimProcessing(actor: PhotoActor, record: PhotoRecord, token: string, normalizes: boolean, recovered: boolean) {
     return d.store.transact(async (tx) => {
-      const owner = authorizeMutation(await tx.owner(record.ownerKind, record.ownerId), actor);
-      const live = await tx.photo(record.path);
+      const { owner, live } = await readUpload(tx, actor, record);
       assertClaimable(owner, live, record, d.now());
       const decision = claimDecision(live, normalizes, recovered, d.now());
       if (decision !== "claim") return { record: live, processing: false, exhausted: decision === "exhausted" };
@@ -119,8 +122,7 @@ export function buildPhotoLifecycle(d: PhotoDependencies) {
   }
   async function commitProcessing(actor: PhotoActor, record: PhotoRecord, token: string, canonical: { digest: string; size: number; mimeType: PhotoRecord["mimeType"] } | undefined) {
     return d.store.transact(async (tx) => {
-      const owner = authorizeMutation(await tx.owner(record.ownerKind, record.ownerId), actor);
-      const live = await tx.photo(record.path);
+      const { owner, live } = await readUpload(tx, actor, record);
       assertClaimHeld(live, token, d.now());
       if (canonical && live.decodedAt !== undefined && canonical.digest !== live.digest) throw new PhotoError("conflict", "O processamento desta foto mudou. Selecione-a novamente para iniciar outro envio.");
       if (live.admissionOnly) {
@@ -167,8 +169,7 @@ export function buildPhotoLifecycle(d: PhotoDependencies) {
     if (record.status === "linked") return record;
     const generation = await d.objects.create(record, prepared.bytes ?? input.bytes);
     return d.store.transact(async (tx) => {
-      const owner = authorizeMutation(await tx.owner(record.ownerKind, record.ownerId), actor);
-      const live = await tx.photo(record.path);
+      const { owner, live } = await readUpload(tx, actor, record);
       if (live && alreadyConfirmed(owner, live, generation)) return live;
       if (!live || live.status !== "reserved" || live.expiresAt <= d.now()) throw new PhotoError("retired", "Este envio não pode mais ser confirmado.");
       if (record.pendingPublication) return stagePendingUpload(tx, owner, live, generation, now);
@@ -205,7 +206,7 @@ export function buildPhotoLifecycle(d: PhotoDependencies) {
   }
   async function readObject(record: PhotoRecord, head: boolean, delivery?: import("./contracts").PhotoDelivery) {
     // HEAD probes the variant too: only the provider knows whether it can emit this width and format, so HEAD never succeeds where GET would fail.
-    if (delivery && d.objects.deliver) return d.objects.deliver(record, delivery, head);
+    if (delivery) return d.objects.deliver(record, delivery, head);
     if (head) return await d.objects.head(record) ? { bytes: new Uint8Array(), mimeType: record.mimeType } : null;
     return d.objects.read(record);
   }
@@ -231,14 +232,12 @@ export function buildPhotoLifecycle(d: PhotoDependencies) {
     const confirmed = () => d.store.transact(async (tx) => {
       const owner = authorize(await tx.owner("ad", adId), actor);
       assertPublishable(owner, now);
-      const records: PhotoRecord[] = [];
-      for (const image of owner.images) records.push(await confirmedImage(tx, image, adId));
+      const records = await Promise.all(owner.images.map(image => confirmedImage(tx, image, adId)));
       return { revision: owner.revision, images: owner.images, records };
     });
     const before = await confirmed();
-    for (const record of before.records) {
-      if (!await d.objects.head(record)) throw new PhotoError("unavailable", "Uma foto confirmada não está disponível.");
-    }
+    const available = await Promise.all(before.records.map(record => d.objects.head(record)));
+    if (!available.every(Boolean)) throw new PhotoError("unavailable", "Uma foto confirmada não está disponível.");
     const after = await confirmed();
     if (after.revision !== before.revision || JSON.stringify(after.images) !== JSON.stringify(before.images) || after.records.some((record, index) => record.generation !== before.records[index]?.generation || record.digest !== before.records[index]?.digest)) throw new PhotoError("conflict", "As fotos mudaram. Releia antes de publicar.");
     return { revision: after.revision, images: after.images };

@@ -1,17 +1,17 @@
 import { AD_SITEMAP_READ_LIMIT } from "@tudomacae/ads/publicAdSitemap";
-import { PersistenceConflict, PersistenceLimit, type AdSitemapRow, type BusinessCatalogRows, type CatalogActivityArea, type RecordKind, type RecordPage, type RecordQuery, type StoredRecord } from "@tudomacae/classifieds-persistence";
+import { PersistenceConflict, PersistenceLimit, type AdSitemapRow, type BusinessCatalogRows, type CatalogActivityArea, type CategoryCatalogRows, type RecordKind, type RecordPage, type RecordQuery, type StoredRecord } from "@tudomacae/classifieds-persistence";
 import { byteLength, persistenceLimits } from "@tudomacae/classifieds-persistence/records";
 import { normalizeBusinessName } from "@tudomacae/advertiser-identity/business";
+import { addModerationFilters, publiclyVisibleAd, type Filter } from "./classifiedsD1Visibility";
 import { codec, identifier, identityScope, kindScope, pointScope, stored, type D1Statements, type Epoch, type Row } from "./classifiedsD1Statements";
 
 type Binding = string | number;
-type Filter = { where: string[]; bindings: Binding[] };
 type Ordering = { descending: boolean; orderColumns: string; sort: string };
 type Candidates = { sql: string; bindings: Binding[] };
 
 const columns = "kind, namespace, id, body, version, source_version";
-/** Response budget of the one-read catalog; legacy bodies near recordBytes push the rest to paged reads. */
-export const BUSINESS_CATALOG_READ_BYTES = 8 * persistenceLimits.pageBytes;
+/** Response budget of the one-read catalogs; legacy bodies near recordBytes push the rest to paged reads. */
+export const CATALOG_READ_BYTES = 8 * persistenceLimits.pageBytes;
 
 function pageLimit(query: RecordQuery) {
   const limit = query.limit ?? persistenceLimits.pageItems;
@@ -26,7 +26,7 @@ function assertDuplicityFilter(query: RecordQuery) {
 
 function assertOrder({ order, kind }: RecordQuery) {
   if (order && !["rank", "rankDesc", "createdDesc", "title"].includes(order)) throw new TypeError("Ordem inválida.");
-  if ((order === "createdDesc" && !["profile", "ad"].includes(kind))
+  if ((order === "createdDesc" && !["profile", "ad", "audit"].includes(kind))
     || (order === "title" && kind !== "profile")
     || ((order === "rank" || order === "rankDesc") && !["category", "subcategory"].includes(kind))) throw new TypeError("Ordem incompatível.");
 }
@@ -191,19 +191,17 @@ function pageScope(query: RecordQuery) {
   return query.profileId && ["profile", "ad", "catalog"].includes(query.kind) ? identityScope(query.profileId) : kindScope(query.kind);
 }
 
-// An extra empty page terminates iteration, avoiding an unguarded lookahead query.
-function nextCursor(last: StoredRecord | undefined, order: RecordQuery["order"]) {
-  if (!last) return {};
+function nextCursor(last: StoredRecord, order: RecordQuery["order"]) {
   const key = [last.namespace ?? "", last.id];
   if (order === undefined) return { next: JSON.stringify(key) };
   if (order === "title") return { next: JSON.stringify([normalizeBusinessName(String(last.body.title ?? "")), ...key]) };
   return { next: JSON.stringify([order === "createdDesc" ? last.body.createdAt : last.body.order, ...key]) };
 }
 
-export function createD1Reads({ sql, epochSql, batch }: D1Statements) {
+export function createD1Reads({ sql, epochSql, batch, readTogether }: D1Statements) {
   async function readPoint(kind: RecordKind, id: string, namespace = "") {
     codec.key(kind, id, namespace);
-    const results = await batch([
+    const results = await readTogether([
       epochSql(pointScope(kind, id, namespace)),
       sql("SELECT kind, namespace, id, body, version, source_version FROM classifieds_records WHERE kind = ? AND namespace = ? AND id = ?", kind, namespace, id),
     ], "read");
@@ -221,23 +219,27 @@ export function createD1Reads({ sql, epochSql, batch }: D1Statements) {
     addColumnFilters(filter, query);
     assertAdvertiserQuery(query);
     addAdFilters(filter, query);
+    addModerationFilters(filter, query);
     addProfileFilters(filter, query);
     addReferralFilter(filter, query);
     addReferredAdsFilter(filter, query);
-    const candidates = pageCandidates(query, ordering.sort, filter, limit);
+    const candidates = pageCandidates(query, ordering.sort, filter, limit + 1);
     const scope = pageScope(query);
     const { sort } = ordering;
-    const results = await batch([
+    const results = await readTogether([
       epochSql(scope),
       sql(`WITH ${candidates.sql}, sized AS (
         SELECT *, sum(length(CAST(body AS BLOB)) + length(CAST(json_quote(id) AS BLOB)) + length(CAST(json_quote(namespace) AS BLOB))
-          + length(CAST(json_quote(source_version) AS BLOB)) + 256) OVER (ORDER BY ${sort}) bytes FROM candidates
-      ) SELECT kind, namespace, id, body, version, source_version FROM sized WHERE bytes <= ? ORDER BY ${sort}`, ...candidates.bindings, persistenceLimits.pageBytes),
+          + length(CAST(json_quote(source_version) AS BLOB)) + 256) OVER (ORDER BY ${sort}) bytes, count(*) OVER () total FROM candidates
+      ) SELECT ${columns}, total FROM sized WHERE bytes <= ? ORDER BY ${sort}`, ...candidates.bindings, persistenceLimits.pageBytes),
     ], "page");
     const version = (results[0]!.results[0] as Epoch).version;
     if (expectedVersion !== undefined && expectedVersion !== version) throw new PersistenceConflict();
-    const items = (results[1]!.results as Row[]).map(stored);
-    return { items, scope, version, ...nextCursor(items.at(-1), query.order) };
+    // One candidate beyond the page proves that more follow; the byte window may cut the page earlier.
+    const rows = results[1]!.results as (Row & { total: number })[];
+    const items = rows.slice(0, limit).map(stored);
+    const last = items.at(-1);
+    return { items, scope, version, ...(last && rows[0]!.total > items.length ? nextCursor(last, query.order) : {}) };
   }
   async function adSitemap(limit: number): Promise<AdSitemapRow[]> {
     if (!Number.isInteger(limit) || limit < 1 || limit > AD_SITEMAP_READ_LIMIT) throw new PersistenceLimit();
@@ -247,7 +249,7 @@ export function createD1Reads({ sql, epochSql, batch }: D1Statements) {
       WHERE kind = 'ad' AND json_extract(body, '$.status') = 'active'
         AND coalesce(json_extract(body, '$.publicationState'), 'published') = 'published'
         AND coalesce(json_extract(body, '$.deleting'), 0) = 0
-        AND json_extract(body, '$.testFixture') IS NULL
+        AND json_extract(body, '$.testFixture') IS NULL AND ${publiclyVisibleAd}
       ORDER BY json_extract(body, '$.createdAt') DESC, namespace DESC, id DESC LIMIT ?`, limit)], "page");
     return (result!.results as { id: string; slug: unknown; last_modified: unknown }[])
       .map(row => ({ id: row.id, slug: row.slug, lastModified: row.last_modified }));
@@ -265,7 +267,7 @@ export function createD1Reads({ sql, epochSql, batch }: D1Statements) {
       ), sized AS (
         SELECT *, sum(length(CAST(body AS BLOB)) + 256) OVER (ORDER BY ${sort}) bytes, count(*) OVER () total FROM candidates
       ) SELECT kind, namespace, id, body, version, source_version, total FROM sized WHERE bytes <= ? ORDER BY ${sort}`,
-      ...(area ? [identifier(area.categoryId), identifier(area.subcategoryId)] : []), BUSINESS_CATALOG_READ_BYTES),
+      ...(area ? [identifier(area.categoryId), identifier(area.subcategoryId)] : []), CATALOG_READ_BYTES),
       // Same rule as activityAreaActive: both records carry isActive true and neither is deleting.
       sql(`SELECT s.namespace category_id, s.id subcategory_id FROM classifieds_records s
         JOIN classifieds_records c ON c.kind = 'category' AND c.namespace = '' AND c.id = s.namespace
@@ -282,5 +284,17 @@ export function createD1Reads({ sql, epochSql, batch }: D1Statements) {
       complete: rows.length === (rows[0]?.total ?? 0),
     };
   }
-  return { readPoint, page, adSitemap, businessCatalog };
+  /** One round trip whatever the number of Categorias; reading each Categoria's Subcategorias apart costs one or more each. */
+  async function categoryCatalog(): Promise<CategoryCatalogRows> {
+    // Served by the classifieds_rank index; the same rank order as a paged read of each kind.
+    const sort = "kind ASC, json_extract(body, '$.order') ASC, namespace ASC, id ASC";
+    const [result] = await batch([sql(`WITH sized AS (
+        SELECT ${columns}, sum(length(CAST(body AS BLOB)) + 256) OVER (ORDER BY ${sort}) bytes, count(*) OVER () total
+        FROM classifieds_records WHERE kind IN ('category', 'subcategory')
+      ) SELECT ${columns}, total FROM sized WHERE bytes <= ? ORDER BY ${sort}`, CATALOG_READ_BYTES)], "page");
+    const rows = result!.results as (Row & { total: number })[];
+    const ofKind = (kind: RecordKind) => rows.filter(row => row.kind === kind).map(stored);
+    return { categories: ofKind("category"), subcategories: ofKind("subcategory"), complete: rows.length === (rows[0]?.total ?? 0) };
+  }
+  return { readPoint, page, adSitemap, businessCatalog, categoryCatalog };
 }

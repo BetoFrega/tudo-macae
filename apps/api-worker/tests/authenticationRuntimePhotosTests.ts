@@ -3,10 +3,10 @@ import z from "zod";
 import { createClassifiedsPersistence } from "../classifieds";
 import { createHash } from "node:crypto";
 import sharp from "sharp";
-import { start, disposeRuntime, classifiedsDatabase } from "./authenticationRuntimeHarness";
+import { start, classifiedsDatabase } from "./authenticationRuntimeHarness";
 
-test("qualified photo HTTP binds uploads to the session, preserves private/public routes and rejects controls or D1 failure", async () => {
-  const worker = await start(true, true);
+test("photo HTTP binds uploads to the session, preserves private/public routes and rejects controls or D1 failure", async () => {
+  const worker = await start();
   const created = await worker.dispatchFetch("http://authentication.test/api/auth/sign-up/email", { method: "POST", headers: { "content-type": "application/json", "origin": "http://authentication.test" }, body: JSON.stringify({ email: "photos@example.com", password: "abc123" }) });
   const uid = z.object({ user: z.object({ id: z.string() }) }).parse(await created.json()).user.id;
   const cookie = created.headers.getSetCookie().find(item => item.startsWith("session="))!.split(";")[0]!;
@@ -93,6 +93,21 @@ test("qualified photo HTTP binds uploads to the session, preserves private/publi
   });
   expect((await send()).status).toBe(200);
   expect((await worker.dispatchFetch(publicPath)).status).toBe(200);
+  // A hidden ad keeps its photos for its owner, who still sees and edits it, and for nobody else.
+  const moderate = (moderation?: { hiddenAt: number; reason: string }) => store.transact(null, async (tx) => {
+    const ad = (await tx.read("ad", "photo-ad"))!;
+    const { moderation: _previous, ...body } = ad.body;
+    tx.put({ ...ad, body: { ...body, ...(moderation ? { moderation } : {}) } });
+    return null;
+  });
+  await moderate({ hiddenAt: 1, reason: "Golpe" });
+  const stranger = (await worker.dispatchFetch("http://authentication.test/api/auth/sign-up/email", { method: "POST", headers: { "content-type": "application/json", "origin": "http://authentication.test" }, body: JSON.stringify({ email: "stranger@example.com", password: "abc123", name: "" }) })).headers.getSetCookie().find(item => item.startsWith("session="))!.split(";")[0]!;
+  for (const path of [publicPath, `http://authentication.test/api/classifieds/photos/public/${encodeURIComponent(record.path)}`]) {
+    expect((await worker.dispatchFetch(path)).status).toBe(404);
+    expect((await worker.dispatchFetch(path, { headers: { cookie: stranger } })).status).toBe(404);
+    expect((await worker.dispatchFetch(path, { headers: { cookie } })).status).toBe(200);
+  }
+  await moderate();
   expect((await remove()).status).toBe(200);
   expect((await worker.dispatchFetch(publicPath)).status).toBe(404);
   expect((await store.read("ad", "photo-ad"))?.body.publicationState).toBe("published");
@@ -114,15 +129,8 @@ test("qualified photo HTTP binds uploads to the session, preserves private/publi
   expect((await worker.dispatchFetch(`http://authentication.test/api/anuncios/photo-ad/fotos/${gifRecord.id}`)).status).toBe(200);
 });
 
-test("photo qualification off exposes no R2 route", async () => {
-  const worker = await start(true, false);
-  const response = await worker.dispatchFetch("http://authentication.test/api/classifieds/photos/public/profile-photos%2Fprofile%2Fphoto.png");
-  expect(response.status).toBe(404);
-  await disposeRuntime();
-});
-
-test("qualified legacy photo routes preserve historical image IDs and raw Unicode owner paths", async () => {
-  const worker = await start(true, true);
+test("legacy photo routes preserve historical image IDs and raw Unicode owner paths", async () => {
+  const worker = await start();
   const created = await worker.dispatchFetch("http://authentication.test/api/auth/sign-up/email", { method: "POST", headers: { "content-type": "application/json", "origin": "http://authentication.test" }, body: JSON.stringify({ email: "legacy-photos@example.com", password: "abc123" }) });
   const uid = z.object({ user: z.object({ id: z.string() }) }).parse(await created.json()).user.id;
   const cookie = created.headers.getSetCookie().find(item => item.startsWith("session="))!.split(";")[0]!;

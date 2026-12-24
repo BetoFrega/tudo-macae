@@ -2,10 +2,8 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
-import {
-  AuthContext,
-  type AuthContextType,
-} from "@/features/authentication/AuthContext";
+import { AuthContext, type AuthContextType } from "@/features/authentication/AuthContext";
+import { authContextFixture } from "@/features/authentication/authContextFixture";
 import { LoginModalContext } from "@/features/authentication/LoginModalContext";
 import UserSidebar from "./UserSidebar";
 
@@ -16,19 +14,9 @@ vi.mock("posthog-js", () => ({ default: { capture } }));
 function renderSidebar(auth: Partial<AuthContextType>) {
   return render(
     <LoginModalContext.Provider
-      value={{ openLoginModal, closeLoginModal: vi.fn(), registerDefaultOnSuccess: () => () => undefined }}
+      value={{ openLoginModal, registerDefaultOnSuccess: () => () => undefined }}
     >
-      <AuthContext.Provider
-        value={{
-          user: { uid: "u1", email: "alguem@example.com" },
-          isAdmin: false,
-          isEditor: false,
-          loading: false,
-          logout: vi.fn(),
-          login: vi.fn(),
-          ...auth,
-        }}
-      >
+      <AuthContext.Provider value={authContextFixture({ user: { uid: "u1", email: "alguem@example.com" }, ...auth })}>
         <UserSidebar />
       </AuthContext.Provider>
     </LoginModalContext.Provider>,

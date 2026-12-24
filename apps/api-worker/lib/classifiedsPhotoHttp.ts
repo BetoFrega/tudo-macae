@@ -35,10 +35,20 @@ function legacyTargetStatus(adId: string, imageId: string, width: number | undef
   return undefined;
 }
 
-function renderLegacyPhoto(input: PhotoRequest, result: PhotoResult, width: number | undefined) {
-  const resize = width !== undefined && result.mimeType !== "image/gif" && !("delivered" in result);
-  if (resize) throw new PhotoError("unavailable", "O redimensionamento da foto está indisponível.");
-  const body = input.request.method === "HEAD" ? null : new Uint8Array(result.bytes);
+/** Content hidden from visitors keeps its photos for its owner and administrators, who still see and edit it. */
+async function readVisible<T>(input: PhotoRequest, read: (actor?: PhotoActor) => Promise<T | null>) {
+  const published = await read();
+  if (published) return published;
+  const actor = await input.actor();
+  if (!actor) return null;
+  return await read(actor).catch((error: unknown) => {
+    if (error instanceof PhotoError && error.code === "forbidden") return null;
+    throw error;
+  });
+}
+
+function renderPhoto(request: Request, result: PhotoResult) {
+  const body = request.method === "HEAD" ? null : new Uint8Array(result.bytes);
   return new Response(body, { headers: { ...headers, "content-type": result.mimeType } });
 }
 
@@ -53,9 +63,10 @@ async function serveLegacyPhoto(input: PhotoRequest, url: URL, [, owner, encoded
   const pending = owner === "publicacoes-pendentes";
   const actor = pending ? await input.actor() : undefined;
   if (pending && !actor) return emptyResponse(404);
-  const result = await photos.readAd(adId, imageId, actor, request.method === "HEAD", { width: width ?? 1920, format: negotiatedImageFormat(request.headers.get("accept")) });
+  const read = (reader?: PhotoActor) => photos.readAd(adId, imageId, reader, request.method === "HEAD", { width: width ?? 1920, format: negotiatedImageFormat(request.headers.get("accept")) });
+  const result = pending ? await read(actor) : await readVisible(input, read);
   if (!result) return emptyResponse(404);
-  return renderLegacyPhoto(input, result, width);
+  return renderPhoto(request, result);
 }
 
 function invalidPublicQuery(request: Request, url: URL) {
@@ -69,16 +80,17 @@ function publicPhotoPath(url: URL) {
   return path.length <= 2048 && (path.startsWith("ad-images/") || path.startsWith("profile-photos/")) ? path : undefined;
 }
 
-async function servePublicPhoto({ request, photos }: PhotoRequest, url: URL) {
+async function servePublicPhoto(input: PhotoRequest, url: URL) {
+  const { request, photos } = input;
   if (invalidPublicQuery(request, url)) return emptyResponse(400);
   const width = url.searchParams.has("w") ? Number(url.searchParams.get("w")) : 1920;
   const format = z.enum(["avif", "webp", "jpeg"]).parse(url.searchParams.get("format") ?? negotiatedImageFormat(request.headers.get("accept")));
   if (!widths.has(width)) return emptyResponse(400);
   const path = publicPhotoPath(url);
   if (!path) return emptyResponse(404);
-  const result = await photos.read(path, undefined, request.method === "HEAD", { width, format });
+  const result = await readVisible(input, actor => photos.read(path, actor, request.method === "HEAD", { width, format }));
   if (!result) return emptyResponse(await photos.revoked(path) ? 410 : 404);
-  return new Response(request.method === "HEAD" ? null : new Uint8Array(result.bytes), { headers: { ...headers, "content-type": result.mimeType } });
+  return renderPhoto(request, result);
 }
 
 async function uploadPhoto({ request, photos }: PhotoRequest, actor: PhotoActor) {

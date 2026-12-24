@@ -22,8 +22,8 @@ the migration.
 `createPhotoLifecycle` takes domain stores, objects, image decoding, purge
 verification, time, operation IDs and digest calculation. `apps/api-worker/classifiedsPhotos.ts`
 composes the D1 store with the image objects; `@tudomacae/classifieds-client/photos` supplies the HTTP
-client. The default API Worker has no photo composition. Qualification requires
-both the injected factory and the existing Classificados qualification gate.
+client. `apps/api-worker/production.ts` injects the composition; without it, photo
+routes answer 404.
 
 - `upload` reserves metadata before bytes, then confirms the generation and owner
   reference in one D1 transaction. Preserve operation ID, expected revision and
@@ -55,9 +55,8 @@ both the injected factory and the existing Classificados qualification gate.
 - `read`/`readAd` authorize against current owner metadata, verify the image generation,
   and recheck visibility before returning bytes. HEAD uses image metadata only.
   Pending Ads require the owner or administrator. Public Ad reads require publication.
-  Qualified legacy routes retain the allowed `w` candidates and GIF passthrough;
-  `w` resizes only through `PhotoObjects.deliver` variants, and an object store
-  without `deliver` fails closed. The raw origin route is reserved for the
+  Legacy routes retain the allowed `w` candidates;
+  `w` resizes only through `PhotoObjects.deliver` variants. The raw origin route is reserved for the
   public-image Worker.
   Historical image IDs and valid legacy owner IDs remain readable. New keys hash
   owner IDs that do not fit the public-image path policy; transfer preserves raw

@@ -27,30 +27,27 @@ export function createPublicationWrites(context: ClassifiedsAdContext, drafts: P
   }
 
   async function stagePhotos(tx: Transaction, id: string, value: StoredAd, submission: z.infer<typeof publicationPhotosInput>) {
-    const staged = new Map<string, PhotoRecord>();
     const prefix = `${await paths.directory("ad", id)}pending/`;
-    for (const imageId of submission.images.map(image => image.id).filter(imageId => !value.images.some(image => image.id === imageId))) {
-      staged.set(imageId, await readStagedPhoto(tx, value, prefix, imageId));
-    }
-    return staged;
+    const added = submission.images.map(image => image.id).filter(imageId => !value.images.some(image => image.id === imageId));
+    return new Map<string, PhotoRecord>(await Promise.all(added.map(async imageId => [imageId, await readStagedPhoto(tx, value, prefix, imageId)] as const)));
   }
 
   async function assertSelectable(tx: Transaction, id: string, images: StoredAd["images"], staged: Map<string, PhotoRecord>) {
-    for (const image of images) {
+    await Promise.all(images.map(async (image) => {
       const photo = await tx.read("retirement", image.path, "classifieds_photos");
       if (photo && (photo.body.ownerId !== id || (!staged.has(image.id) && photo.body.status !== "linked"))) throw new PersistenceConflict();
-    }
+    }));
   }
 
   async function discardedReservations(tx: Transaction, id: string, value: StoredAd, images: StoredAd["images"]) {
     const discarded = new Set<string>();
     const selectedPaths = images.map(image => image.path);
-    for (const reservation of reservationsOf(value)) {
+    await Promise.all(reservationsOf(value).map(async (reservation) => {
       const record = await tx.read("retirement", reservation.path, "classifieds_photos");
-      if (!record) continue;
+      if (!record) return;
       const candidate = parseStored(photoRecordSchema, record.body);
       if (candidate.path === reservation.path && await paths.owns(candidate) && discardedPublicationPhoto(candidate, id, selectedPaths)) discarded.add(candidate.path);
-    }
+    }));
     return discarded;
   }
 
@@ -101,6 +98,7 @@ export function createPublicationWrites(context: ClassifiedsAdContext, drafts: P
         const firstPublication = await scoped.complete(actorId, id, reviewed);
         await adapter.flush();
         const profile = firstPublication ? await tx.read("profile", result.advertiserProfileId) : null;
+        authority.unhidden(profile?.body ?? null);
         // Telemetry context only: an unreadable value must not abort the publication.
         const identityType = z.enum(["personal", "business"]).safeParse(profile?.body.identityType).data;
         return jsonValue({ ...result, firstPublication, ...(identityType ? { identityType } : {}) });

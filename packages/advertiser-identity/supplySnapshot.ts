@@ -10,6 +10,8 @@ export interface SupplySnapshotAd {
   status?: AdStatus | "" | null;
   publicationState?: string;
   deleting?: boolean;
+  /** Present, whatever its value, while an administrator hides the ad. */
+  moderation?: unknown;
   advertiserProfileId?: string;
   categoryId?: string;
   subcategoryId?: string;
@@ -86,7 +88,7 @@ function adRow(snapshotDate: string, ad: SupplySnapshotAd, identities: Map<strin
   const identity = ad.advertiserProfileId ? identities.get(ad.advertiserProfileId) : undefined;
   return {
     snapshot_date: snapshotDate, kind: "ad", id: ad.id, status, publication_state: ad.publicationState ?? "published",
-    discoverable: canDiscoverAd({ status, ...(ad.publicationState === undefined ? {} : { publicationState: ad.publicationState }), ...(ad.deleting === undefined ? {} : { deleting: ad.deleting }) }),
+    discoverable: canDiscoverAd({ status, ...(ad.publicationState === undefined ? {} : { publicationState: ad.publicationState }), ...(ad.deleting === undefined ? {} : { deleting: ad.deleting }), moderation: ad.moderation ?? identity?.moderation }),
     identity_type: identity ? identityTypeOf(identity) : undefined, has_owner: undefined, claimable: undefined, has_contact: undefined,
     catalog_enabled: undefined, category_id: ad.categoryId, subcategory_id: ad.subcategoryId,
     created_at: ad.createdAt, updated_at: ad.updatedAt ?? ad.createdAt,

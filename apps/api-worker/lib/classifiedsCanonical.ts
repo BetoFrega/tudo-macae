@@ -67,12 +67,8 @@ function answer(target: CanonicalTarget, capabilities: Capabilities): Promise<An
 }
 
 type CanonicalDependencies = {
-  persistence?: ClassifiedsPersistence; qualification?: () => Promise<boolean>; cache?: Cache;
+  persistence?: ClassifiedsPersistence; cache?: Cache;
 };
-
-async function qualified(dependencies: CanonicalDependencies) {
-  return await dependencies.qualification?.() === true;
-}
 
 async function storedAnswer(request: Request, key: Request, cache: Cache | undefined) {
   if (request.headers.get(canonicalLookupFreshHeader) === "1") return undefined;
@@ -84,8 +80,8 @@ async function storedAnswer(request: Request, key: Request, cache: Cache | undef
  * Public existence and canonical-slug lookups for the web proxy. They carry no
  * session and change nothing, so they answer before request admission. The colo
  * cache keeps each answer `canonicalLookupMaxAge` seconds; only a request carrying
- * `canonicalLookupFreshHeader: 1` reads D1 and replaces the stored answer. Without the
- * Worker authority the lookup answers 503 and the proxy renders the page.
+ * `canonicalLookupFreshHeader: 1` reads D1 and replaces the stored answer. Without
+ * persistence the lookup answers 503 and the proxy renders the page.
  */
 export async function serveClassifiedsCanonical(request: Request, path: string, dependencies: CanonicalDependencies) {
   if (request.method !== "GET" && request.method !== "HEAD")
@@ -95,7 +91,7 @@ export async function serveClassifiedsCanonical(request: Request, path: string, 
   const key = new Request(new URL(path, request.url), { method: "GET" });
   const stored = await storedAnswer(request, key, dependencies.cache);
   if (stored) return stored;
-  if (!dependencies.persistence || !(await qualified(dependencies))) return new Response(null, { status: 503 });
+  if (!dependencies.persistence) return new Response(null, { status: 503 });
   const capabilities = createClassifiedsCapabilities({ persistence: dependencies.persistence, correlationId: request.headers.get("x-request-id") ?? crypto.randomUUID() });
   const response = Response.json(await answer(target, capabilities), { headers: { "cache-control": `public, max-age=${canonicalLookupMaxAge}` } });
   await dependencies.cache?.put(key, response.clone()).catch(() => undefined);
@@ -115,6 +111,13 @@ async function removedTargets(capabilities: Capabilities, operation: Classifieds
   // A failed preview leaves the profile's ads to expire; the deletion itself decides whether the write succeeds.
   const preview = await capabilities.read("profiles.identity.preview", { id }).catch(() => null) as IdentityDeletionPreview | null;
   return [{ kind: "profile", id: preview?.profileId ?? id }, ...(preview?.ads ?? []).map(ad => ({ kind: "ad" as const, id: ad.id }))];
+}
+
+/** Hiding and restoring do the same for the target and, for a Negócio, for its ads. */
+function moderatedTargets(operation: ClassifiedsWriteOperation, result: unknown): CanonicalTarget[] {
+  if (operation !== "moderation.hide" && operation !== "moderation.restore") return [];
+  const changed = z.object({ kind: z.enum(["business", "ad"]), id: z.string(), ads: z.array(z.string()) }).safeParse(result).data;
+  return changed ? [...(changed.kind === "business" ? [{ kind: "profile" as const, id: changed.id }] : []), ...changed.ads.map(id => ({ kind: "ad" as const, id }))] : [];
 }
 
 /** Trash and restore flip whether the profile and the ads they changed exist publicly; either stored answer is stale. */
@@ -137,7 +140,7 @@ export function purgingCanonicalAnswers(capabilities: Capabilities, request: Req
     async write(operation, input) {
       const removed = await removedTargets(capabilities, operation, input);
       const result = await capabilities.write(operation, input);
-      const targets = [...removed, ...trashedTargets(operation, result)];
+      const targets = [...removed, ...trashedTargets(operation, result), ...moderatedTargets(operation, result)];
       const purges = await Promise.allSettled(targets.map(target => cache.delete(new Request(new URL(canonicalLookupPath(target), request.url), { method: "GET" }))));
       const failed = purges.filter(purge => purge.status === "rejected").length;
       // The write already succeeded; a rejected purge only leaves that answer to expire.

@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
 import { render as testingRender, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { LoginForm, RegisterForm, AuthContext } from "../ui";
+import { authContextFixture } from "./uiFixture";
 
 const { login } = vi.hoisted(() => ({ login: vi.fn() }));
 function render(children: React.ReactNode) {
-  return testingRender(<AuthContext.Provider value={{ user: null, isAdmin: false, isEditor: false, loading: false, logout: async () => {}, login }}>{children}</AuthContext.Provider>);
+  return testingRender(<AuthContext.Provider value={authContextFixture({ login })}>{children}</AuthContext.Provider>);
 }
 
 beforeEach(() => vi.clearAllMocks());
-afterEach(() => vi.unstubAllGlobals());
 
 test("announces a recoverable login error, preserves entered values, and allows retry", async () => {
   login.mockResolvedValueOnce({ success: false, error: "Não foi possível entrar. Tente novamente." })
@@ -45,11 +45,6 @@ test("announces the attempt limit and preserves values until a later successful 
 });
 
 test("registration announces the attempt limit while preserving credentials and consent", async () => {
-  vi.stubGlobal("ResizeObserver", class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  });
   login.mockResolvedValue({ success: false, error: "Muitas tentativas. Aguarde 10 segundos e tente novamente." });
   const user = userEvent.setup();
   render(<RegisterForm email="ana@example.com" onEmailChange={vi.fn()} onSuccess={vi.fn()} onSwitchToLogin={vi.fn()} />);
@@ -62,11 +57,6 @@ test("registration announces the attempt limit while preserving credentials and 
 });
 
 test("registration requires accepting the terms before creating the account", async () => {
-  vi.stubGlobal("ResizeObserver", class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  });
   login.mockResolvedValue({ success: true });
   const user = userEvent.setup();
   const onSuccess = vi.fn();

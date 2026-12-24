@@ -54,6 +54,8 @@ test.each([
         return decide({
           async read() { return stored; },
           async readProfile() { return existing; },
+          async personalProfileOf() { return null; },
+          async isActivityAreaActive() { return false; },
           save() { throw new Error("Unexpected publication overwrite"); },
           updatePublication() { throw new Error("Unexpected publication update"); },
           deletePublication() { throw new Error("Unexpected publication deletion"); },
@@ -79,6 +81,8 @@ test("a retried profile save derives its revision from the fresh transaction sna
         const attempt = () => decide({
           async read() { return stored; },
           async readProfile() { return { userId: "owner", revision }; },
+          async personalProfileOf() { return null; },
+          async isActivityAreaActive() { return false; },
           saveProfile(_profileId, profile) { revisions.push(profile.revision); },
           save() { throw new Error("Unexpected publication overwrite"); },
           updatePublication() { throw new Error("Unexpected publication update"); },
@@ -138,16 +142,6 @@ test("publication profile creation records the chosen type once and keeps one pe
   expect(drafts.profile("publication-draft")).toMatchObject({ title: "Ana editada", identityType: "business" });
 });
 
-test("publication profile creation refuses a type where the store cannot guarantee it", async () => {
-  const drafts = setup([], {}, { identityTypes: false });
-  await drafts.save("owner", input);
-  const profileInput = { publicationId: input.id, title: "Ana", contacts: [{ number: "22999999999", isWhatsapp: true }] };
-
-  await expect(drafts.saveProfile("owner", { ...profileInput, identityType: "business" })).rejects.toThrow("Tipo de identidade indisponível");
-  expect(await drafts.saveProfile("owner", profileInput)).toBe("publication-draft");
-  expect(drafts.profile("publication-draft")).not.toHaveProperty("identityType");
-});
-
 const declaring = { publicationId: input.id, title: "Ana", contacts: [{ number: "22999999999", isWhatsapp: true }], declareActivityArea: true };
 
 test("a declared profile save adds the stored publication's subcategory as an Área de atuação", async () => {
@@ -160,7 +154,6 @@ test("a declared profile save adds the stored publication's subcategory as an Á
 test.each([
   { name: "without the flag", options: { activeAreas: ["bikes:used"] }, profileInput: { ...declaring, declareActivityArea: false } },
   { name: "with an inactive subcategory", options: { activeAreas: [] }, profileInput: declaring },
-  { name: "where the store cannot check the taxonomy", options: {}, profileInput: declaring },
 ])("a profile save declares no area $name", async ({ options, profileInput }) => {
   const drafts = setup([], {}, options);
   await drafts.save("owner", input);

@@ -18,6 +18,7 @@ export async function reservedFixture(factory = createReservedPhotoObjects) {
       value = { bytes, mimeType: photo.mimeType };
     },
     read: async () => value,
+    deliver: async () => value,
     head: async () => !!value,
     delete: async () => { value = null; },
     exists: async () => !!value,

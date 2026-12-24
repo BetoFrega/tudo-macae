@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { createFixtureController } from "./testingController.mjs";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 /** Each context's D1 database applies its own migration sequence (docs/adr/0045-separate-api-worker-databases.md). */
 async function migrateDatabases(runtime, directory) {
   for (const [binding, migrations] of [["AUTHENTICATION_DB", "migrations"], ["CLASSIFIEDS_DB", "migrations-classifieds"], ["EDITORIAL_DB", "migrations-editorial"]]) {
@@ -44,7 +44,6 @@ function editorialBindings(mediaUploadOrigin, publicOrigin) {
 export async function startAuthenticationFixture({
   publicOrigin,
   configurationFile,
-  classifiedsQualification = false,
   offeringFlagHost,
   mediaUploadOrigin,
 }) {
@@ -55,19 +54,16 @@ export async function startAuthenticationFixture({
   // Any HTTP caller presenting it is treated as the web Worker's service binding.
   const serviceToken = `fixture-${crypto.randomUUID()}`;
   try {
+    // `pnpm run` refuses the symlinked `node_modules` of a Stryker sandbox.
     execFileSync(
-      "pnpm",
-      [
-        "--filter",
-        "@tudomacae/api-worker",
-        "run",
-        "build",
-        "--outdir",
-        directory,
-        "--entry",
-        "tests/fixtureWorker.ts",
-      ],
-      { stdio: "pipe" },
+      process.execPath,
+      ["build.mjs", "--outdir", directory, "--entry", "tests/fixtureWorker.ts"],
+      {
+        cwd: import.meta.dirname,
+        // `build.mjs` calls `wrangler` by name.
+        env: { ...process.env, PATH: `${join(import.meta.dirname, "node_modules/.bin")}${delimiter}${process.env.PATH}` },
+        stdio: "pipe",
+      },
     );
     const bundle = (await readdir(directory)).find(name =>
       name.endsWith(".js"),
@@ -81,7 +77,6 @@ export async function startAuthenticationFixture({
             compatibilityDate: "2026-09-25",
             compatibilityFlags: ["nodejs_compat"],
             env: {
-              CLASSIFIEDS_QUALIFICATION: { type: "json", value: classifiedsQualification ? "d1" : "off" },
               TEST_SERVICE_TOKEN: { type: "json", value: serviceToken },
               OFFERING_FLAGS: {
                 type: "fetcher",
@@ -102,7 +97,7 @@ export async function startAuthenticationFixture({
               CLASSIFIEDS_DB: { type: "d1", id: "classifieds-e2e" },
               ...editorialBindings(mediaUploadOrigin, publicOrigin),
               IMAGES: { type: "images" },
-              ...(classifiedsQualification ? { PHOTOS: { type: "r2", name: "classifieds-photos" } } : {}),
+              PHOTOS: { type: "r2", name: "classifieds-photos" },
               BUSINESS_CLAIM_PHOTOS: { type: "r2", name: "business-claim-photos" },
               PUBLIC_APP_ORIGIN: { type: "json", value: publicOrigin },
               BETTER_AUTH_SECRET: {
@@ -144,7 +139,6 @@ export async function startAuthenticationFixture({
       editorialDatabase: await runtime.getD1Database("EDITORIAL_DB"),
       origin,
       publicOrigin,
-      classifiedsQualification,
       messages,
     });
     await new Promise((resolve, reject) => {

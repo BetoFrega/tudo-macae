@@ -11,7 +11,9 @@ import {
   TableRow,
 } from "@tudomacae/react-primitives/table";
 import type { AdStatus } from "@tudomacae/ads/types";
+import { ModerationBadge } from "@/features/moderation/ModerationBadge";
 import { formatSaoPauloDate } from "@tudomacae/civil-time";
+import { Button } from "@tudomacae/react-primitives/button";
 import { ContactDetails, OwnerDetails } from "@/components/admin-list/AdminListCells";
 import { AdminListControls, AdminListMore } from "@/components/admin-list/AdminListControls";
 import { matchesSearch } from "@/components/admin-list/matchesSearch";
@@ -26,6 +28,7 @@ export interface AdminAd {
   createdAt: number;
   categoryName: string;
   subcategoryName: string;
+  hidden?: boolean;
   advertiser?: { id: string; title: string };
   owner?: OwnerAccount;
   phones: string[];
@@ -35,13 +38,18 @@ const filters: [AdminListFilter<AdminAd>, ...AdminListFilter<AdminAd>[]] = [
   { value: "todos", label: "Todos", includes: () => true },
   { value: "ativos", label: "Ativos", includes: ad => ad.status === "active" },
   { value: "pausados", label: "Pausados", includes: ad => ad.status === "paused" },
+  { value: "ocultos", label: "Ocultos", includes: ad => ad.hidden === true },
 ];
+
+const [allFilter, ...otherFilters] = filters;
+/** The hidden filter appears once something is hidden. */
+const filtersFor = (items: AdminAd[]): typeof filters => items.some(({ hidden }) => hidden) ? filters : [allFilter, ...otherFilters.filter(({ value }) => value !== "ocultos")];
 
 const matches = ({ title, advertiser, owner, phones }: AdminAd, query: string) =>
   matchesSearch(query, [title, advertiser?.title, owner?.name, owner?.email], phones);
 
-export function AdminAdList({ ads }: { ads: AdminAd[] }) {
-  const list = useAdminList({ items: ads, matches, filters });
+export function AdminAdList({ ads, canModerate }: { ads: AdminAd[]; canModerate: boolean }) {
+  const list = useAdminList({ items: ads, matches, filters: filtersFor(ads) });
 
   return (
     <div className="space-y-6">
@@ -57,6 +65,7 @@ export function AdminAdList({ ads }: { ads: AdminAd[] }) {
               <TableHead scope="col">Categoria</TableHead>
               <TableHead scope="col">Data de Criação</TableHead>
               <TableHead scope="col">Status</TableHead>
+              {canModerate && <TableHead scope="col">Ações</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -64,7 +73,7 @@ export function AdminAdList({ ads }: { ads: AdminAd[] }) {
               <TableRow key={ad.id}>
                 <TableCell className="max-w-xs whitespace-normal">
                   <Link
-                    href={`/anuncio/${ad.id}/${ad.slug}`}
+                    href={ad.hidden ? `/admin/anuncios/${ad.id}` : `/anuncio/${ad.id}/${ad.slug}`}
                     className={`
                       line-clamp-2
                       hover:underline
@@ -72,6 +81,7 @@ export function AdminAdList({ ads }: { ads: AdminAd[] }) {
                   >
                     {ad.title}
                   </Link>
+                  {ad.hidden && <ModerationBadge />}
                 </TableCell>
                 <TableCell className="max-w-48 whitespace-normal">
                   {ad.advertiser
@@ -110,6 +120,13 @@ export function AdminAdList({ ads }: { ads: AdminAd[] }) {
                     {ad.status === "active" ? "Ativo" : "Pausado"}
                   </Badge>
                 </TableCell>
+                {canModerate && (
+                  <TableCell>
+                    <Button variant="outline" size="sm" asChild>
+                      <Link href={`/admin/anuncios/${ad.id}`} aria-label={`Moderar: ${ad.title}`}>Moderar</Link>
+                    </Button>
+                  </TableCell>
+                )}
               </TableRow>
             ))}
           </TableBody>

@@ -4,26 +4,45 @@ import { createHash } from "node:crypto";
 import { classifiedsImageSourceUrl } from "@tudomacae/public-image-delivery/source";
 import { createPublicImagePurger, type PublicImagePurgeAdapter } from "@tudomacae/public-image-delivery/purge";
 
+type PublicPhoto = Pick<PhotoRecord, "ownerKind" | "path">;
+const cacheKey = (photo: PublicPhoto) => isValidPublicImageKey(photo.path)
+  ? photo.path
+  : `${photo.ownerKind === "ad" ? "ad-images" : "profile-photos"}/_legacy/${createHash("sha256").update(photo.path).digest("hex")}/source`;
+
+function cachedSourceUrl(path: string, classifiedsOrigin: string) {
+  const original = classifiedsImageSourceUrl(path, classifiedsOrigin);
+  if (!original) return null;
+  const url = new URL(original);
+  url.searchParams.set("cache_generation", publicImageCacheGeneration);
+  return url.href;
+}
+
+/** Removes the cached variants of photos that stay stored, such as those of hidden content; their origin already refuses the public. Resolves with the causes of what stayed cached. */
+export function createCachedPhotoPurge(input: { adapter: PublicImagePurgeAdapter; classifiedsOrigin: string; wait(ms: number): Promise<void> }) {
+  return async (photos: PublicPhoto[]): Promise<string[]> => {
+    // A legacy path cannot name a tag, so its alias key does; the cached source keeps the raw path.
+    const sources = new Map(photos.map(photo => [cachedSourceUrl(cacheKey(photo), input.classifiedsOrigin), cachedSourceUrl(photo.path, input.classifiedsOrigin)]));
+    const adapter: PublicImagePurgeAdapter = { isConfigured: () => input.adapter.isConfigured(), purge: (target, signal) => input.adapter.purge({ ...target, files: target.files.map(file => sources.get(file) ?? file) }, signal) };
+    const { failures } = await createPublicImagePurger({ ...input, adapter }).purgeMany(photos.map(cacheKey));
+    return failures.map(({ layer, cause }) => `${layer}_${cause}`);
+  };
+}
+
 export function createClassifiedsPhotoPurge(input: {
   store: PhotoStore; adapter: PublicImagePurgeAdapter; classifiedsOrigin: string;
   verifyVisibility(record: PhotoRecord): Promise<boolean>; wait(ms: number): Promise<void>;
 }): PhotoDependencies["purge"] {
-  const cacheKey = (record: PhotoRecord) => isValidPublicImageKey(record.path)
-    ? record.path
-    : `${record.ownerKind === "ad" ? "ad-images" : "profile-photos"}/_legacy/${createHash("sha256").update(record.path).digest("hex")}/source`;
   return {
     async prepare(record) {
-      const original = classifiedsImageSourceUrl(record.path, input.classifiedsOrigin);
-      if (!original) throw new PhotoPurgeError([{ layer: "resizing", cause: "configuration" }]);
-      const url = new URL(original);
-      url.searchParams.set("cache_generation", publicImageCacheGeneration);
+      const source = cachedSourceUrl(record.path, input.classifiedsOrigin);
+      if (!source) throw new PhotoPurgeError([{ layer: "resizing", cause: "configuration" }]);
       // Raw legacy keys bypass Worker caching. Their source URLs still require
       // both purge layers; a safe alias supplies the shared retry protocol's tag.
       const tag = await publicImageCacheTag(cacheKey(record));
       await input.store.transact(async (tx) => {
         const live = await tx.photo(record.path);
         if (!live || live.status !== "retiring" || live.claimToken !== record.claimToken) throw new PhotoError("conflict", "A limpeza mudou antes da purga.");
-        if (!live.purgeSources) tx.savePhoto({ ...live, purgeTag: tag, purgeSources: [url.href] });
+        if (!live.purgeSources) tx.savePhoto({ ...live, purgeTag: tag, purgeSources: [source] });
       });
     },
     async verify(record) {

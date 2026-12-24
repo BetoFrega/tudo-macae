@@ -16,7 +16,7 @@ function submittedImagesFrom(images: UpdateAdInput["images"], existingImages: re
   return images?.map((image) => {
     const existingImage = existingImagesById.get(image.id);
     if (!existingImage) {
-      throw new AdOperationError("conflict", `Unknown ad image: ${image.id}`);
+      throw new AdOperationError("conflict", "Uma das fotos já não faz parte deste anúncio. Atualize a página e confira as fotos.");
     }
 
     return {

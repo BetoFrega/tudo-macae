@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { useEffect } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { AuthContext, ForgotPasswordForm, LoginForm, RegisterForm, type HumanChallengeProps } from "../ui";
-import { integrationFixture, UI } from "./uiFixture";
+import { authContextFixture, integrationFixture, UI } from "./uiFixture";
 
 const login = vi.fn();
 let mounts = 0;
@@ -27,7 +27,7 @@ function renderWithChallenge(children: React.ReactNode, requestPasswordResetEmai
   const integration = integrationFixture({ renderHumanChallenge: props => <FakeChallenge {...props} />, requestPasswordResetEmail });
   render(
     <UI integration={integration}>
-      <AuthContext.Provider value={{ user: null, isAdmin: false, isEditor: false, loading: false, logout: async () => {}, login }}>
+      <AuthContext.Provider value={authContextFixture({ login })}>
         {children}
       </AuthContext.Provider>
     </UI>,
@@ -61,11 +61,6 @@ test("login waits for a challenge token, sends it once and requires a fresh one 
 });
 
 test("registration sends the signup challenge token", async () => {
-  vi.stubGlobal("ResizeObserver", class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  });
   login.mockResolvedValue({ success: true });
   const user = userEvent.setup();
   renderWithChallenge(<RegisterForm email="ana@example.com" onEmailChange={vi.fn()} onSuccess={vi.fn()} onSwitchToLogin={vi.fn()} />);
@@ -75,7 +70,6 @@ test("registration sends the signup challenge token", async () => {
   await user.click(screen.getByRole("button", { name: "Verificar" }));
   await user.click(screen.getByRole("button", { name: "Criar conta" }));
   expect(login).toHaveBeenCalledWith(expect.objectContaining({ action: "register", data: expect.objectContaining({ challengeToken: "signup-token-1" }) }));
-  vi.unstubAllGlobals();
 });
 
 test("password recovery sends its own action token and renews the widget after each request", async () => {

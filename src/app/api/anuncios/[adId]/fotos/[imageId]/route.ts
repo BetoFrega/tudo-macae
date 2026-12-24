@@ -1,9 +1,9 @@
-import { classifiedsPhotos } from "@/packages/classifieds-api/photos";
+import { classifiedsPhotoCredential, classifiedsPhotos } from "@/packages/classifieds-api/photos";
 import { publicImageDeviceSizes, publicImageSizes } from "@tudomacae/public-image-delivery/contract";
 import { publicationIdentifier } from "@tudomacae/ads/validation";
 import { reportPhotoRouteFailure } from "@/integrations/ads/photoRouteFailure";
 
-const headers = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Vary": "Accept" };
+const headers = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Vary": "Cookie, Accept" };
 const widths = new Set<number>([...publicImageDeviceSizes, ...publicImageSizes]);
 
 function requestedWidth(request: Request) {
@@ -12,7 +12,7 @@ function requestedWidth(request: Request) {
 }
 
 async function readPublishedPhoto(adId: string, imageId: string, width: number | undefined, operationId: string, accept: string | undefined) {
-  return classifiedsPhotos().readAd(adId, imageId, false, {}, operationId, width, accept);
+  return classifiedsPhotos().readAd(adId, imageId, false, await classifiedsPhotoCredential(), operationId, width, accept);
 }
 
 export async function GET(request: Request, { params }: { params: Promise<{ adId: string; imageId: string }> }) {

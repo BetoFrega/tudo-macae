@@ -60,7 +60,7 @@ export function createClassifiedsIdentityTrashStore(persistence: ClassifiedsPers
           const change = decide({ profile: profile ? profileData(profile) : null, ads: profile ? await trashableAds(tx, id) : [] });
           if (!profile || !change) return true;
           const more = change.ads.length > adsPerTransaction;
-          for (const next of change.ads.slice(0, adsPerTransaction)) await applyAd(tx, next);
+          await Promise.all(change.ads.slice(0, adsPerTransaction).map(next => applyAd(tx, next)));
           if (more && change.trashedAt !== null) return false;
           applyProfile(tx, profile, change.trashedAt, now());
           await applyRegistration(tx, id, more ? now() : change.purgeAt);

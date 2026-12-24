@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { AuthContext, RegisterForm } from "../ui";
-import { integrationFixture, UI } from "./uiFixture";
+import { authContextFixture, integrationFixture, UI } from "./uiFixture";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -18,7 +18,7 @@ async function register(grant: () => Promise<boolean>) {
   const user = userEvent.setup();
   render(
     <UI integration={integrationFixture({ offersConsent: { offered: async () => true, grant } })}>
-      <AuthContext.Provider value={{ user: null, isAdmin: false, isEditor: false, loading: false, logout: async () => {}, login }}>
+      <AuthContext.Provider value={authContextFixture({ login })}>
         <RegisterForm email="ana@example.com" onEmailChange={vi.fn()} onSuccess={onSuccess} onSwitchToLogin={vi.fn()} />
       </AuthContext.Provider>
     </UI>,

@@ -17,7 +17,7 @@ import { BusinessCreationCta } from "@/features/business/BusinessCreationCta";
 import { BusinessResults } from "@/features/business/BusinessResults";
 import { BusinessCatalogAnalytics } from "@/features/business/BusinessTracking";
 import { listBusinessCatalogPage, type BusinessCatalogPage } from "@/features/business/listBusinessCatalogPage";
-import { normalizeBusinessAnalyticsSource } from "@/features/business/businessAnalytics";
+import { normalizeBusinessAnalyticsSource } from "@tudomacae/advertiser-identity/businessAnalytics";
 import { getBusinessCatalogCategories } from "@/features/business/getBusinessCatalogCategories";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -50,16 +50,18 @@ async function BusinessCatalogContent({ searchParams }: BusinessCatalogPageProps
   const cursor = value(params.cursor);
   const source = normalizeBusinessAnalyticsSource(value(params.origem));
   const categories = await getCategories();
-  const catalogCategories = await getBusinessCatalogCategories(categories);
   const selection = resolveCatalogSelection(
     categories,
     value(params.categoria),
     value(params.subcategoria),
   );
-  const page = await listBusinessCatalogPage({
-    ...catalogFilter(selection),
-    ...(!cursor ? {} : { cursor }),
-  });
+  const [catalogCategories, page] = await Promise.all([
+    getBusinessCatalogCategories(categories),
+    listBusinessCatalogPage({
+      ...catalogFilter(selection),
+      ...(!cursor ? {} : { cursor }),
+    }),
+  ]);
 
   return (
     <main className="

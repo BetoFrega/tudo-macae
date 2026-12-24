@@ -133,8 +133,8 @@ function cleanup(input: FixtureInput, persistence: EditorialPersistence, purged:
   return async (id: string, correlationId?: string) => (await media.synchronize(id, correlationId)).status;
 }
 
-async function run(input: FixtureInput, env: FixtureEnv) {
-  const base = createEditorialPersistence({ database: env.EDITORIAL_DB });
+async function run(input: FixtureInput, env: FixtureEnv, onRoundTrip: () => void) {
+  const base = createEditorialPersistence({ database: env.EDITORIAL_DB, observe: onRoundTrip });
   const persistence = held(base, input.barrier, env);
   const synchronized: string[] = [];
   const purged: string[][] = [];
@@ -175,7 +175,11 @@ async function run(input: FixtureInput, env: FixtureEnv) {
 const worker = {
   async fetch(request: Request, env: FixtureEnv) {
     try {
-      return Response.json({ value: await run(inputSchema.parse(await request.json()), env) ?? null });
+      let roundTrips = 0;
+      const value = await run(inputSchema.parse(await request.json()), env, () => {
+        roundTrips++;
+      });
+      return Response.json({ value: value ?? null, roundTrips });
     }
     catch (error) {
       const failure = error instanceof Error ? error : new Error(String(error));

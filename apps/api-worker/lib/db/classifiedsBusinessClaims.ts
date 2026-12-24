@@ -52,7 +52,7 @@ export function createClassifiedsBusinessClaimStore(dependencies: { persistence:
         if (result.audit) {
           const id = createHash("sha256").update(JSON.stringify([result.audit.actorId, result.audit.operationId])).digest("hex");
           await tx.read("audit", id, auditNamespace);
-          tx.put({ kind: "audit", namespace: auditNamespace, id, body: asBody(jsonValue({ ...result.audit, createdAt: now, expiresAt: now + advertiserProfileAuditRetentionMs })) });
+          tx.put({ kind: "audit", namespace: auditNamespace, id, body: asBody(jsonValue({ ...result.audit, title: businessOf(profile)?.title ?? "", createdAt: now, expiresAt: now + advertiserProfileAuditRetentionMs })) });
         }
         return jsonValue(result.ledger);
       });

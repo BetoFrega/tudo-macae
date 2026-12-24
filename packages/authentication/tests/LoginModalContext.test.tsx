@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { useEffect, useState } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { AuthContext, LoginModalProvider, useLoginModal } from "../ui";
-import { UI, integrationFixture } from "./uiFixture";
+import { authContextFixture, UI, integrationFixture } from "./uiFixture";
 
 function TestConsumer({
   onSuccess,
@@ -13,12 +13,11 @@ function TestConsumer({
   onSuccess: (() => void) | undefined;
   onDismiss: (() => void) | undefined;
 }) {
-  const { openLoginModal, closeLoginModal } = useLoginModal();
+  const { openLoginModal } = useLoginModal();
   return (
     <div>
       <button onClick={() => openLoginModal(onSuccess, onDismiss)}>open</button>
       <button onClick={() => openLoginModal()}>open-default</button>
-      <button onClick={closeLoginModal}>close-programmatic</button>
     </div>
   );
 }
@@ -170,11 +169,6 @@ describe("LoginModalProvider", () => {
   });
 
   it("moves focus to the active form when switching between login and registration", async () => {
-    vi.stubGlobal("ResizeObserver", class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    });
     const { user } = setup();
     await user.click(screen.getByRole("button", { name: "open" }));
     expect(screen.getByLabelText("Email")).toHaveAttribute("id", "login-email");
@@ -183,7 +177,6 @@ describe("LoginModalProvider", () => {
     await user.click(screen.getByRole("button", { name: "Não tem conta? Criar uma nova conta" }));
     expect(screen.getByLabelText("Email")).toHaveAttribute("id", "register-email");
     expect(screen.getByLabelText("Email")).toHaveFocus();
-    vi.unstubAllGlobals();
   });
 
   it("does not call onDismiss if it was not provided", async () => {
@@ -194,22 +187,6 @@ describe("LoginModalProvider", () => {
     await expect(
       user.click(screen.getByRole("button", { name: "Fechar" })),
     ).resolves.not.toThrow();
-  });
-
-  it("closes modal via closeLoginModal and triggers onDismiss", async () => {
-    const onDismiss = vi.fn();
-    const { user } = setup(undefined, onDismiss);
-
-    await user.click(screen.getByRole("button", { name: "open" }));
-
-    act(() => {
-      screen.getByRole("button", { name: "close-programmatic", hidden: true }).click();
-    });
-
-    expect(onDismiss).toHaveBeenCalledTimes(1);
-    await waitFor(() => {
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    });
   });
 
   it("clears callbacks after success so a second open starts fresh", async () => {
@@ -251,7 +228,7 @@ describe("LoginModalProvider", () => {
 
 const integration = integrationFixture();
 function render(children: React.ReactNode) {
-  return testingRender(<UI integration={integration}><AuthContext.Provider value={{ user: null, isAdmin: false, isEditor: false, loading: false, login: async () => ({ success: true }), logout: async () => {} }}>{children}</AuthContext.Provider></UI>);
+  return testingRender(<UI integration={integration}><AuthContext.Provider value={authContextFixture()}>{children}</AuthContext.Provider></UI>);
 }
 async function succeed(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText("Email"), "ana@example.com");

@@ -40,14 +40,10 @@ export function assertPublicationTarget(value: PhotoUploadInput, owner: PhotoOwn
  * reserved path is fixed by the upload MIME type, so a sibling extension is another photo.
  */
 export async function findPriorUpload(tx: PhotoTransaction, prefix: string, path: string, normalizes: boolean) {
-  let prior: PhotoRecord | null = null;
-  for (const extension of Object.values(extensions)) {
-    const candidate = await tx.photo(`${prefix}${extension}`);
-    if (!candidate) continue;
-    if (prior || (!normalizes && candidate.path !== path)) throw new PhotoError("conflict", "Este envio já identifica outra foto.");
-    prior = candidate;
-  }
-  return prior;
+  const siblings = await Promise.all(Object.values(extensions).map(extension => tx.photo(`${prefix}${extension}`)));
+  const [prior, other] = siblings.filter(candidate => candidate !== null);
+  if (other || (prior && !normalizes && prior.path !== path)) throw new PhotoError("conflict", "Este envio já identifica outra foto.");
+  return prior ?? null;
 }
 function sameUpload(prior: PhotoRecord, value: PhotoUploadInput, file: { digest: string; size: number }) {
   const original = prior.input ?? prior;

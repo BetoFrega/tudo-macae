@@ -1,6 +1,7 @@
 import { revalidatePath, revalidateTag, updateTag } from "next/cache";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
+import { AdOperationError } from "@tudomacae/ads/operationError";
 import { deleteAdUseCase } from "../../../integrations/ads/use-cases/deleteAdUseCase";
 import { verifyAdOwnershipUseCase } from "../../../integrations/ads/use-cases/verifyAdOwnershipUseCase";
 import { deleteAd } from "./deleteAd";
@@ -49,7 +50,7 @@ describe("deleteAd", () => {
       images: [],
       createdAt: 1,
     });
-    vi.mocked(deleteAdUseCase).mockResolvedValue();
+    vi.mocked(deleteAdUseCase).mockResolvedValue(null);
   });
 
   test("expires the verified persisted placement after deletion", async () => {
@@ -74,6 +75,16 @@ describe("deleteAd", () => {
       "ads-category-category-1",
       "ads-subcategory-subcategory-1",
     ]);
+  });
+
+  test("asks an administrator for the reason the owner receives and forwards it", async () => {
+    vi.mocked(deleteAdUseCase).mockRejectedValueOnce(new AdOperationError("reason-required", "Informe o motivo."));
+
+    await expect(deleteAd("ad-1", " ")).resolves.toEqual({ success: false, reasonRequired: true, error: "Informe o motivo." });
+    expect(updateTag).not.toHaveBeenCalled();
+    await expect(deleteAd("ad-1", "Golpe")).resolves.toEqual({ success: true, byAdministrator: false });
+
+    expect(deleteAdUseCase).toHaveBeenLastCalledWith({ id: "ad-1", reason: "Golpe" });
   });
 
   test("reports a deletion made by an administrator", async () => {

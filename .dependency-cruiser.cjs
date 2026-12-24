@@ -77,7 +77,7 @@ module.exports = {
     {
       name: "portable-react-without-next",
       severity: "error",
-      from: { path: "^packages/(?:react-primitives|site-layout|site-search|authentication|media|advertiser-identity|categories|editorial-access|editorial-sourcing|editorial-planning)/" },
+      from: { path: "^packages/(?:react-primitives|site-layout|site-search|authentication|media|advertiser-identity|categories)/" },
       to: { path: "^(?:next(?:/|$)|node_modules/next/)" },
     },
     {

@@ -6,7 +6,7 @@ import { AdminAdvertiserProfileList, type AdminProfile } from "./AdminAdvertiser
 
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(window.location.search) }));
 
-const base = { claimable: false, trashed: false, phones: [], createdAt: Date.UTC(2026, 9, 8) };
+const base = { claimable: false, trashed: false, hidden: false, phones: [], createdAt: Date.UTC(2026, 9, 8) };
 const profiles: AdminProfile[] = [
   { ...base, id: "claimable", title: "Oficina Central", claimable: true, phones: ["2227591234"] },
   { ...base, id: "owned", title: "Padaria São João", owner: { email: "joana@example.com" } },

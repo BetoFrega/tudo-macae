@@ -8,7 +8,7 @@ const context = new AsyncLocalStorage<{ correlationId: string; businessId: strin
 function observe(operation: string, outcome: string, durationMs: number, correlationId: string, cause?: string) {
   console.info(JSON.stringify({ event: "business_offering_catalog_operation", service: "business-offering-catalog", environment: process.env.NEXT_PUBLIC_APP_ENV ?? "production", release: process.env.NEXT_PUBLIC_APP_RELEASE ?? "unknown", operation, outcome, durationMs, correlationId, ...(context.getStore()?.requestId ? { requestId: context.getStore()?.requestId } : {}), ...(context.getStore()?.businessId ? { businessId: context.getStore()?.businessId } : {}), ...(cause ? { cause } : {}) }));
 }
-async function observeOfferingCatalogOperation<T>(name: string, execute: () => Promise<T>, correlationId: string = crypto.randomUUID(), businessId = "", requestId?: string) {
+async function observeOfferingCatalogOperation<T>(name: string, execute: () => Promise<T>, correlationId: string, businessId: string, requestId?: string) {
   const started = performance.now();
   const parent = context.getStore();
   const scope = /^[a-zA-Z0-9_-]{1,128}$/u.test(businessId) ? businessId : "invalid";

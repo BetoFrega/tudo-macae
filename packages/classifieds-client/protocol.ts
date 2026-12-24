@@ -8,7 +8,7 @@ export const classifiedsReadOperations = [
   "profiles.public", "profiles.owned", "profiles.mine", "profiles.trashed", "profiles.forOwner", "profiles.all", "profiles.private", "profiles.area",
   "profiles.admin.list", "profiles.admin.get", "profiles.admin.duplicates",
   "business.read", "business.list", "business.sitemap", "business.preview", "business.areas", "business.assessOwned", "business.referralProgress", "business.referralPartners", "profiles.identity.preview", "offerings.public", "offerings.management", "offerings.available", "claims.own", "claims.contestable", "claims.pending", "claims.photo",
-  "favorites.status", "favorites.mine", "offerNotices.quote", "offersConsent.mine",
+  "favorites.status", "favorites.mine", "offerNotices.quote", "offersConsent.mine", "moderation.history",
   "ads.read", "ads.page", "ads.sitemap", "ads.owned", "ads.all", "ads.forOwner", "ads.forProfile", "publications.read", "publications.mine",
 ] as const;
 export const classifiedsWriteOperations = [
@@ -17,6 +17,7 @@ export const classifiedsWriteOperations = [
   "profiles.create", "profiles.update", "profiles.classify", "profiles.admin.create", "profiles.admin.update", "profiles.admin.delete",
   "profiles.identity.delete", "profiles.trash", "profiles.restore", "offerings.save", "offerings.visibility", "offerings.enablement", "claims.submit", "claims.review", "invitations.unsubscribe",
   "favorites.add", "favorites.remove", "offerNotices.send", "offersConsent.change", "offersConsent.revoke",
+  "moderation.hide", "moderation.restore", "moderation.keep", "moderation.clearPhotos", "moderation.requestReview",
   "ads.create", "ads.update", "ads.status", "ads.delete", "publications.save", "publications.profile", "publications.photos", "publications.publish", "publications.delete",
 ] as const;
 export type ClassifiedsReadOperation = typeof classifiedsReadOperations[number];
@@ -25,7 +26,7 @@ export const classifiedsReadInput = z.strictObject({ operation: z.enum(classifie
 export const classifiedsWriteInput = z.strictObject({ operation: z.enum(classifiedsWriteOperations), input: z.json().default(null) });
 export const classifiedsClaimSubmitInput = z.strictObject({ operation: z.literal("claims.submit"), input: z.json() });
 export const classifiedsErrorSchema = z.object({
-  name: z.enum(["OfferingCatalogError", "BusinessClaimError", "CategoryManagementError", "AdvertiserProfileAdministrationError", "AdvertiserProfileAccessError", "AdvertiserProfileRevisionConflict", "AdvertiserProfileCreationPayloadConflict", "AdvertiserIdentityTypeConflict", "IdempotencyConflict", "PersistenceConflict", "PersistenceLimit", "ValidationError", "PublicationRequirementError", "PhotoError", "AdOperationError"]),
+  name: z.enum(["OfferingCatalogError", "BusinessClaimError", "CategoryManagementError", "AdvertiserProfileAdministrationError", "AdvertiserProfileAccessError", "AdvertiserProfileRevisionConflict", "AdvertiserProfileCreationPayloadConflict", "AdvertiserIdentityTypeConflict", "IdempotencyConflict", "PersistenceConflict", "PersistenceLimit", "ValidationError", "PublicationRequirementError", "PhotoError", "AdOperationError", "ModerationError"]),
   code: z.string().optional(), details: z.record(z.string(), z.json()).default({}),
 });
 

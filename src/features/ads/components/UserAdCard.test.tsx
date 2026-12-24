@@ -141,3 +141,22 @@ test("keeps the delete confirmation open and offers a retry after failure", asyn
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(mocks.refresh).toHaveBeenCalledOnce();
 });
+
+test("a hidden Ad shows why and links to no public page", () => {
+  render(
+    <UserAdCard
+      id="ad-1"
+      title="Bicicleta"
+      slug="bicicleta"
+      category="Veículos"
+      subcategory="Bicicletas"
+      text="Em bom estado"
+      status="active"
+      createdAt={1}
+      moderation={{ hiddenAt: 1, rule: "misleading", reason: "Preço falso" }}
+    />,
+  );
+
+  expect(screen.getByText("Motivo: Preço falso")).toBeVisible();
+  expect(screen.queryByRole("link", { name: /Bicicleta/u })).not.toBeInTheDocument();
+});

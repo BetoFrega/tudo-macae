@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import { AuthContext, LoginModalProvider, useLoginModal } from "../ui";
-import { UI, integrationFixture } from "./uiFixture";
+import { authContextFixture, UI, integrationFixture } from "./uiFixture";
 
 function Openers() {
   const { openLoginModal } = useLoginModal();
@@ -15,20 +15,11 @@ function Openers() {
   );
 }
 
-// The registration form's Radix checkbox measures itself; jsdom has no ResizeObserver.
-beforeEach(() => {
-  vi.stubGlobal("ResizeObserver", class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  });
-});
-
 function setup() {
   const integration = integrationFixture({ opensOnRegistration: purpose => purpose === "create-business" });
   render(
     <UI integration={integration}>
-      <AuthContext.Provider value={{ user: null, isAdmin: false, isEditor: false, loading: false, login: async () => ({ success: true }), logout: async () => {} }}>
+      <AuthContext.Provider value={authContextFixture()}>
         <LoginModalProvider><Openers /></LoginModalProvider>
       </AuthContext.Provider>
     </UI>,

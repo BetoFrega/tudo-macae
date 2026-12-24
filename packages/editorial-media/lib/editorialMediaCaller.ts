@@ -1,5 +1,35 @@
-import type { EditorialCaller } from "@tudomacae/editorial-access/caller";
-import { editorialCallerDetails } from "@tudomacae/editorial-access/caller";
+const editorialCaller = Symbol("editorialCaller");
+
+export type EditorialCaller = { readonly [editorialCaller]: true };
+
+/** A verified caller is a newsroom editor. */
+interface EditorialCallerDetails {
+  editorId: string;
+  channel: "newsroom";
+  origin: "manual";
+}
+
+const editorialCallers = new WeakMap<
+  EditorialCaller,
+  EditorialCallerDetails
+>();
+
+/** A first-party caller is derived from verified authentication, never request data. */
+export function firstPartyEditorialCaller(editorId: string): EditorialCaller {
+  const caller = Object.freeze({}) as EditorialCaller;
+  editorialCallers.set(caller, {
+    editorId,
+    channel: "newsroom",
+    origin: "manual",
+  });
+  return caller;
+}
+
+export function editorialCallerDetails(caller: EditorialCaller): EditorialCallerDetails {
+  const details = editorialCallers.get(caller);
+  if (!details) throw new TypeError("O chamador editorial deve ser verificado.");
+  return details;
+}
 
 const mediaAdministrator = Symbol("mediaAdministrator");
 export type MediaAdministratorCaller = { readonly [mediaAdministrator]: true };
@@ -10,7 +40,7 @@ interface MediaAdministratorDetails {
   channel: "administration";
 }
 export type MediaMutationCallerDetails
-  = ReturnType<typeof editorialCallerDetails> | MediaAdministratorDetails;
+  = EditorialCallerDetails | MediaAdministratorDetails;
 const administrators = new WeakMap<MediaAdministratorCaller, MediaAdministratorDetails>();
 
 /** Derived from the authenticated administration session; valid only for the media interface. */

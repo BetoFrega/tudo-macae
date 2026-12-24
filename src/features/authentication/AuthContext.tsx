@@ -27,7 +27,7 @@ import {
   SessionSynchronizationFailure,
 } from "./readBrowserSession";
 
-export { AuthContext, useAfterSessionRead, useAuth } from "@tudomacae/authentication/ui";
+export { AuthContext, useAuth } from "@tudomacae/authentication/ui";
 export type { AuthContextType } from "@tudomacae/authentication/ui";
 
 function reportSessionFailure(error: unknown, operationId: string, trigger: SessionSynchronizationTrigger) {

@@ -25,10 +25,3 @@ export async function getFilteredAdsPage(params: {
   const input = await publicAdDiscovery.filtered(params);
   return input.after ? readAdPage(input) : cachedPage(input);
 }
-
-export async function getFilteredAds(params: {
-  categoryId: string;
-  subcategoryId?: string | undefined;
-}) {
-  return (await getFilteredAdsPage(params)).items;
-}

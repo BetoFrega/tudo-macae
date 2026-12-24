@@ -47,7 +47,7 @@ async function lookup(worker: Worker, path: string, headers: Record<string, stri
 }
 
 test("canonical lookups answer existence and slug as the public reads see them, publicly cacheable", async () => {
-  const worker = await start(true, true);
+  const worker = await start();
   await put(...records);
   const client = createClassifiedsClient({ origin, publicOrigin: origin, allowLocal: true, request: async (input, init) => {
     const result = await worker.dispatchFetch(String(input), { method: init?.method, headers: Object.fromEntries(new Headers(init?.headers).entries()) });
@@ -79,7 +79,7 @@ test("canonical lookups answer existence and slug as the public reads see them, 
 }, 20_000);
 
 test("a cached answer stands until a fresh lookup replaces it, whatever the HTTP cache directives", async () => {
-  const worker = await start(true, true);
+  const worker = await start();
   await put(...records);
   expect((await lookup(worker, "ads/ad")).body).toEqual({ exists: true, slug: "bicicleta" });
   await put({ ...records[3]!, body: { ...records[3]!.body, title: "Bicicleta aro 29", slug: "bicicleta-aro-29" } });
@@ -89,10 +89,8 @@ test("a cached answer stands until a fresh lookup replaces it, whatever the HTTP
   expect((await lookup(worker, "ads/ad")).body).toEqual({ exists: true, slug: "bicicleta-aro-29" });
 }, 20_000);
 
-test("canonical lookups refuse other methods and shapes and fail uncached without the authority or D1", async () => {
-  const closed = await start(true, false);
-  expect(await lookup(closed, "ads/ad")).toMatchObject({ status: 503, cacheControl: "private, no-store" });
-  const worker = await start(true, true);
+test("canonical lookups refuse other methods and shapes and fail uncached without D1", async () => {
+  const worker = await start();
   for (const path of ["ads", "ads/a/b", "unknown/a", "categories/a/b/c", "ads/%E0%A4%A"]) {
     expect(await lookup(worker, path), path).toMatchObject({ status: 404, cacheControl: "private, no-store" });
   }
@@ -102,7 +100,7 @@ test("canonical lookups refuse other methods and shapes and fail uncached withou
 }, 20_000);
 
 test("removing an ad, a profile or a profile's identity drops their stored answers, so the proxy answers 404 at once", async () => {
-  const worker = await start(true, true);
+  const worker = await start();
   await put(...records);
   const { client, credential } = await administrator(worker);
   for (const path of ["ads/ad", "ads/paused", "profiles/business"]) expect((await lookup(worker, path)).body, path).toMatchObject({ exists: true });
@@ -110,7 +108,7 @@ test("removing an ad, a profile or a profile's identity drops their stored answe
   expect((await lookup(worker, "profiles/claimable")).body).toMatchObject({ exists: true });
   await client.write("profiles.admin.delete", { id: "claimable", expectedRevision: 1, idempotencyKey: "claimable" }, credential);
   expect((await lookup(worker, "profiles/claimable")).body).toEqual({ exists: false });
-  await client.write("ads.delete", { id: "paused" }, credential);
+  await client.write("ads.delete", { id: "paused", reason: "Solicitado" }, credential);
   expect((await lookup(worker, "ads/paused")).body).toEqual({ exists: false });
   const preview = z.object({ title: z.string(), confirmationToken: z.string() }).parse(await client.read("profiles.identity.preview", { id: "business" }, credential));
   await client.write("profiles.identity.delete", { id: " business ", confirmedTitle: preview.title, confirmationToken: preview.confirmationToken, reason: "Solicitado", idempotencyKey: "canonical" }, credential);

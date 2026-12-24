@@ -7,7 +7,7 @@ import { deletePendingPublication } from "../actions/publication";
 import { useState } from "react";
 import { Button } from "@tudomacae/react-primitives/button";
 import { notifyAccountReminderChanged } from "@/features/authentication/accountReminderEvents";
-import type { AdImage, AdStatus } from "@tudomacae/ads/types";
+import type { AdImage, AdStatus, ModerationHide } from "@tudomacae/ads/types";
 import { UserAdCard } from "./UserAdCard";
 import { OfferNoticeLink } from "@/features/business-offer-notice/OfferNoticeLink";
 
@@ -32,11 +32,13 @@ interface AdWithCategories {
   categoryName: string;
   subcategoryName: string;
   images?: (AdImage & { url: string })[];
+  moderation?: ModerationHide;
+  businessHidden?: boolean;
 }
 
 interface UserAdListClientProps {
   ads: AdWithCategories[];
-  publications?: (PendingAdPublication & { profilePending: boolean })[];
+  publications: (PendingAdPublication & { profilePending: boolean })[];
   /** The points store's release: active Ads then offer the new-ad notice. */
   offerNotice?: boolean;
 }
@@ -54,7 +56,7 @@ function FilterButton({ value, current, onSelect, children }: { value: FilterOpt
   );
 }
 
-export function UserAdListClient({ ads, publications = [], offerNotice = false }: UserAdListClientProps) {
+export function UserAdListClient({ ads, publications, offerNotice = false }: UserAdListClientProps) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const requestedFilter = filterFromUrl(searchParams.get("filter"));
@@ -195,7 +197,9 @@ export function UserAdListClient({ ads, publications = [], offerNotice = false }
                   status={ad.status}
                   createdAt={ad.createdAt}
                   imageUrl={ad.images?.[0]?.url}
-                  action={offerNotice && ad.status === "active" && <OfferNoticeLink adId={ad.id} />}
+                  action={offerNotice && ad.status === "active" && !ad.moderation && !ad.businessHidden && <OfferNoticeLink adId={ad.id} />}
+                  moderation={ad.moderation}
+                  businessHidden={ad.businessHidden}
                 />
               ))}
             </div>

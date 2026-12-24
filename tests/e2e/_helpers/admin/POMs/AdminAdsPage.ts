@@ -76,6 +76,6 @@ export class AdminAdsPage extends BasePage {
   }
 
   getAdLink(text: string) {
-    return this.getByRole("link", { name: text });
+    return this.getByRole("link", { name: text, exact: true });
   }
 }

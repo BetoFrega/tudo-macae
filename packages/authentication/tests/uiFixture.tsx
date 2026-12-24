@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import { AuthenticationUIProvider, type AuthenticationIntegration } from "../ui";
+import { AuthenticationUIProvider, type AuthContextType, type AuthenticationIntegration } from "../ui";
 import type { ReactNode } from "react";
 
 export function integrationFixture(overrides: Partial<AuthenticationIntegration> = {}): AuthenticationIntegration {
@@ -18,6 +18,23 @@ export function integrationFixture(overrides: Partial<AuthenticationIntegration>
     telemetry: { hasIdentifiedUser: vi.fn(() => false), identify: vi.fn(), capture: vi.fn(), reset: vi.fn() },
     reportSessionFailure: vi.fn(),
     reportSessionWaitExpired: vi.fn(),
+    ...overrides,
+  };
+}
+export function authContextFixture(overrides: Partial<AuthContextType> = {}): AuthContextType {
+  return {
+    user: null,
+    isAdmin: false,
+    isEditor: false,
+    loading: false,
+    afterSessionRead: action => action(Boolean(overrides.user)),
+    verificationError: "",
+    logoutError: "",
+    clearVerificationError: () => {},
+    refreshSession: async () => null,
+    getSessionRefreshOperationId: () => undefined,
+    logout: async () => {},
+    login: async () => ({ success: true }),
     ...overrides,
   };
 }

@@ -11,7 +11,7 @@ let directory: string;
 export let runtime: Miniflare;
 const gates = new Map<string, { entered(): void; wait: Promise<void> }>();
 export const now = 1_800_000_000_000;
-const response = z.object({ value: z.any().optional(), error: z.string().optional(), message: z.string().optional(), code: z.string().optional(), details: z.any().optional() });
+const response = z.object({ value: z.any().optional(), error: z.string().optional(), message: z.string().optional(), code: z.string().optional(), details: z.any().optional(), roundTrips: z.number().optional() });
 
 export async function call(action: string, input?: unknown, options: object = {}) {
   const result = await runtime.dispatchFetch("http://media.test/", { method: "POST", body: JSON.stringify({ action, input, ...options }) });

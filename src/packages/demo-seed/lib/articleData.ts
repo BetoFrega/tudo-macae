@@ -1,12 +1,6 @@
 import articleData from "./data/articles.json";
 
-interface DemoCorrection {
-  correctedDaysAgo: number;
-  summary: string;
-}
-
 interface DemoArticleBase {
-  storyKey: string;
   title: string;
   body: string;
   createdDaysAgo: number;
@@ -14,11 +8,7 @@ interface DemoArticleBase {
 
 type DemoArticle = DemoArticleBase & (
   | { status: "draft" }
-  | {
-    status: "published";
-    publishedDaysAgo: number;
-    corrections?: DemoCorrection[];
-  }
+  | { status: "published"; publishedDaysAgo: number }
 );
 
 /** The Matérias of the demo mass, written as Blog posts through the API Worker. */

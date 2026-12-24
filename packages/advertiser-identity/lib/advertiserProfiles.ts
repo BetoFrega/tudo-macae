@@ -43,11 +43,8 @@ export function createAdvertiserProfiles(dependencies: {
   referralIgnored?(input: { reason: IgnoredReferralReason }): void;
 }) {
   const validateActivityAreas = (areas: ActivityArea[]): ValidateProfileWrite => async (catalog) => {
-    for (const area of areas) {
-      if (!(await catalog.isActive(area))) {
-        throw new TypeError("Categoria ou subcategoria inválida ou inativa");
-      }
-    }
+    const active = await Promise.all(areas.map(area => catalog.isActive(area)));
+    if (active.includes(false)) throw new TypeError("Categoria ou subcategoria inválida ou inativa");
   };
   const read = async ({ id }: { id: string }) =>
     dependencies.store.getById(getAdvertiserProfileSchema.parse({ id }).id);
@@ -120,7 +117,7 @@ export function createAdvertiserProfiles(dependencies: {
       id: string;
     }): Promise<PublicAdvertiserProfileData | null> {
       const profile = await read(input);
-      if (!profile || profile.trashedAt !== undefined) return null;
+      if (!profile || profile.trashedAt !== undefined || profile.moderation !== undefined) return null;
       if (
         !isOwnedAdvertiserProfile(profile)
         && !isClaimableAdvertiserProfile(profile)
@@ -152,9 +149,13 @@ export function createAdvertiserProfiles(dependencies: {
       const area = activityAreaSchema.parse(input);
       const civilDate = input.civilDate ?? activityAreaCivilDate(dependencies.now());
 
-      if (!(await dependencies.activityAreaCatalog.isActive(area))) return [];
+      const [active, profiles] = await Promise.all([
+        dependencies.activityAreaCatalog.isActive(area),
+        dependencies.store.getByActivityArea(area),
+      ]);
+      if (!active) return [];
 
-      return (await dependencies.store.getByActivityArea(area))
+      return profiles
         .filter(isPubliclyEligible)
         .sort((left, right) => {
           const leftHash = deterministicRotationScore(

@@ -11,32 +11,34 @@ import { ArrowLeft, ArrowRight, UserRound } from "lucide-react";
 import { IdentityAppLink, IdentityPublicImage } from "@/integrations/advertiser-identity/rendering";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
-import { BusinessClaimInvite, BusinessReferralPartners, IdentityAvatar } from "@tudomacae/advertiser-identity/presentation";
+import { BusinessAdministrationStatus, BusinessClaimInvite, BusinessReferralPartners, IdentityAvatar } from "@tudomacae/advertiser-identity/presentation";
 import { AdGrid } from "@/features/ads/components/AdGrid";
 import { listAdsByProfilePage } from "@/features/ads/actions/listAdsByProfile";
 import { AdvertiserContactList } from "@/features/advertiser-profile/components/AdvertiserContactList";
 import { BusinessNavigationFocusHeading } from "@/features/business/BusinessNavigationFocus";
-import { BusinessAdministrationStatus } from "@/features/business/BusinessAdministrationStatus";
 import { BusinessContestLink } from "@/features/business-claim/BusinessContestLink";
 import { BusinessFavorite } from "@/features/business-favorite/BusinessFavorite";
 import { businessReferralProgramVisible } from "@/integrations/advertiser-identity/businessReferralVisibility";
 import type { Category } from "@tudomacae/categories/model";
 import { getCategories } from "@/features/categories/actions/getCategories";
-import { resolveBusinessActivities } from "@/features/business/resolveBusinessActivities";
+import { resolveBusinessActivities } from "@tudomacae/advertiser-identity/resolveBusinessActivities";
 import { getBusinessReferralPartnersUseCase, getBusinessUseCase } from "@/packages/classifieds-api";
 import { businessCanonicalPath, businessClaimPath, businessMetadataDescription } from "@tudomacae/advertiser-identity/businessPresentation";
 import { connection } from "next/server";
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 import { Loading } from "@/components/ui/loading";
 import { createOpenGraph } from "@/lib/socialMetadata";
 
 type BusinessPageProps = PageProps<"/negocio/[id]/[slug]">;
 
+/** One read per request: metadata and the page body share it. */
+const readBusiness = cache((id: string) => getBusinessUseCase({ id }));
+
 export async function generateMetadata({ params }: BusinessPageProps): Promise<Metadata> {
   await connection();
   const { id } = await params;
   if (!isPublicAdProfileId(id)) notFound();
-  const business = await getBusinessUseCase({ id });
+  const business = await readBusiness(id);
   if (!business) return { title: "Negócio não encontrado | Tudo Macaé" };
   const title = `${business.title} em Macaé | Tudo Macaé`;
   const description = businessMetadataDescription(business);
@@ -69,7 +71,7 @@ export async function BusinessContent({ params, searchParams }: BusinessPageProp
   const query = await searchParams;
   const cursor = query.adCursor;
   const [business, categories, adPage] = await Promise.all([
-    getBusinessUseCase({ id }),
+    readBusiness(id),
     getCategories(),
     recoverAdPage(() => listAdsByProfilePage(id, cursor)),
   ]);

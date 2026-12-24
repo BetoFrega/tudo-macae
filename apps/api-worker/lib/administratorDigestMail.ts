@@ -1,4 +1,4 @@
-import type { AdministratorDigest, NoticeFailure } from "@tudomacae/advertiser-identity/administratorDigest";
+import type { AdministratorDigest, ClaimNoticeFailure, ModerationNoticeFailure, NoticeFailure } from "@tudomacae/advertiser-identity/administratorDigest";
 import { escapeHtml, type BusinessClaimMail } from "./businessClaimMail";
 
 /** Items listed per section; the administrative list holds the rest. */
@@ -10,11 +10,23 @@ type Section = { heading: string; lines: Line[]; list: Line };
 const counted = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 const oneLine = (title: string, fallback: string) => title.replace(/\s+/gu, " ").trim() || fallback;
 
-const undelivered: Record<NoticeFailure["audience"], (title: string) => string> = {
+const undelivered: Record<ClaimNoticeFailure["audience"], (title: string) => string> = {
   administrators: title => `O aviso de um pedido para assumir ${title} não chegou a algum administrador.`,
   claimant: title => `O aviso da decisão sobre ${title} não chegou a quem fez o pedido.`,
   owner: title => `O aviso sobre a contestação de ${title} não chegou ao dono atual.`,
 };
+
+const undeliveredModeration: Record<ModerationNoticeFailure["audience"], (title: string) => string> = {
+  administrators: title => `O aviso de um pedido de revisão sobre ${title} não chegou a algum administrador.`,
+  owner: title => `O aviso da decisão sobre ${title} não chegou ao dono.`,
+};
+const claims = { text: "Ver os pedidos", path: "/admin/reivindicacoes" };
+const history = { text: "Ver o histórico", path: "/admin/historico" };
+
+function failureLine(failure: NoticeFailure): Line {
+  if ("moderated" in failure) return { text: undeliveredModeration[failure.audience](oneLine(failure.moderated.title, failure.moderated.kind === "ad" ? "um anúncio" : "um negócio")), path: history.path };
+  return { text: undelivered[failure.audience](oneLine(failure.businessTitle, "um negócio")), path: `/admin/perfis/${encodeURIComponent(failure.businessId)}` };
+}
 
 function sectionsOf({ businesses, ads, noticeFailures }: AdministratorDigest): Section[] {
   return [
@@ -22,8 +34,8 @@ function sectionsOf({ businesses, ads, noticeFailures }: AdministratorDigest): S
       lines: businesses.map(({ id, title, claimable }) => ({ text: `${oneLine(title, "Negócio sem nome")}${claimable ? " (reivindicável)" : ""}`, path: `/admin/perfis/${encodeURIComponent(id)}` })) },
     { heading: counted(ads.length, "Anúncio novo", "Anúncios novos"), list: { text: "Ver todos os anúncios", path: "/admin/anuncios" },
       lines: ads.map(({ id, title, slug }) => ({ text: oneLine(title, "Anúncio sem título"), path: `/anuncio/${encodeURIComponent(id)}/${encodeURIComponent(slug || "-")}` })) },
-    { heading: counted(noticeFailures.length, "aviso não enviado", "avisos não enviados"), list: { text: "Ver os pedidos", path: "/admin/reivindicacoes" },
-      lines: noticeFailures.map(({ businessId, businessTitle, audience }) => ({ text: undelivered[audience](oneLine(businessTitle, "um negócio")), path: `/admin/perfis/${encodeURIComponent(businessId)}` })) },
+    { heading: counted(noticeFailures.length, "aviso não enviado", "avisos não enviados"), list: noticeFailures.every(failure => "moderated" in failure) ? history : claims,
+      lines: noticeFailures.map(failureLine) },
   ].filter(section => section.lines.length > 0);
 }
 

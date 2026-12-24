@@ -1,18 +1,27 @@
-import type { AdImage } from "@tudomacae/ads/types";
+import type { AdImage, ModerationHide } from "@tudomacae/ads/types";
 import { createHash } from "node:crypto";
 import { createAdAuthority } from "@tudomacae/ads/authority";
+import { isHideConcealed } from "@tudomacae/advertiser-identity/moderation";
 import { createPhotoPathPolicy } from "@tudomacae/classifieds-photos/paths";
 import { hasCompletedPublication, visibleAdImages } from "@tudomacae/ads/visibility";
 import type { ClassifiedsPersistence, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import { PersistenceConflict } from "@tudomacae/classifieds-persistence";
 import { allRecords, StoredClassifiedsDataError } from "./classifiedsSupport";
 import { data } from "./classifiedsAdsRecords";
+import { isNoticeWithheld, storedModeration } from "./classifiedsModeration";
 import { scheduleAdPhotoCleanup } from "./classifiedsAdCleanupJobs";
 
 export type ClassifiedsAdDependencies = {
   persistence: ClassifiedsPersistence; actorId: string; admin: boolean; emailVerified: boolean; now(): number; newId(): string;
+  /** Whether deleting someone else's ad asks for a reason, tells the owner and is recorded. */
+  moderationReleased?: (() => Promise<boolean>) | undefined;
 };
 export type ClassifiedsAdContext = ReturnType<typeof createClassifiedsAdContext>;
+
+/** Marks a hide the owner must not learn of, so the owner's reads omit it while its Negócio stays hidden without notice. */
+function concealing<T extends { moderation?: ModerationHide | undefined }>(ad: T, business: unknown): T {
+  return ad.moderation && isHideConcealed(ad.moderation, storedModeration(business)) ? { ...ad, moderation: { ...ad.moderation, noticeWithheld: true } } : ad;
+}
 
 /** Actor-scoped authorization, reads and cleanup intents shared by every ad store. */
 export function createClassifiedsAdContext(dependencies: ClassifiedsAdDependencies) {
@@ -23,7 +32,9 @@ export function createClassifiedsAdContext(dependencies: ClassifiedsAdDependenci
     const ad = data(record);
     const profile = ad.advertiserProfileId ? await tx.read("profile", ad.advertiserProfileId) : null;
     authority.authorize(ad, profile?.body ?? null, allowAdmin);
-    return ad;
+    const moderation = profile?.body.moderation;
+    // Read from the Negócio, never stored on the ad, so restoring it cannot leave ads behind.
+    return { ...(admin ? ad : concealing(ad, moderation)), ...(moderation === undefined || (!admin && isNoticeWithheld(moderation)) ? {} : { businessHidden: true }) };
   }
   async function readAll(query: Parameters<typeof persistence.page>[0]) {
     for (let attempt = 0; ; attempt++) {
@@ -47,7 +58,7 @@ export function createClassifiedsAdContext(dependencies: ClassifiedsAdDependenci
   async function cleanup(tx: Transaction, id: string, paths: string[]) {
     const candidates = [...new Set(paths)];
     if (candidates.length > 10) return handoffCleanup(tx, id, candidates);
-    for (const path of candidates) await scheduleAdPhotoCleanup(tx, id, path, now);
+    await Promise.all(candidates.map(path => scheduleAdPhotoCleanup(tx, id, path, now)));
   }
   async function urls(id: string, images: AdImage[]) {
     return Promise.all(images.map(async (image) => {
@@ -82,14 +93,12 @@ export function createClassifiedsAdContext(dependencies: ClassifiedsAdDependenci
     } };
   }
   async function listAds(query: Parameters<typeof persistence.page>[0]) {
-    const records = (await readAll(query)).items;
+    const records = (await readAll(query)).items.filter(record => hasCompletedPublication(data(record)));
     const reader = profileReader();
-    const values = [];
-    for (const record of records) if (hasCompletedPublication(data(record))) {
+    return Promise.all(records.map(async (record) => {
       const value = await authorize(record, reader);
-      values.push({ ...value, advertiserProfileId: value.advertiserProfileId ?? "", images: await urls(record.id, visibleAdImages(value.images)) });
-    }
-    return values;
+      return { ...value, advertiserProfileId: value.advertiserProfileId ?? "", images: await urls(record.id, visibleAdImages(value.images)) };
+    }));
   }
-  return { persistence, actorId, now, newId: () => dependencies.newId(), authority, paths, authorize, readAll, ownedAds, cleanup, urls, readAd, profileReader, listAds };
+  return { persistence, actorId, now, newId: () => dependencies.newId(), authority, paths, authorize, readAll, ownedAds, cleanup, urls, readAd, profileReader, listAds, moderationReleased: dependencies.moderationReleased };
 }

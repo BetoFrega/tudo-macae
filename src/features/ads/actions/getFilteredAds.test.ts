@@ -1,7 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { publicAdDiscovery } from "@/integrations/ads/publicDiscoveryProduction";
-import { getFilteredAds, getFilteredAdsPage } from "./getFilteredAds";
+import { getFilteredAdsPage } from "./getFilteredAds";
 
 vi.mock("next/cache", () => ({
   cacheLife: vi.fn(),
@@ -18,10 +18,10 @@ vi.mock("@/integrations/ads/publicDiscoveryProduction", async () => {
   return { publicAdDiscovery: discovery };
 });
 
-describe("getFilteredAds", () => {
+describe("getFilteredAdsPage", () => {
   test("rejects a cache-busting category/subcategory mismatch before entering the cache", async () => {
     vi.clearAllMocks();
-    await expect(getFilteredAds({ categoryId: "irrelevant", subcategoryId: "subcategory-1" })).rejects.toThrow("inválida");
+    await expect(getFilteredAdsPage({ categoryId: "irrelevant", subcategoryId: "subcategory-1" })).rejects.toThrow("inválida");
     expect(cacheLife).not.toHaveBeenCalled();
     expect(publicAdDiscovery.read).not.toHaveBeenCalled();
   });
@@ -31,9 +31,9 @@ describe("getFilteredAds", () => {
   });
 
   test("tags a category read with its category placement", async () => {
-    const result = await getFilteredAds({ categoryId: "category-1" });
+    const result = await getFilteredAdsPage({ categoryId: "category-1" });
 
-    expect(result).toEqual([]);
+    expect(result).toEqual({ items: [] });
     expect(cacheLife).toHaveBeenCalledOnce();
     expect(cacheLife).toHaveBeenCalledWith("minutes");
     expect(cacheTag).toHaveBeenCalledOnce();
@@ -42,12 +42,12 @@ describe("getFilteredAds", () => {
   });
 
   test("tags a subcategory read with its parent and specific placements", async () => {
-    const result = await getFilteredAds({
+    const result = await getFilteredAdsPage({
       categoryId: "category-1",
       subcategoryId: "subcategory-1",
     });
 
-    expect(result).toEqual([]);
+    expect(result).toEqual({ items: [] });
     expect(cacheLife).toHaveBeenCalledOnce();
     expect(cacheLife).toHaveBeenCalledWith("minutes");
     expect(cacheTag).toHaveBeenCalledOnce();

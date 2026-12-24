@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { authorizeCategoryManagement } from "./authorizeCategoryManagement";
+import { requireAdministrator } from "@/features/authentication/requireAdministrator";
 import { createCategory } from "./createCategory";
 import { createSubcategory } from "./createSubcategory";
 import { deleteCategory } from "./deleteCategory";
@@ -10,8 +10,8 @@ import { updateSubcategory } from "./updateSubcategory";
 
 vi.mock("next/cache", () => ({ updateTag: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
-vi.mock("./authorizeCategoryManagement", () => ({
-  authorizeCategoryManagement: vi.fn(),
+vi.mock("@/features/authentication/requireAdministrator", () => ({
+  requireAdministrator: vi.fn(),
 }));
 
 const input = {
@@ -35,7 +35,7 @@ describe("category mutation authorization", () => {
     ["seedCategories", () => seedCategories()],
   ])("stops %s before its mutation when authorization fails", async (_, action) => {
     const authorizationError = new Error("authorization failed");
-    vi.mocked(authorizeCategoryManagement).mockRejectedValueOnce(authorizationError);
+    vi.mocked(requireAdministrator).mockRejectedValueOnce(authorizationError);
 
     await expect(action()).rejects.toBe(authorizationError);
   });

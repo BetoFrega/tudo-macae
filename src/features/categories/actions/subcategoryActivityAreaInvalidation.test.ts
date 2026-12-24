@@ -6,8 +6,8 @@ import { deleteSubcategory } from "./deleteSubcategory";
 import { updateSubcategory } from "./updateSubcategory";
 
 vi.mock("next/cache", () => ({ updateTag: vi.fn() }));
-vi.mock("./authorizeCategoryManagement", () => ({
-  authorizeCategoryManagement: vi.fn(),
+vi.mock("@/features/authentication/requireAdministrator", () => ({
+  requireAdministrator: vi.fn(),
 }));
 vi.mock("@/packages/classifieds-api", () => ({
   deleteSubcategoryUseCase: vi.fn(),

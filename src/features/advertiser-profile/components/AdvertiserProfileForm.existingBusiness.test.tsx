@@ -93,7 +93,7 @@ test("a failed check lets the registration go on and is counted", async () => {
   expect(mocks.capture).toHaveBeenCalledWith("business_existing_page_check_failed", { source_surface: "catalog", failure: "request" });
 });
 
-test("declining and editing while creation waits for the check still sends the name that was checked", async () => {
+test("the name holds still while creation waits for the check, and declining then lets it be created", async () => {
   const user = open();
   await user.type(nameField(), "Pizzaria Sol");
   const region = await notice();
@@ -103,6 +103,7 @@ test("declining and editing while creation waits for the check still sends the n
   await waitFor(() => expect(request).toHaveBeenLastCalledWith("/api/negocios/sem-dono?nome=Pizzaria+Sol+B"));
   await user.click(within(region).getByRole("button", { name: "Não é o meu, continuar" }));
   await user.type(nameField(), "ar");
+  expect(nameField()).toHaveValue("Pizzaria Sol B");
   answer.resolve(Response.json([sol]));
   await waitFor(() => expect(mocks.create).toHaveBeenCalledOnce());
   expect((mocks.create.mock.calls[0]?.[0] as FormData).get("title")).toBe("Pizzaria Sol B");

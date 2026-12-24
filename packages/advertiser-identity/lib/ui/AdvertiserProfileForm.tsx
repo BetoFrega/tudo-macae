@@ -153,7 +153,7 @@ export default function AdvertiserProfileForm({
     setInvalidFields([]);
     setOperationError(null);
 
-    // Fields stay editable during the check below; only the values validated above are sent.
+    // Most fields stay editable during the check below; only the values validated above are sent.
     const values = form.getValues();
     const contacts = submittedContacts(values.contacts);
     const formData = profileFormData(values, contacts, submissionTarget());
@@ -268,7 +268,7 @@ export default function AdvertiserProfileForm({
               <p className="text-sm text-muted-foreground">Os dados já foram salvos. Conclua o envio da foto para voltar à edição.</p>
             )}
             <fieldset className="min-w-0 space-y-6" disabled={hasPendingPhotoUpload}>
-              {/* The warning belongs to a business: changing the type while creation waits for it would hide it unanswered. */}
+              {/* The type and the name stay put while creation waits for the check: changing either would hide the warning unanswered. */}
               <IdentityTypeChoiceField choice={identityType} disabled={loading} />
               <AdvertiserProfileSharedFields
                 categories={categories}
@@ -276,6 +276,7 @@ export default function AdvertiserProfileForm({
                 onProgrammaticChange={() => setInvalidFields([])}
                 {...pendingAreaSelection.fieldProps}
                 terminology={terminology}
+                titleReadOnly={loading}
                 titleNotice={!profileId && <ExistingBusinessNotice check={existingBusiness} categories={categories} />}
               />
             </fieldset>

@@ -31,6 +31,7 @@ export function AdvertiserProfileSharedFields({
   categories,
   terminology = "profile",
   titleNotice,
+  titleReadOnly = false,
   onPendingAreaSelectionChange,
   areaSelectorKey,
   autofillOwnerPhone = false,
@@ -40,6 +41,7 @@ export function AdvertiserProfileSharedFields({
   terminology?: ProfileTerminology;
   /** Rendered between the name and the next field. */
   titleNotice?: ReactNode;
+  titleReadOnly?: boolean;
   onPendingAreaSelectionChange?(pending: ActivityArea | null): void;
   /** A new key empties the selector. */
   areaSelectorKey?: number;
@@ -62,7 +64,7 @@ export function AdvertiserProfileSharedFields({
         render={({ field }) => (
           <FormItem>
             <FormLabel>{nameLabel(terminology)}</FormLabel>
-            <FormControl><Input placeholder="Ex: Coxinhas da Ju" {...field} /></FormControl>
+            <FormControl><Input placeholder="Ex: Coxinhas da Ju" readOnly={titleReadOnly} {...field} /></FormControl>
             <FormMessage />
           </FormItem>
         )}

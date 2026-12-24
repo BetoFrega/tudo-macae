@@ -62,7 +62,12 @@ export function OpenReportList({ groups, readAt }: { groups: OpenReportGroup[]; 
           >
             <div className="flex flex-wrap items-center gap-3">
               <h3 className="text-lg font-semibold wrap-anywhere">{title}</h3>
-              <Badge variant="outline">{states[group.state]}</Badge>
+              <Badge
+                variant="outline"
+                className="max-w-full shrink whitespace-normal"
+              >
+                {states[group.state]}
+              </Badge>
             </div>
             <ul
               aria-label={`Denúncias sobre ${title}`}

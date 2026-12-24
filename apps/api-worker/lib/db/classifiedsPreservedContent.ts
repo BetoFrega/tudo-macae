@@ -21,17 +21,17 @@ function publicCatalog(record: StoredRecord | null) {
 }
 
 type Reader = Pick<Transaction, "read" | "page">;
-/** What the page of the content shows. A Negócio takes its offering catalog and its 25 newest active ads along; `visible` leaves out the hidden ones, which are all of them while the Negócio itself is hidden. */
-async function publicContent(reader: Reader, kind: ModerationTargetKind, content: StoredRecord, visible: { publiclyVisible?: true } = {}) {
+/** What the page of the content shows. A Negócio takes its offering catalog and its 25 newest active ads along, also while it is hidden: a corrected report may arrive after the first one hid it. */
+async function publicContent(reader: Reader, kind: ModerationTargetKind, content: StoredRecord) {
   const [catalog, ads] = kind === "business"
-    ? await Promise.all([reader.read("catalog", content.id), reader.page({ kind: "ad", profileId: content.id, status: "active", ...visible, completedPublication: true, order: "createdDesc" }).then(page => page.items)])
+    ? await Promise.all([reader.read("catalog", content.id), reader.page({ kind: "ad", profileId: content.id, status: "active", withoutOwnHide: true, completedPublication: true, order: "createdDesc" }).then(page => page.items)])
     : [null, []];
   return { content: content.body, ...publicCatalog(catalog), ads: ads.map(({ id, body }) => ({ id, body })), photos: [content, ...ads].flatMap(photosOf) };
 }
 
 /** Copies the content in the commit that stores the report: the owner may edit or delete it right after. The texts of the oldest ads give way to `copyBytes`, never a photo. */
 export async function preserveContent(tx: Transaction, reportId: string, kind: ModerationTargetKind, content: StoredRecord, createdAt: number) {
-  const [found] = await Promise.all([publicContent(tx, kind, content, { publiclyVisible: true }), tx.read("audit", reportId, namespace)]);
+  const [found] = await Promise.all([publicContent(tx, kind, content), tx.read("audit", reportId, namespace)]);
   const total = found.ads.length;
   const copy = () => jsonValue({ targetKind: kind, targetId: content.id, ...found, ...(found.ads.length < total ? { partial: true } : {}), createdAt });
   while (found.ads.length && byteLength(JSON.stringify(copy())) > copyBytes) found.ads.pop();

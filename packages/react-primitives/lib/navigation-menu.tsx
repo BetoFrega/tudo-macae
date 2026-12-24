@@ -61,7 +61,7 @@ const navigationMenuTriggerStyle = cva(
     outline-none
     hover:bg-accent hover:text-accent-foreground
     focus:bg-accent focus:text-accent-foreground
-    focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1
+    focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-1
     disabled:pointer-events-none disabled:opacity-50
     data-[state=open]:bg-accent/50 data-[state=open]:text-accent-foreground
     data-[state=open]:hover:bg-accent
@@ -166,7 +166,7 @@ function NavigationMenuLink({
           flex flex-col gap-1 rounded-sm p-2 text-sm transition-all outline-none
           hover:bg-accent hover:text-accent-foreground
           focus:bg-accent focus:text-accent-foreground
-          focus-visible:ring-[3px] focus-visible:ring-ring/50
+          focus-visible:ring-[3px] focus-visible:ring-ring
           focus-visible:outline-1
           data-[active=true]:bg-accent/50
           data-[active=true]:text-accent-foreground

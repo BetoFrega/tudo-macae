@@ -47,9 +47,10 @@ export function DraftedProfileForm({ profileId, initialData, ...form }: ProfileF
       initialData={withDraft(initialData, draft)}
       {...(photo ? { chosenPhoto: photo } : {})}
       savedPath={`/minha-conta/perfis/${profileId}/concluido?origem=rascunho`}
-      onSaved={() => {
+      onSaved={(photo) => {
         setSaved(true);
-        change({ description: undefined, contacts: undefined });
+        discard();
+        change({ photo });
       }}
       onFinished={() => {
         discard();

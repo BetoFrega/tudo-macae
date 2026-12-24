@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { categories, mocks } from "@/features/advertiser-profile/components/AdvertiserProfileFormMocks";
+import * as image from "@tudomacae/media/imageProcessing";
 import { DraftedProfileForm } from "./DraftedProfileForm";
 
 const key = "tudo-macae:page-draft:v1:business";
@@ -59,6 +60,29 @@ test("when the photo fails, only it stays kept, and the draft counts as publishe
   await userEvent.click(screen.getByRole("button", { name: "Tentar enviar foto novamente" }));
   await waitFor(() => expect(published()).toHaveLength(1));
   expect(window.localStorage).toHaveLength(0);
+});
+
+test("a photo chosen in the form takes the place of the drafted one when its upload fails", async () => {
+  mocks.update.mockResolvedValue({ success: true, revision: 4 });
+  mocks.upload.mockResolvedValue({ success: false, reason: "upload_failed", error: "tente de novo" });
+  const other = new File(["outra foto"], "outra.jpg", { type: "image/jpeg" });
+  vi.mocked(image.validateImageFile).mockReturnValue({ isValid: true });
+  vi.mocked(image.processImage).mockResolvedValue(other);
+  const chosen = "data:image/jpeg;base64,outra";
+  vi.stubGlobal("FileReader", class {
+    result = chosen;
+    onloadend: (() => void) | null = null;
+    readAsDataURL() {
+      this.onloadend?.();
+    }
+  });
+  const { container } = open();
+  await userEvent.upload(container.querySelector<HTMLInputElement>("input[type=file]")!, other);
+  await userEvent.click(screen.getByRole("button", { name: /^Salvar/u }));
+
+  expect(await screen.findByText(/a foto não foi enviada/u)).toBeVisible();
+  expect(JSON.parse(window.localStorage.getItem(key)!)).toEqual({ photo: chosen });
+  vi.unstubAllGlobals();
 });
 
 test("the draft cannot be erased while it is being published", async () => {

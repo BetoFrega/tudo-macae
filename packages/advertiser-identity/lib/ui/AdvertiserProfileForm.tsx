@@ -44,8 +44,8 @@ interface AdvertiserProfileFormProps {
   chosenPhoto?: ChosenPhoto;
   /** Where a saved edit leads, instead of the list of profiles. */
   savedPath?: string;
-  /** The data is saved; the photo may still be on its way. */
-  onSaved?: () => void;
+  /** The data is saved; `pendingPhoto`, the preview of a photo chosen for this save, is still on its way. */
+  onSaved?: (pendingPhoto: string | undefined) => void;
   /** The save is over, photo included. */
   onFinished?: () => void;
   /** Opens the form; its controls stop while the form saves. */
@@ -204,7 +204,7 @@ export default function AdvertiserProfileForm({
   async function persist(formData: FormData, contactCount: number) {
     const saved = await saveProfile(formData);
     if (!saved) return;
-    onSaved?.();
+    onSaved?.((photoFile && photoPreview) || undefined);
     let photoUploadFailed = false;
     if (photoFile && saved.profileId) {
       photoUploadFailed = !await uploadPhoto({ profileId: saved.profileId, revision: saved.revision });

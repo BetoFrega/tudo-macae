@@ -1,0 +1,26 @@
+// @vitest-environment jsdom
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, test, vi } from "vitest";
+import { OffersConsentSwitch } from "./OffersConsentSwitch";
+
+const mocks = vi.hoisted(() => ({ changeOffersConsent: vi.fn() }));
+vi.mock("./actions", () => ({ changeOffersConsent: mocks.changeOffersConsent }));
+
+test("while saving, the switch keeps the keyboard focus and ignores repeated presses", async () => {
+  let answer: (value: { status: "saved"; granted: boolean }) => void = () => {};
+  mocks.changeOffersConsent.mockReturnValue(new Promise((resolve) => {
+    answer = resolve;
+  }));
+  const user = userEvent.setup();
+  render(<OffersConsentSwitch granted={false} />);
+  const control = screen.getByRole("switch", { name: "Receber ofertas e promoções por e-mail" });
+  await user.click(control);
+  await user.keyboard(" ");
+  expect(control).toHaveFocus();
+  expect(control).toHaveAttribute("aria-disabled", "true");
+  expect(mocks.changeOffersConsent.mock.calls).toEqual([[true, "preferences"]]);
+  answer({ status: "saved", granted: true });
+  expect(await screen.findByText("Pronto: você vai receber ofertas e promoções por e-mail.")).toBeVisible();
+  expect(control).toHaveAttribute("aria-checked", "true");
+});

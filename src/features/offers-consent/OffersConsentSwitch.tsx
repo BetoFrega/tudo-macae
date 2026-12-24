@@ -43,15 +43,18 @@ export function OffersConsentSwitch({ granted: initial }: { granted: boolean }) 
           aria-checked={granted}
           aria-labelledby="offers-consent-label"
           aria-describedby="offers-consent-hint"
-          disabled={saving}
+          // Not `disabled`: that would drop the keyboard focus while saving.
+          aria-disabled={saving}
           aria-busy={saving}
-          onClick={() => void toggle()}
+          onClick={() => {
+            if (!saving) void toggle();
+          }}
           className={`
             relative inline-flex h-11 w-18 shrink-0 items-center rounded-full
             border-2 border-transparent transition-colors
             focus-visible:outline-2 focus-visible:outline-offset-2
             focus-visible:outline-ring
-            disabled:opacity-60
+            aria-disabled:opacity-60
             ${granted ? "bg-primary" : "bg-muted-foreground/40"}
           `}
         >

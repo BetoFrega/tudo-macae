@@ -88,7 +88,7 @@ test.describe("Business Profile Photo Upload", () => {
     });
 
     await test.step("Criar perfil com foto", async () => {
-      await form.getByLabel("Título do Perfil").fill(profileName);
+      await form.getByLabel("Nome").fill(profileName);
       await form
         .getByLabel("Descrição (Opcional)")
         .fill("Perfil de teste com foto");
@@ -100,7 +100,7 @@ test.describe("Business Profile Photo Upload", () => {
       );
       await form.getByRole("radio", { name: "Um negócio", exact: true }).check();
 
-      await click(form.getByRole("button", { name: "Criar Perfil" }));
+      await click(form.getByRole("button", { name: "Salvar cadastro" }));
 
       await expect(page).toHaveURL(/.*\/minha-conta\/perfis$/);
       await expect(
@@ -216,7 +216,7 @@ test.describe("Business Profile Photo Upload", () => {
       });
 
       const updatedProfileName = `Perfil - ${makeRandomString()}`;
-      await form.getByLabel("Título do Perfil").fill(updatedProfileName);
+      await form.getByLabel("Nome").fill(updatedProfileName);
       await click(form.getByRole("button", { name: "Salvar Alterações" }));
 
       await expect(page).toHaveURL(/.*\/minha-conta\/perfis$/);

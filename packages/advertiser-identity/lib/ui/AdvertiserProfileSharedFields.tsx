@@ -10,6 +10,7 @@ import { Input } from "@tudomacae/react-primitives/input";
 import { Textarea } from "@tudomacae/react-primitives/textarea";
 import { formatPhoneNumber } from "../../phonePresentation";
 import type { ActivityArea } from "../../model";
+import { nameLabel, type ProfileTerminology } from "./advertiserProfileFormValues";
 import { ActivityAreaSelector, type ActivityAreaCategory } from "./ActivityAreaSelector";
 
 export interface AdvertiserProfileSharedValues extends FieldValues {
@@ -35,7 +36,7 @@ export function AdvertiserProfileSharedFields({
   onProgrammaticChange,
 }: {
   categories: ActivityAreaCategory[];
-  terminology?: "profile" | "business";
+  terminology?: ProfileTerminology;
   onPendingAreaSelectionChange?(pending: ActivityArea | null): void;
   /** A new key empties the selector. */
   areaSelectorKey?: number;
@@ -57,7 +58,7 @@ export function AdvertiserProfileSharedFields({
         name="title"
         render={({ field }) => (
           <FormItem>
-            <FormLabel>{terminology === "business" ? "Nome do negócio" : "Título do Perfil"}</FormLabel>
+            <FormLabel>{nameLabel(terminology)}</FormLabel>
             <FormControl><Input placeholder="Ex: Coxinhas da Ju" {...field} /></FormControl>
             <FormMessage />
           </FormItem>

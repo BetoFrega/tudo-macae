@@ -6,11 +6,11 @@ export class UserSidebar extends BasePage {
   }
 
   async clickMyAds() {
-    await this.clickNavLink("Meus Anúncios");
+    await this.clickNavLink("Meus anúncios");
   }
 
   async clickMyProfiles() {
-    await this.clickNavLink("Meus Perfis");
+    await this.clickNavLink("Meus negócios");
   }
 
   async clickAdminPanel() {
@@ -32,11 +32,11 @@ export class UserSidebar extends BasePage {
   }
 
   get myAdsLink() {
-    return this.getByRole("link", { name: "Meus Anúncios" });
+    return this.getByRole("link", { name: "Meus anúncios" });
   }
 
   get myProfilesLink() {
-    return this.getByRole("link", { name: "Meus Perfis" });
+    return this.getByRole("link", { name: "Meus negócios" });
   }
 
   get logoutButton() {

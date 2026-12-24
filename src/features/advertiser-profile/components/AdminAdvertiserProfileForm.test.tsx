@@ -85,7 +85,7 @@ test("keeps a partial photo upload failure visible without navigating away", asy
 
   await waitFor(() => expect(mocks.upload).toHaveBeenCalledWith("profile", 3, expect.any(FormData)));
   expect(screen.getByText("O Perfil foi salvo, mas a foto não foi enviada: falhou")).toBeVisible();
-  expect(screen.getByLabelText("Título do Perfil")).toBeDisabled();
+  expect(screen.getByLabelText("Nome")).toBeDisabled();
   expect(mocks.push).not.toHaveBeenCalled();
   expect(mocks.refresh).not.toHaveBeenCalled();
 
@@ -106,7 +106,7 @@ test("a refused photo leaves the saved profile ready for another save", async ()
   const form = (data: typeof initialData) => <AdminAdvertiserProfileForm initialData={data} profileId="profile" categories={categories} />;
   const { rerender } = render(form(initialData));
   const user = userEvent.setup();
-  const title = screen.getByLabelText("Título do Perfil");
+  const title = screen.getByLabelText("Nome");
   await user.clear(title);
   await user.type(title, "Oficina nova");
   await user.upload(document.querySelector("input[type=\"file\"]") as HTMLInputElement, photo);

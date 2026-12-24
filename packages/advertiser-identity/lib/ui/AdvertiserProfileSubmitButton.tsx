@@ -23,7 +23,7 @@ function editingLabel(operationError: ProfileOperationError | null) {
 }
 
 function creationLabel(creationSource: "catalog" | undefined, operationError: ProfileOperationError | null) {
-  if (creationSource !== "catalog") return "Criar Perfil";
+  if (creationSource !== "catalog") return "Salvar cadastro";
   return operationError === "technical" ? "Tentar salvar novamente" : "Criar negócio";
 }
 

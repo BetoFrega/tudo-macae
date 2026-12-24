@@ -87,7 +87,7 @@ test("conta migrada preserva titularidade e papéis após recuperação", async 
     await page.goto("/minha-conta/perfis");
     await expect(
       pageObject(page).getByText(
-        "Você ainda não tem nenhum perfil de anunciante.",
+        "Você ainda não tem nenhum negócio. Crie o primeiro para aparecer no catálogo e publicar anúncios.",
         { exact: true },
       ),
     ).toHaveCount(0);

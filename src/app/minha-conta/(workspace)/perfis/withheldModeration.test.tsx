@@ -31,7 +31,7 @@ async function show(page: ReactNode) {
   document.body.innerHTML = await new Response(prelude).text();
 }
 
-const list = async () => show(await AdvertiserProfilesPage());
+const list = (salvo?: string) => show(<AdvertiserProfilesPage params={Promise.resolve({})} searchParams={Promise.resolve(salvo ? { salvo } : {})} />);
 const completion = () => show(<BusinessCompletionPage params={Promise.resolve({ profileId: profile.id })} searchParams={Promise.resolve({})} />);
 
 test("a Negócio hidden without notice reaches its owner with no missing requirement and no catalog claim", async () => {
@@ -51,4 +51,11 @@ test("an incomplete Negócio still names what is missing", async () => {
   expect(document.body).toHaveTextContent(/Para aparecer no catálogo, falta: .*contato/u);
   await completion();
   expect(document.body).toHaveTextContent(/ainda não aparece no catálogo\. Falta: .*contato/u);
+});
+
+test("the list confirms a save only on arrival from the form", async () => {
+  await list();
+  expect(document.body).not.toHaveTextContent("Cadastro salvo.");
+  await list("1");
+  expect(document.body).toHaveTextContent("Cadastro salvo.");
 });

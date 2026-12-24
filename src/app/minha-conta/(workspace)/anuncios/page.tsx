@@ -12,7 +12,7 @@ export default async function MyAdsPage() {
     <main className="container mx-auto px-4 py-8">
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Meus Anúncios</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Meus anúncios</h1>
           <p className="mt-2 text-muted-foreground">
             Gerencie seus anúncios publicados
           </p>
@@ -20,7 +20,7 @@ export default async function MyAdsPage() {
         <Button asChild>
           <Link href="/publicar">
             <PlusCircle className="mr-2 size-4" />
-            Novo Anúncio
+            Novo anúncio
           </Link>
         </Button>
       </div>

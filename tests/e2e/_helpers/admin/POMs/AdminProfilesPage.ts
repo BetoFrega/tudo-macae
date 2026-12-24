@@ -82,7 +82,7 @@ export class AdminProfilesPage extends BasePage {
   }
 
   get titleInput() {
-    return this.getByLabel("Título do Perfil", { exact: true });
+    return this.getByLabel("Nome", { exact: true });
   }
 
   get descriptionInput() {

@@ -118,7 +118,7 @@ test("Jornada: login real, navegação da conta, logout e recuperação de senha
   await test.step("A navegação por teclado começa em ação útil e retorna ao acionador", async () => {
     const trigger = pageObject(page).getByRole("button", { name: "Minha conta", exact: true }).filter({ visible: true });
     const firstLink = userSidebar.getByRole("link", { name: "Cadastre seu negócio ou serviço", exact: true });
-    const secondLink = userSidebar.getByRole("link", { name: "Criar Anúncio", exact: true });
+    const secondLink = userSidebar.getByRole("link", { name: "Criar anúncio", exact: true });
 
     await page.keyboard.press("Escape");
     await expect(trigger).toBeFocused();
@@ -146,14 +146,14 @@ test("Jornada: login real, navegação da conta, logout e recuperação de senha
     await expect(trigger).toBeFocused();
   });
 
-  await test.step("Navegar para Meus Anúncios", async () => {
+  await test.step("Navegar para Meus anúncios", async () => {
     await userSidebar.clickMyAds();
     await expect(page).toHaveURL(
       url => url.pathname === "/minha-conta/anuncios",
     );
   });
 
-  await test.step("Navegar para Meus Perfis", async () => {
+  await test.step("Navegar para Meus negócios", async () => {
     await page.goto("/");
     await userSidebar.open();
     await userSidebar.clickMyProfiles();

@@ -6,7 +6,7 @@ import { click, waitForHydration } from "../_helpers/click";
 import { slugify } from "@tudomacae/text-normalization/slugify";
 
 // The card's title and status must reflow without hiding its actions.
-test("Meus Perfis reflows long content and keeps catalogue and edit actions keyboard accessible", async ({
+test("Meus negócios reflows long content and keeps catalogue and edit actions keyboard accessible", async ({
   page, authentication, userCredentials, adProfileFixture,
 }) => {
   const longTitle = `Ateliê ${makeRandomString()} ${"MóveisSobMedida".repeat(8)}`.slice(0, 100);
@@ -22,7 +22,7 @@ test("Meus Perfis reflows long content and keeps catalogue and edit actions keyb
   await expect(surface.getByRole("main")).toHaveCount(1);
   const completeCard = surface.getByRole("article", { name: adProfileFixture.title, exact: true }).filter({ visible: true });
   const incompleteCard = surface.getByRole("article", { name: longTitle, exact: true }).filter({ visible: true });
-  const createLink = surface.getByRole("link", { name: "Criar Novo Perfil", exact: true }).filter({ visible: true });
+  const createLink = surface.getByRole("link", { name: "Criar negócio", exact: true }).filter({ visible: true });
   const completeLink = incompleteCard.getByRole("link", { name: `Completar cadastro: ${longTitle}`, exact: true });
   const publicLink = completeCard.getByRole("link", { name: `Ver negócio: ${adProfileFixture.title}`, exact: true });
   await expect(completeCard.getByText("Visível no catálogo", { exact: true })).toBeVisible();
@@ -61,14 +61,14 @@ test("Meus Perfis reflows long content and keeps catalogue and edit actions keyb
   await expect(surface.getByRole("main")).toHaveCount(1);
 });
 
-test("Meus Perfis empty state keeps the create action available on mobile", async ({ page, authentication, userCredentials }) => {
+test("Meus negócios empty state keeps the create action available on mobile", async ({ page, authentication, userCredentials }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await authentication.login(userCredentials);
   await page.goto("/minha-conta/perfis");
   const surface = pageObject(page);
   await expect(surface.getByRole("main")).toHaveCount(1);
-  await expect(surface.getByText("Você ainda não tem nenhum perfil de anunciante.", { exact: true }).filter({ visible: true })).toBeVisible();
-  const createLink = surface.getByRole("link", { name: "Criar Novo Perfil", exact: true }).filter({ visible: true });
+  await expect(surface.getByText("Você ainda não tem nenhum negócio. Crie o primeiro para aparecer no catálogo e publicar anúncios.", { exact: true }).filter({ visible: true })).toBeVisible();
+  const createLink = surface.getByRole("link", { name: "Criar negócio", exact: true }).filter({ visible: true });
   await expect(createLink).toHaveAttribute("href", "/minha-conta/perfis/novo");
   await page.screenshot({ path: test.info().outputPath("profiles-empty-mobile.png"), fullPage: true });
   await waitForHydration(createLink);
@@ -79,9 +79,9 @@ test("Meus Perfis empty state keeps the create action available on mobile", asyn
   await expect(surface.getByRole("main")).toHaveCount(1);
   const title = `Perfil próprio ${makeRandomString()}`;
   const form = surface.locator("form").filter({ visible: true });
-  await form.getByLabel("Título do Perfil").fill(title);
+  await form.getByLabel("Nome").fill(title);
   await form.getByRole("radio", { name: "Um negócio", exact: true }).check();
-  await click(form.getByRole("button", { name: "Criar Perfil", exact: true }));
+  await click(form.getByRole("button", { name: "Salvar cadastro", exact: true }));
   await expect(page).toHaveURL(/\/minha-conta\/perfis$/);
   const card = surface.getByRole("article", { name: title, exact: true }).filter({ visible: true });
   await expect(card.getByRole("heading", { name: title, level: 2, exact: true })).toBeVisible();
@@ -89,11 +89,11 @@ test("Meus Perfis empty state keeps the create action available on mobile", asyn
   await completeLink.focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/minha-conta\/perfis\/[^/]+\/editar$/);
-  await expect(surface.getByLabel("Título do Perfil").filter({ visible: true })).toHaveValue(title);
+  await expect(surface.getByLabel("Nome").filter({ visible: true })).toHaveValue(title);
 });
 
 // One journey: trashing and restoring change the same profile, ad and public pages in sequence.
-test("Meus Perfis moves a profile with its ads to the trash and restores both", async ({
+test("Meus negócios moves a profile with its ads to the trash and restores both", async ({
   page, authentication, userCredentials, adProfileFixture, adFixture,
 }) => {
   const title = adProfileFixture.title;

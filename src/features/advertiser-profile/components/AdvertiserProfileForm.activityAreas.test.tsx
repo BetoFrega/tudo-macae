@@ -48,12 +48,12 @@ test("keeps selected activity areas while choosing another category", async () =
 test("saves a complete selection that was not added to the list", async () => {
   const user = userEvent.setup();
   render(<AdvertiserProfileForm categories={categories} identityTypes={{ personalAvailable: true }} />);
-  await user.type(screen.getByLabelText("Título do Perfil"), "Perfil com área");
+  await user.type(screen.getByLabelText("Nome"), "Perfil com área");
   await user.click(screen.getByRole("radio", { name: "Um negócio" }));
   await user.selectOptions(screen.getByLabelText("Categoria da área de atuação"), "category");
   await user.selectOptions(screen.getByLabelText("Subcategoria da área de atuação"), "subcategory");
 
-  await user.click(screen.getByRole("button", { name: "Criar Perfil" }));
+  await user.click(screen.getByRole("button", { name: "Salvar cadastro" }));
 
   await waitFor(() => expect(mocks.create).toHaveBeenCalled());
   const submitted = vi.mocked(mocks.create).mock.calls.at(-1)?.[0] as FormData;
@@ -75,10 +75,10 @@ test("a selection included by a refused save joins the list once", async () => {
 test("allows a partial draft with only a category selected", async () => {
   const user = userEvent.setup();
   render(<AdvertiserProfileForm categories={categories} identityTypes={{ personalAvailable: true }} />);
-  await user.type(screen.getByLabelText("Título do Perfil"), "Perfil parcial");
+  await user.type(screen.getByLabelText("Nome"), "Perfil parcial");
   await user.click(screen.getByRole("radio", { name: "Um negócio" }));
   await user.selectOptions(screen.getByLabelText("Categoria da área de atuação"), "category");
-  await user.click(screen.getByRole("button", { name: "Criar Perfil" }));
+  await user.click(screen.getByRole("button", { name: "Salvar cadastro" }));
   await waitFor(() => expect(mocks.create).toHaveBeenCalled());
   const submitted = vi.mocked(mocks.create).mock.calls.at(-1)?.[0] as FormData;
   expect(JSON.parse(String(submitted.get("activityAreas")))).toEqual([]);

@@ -126,7 +126,7 @@ describe("AdForm advertiser profile", () => {
     );
 
     expect(screen.getByRole("heading", { name: "Anunciante sem perfil disponível" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Criar Perfil" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Salvar cadastro" })).not.toBeInTheDocument();
   });
 
   it("does not render profile select when there is exactly one profile", () => {

@@ -1,7 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { revalidateTag, updateTag } from "next/cache";
+import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { authorizeCategoryManagement } from "./authorizeCategoryManagement";
 import { createManagedCategoryUseCase } from "@/packages/classifieds-api";
@@ -19,7 +19,6 @@ export async function createCategory(params: CreateCategoryInput): Promise<{
       ...(params.icon ? { icon: params.icon } : { icon: undefined }),
       idempotencyKey: randomUUID(),
     });
-    revalidateTag("categories", "max");
     updateTag("categories");
   }
   catch (error) {

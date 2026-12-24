@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidateTag, updateTag } from "next/cache";
+import { updateTag } from "next/cache";
 import { authorizeCategoryManagement } from "./authorizeCategoryManagement";
 import { updateSubcategoryUseCase } from "@/packages/classifieds-api";
 import type { UpdateSubcategoryInput } from "@tudomacae/categories/validation";
@@ -11,7 +11,6 @@ export async function updateSubcategory(params: UpdateSubcategoryInput) {
 
   try {
     await updateSubcategoryUseCase(params);
-    revalidateTag("categories", "max");
     updateTag("categories");
     invalidateActivityAreaAdvertisers([params]);
     return { success: true };

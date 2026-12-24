@@ -3,7 +3,7 @@ import { updateTag } from "next/cache";
 import { deleteCategoryUseCase } from "@/packages/classifieds-api";
 import { deleteCategory } from "./deleteCategory";
 
-vi.mock("next/cache", () => ({ revalidateTag: vi.fn(), updateTag: vi.fn() }));
+vi.mock("next/cache", () => ({ updateTag: vi.fn() }));
 vi.mock("./authorizeCategoryManagement", () => ({ authorizeCategoryManagement: vi.fn() }));
 vi.mock("@/packages/classifieds-api", () => ({ deleteCategoryUseCase: vi.fn() }));
 

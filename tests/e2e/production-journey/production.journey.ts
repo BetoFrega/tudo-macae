@@ -92,8 +92,7 @@ test("visitante busca um negócio e encontra o contato", async ({ page }) => {
   await isolate(page);
   await page.goto("/");
   await shot(page, "visitante-01-inicio");
-  await click(page.getByRole("button", { name: /buscar/iu }).or(page.getByRole("link", { name: /buscar/iu })).first());
-  const search = page.getByRole("searchbox").or(page.getByRole("textbox", { name: /busca/iu })).first();
+  const search = page.getByRole("searchbox").filter({ visible: true }).first();
   await search.fill("pizzaria");
   await search.press("Enter");
   const result = page.locator("main [aria-labelledby='site-search-results-title'] a[href^='/negocio/']").filter({ visible: true }).first();

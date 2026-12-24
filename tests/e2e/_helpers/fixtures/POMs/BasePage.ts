@@ -108,6 +108,6 @@ export class BasePage {
   }
 
   get forbiddenMessage() {
-    return this.getByText("Você não tem permissão para ver essa página.");
+    return this.getByText("Sua conta não tem permissão para abrir este endereço.");
   }
 }

@@ -47,7 +47,7 @@ const publicSourceUrlSchema = z
 export const advertiserProfileRecordSchema = z.object({
   title: z
     .string()
-    .min(1, "Título é obrigatório")
+    .min(1, "O nome é obrigatório")
     .max(100, "O nome deve ter menos de 100 caracteres"),
   description: z
     .string()

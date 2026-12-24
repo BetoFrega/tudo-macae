@@ -110,7 +110,7 @@ const UserProfiles = async () => {
         >
           <Users aria-hidden="true" className="size-8 text-muted-foreground" />
           <p className="max-w-sm leading-relaxed text-muted-foreground">
-            Você ainda não tem nenhum negócio. Crie o primeiro para aparecer no catálogo e publicar anúncios.
+            Você ainda não tem nenhum cadastro. Crie seu negócio ou perfil pessoal para publicar anúncios.
           </p>
         </div>
       )}

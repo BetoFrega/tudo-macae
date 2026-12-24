@@ -20,6 +20,8 @@ test("mobile menu reaches a category", async ({ page, categoryFixture, loginPage
   const publishCta = mobile.getByRole("main").locator("[data-homepage-publish-cta]");
   const publishLink = publishCta.getByRole("link", { name: "Anunciar grátis", exact: true });
   const captureCta = async (name: string) => {
+    // Buttons animate their height when the text size changes; measuring before that ends moves the CTA between the two readings.
+    await expect.poll(() => page.evaluate(() => document.getAnimations().filter(item => item instanceof CSSTransition && item.playState === "running").length)).toBe(0);
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     const initial = await mobile.getByRole("banner").evaluate((header) => {
@@ -28,7 +30,7 @@ test("mobile menu reaches a category", async ({ page, categoryFixture, loginPage
         return { top: bounds.top, bottom: bounds.bottom, height: bounds.height };
       };
       const cta = document.querySelector("[data-homepage-publish-cta]");
-      const heading = cta?.querySelector("h3");
+      const heading = cta?.querySelector("h2");
       const link = cta?.querySelector("a");
       if (!header || !cta || !heading || !link) throw new Error("CTA screenshot landmarks are missing");
       return {
@@ -46,7 +48,7 @@ test("mobile menu reaches a category", async ({ page, categoryFixture, loginPage
     const scrollY = Math.max(0, initial.heading.top - initial.header.bottom - 16);
     await page.evaluate(position => window.scrollTo({ top: position, behavior: "instant" }), scrollY);
     const positioned = await mobile.getByRole("banner").evaluate((header) => {
-      const heading = document.querySelector("[data-homepage-publish-cta] h3");
+      const heading = document.querySelector("[data-homepage-publish-cta] h2");
       if (!header || !heading) throw new Error("CTA viewport landmarks are missing");
       return {
         scrollY: window.scrollY,
@@ -73,7 +75,7 @@ test("mobile menu reaches a category", async ({ page, categoryFixture, loginPage
       const grid = element.parentElement;
       if (!grid) return false;
       const gridChildren = [...grid.children];
-      const ctaContent = [element, ...element.querySelectorAll<HTMLElement>("h3, p, a, button")];
+      const ctaContent = [element, ...element.querySelectorAll<HTMLElement>("h2, p, a, button")];
       const inViewport = [grid, ...gridChildren, ...ctaContent].every((item) => {
         const bounds = item.getBoundingClientRect();
         return bounds.left >= 0 && bounds.right <= innerWidth + 1;

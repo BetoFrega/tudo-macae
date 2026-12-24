@@ -117,7 +117,7 @@ export function createAccountAccess(dependencies: AccountAccessDependencies) {
         ? { success: true }
         : {
             success: false,
-            error: "Ocorreu um erro ao enviar o email de redefinição de senha.",
+            error: "Ocorreu um erro ao enviar o e-mail de redefinição de senha.",
           };
     },
     async resetPassword(code: string, password: string) {

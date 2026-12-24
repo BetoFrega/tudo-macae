@@ -67,7 +67,7 @@ test("Meus negócios empty state keeps the create action available on mobile", a
   await page.goto("/minha-conta/perfis");
   const surface = pageObject(page);
   await expect(surface.getByRole("main")).toHaveCount(1);
-  await expect(surface.getByText("Você ainda não tem nenhum negócio. Crie o primeiro para aparecer no catálogo e publicar anúncios.", { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(surface.getByText("Você ainda não tem nenhum cadastro. Crie seu negócio ou perfil pessoal para publicar anúncios.", { exact: true }).filter({ visible: true })).toBeVisible();
   const createLink = surface.getByRole("link", { name: "Criar negócio", exact: true }).filter({ visible: true });
   await expect(createLink).toHaveAttribute("href", "/minha-conta/perfis/novo");
   await page.screenshot({ path: test.info().outputPath("profiles-empty-mobile.png"), fullPage: true });

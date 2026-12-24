@@ -31,7 +31,7 @@ test.describe("User Registration", () => {
     await test.step("Verificar que cadastro não cria perfil de anunciante automaticamente", async () => {
       await page.goto("/minha-conta/perfis");
       await expect(
-        pageObject(page).getByText("Você ainda não tem nenhum negócio. Crie o primeiro para aparecer no catálogo e publicar anúncios.", { exact: true }).filter({ visible: true }),
+        pageObject(page).getByText("Você ainda não tem nenhum cadastro. Crie seu negócio ou perfil pessoal para publicar anúncios.", { exact: true }).filter({ visible: true }),
       ).toBeVisible();
       await expect(pageObject(page).getByRole("link", { name: "Criar negócio", exact: true }).filter({ visible: true })).toHaveAttribute("href", "/minha-conta/perfis/novo");
     });

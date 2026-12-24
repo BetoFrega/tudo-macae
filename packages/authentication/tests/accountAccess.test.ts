@@ -128,7 +128,7 @@ test("password recovery preserves validation, provider errors and the recovered 
     await access.requestPasswordResetEmail({ email: "ana@example.com" }),
   ).toEqual({
     success: false,
-    error: "Ocorreu um erro ao enviar o email de redefinição de senha.",
+    error: "Ocorreu um erro ao enviar o e-mail de redefinição de senha.",
   });
   expect(await access.resetPassword("code", "Password123!")).toEqual({
     success: false,

@@ -59,6 +59,8 @@ test("saves a complete selection the admin did not add to the list", async () =>
   await user.selectOptions(screen.getByLabelText("Subcategoria da área de atuação"), "snacks");
   await user.click(screen.getByRole("button", { name: "Salvar Alterações" }));
   await waitFor(() => expect(mocks.update).toHaveBeenCalled());
+  const submitted = mocks.update.mock.lastCall?.[1] as FormData;
+  expect(JSON.parse(String(submitted.get("activityAreas")))).toContainEqual({ categoryId: "food", subcategoryId: "snacks" });
 });
 
 test("keeps a partial photo upload failure visible without navigating away", async () => {

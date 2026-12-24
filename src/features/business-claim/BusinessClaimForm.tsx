@@ -58,7 +58,7 @@ function useClaimSubmission(businessId: string) {
     startTransition(() => action(prepared));
   }
   const errors: BusinessClaimFieldErrors = { ...(state.status === "error" ? state.fieldErrors : {}), ...(photoError ? { photos: photoError } : {}) };
-  return { state, action, submitCnpj, submitPhotos, errors, busy: pending || preparing };
+  return { state, action, submitCnpj, submitPhotos, photoError, errors, busy: pending || preparing };
 }
 
 function ProofChoice({ proof, onChange }: { proof: Proof; onChange: (proof: Proof) => void }) {
@@ -122,11 +122,14 @@ function PhotosField({ error, describe }: { error: string | undefined; describe:
 
 /** `operationId` is fixed per rendered form, so a repeated send replays the same claim. Photos appear only while their release is on. */
 export function BusinessClaimForm({ businessId, operationId, photosEnabled = false }: { businessId: string; operationId: string; photosEnabled?: boolean }) {
-  const { state, action, submitCnpj, submitPhotos, errors, busy } = useClaimSubmission(businessId);
+  const { state, action, submitCnpj, submitPhotos, photoError, errors, busy } = useClaimSubmission(businessId);
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (state.status === "error") formRef.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
   }, [state]);
+  useEffect(() => {
+    if (photoError) formRef.current?.querySelector<HTMLElement>("#photos")?.focus();
+  }, [photoError]);
   const [proof, setProof] = useState<Proof>("cnpj");
   if (state.status === "submitted") {
     return (

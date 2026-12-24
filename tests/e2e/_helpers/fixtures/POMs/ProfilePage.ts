@@ -6,12 +6,12 @@ import { ActivityAreasForm } from "../../advertiser-profile/POMs/ActivityAreasFo
 
 export class ProfilePage extends BasePage {
   get activityAreas() { return new ActivityAreasForm(this.page); }
-  get titleInput() { return this.getByLabel("Nome", { exact: true }); }
+  get titleInput() { return this.getByLabel(/^Nome( do negócio)?$/); }
   get descriptionInput() { return this.getByLabel("Descrição (Opcional)", { exact: true }); }
   get contactInputs() { return this.getByPlaceholder("(00) 00000-0000", { exact: true }); }
   get removeContactButtons() { return this.getByRole("button", { name: "Remover Contato", exact: true }); }
   get whatsappCheckboxes() { return this.getByRole("checkbox"); }
-  get editHeading() { return this.getByRole("heading", { name: "Editar negócio", exact: true }).filter({ visible: true }); }
+  get editHeading() { return this.getByRole("heading", { name: /^Editar (negócio|perfil)$/ }).filter({ visible: true }); }
 
   contactAt(index: number) { return this.contactInputs.nth(index); }
   get lastContact() { return this.contactInputs.last(); }

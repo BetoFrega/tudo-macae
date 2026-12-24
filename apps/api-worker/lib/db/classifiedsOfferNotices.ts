@@ -1,3 +1,4 @@
+import { hasCompletedPublication } from "@tudomacae/ads/visibility";
 import type { BusinessOfferNoticeStore, OfferNoticeSpend } from "@tudomacae/advertiser-identity/businessOfferNotice";
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import { data } from "./classifiedsAdsRecords";
@@ -12,7 +13,7 @@ const spend = (row: SpendRow): OfferNoticeSpend => ({
 });
 
 /** The public listing's conditions, apart from moderation, which the notice refuses without saying why. */
-const published = (ad: ReturnType<typeof data>) => ad.status === "active" && (ad.publicationState ?? "published") === "published" && ad.deleting !== true;
+const published = (ad: ReturnType<typeof data>) => ad.status === "active" && hasCompletedPublication(ad) && ad.deleting !== true;
 
 export function createClassifiedsOfferNoticeStore(dependencies: { persistence: ClassifiedsPersistence; database: D1Database; accounts: ContactableAccounts }): BusinessOfferNoticeStore {
   const { database, persistence } = dependencies;

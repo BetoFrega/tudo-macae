@@ -34,3 +34,16 @@ export class ClassifiedsRequestError extends Error {
     super(code === "forbidden" ? "Operação não autorizada." : "Não foi possível concluir a operação de Classificados.");
   }
 }
+
+/**
+ * What the web records about a failed Classifieds call. When `alreadyLogged`, the API Worker recorded the failure and
+ * the web must not record it again. `correlationId` finds the failure in the logs: the failed request's own ID, or the given one.
+ */
+export function classifiedsFailureReport(error: unknown, correlationId?: string) {
+  const failure = error instanceof ClassifiedsRequestError ? error : undefined;
+  return {
+    alreadyLogged: failure?.serverReportedFailure ?? false,
+    cause: failure?.code ?? "unexpected",
+    correlationId: failure?.requestId ?? correlationId ?? crypto.randomUUID(),
+  };
+}

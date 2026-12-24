@@ -2,9 +2,10 @@ import { createHmac } from "node:crypto";
 import { expect, test, vi } from "vitest";
 import { whatsappClaimRetentionMs } from "@tudomacae/advertiser-identity/businessClaimWhatsapp";
 import { createClassifiedsPersistence, createClassifiedsCapabilities } from "../classifieds";
+import { createApiWorker } from "../index";
 import { createClassifiedsWhatsappClaims } from "../lib/classifiedsWhatsappClaims";
 import { purgeWhatsappClaimRequests, whatsappClaimNamespace } from "../lib/db/classifiedsWhatsappClaims";
-import { serveWhatsappWebhook } from "../lib/whatsappWebhook";
+import { releasedWhatsappReceiver, serveWhatsappWebhook } from "../lib/whatsappWebhook";
 import { category, now, profile, save, ownerActor, classifiedsDatabase } from "./classifiedsRuntimeHarness";
 
 const claimable = () => {
@@ -59,7 +60,7 @@ test("the webhook does not exist without its settings and drops deliveries while
   expect(await deliverWhatsapp({ ...whatsappSettings, ...whatsappFlag(false) }, payload)).toMatchObject({ status: 200, reasons: [] });
   const failed = await deliverWhatsapp({ ...whatsappSettings, ...whatsappFlag(true) }, payload);
   expect(failed).toMatchObject({ status: 503, reasons: [["business_claim_whatsapp_delivery", "failed"]] });
-  expect(failed.log).toContain("RangeError");
+  expect(failed.log).toContain("range_error");
   expect(failed.log).not.toContain("5522999999999");
 });
 
@@ -79,4 +80,39 @@ test.each<[string, string, string[]]>([
 
 test("a signature made with another secret is refused and reported", async () => {
   expect(await deliverWhatsapp({ ...whatsappSettings, ...whatsappFlag(true) }, whatsappPayload({}), "another")).toMatchObject({ status: 401, reasons: [["business_claim_whatsapp_delivery", "invalid_signature"]] });
+});
+
+const failingFlags: Array<[string, object]> = [
+  ["an error code", { FLAGS: { getBooleanDetails: async () => ({ value: false, errorCode: "GENERAL" }) } }],
+  ["an exception", { FLAGS: { getBooleanDetails: async () => Promise.reject(new Error("offline")) } }],
+];
+
+test.each(failingFlags)("a flag evaluation that fails with %s asks Meta to deliver again", async (_case, flags) => {
+  const payload = whatsappPayload({ metadata: { phone_number_id: "1" }, messages: [codeMessage] });
+
+  const failed = await deliverWhatsapp({ ...whatsappSettings, ...flags }, payload);
+  expect(failed).toMatchObject({ status: 503, reasons: [["business_claim_whatsapp_delivery", "failed"]] });
+  expect(failed.log).toContain("feature_flag_evaluation");
+});
+
+test.each(failingFlags)("a flag evaluation that fails with %s fails the open request's read, but not a reviewed request", async (_case, flags) => {
+  await save(claimable());
+  const claimant = createClassifiedsCapabilities({ persistence: createClassifiedsPersistence({ database: await classifiedsDatabase() }), correlationId: "claim", now: () => now,
+    whatsappReceiver: () => releasedWhatsappReceiver({ ...whatsappSettings, ...flags } as unknown as Env), actor: { ...ownerActor, email: "owner@example.test" } });
+  const reference = { businessId: "business" };
+
+  await expect(claimant.read("claims.whatsapp", reference)).rejects.toThrow("The feature flag could not be evaluated");
+  expect(await claimant.write("claims.submit", { ...reference, responsibleName: "Ana", cnpj: "11.222.333/0001-81", operationId: "submit" })).toMatchObject({ status: "pending" });
+});
+
+test("a webhook failure is reported once, never as an authentication failure", async () => {
+  const lines: string[] = [];
+  const spies = (["log", "warn", "error"] as const).map(level => vi.spyOn(console, level).mockImplementation(line => void lines.push(String(line))));
+  const payload = whatsappPayload({ metadata: { phone_number_id: "1" }, messages: [codeMessage] });
+  const env = { ...whatsappSettings, ...failingFlags[0]![1], AUTHENTICATION_DIAGNOSTICS_ENABLED: "true", BETTER_AUTH_SECRET: "disposable-secret-with-at-least-32-characters", PUBLIC_APP_ORIGIN: "https://tudomacae.test" } as unknown as Env;
+  const response = await createApiWorker().fetch(new Request("https://api.test/api/whatsapp/webhook", { method: "POST", body: payload, headers: { "content-type": "application/json", "x-hub-signature-256": `sha256=${createHmac("sha256", "secret").update(payload).digest("hex")}` } }), env);
+  for (const spy of spies) spy.mockRestore();
+
+  expect(response.status).toBe(503);
+  expect(lines.map(line => (JSON.parse(line) as { event: string }).event)).toEqual(["business_claim_whatsapp_delivery"]);
 });

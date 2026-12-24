@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { BusinessCreationCta as View, BusinessCreationButton as ButtonView, type BusinessCreationButtonProps } from "@tudomacae/advertiser-identity/discovery";
+import { BusinessCreationCta as View, BusinessCreationButton as ButtonView, BusinessReferralInvite as InviteView, type BusinessCreationButtonProps, type BusinessReferralInviteProps } from "@tudomacae/advertiser-identity/discovery";
 import type { ReactNode } from "react";
 import { IdentityIntegration } from "@/integrations/advertiser-identity/IdentityIntegration";
 import { useAuth } from "@/features/authentication/AuthContext";
@@ -25,6 +25,10 @@ function CreationIntegration({ children, returnFocusTargetId }: { children: Reac
 
 export function BusinessCreationCta() {
   return <CreationIntegration><View /></CreationIntegration>;
+}
+
+export function BusinessReferralInvite(props: BusinessReferralInviteProps) {
+  return <CreationIntegration><InviteView {...props} /></CreationIntegration>;
 }
 
 export function BusinessCreationButton({ returnFocusTargetId, ...props }: BusinessCreationButtonProps & { returnFocusTargetId?: string }) {

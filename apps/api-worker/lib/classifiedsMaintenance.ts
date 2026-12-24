@@ -4,15 +4,13 @@ import type { WorkerDependencies } from "./workerDependencies";
 import { businessInvitationRemindersReleased, businessInvitationsReleased } from "./businessClaimRelease";
 import { purgeWhatsappClaimRequests } from "./db/classifiedsWhatsappClaims";
 import { purgeTrashedIdentities } from "./identityTrashPurge";
+import { eventOrigin } from "./eventOrigin";
 
 /** Invitations per hourly run; a small batch keeps a new sender's volume gradual. */
 const businessInvitationsPerRun = 10;
 
 function maintenanceEvent(env: Env, event: string, operationId: string) {
-  return {
-    event, service: "api-worker", environment: env.WORKERS_ENVIRONMENT ?? "unknown",
-    release: env.CF_VERSION_METADATA?.id ?? "unknown", operationId,
-  };
+  return { event, ...eventOrigin(env), operationId };
 }
 
 /** Logs a task's failure under its own event and rethrows it; `run` returns the fields of a completion worth logging. */

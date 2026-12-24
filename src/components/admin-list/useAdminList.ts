@@ -10,6 +10,8 @@ export interface AdminListFilter<T> {
   value: string;
   label: string;
   includes(item: T): boolean;
+  /** Offers the filter only once some item answers yes; without it the filter is always offered. The default filter never has it. */
+  appearsWith?(item: T): boolean;
 }
 
 /** Replaces the address without a navigation, so returning from a record or sharing the link keeps the search. */
@@ -50,13 +52,14 @@ export function useAdminList<T>({ items, matches, filters }: {
     writeParameter(name, value);
   }
 
-  const filter = filters.find(({ value }) => value === filterValue) ?? filters[0];
+  const offered = filters.filter(({ appearsWith }) => !appearsWith || items.some(appearsWith));
+  const filter = offered.find(({ value }) => value === filterValue) ?? filters[0];
   const found = items.filter(item => matches(item, query));
   const listed = found.filter(item => filter.includes(item));
 
   return {
     query,
-    filters: filters.map(({ value, label, includes }) => ({ value, label, count: found.filter(includes).length, selected: value === filter.value })),
+    filters: offered.map(({ value, label, includes }) => ({ value, label, count: found.filter(includes).length, selected: value === filter.value })),
     total: listed.length,
     visible: listed.slice(0, limit),
     paged: listed.length > rowsPerPage,

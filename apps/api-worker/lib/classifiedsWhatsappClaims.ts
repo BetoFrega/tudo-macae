@@ -50,15 +50,15 @@ export function createClassifiedsWhatsappClaims(dependencies: {
     id: actor.uid, admin: actor.admin, ...(actor.email ? { email: actor.email } : {}), ...(actor.emailVerified !== undefined ? { emailVerified: actor.emailVerified } : {}),
   });
   async function offered(answer: () => Promise<WhatsappClaimView>): Promise<OfferedWhatsappClaim> {
-    const receiver = await dependencies.receiver?.().catch(() => undefined);
+    const receiver = await dependencies.receiver?.();
     return receiver ? { ...await answer(), receiver } : null;
   }
   return {
     read: (input: unknown, actor: ClassifiedsActor) => offered(() => claims.readOwn({ ...reference.parse(input), actor: actorOf(actor) })),
     start: (input: unknown, actor: ClassifiedsActor) => offered(() => claims.start({ ...reference.parse(input), actor: actorOf(actor) })),
-    /** Why this account asks for a review although the path was offered; `undefined` when it was not, as in a contest. */
+    /** Why this account asks for a review although the path was offered; `undefined` when it was not, as in a contest. It only measures, so a failure never stops the request. */
     async reviewReason(input: unknown, actor: ClassifiedsActor) {
-      const view = await offered(() => claims.readOwn({ ...reference.parse(input), actor: actorOf(actor) }));
+      const view = await offered(() => claims.readOwn({ ...reference.parse(input), actor: actorOf(actor) })).catch(() => null);
       return view?.claimable ? whatsappClaimReviewReason(view) : undefined;
     },
     reviewRequested({ businessId, claimantId, reason }: { businessId: string; claimantId: string; reason: WhatsappClaimReviewReason }) {

@@ -39,6 +39,15 @@ describe("AdminAdList", () => {
     expect(screen.queryByText("Anúncio pausado")).not.toBeInTheDocument();
   });
 
+  test("offers the hidden filter only once an Ad is hidden", async () => {
+    const { rerender } = render(<AdminAdList ads={ads} canModerate />);
+    expect(screen.queryByRole("button", { name: /Ocultos/u })).not.toBeInTheDocument();
+
+    rerender(<AdminAdList ads={ads.map((ad, index) => ({ ...ad, hidden: index === 0 }))} canModerate />);
+    await userEvent.click(screen.getByRole("button", { name: "Ocultos (1)" }));
+    expect(screen.getByRole("status")).toHaveTextContent("1 anúncio encontrado");
+  });
+
   test("shows the public page, the advertiser, the owner and the contact of an Ad", () => {
     render(<AdminAdList canModerate ads={ads} />);
 

@@ -21,11 +21,10 @@ beforeEach(() => {
   Object.assign(state, { released: true, user: { uid: "ana", emailVerified: true }, claim: null, whatsapp: null });
 });
 
-const linkName = async () => {
-  render(await AccountClaimInvite({ business: { id: "cafe", title: "Café" } }));
+const shownLink = async () => {
+  render(await AccountClaimInvite({ business: { id: "cafe", title: "Café" }, entryPath: "/comparar" }));
   const link = screen.getByRole("link");
-  expect(link).toHaveAttribute("href", "/negocio/cafe/cafe/reivindicar");
-  return link.textContent;
+  return [link.textContent, link.getAttribute("href")];
 };
 
 test.each<[string, Partial<typeof state>]>([
@@ -34,7 +33,7 @@ test.each<[string, Partial<typeof state>]>([
   ["a request that needs a review", { whatsapp: { request: { status: "suspended" } } }],
 ])("%s is followed from the public page", async (_case, open) => {
   Object.assign(state, open);
-  expect(await linkName()).toBe("Acompanhar pedido");
+  expect(await shownLink()).toEqual(["Acompanhar pedido", "/negocio/cafe/cafe/reivindicar"]);
 });
 
 test.each<[string, Partial<typeof state>]>([
@@ -44,5 +43,5 @@ test.each<[string, Partial<typeof state>]>([
   ["the requests cannot be read", { whatsapp: new Error("unavailable") }],
 ])("the ordinary invite stays when %s", async (_case, closed) => {
   Object.assign(state, closed);
-  expect(await linkName()).toBe("Assumir esta página");
+  expect(await shownLink()).toEqual(["Assumir esta página", "/comparar"]);
 });

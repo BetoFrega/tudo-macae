@@ -211,7 +211,7 @@ function useStageFocus(stage: Stage) {
     if (shown.current === stage) return;
     shown.current = stage;
     const heading = regionRef.current?.querySelector("h3");
-    const typing = proofRef.current?.contains(document.activeElement) === true;
+    const typing = Boolean(proofRef.current?.querySelector("form :focus"));
     if (announcementRef.current) announcementRef.current.textContent = typing ? [heading, heading?.nextElementSibling].map(part => part?.textContent).join(". ") : "";
     if (!typing) heading?.focus();
   }, [stage]);

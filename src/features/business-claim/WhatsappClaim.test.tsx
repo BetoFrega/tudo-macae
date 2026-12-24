@@ -174,3 +174,14 @@ test("a second tap waits for the check in progress", async () => {
   await act(async () => respond(new Response(JSON.stringify(waiting))));
   expect(screen.getByText("Ainda não recebemos uma mensagem que confirme o pedido.")).toBeVisible();
 });
+
+test("a path that closes while the focus is on the other proof's control moves it to the new heading", async () => {
+  show(waiting);
+  await userEvent.click(screen.getByText("Não uso esse WhatsApp: enviar outra prova"));
+  screen.getByText("Não uso esse WhatsApp: enviar outra prova").focus();
+
+  answer(null);
+  fireEvent(document, new Event("visibilitychange"));
+
+  await waitFor(() => expect(screen.getByRole("heading", { name: "A confirmação pelo WhatsApp não está disponível agora" })).toHaveFocus());
+});

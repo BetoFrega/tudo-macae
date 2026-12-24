@@ -1,11 +1,32 @@
 import { expect, type Page } from "@playwright/test";
 import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPresentation";
+import { deleteProfileFixture } from "../../../_helpers/auth/db/deleteFixtureDocuments";
+import { makeRandomString } from "../../../_helpers/makeRandomString";
+import { createClaimableProfileFixture } from "../advertiser-profile/profileFixtures";
 import { click, waitForHydration } from "../click";
 import { pageObject } from "../fixtures/POMs/pageObject";
 import { deliverWhatsappMessage } from "./whatsappDelivery";
 
+/** Publishes a claimable Negócio in `area` and has the signed-in person take it from its WhatsApp. */
+export async function takeOverByWhatsapp(page: Page, area: { categoryId: string; subcategoryId: string }) {
+  const title = `Padaria Confirmada ${makeRandomString()}`;
+  const { id } = await createClaimableProfileFixture({
+    title,
+    description: "Pães e cafés no centro de Macaé.",
+    contacts: [{ number: "22997110001", isWhatsapp: true }],
+    activityAreas: [area],
+    sourceUrl: "https://example.com/padaria",
+  });
+  try {
+    await confirmFromWhatsapp(page, { id, title, whatsapp: "5522997110001" });
+  }
+  finally {
+    await deleteProfileFixture(id);
+  }
+}
+
 /** The signed-in person asks for the page, leaves, comes back, sends the message from `whatsapp` and reaches the editor. */
-export async function takeOverByWhatsapp(page: Page, { id, title, whatsapp }: { id: string; title: string; whatsapp: string }) {
+async function confirmFromWhatsapp(page: Page, { id, title, whatsapp }: { id: string; title: string; whatsapp: string }) {
   const publicPath = businessCanonicalPath({ id, title });
   const view = pageObject(page);
   await page.goto(`${publicPath}/reivindicar`);

@@ -14,7 +14,8 @@ async function hasOpenRequest(businessId: string) {
   return [own.claim, whatsapp?.request].some(request => openStatuses.has(request?.status));
 }
 
-/** The invite, or the way back for an account whose request is open; a failed read keeps the invite, which opens the same page. */
-export async function AccountClaimInvite({ business }: { business: { id: string; title: string } }) {
-  return <BusinessClaimInvite href={businessClaimPath(business)} Link={IdentityAppLink} requested={await hasOpenRequest(business.id).catch(() => false)} />;
+/** The invite, which leads to `entryPath`, or the way back to the claim for an account whose request is open; a failed read keeps the invite. */
+export async function AccountClaimInvite({ business, entryPath }: { business: { id: string; title: string }; entryPath: string }) {
+  const requested = await hasOpenRequest(business.id).catch(() => false);
+  return <BusinessClaimInvite href={requested ? businessClaimPath(business) : entryPath} Link={IdentityAppLink} requested={requested} />;
 }

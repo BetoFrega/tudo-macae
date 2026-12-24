@@ -42,7 +42,7 @@ A delivery that could not be judged logs `business_claim_whatsapp_delivery` with
 | `invalid_signature` | `WHATSAPP_APP_SECRET` is wrong, or the sender is not Meta |
 | `unrecognized_payload` | Meta's format differs from the one the webhook reads |
 | `other_receiver` | `WHATSAPP_PHONE_NUMBER_ID` is wrong, or the message went to another number of the account |
-| `failed` | Our failure, with `errorName`; the webhook answers 503 and Meta delivers again |
+| `failed` | Our failure, with `causeCode`; `feature_flag_evaluation` means Flagship gave no answer. The webhook answers 503 and Meta delivers again |
 
 Meta does not repeat the two middle cases, because the webhook answers 200.
 PostHog receives `business_claim_whatsapp_started`, `business_claimed` with

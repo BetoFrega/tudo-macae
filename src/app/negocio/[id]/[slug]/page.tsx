@@ -12,20 +12,21 @@ import { ArrowLeft, ArrowRight, UserRound } from "lucide-react";
 import { IdentityAppLink, IdentityPublicImage } from "@/integrations/advertiser-identity/rendering";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
-import { BusinessAdministrationStatus, BusinessClaimInvite, BusinessReferralPartners, IdentityAvatar } from "@tudomacae/advertiser-identity/presentation";
+import { BusinessReferralPartners, IdentityAvatar } from "@tudomacae/advertiser-identity/presentation";
 import { AdGrid } from "@/features/ads/components/AdGrid";
 import { listAdsByProfilePage } from "@/features/ads/actions/listAdsByProfile";
 import { AdvertiserContactList } from "@/features/advertiser-profile/components/AdvertiserContactList";
 import { BusinessNavigationFocusHeading } from "@/features/business/BusinessNavigationFocus";
-import { AccountClaimInvite } from "@/features/business-claim/AccountClaimInvite";
+import { BusinessClaimNotice } from "@/features/business-claim/BusinessClaimNotice";
 import { BusinessContestLink } from "@/features/business-claim/BusinessContestLink";
 import { BusinessFavorite } from "@/features/business-favorite/BusinessFavorite";
+import { releasedClaimEntryPath } from "@/features/business-claim/releasedClaimEntryPath";
 import { businessReferralProgramVisible } from "@/integrations/advertiser-identity/businessReferralVisibility";
 import type { Category } from "@tudomacae/categories/model";
 import { getCategories } from "@/features/categories/actions/getCategories";
 import { resolveBusinessActivities } from "@tudomacae/advertiser-identity/resolveBusinessActivities";
 import { getBusinessReferralPartnersUseCase, getBusinessUseCase } from "@/packages/classifieds-api";
-import { businessCanonicalPath, businessClaimPath, businessMetadataDescription } from "@tudomacae/advertiser-identity/businessPresentation";
+import { businessCanonicalPath, businessMetadataDescription } from "@tudomacae/advertiser-identity/businessPresentation";
 import { connection } from "next/server";
 import { cache, Suspense } from "react";
 import { Loading } from "@/components/ui/loading";
@@ -63,19 +64,19 @@ export async function generateMetadata({ params }: BusinessPageProps): Promise<M
 }
 
 export default function BusinessPage(props: BusinessPageProps) {
-  return <Suspense fallback={<Loading className="min-h-96" />}><BusinessContent {...props} /></Suspense>;
+  return <Suspense fallback={<Loading className="min-h-screen" />}><BusinessContent {...props} /></Suspense>;
 }
 
 export async function BusinessContent({ params, searchParams }: BusinessPageProps) {
   await connection();
   const { id, slug } = await params;
   if (!isPublicAdProfileId(id)) notFound();
-  const query = await searchParams;
-  const cursor = query.adCursor;
-  const [business, categories, adPage] = await Promise.all([
+  const { adCursor: cursor } = await searchParams;
+  const [business, categories, adPage, claimEntryPath] = await Promise.all([
     readBusiness(id),
     getCategories(),
     recoverAdPage(() => listAdsByProfilePage(id, cursor)),
+    releasedClaimEntryPath(),
   ]);
   if (!business) notFound();
   const canonicalPath = businessCanonicalPath(business);
@@ -122,7 +123,7 @@ export async function BusinessContent({ params, searchParams }: BusinessPageProp
             <BusinessNavigationFocusHeading href={canonicalPath} title={business.title} />
             {business.description && (
               <p className="
-                mt-4 max-w-[70ch] text-lg/8 whitespace-pre-line
+                mt-4 max-w-[70ch] text-lg/8 wrap-anywhere whitespace-pre-line
                 text-muted-foreground
               "
               >
@@ -168,10 +169,7 @@ export async function BusinessContent({ params, searchParams }: BusinessPageProp
                   : {}),
               }}
             />
-            <div className="mt-4">
-              <BusinessAdministrationStatus isClaimable={business.isClaimable === true} />
-            </div>
-            {business.isClaimable === true && <Suspense fallback={<BusinessClaimInvite href={businessClaimPath(business)} Link={IdentityAppLink} />}><AccountClaimInvite business={business} /></Suspense>}
+            <BusinessClaimNotice business={business} entryPath={claimEntryPath(business)} />
           </div>
         </header>
 

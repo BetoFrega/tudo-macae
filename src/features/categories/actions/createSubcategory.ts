@@ -2,12 +2,12 @@
 
 import { randomUUID } from "node:crypto";
 import { updateTag } from "next/cache";
-import { authorizeCategoryManagement } from "./authorizeCategoryManagement";
+import { requireAdministrator } from "@/features/authentication/requireAdministrator";
 import { createManagedSubcategoryUseCase } from "@/packages/classifieds-api";
 import type { CreateSubcategoryInput } from "@tudomacae/categories/validation";
 
 export async function createSubcategory(params: CreateSubcategoryInput) {
-  await authorizeCategoryManagement();
+  await requireAdministrator();
 
   try {
     await createManagedSubcategoryUseCase({ ...params, idempotencyKey: randomUUID() });

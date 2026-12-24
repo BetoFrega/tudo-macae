@@ -39,7 +39,8 @@ test.describe("Admin Categories", () => {
         await click(pageObject(adminCategoriesPage.page).getByRole("button", { name: "Recriar categorias iniciais" }));
         const dialog = pageObject(adminCategoriesPage.page).getByRole("dialog");
         await expect(dialog).toBeFocused();
-        expect(await dialog.evaluate(element => element.scrollTop)).toBe(0);
+        await adminCategoriesPage.page.keyboard.press("Shift+Tab");
+        await expect(dialog.getByRole("button", { name: "Fechar" })).toBeFocused();
         await adminCategoriesPage.page.keyboard.press("Escape");
         await expect(dialog).toBeHidden();
       });

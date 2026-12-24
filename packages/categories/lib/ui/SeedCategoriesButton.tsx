@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Button } from "@tudomacae/react-primitives/button";
 import {
   Dialog,
@@ -17,7 +17,6 @@ import { useCategoryUI } from "./context";
 /** Seeding overwrites what administrators changed in the initial categories, so it waits for a confirmation. */
 export function SeedCategoriesButton() {
   const { seedCategories } = useCategoryUI();
-  const contentRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<"idle" | "seeding" | "done" | "failed">("idle");
   const handleSeed = async () => {
@@ -45,12 +44,17 @@ export function SeedCategoriesButton() {
         <Button variant="outline" wrap>Recriar categorias iniciais</Button>
       </DialogTrigger>
       <DialogContent
-        ref={contentRef}
         className="max-h-[85vh] overflow-y-auto wrap-anywhere"
         onOpenAutoFocus={(event) => {
           // With enlarged text the first button is below the visible part, so focus starts on the dialog.
           event.preventDefault();
-          contentRef.current?.focus();
+          (event.currentTarget as HTMLElement).focus();
+        }}
+        onKeyDown={(event) => {
+          // Radix wraps Shift+Tab only from the first control, and focus starts on the dialog, before it.
+          if (event.key !== "Tab" || !event.shiftKey || event.target !== event.currentTarget) return;
+          event.preventDefault();
+          [...event.currentTarget.querySelectorAll<HTMLElement>("button:enabled")].at(-1)?.focus();
         }}
       >
         <DialogHeader>

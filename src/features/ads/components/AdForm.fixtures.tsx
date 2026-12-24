@@ -46,7 +46,6 @@ export const fakeAuthValue = authContextFixture({ user: { uid: "test-user", emai
 
 export const fakeLoginModalValue = {
   openLoginModal: vi.fn(),
-  closeLoginModal: vi.fn(),
   registerDefaultOnSuccess: () => () => undefined,
 };
 

@@ -14,7 +14,7 @@ vi.mock("posthog-js", () => ({ default: { capture } }));
 function renderSidebar(auth: Partial<AuthContextType>) {
   return render(
     <LoginModalContext.Provider
-      value={{ openLoginModal, closeLoginModal: vi.fn(), registerDefaultOnSuccess: () => () => undefined }}
+      value={{ openLoginModal, registerDefaultOnSuccess: () => () => undefined }}
     >
       <AuthContext.Provider value={authContextFixture({ user: { uid: "u1", email: "alguem@example.com" }, ...auth })}>
         <UserSidebar />

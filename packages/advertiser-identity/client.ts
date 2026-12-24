@@ -1,9 +1,6 @@
 export {
-  activityAreaSchema,
   activityAreasSchema,
   advertiserProfileContactsSchema,
-  createAdvertiserProfileSchema,
-  updateAdvertiserProfileSchema,
   advertiserProfileRecordSchema,
   advertiserIdentityTypeSchema,
 } from "./lib/validation";

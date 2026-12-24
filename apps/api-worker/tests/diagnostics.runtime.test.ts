@@ -25,6 +25,8 @@ beforeAll(async () => {
         WORKERS_ENVIRONMENT: { type: "json", value: "qualification" },
         AUTHENTICATION_DIAGNOSTICS_ENABLED: { type: "json", value: "true" },
         PUBLIC_APP_ORIGIN: { type: "json", value: "https://www.test" },
+        // The sign-in carries no challenge token; enforcing it would refuse the request before it reaches the faulty database.
+        TURNSTILE_ENFORCEMENT: { type: "json", value: "off" },
         BETTER_AUTH_SECRET: { type: "json", value: "fixture-only-authentication-diagnostics-key" },
       },
     } }],

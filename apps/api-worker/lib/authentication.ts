@@ -142,6 +142,10 @@ export function authentication(env: HumanChallengeEnv, dependencies: WorkerDepen
       },
     },
     advanced: {
+      // Each request builds its own instance, so the schema check would introspect D1 (three round trips) on every one;
+      // authenticationRuntimeRoundTripTests.ts compares this configuration with the migrations instead.
+      // Without joins, reading a session takes one round trip for it and another for its user.
+      database: { validateSchema: false, joins: true },
       ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
       useSecureCookies: false,
       cookies: {

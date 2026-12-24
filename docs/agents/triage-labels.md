@@ -26,8 +26,8 @@ work, skip every issue that carries it. Performance issues carry `performance`
 instead. Bugs and other maintenance stay without `enhancement`.
 
 Product engineering starts an issue that carries both `enhancement` and
-`ready-for-agent` and passes the [origin check](#origin-check). Before applying `ready-for-agent`, the product manager states in
-the body:
+`ready-for-agent` and passes the [origin check](#origin-check). Before applying
+`ready-for-agent`, the product manager states in the body:
 
 - the problem, who has it and the evidence;
 - the expected outcome for that person;

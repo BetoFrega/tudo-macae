@@ -5,8 +5,8 @@ import type { MuralSelection } from "@tudomacae/advertiser-identity/businessMura
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import posthog from "posthog-js";
-import { useEffect, useRef } from "react";
-import { unansweredSearch } from "./MuralSearch";
+import { useEffect, useEffectEvent, useRef } from "react";
+import { requestTypedSearch, unansweredSearch } from "./MuralSearch";
 import { muralHref } from "./muralSelection";
 
 interface MuralFiltersProps {
@@ -21,6 +21,21 @@ interface MuralFiltersProps {
 export function MuralFilters({ categories, selection: { search, categoryId } }: MuralFiltersProps) {
   const router = useRouter();
   const listRef = useRef<HTMLUListElement>(null);
+  const hrefOf = (id: string | undefined) => muralHref({ ...(search ? { search } : {}), ...(id ? { categoryId: id } : {}) });
+  /** The type chosen while a search was loading. */
+  const waiting = useRef<{ search: string; categoryId: string | undefined } | null>(null);
+
+  const chooseWaiting = useEffectEvent(() => {
+    const chosen = waiting.current;
+    waiting.current = null;
+    if (chosen?.search !== (search ?? "")) return;
+    router.push(hrefOf(chosen.categoryId), { scroll: false });
+  });
+
+  // The type opens only after its search is in history, so Back undoes one at a time.
+  useEffect(() => {
+    chooseWaiting();
+  }, [search, categoryId]);
 
   useEffect(() => {
     const list = listRef.current;
@@ -40,16 +55,17 @@ export function MuralFilters({ categories, selection: { search, categoryId } }: 
         {[{ id: undefined, name: "Todos" }, ...categories].map(({ id, name }) => (
           <li key={id ?? "all"} className="shrink-0">
             <Link
-              href={muralHref({ ...(search ? { search } : {}), ...(id ? { categoryId: id } : {}) })}
+              href={hrefOf(id)}
               scroll={false}
               prefetch={false}
               aria-current={id === categoryId ? "true" : undefined}
               onNavigate={(event) => {
-                // The link was drawn before a search that is still loading.
                 const typed = unansweredSearch(search);
+                waiting.current = null;
                 if (typed === undefined) return;
                 event.preventDefault();
-                router.push(muralHref({ ...(typed ? { search: typed } : {}), ...(id ? { categoryId: id } : {}) }), { scroll: false });
+                if (id !== categoryId) waiting.current = { search: typed, categoryId: id };
+                requestTypedSearch();
               }}
               onClick={() => {
                 const event = businessMuralFilteredEvent(id ? { categoryId: id } : {});

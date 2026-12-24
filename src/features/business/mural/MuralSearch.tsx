@@ -14,11 +14,17 @@ export const muralSearchFieldId = "mural-search";
 const typingPauseMs = 600;
 const currentAddress = () => window.location.pathname + window.location.search;
 
+const searchField = () => document.querySelector<HTMLInputElement>(`#${muralSearchFieldId}`);
+
 /** What the field asks for while the page still shows another search. */
 export function unansweredSearch(shown = ""): string | undefined {
-  const field = document.querySelector<HTMLInputElement>(`#${muralSearchFieldId}`);
-  const typed = normalizeSiteSearchQuery(field?.value) ?? "";
+  const typed = normalizeSiteSearchQuery(searchField()?.value) ?? "";
   return typed === shown ? undefined : typed;
+}
+
+/** Searches without the typing pause. Some phones keep the focus in the field when a link is tapped. */
+export function requestTypedSearch() {
+  searchField()?.form?.requestSubmit();
 }
 
 interface MuralSearchProps {
@@ -52,7 +58,11 @@ export function MuralSearch({ labelledBy, search, categoryId }: MuralSearchProps
     }
     const answered = awaited.current === search;
     if (answered) awaited.current = undefined;
-    if (typing.current?.requested === search) return;
+    if (typing.current?.requested === search) {
+      // A type opened during the typing is the address this search starts from.
+      if (typing.current.before === search) typing.current.address = hrefOf(search);
+      return;
+    }
     if (answered && typing.current) {
       typing.current = { before: search, address: hrefOf(search), requested: search };
       return;

@@ -122,7 +122,7 @@ test("uploads after creation and keeps success effects when photo upload fails",
   expect(mocks.reminder).toHaveBeenCalled();
   expect(mocks.capture).toHaveBeenCalledWith("advertiser_profile_created", expect.objectContaining({ has_new_photo: true }));
   expect(mocks.push).not.toHaveBeenCalled();
-  expect(screen.getByText("O Perfil foi salvo, mas a foto não foi enviada: falhou")).toBeVisible();
+  expect(screen.getByText("O cadastro foi salvo, mas a foto não foi enviada: falhou")).toBeVisible();
   expect(screen.getByLabelText("Nome")).toBeDisabled();
 
   await user.click(screen.getByRole("button", { name: "Tentar enviar foto novamente" }));

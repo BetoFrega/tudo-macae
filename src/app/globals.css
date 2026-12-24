@@ -20,3 +20,8 @@
     scroll-padding-top: 8.5rem;
   }
 }
+
+/* The padding also covers the header itself, so a focused header control would pull the page up. */
+html:has([data-site-header]:focus-within) {
+  scroll-padding-top: 0;
+}

@@ -51,6 +51,8 @@ test("without a CNPJ, the claimant chooses photos and the form sends them instea
   await user.click(screen.getByRole("button", { name: "Enviar pedido" }));
   expect(screen.getByLabelText("Foto do documento com o bilhete")).toHaveAccessibleDescription(expect.stringContaining("Escolha de 1 a 3 fotos."));
   expect(screen.getByLabelText("Foto do documento com o bilhete")).toHaveFocus();
+  await user.click(screen.getByRole("button", { name: "Enviar pedido" }));
+  expect(screen.getByLabelText("Foto do documento com o bilhete")).toHaveFocus();
   expect(submit).not.toHaveBeenCalled();
 
   await user.upload(screen.getByLabelText("Foto do documento com o bilhete"), new File([Uint8Array.from([0xFF, 0xD8, 0xFF])], "fachada.jpg", { type: "image/jpeg" }));

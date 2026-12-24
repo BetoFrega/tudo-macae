@@ -86,7 +86,7 @@ test("keeps a partial photo upload failure visible without navigating away", asy
   await user.click(screen.getByRole("button", { name: "Salvar Alterações" }));
 
   await waitFor(() => expect(mocks.upload).toHaveBeenCalledWith("profile", 3, expect.any(FormData)));
-  expect(screen.getByText("O Perfil foi salvo, mas a foto não foi enviada: falhou")).toBeVisible();
+  expect(screen.getByText("O cadastro foi salvo, mas a foto não foi enviada: falhou")).toBeVisible();
   expect(screen.getByLabelText("Nome")).toBeDisabled();
   expect(mocks.push).not.toHaveBeenCalled();
   expect(mocks.refresh).not.toHaveBeenCalled();
@@ -113,7 +113,7 @@ test("a refused photo leaves the saved profile ready for another save", async ()
   await user.type(title, "Oficina nova");
   await user.upload(document.querySelector("input[type=\"file\"]") as HTMLInputElement, photo);
   await user.click(screen.getByRole("button", { name: "Salvar Alterações" }));
-  await screen.findByText("O Perfil foi salvo, mas a foto não foi enviada: inválida");
+  await screen.findByText("O cadastro foi salvo, mas a foto não foi enviada: inválida");
 
   rerender(form({ ...initialData, title: "Oficina nova", revision: 3 }));
   await user.click(screen.getByRole("button", { name: "Salvar Alterações" }));
@@ -140,7 +140,7 @@ test("locks claimable source fields while retrying a saved profile photo", async
 
   await user.upload(document.querySelector("input[type=\"file\"]") as HTMLInputElement, photo);
   await user.click(screen.getByRole("button", { name: "Salvar Alterações" }));
-  await screen.findByText("O Perfil foi salvo, mas a foto não foi enviada: falhou");
+  await screen.findByText("O cadastro foi salvo, mas a foto não foi enviada: falhou");
   expect(screen.getByRole("textbox", { name: "Fonte pública" })).toBeDisabled();
   expect(screen.getByRole("checkbox", { name: "Conferi novamente esta fonte pública" })).toBeDisabled();
 });

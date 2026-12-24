@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { forbidden, notFound, unauthorized } from "next/navigation";
 import { connection } from "next/server";
@@ -6,6 +7,8 @@ import { OfferingCatalogManager } from "@/features/business-offering-catalog/Off
 import { offeringCatalog } from "@/packages/classifieds-api/offerings";
 import { OfferingCatalogError } from "@tudomacae/advertiser-identity/offeringCatalog";
 import { Loading } from "@/components/ui/loading";
+
+export const metadata: Metadata = { title: "Catálogo do negócio | Tudo Macaé" };
 
 export default function CatalogPage(props: PageProps<"/minha-conta/negocios/[businessId]/catalogo">) {
   return <Suspense fallback={<Loading />}><CatalogContent {...props} /></Suspense>;

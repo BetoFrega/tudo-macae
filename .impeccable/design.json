@@ -64,8 +64,8 @@
       "quiet-slate": {
         "role": "neutral",
         "displayName": "Ardósia Silenciosa",
-        "canonical": "oklch(55.4% 0.046 257.417)",
-        "tonalRamp": ["oklch(15% 0.046 257.417)", "oklch(27% 0.046 257.417)", "oklch(40% 0.046 257.417)", "oklch(55.4% 0.046 257.417)", "oklch(66% 0.038 257.417)", "oklch(76% 0.03 257.417)", "oklch(86% 0.019 257.417)", "oklch(95% 0.008 257.417)"]
+        "canonical": "oklch(50% 0.046 257.417)",
+        "tonalRamp": ["oklch(15% 0.046 257.417)", "oklch(27% 0.046 257.417)", "oklch(40% 0.046 257.417)", "oklch(50% 0.046 257.417)", "oklch(66% 0.038 257.417)", "oklch(76% 0.03 257.417)", "oklch(86% 0.019 257.417)", "oklch(95% 0.008 257.417)"]
       },
       "cool-line": {
         "role": "neutral",
@@ -82,8 +82,8 @@
       "danger-red": {
         "role": "tertiary",
         "displayName": "Vermelho de Alerta",
-        "canonical": "oklch(57.7% 0.245 27.325)",
-        "tonalRamp": ["oklch(15% 0.12 27.325)", "oklch(26% 0.17 27.325)", "oklch(39% 0.22 27.325)", "oklch(57.7% 0.245 27.325)", "oklch(67% 0.20 27.325)", "oklch(77% 0.14 27.325)", "oklch(87% 0.08 27.325)", "oklch(95% 0.03 27.325)"]
+        "canonical": "oklch(53.5% 0.235 27.325)",
+        "tonalRamp": ["oklch(15% 0.12 27.325)", "oklch(26% 0.17 27.325)", "oklch(39% 0.22 27.325)", "oklch(53.5% 0.235 27.325)", "oklch(67% 0.20 27.325)", "oklch(77% 0.14 27.325)", "oklch(87% 0.08 27.325)", "oklch(95% 0.03 27.325)"]
       },
       "success-green": {
         "role": "tertiary",

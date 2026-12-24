@@ -45,7 +45,7 @@ export function AdFormProfileSelect({ form, profiles, profileManagementHref, con
                   hover:underline
                 `}
               >
-                Administrar perfis
+                Meus negócios
               </Link>
             )}
           </div>

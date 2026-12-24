@@ -2,12 +2,12 @@ import { BasePage } from "../../fixtures/POMs/BasePage";
 
 export class AdDetailsPage extends BasePage {
   get businessInfoSection() {
-    return this.getByRole("complementary").filter({ has: this.getByRole("heading", { level: 3, name: "Quem anuncia" }) });
+    return this.getByRole("complementary").filter({ has: this.getByRole("heading", { level: 2, name: "Quem anuncia" }) });
   }
 
   get businessInfoSectionHeader() {
     return this.businessInfoSection
-      .getByRole("heading", { level: 4 })
+      .getByRole("heading", { level: 3 })
       .filter({ visible: true });
   }
 

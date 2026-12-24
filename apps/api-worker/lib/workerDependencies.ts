@@ -1,3 +1,4 @@
+import type { MailDelivery } from "./afterResponse";
 import type { createAuthenticationDiagnostics, AuthenticationDiagnosticEvent } from "@tudomacae/authentication/diagnostics";
 import type { ClassifiedsPhotos } from "./classifiedsPhotoHttp";
 import type { createCachedPhotoPurge } from "./classifiedsPhotoPurge";
@@ -71,7 +72,7 @@ export type WorkerDependencies = {
   reportBlogFailure?: (operation?: string, correlationId?: string) => void;
   /** Names the stage of a public editorial image read that failed. */
   reportEditorialImageFailure?: (stage: string) => void;
-  sendMail?: (mail: AuthenticationMail, env: Env) => Promise<void>;
+  sendMail?: (mail: AuthenticationMail, env: Env, delivery?: MailDelivery) => Promise<void>;
   /** Absent refuses challenged authentication while Turnstile is enforced. */
   verifyHumanChallenge?: HumanChallengeVerifier;
   reportHumanChallengeUnavailable?: (category: HumanChallengeUnavailable, status?: number) => void;

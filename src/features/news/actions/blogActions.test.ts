@@ -3,10 +3,10 @@ const mocks = vi.hoisted(() => ({ save: vi.fn(), offline: vi.fn(), worker: vi.fn
   throw new Error("NEXT_HTTP_ERROR_FALLBACK;403");
 }) }));
 vi.mock("@/features/authentication/actions/getCurrentUser", () => ({ getCurrentUser: async () => ({ uid: "operator", isAdmin: true }) }));
-vi.mock("@/packages/news-cache", () => ({ revalidateArticle: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ forbidden: mocks.forbidden, unauthorized: vi.fn() }));
 vi.mock("@/packages/blog-api", () => ({ workerBlog: mocks.worker }));
+import { revalidatePath } from "next/cache";
 import { BlogError } from "@tudomacae/editorial-blog/blog";
 import { BlogInputError, BlogRequestError } from "@tudomacae/editorial-blog/client";
 import { listBlogPosts, readBlogPost, saveBlogPost, takeBlogPostOffline } from "./blogActions";
@@ -46,6 +46,18 @@ test("the Worker answers under the mutation's correlation", async () => {
   vi.spyOn(console, "info").mockImplementation(() => {});
   await expect(saveBlogPost({ title: "Post", body: "Texto" })).resolves.toMatchObject({ success: true, post: { id: "post" } });
   expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({ title: "Post" }), expect.any(String));
+});
+
+test.each([
+  ["saving", () => saveBlogPost({ title: "Post", body: "Texto" })],
+  ["taking offline", () => takeBlogPostOffline({ id: "post", expectedRevision: 1 })],
+] as const)("%s a post refreshes its page, the public list and the newsroom", async (_, change) => {
+  mocks.save.mockResolvedValue({ post, synchronization: "confirmed" });
+  mocks.offline.mockResolvedValue({ post, synchronization: "confirmed" });
+  vi.spyOn(console, "info").mockImplementation(() => {});
+  vi.mocked(revalidatePath).mockClear();
+  await expect(change()).resolves.toMatchObject({ success: true });
+  expect(vi.mocked(revalidatePath).mock.calls).toEqual([["/noticias/post"], ["/noticias"], ["/redacao", "layout"]]);
 });
 
 test("a Worker validation refusal names the field the editor corrects", async () => {

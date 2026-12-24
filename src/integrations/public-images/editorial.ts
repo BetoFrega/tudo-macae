@@ -18,7 +18,3 @@ export function editorialLeadImageUrl(media: { id: string; digest?: string | und
   const origin = editorialImageTransformOrigin();
   return key && origin ? `${origin}/v1/editorial/hero/1200/${encodeURIComponent(key)}` : fallback;
 }
-
-export function editorialListingLeadImageUrl(article: { publicationReceiptId?: string | undefined }, media: { id: string; digest?: string | undefined }, fallback: string): string {
-  return article.publicationReceiptId ? editorialLeadImageUrl(media, fallback) : fallback;
-}

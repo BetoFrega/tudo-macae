@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Activity } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
 import AdminAdvertiserProfileForm from "./AdminAdvertiserProfileForm";
 
@@ -21,13 +22,59 @@ beforeEach(() => {
 });
 
 test("keeps administrative navigation and submits the administrative action", async () => {
-  mocks.update.mockResolvedValue({ success: true, revision: 3 });
+  const answer = Promise.withResolvers<{ success: true; revision: number }>();
+  mocks.update.mockReturnValue(answer.promise);
   render(<AdminAdvertiserProfileForm initialData={initialData} profileId="profile" categories={categories} />);
   expect(screen.getByRole("textbox", { name: "Número de contato 1" })).toHaveAttribute("autocomplete", "off");
   await userEvent.setup().click(screen.getByRole("button", { name: "Salvar Alterações" }));
   await waitFor(() => expect(mocks.update).toHaveBeenCalledWith("profile", expect.any(FormData)));
-  expect(mocks.push).toHaveBeenCalledWith("/admin/perfis");
+  // Text typed now would not be sent.
+  expect(screen.getByLabelText("Título do Perfil")).toBeDisabled();
+  answer.resolve({ success: true, revision: 3 });
+  await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/admin/perfis"));
   expect(mocks.refresh).toHaveBeenCalled();
+});
+
+test("a saved claimable profile stays locked until the next page, and a later save is another operation", async () => {
+  mocks.update.mockResolvedValueOnce({ success: true, revision: 3 }).mockResolvedValueOnce({ success: true, revision: 4 });
+  const form = <AdminAdvertiserProfileForm initialData={{ ...initialData, claimable: true, sourceUrl: "https://example.com/profile" }} profileId="profile" categories={categories} />;
+  const { rerender } = render(<Activity>{form}</Activity>);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Salvar Alterações" }));
+  await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/admin/perfis"));
+
+  expect(screen.getByRole("button", { name: "Salvando..." })).toBeDisabled();
+  expect(screen.getByLabelText("Título do Perfil")).toBeDisabled();
+  expect(screen.getByRole("textbox", { name: "Fonte pública" })).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "Salvando..." }));
+  expect(mocks.update).toHaveBeenCalledOnce();
+
+  // The router hides the page it leaves and may show it again.
+  rerender(<Activity mode="hidden">{form}</Activity>);
+  rerender(<Activity>{form}</Activity>);
+  expect(await screen.findByRole("button", { name: "Salvar Alterações" })).not.toHaveFocus();
+  await user.click(screen.getByRole("button", { name: "Salvar Alterações" }));
+  await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(2));
+  const [first, second] = mocks.update.mock.calls.map(([, data]) => data as FormData);
+  expect([first!.get("expectedRevision"), second!.get("expectedRevision")]).toEqual(["2", "3"]);
+  expect(second!.get("idempotencyKey")).not.toBe(first!.get("idempotencyKey"));
+});
+
+test("a refused save gives the focus back to the field that submitted it", async () => {
+  const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  render(<AdminAdvertiserProfileForm initialData={initialData} profileId="profile" categories={categories} />);
+  const title = screen.getByLabelText("Título do Perfil");
+  const answer = Promise.withResolvers<never>();
+  mocks.update.mockReturnValue(answer.promise);
+  await userEvent.type(title, "{Enter}");
+  await waitFor(() => expect(title).toBeDisabled());
+  // jsdom keeps the focus on a disabled field; browsers drop it.
+  title.blur();
+  answer.reject(new Error("conflict"));
+  await waitFor(() => expect(title).toHaveFocus());
+  alert.mockRestore();
+  error.mockRestore();
 });
 
 test("a page refresh keeps the save tied to the content that the administrator opened", async () => {

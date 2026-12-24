@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { revalidateTag, updateTag } from "next/cache";
+import { updateTag } from "next/cache";
 import { deleteSubcategoryUseCase } from "@/packages/classifieds-api";
 import { updateSubcategoryUseCase } from "@/packages/classifieds-api";
 import { deleteSubcategory } from "./deleteSubcategory";
 import { updateSubcategory } from "./updateSubcategory";
 
-vi.mock("next/cache", () => ({ revalidateTag: vi.fn(), updateTag: vi.fn() }));
+vi.mock("next/cache", () => ({ updateTag: vi.fn() }));
 vi.mock("./authorizeCategoryManagement", () => ({
   authorizeCategoryManagement: vi.fn(),
 }));
@@ -35,7 +35,6 @@ describe("subcategory activity-area invalidation", () => {
 
     await expect(updateSubcategory(input)).resolves.toEqual({ success: true });
 
-    expect(revalidateTag).toHaveBeenCalledWith(activityAreaTag, "max");
     expect(updateTag).toHaveBeenCalledWith(activityAreaTag);
   });
 
@@ -44,7 +43,6 @@ describe("subcategory activity-area invalidation", () => {
 
     await expect(deleteSubcategory(input)).resolves.toEqual({ success: true });
 
-    expect(revalidateTag).toHaveBeenCalledWith(activityAreaTag, "max");
     expect(updateTag).toHaveBeenCalledWith(activityAreaTag);
   });
 
@@ -58,7 +56,6 @@ describe("subcategory activity-area invalidation", () => {
       error: "Failed to delete subcategory",
     });
 
-    expect(revalidateTag).toHaveBeenCalledWith("categories", "max");
     expect(updateTag).toHaveBeenCalledWith("categories");
     expect(updateTag).toHaveBeenCalledWith(activityAreaTag);
   });

@@ -24,7 +24,11 @@ export const photoRecordSchema = z.object({
   title: z.string().max(500), description: z.string().max(5000),
 });
 export type PhotoRecord = z.infer<typeof photoRecordSchema>;
-export type PhotoActor = { uid: string; admin: boolean };
+export type PhotoActor = {
+  uid: string; admin: boolean;
+  /** Reading through a public address, which also serves hidden content to those who manage it, but never a draft. */
+  publicAddress?: true;
+};
 export const photoUploadQuotaSchema = z.object({
   uploads: z.array(z.number().int().nonnegative()).max(1000),
   warning: z.object({ operationId: z.uuid(), createdAt: z.number().int().nonnegative() }).optional(),

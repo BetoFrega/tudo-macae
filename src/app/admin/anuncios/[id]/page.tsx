@@ -8,6 +8,7 @@ import { AdOperationError } from "@tudomacae/ads/operationError";
 import { formatSaoPauloDate } from "@tudomacae/civil-time";
 import { Button } from "@tudomacae/react-primitives/button";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
+import { DeleteAdButton } from "@/features/ads/components/DeleteAdButton";
 import { ModerationPanel } from "@/features/moderation/ModerationPanel";
 import { contentModerationVisible } from "@/integrations/advertiser-identity/contentModerationVisibility";
 import { verifyAdOwnershipUseCase } from "@/integrations/ads/use-cases/verifyAdOwnershipUseCase";
@@ -67,9 +68,10 @@ function AdDetails({ ad, profile }: { ad: AdData; profile: AdvertiserProfileData
         <dd>{formatSaoPauloDate(ad.createdAt)}</dd>
       </dl>
       <p className="max-w-prose wrap-anywhere whitespace-pre-line">{ad.text}</p>
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         {isPublic && <Button variant="outline" asChild><Link href={`/anuncio/${ad.id}/${ad.slug}`}>Ver no site</Link></Button>}
         <Button variant="outline" asChild><Link href={`/anuncio/${ad.id}/editar`}>Editar anúncio</Link></Button>
+        <DeleteAdButton adId={ad.id} />
       </div>
       {ad.businessHidden && <p className="rounded-md bg-muted px-3 py-2">Este anúncio está fora do site porque o negócio dele está oculto.</p>}
     </>

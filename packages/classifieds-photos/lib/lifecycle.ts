@@ -37,7 +37,9 @@ function linkUpload(tx: PhotoTransaction, owner: PhotoOwner, record: PhotoRecord
   return result;
 }
 function publiclyVisible(owner: PhotoOwner | null, record: PhotoRecord, path: string) {
-  if (owner?.hidden) return false;
+  return !owner?.hidden && published(owner, record, path);
+}
+function published(owner: PhotoOwner | null, record: PhotoRecord, path: string) {
   if (record.ownerKind !== "ad") return true;
   if (owner?.publicationState && owner.publicationState !== "published") return false;
   return !owner?.images.some(image => image.path === path && image.pending);
@@ -218,7 +220,7 @@ export function buildPhotoLifecycle(d: PhotoDependencies) {
       if (!linked(owner, record)) return null;
       if (!actor) return publiclyVisible(owner, record, path) ? record : null;
       authorize(owner, actor);
-      return record;
+      return actor.publicAddress && !published(owner, record, path) ? null : record;
     });
     const record = await authorized();
     if (!record) return null;

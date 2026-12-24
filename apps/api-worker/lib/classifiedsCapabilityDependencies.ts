@@ -1,3 +1,4 @@
+import type { MailDelivery } from "./afterResponse";
 import type { BusinessClaimMail } from "./businessClaimMail";
 import type { BusinessClaimPhotoStore } from "@tudomacae/advertiser-identity/businessClaim";
 import type { CatalogFlagDecision } from "@tudomacae/advertiser-identity/offeringCatalog";
@@ -18,7 +19,7 @@ export interface ClassifiedsCapabilityDependencies {
   offeringFlag?: (id: string) => Promise<CatalogFlagDecision>;
   recordOfferEvent?: (event: OfferEvent) => void;
   /** Present with `publicOrigin`; without both, claim decisions are recorded but not e-mailed. */
-  sendMail?: (mail: BusinessClaimMail) => Promise<void>;
+  sendMail?: (mail: BusinessClaimMail, delivery?: MailDelivery) => Promise<void>;
   publicOrigin?: string;
   /** Addresses of the active administrators; absent, new claims reach only the review queue. */
   administratorEmails?: () => Promise<string[]>;

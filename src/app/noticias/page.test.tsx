@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 const mocks = vi.hoisted(() => ({ page: vi.fn() }));
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("@/packages/editorial/publicBlogProduction", () => ({ readPublicBlogPage: mocks.page }));
-vi.mock("@/integrations/public-images/editorial", () => ({ editorialListingLeadImageUrl: vi.fn(() => "/lead.webp") }));
+vi.mock("@/integrations/public-images/editorial", () => ({ editorialLeadImageUrl: vi.fn(() => "/lead.webp") }));
 vi.mock("@/integrations/public-images/EditorialImage", () => ({ EditorialImage: ({ alt }: { alt: string }) => <span data-alt={alt} /> }));
 import BlogPage from "./page";
 

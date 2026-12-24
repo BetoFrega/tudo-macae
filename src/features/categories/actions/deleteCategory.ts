@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidateTag, updateTag } from "next/cache";
+import { updateTag } from "next/cache";
 import { authorizeCategoryManagement } from "./authorizeCategoryManagement";
 import { deleteCategoryUseCase } from "@/packages/classifieds-api";
 import type { DeleteCategoryInput } from "@tudomacae/categories/validation";
@@ -18,7 +18,6 @@ export async function deleteCategory(params: DeleteCategoryInput) {
   }
   finally {
     // A partial deletion already closes profile discovery for this Category.
-    revalidateTag("categories", "max");
     updateTag("categories");
   }
 }

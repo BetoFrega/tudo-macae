@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidateTag, updateTag } from "next/cache";
+import { updateTag } from "next/cache";
 import { authorizeCategoryManagement } from "./authorizeCategoryManagement";
 import { deleteSubcategoryUseCase } from "@/packages/classifieds-api";
 import { invalidateActivityAreaAdvertisers } from "@/features/advertiser-profile/actions/invalidateActivityAreaAdvertisers";
@@ -20,7 +20,6 @@ export async function deleteSubcategory(params: DeleteSubcategoryInput) {
   finally {
     // A failed cleanup may already have made the Subcategory inactive. Expire
     // both views so the admin and public surface observe that safe boundary.
-    revalidateTag("categories", "max");
     updateTag("categories");
     invalidateActivityAreaAdvertisers([params]);
   }

@@ -1,6 +1,6 @@
 # Termos de Uso e Condições Gerais
 
-**Revisão:** 1.3.0
+**Revisão:** 1.2.0
 
 **Em vigor desde:** a data de publicação desta revisão no site.
 

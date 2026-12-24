@@ -35,7 +35,7 @@ describe("MediaPicker browsing the acervo", () => {
 
   test("loads the next bounded page without losing the first one", async () => {
     const library = fakeLibrary([]);
-    library.loadAction
+    library.list
       .mockResolvedValueOnce({
         success: true,
         options: [prefeitura],
@@ -49,7 +49,7 @@ describe("MediaPicker browsing the acervo", () => {
 
     expect(await screen.findByRole("img", { name: orla.alt })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: prefeitura.alt })).toBeInTheDocument();
-    expect(library.loadAction).toHaveBeenNthCalledWith(
+    expect(library.list).toHaveBeenNthCalledWith(
       2,
       "article-image",
       "next-page",
@@ -66,7 +66,7 @@ describe("MediaPicker browsing the acervo", () => {
   test("shows loading until the acervo answers", async () => {
     const library = fakeLibrary([prefeitura]);
     let answer: ((result: MediaOptionsResult) => void) | undefined;
-    library.loadAction.mockReturnValueOnce(new Promise((resolve) => {
+    library.list.mockReturnValueOnce(new Promise((resolve) => {
       answer = resolve;
     }));
     await openPicker(library);
@@ -83,7 +83,7 @@ describe("MediaPicker browsing the acervo", () => {
 
   test("shows an expected refusal returned by the acervo", async () => {
     const library = fakeLibrary([prefeitura]);
-    library.loadAction.mockResolvedValueOnce({
+    library.list.mockResolvedValueOnce({
       success: false,
       error: "Você não tem permissão para gerenciar o acervo de mídia.",
     });
@@ -99,8 +99,7 @@ describe("MediaPicker browsing the acervo", () => {
     const library = fakeLibrary([prefeitura]);
     const technicalMessage
       = "Minified React error #441: storage credential secret";
-    library.loadAction.mockRejectedValueOnce(new Error(technicalMessage));
-    window.history.replaceState({}, "", "/redacao/materias/private-story-id?token=private");
+    library.list.mockRejectedValueOnce(new Error(technicalMessage));
     reportFailure.mockClear();
 
     await openPicker(library);

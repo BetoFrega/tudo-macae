@@ -39,14 +39,14 @@ describe("MediaPicker registering a new media", () => {
     expect(chosen.provenance).toEqual(orla.provenance);
 
     // The context decides the kind — the picker never asks the person for it.
-    const sent = library.createAction.mock.calls[0][0] as FormData;
+    const sent = library.create.mock.calls[0][0] as FormData;
     expect(sent.get("kind")).toBe("article-image");
     expect(screen.queryByLabelText("Espécie")).not.toBeInTheDocument();
   });
 
   test("keeps the picker open when registering the media is refused", async () => {
     const library = fakeLibrary([prefeitura]);
-    library.createAction.mockResolvedValueOnce({
+    library.create.mockResolvedValueOnce({
       success: false,
       error: "Não foi possível cadastrar a mídia.",
     });
@@ -61,12 +61,12 @@ describe("MediaPicker registering a new media", () => {
     ).toBeInTheDocument();
     expect(onSelectAction).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(library.loadAction).toHaveBeenCalledTimes(1);
+    expect(library.list).toHaveBeenCalledTimes(1);
   });
 
   test("shows a safe error when reloading after registration fails", async () => {
     const library = fakeLibrary([prefeitura]);
-    library.loadAction.mockResolvedValueOnce({
+    library.list.mockResolvedValueOnce({
       success: true,
       options: [prefeitura],
     }).mockResolvedValueOnce({
@@ -88,7 +88,7 @@ describe("MediaPicker registering a new media", () => {
 
   test("resolves a deduplicated canonical media outside the first page", async () => {
     const library = fakeLibrary([prefeitura]);
-    library.loadAction.mockResolvedValueOnce({
+    library.list.mockResolvedValueOnce({
       success: true,
       options: [prefeitura],
     }).mockResolvedValueOnce({
@@ -96,7 +96,7 @@ describe("MediaPicker registering a new media", () => {
       options: [prefeitura],
     });
     const canonical = articleImage({ id: "media-old-canonical", alt: "Mídia já cadastrada" });
-    library.createAction.mockResolvedValueOnce({ success: true, mediaId: canonical.id });
+    library.create.mockResolvedValueOnce({ success: true, mediaId: canonical.id });
     const { onSelectAction } = renderPicker(library, async id => id === canonical.id ? canonical : null);
     await userEvent.click(screen.getByRole("button", { name: "Escolher mídia" }));
     await screen.findByRole("img", { name: prefeitura.alt });
@@ -104,21 +104,21 @@ describe("MediaPicker registering a new media", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Cadastrar e escolher" }));
 
-    await waitFor(() => expect(library.loadAction).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(library.list).toHaveBeenCalledTimes(2));
     expect(onSelectAction).toHaveBeenCalledWith(canonical);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   test("announces a canonical resolution failure and keeps focus in the picker", async () => {
     const library = fakeLibrary([prefeitura]);
-    library.loadAction.mockResolvedValueOnce({
+    library.list.mockResolvedValueOnce({
       success: true,
       options: [prefeitura],
     }).mockResolvedValueOnce({
       success: false,
       error: "Não foi possível ler o acervo.",
     });
-    library.createAction.mockResolvedValueOnce({ success: true, mediaId: "media-new" });
+    library.create.mockResolvedValueOnce({ success: true, mediaId: "media-new" });
     const technicalMessage = "storage credential detail";
     reportFailure.mockClear();
     const { onSelectAction } = renderPicker(library, async () => {

@@ -175,3 +175,16 @@ test("the generic registration checks a business and leaves a personal profile a
   await user.click(screen.getByRole("button", { name: "Salvar cadastro" }));
   await waitFor(() => expect(mocks.create).toHaveBeenCalledOnce());
 });
+
+test("the type cannot change while creation waits for the check", async () => {
+  const answer = Promise.withResolvers<Response>();
+  request.mockReturnValue(answer.promise);
+  const user = open({});
+  await user.type(screen.getByRole("textbox", { name: "Nome" }), "Pizzaria Sol");
+  await user.click(screen.getByRole("radio", { name: "Um negócio" }));
+  await user.click(screen.getByRole("button", { name: "Salvar cadastro" }));
+  expect(screen.getByRole("radio", { name: "Meu perfil pessoal" })).toBeDisabled();
+  await act(async () => answer.resolve(Response.json([sol])));
+  expect(await notice()).toHaveFocus();
+  expect(screen.getByRole("radio", { name: "Meu perfil pessoal" })).toBeEnabled();
+});

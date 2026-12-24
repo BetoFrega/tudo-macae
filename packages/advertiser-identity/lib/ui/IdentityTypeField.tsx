@@ -101,6 +101,6 @@ export function useIdentityTypeChoice({ enabled, personalAvailable: initiallyPer
 }
 
 /** Renders the field only while `choice` asks for a type. */
-export function IdentityTypeChoiceField({ choice }: { choice: ReturnType<typeof useIdentityTypeChoice> }) {
-  return choice.enabled ? <IdentityTypeField {...choice.fieldProps} /> : null;
+export function IdentityTypeChoiceField({ choice, disabled = false }: { choice: ReturnType<typeof useIdentityTypeChoice>; disabled?: boolean }) {
+  return choice.enabled ? <IdentityTypeField {...choice.fieldProps} disabled={disabled} /> : null;
 }

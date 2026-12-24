@@ -268,7 +268,8 @@ export default function AdvertiserProfileForm({
               <p className="text-sm text-muted-foreground">Os dados já foram salvos. Conclua o envio da foto para voltar à edição.</p>
             )}
             <fieldset className="min-w-0 space-y-6" disabled={hasPendingPhotoUpload}>
-              <IdentityTypeChoiceField choice={identityType} />
+              {/* The warning belongs to a business: changing the type while creation waits for it would hide it unanswered. */}
+              <IdentityTypeChoiceField choice={identityType} disabled={loading} />
               <AdvertiserProfileSharedFields
                 categories={categories}
                 autofillOwnerPhone

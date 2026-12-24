@@ -142,6 +142,7 @@ export function BusinessResults({
           <Button
             type="button"
             size="lg"
+            className="h-auto min-h-10 shrink py-2 whitespace-normal"
             disabled={pending}
             onClick={loadMore}
           >

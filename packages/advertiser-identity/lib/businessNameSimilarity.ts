@@ -35,8 +35,8 @@ function nameWords(name: string) {
   return { words, distinctive: distinctive.length ? distinctive : words };
 }
 
-/** The highest similarity: every word shared, in the variants and in the whole name. */
-const sameName = 11.1;
+/** Above the 11.1 that other spellings of the name can reach, so a cut in the list never drops the identical name. */
+const sameName = 12;
 
 const letterCount = (words: string[]) => words.join("").length;
 
@@ -69,7 +69,7 @@ function suggestSameBusiness(left: string[], right: string[]) {
 
 /** How alike two Business names are, or null when they do not suggest the same Business. Higher sorts first. */
 export function businessNameSimilarity(typed: string, existing: string): number | null {
-  // Comparing words misses names without any, and ties with other spellings of the same name.
+  // Comparing words also misses names without any.
   if (typed.trim().toLowerCase() === existing.trim().toLowerCase()) return sameName;
   const scores = nameVariants(typed).flatMap(left => nameVariants(existing).map((right) => {
     const [from, to] = [nameWords(left), nameWords(right)];

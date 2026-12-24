@@ -54,6 +54,12 @@ test("puts the typed branch before the others of the same brand", async () => {
   ])).toEqual(["Sol Pizza - Laguna", "Sol Pizza - Cavaleiros"]);
 });
 
+test("the identical name comes first, even after three other spellings of it", async () => {
+  expect(await found("Sol 21 Pizza", [
+    claimable("a", "Pizza do Sol 21"), claimable("b", "Pizza Sol 21"), claimable("c", "Pizza Sol 21!"), claimable("d", "Sol 21 Pizza"),
+  ])).toEqual(["Sol 21 Pizza", "Pizza do Sol 21", "Pizza Sol 21"]);
+});
+
 test("offers only public pages without an owner, with their public data", async () => {
   const records = [
     claimable("page", "Sol Pizza"),

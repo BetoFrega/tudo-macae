@@ -75,7 +75,7 @@ export function ExistingBusinessNotice({ check, categories }: { check: ReturnTyp
           tabIndex={-1}
           aria-labelledby="existing-business-title"
           aria-describedby={answerRequired ? "existing-business-required" : undefined}
-          className="scroll-mt-24 space-y-3 rounded-md bg-muted p-3 text-sm"
+          className="space-y-3 rounded-md bg-muted p-3 text-sm"
         >
           {answerRequired && (
             <p

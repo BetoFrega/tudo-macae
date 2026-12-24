@@ -16,6 +16,8 @@ const answerFirst = "Antes de criar, diga se a página que já existe é a sua."
 beforeEach(() => {
   request.mockReset().mockImplementation(async () => Response.json([sol]));
   vi.stubGlobal("fetch", request);
+  // jsdom does not scroll.
+  Element.prototype.scrollIntoView = vi.fn();
   mocks.push.mockReset();
   mocks.create.mockReset().mockResolvedValue({ success: true, profileId: "new", revision: 1 });
 });

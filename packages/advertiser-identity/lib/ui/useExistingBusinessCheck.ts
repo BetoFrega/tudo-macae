@@ -10,6 +10,8 @@ const typingPauseMs = 500;
 /** Longest a person waits for the check after asking to create; past it, creation goes on without the warning. */
 const checkLimitMs = 3_000;
 
+const spaceBelowHeaderPx = 8;
+
 const checkTimedOut = new Error("The check for existing pages took too long");
 
 function withinCheckLimit<T>(check: Promise<T>) {
@@ -17,6 +19,15 @@ function withinCheckLimit<T>(check: Promise<T>) {
 }
 
 const unanswered = (businesses: BusinessPublicData[], declinedIds: string[]) => businesses.filter(business => !declinedIds.includes(business.id));
+
+/** Focuses the start of the warning and shows it below the sticky header, which covers over half the screen on a phone with enlarged text. */
+function focusBelowHeader(notice: HTMLElement) {
+  notice.focus({ preventScroll: true });
+  notice.scrollIntoView({ block: "start", behavior: "instant" });
+  const headerEnd = document.querySelector("[data-site-header]")?.getBoundingClientRect().bottom ?? 0;
+  const covered = headerEnd + spaceBelowHeaderPx - notice.getBoundingClientRect().top;
+  if (covered > 0) window.scrollBy({ top: -covered, behavior: "instant" });
+}
 
 /** Warns that pages without an owner may already describe the Business being registered. A failed check never blocks. */
 export function useExistingBusinessCheck({ control, enabled, source }: { control: Control<FormValues>; enabled: boolean; source: string }) {
@@ -70,7 +81,7 @@ export function useExistingBusinessCheck({ control, enabled, source }: { control
   }, [capture, matchCount, source, visibleIds]);
 
   useEffect(() => {
-    if (stoppedCreation) noticeRef.current?.focus();
+    if (stoppedCreation && noticeRef.current) focusBelowHeader(noticeRef.current);
   }, [stoppedCreation]);
 
   async function businessesNamed() {

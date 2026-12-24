@@ -190,11 +190,22 @@ test("dono vê a página que já existe, recusa e salva um cadastro parcial, ou 
     await waitForHydration(title);
     await title.fill(`Pizzaria ${name}`);
     await expect(warning.getByText("WhatsApp (22) 99999-0000")).toBeVisible();
-    await expectEnlargedTextFits(page, [320, 390], width => page.screenshot({ path: testInfo.outputPath(`existing-business-200-${width}.png`), fullPage: true }).then(() => undefined));
+    const answerFirst = warning.getByText("Antes de criar, diga se a página que já existe é a sua.");
+    await expectEnlargedTextFits(page, [320, 390], async (width) => {
+      await title.focus();
+      await page.keyboard.press("Enter");
+      await expect(warning).toBeFocused();
+      // The sticky header grows with the text and must not cover why creation stopped.
+      await expect.poll(async () => {
+        const [message, header] = [await answerFirst.boundingBox(), await pageObject(page).getByRole("banner").boundingBox()];
+        return message!.y >= header!.y + header!.height && message!.y + message!.height <= 844;
+      }, `${width}px reason in view`).toBe(true);
+      await page.screenshot({ path: testInfo.outputPath(`existing-business-200-${width}.png`) });
+    });
     await title.focus();
     await page.keyboard.press("Enter");
     await expect(warning).toBeFocused();
-    await expect(warning.getByText("Antes de criar, diga se a página que já existe é a sua.")).toBeInViewport();
+    await expect(answerFirst).toBeInViewport();
     await page.keyboard.press("Tab");
     await expect(warning.getByRole("button", { name: `É o meu, quero assumir: ${existing}` })).toBeFocused();
     await page.keyboard.press("Tab");

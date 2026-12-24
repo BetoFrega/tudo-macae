@@ -18,7 +18,7 @@ import { MuralSearch } from "./MuralSearch";
 import { muralHref, nextMuralSize, readMuralSelection, readMuralSize, requestedSelection, type SearchParameters } from "./muralSelection";
 import { readMural, readNearbyTypes, type MuralPlate, type MuralView } from "./readMural";
 import { suggestTypes } from "./suggestTypes";
-import { YourPlace } from "./YourPlace";
+import { YourPlace, YourPlaceDraft } from "./YourPlace";
 
 const titleId = "home-title";
 const resultId = "mural-title";
@@ -56,9 +56,11 @@ export function HomeMural({ parameters }: { parameters: SearchParameters }) {
       />
       {/* The menu's link to every category ends here. */}
       <div id="classificados" className="mt-3 scroll-mt-24">
-        <Suspense fallback={<Loading className="min-h-dvh" />}>
-          <Mural parameters={parameters} />
-        </Suspense>
+        <YourPlaceDraft>
+          <Suspense fallback={<Loading className="min-h-dvh" />}>
+            <Mural parameters={parameters} />
+          </Suspense>
+        </YourPlaceDraft>
       </div>
       <PageBenefits />
       <section aria-labelledby="home-ads" className="mt-12">
@@ -92,8 +94,7 @@ async function Mural({ parameters }: { parameters: SearchParameters }) {
         />
         {view.total > 0
           ? <MuralPlates view={view} selection={selection} size={size} />
-          // The count and its announcement do not wait for the suggested types.
-          : <Suspense fallback={<Loading />}><NoResults selection={selection} /></Suspense>}
+          : <NoResults selection={selection} />}
       </section>
     </>
   );
@@ -181,26 +182,32 @@ function Plate({ plate, position }: { plate: MuralPlate; position: number }) {
   );
 }
 
-async function NoResults({ selection }: { selection: MuralSelection }) {
-  const types = await readNearbyTypes(selection, selection.search ? await suggestTypes(selection.search) : []);
+function NoResults({ selection }: { selection: MuralSelection }) {
   return (
     <>
-      {types.length > 0 && (
-        <>
-          <h3 className="mt-4 font-semibold">Tipos próximos</h3>
-          <ul className="
-            mt-2 grid gap-3
-            sm:grid-cols-2
-          "
-          >
-            {types.map(type => (
-              <li key={`${type.categoryId}:${type.subcategoryId}`}><NearbyTypeLink type={type} /></li>
-            ))}
-          </ul>
-        </>
-      )}
+      {/* The count, its announcement and the form do not wait for the suggested types. */}
+      <Suspense fallback={<Loading />}><NearbyTypes selection={selection} /></Suspense>
       <p className="mt-3"><CatalogLink /></p>
       <div className="mt-6 max-w-md"><YourPlace /></div>
+    </>
+  );
+}
+
+async function NearbyTypes({ selection }: { selection: MuralSelection }) {
+  const types = await readNearbyTypes(selection, selection.search ? await suggestTypes(selection.search) : []);
+  if (types.length === 0) return null;
+  return (
+    <>
+      <h3 className="mt-4 font-semibold">Tipos próximos</h3>
+      <ul className="
+        mt-2 grid gap-3
+        sm:grid-cols-2
+      "
+      >
+        {types.map(type => (
+          <li key={`${type.categoryId}:${type.subcategoryId}`}><NearbyTypeLink type={type} /></li>
+        ))}
+      </ul>
     </>
   );
 }
@@ -211,12 +218,13 @@ const benefits = [
   ["Quem procura acha você", "Sua página aparece no mural, no catálogo e na busca do Tudo Macaé."],
 ] as const;
 
+const claimLabel = "Seu negócio já está aqui? Assuma a página";
 const businessSearchPath = "/busca?tipo=negocios";
 
 function ClaimLink({ href }: { href: string }) {
   return (
     <Link href={href} className={textLink}>
-      Seu negócio já está aqui? Assuma a página
+      {claimLabel}
       <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
     </Link>
   );
@@ -250,7 +258,14 @@ function PageBenefits() {
         ))}
       </ul>
       <p className="mt-4">
-        <Suspense fallback={<ClaimLink href={businessSearchPath} />}><ReleasedClaimLink /></Suspense>
+        <Suspense fallback={(
+          <span className="inline-flex min-h-11 items-center font-semibold">
+            {claimLabel}
+          </span>
+        )}
+        >
+          <ReleasedClaimLink />
+        </Suspense>
       </p>
     </section>
   );

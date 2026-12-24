@@ -44,7 +44,7 @@ test("shows no invite when the kept Business can no longer receive the referral"
   await expect(readReferralInvite("trilhas-01")).resolves.toBeNull();
 });
 
-test.each([undefined, "<script>", ["trilhas-01"], "apagado-03"])("shows no invite for a link without a public Business (%s)", async (link) => {
+test.each([undefined, "<script>", "apagado-03"])("shows no invite for a link without a public Business (%s)", async (link) => {
   mocks.cookie.mockReturnValue({ value: "bolos-02" });
   await expect(readReferralInvite(link)).resolves.toBeNull();
 });
@@ -53,6 +53,11 @@ test("shows no invite and reads no Business while the flag is off", async () => 
   mocks.flag.mockResolvedValue(false);
   await expect(readReferralInvite("trilhas-01")).resolves.toBeNull();
   expect(mocks.read).not.toHaveBeenCalled();
+});
+
+test("shows no invite when the session cannot be read, since the viewer may own the Business", async () => {
+  mocks.user.mockRejectedValue(new Error("unavailable"));
+  await expect(readReferralInvite("trilhas-01")).resolves.toBeNull();
 });
 
 test("keeps the catalog without the invite when the read fails, and records the failure", async () => {

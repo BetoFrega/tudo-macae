@@ -48,10 +48,10 @@ async function readKeptReferrer(linkValue: unknown) {
 export async function readReferralInvite(linkValue: unknown): Promise<{ referrerTitle: string; signedIn: boolean } | null> {
   const referrer = await readKeptReferrer(linkValue);
   if (!referrer) return null;
-  const user = await getCurrentUser();
-  if (user) {
-    const own = await readOrNull(() => getUserAdvertiserProfilesUseCase(user.uid));
-    if (!own || own.some(profile => profile.id === referrer.id)) return null;
-  }
-  return { referrerTitle: referrer.title, signedIn: user !== null };
+  const viewer = await readOrNull(async () => {
+    const user = await getCurrentUser();
+    return { signedIn: user !== null, profiles: user ? await getUserAdvertiserProfilesUseCase(user.uid) : [] };
+  });
+  if (!viewer || viewer.profiles.some(profile => profile.id === referrer.id)) return null;
+  return { referrerTitle: referrer.title, signedIn: viewer.signedIn };
 }

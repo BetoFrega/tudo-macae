@@ -50,6 +50,7 @@ export function BusinessReferralInvite({ referrerTitle, signedIn, searchFieldId 
           className="
             py-3 font-semibold underline underline-offset-4
             focus-visible:outline-2 focus-visible:outline-offset-4
+            focus-visible:outline-highlight-ink
           "
         >
           Procure pelo nome

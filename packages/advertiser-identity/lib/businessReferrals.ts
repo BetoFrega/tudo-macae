@@ -113,7 +113,8 @@ export function createBusinessReferralProgress(dependencies: { store: BusinessRe
      */
     async creditReferrers(referred: AdvertiserProfileData[]): Promise<void> {
       await Promise.all(referred.filter(profile => profile.referredBy && hasWhatsappContact(profile)).map(async (profile) => {
-        if (await store.hasPublishedAd(profile.id))
+        // The same publicly visible Ad test as assess(), because a credit is permanent.
+        if ((await store.referredWithPublishedAd(profile.referredBy!)).has(profile.id))
           await store.credit({ referrerId: profile.referredBy!, referredIds: [profile.id], creditedAt: dependencies.now() });
       }));
     },

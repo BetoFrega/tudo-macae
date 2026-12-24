@@ -117,6 +117,19 @@ test("the points store is closed with its flag off, to visitors and to other acc
   expect((await (await classifiedsDatabase()).prepare("SELECT granted, source, changed_at FROM classifieds_offers_consents WHERE user_id = 'bia'").first())).toEqual({ granted: 0, source: "email-link", changed_at: now });
 });
 
+test("an Ad or a Business hidden by moderation cannot be announced", async () => {
+  await seedStore();
+  const hidden = { hiddenAt: now, rule: "misleading", reason: "Preço falso" };
+  const listed = (id: string, profileId: string) => ({ ...ad(id, profileId), body: { ...ad(id, profileId).body, title: "Bolo", slug: "bolo", images: [{ id: "photo", path: `ad-images/${id}/photo.jpg`, order: 0 }], text: "Feito no dia.", categoryId: "category", subcategoryId: "subcategory", publicationState: "published" } });
+  const doces = { ...profile("doces"), body: { ...profile("doces").body, moderation: hidden } };
+  const seeded = await call({ action: "importRecords", records: [{ ...listed("oculto", "bolos"), body: { ...listed("oculto", "bolos").body, moderation: hidden } }, doces, listed("doce", "doces")] });
+  expect(seeded.error, seeded.message).toBeUndefined();
+  for (const adId of ["oculto", "doce"]) {
+    expect((await capability("offerNotices.quote", { adId }, { ...owner, accounts })).error).toBe("AdvertiserProfileAccessError");
+    expect((await capability("offerNotices.send", { adId, idempotencyKey: crypto.randomUUID() }, { ...owner, accounts })).error).toBe("AdvertiserProfileAccessError");
+  }
+});
+
 test("with the points store on, reactivating the referred Business's Ad credits its referrer at once", async () => {
   const subcategory = { kind: "subcategory", id: "subcategory", namespace: "category", body: { name: "Pães", slug: "paes", order: 1, isActive: true, categoryId: "category" } };
   const paused = { ...ad("pao", "paes"), body: { ...ad("pao", "paes").body, title: "Pão", slug: "pao", images: [{ id: "photo", path: "ad-images/pao/photo.jpg", order: 0 }], text: "Feito no dia.", categoryId: "category", subcategoryId: "subcategory", status: "paused", publicationState: "published" } };

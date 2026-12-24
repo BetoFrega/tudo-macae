@@ -11,6 +11,12 @@ const spend = (row: SpendRow): OfferNoticeSpend => ({
   ...(row.delivered_at === null ? {} : { deliveredAt: row.delivered_at }),
 });
 
+/** The public listing's conditions; a moderation hide on the Ad or on its Business keeps a notice from sending it. */
+function announceable(ad: ReturnType<typeof data>, businessModeration: unknown) {
+  return ad.status === "active" && (ad.publicationState ?? "published") === "published" && ad.deleting !== true
+    && ad.moderation === undefined && businessModeration === undefined;
+}
+
 export function createClassifiedsOfferNoticeStore(dependencies: { persistence: ClassifiedsPersistence; database: D1Database; accounts: ContactableAccounts }): BusinessOfferNoticeStore {
   const { database, persistence } = dependencies;
   return {
@@ -18,11 +24,11 @@ export function createClassifiedsOfferNoticeStore(dependencies: { persistence: C
       const record = await persistence.read("ad", id);
       if (!record) return null;
       const ad = data(record);
+      const business = ad.advertiserProfileId ? await persistence.read("profile", ad.advertiserProfileId) : null;
       const photo = ad.images.filter(image => image.pending !== true).sort((left, right) => left.order - right.order)[0];
       return {
         id: ad.id, title: ad.title, slug: ad.slug, businessId: ad.advertiserProfileId ?? "", ownerId: ad.userId,
-        // Same conditions as the public listing's `completedPublication` and active status.
-        published: ad.status === "active" && (ad.publicationState ?? "published") === "published" && ad.deleting !== true,
+        published: announceable(ad, business?.body.moderation),
         photoPath: photo?.path,
       };
     },

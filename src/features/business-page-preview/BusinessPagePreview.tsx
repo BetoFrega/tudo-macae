@@ -25,6 +25,7 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
   const { openLoginModal } = useLoginModal();
   const store = useNewPageDraft();
   const step = usePreviewStep({ named: isNamed(store.answer.title), ready: store.draft?.ready ?? false });
+  const published = Boolean(store.draft?.published);
   const container = useRef<HTMLDivElement>(null);
   const shownStep = useRef(step);
   const [announcement, setAnnouncement] = useState("");
@@ -38,7 +39,7 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
   }
 
   useEffect(() => {
-    if (step === "pagina") reportOnce("ready_viewed");
+    if (step === "pagina" && !published) reportOnce("ready_viewed");
   });
 
   useEffect(() => {
@@ -63,6 +64,7 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
 
   useLayoutEffect(() => {
     // The router keeps the page it leaves mounted and hidden; the marker must not change the header of the next one.
+    // The element that carries it must stay the same in every state: a new one, made while hidden, would bring the marker back.
     const element = container.current;
     element?.setAttribute(journeyMarker, "");
     return () => element?.removeAttribute(journeyMarker);
@@ -76,7 +78,6 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
     });
   }
 
-  if (store.draft?.published) return <PhotoLeftToSend proceed={goPublish} discard={store.discard} />;
   return (
     // `ph-no-capture` keeps what the person writes out of autocapture. `data-registration-journey` drops the header's
     // registration button and lets the header scroll away. With at least a screen of height, any step can scroll to the top and stay above a keyboard.
@@ -90,18 +91,24 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
       onChange={() => setAnnouncement("")}
     >
       <p role="status" className="sr-only">{announcement}</p>
-      {step === "pagina" && (
-        <ReadyPage
-          store={store}
-          origin={origin}
-          publish={() => {
-            reportOnce("publish_followed");
-            openStep("publicar");
-          }}
-        />
-      )}
-      {step === "publicar" && <BeforePublishing proceed={goPublish} />}
-      {step !== "pagina" && step !== "publicar" && <PreviewQuestions key={step} step={step} store={store} started={() => reportOnce("started")} />}
+      {published
+        ? <PhotoLeftToSend proceed={goPublish} discard={store.discard} />
+        : (
+            <>
+              {step === "pagina" && (
+                <ReadyPage
+                  store={store}
+                  origin={origin}
+                  publish={() => {
+                    reportOnce("publish_followed");
+                    openStep("publicar");
+                  }}
+                />
+              )}
+              {step === "publicar" && <BeforePublishing proceed={goPublish} />}
+              {step !== "pagina" && step !== "publicar" && <PreviewQuestions key={step} step={step} store={store} started={() => reportOnce("started")} />}
+            </>
+          )}
     </div>
   );
 }

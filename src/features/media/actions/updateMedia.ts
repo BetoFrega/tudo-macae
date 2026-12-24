@@ -6,8 +6,7 @@ import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser
 import { MediaNotFoundError, MediaRevisionConflictError } from "@tudomacae/media/errors";
 import { MediaIngestionError } from "@tudomacae/media/ingestionPolicy";
 import { MediaRequestError } from "@tudomacae/editorial-media/client";
-import { reportedByWorker, workerMedia } from "@/packages/media-api";
-import { publicImageRuntimeContext } from "@/integrations/public-images/runtimeContext";
+import { reportMediaFailure, workerMedia } from "@/packages/media-api";
 import {
   mediaMetadataFromForm,
   updateMediaFormSchema,
@@ -45,20 +44,6 @@ const isRefusal = (error: unknown): error is Error => error instanceof MediaRevi
   || (error instanceof MediaRequestError && error.code === "forbidden")
   || (error instanceof MediaIngestionError && error.code !== "internalFailure");
 
-function reportUpdateFailure(error: unknown) {
-  if (reportedByWorker(error)) return;
-  console.error(JSON.stringify({
-    event: "media.update.failed",
-    ...publicImageRuntimeContext(),
-    route: "server-action:updateMedia",
-    executionId: crypto.randomUUID(),
-    operation: "media.update",
-    outcome: "error",
-    statusClass: "5xx",
-    errorType: error instanceof Error ? error.constructor.name : "UnknownError",
-  }));
-}
-
 /** Edits metadata only — the stored file is never swapped by an edit. */
 export async function updateMedia(
   input: UpdateMediaFormInput,
@@ -91,7 +76,7 @@ export async function updateMedia(
     if (isRefusal(error)) {
       return { success: false, error: error.message };
     }
-    reportUpdateFailure(error);
+    reportMediaFailure(error, "media.update", "server-action:updateMedia", "media.update.failed");
     return { success: false, error: "Falha ao atualizar a mídia." };
   }
 }

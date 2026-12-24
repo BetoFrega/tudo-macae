@@ -1,13 +1,10 @@
 "use server";
 
-import { forbidden, unauthorized } from "next/navigation";
-import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
+import { requireAdministrator } from "@/features/authentication/requireAdministrator";
 import { listUsersUseCase, type UserRecord } from "../use-cases/listUsersUseCase";
 
 export async function listUsers(): Promise<UserRecord[]> {
-  const currentUser = await getCurrentUser();
-  if (!currentUser) return unauthorized();
-  if (!currentUser?.isAdmin) return forbidden();
+  await requireAdministrator();
 
   return await listUsersUseCase();
 }

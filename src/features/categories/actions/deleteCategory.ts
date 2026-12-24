@@ -1,12 +1,12 @@
 "use server";
 
 import { updateTag } from "next/cache";
-import { authorizeCategoryManagement } from "./authorizeCategoryManagement";
+import { requireAdministrator } from "@/features/authentication/requireAdministrator";
 import { deleteCategoryUseCase } from "@/packages/classifieds-api";
 import type { DeleteCategoryInput } from "@tudomacae/categories/validation";
 
 export async function deleteCategory(params: DeleteCategoryInput) {
-  await authorizeCategoryManagement();
+  await requireAdministrator();
 
   try {
     await deleteCategoryUseCase(params);

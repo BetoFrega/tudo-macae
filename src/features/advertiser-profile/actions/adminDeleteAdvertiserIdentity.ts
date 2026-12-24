@@ -1,28 +1,20 @@
 "use server";
 
 import { revalidatePath, updateTag } from "next/cache";
-import { forbidden, unauthorized } from "next/navigation";
-import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
+import { requireAdministrator } from "@/features/authentication/requireAdministrator";
 import { deleteAdvertiserIdentityUseCase, previewAdvertiserIdentityDeletionUseCase } from "@/packages/classifieds-api";
 import { deleteAdvertiserIdentitySchema } from "@tudomacae/advertiser-identity/identityDeletion";
 import { invalidateActivityAreaAdvertisers } from "./invalidateActivityAreaAdvertisers";
 import { AdvertiserProfileAdministrationError } from "@tudomacae/advertiser-identity/administration";
 import { operationalContext } from "@/lib/operationalContext";
 
-async function administrator() {
-  const user = await getCurrentUser();
-  if (!user) return unauthorized();
-  if (!user.isAdmin) return forbidden();
-  return user;
-}
-
 export async function previewAdminAdvertiserIdentityDeletion(id: string) {
-  const user = await administrator();
+  const user = await requireAdministrator();
   return previewAdvertiserIdentityDeletionUseCase({ id, actorId: user.uid, channel: "administration" });
 }
 
 export async function adminDeleteAdvertiserIdentity(input: unknown) {
-  const user = await administrator();
+  const user = await requireAdministrator();
   const value = deleteAdvertiserIdentitySchema.parse(input);
   const correlationId = crypto.randomUUID();
   let result;

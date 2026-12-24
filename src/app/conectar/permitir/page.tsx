@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { forbidden, unauthorized } from "next/navigation";
 import { Loading } from "@/components/ui/loading";
-import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
+import { requireAdministrator } from "@/features/authentication/requireAdministrator";
 import { ConnectorConsent } from "@/features/authentication/connector/ConnectorConsent";
 import { redirectHost, searchParamsOf } from "@/features/authentication/connector/authorizationQuery";
 
@@ -20,9 +19,7 @@ export default function ConnectorConsentPage({ searchParams }: PageProps<"/conec
 }
 
 async function ConsentContent({ searchParams }: Pick<PageProps<"/conectar/permitir">, "searchParams">) {
-  const user = await getCurrentUser();
-  if (!user) return unauthorized();
-  if (!user.isAdmin) return forbidden();
+  const user = await requireAdministrator();
   const params = await searchParams;
   const host = redirectHost(params);
   return (

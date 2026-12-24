@@ -22,7 +22,7 @@ export function AreaNavigation({ items, label }: { items: AreaNavigationItem[]; 
       className={`
         grid grid-cols-[repeat(auto-fill,minmax(max(8.5rem,50%-0.25rem),1fr))]
         gap-2
-        sm:grid-cols-3
+        sm:grid-cols-[repeat(auto-fill,minmax(max(8.5rem,(100%-1rem)/3),1fr))]
         md:flex md:flex-col
       `}
     >

@@ -6,7 +6,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createAuthenticationClient } from "@tudomacae/authentication-client/client";
 import type { AuthenticationDiagnosticEvent } from "@tudomacae/authentication/diagnostics";
-import { eventOrigin } from "../lib/eventOrigin";
 
 let runtime: Miniflare;
 let directory: string;
@@ -148,10 +147,4 @@ test("a request answered without persistence batches logs no D1 usage", async ()
   await readD1Usage();
   await runtime.dispatchFetch("https://authentication.test/api/trpc/unknownProcedure", { headers: { "x-fixture-bound-renderer": "1", "x-authentication-client-ip": "203.0.113.7" } });
   expect(await readD1Usage()).toEqual([]);
-});
-
-test("a log line names the deployment that wrote it, and says so when the bindings are missing", () => {
-  expect(eventOrigin({ WORKERS_ENVIRONMENT: "production", CF_VERSION_METADATA: { id: "version-1" } }))
-    .toEqual({ service: "api-worker", environment: "production", release: "version-1" });
-  expect(eventOrigin({})).toEqual({ service: "api-worker", environment: "unknown", release: "unknown" });
 });

@@ -7,8 +7,6 @@ import { Button } from "@tudomacae/react-primitives/button";
 import { Input } from "@tudomacae/react-primitives/input";
 import { Textarea } from "@tudomacae/react-primitives/textarea";
 import { MediaPicker } from "@/integrations/media/MediaComponents";
-import { createMedia } from "@/features/media/createMedia";
-import { getMediaOptionById, getMediaOptions } from "@/features/media/actions/getMediaOptions";
 import { saveBlogPost, takeBlogPostOffline } from "../actions/blogActions";
 import type { BlogPost, SavePostInput } from "@tudomacae/editorial-blog/blog";
 
@@ -57,7 +55,7 @@ function LeadMediaSection({ leadMediaId, post, errorField, errorId, onLeadMediaC
   return (
     <section className="space-y-3" aria-label="Capa opcional" aria-describedby={errorField === "leadMediaId" ? errorId : undefined}>
       <h3 className="font-semibold">Capa opcional</h3>
-      <MediaPicker kind="article-image" loadAction={getMediaOptions} resolveAction={getMediaOptionById} onCreateAction={createMedia} onSelectAction={media => onLeadMediaChange(media.id)} triggerLabel="Escolher capa" />
+      <MediaPicker kind="article-image" onSelectAction={media => onLeadMediaChange(media.id)} triggerLabel="Escolher capa" />
       <p>{coverStatus(leadMediaId, post)}</p>
       {hasCover(leadMediaId, post) && <Button type="button" variant="outline" onClick={() => onLeadMediaChange(null)}>Remover capa</Button>}
     </section>

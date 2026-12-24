@@ -76,17 +76,15 @@ export function fakeLibrary(initial: MediaOption[]) {
   };
 }
 
-export function renderPicker(library: ReturnType<typeof fakeLibrary>, resolveAction?: (id: string) => Promise<MediaOption | null>) {
+export function renderPicker(library: ReturnType<typeof fakeLibrary>, resolve: (id: string) => Promise<MediaOption | null> = async () => null) {
   const onSelectAction = vi.fn();
 
   render(
     <MediaPicker
       kind="article-image"
-      loadAction={library.loadAction}
-      onCreateAction={library.createAction}
       onSelectAction={onSelectAction}
-      resolveAction={resolveAction ?? (async () => null)}
     />,
+    { list: library.loadAction, create: library.createAction, resolve },
   );
 
   return { onSelectAction };

@@ -69,7 +69,7 @@
   --accent: oklch(from var(--primary) l c h / 30%);
   --accent-foreground: oklch(0.208 0.042 265.755);
 
-  --destructive: oklch(0.55 0.235 27.325);
+  --destructive: oklch(0.535 0.235 27.325);
   --success: oklch(30.936% 0.09324 136.737);
 
   --border: oklch(0.929 0.013 255.508);

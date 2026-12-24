@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "@tudomacae/react-primitives/button";
 import { Input } from "@tudomacae/react-primitives/input";
 import { Label } from "@tudomacae/react-primitives/label";
@@ -22,6 +22,7 @@ export function ForgotPasswordForm({
 }: ForgotPasswordFormProps) {
   const { requestPasswordResetEmail } = useAuthenticationIntegration();
   const { challenge, ready, challengeToken, renew } = useHumanChallenge("password-reset");
+  const emailId = useId();
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [loading, setLoading] = useState(false);
@@ -55,9 +56,9 @@ export function ForgotPasswordForm({
       className="space-y-4 py-4"
     >
       <div className="space-y-2">
-        <Label htmlFor="reset-email">E-mail</Label>
+        <Label htmlFor={emailId}>E-mail</Label>
         <Input
-          id="reset-email"
+          id={emailId}
           name="email"
           type="email"
           autoComplete="email"

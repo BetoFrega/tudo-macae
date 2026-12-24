@@ -1,4 +1,5 @@
 "use client";
+import { presentAdText } from "@tudomacae/ads/adText";
 import { useIdentityIntegrations } from "./context";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
@@ -117,7 +118,7 @@ export function PublicOfferingCatalog({ businessId, initial }: {
                             whitespace-pre-wrap
                           "
                           >
-                            {item.description}
+                            {presentAdText(item.description)}
                           </p>
                         )}
                       </div>

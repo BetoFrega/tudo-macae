@@ -29,7 +29,7 @@ test("keeps administrative navigation and submits the administrative action", as
   await userEvent.setup().click(screen.getByRole("button", { name: "Salvar Alterações" }));
   await waitFor(() => expect(mocks.update).toHaveBeenCalledWith("profile", expect.any(FormData)));
   // Text typed now would not be sent.
-  expect(screen.getByLabelText("Título do Perfil")).toBeDisabled();
+  expect(screen.getByLabelText("Nome")).toBeDisabled();
   answer.resolve({ success: true, revision: 3 });
   await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/admin/perfis"));
   expect(mocks.refresh).toHaveBeenCalled();
@@ -44,7 +44,7 @@ test("a saved claimable profile stays locked until the next page, and a later sa
   await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/admin/perfis"));
 
   expect(screen.getByRole("button", { name: "Salvando..." })).toBeDisabled();
-  expect(screen.getByLabelText("Título do Perfil")).toBeDisabled();
+  expect(screen.getByLabelText("Nome")).toBeDisabled();
   expect(screen.getByRole("textbox", { name: "Fonte pública" })).toBeDisabled();
   await user.click(screen.getByRole("button", { name: "Salvando..." }));
   expect(mocks.update).toHaveBeenCalledOnce();
@@ -64,7 +64,7 @@ test("a refused save gives the focus back to the field that submitted it", async
   const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
   const error = vi.spyOn(console, "error").mockImplementation(() => {});
   render(<AdminAdvertiserProfileForm initialData={initialData} profileId="profile" categories={categories} />);
-  const title = screen.getByLabelText("Título do Perfil");
+  const title = screen.getByLabelText("Nome");
   const answer = Promise.withResolvers<never>();
   mocks.update.mockReturnValue(answer.promise);
   await userEvent.type(title, "{Enter}");

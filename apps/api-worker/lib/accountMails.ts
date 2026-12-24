@@ -1,6 +1,7 @@
 import { escapeHtml } from "./businessClaimMail";
+import type { AuthenticationMail } from "./workerDependencies";
 
-type AccountMail = { subject: string; text: string; html: string };
+type AccountMail = Omit<AuthenticationMail, "to" | "from">;
 
 /** Links in both e-mails last one hour: `expiresAt` in db/emailVerification.ts and db/passwordRecovery.ts. */
 function accountMail(mail: { subject: string; opening: string; action: string; url: string; closing: string[] }): AccountMail {

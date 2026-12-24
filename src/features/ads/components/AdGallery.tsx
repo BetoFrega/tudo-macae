@@ -1,5 +1,6 @@
 "use client";
 
+import { presentAdText } from "@tudomacae/ads/adText";
 import { ImageOff } from "lucide-react";
 import { useState } from "react";
 import type { AdImage } from "@tudomacae/ads/types";
@@ -54,7 +55,7 @@ export function AdGallery({ images, title }: AdGalleryProps) {
               <h3 className="text-lg font-semibold">{selectedImage.title}</h3>
             )}
             {selectedImage.description && (
-              <p className="text-sm opacity-90">{selectedImage.description}</p>
+              <p className="text-sm opacity-90">{presentAdText(selectedImage.description)}</p>
             )}
           </div>
         )}

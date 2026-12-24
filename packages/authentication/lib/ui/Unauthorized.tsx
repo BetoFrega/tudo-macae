@@ -7,21 +7,16 @@ export function Unauthorized() {
   const { openLoginModal, registerDefaultOnSuccess } = useLoginModal();
   useEffect(() => registerDefaultOnSuccess(() => window.location.reload()), [registerDefaultOnSuccess]);
   return (
-    <div className={`
-      flex h-[calc(100vh-6rem)] flex-col items-center justify-center
-    `}
-    >
-      <h1 className="mb-2 text-2xl font-bold">Falta pouco!</h1>
-      <p className="mb-16 text-muted-foreground">
-        Você precisa se autenticar para ver essa página.
+    <>
+      <h1 className="text-3xl font-bold tracking-tight text-balance">Entre para continuar</h1>
+      <p className="mt-2 text-muted-foreground">
+        Esta página faz parte da sua conta. Depois de entrar, você volta para ela.
       </p>
-      <Button
-        onClick={() => openLoginModal()}
-      >
-        Fazer login
+      <Button className="mt-6 min-h-11" onClick={() => openLoginModal()}>
+        Entrar ou criar conta
         {" "}
-        <LogIn className="ml-2 size-4" />
+        <LogIn aria-hidden="true" className="ml-2 size-4" />
       </Button>
-    </div>
+    </>
   );
 }

@@ -53,7 +53,7 @@ type SignUpOutcome = Awaited<ReturnType<AccountAccessDependencies["signUp"]>>;
 function refusalError(account: Extract<SignUpOutcome, { status: "refused" }>) {
   if (account.retryAfter !== undefined) return authenticationRetryMessage(account.retryAfter);
   if (account.reason === "HUMAN_CHALLENGE_FAILED") return humanChallengeMessage;
-  if (account.reason === "EMAIL_EXISTS") return "Este e-mail já está em uso.";
+  if (account.reason === "EMAIL_EXISTS") return "Este e-mail já tem uma conta. Use “Já tem conta? Fazer login” para entrar.";
   if (account.reason?.includes("WEAK_PASSWORD")) return "A senha é muito fraca. Use pelo menos 6 caracteres.";
   return "Erro ao criar conta.";
 }
@@ -117,7 +117,7 @@ export function createAccountAccess(dependencies: AccountAccessDependencies) {
         ? { success: true }
         : {
             success: false,
-            error: "Ocorreu um erro ao enviar o email de redefinição de senha.",
+            error: "Ocorreu um erro ao enviar o e-mail de redefinição de senha.",
           };
     },
     async resetPassword(code: string, password: string) {

@@ -1,27 +1,22 @@
 "use client";
 import { useState } from "react";
+import type { ActivityArea } from "../../model";
 
 /**
- * An activity area picked in the selector but not yet added keeps the form from
- * submitting: `block()` flags the error and focuses the add button.
+ * An activity area picked in the selector but not yet added is saved with the
+ * others: `include()` returns the areas to submit and empties the selector.
  */
 export function usePendingAreaSelection() {
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState(false);
+  const [pending, setPending] = useState<ActivityArea | null>(null);
+  const [selectorKey, setSelectorKey] = useState(0);
 
   return {
-    fieldProps: {
-      onPendingAreaSelectionChange(next: boolean) {
-        setPending(next);
-        setError(false);
-      },
-      pendingAreaSelectionError: error,
-    },
-    block(): boolean {
-      if (!pending) return false;
-      setError(true);
-      document.getElementById("activity-area-add")?.focus();
-      return true;
+    fieldProps: { onPendingAreaSelectionChange: setPending, areaSelectorKey: selectorKey },
+    include(areas: ActivityArea[]): ActivityArea[] {
+      if (!pending) return areas;
+      setPending(null);
+      setSelectorKey(key => key + 1);
+      return [...areas, pending];
     },
   };
 }

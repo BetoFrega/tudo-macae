@@ -13,7 +13,7 @@ interface ProxyDependencies {
   canonicalLookup: () => Promise<CanonicalLookup>;
 }
 
-const genericNotFound: NotFoundCopy = { heading: "Página não encontrada", message: "A página que você está procurando não existe." };
+const genericNotFound: NotFoundCopy = { heading: "Página não encontrada", message: "O endereço pode estar errado, ou o conteúdo saiu do ar." };
 
 function notFoundPage({ heading, message }: NotFoundCopy) {
   return `<!doctype html>

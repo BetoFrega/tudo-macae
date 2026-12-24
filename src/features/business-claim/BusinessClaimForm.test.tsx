@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { BusinessClaimForm } from "./BusinessClaimForm";
@@ -9,7 +9,7 @@ vi.mock("./actions", () => ({ submitBusinessClaim: submit }));
 // jsdom decodes no images; the shrinking step has its own tests in the media package.
 vi.mock("@tudomacae/media/imageProcessing", () => ({ processImage: async (file: File) => file }));
 
-test("each invalid field is announced and tied to its message", async () => {
+test("a refused claim keeps what was typed and focuses the invalid field with its message", async () => {
   submit.mockResolvedValueOnce({ status: "error", message: "Confira os campos do pedido.", fieldErrors: { cnpj: "Informe um CNPJ válido, com 14 dígitos." } });
   render(<BusinessClaimForm businessId="business" operationId="op-1" />);
   const user = userEvent.setup();
@@ -22,6 +22,9 @@ test("each invalid field is announced and tied to its message", async () => {
   const cnpj = screen.getByLabelText("CNPJ do negócio");
   expect(cnpj).toHaveAttribute("aria-invalid", "true");
   expect(cnpj).toHaveAccessibleDescription("Pode digitar com ou sem pontos, barra e traço. Informe um CNPJ válido, com 14 dígitos.");
+  await waitFor(() => expect(cnpj).toHaveFocus());
+  expect(cnpj).toHaveValue("123");
+  expect(screen.getByLabelText("Seu nome")).toHaveValue("Ana");
   const form = submit.mock.calls[0]![2] as FormData;
   expect(Object.fromEntries(form)).toMatchObject({ operationId: "op-1", responsibleName: "Ana", cnpj: "123" });
   expect(submit.mock.calls[0]![0]).toBe("business");
@@ -47,6 +50,9 @@ test("without a CNPJ, the claimant chooses photos and the form sends them instea
   expect(screen.queryByLabelText("CNPJ do negócio")).toBeNull();
   await user.click(screen.getByRole("button", { name: "Enviar pedido" }));
   expect(screen.getByLabelText("Foto do documento com o bilhete")).toHaveAccessibleDescription(expect.stringContaining("Escolha de 1 a 3 fotos."));
+  expect(screen.getByLabelText("Foto do documento com o bilhete")).toHaveFocus();
+  await user.click(screen.getByRole("button", { name: "Enviar pedido" }));
+  expect(screen.getByLabelText("Foto do documento com o bilhete")).toHaveFocus();
   expect(submit).not.toHaveBeenCalled();
 
   await user.upload(screen.getByLabelText("Foto do documento com o bilhete"), new File([Uint8Array.from([0xFF, 0xD8, 0xFF])], "fachada.jpg", { type: "image/jpeg" }));

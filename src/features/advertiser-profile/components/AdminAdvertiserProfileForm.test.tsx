@@ -29,7 +29,7 @@ test("keeps administrative navigation and submits the administrative action", as
   await userEvent.setup().click(screen.getByRole("button", { name: "Salvar Alterações" }));
   await waitFor(() => expect(mocks.update).toHaveBeenCalledWith("profile", expect.any(FormData)));
   // Text typed now would not be sent.
-  expect(screen.getByLabelText("Título do Perfil")).toBeDisabled();
+  expect(screen.getByLabelText("Nome")).toBeDisabled();
   answer.resolve({ success: true, revision: 3 });
   await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/admin/perfis"));
   expect(mocks.refresh).toHaveBeenCalled();
@@ -44,7 +44,7 @@ test("a saved claimable profile stays locked until the next page, and a later sa
   await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/admin/perfis"));
 
   expect(screen.getByRole("button", { name: "Salvando..." })).toBeDisabled();
-  expect(screen.getByLabelText("Título do Perfil")).toBeDisabled();
+  expect(screen.getByLabelText("Nome")).toBeDisabled();
   expect(screen.getByRole("textbox", { name: "Fonte pública" })).toBeDisabled();
   await user.click(screen.getByRole("button", { name: "Salvando..." }));
   expect(mocks.update).toHaveBeenCalledOnce();
@@ -64,7 +64,7 @@ test("a refused save gives the focus back to the field that submitted it", async
   const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
   const error = vi.spyOn(console, "error").mockImplementation(() => {});
   render(<AdminAdvertiserProfileForm initialData={initialData} profileId="profile" categories={categories} />);
-  const title = screen.getByLabelText("Título do Perfil");
+  const title = screen.getByLabelText("Nome");
   const answer = Promise.withResolvers<never>();
   mocks.update.mockReturnValue(answer.promise);
   await userEvent.type(title, "{Enter}");
@@ -98,19 +98,16 @@ test("a page refresh keeps the save tied to the content that the administrator o
   error.mockRestore();
 });
 
-test("asks admin to add a complete pending area before saving", async () => {
+test("saves a complete selection the admin did not add to the list", async () => {
   const user = userEvent.setup();
   const twoCategories = [...categories, { id: "food", name: "Comida", isActive: true, subcategories: [{ id: "snacks", name: "Lanches", isActive: true }] }];
   render(<AdminAdvertiserProfileForm initialData={initialData} profileId="profile" categories={twoCategories} />);
   await user.selectOptions(screen.getByLabelText("Categoria da área de atuação"), "food");
   await user.selectOptions(screen.getByLabelText("Subcategoria da área de atuação"), "snacks");
   await user.click(screen.getByRole("button", { name: "Salvar Alterações" }));
-  expect(mocks.update).not.toHaveBeenCalled();
-  expect(screen.getByRole("button", { name: "Adicionar área" })).toHaveFocus();
-  expect(screen.getByRole("button", { name: "Adicionar área" })).toHaveAttribute("aria-describedby", "activity-area-pending-error");
-  await user.click(screen.getByRole("button", { name: "Adicionar área" }));
-  await user.click(screen.getByRole("button", { name: "Salvar Alterações" }));
   await waitFor(() => expect(mocks.update).toHaveBeenCalled());
+  const submitted = mocks.update.mock.lastCall?.[1] as FormData;
+  expect(JSON.parse(String(submitted.get("activityAreas")))).toContainEqual({ categoryId: "food", subcategoryId: "snacks" });
 });
 
 test("keeps a partial photo upload failure visible without navigating away", async () => {
@@ -136,8 +133,8 @@ test("keeps a partial photo upload failure visible without navigating away", asy
   await user.click(screen.getByRole("button", { name: "Salvar Alterações" }));
 
   await waitFor(() => expect(mocks.upload).toHaveBeenCalledWith("profile", 3, expect.any(FormData)));
-  expect(screen.getByText("O Perfil foi salvo, mas a foto não foi enviada: falhou")).toBeVisible();
-  expect(screen.getByLabelText("Título do Perfil")).toBeDisabled();
+  expect(screen.getByText("O cadastro foi salvo, mas a foto não foi enviada: falhou")).toBeVisible();
+  expect(screen.getByLabelText("Nome")).toBeDisabled();
   expect(mocks.push).not.toHaveBeenCalled();
   expect(mocks.refresh).not.toHaveBeenCalled();
 
@@ -158,12 +155,12 @@ test("a refused photo leaves the saved profile ready for another save", async ()
   const form = (data: typeof initialData) => <AdminAdvertiserProfileForm initialData={data} profileId="profile" categories={categories} />;
   const { rerender } = render(form(initialData));
   const user = userEvent.setup();
-  const title = screen.getByLabelText("Título do Perfil");
+  const title = screen.getByLabelText("Nome");
   await user.clear(title);
   await user.type(title, "Oficina nova");
   await user.upload(document.querySelector("input[type=\"file\"]") as HTMLInputElement, photo);
   await user.click(screen.getByRole("button", { name: "Salvar Alterações" }));
-  await screen.findByText("O Perfil foi salvo, mas a foto não foi enviada: inválida");
+  await screen.findByText("O cadastro foi salvo, mas a foto não foi enviada: inválida");
 
   rerender(form({ ...initialData, title: "Oficina nova", revision: 3 }));
   await user.click(screen.getByRole("button", { name: "Salvar Alterações" }));
@@ -190,7 +187,7 @@ test("locks claimable source fields while retrying a saved profile photo", async
 
   await user.upload(document.querySelector("input[type=\"file\"]") as HTMLInputElement, photo);
   await user.click(screen.getByRole("button", { name: "Salvar Alterações" }));
-  await screen.findByText("O Perfil foi salvo, mas a foto não foi enviada: falhou");
+  await screen.findByText("O cadastro foi salvo, mas a foto não foi enviada: falhou");
   expect(screen.getByRole("textbox", { name: "Fonte pública" })).toBeDisabled();
   expect(screen.getByRole("checkbox", { name: "Conferi novamente esta fonte pública" })).toBeDisabled();
 });

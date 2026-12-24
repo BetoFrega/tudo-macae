@@ -103,11 +103,11 @@ export class BasePage {
    */
   get oopsHeading() {
     return this.getByRole("heading", {
-      name: "Opa! O que você está tentando fazer?",
+      name: "Você não tem acesso a esta página",
     });
   }
 
   get forbiddenMessage() {
-    return this.getByText("Você não tem permissão para ver essa página.");
+    return this.getByText("Sua conta não tem permissão para abrir este endereço.");
   }
 }

@@ -3,6 +3,7 @@ import { Button } from "@tudomacae/react-primitives/button";
 import { Card, CardContent, CardHeader } from "@tudomacae/react-primitives/card";
 import { AdvertiserContactList } from "./AdvertiserContactList";
 import { PublicInformationNotice } from "./PublicInformationNotice";
+import { presentAdText } from "@tudomacae/ads/adText";
 import { User } from "lucide-react";
 import type { IdentityLink } from "./rendering";
 import React from "react";
@@ -29,7 +30,7 @@ export function AdvertiserProfileAside({ profile, business, adId, sourcePath, Li
   return (
     <Card className="border-primary/20 bg-muted/5" role="complementary">
       <CardHeader>
-        <h3 className="text-lg font-semibold">Negócio</h3>
+        <h3 className="text-lg font-semibold">Quem anuncia</h3>
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="flex items-center gap-4">
@@ -47,7 +48,7 @@ export function AdvertiserProfileAside({ profile, business, adId, sourcePath, Li
             <h4 className="text-lg font-semibold">{title}</h4>
             {profile.description && (
               <p className="line-clamp-2 text-sm text-muted-foreground">
-                {profile.description}
+                {presentAdText(profile.description)}
               </p>
             )}
           </div>
@@ -67,7 +68,7 @@ export function AdvertiserProfileAside({ profile, business, adId, sourcePath, Li
         {business && (
           <Link href={businessCanonicalPath(business)} className="block">
             <Button variant="outline" className="w-full">
-              Ver negócio completo
+              Ver página do anunciante
             </Button>
           </Link>
         )}

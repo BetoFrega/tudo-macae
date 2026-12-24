@@ -125,7 +125,7 @@ export function BusinessHiddenNotice() {
           href="/minha-conta/perfis"
           className="underline underline-offset-4"
         >
-          Meus perfis
+          Meus negócios
         </Link>
         .
       </p>

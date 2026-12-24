@@ -120,7 +120,7 @@ describe("LoginModalProvider", () => {
 
     const trigger = screen.getByRole("button", { name: "open" });
     await user.click(trigger);
-    expect(screen.getByLabelText("Email")).toHaveFocus();
+    expect(screen.getByLabelText("E-mail")).toHaveFocus();
     await user.click(screen.getByRole("button", { name: "Fechar" }));
 
     expect(onDismiss).toHaveBeenCalledTimes(1);
@@ -171,12 +171,12 @@ describe("LoginModalProvider", () => {
   it("moves focus to the active form when switching between login and registration", async () => {
     const { user } = setup();
     await user.click(screen.getByRole("button", { name: "open" }));
-    expect(screen.getByLabelText("Email")).toHaveAttribute("id", "login-email");
-    expect(screen.getByLabelText("Email")).toHaveFocus();
+    expect(screen.getByLabelText("E-mail")).toHaveAttribute("id", "login-email");
+    expect(screen.getByLabelText("E-mail")).toHaveFocus();
 
     await user.click(screen.getByRole("button", { name: "Não tem conta? Criar uma nova conta" }));
-    expect(screen.getByLabelText("Email")).toHaveAttribute("id", "register-email");
-    expect(screen.getByLabelText("Email")).toHaveFocus();
+    expect(screen.getByLabelText("E-mail")).toHaveAttribute("id", "register-email");
+    expect(screen.getByLabelText("E-mail")).toHaveFocus();
   });
 
   it("does not call onDismiss if it was not provided", async () => {
@@ -231,7 +231,7 @@ function render(children: React.ReactNode) {
   return testingRender(<UI integration={integration}><AuthContext.Provider value={authContextFixture()}>{children}</AuthContext.Provider></UI>);
 }
 async function succeed(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByLabelText("Email"), "ana@example.com");
+  await user.type(screen.getByLabelText("E-mail"), "ana@example.com");
   await user.type(screen.getByLabelText("Senha"), "Password123!");
   await user.click(screen.getByRole("button", { name: /^Entrar$/ }));
 }

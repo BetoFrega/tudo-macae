@@ -8,3 +8,27 @@
 @source "../../packages/advertiser-identity/lib";
 @source "../../packages/categories/lib/ui";
 @source "../";
+
+/* Focus, anchors and form errors scroll to just below the sticky header, which SiteHeaderFrame releases on short viewports. */
+html {
+  --site-header-clearance: 0px;
+  scroll-padding-top: var(--site-header-clearance);
+}
+@media (min-height: 30rem) {
+  html {
+    --site-header-clearance: 11rem;
+  }
+}
+@media (min-height: 30rem) and (min-width: 64rem) {
+  html {
+    --site-header-clearance: 8.5rem;
+  }
+}
+
+/* The padding also covers the header itself, so a focused header control would pull the page up. The targets of its links carry the clearance instead. */
+html:has([data-site-header]:focus-within) {
+  scroll-padding-top: 0;
+}
+html:has([data-site-header]:focus-within) main [id] {
+  scroll-margin-top: var(--site-header-clearance);
+}

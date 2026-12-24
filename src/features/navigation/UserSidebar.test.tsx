@@ -38,7 +38,7 @@ describe("UserSidebar", () => {
     expect(registration).toHaveAttribute("href", "/minha-conta/perfis/novo?origem=catalogo&entrada=account");
     expect(registration).toHaveFocus();
     await user.keyboard("{Tab}");
-    expect(screen.getByRole("link", { name: "Criar Anúncio" })).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Criar anúncio" })).toHaveFocus();
   });
   test("counts account registration exposure once per mount and records its click", async () => {
     capture.mockClear();
@@ -68,7 +68,7 @@ describe("UserSidebar", () => {
 
     const sheet = screen.getByRole("dialog");
     const firstLink = within(sheet).getByRole("link", { name: "Cadastre seu negócio ou serviço" });
-    const secondLink = within(sheet).getByRole("link", { name: "Criar Anúncio" });
+    const secondLink = within(sheet).getByRole("link", { name: "Criar anúncio" });
     expect(firstLink).toHaveFocus();
 
     await user.keyboard("{Tab}");
@@ -127,7 +127,7 @@ describe("UserSidebar", () => {
 
     expect(newsroomLink()).not.toBeInTheDocument();
     expect(adminLink()).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Meus Anúncios" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Meus anúncios" })).toBeInTheDocument();
   });
 
   test("asks a signed-out visitor to sign in instead of showing the sheet", async () => {
@@ -148,5 +148,5 @@ test("keeps the account sheet and accessible retry message visible after refused
   expect(logout).toHaveBeenCalledTimes(1);
   expect(screen.getByRole("alert")).toHaveTextContent("Não foi possível sair. Tente novamente.");
   expect(screen.getByRole("button", { name: "Sair" })).toBeEnabled();
-  expect(screen.getByRole("link", { name: "Meus Anúncios" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Meus anúncios" })).toBeInTheDocument();
 });

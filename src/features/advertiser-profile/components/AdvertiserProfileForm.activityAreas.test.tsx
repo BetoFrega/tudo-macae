@@ -45,34 +45,40 @@ test("keeps selected activity areas while choosing another category", async () =
   expect(screen.getByText("1 de 3")).toBeVisible();
 });
 
-test("requires a complete pending area to be added before saving", async () => {
+test("saves a complete selection that was not added to the list", async () => {
   const user = userEvent.setup();
   render(<AdvertiserProfileForm categories={categories} identityTypes={{ personalAvailable: true }} />);
-  await user.type(screen.getByLabelText("Título do Perfil"), "Perfil com área");
+  await user.type(screen.getByLabelText("Nome"), "Perfil com área");
   await user.click(screen.getByRole("radio", { name: "Um negócio" }));
   await user.selectOptions(screen.getByLabelText("Categoria da área de atuação"), "category");
   await user.selectOptions(screen.getByLabelText("Subcategoria da área de atuação"), "subcategory");
 
-  await user.click(screen.getByRole("button", { name: "Criar Perfil" }));
-  expect(mocks.create).not.toHaveBeenCalled();
-  expect(screen.getByText("Clique em Adicionar área para incluir a seleção antes de salvar.")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Adicionar área" })).toHaveFocus();
+  await user.click(screen.getByRole("button", { name: "Salvar cadastro" }));
 
-  await user.click(screen.getByRole("button", { name: "Adicionar área" }));
-  expect(screen.queryByText("Clique em Adicionar área para incluir a seleção antes de salvar.")).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Criar Perfil" }));
   await waitFor(() => expect(mocks.create).toHaveBeenCalled());
   const submitted = vi.mocked(mocks.create).mock.calls.at(-1)?.[0] as FormData;
   expect(JSON.parse(String(submitted.get("activityAreas")))).toEqual([{ categoryId: "category", subcategoryId: "subcategory" }]);
 });
 
+test("a selection included by a refused save joins the list once", async () => {
+  mocks.update.mockResolvedValueOnce({ success: false, outcome: "technical" });
+  const user = userEvent.setup();
+  render(<AdvertiserProfileForm categories={categories} identityTypes={{ personalAvailable: true }} initialData={{ title: "Perfil", activityAreas: [] }} profileId="profile-1" />);
+  await user.selectOptions(screen.getByLabelText("Categoria da área de atuação"), "category");
+  await user.selectOptions(screen.getByLabelText("Subcategoria da área de atuação"), "subcategory");
+  await user.click(screen.getByRole("button", { name: "Salvar Alterações" }));
+
+  expect(await screen.findByText("Serviços → Reparos")).toBeVisible();
+  expect(screen.queryByText("Esta área já foi adicionada. Escolha outra subcategoria.")).not.toBeInTheDocument();
+});
+
 test("allows a partial draft with only a category selected", async () => {
   const user = userEvent.setup();
   render(<AdvertiserProfileForm categories={categories} identityTypes={{ personalAvailable: true }} />);
-  await user.type(screen.getByLabelText("Título do Perfil"), "Perfil parcial");
+  await user.type(screen.getByLabelText("Nome"), "Perfil parcial");
   await user.click(screen.getByRole("radio", { name: "Um negócio" }));
   await user.selectOptions(screen.getByLabelText("Categoria da área de atuação"), "category");
-  await user.click(screen.getByRole("button", { name: "Criar Perfil" }));
+  await user.click(screen.getByRole("button", { name: "Salvar cadastro" }));
   await waitFor(() => expect(mocks.create).toHaveBeenCalled());
   const submitted = vi.mocked(mocks.create).mock.calls.at(-1)?.[0] as FormData;
   expect(JSON.parse(String(submitted.get("activityAreas")))).toEqual([]);
@@ -91,15 +97,17 @@ test("does not block saving an area already added when it is selected again", as
   await waitFor(() => expect(mocks.update).toHaveBeenCalled());
 });
 
-test("requires adding a previously duplicate selection after removing its area", async () => {
+test("does not save a removed area that is still selected in the fields", async () => {
   const user = userEvent.setup();
   render(<AdvertiserProfileForm categories={categories} identityTypes={{ personalAvailable: true }} initialData={{ title: "Perfil", activityAreas: [{ categoryId: "category", subcategoryId: "subcategory" }] }} profileId="profile-1" />);
   await user.selectOptions(screen.getByLabelText("Categoria da área de atuação"), "category");
   await user.selectOptions(screen.getByLabelText("Subcategoria da área de atuação"), "subcategory");
   await user.click(screen.getByRole("button", { name: "Remover área de atuação" }));
   await user.click(screen.getByRole("button", { name: "Salvar Alterações" }));
-  expect(mocks.update).not.toHaveBeenCalled();
-  expect(screen.getByRole("button", { name: "Adicionar área" })).toHaveFocus();
+
+  await waitFor(() => expect(mocks.update).toHaveBeenCalled());
+  const submitted = vi.mocked(mocks.update).mock.calls.at(-1)?.[1] as FormData;
+  expect(JSON.parse(String(submitted.get("activityAreas")))).toEqual([]);
 });
 
 test("requires an unavailable activity area to be removed before saving", async () => {

@@ -46,7 +46,7 @@ test("cadastro confirma por link nativo e retoma a publicação sem publicar aut
     }
     await click(pageObject(confirmation).getByRole("link", { name: "Continuar publicação" }).filter({ visible: true }));
     await click(pageObject(confirmation).getByRole("button", { name: "Entrar na minha conta" }).filter({ visible: true }));
-    await pageObject(confirmation).getByRole("textbox", { name: "Email" }).fill(verifiedUserCredentials.email);
+    await pageObject(confirmation).getByRole("textbox", { name: "E-mail" }).fill(verifiedUserCredentials.email);
     await pageObject(confirmation).getByRole("textbox", { name: "Senha" }).fill(verifiedUserCredentials.password);
     await click(pageObject(confirmation).getByRole("button", { name: "Entrar", exact: true }));
     await expect(pageObject(confirmation).getByRole("button", { name: "Minha conta", exact: true })).toBeVisible();

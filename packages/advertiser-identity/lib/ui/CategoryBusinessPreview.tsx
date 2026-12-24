@@ -25,7 +25,7 @@ export function CategoryBusinessPreview({
     <section
       id="negocios"
       aria-labelledby="category-businesses-title"
-      className="scroll-mt-24 border-y border-foreground/20 py-7"
+      className="border-y border-foreground/20 py-7"
     >
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>

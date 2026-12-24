@@ -39,24 +39,24 @@ test("conta migrada preserva titularidade e papéis após recuperação", async 
       dialog.getByRole("button", { name: "Esqueceu a senha?", exact: true }),
     );
     await dialog
-      .getByRole("textbox", { name: "Email", exact: true })
+      .getByRole("textbox", { name: "E-mail", exact: true })
       .fill(account.email);
     await click(
       dialog.getByRole("button", {
-        name: "Enviar email de recuperação",
+        name: "Enviar e-mail de recuperação",
         exact: true,
       }),
     );
     await expect(
       dialog.getByText(
-        "Email de recuperação enviado! Verifique sua caixa de entrada.",
+        "Se houver uma conta com este e-mail, você vai receber um link para criar uma nova senha. Confira também a caixa de spam.",
         { exact: true },
       ),
     ).toBeVisible();
     const link = await readDisposablePasswordResetLink(account.email);
     await page.goto("/minha-conta/acao");
     await page.evaluate(url => window.location.assign(url), link);
-    const newPassword = pageObject(page).getByLabel("Nova Senha", { exact: true }).filter({ visible: true });
+    const newPassword = pageObject(page).getByLabel("Nova senha", { exact: true }).filter({ visible: true });
     await waitForHydration(newPassword);
     await newPassword.fill("abc123");
     await click(
@@ -87,7 +87,7 @@ test("conta migrada preserva titularidade e papéis após recuperação", async 
     await page.goto("/minha-conta/perfis");
     await expect(
       pageObject(page).getByText(
-        "Você ainda não tem nenhum perfil de anunciante.",
+        "Você ainda não tem nenhum cadastro. Crie seu negócio ou perfil pessoal para publicar anúncios.",
         { exact: true },
       ),
     ).toHaveCount(0);

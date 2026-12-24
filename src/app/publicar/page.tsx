@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -7,6 +8,8 @@ import { getPendingPublication } from "@/features/ads/actions/publication";
 import { AdFormProvider } from "@/features/ads/contexts/AdFormContext";
 import { getUserAdvertiserProfiles } from "@/features/advertiser-profile/actions/getUserAdvertiserProfiles";
 import { getCategoriesLive } from "@/features/categories/actions/getCategories";
+
+export const metadata: Metadata = { title: "Publicar anúncio | Tudo Macaé" };
 
 export default function PublishPage({ searchParams }: { searchParams: Promise<{ publication?: string }> }) {
   return (

@@ -1,6 +1,6 @@
 import type { SiteSearchFilter, SiteSearchOutcome, SiteSearchResultType } from "../../search";
 
-export type SiteSearchSurface = "header" | "page" | "catalog";
+export type SiteSearchSurface = "header" | "page" | "catalog" | "home" | "not_found";
 
 // Properties are bounded values only: never the query, a snippet or a URL.
 export function siteSearchSubmittedEvent(surface: SiteSearchSurface) {

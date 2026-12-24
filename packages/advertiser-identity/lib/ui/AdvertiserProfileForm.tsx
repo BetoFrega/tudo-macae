@@ -21,6 +21,7 @@ import {
   profileFormData,
   profileFormSchema,
   profileFormTitle,
+  profileTerminology,
   identityTypeCreationChoice, type IdentityTypes,
   submittedContacts,
   type FormValues,
@@ -56,6 +57,7 @@ export default function AdvertiserProfileForm({
   identityTypes,
 }: AdvertiserProfileFormProps) {
   const [loading, setLoading] = useState(false);
+  const terminology = profileTerminology(identityTypes, creationSource);
   const pendingAreaSelection = usePendingAreaSelection();
   const [operationError, setOperationError] = useState<ProfileOperationError | null>(null);
   const [conflictRevision, setConflictRevision] = useState<number | null>(null);
@@ -113,7 +115,7 @@ export default function AdvertiserProfileForm({
         ? returnTo
         : creationSource === "catalog" && !profileId && createdProfileId.current
           ? `/minha-conta/perfis/${createdProfileId.current}/concluido`
-          : "/minha-conta/perfis",
+          : "/minha-conta/perfis?salvo=1",
     );
     setPhotoFile(null);
     setPhotoPreview(null);
@@ -131,12 +133,12 @@ export default function AdvertiserProfileForm({
 
   async function handleFormSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!hasPendingPhotoUpload && pendingAreaSelection.block()) return;
+    if (!hasPendingPhotoUpload) form.setValue("activityAreas", pendingAreaSelection.include(form.getValues("activityAreas")), { shouldDirty: true });
     if (await retryPhotoUpload(finishSuccessfulSubmission)) return;
     if (!identityType.confirm()) return;
     const isValid = await form.trigger(undefined, { shouldFocus: true });
     if (!isValid) {
-      const labels = invalidFieldLabels(form.getValues(), creationSource);
+      const labels = invalidFieldLabels(form.getValues(), terminology);
       if (labels) setInvalidFields(labels);
       return;
     }
@@ -217,7 +219,7 @@ export default function AdvertiserProfileForm({
     <Card className="mx-auto max-w-lg">
       <CardHeader>
         <CardTitle className="text-2xl font-bold">
-          {profileFormTitle(isEditing, creationSource)}
+          {profileFormTitle(isEditing, terminology)}
         </CardTitle>
         {creationSource === "catalog" && !isEditing && (
           <p className="mt-2 text-sm/6 text-muted-foreground">
@@ -241,7 +243,7 @@ export default function AdvertiserProfileForm({
               alreadyCreatedProfileId={alreadyCreatedProfileId}
             />
             <AdvertiserProfilePhotoPicker
-              alt={creationSource === "catalog" ? "Foto do negócio" : "Foto do perfil"}
+              alt={terminology === "business" ? "Foto do negócio" : "Foto do perfil"}
               loading={loading}
               fileInputRef={fileInputRef}
               handlePhotoChange={handlePhotoChange}
@@ -253,7 +255,7 @@ export default function AdvertiserProfileForm({
             />
 
             {hasPendingPhotoUpload && (
-              <p className="text-sm text-muted-foreground">Os dados do perfil já foram salvos. Conclua o envio da foto para voltar à edição.</p>
+              <p className="text-sm text-muted-foreground">Os dados já foram salvos. Conclua o envio da foto para voltar à edição.</p>
             )}
             <fieldset className="space-y-6" disabled={hasPendingPhotoUpload}>
               <IdentityTypeChoiceField choice={identityType} />
@@ -262,7 +264,7 @@ export default function AdvertiserProfileForm({
                 autofillOwnerPhone
                 onProgrammaticChange={() => setInvalidFields([])}
                 {...pendingAreaSelection.fieldProps}
-                {...(creationSource === "catalog" ? { terminology: "business" as const } : {})}
+                terminology={terminology}
               />
             </fieldset>
             <AdvertiserProfileSubmitButton

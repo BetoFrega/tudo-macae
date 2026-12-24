@@ -108,8 +108,8 @@ describe("AdFormProfileSelect", () => {
     const trigger = screen.getByRole("combobox");
     await userEvent.click(trigger);
 
-    // Both profiles should fall back to "Perfil Padrão"
-    const defaultLabels = screen.getAllByRole("option", { name: "Perfil Padrão" });
+    // Both profiles should fall back to "Sem nome"
+    const defaultLabels = screen.getAllByRole("option", { name: "Sem nome" });
     expect(defaultLabels).toHaveLength(2);
   });
 });

@@ -1,4 +1,5 @@
 "use client";
+import { presentAdText } from "@tudomacae/ads/adText";
 import { useIdentityIntegrations } from "./context";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
@@ -78,7 +79,7 @@ export function PublicOfferingCatalog({ businessId, initial }: {
           ref={section}
           id="catalogo"
           aria-labelledby="offering-catalog-title"
-          className="mt-10 scroll-mt-6"
+          className="mt-10"
         >
           <h2
             id="offering-catalog-title"
@@ -117,7 +118,7 @@ export function PublicOfferingCatalog({ businessId, initial }: {
                             whitespace-pre-wrap
                           "
                           >
-                            {item.description}
+                            {presentAdText(item.description)}
                           </p>
                         )}
                       </div>

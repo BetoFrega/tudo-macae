@@ -69,7 +69,7 @@ test.describe("Ad Status Management", () => {
     pausedAdFixture,
     myAdsPage, categoryFixture, storeCategoriesPage,
   }) => {
-    await test.step("Login e navegação para Meus Anúncios", async () => {
+    await test.step("Login e navegação para Meus anúncios", async () => {
       await confirmDisposableEmail(userCredentials.email);
       await authentication.login(userCredentials);
     });
@@ -187,7 +187,7 @@ test.describe("Ad Status Management", () => {
       await page.waitForURL(`/anuncio/${adFixture.id}/${adFixture.slug}`);
     });
 
-    await test.step("Verificar que status mudou em Meus Anúncios", async () => {
+    await test.step("Verificar que status mudou em Meus anúncios", async () => {
       await page.goto("/minha-conta/anuncios");
       const adCard = myAdsPage.card(adFixture.title);
       await expect(adCard.getByText("Pausado")).toBeVisible();

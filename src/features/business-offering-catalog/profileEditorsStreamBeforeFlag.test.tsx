@@ -48,6 +48,6 @@ test.each([
   ["administrator", () => AdminEditAdvertiserProfilePage({ params: Promise.resolve({ id: profile.id }) })],
 ])("the %s profile editor renders its form while the offering catalog flag is pending", async (_, page) => {
   await shellWhileFlagPending(await page());
-  expect(screen.getByRole("textbox", { name: "Título do Perfil" })).toHaveValue(profile.title);
+  expect(screen.getByRole("textbox", { name: "Nome" })).toHaveValue(profile.title);
   expect(screen.queryByRole("link", { name: "Gerenciar catálogo do negócio" })).not.toBeInTheDocument();
 });

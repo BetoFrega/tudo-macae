@@ -46,6 +46,10 @@ export class StoreCategoriesPage extends BasePage {
     });
   }
 
+  async clickAllClassifieds() {
+    await this.clickHeaderCategory("Ver todas as categorias de classificados");
+  }
+
   async clickHomepageCategory(name: string) {
     const category = this.getByRole("navigation", { name: "Categorias de negócios e anúncios" })
       .locator("details").filter({ has: this.locator("summary", { hasText: name }) });

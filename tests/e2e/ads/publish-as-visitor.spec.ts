@@ -85,11 +85,12 @@ test("visitante deslogado publica anúncio registrando-se no modal", async ({
     expect(privatePhotoUrl.pathname).toMatch(/^\/api\/publicacoes-pendentes\//);
     const publicPhotoUrl = new URL(privatePhotoUrl);
     publicPhotoUrl.pathname = publicPhotoUrl.pathname.replace("/api/publicacoes-pendentes/", "/api/anuncios/");
-    expect((await page.request.get(publicPhotoUrl.href)).status()).toBe(404);
+    // Both addresses also serve the owner, so only a visitor without a session proves the photo is private.
     const anonymous = await browser.newContext();
     try {
-      const response = await anonymous.request.get(privatePhotoUrl.href);
-      expect(response.status()).toBe(404);
+      for (const url of [privatePhotoUrl, publicPhotoUrl]) {
+        expect((await anonymous.request.get(url.href)).status(), url.pathname).toBe(404);
+      }
     }
     finally { await anonymous.close(); }
     await capture("fotos-retomadas");

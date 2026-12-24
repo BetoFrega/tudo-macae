@@ -72,6 +72,25 @@ export function businessActivityEvent(input: SourceInput & {
   } as const;
 }
 
+/** `outcome` never carries the typed name: only the listed page a person claims, by id. */
+export function businessExistingPageNoticeEvent(input: SourceInput & { matchCount: number; outcome: "shown" | "continued" } | SourceInput & { matchCount: number; outcome: "claimed"; businessId: string }) {
+  return {
+    name: `business_existing_page_notice_${input.outcome}`,
+    properties: {
+      source_surface: input.source,
+      match_count: input.matchCount,
+      ...(input.outcome === "claimed" ? { business_id: input.businessId } : {}),
+    },
+  } as const;
+}
+
+export function businessExistingPageCheckFailedEvent(input: SourceInput) {
+  return {
+    name: "business_existing_page_check_failed",
+    properties: { source_surface: input.source },
+  } as const;
+}
+
 export function businessReferralInviteSharedEvent(input: { businessId: string; source: "completion" | "account" }) {
   return {
     name: "business_referral_invite_shared",

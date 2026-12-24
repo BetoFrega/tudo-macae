@@ -14,7 +14,7 @@ const pageLink = "https://www.tudomacae.com.br/negocio/bolos-01/bolos-da-ana";
 function renderWith(ui: React.ReactNode, capture = vi.fn()) {
   const integrations: IdentityIntegrations = {
     Link: props => <a {...props} />, Image: () => null, origin: "https://www.tudomacae.com.br",
-    capture, readBusinesses: async () => ({ items: [] }), readPublicOfferings: async () => null,
+    capture, readBusinesses: async () => ({ items: [] }), readClaimableBusinesses: async () => [], readPublicOfferings: async () => null,
   };
   render(<IdentityProvider integrations={integrations}>{ui}</IdentityProvider>);
   return capture;

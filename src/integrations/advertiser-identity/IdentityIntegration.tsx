@@ -4,6 +4,7 @@ import { IdentityAppLink as Link, IdentityPublicImage } from "@/integrations/adv
 import posthog from "posthog-js";
 import type { ReactNode } from "react";
 import { IdentityProvider, type IdentityIntegrations, type BusinessPage } from "@tudomacae/advertiser-identity/ui";
+import type { BusinessPublicData } from "@tudomacae/advertiser-identity/business";
 import { CANONICAL_APP_ORIGIN } from "../../../bin/appOrigin";
 
 const integrations: IdentityIntegrations = {
@@ -18,6 +19,11 @@ const integrations: IdentityIntegrations = {
     const response = await fetch(`/api/negocios?${params.toString()}`, { signal });
     if (!response.ok) throw new Error("Falha ao carregar Negócios");
     return response.json() as Promise<BusinessPage>;
+  },
+  async readClaimableBusinesses(name, signal) {
+    const response = await fetch(`/api/negocios/sem-dono?${new URLSearchParams({ nome: name })}`, { signal });
+    if (!response.ok) throw new Error("Falha ao procurar páginas sem dono");
+    return response.json() as Promise<BusinessPublicData[]>;
   },
   async readPublicOfferings(id, signal) {
     const response = await fetch(`/api/negocios/${encodeURIComponent(id)}/catalogo`, { cache: "no-store", signal });

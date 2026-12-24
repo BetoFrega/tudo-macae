@@ -1,0 +1,55 @@
+import { normalizedWords } from "@tudomacae/text-normalization/normalizedWords";
+
+const connectors = new Set(["a", "as", "com", "da", "das", "de", "do", "dos", "e", "em", "na", "nas", "no", "nos", "o", "os", "s"]);
+
+/** Folded words that say what a Business is or where it stands, not which one it is. */
+const commonWords = new Set([
+  "academia", "acai", "atelie", "autoescola", "autopeca", "bar", "barbearia", "bistro", "boteco", "burger", "burguer", "cafe",
+  "cafeteria", "churrascaria", "clinica", "colegio", "confeitaria", "consultorio", "creche", "distribuidora", "doceria",
+  "drogaria", "empresa", "engenharia", "escola", "esmalteria", "espaco", "estudio", "farmacia", "floricultura", "forneria", "gastronomia", "gelateria", "hamburgueria",
+  "hospital", "hotel", "imobiliaria", "imovei", "informatica", "laboratorio", "lanche", "lanchonete", "lavanderia", "livraria", "loja", "marmitaria",
+  "materiai", "mecanica", "mercado", "moda", "oficina", "otica", "padaria", "panificadora", "papelaria", "pastelaria", "petisco", "petshop",
+  "pizza", "pizzaria", "pizzeria", "pousada", "quiosque", "restaurante", "salao", "servico", "sorveteria", "studio", "supermercado",
+  // Place and legal form.
+  "centro", "ltda", "macae", "me", "plaza", "rj", "shopping",
+].map(foldedWord));
+
+/** Sibling spellings share a fold: "Villa" and "Vila", "Lanche" and "Lanches". */
+function foldedWord(word: string) {
+  const single = word.replace(/(\D)\1+/gu, "$1");
+  return single.length > 3 ? single.replace(/s$/u, "") : single;
+}
+
+function nameWords(name: string) {
+  const words = [...new Set(normalizedWords(name).filter(word => !connectors.has(word)).map(foldedWord))];
+  const distinctive = words.filter(word => !commonWords.has(word));
+  return { words, distinctive: distinctive.length ? distinctive : words };
+}
+
+const letterCount = (words: string[]) => words.join("").length;
+
+/** Share of letters in words both sides have, from 0 to 1. */
+function sharedLetters(left: string[], right: string[]) {
+  const total = letterCount(left) + letterCount(right);
+  return total ? 2 * letterCount(left.filter(word => right.includes(word))) / total : 0;
+}
+
+/** A name, and the part before a dash that separates a branch or an explanation: "Subway - Shopping Plaza". */
+function nameVariants(name: string) {
+  const [head = ""] = name.split(/\s[-–—]\s/u);
+  return head === name ? [name] : [name, head];
+}
+
+/** At 0.65, "Doce Alma" reaches "Doce Alma Confeitaria Saudável", and "Casa Verde" stays apart from "Casa Azul". */
+const similarEnough = 0.65;
+
+/** How alike two Business names are, or null when they do not suggest the same Business. Higher sorts first. */
+export function businessNameSimilarity(typed: string, existing: string): number | null {
+  const scores = nameVariants(typed).flatMap(left => nameVariants(existing).map((right) => {
+    const [from, to] = [nameWords(left), nameWords(right)];
+    // The distinctive words decide; the trade words only order equal candidates.
+    return { distinctive: sharedLetters(from.distinctive, to.distinctive), all: sharedLetters(from.words, to.words) };
+  }));
+  const similar = scores.filter(score => score.distinctive >= similarEnough);
+  return similar.length ? Math.max(...similar.map(score => score.distinctive * 10 + score.all)) : null;
+}

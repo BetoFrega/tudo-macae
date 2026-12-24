@@ -1,0 +1,55 @@
+import { expect, test } from "vitest";
+import type { AdvertiserProfileData } from "../model";
+import { fixture, profile } from "./businessCatalogFixtures";
+
+const claimable = (id: string, title: string, fields: Partial<AdvertiserProfileData> = {}) => {
+  const { userId: _, ...record } = profile(id, title, fields);
+  return { ...record, claimable: true as const, source: { url: "https://example.com", checkedAt: 1 } };
+};
+
+async function found(name: string, records: AdvertiserProfileData[]) {
+  return (await fixture(records).catalog.findClaimableByName({ name })).map(business => business.title);
+}
+
+test.each([
+  ["Pizzaria Sol", "Sol Pizza", "trade words and order"],
+  ["bar farol", "Bar do Farol", "case and connectors"],
+  ["Vila Doce", "Villa Doce", "doubled letters"],
+  ["Tortas & Delicias!", "Tortas e Delícias", "accents and punctuation"],
+  ["Goiano Lanche", "Goiano Lanches e Petiscos", "plurals and extra trade words"],
+  ["Subway", "Subway - Shopping Plaza Macaé", "a branch after a dash"],
+  ["Doce Alma", "Doce Alma Confeitaria Saudável", "a longer registered name"],
+  ["Pizzaria", "Pizzaria", "a name made only of trade words"],
+])("typing %s finds the ownerless page %s despite %s", async (typed, title) => {
+  expect(await found(typed, [claimable("page", title), claimable("other", "Oficina Central")])).toEqual([title]);
+});
+
+test.each([
+  ["Pizzaria Sol", "Pizzaria Lua"],
+  ["Casa Verde", "Casa Azul"],
+  ["Pizzaria", "Pizzaria Sol"],
+  ["!!!", "Pizzaria Sol"],
+])("typing %s leaves %s out", async (typed, title) => {
+  expect(await found(typed, [claimable("page", title)])).toEqual([]);
+});
+
+test("lists at most three pages, the most alike first", async () => {
+  expect(await found("Pizzaria Sol", [
+    claimable("a", "Sol Restaurante"), claimable("b", "Sol Pizza e Bar"), claimable("c", "Pizzaria Lua"), claimable("d", "Pizzaria do Sol"), claimable("e", "Sol Pizzaria Bar"),
+  ])).toEqual(["Pizzaria do Sol", "Sol Pizzaria Bar", "Sol Pizza e Bar"]);
+});
+
+test("offers only public pages without an owner, with their public data", async () => {
+  const records = [
+    claimable("page", "Sol Pizza"),
+    profile("owned", "Pizzaria Sol"),
+    claimable("hidden", "Pizzaria Sol", { moderation: { hiddenAt: 1, rule: "other", reason: "Teste" } as unknown as NonNullable<AdvertiserProfileData["moderation"]> }),
+    claimable("trashed", "Pizzaria Sol", { trashedAt: 1 }),
+    claimable("fixture", "Pizzaria Sol", { testFixture: true }),
+    claimable("no-area", "Pizzaria Sol", { activityAreas: [{ categoryId: "food", subcategoryId: "inactive" }] }),
+  ];
+  expect(await fixture(records).catalog.findClaimableByName({ name: "Pizzaria Sol" })).toEqual([{
+    id: "page", title: "Sol Pizza", description: "Descrição de Sol Pizza", isClaimable: true,
+    contacts: [{ number: "22999999999", isWhatsapp: true }], activityAreas: [{ categoryId: "food", subcategoryId: "snacks" }],
+  }]);
+});

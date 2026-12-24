@@ -117,7 +117,7 @@ export function ActivityAreaSelector({
         </p>
       )}
       <div className="
-        grid gap-2
+        grid grid-cols-1 gap-2
         sm:grid-cols-3
       "
       >

@@ -59,6 +59,23 @@ test("a saved claimable profile stays locked until the next page, and a later sa
   expect(second!.get("idempotencyKey")).not.toBe(first!.get("idempotencyKey"));
 });
 
+test("a refused save gives the focus back to the field that submitted it", async () => {
+  const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  render(<AdminAdvertiserProfileForm initialData={initialData} profileId="profile" categories={categories} />);
+  const title = screen.getByLabelText("Título do Perfil");
+  const answer = Promise.withResolvers<never>();
+  mocks.update.mockReturnValue(answer.promise);
+  await userEvent.type(title, "{Enter}");
+  await waitFor(() => expect(title).toBeDisabled());
+  // jsdom keeps the focus on a disabled field; browsers drop it.
+  title.blur();
+  answer.reject(new Error("conflict"));
+  await waitFor(() => expect(title).toHaveFocus());
+  alert.mockRestore();
+  error.mockRestore();
+});
+
 test("a page refresh keeps the save tied to the content that the administrator opened", async () => {
   mocks.update.mockRejectedValue(new Error("conflict"));
   const alert = vi.spyOn(window, "alert").mockImplementation(() => {});

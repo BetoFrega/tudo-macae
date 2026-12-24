@@ -35,13 +35,13 @@ function legacyTargetStatus(adId: string, imageId: string, width: number | undef
   return undefined;
 }
 
-/** Content hidden from visitors keeps its photos for its owner and administrators, who still see and edit it. */
+/** Content hidden from visitors keeps its photos for its owner and administrators, who still see and edit it. A draft's photos open only at their private address. */
 async function readVisible<T>(input: PhotoRequest, read: (actor?: PhotoActor) => Promise<T | null>) {
   const published = await read();
   if (published) return published;
   const actor = await input.actor();
   if (!actor) return null;
-  return await read(actor).catch((error: unknown) => {
+  return await read({ ...actor, publicAddress: true }).catch((error: unknown) => {
     if (error instanceof PhotoError && error.code === "forbidden") return null;
     throw error;
   });

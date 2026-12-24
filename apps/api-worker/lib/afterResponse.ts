@@ -1,4 +1,6 @@
 export type WaitUntil = (work: Promise<unknown>) => void;
+/** Mail that the response does not wait for keeps its whole deadline, however long the request already took. */
+export interface MailDelivery { afterResponse: boolean }
 
 /**
  * The web client stops waiting after 5 seconds, and a decision without an answer leaves the public pages cached or

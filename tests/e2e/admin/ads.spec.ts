@@ -1,6 +1,16 @@
+import type { Page } from "@playwright/test";
 import { expect, test } from "../_helpers/fixtures/readonly-category-test";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
-import { click } from "../_helpers/click";
+import { click, waitForHydration } from "../_helpers/click";
+
+async function deleteWithReason(page: Page) {
+  const visible = pageObject(page);
+  await click(await waitForHydration(visible.getByRole("button", { name: "Excluir", exact: true }).filter({ visible: true })));
+  const dialog = visible.getByRole("dialog");
+  await click(dialog.getByRole("button", { name: "Excluir", exact: true }));
+  await dialog.getByLabel("Motivo", { exact: true }).fill("Oferta repetida.");
+  await click(dialog.getByRole("button", { name: "Excluir", exact: true }));
+}
 
 test.describe("Admin Ads", () => {
   test("Jornada: Filtros e navegação de anúncios", async ({
@@ -73,6 +83,25 @@ test.describe("Admin Ads", () => {
       await expect(adminAdsPage.getAdRow(pausedAdFixture.title)).toBeVisible();
     });
 
+    await test.step("Ler a lista no celular sem rolagem lateral", async () => {
+      const desktop = page.viewportSize()!;
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(adminAdsPage.getAdRow(adFixture.title)).toBeVisible();
+      await expect.poll(() => pageObject(page).getByRole("table").evaluate(table => table.parentElement!.scrollWidth - table.parentElement!.clientWidth)).toBe(0);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = "200%";
+      });
+      await expect.poll(() => pageObject(page).getByRole("table").evaluate(table => table.parentElement!.scrollWidth - table.parentElement!.clientWidth)).toBe(0);
+      await expect.poll(() => adminAdsPage.getAdRow(adFixture.title).getByRole("cell").evaluateAll(cells =>
+        Math.min(...cells.map(cell => cell.firstElementChild!.clientWidth / cell.clientWidth)))).toBeGreaterThan(0.75);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      await page.evaluate(() => {
+        document.documentElement.style.removeProperty("font-size");
+      });
+      await page.setViewportSize(desktop);
+    });
+
     await test.step("Navegar para detalhes do anúncio", async () => {
       const adLink = adminAdsPage.getAdLink(adFixture.title);
       await click(adLink);
@@ -90,17 +119,20 @@ test.describe("Admin Ads", () => {
     });
 
     await test.step("Excluir o anúncio de outra pessoa e voltar à lista administrativa", async () => {
-      const visible = pageObject(page);
-      await click(visible.getByRole("button", { name: "Excluir", exact: true }).filter({ visible: true }));
-      const dialog = visible.getByRole("dialog");
-      await click(dialog.getByRole("button", { name: "Excluir", exact: true }));
-      await dialog.getByLabel("Motivo", { exact: true }).fill("Oferta repetida.");
-      await click(dialog.getByRole("button", { name: "Excluir", exact: true }));
+      await deleteWithReason(page);
       await expect(page).toHaveURL("/admin/anuncios");
       await expect(adminAdsPage.searchInput).toHaveValue("");
       await adminAdsPage.search(adProfileFixture.title);
       await expect(adminAdsPage.getAdRow(pausedAdFixture.title)).toBeVisible();
       await expect(adminAdsPage.getAdRow(adFixture.title)).toBeHidden();
+    });
+
+    await test.step("Excluir pelo painel um anúncio que está fora do site", async () => {
+      await page.goto(`/admin/anuncios/${pausedAdFixture.id}`);
+      await deleteWithReason(page);
+      await expect(page).toHaveURL("/admin/anuncios");
+      await adminAdsPage.search(adProfileFixture.title);
+      await expect(adminAdsPage.getAdRow(pausedAdFixture.title)).toBeHidden();
     });
   });
 });

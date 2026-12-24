@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
-import { getMediaOptions } from "@/features/media/actions/getMediaOptions";
 import Link from "next/link";
 import { Button } from "@tudomacae/react-primitives/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@tudomacae/react-primitives/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@tudomacae/react-primitives/card";
 import {
   getMedia,
   getUnreferencedStagedMedia,
 } from "@/features/media/actions/getMedia";
 import { MediaForm } from "@/integrations/media/MediaComponents";
 import { MediaLibraryCatalog } from "@/integrations/media/MediaComponents";
-import { MediaPickerPreview } from "@/integrations/media/MediaComponents";
 
 export const metadata: Metadata = { title: "Acervo de mídia | Tudo Macaé" };
 
@@ -40,19 +38,6 @@ export default async function AdminMediaLibraryPage(
         </CardHeader>
         <CardContent>
           <MediaForm />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Seletor de mídia</CardTitle>
-          <CardDescription>
-            O seletor que a redação usa para reaproveitar uma mídia do acervo.
-            Aqui a escolha vale só nesta tela.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <MediaPickerPreview loadAction={getMediaOptions} kind="article-image" />
         </CardContent>
       </Card>
 

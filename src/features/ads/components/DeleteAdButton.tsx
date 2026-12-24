@@ -20,20 +20,22 @@ import { deleteAd } from "../actions/deleteAd";
 
 interface DeleteAdButtonProps {
   adId: string;
-  onDialogOpenChange: (open: boolean) => void;
+  onDialogOpenChange?: (open: boolean) => void;
 }
 
 export function DeleteAdButton({ adId, onDialogOpenChange }: DeleteAdButtonProps) {
   const router = useRouter();
   const [isDeleting, setIsDeleting] = useState(false);
   const [open, setOpen] = useState(false);
-  const [reasonMessage, setReasonMessage] = useState("");
+  const [refusal, setRefusal] = useState<{ reasonRequired: boolean; error: string }>();
   const [reason, setReason] = useState("");
   const reasonId = useId();
 
   const handleOpenChange = (value: boolean) => {
     setOpen(value);
-    onDialogOpenChange(value);
+    setRefusal(undefined);
+    setReason("");
+    onDialogOpenChange?.(value);
   };
 
   const handleDelete = async () => {
@@ -41,7 +43,7 @@ export function DeleteAdButton({ adId, onDialogOpenChange }: DeleteAdButtonProps
     try {
       const result = await deleteAd(adId, reason);
       if (!result.success) {
-        setReasonMessage(result.error);
+        setRefusal(result);
         return;
       }
       handleOpenChange(false);
@@ -57,7 +59,7 @@ export function DeleteAdButton({ adId, onDialogOpenChange }: DeleteAdButtonProps
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={value => !isDeleting && handleOpenChange(value)}>
       <DialogTrigger asChild>
         <Button variant="destructive" size="sm" className="gap-2">
           <Trash2 className="size-4" />
@@ -72,9 +74,9 @@ export function DeleteAdButton({ adId, onDialogOpenChange }: DeleteAdButtonProps
             desfeita.
           </DialogDescription>
         </DialogHeader>
-        {reasonMessage && (
+        {refusal && <p role="alert" id={`${reasonId}-hint`} className="text-sm">{refusal.error}</p>}
+        {refusal?.reasonRequired && (
           <div className="space-y-2">
-            <p role="alert" id={`${reasonId}-hint`} className="text-sm">{reasonMessage}</p>
             <Label htmlFor={reasonId}>Motivo</Label>
             <Textarea id={reasonId} autoFocus required maxLength={500} value={reason} aria-describedby={`${reasonId}-hint`} onChange={event => setReason(event.target.value)} />
           </div>
@@ -88,7 +90,7 @@ export function DeleteAdButton({ adId, onDialogOpenChange }: DeleteAdButtonProps
           <Button
             variant="destructive"
             onClick={handleDelete}
-            disabled={isDeleting || (reasonMessage !== "" && !reason.trim())}
+            disabled={isDeleting || (refusal?.reasonRequired === true && !reason.trim())}
           >
             {isDeleting ? "Excluindo..." : "Excluir"}
           </Button>

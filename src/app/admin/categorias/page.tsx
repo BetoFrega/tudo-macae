@@ -113,7 +113,7 @@ export default async function AdminCategoriesPage() {
 
         {categories.length === 0 && (
           <div className="py-12 text-center text-muted-foreground">
-            Nenhuma categoria encontrada. Use o botão de semear para começar.
+            Nenhuma categoria encontrada. Use “Recriar categorias iniciais” para começar.
           </div>
         )}
       </div>

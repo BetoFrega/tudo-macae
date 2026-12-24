@@ -86,6 +86,10 @@ test("photo HTTP binds uploads to the session, preserves private/public routes a
   });
   expect((await send()).status).toBe(409);
   expect((await remove()).status).toBe(409);
+  // Even its owner opens an unpublished photo only at the private address.
+  const directPath = `http://authentication.test/api/classifieds/photos/public/${encodeURIComponent(record.path)}`;
+  for (const path of [publicPath, directPath]) expect((await worker.dispatchFetch(path, { headers: { cookie } })).status).toBe(404);
+  expect((await worker.dispatchFetch(publicPath.replace("/anuncios/", "/publicacoes-pendentes/"), { headers: { cookie } })).status).toBe(200);
   await store.transact(null, async (tx) => {
     const ad = (await tx.read("ad", "photo-ad"))!;
     tx.put({ ...ad, body: { ...ad.body, publicationState: "published" } });
@@ -102,7 +106,7 @@ test("photo HTTP binds uploads to the session, preserves private/public routes a
   });
   await moderate({ hiddenAt: 1, reason: "Golpe" });
   const stranger = (await worker.dispatchFetch("http://authentication.test/api/auth/sign-up/email", { method: "POST", headers: { "content-type": "application/json", "origin": "http://authentication.test" }, body: JSON.stringify({ email: "stranger@example.com", password: "abc123", name: "" }) })).headers.getSetCookie().find(item => item.startsWith("session="))!.split(";")[0]!;
-  for (const path of [publicPath, `http://authentication.test/api/classifieds/photos/public/${encodeURIComponent(record.path)}`]) {
+  for (const path of [publicPath, directPath]) {
     expect((await worker.dispatchFetch(path)).status).toBe(404);
     expect((await worker.dispatchFetch(path, { headers: { cookie: stranger } })).status).toBe(404);
     expect((await worker.dispatchFetch(path, { headers: { cookie } })).status).toBe(200);

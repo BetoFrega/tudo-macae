@@ -235,6 +235,8 @@ test("the WhatsApp path is measured without phones, and its release and settings
   // `undefined` would pick the default, so the closed composition names its own reader.
   const closed = createClassifiedsCapabilities({ persistence, correlationId: "claim", now: () => now, whatsappReceiver: async () => undefined, actor: { ...ownerActor, email: "owner@example.test" } });
   expect([await closed.read("claims.whatsapp", reference), await closed.write("claims.whatsapp.start", reference)]).toEqual([null, null]);
+  const visitor = createClassifiedsCapabilities({ persistence, correlationId: "claim", whatsappReceiver: async () => "552231880088" });
+  expect([await closed.read("claims.whatsapp.offered", {}), await visitor.read("claims.whatsapp.offered", {})]).toEqual([false, true]);
 
   await as("owner").write("claims.whatsapp.start", reference);
   await as("owner").write("claims.whatsapp.start", reference);

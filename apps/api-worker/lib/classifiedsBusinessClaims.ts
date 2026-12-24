@@ -55,8 +55,9 @@ export function createClassifiedsBusinessClaims(dependencies: {
     return { mimeType: photo.mimeType, base64: btoa(binary) };
   }
   return {
-    /** Anonymous visitors may learn only whether a Business can be contested. */
-    readPublic(input: unknown) {
+    /** Anonymous visitors may learn only whether a Business can be contested and whether the WhatsApp path is offered. */
+    async readPublic(operation: "claims.contestable" | "claims.whatsapp.offered", input: unknown) {
+      if (operation === "claims.whatsapp.offered") return await dependencies.whatsapp?.isOffered() ?? false;
       return claims().readContestable(reference.parse(input));
     },
     read(operation: string, input: unknown, actor: ClassifiedsActor) {

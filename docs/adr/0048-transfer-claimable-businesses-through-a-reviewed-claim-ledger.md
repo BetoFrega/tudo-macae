@@ -91,8 +91,9 @@ contested this way.
   existed have none, and the reviewer finds the phone in a public source.
 - Approving a contest moves the profile, with its Ads, to the contestant in the same
   transaction as an ordinary approval, and keeps the stored phones.
-- `claims.contestable` is the only anonymous claim read: it tells the public page whether to
-  show "Contestar" and reveals only that a claim transferred the Business. The
+- `claims.contestable` and `claims.whatsapp.offered` are the only anonymous claim reads. The
+  first tells the public page whether to show "Contestar" and reveals only that a claim
+  transferred the Business; the second tells whether the site can receive a confirming message. The
   `business-claim-contest` flag releases new contests; pending ones stay reviewable.
 
 ## WhatsApp confirmation

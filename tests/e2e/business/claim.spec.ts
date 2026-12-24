@@ -290,6 +290,6 @@ test.describe("com a confirmação pelo WhatsApp", () => {
 
   test("dono confirma pelo WhatsApp publicado, vê a página assumida e chega à edição", async ({ page, verifiedUserCredentials, categoryFixture }) => {
     await signInVerified(page, verifiedUserCredentials);
-    await takeOverByWhatsapp(page, { categoryId: categoryFixture.category.id, subcategoryId: categoryFixture.subcategory.id });
+    await takeOverByWhatsapp(page, { categoryId: categoryFixture.category.id, subcategoryId: categoryFixture.subcategory.id }, verifiedUserCredentials);
   });
 });

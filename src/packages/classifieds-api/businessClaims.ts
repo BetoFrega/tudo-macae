@@ -13,6 +13,8 @@ export const businessClaims = {
   readContestable: route<(businessId: string) => ReturnType<Claims["readContestable"]>>("claims.contestable", businessId => ({ businessId })),
   readOwn: route<(businessId: string) => ReturnType<Claims["readOwn"]>>("claims.own", businessId => ({ businessId })),
   submit: route<(input: Submission) => ReturnType<Claims["submit"]>>("claims.submit", input => input, true),
+  /** Whether the site can receive a confirming message now, for a visitor whose account is not known. */
+  offersWhatsapp: route<() => Promise<boolean>>("claims.whatsapp.offered", () => ({})),
   readWhatsapp: route<(businessId: string) => Promise<OfferedWhatsappClaim>>("claims.whatsapp", businessId => ({ businessId })),
   startWhatsapp: route<(businessId: string) => Promise<OfferedWhatsappClaim>>("claims.whatsapp.start", businessId => ({ businessId }), true),
   listPending: route<() => ReturnType<Claims["listPending"]>>("claims.pending", () => ({})),

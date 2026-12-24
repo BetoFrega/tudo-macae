@@ -2,10 +2,16 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { ComponentProps } from "react";
 import type { OfferedWhatsappClaim } from "@tudomacae/advertiser-identity/businessClaimWhatsapp";
 import { WhatsappClaim } from "./WhatsappClaim";
 
 const start = vi.hoisted(() => vi.fn());
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => {
+  const router = { refresh };
+  return { useRouter: () => router };
+});
 vi.mock("./BusinessClaimSignIn", () => ({ BusinessClaimSignIn: ({ onSignedIn }: { onSignedIn: () => void }) => <button type="button" onClick={onSignedIn}>Entrar</button> }));
 vi.mock("./actions", () => ({ startWhatsappClaim: start }));
 const fetched = vi.fn();
@@ -16,8 +22,18 @@ const offered: Claim = { owner: false, claimable: true, numbers: ["22999990000"]
 const waiting: Claim = { ...offered, request: { status: "waiting", message, expiresAt: Date.UTC(2026, 11, 24, 18, 30) } };
 const taken: Claim = { ...offered, owner: true, claimable: false, numbers: [] };
 
-const show = (initial: Claim) => render(<WhatsappClaim business={{ id: "cafe", title: "Café" }} initial={initial} reviewForm={<form aria-label="Outra prova"><input aria-label="Seu nome" /></form>} />);
-const answer = (claim: OfferedWhatsappClaim) => fetched.mockResolvedValue(new Response(JSON.stringify(claim)));
+const claimOf = (initial: Claim, props: Partial<ComponentProps<typeof WhatsappClaim>> = {}) => (
+  <WhatsappClaim
+    business={{ id: "cafe", title: "Café" }}
+    accountId="ana"
+    initial={initial}
+    steps={{ whatsapp: <p>Envie do WhatsApp publicado</p>, review: <p>Envie o CNPJ</p> }}
+    reviewForm={<form aria-label="Outra prova"><input aria-label="Seu nome" /></form>}
+    {...props}
+  />
+);
+const show = (initial: Claim) => render(claimOf(initial));
+const answer = (claim: OfferedWhatsappClaim, accountId = "ana") => fetched.mockResolvedValue(new Response(JSON.stringify({ accountId, claim })));
 
 beforeEach(() => {
   vi.stubGlobal("fetch", fetched);
@@ -27,6 +43,7 @@ afterEach(() => {
   vi.useRealTimers();
   fetched.mockReset();
   start.mockReset();
+  refresh.mockReset();
 });
 
 test("starting opens the exact message to our number and explains that opening the conversation is not enough", async () => {
@@ -147,6 +164,8 @@ test("a path that stops being offered ends the wait and leaves the review", asyn
   expect(fetched).toHaveBeenCalledTimes(1);
   expect(screen.getByRole("heading", { name: "A confirmação pelo WhatsApp não está disponível agora" })).toHaveFocus();
   expect(screen.getByRole("form", { name: "Outra prova" })).toBeVisible();
+  expect(screen.queryByText("Envie do WhatsApp publicado")).toBeNull();
+  expect(screen.getByText("Envie o CNPJ")).toBeVisible();
 });
 
 test("a page that someone else took says so and asks for no proof", async () => {
@@ -172,7 +191,7 @@ test("a second tap waits for the check in progress", async () => {
   expect(fetched).toHaveBeenCalledTimes(1);
   expect(screen.getByText("Verificando…")).toBeVisible();
 
-  await act(async () => respond(new Response(JSON.stringify(waiting))));
+  await act(async () => respond(new Response(JSON.stringify({ accountId: "ana", claim: waiting }))));
   expect(screen.getByText("Ainda não recebemos uma mensagem que confirme o pedido.")).toBeVisible();
 });
 
@@ -187,20 +206,55 @@ test("a path that closes while the focus is on the other proof's control moves i
   await waitFor(() => expect(screen.getByRole("heading", { name: "A confirmação pelo WhatsApp não está disponível agora" })).toHaveFocus());
 });
 
-test("a session that ends stops the checks and resumes them after signing in again", async () => {
-  vi.useFakeTimers();
+/** The other proof is half filled when the site answers that nobody is signed in. */
+async function endSessionWhileTyping() {
   fetched.mockResolvedValue(new Response("null", { status: 401 }));
   show(waiting);
+  await userEvent.click(screen.getByText("Não uso esse WhatsApp: enviar outra prova"));
+  await userEvent.type(screen.getByRole("textbox", { name: "Seu nome" }), "Ana");
+  fireEvent(document, new Event("visibilitychange"));
+  await waitFor(() => expect(screen.getByRole("heading", { name: "Você saiu da sua conta" })).toHaveFocus());
+  expect(screen.queryByRole("textbox")).toBeNull();
+}
 
-  await act(() => vi.advanceTimersByTimeAsync(5_000));
-  await act(() => vi.advanceTimersByTimeAsync(60_000));
+test("a session that ends stops the checks, and signing in to a settled request never shows the old state", async () => {
+  await endSessionWhileTyping();
+  fireEvent(document, new Event("visibilitychange"));
   expect(fetched).toHaveBeenCalledTimes(1);
-  expect(screen.getByRole("heading", { name: "Você saiu da sua conta" })).toHaveFocus();
 
-  answer(taken);
-  fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
-  await act(() => vi.advanceTimersByTimeAsync(0));
+  const { promise, resolve } = Promise.withResolvers<Response>();
+  fetched.mockReturnValue(promise);
+  await userEvent.click(screen.getByRole("button", { name: "Entrar" }));
+  expect(screen.getByRole("heading", { name: "Retomando o seu pedido" })).toBeVisible();
+  expect(screen.queryByText(message)).toBeNull();
+  expect(screen.queryByRole("textbox")).toBeNull();
+
+  await act(async () => resolve(new Response(JSON.stringify({ accountId: "ana", claim: taken }))));
   expect(screen.getByRole("heading", { name: "Página assumida" })).toBeVisible();
+});
+
+test("the same account finds what it typed, also after a first answer that fails", async () => {
+  await endSessionWhileTyping();
+
+  fetched.mockRejectedValueOnce(new Error("offline"));
+  await userEvent.click(screen.getByRole("button", { name: "Entrar" }));
+  expect(await screen.findByRole("heading", { name: "Não foi possível retomar o pedido" })).toBeVisible();
+  answer(waiting);
+  await userEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+
+  expect(await screen.findByRole("textbox", { name: "Seu nome" })).toHaveValue("Ana");
+  expect(refresh).not.toHaveBeenCalled();
+});
+
+test("another account gets the page rendered for it and nothing of the first one", async () => {
+  await endSessionWhileTyping();
+
+  answer(waiting, "bia");
+  await userEvent.click(screen.getByRole("button", { name: "Entrar" }));
+
+  await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+  expect(screen.queryByText(message)).toBeNull();
+  expect(screen.queryByRole("textbox")).toBeNull();
 });
 
 test("a control that stays keeps the focus while the change is announced", async () => {
@@ -208,7 +262,7 @@ test("a control that stays keeps the focus while the change is announced", async
   render(
     <>
       <button type="button">Voltar</button>
-      <WhatsappClaim business={{ id: "cafe", title: "Café" }} initial={waiting} notice={<p>Seu pedido está em análise</p>} />
+      {claimOf(waiting, { notice: <p>Seu pedido está em análise</p> })}
     </>,
   );
   expect(screen.getByText("Seu pedido está em análise")).toBeVisible();

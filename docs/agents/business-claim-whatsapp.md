@@ -45,6 +45,11 @@ A delivery that could not be judged logs `business_claim_whatsapp_delivery` with
 | `failed` | Our failure, with `causeCode`; `feature_flag_evaluation` means Flagship gave no answer. The webhook answers 503 and Meta delivers again |
 
 Meta does not repeat the two middle cases, because the webhook answers 200.
+
+The hourly maintenance deletes requests that confirmed nothing. If one run cannot finish, it logs
+`classifieds.business_claim_whatsapp.purge_pending` with `oldestPendingHours`; the Privacy
+Policy's limit is 720 hours.
+
 PostHog receives `business_claim_whatsapp_started`, `business_claimed` with
 `claim_method: "whatsapp"`, `business_claim_whatsapp_suspended` and
 `business_claim_review_requested`, the last two with `reason`.

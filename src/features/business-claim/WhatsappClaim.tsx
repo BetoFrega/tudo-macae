@@ -8,7 +8,8 @@ import { Button } from "@tudomacae/react-primitives/button";
 import { WhatsAppIcon } from "@tudomacae/react-primitives/whatsapp-icon";
 import { BusinessClaimSignIn } from "./BusinessClaimSignIn";
 import { ClaimedBusiness } from "./ClaimedBusiness";
-import { useWhatsappClaim, type WhatsappClaimCheck } from "./useWhatsappClaim";
+import { ClaimRequestSection } from "./ClaimRequestSection";
+import { useWhatsappClaim, type WhatsappClaimCheck, type WhatsappClaimSession } from "./useWhatsappClaim";
 
 type Claim = NonNullable<OfferedWhatsappClaim>;
 
@@ -59,22 +60,23 @@ function Step({ title, state, children }: { title: string; state: string; childr
 
 /**
  * The other proof keeps one position in every stage, so a stage that changes by itself never discards what the person typed.
- * It starts open when it is the only way left.
+ * It starts open when it is the only way left, and hides, still filled in, while nobody is signed in.
  */
-function OtherProof({ only, children }: { only: boolean; children: ReactNode }) {
+function OtherProof({ only, hidden, children }: { only: boolean; hidden: boolean; children: ReactNode }) {
   return (
     <details
+      hidden={hidden}
       open={only}
       className={only
         ? undefined
         : `mt-6 border-t border-border pt-4`}
     >
-      <summary className={only
-        ? "hidden"
-        : `
+      <summary
+        hidden={only}
+        className="
           flex min-h-11 cursor-pointer items-center font-medium text-primary
           underline underline-offset-4
-        `}
+        "
       >
         Não uso esse WhatsApp: enviar outra prova
       </summary>
@@ -192,7 +194,7 @@ function reviewOnly(claim: OfferedWhatsappClaim) {
   return undefined;
 }
 
-type Stage = "signed_out" | "owner" | "unavailable" | "review" | "waiting" | "expired" | "none";
+type Stage = Exclude<WhatsappClaimSession, "active"> | "owner" | "unavailable" | "review" | "waiting" | "expired" | "none";
 
 function stageOf(claim: OfferedWhatsappClaim): Stage {
   if (!claim) return "review";
@@ -202,10 +204,10 @@ function stageOf(claim: OfferedWhatsappClaim): Stage {
   return claim.request?.status ?? "none";
 }
 
-function focusIsGone(stage: Stage) {
+function focusIsGone() {
   const focused = document.activeElement;
-  // "review" hides the summary, which may still hold the focus until the next paint.
-  return !focused || focused === document.body || (stage === "review" && focused.matches("summary"));
+  // A control that was just hidden may still hold the focus until the next paint.
+  return !focused || focused === document.body || focused.closest("[hidden]") !== null;
 }
 
 /** Moves focus to the new stage only when the control that had it is gone; otherwise the change is announced where the person is. */
@@ -217,31 +219,52 @@ function useStageFocus(stage: Stage) {
     if (shown.current === stage) return;
     shown.current = stage;
     const heading = regionRef.current?.querySelector("h3");
-    const gone = focusIsGone(stage);
+    const gone = focusIsGone();
     if (announcementRef.current) announcementRef.current.textContent = gone ? "" : [heading, heading?.nextElementSibling].map(part => part?.textContent).join(". ");
     if (gone) heading?.focus();
   }, [stage]);
   return { regionRef, announcementRef };
 }
 
+/** What the session needs before the request can be shown again. */
+function SessionPause({ session, onResume }: { session: Exclude<WhatsappClaimSession, "active">; onResume: () => void }) {
+  if (session === "ended") {
+    return (
+      <>
+        <Closed title="Você saiu da sua conta">Entre de novo com a mesma conta para continuar este pedido. O que você já preencheu volta, e uma mensagem enviada continua valendo.</Closed>
+        <BusinessClaimSignIn onSignedIn={onResume} />
+      </>
+    );
+  }
+  if (session === "restoring") return <Closed title="Retomando o seu pedido">Estamos consultando a situação dele.</Closed>;
+  return (
+    <>
+      <Closed title="Não foi possível retomar o pedido">Tente de novo em alguns instantes.</Closed>
+      <Button type="button" wrap className="mt-4 min-h-11" onClick={onResume}>Tentar de novo</Button>
+    </>
+  );
+}
+
+/** How the claim works follows the way that is open now; a settled page needs none. */
+function stepsOf(stage: Stage, steps: { whatsapp: ReactNode; review: ReactNode }) {
+  if (stage === "owner" || stage === "unavailable") return null;
+  return stage === "review" ? steps.review : steps.whatsapp;
+}
+
 /**
  * Takes the page with a message from its published WhatsApp.
+ * It belongs to one account: render it with `accountId` as its key, so another account never finds what this one typed.
  * `notice` tells of the account's reviewed request and holds until the page is taken; `reviewForm`, absent while one is under review, asks for one.
  */
-export function WhatsappClaim({ business, initial, notice, reviewForm }: { business: { id: string; title: string }; initial: Claim; notice?: ReactNode; reviewForm?: ReactNode }) {
-  const { claim, signedOut, resume, check, checkNow, start, starting, startError } = useWhatsappClaim(business.id, initial);
-  const stage = signedOut ? "signed_out" : stageOf(claim);
+export function WhatsappClaim({ business, accountId, initial, steps, notice, reviewForm }: {
+  business: { id: string; title: string }; accountId: string; initial: Claim; steps: { whatsapp: ReactNode; review: ReactNode }; notice?: ReactNode; reviewForm?: ReactNode;
+}) {
+  const { claim, session, resume, check, checkNow, start, starting, startError } = useWhatsappClaim({ businessId: business.id, accountId, initial });
+  const stage = session === "active" ? stageOf(claim) : session;
   const { regionRef, announcementRef } = useStageFocus(stage);
 
   function content() {
-    if (signedOut) {
-      return (
-        <>
-          <Closed title="Você saiu da sua conta">Entre de novo para acompanhar este pedido. Se você já enviou a mensagem, não precisa enviar outra vez.</Closed>
-          <BusinessClaimSignIn onSignedIn={resume} />
-        </>
-      );
-    }
+    if (session !== "active") return <SessionPause session={session} onResume={resume} />;
     if (claim?.owner) return <ClaimedBusiness business={business} Heading="h3" />;
     if (stage === "unavailable") return <Closed title="Esta página não pode mais ser assumida por aqui">Outra conta assumiu a página, ou ela saiu do site. O pedido pelo WhatsApp não teve efeito. Volte para a página do negócio para ver como ela está.</Closed>;
     const review = reviewOnly(claim);
@@ -259,11 +282,16 @@ export function WhatsappClaim({ business, initial, notice, reviewForm }: { busin
     return <Start claim={claim} starting={starting} error={startError} onStart={start} />;
   }
   return (
-    <div ref={regionRef} className="mt-4">
-      {stage !== "owner" && notice}
-      <div className={notice ? "mt-4" : undefined}>{content()}</div>
-      <p ref={announcementRef} role="status" className="sr-only" />
-      {reviewForm && stage !== "owner" && stage !== "unavailable" && <OtherProof only={stage === "review"}>{reviewForm}</OtherProof>}
-    </div>
+    <>
+      {stepsOf(stage, steps)}
+      <ClaimRequestSection>
+        <div ref={regionRef} className="mt-4">
+          {session === "active" && stage !== "owner" && notice}
+          <div className={notice ? "mt-4" : undefined}>{content()}</div>
+          <p ref={announcementRef} role="status" className="sr-only" />
+          {reviewForm && stage !== "owner" && stage !== "unavailable" && <OtherProof only={stage === "review"} hidden={session !== "active"}>{reviewForm}</OtherProof>}
+        </div>
+      </ClaimRequestSection>
+    </>
   );
 }

@@ -21,22 +21,30 @@ test("a contest is not counted as a page without WhatsApp", async () => {
   expect(await claims.reviewReason({ businessId: "business" }, { ...ownerActor, uid: "rival" })).toBeUndefined();
 });
 
-test("the hourly purge deletes unconfirmed requests before their 30th day, the oldest first", async () => {
+test("the hourly purge deletes unconfirmed requests before their 30th day, the oldest first, and tells what it left", async () => {
   await save(claimable(), category("category"), { kind: "subcategory", namespace: "category", id: "subcategory", body: { categoryId: "category", name: "Pintura", slug: "pintura", order: 1, isActive: true } });
   const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
+  const hour = 60 * 60 * 1000;
   const startAt = (uid: string, at: number) => createClassifiedsCapabilities({ persistence, correlationId: "claim", now: () => at, whatsappReceiver: async () => "552231880088", actor: { ...ownerActor, uid, email: `${uid}@example.test` } })
     .write("claims.whatsapp.start", { businessId: "business" });
   await startAt("second", now + 1);
   await startAt("first", now);
-  await startAt("recent", now + 60 * 60 * 1000);
+  await startAt("recent", now + hour);
   const claimants = async () => (await persistence.page({ kind: "operation", namespace: whatsappClaimNamespace })).items.map(item => item.body.claimantId);
 
-  expect(await purgeWhatsappClaimRequests(persistence, now + whatsappClaimRetentionMs - 1)).toBe(0);
-  expect(await purgeWhatsappClaimRequests(persistence, now + whatsappClaimRetentionMs + 1, 1)).toBe(1);
+  expect(await purgeWhatsappClaimRequests(persistence, now + whatsappClaimRetentionMs - 1)).toEqual({ purged: 0 });
+  // A run was missed: this one starts an hour late and stops after one request.
+  expect(await purgeWhatsappClaimRequests(persistence, now + whatsappClaimRetentionMs + hour, { size: 1, count: 1 })).toEqual({ purged: 1, oldestPendingHours: 29 * 24 });
   expect((await claimants()).sort()).toEqual(["recent", "second"]);
-  // The request that misses a run by a moment is taken by the next one, still inside the promised limit.
-  expect(await purgeWhatsappClaimRequests(persistence, now + whatsappClaimRetentionMs + 60 * 60 * 1000)).toBe(2);
-  expect(whatsappClaimRetentionMs + 60 * 60 * 1000).toBeLessThan(30 * 24 * 60 * 60 * 1000);
+  expect(await purgeWhatsappClaimRequests(persistence, now + whatsappClaimRetentionMs + hour, { size: 1, count: 5 })).toEqual({ purged: 2 });
+});
+
+test("one hourly run clears a backlog larger than its batch", async () => {
+  const database = await classifiedsDatabase();
+  await database.prepare(`WITH RECURSIVE requests(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM requests WHERE i < 2401)
+    INSERT INTO classifieds_records (kind, namespace, id, body, version) SELECT 'operation', ?, 'request-' || i, json_object('startedAt', ?), 'v' FROM requests`).bind(whatsappClaimNamespace, now).run();
+
+  expect(await purgeWhatsappClaimRequests(createClassifiedsPersistence({ database }), now + whatsappClaimRetentionMs)).toEqual({ purged: 2401 });
 });
 
 /** One signed delivery and the failures it reported. */

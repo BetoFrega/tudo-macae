@@ -3,7 +3,7 @@ import { asBody } from "@tudomacae/classifieds-persistence/records";
 import { createBusinessReader } from "@tudomacae/advertiser-identity/business";
 import { whatsappClaimRequestSchema, whatsappClaimRetentionMs, whatsappNumberSpellings, type WhatsappClaimState, type WhatsappClaimStore } from "@tudomacae/advertiser-identity/businessClaimWhatsapp";
 import { businessOf, ledgerNamespace, ledgerOf, putClaimChange } from "./classifiedsBusinessClaims";
-import { activityAreaActive, allRecords, jsonValue, parseStored, profileData } from "./classifiedsSupport";
+import { activityAreaActive, jsonValue, parseStored, profileData } from "./classifiedsSupport";
 
 /** One request per Business and account, keyed by its reference; no phone of a sender and no message received is stored. */
 export const whatsappClaimNamespace = "business_claim_whatsapp";
@@ -52,25 +52,18 @@ export function createClassifiedsWhatsappClaimStore(dependencies: { persistence:
   };
 }
 
-/** Requests deleted per hourly run, the oldest first; the day left by the retention drains a backlog of 2,400. */
-const purgeBatch = 100;
+/** One hourly run deletes up to 10,000 requests in short statements; what it leaves is reported and taken by the next. */
+const purgeBatch = { size: 500, count: 20 };
 
 /** Deletes requests that confirmed nothing within the retention period; a transfer already deletes its own. */
-export async function purgeWhatsappClaimRequests(persistence: ClassifiedsPersistence, now: number, batch = purgeBatch) {
-  const due = (record: StoredRecord | null) => {
-    const request = requestOf(record);
-    return request !== null && request.startedAt + whatsappClaimRetentionMs <= now;
-  };
-  const { items } = await allRecords(persistence, { kind: "operation", namespace: whatsappClaimNamespace });
+export async function purgeWhatsappClaimRequests(persistence: ClassifiedsPersistence, now: number, { size, count } = purgeBatch) {
   let purged = 0;
-  for (const { id } of items.filter(due).sort((left, right) => requestOf(left)!.startedAt - requestOf(right)!.startedAt).slice(0, batch)) {
-    // Read again with the removal: the person may have started a new request under the same reference.
-    const { value } = await persistence.transact(null, async (tx) => {
-      const stale = due(await tx.read("operation", id, whatsappClaimNamespace));
-      if (stale) tx.remove("operation", id, whatsappClaimNamespace);
-      return stale;
-    });
-    if (value) purged++;
+  let oldest: number | null = null;
+  for (let batch = 0; batch < count; batch++) {
+    const result = await persistence.expireOperations({ namespace: whatsappClaimNamespace, startedBefore: now - whatsappClaimRetentionMs, limit: size });
+    purged += result.expired;
+    oldest = result.oldest;
+    if (oldest === null) break;
   }
-  return purged;
+  return { purged, ...(oldest === null ? {} : { oldestPendingHours: Math.floor((now - oldest) / 3_600_000) }) };
 }

@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   claimable: true, contestOpen: false, owner: false, whatsappReleased: false, contacts: [{ number: "22999990000", isWhatsapp: true }],
   whatsapp: null as unknown,
   ownFailure: null as Error | null,
+  configured: true as boolean | Error,
   user: { uid: "owner", emailVerified: true } as { uid: string; emailVerified: boolean } | null,
   claim: null as null | { status: "pending" | "rejected"; submittedAt: number; reason?: string },
 }));
@@ -20,6 +21,7 @@ vi.mock("next/navigation", async importOriginal => ({
   notFound: () => {
     throw new Error("NEXT_NOT_FOUND");
   },
+  useRouter: () => ({ refresh: () => {} }),
   permanentRedirect: (url: string) => {
     throw new Error(`NEXT_REDIRECT ${url}`);
   },
@@ -35,7 +37,10 @@ vi.mock("@/packages/classifieds-api", () => ({
 }));
 
 vi.mock("@/features/authentication/actions/getCurrentUser", () => ({ getCurrentUser: async () => state.user }));
-vi.mock("@/packages/classifieds-api/businessClaims", () => ({ businessClaims: { readOwn: async () => {
+vi.mock("@/packages/classifieds-api/businessClaims", () => ({ businessClaims: { offersWhatsapp: async () => {
+  if (state.configured instanceof Error) throw state.configured;
+  return state.configured;
+}, readOwn: async () => {
   if (state.ownFailure) throw state.ownFailure;
   return { claimable: state.claimable, contestable: state.contestOpen, owner: state.owner, claim: state.claim };
 }, readWhatsapp: async () => {
@@ -54,6 +59,7 @@ beforeEach(() => {
   state.whatsappReleased = false;
   state.whatsapp = null;
   state.ownFailure = null;
+  state.configured = true;
   state.user = { uid: "owner", emailVerified: true };
   state.claim = null;
 });
@@ -153,6 +159,14 @@ describe("with the WhatsApp path released", () => {
     expect(screen.getByText("Não uso esse WhatsApp: enviar outra prova")).toBeVisible();
   });
 
+  test.each([["is", true, 1], ["is not", false, 0], ["may not be", new Error("unavailable"), 0]])("a visitor hears of the message only when the site %s ready to receive it", async (_case, configured, shown) => {
+    state.user = null;
+    state.configured = configured;
+    await claimRequest();
+
+    expect(screen.queryAllByText(/a mensagem pronta que vamos mostrar/u)).toHaveLength(shown);
+  });
+
   test("a failed read keeps the reviewed request", async () => {
     state.whatsapp = new Error("unavailable");
     await claimRequest();
@@ -181,6 +195,7 @@ describe("with the WhatsApp path released", () => {
 
     expect(screen.getByRole("status")).toHaveTextContent("Seu pedido está em análise");
     expect(screen.queryByRole("heading", { level: 3 })).not.toBeInTheDocument();
+    expect(screen.queryByText(/a mensagem pronta que vamos mostrar/u)).not.toBeInTheDocument();
   });
 
   test("reloading after the transfer shows the page as taken to its new owner only", async () => {

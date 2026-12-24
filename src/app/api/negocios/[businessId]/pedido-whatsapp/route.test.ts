@@ -17,7 +17,7 @@ test("answers only the signed-in account, never from a cache", async () => {
   const anonymous = await get();
   expect([anonymous.status, await anonymous.json(), reads.claim.mock.calls.length]).toEqual([401, null, 0]);
   const own = await get();
-  expect([own.status, await own.json()]).toEqual([200, { owner: true }]);
+  expect([own.status, await own.json()]).toEqual([200, { accountId: "ana", claim: { owner: true } }]);
   expect(reads.claim).toHaveBeenCalledWith("cafe");
   expect([privacy(anonymous), privacy(own)]).toEqual([["private, no-store", "Cookie"], ["private, no-store", "Cookie"]]);
 });

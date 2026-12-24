@@ -105,7 +105,8 @@ function purgeWhatsappClaims(dependencies: WorkerDependencies, env: Env, operati
   const persistence = dependencies.classifiedsPersistence;
   if (!persistence) return;
   return runTask(env, "classifieds.business_claim_whatsapp.purge", operationId, async () => {
-    const purged = await purgeWhatsappClaimRequests(persistence(env), now);
+    const { purged, oldestPendingHours } = await purgeWhatsappClaimRequests(persistence(env), now);
+    if (oldestPendingHours !== undefined) console.warn(JSON.stringify({ severity: "WARNING", ...maintenanceEvent(env, "classifieds.business_claim_whatsapp.purge_pending", operationId), outcome: "incomplete", oldestPendingHours }));
     return purged ? { purged } : undefined;
   });
 }

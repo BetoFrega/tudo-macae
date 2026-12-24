@@ -131,7 +131,7 @@ describe("MediaPicker registering a new media", () => {
     await fillNewMediaForm();
     await userEvent.click(screen.getByRole("button", { name: "Cadastrar e escolher" }));
 
-    await screen.findByRole("button", { name: "Cadastrando..." });
+    expect(await screen.findByRole("button", { name: "Cadastrando..." })).toHaveFocus();
     registration.resolve({ success: true, mediaId: "media-new" });
 
     const alert = await screen.findByRole("alert");

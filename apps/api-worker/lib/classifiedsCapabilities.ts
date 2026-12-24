@@ -261,7 +261,7 @@ export function createClassifiedsCapabilities(dependencies: {
       if (operation === "offerings.management") authenticated();
       return offerings.read(operation, input, actor);
     }
-    if (operation === "claims.contestable") return businessClaims.readPublic(input);
+    if (operation === "claims.contestable" || operation === "claims.whatsapp.offered") return businessClaims.readPublic(operation, input);
     if (operation.startsWith("claims.")) return businessClaims.read(operation, input, authenticated());
     if (operation.startsWith("favorites.")) return favorites.read(operation, input, authenticated());
     if (operation.startsWith("moderation.")) {

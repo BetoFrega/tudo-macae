@@ -111,10 +111,8 @@ function NavigationMenuContent({
           data-[motion^=to-]:animate-out data-[motion^=to-]:fade-out
           md:absolute md:w-auto
         `,
-        `
-          **:data-[slot=navigation-menu-link]:focus:ring-0
-          **:data-[slot=navigation-menu-link]:focus:outline-none
-        `,
+        // The viewport clips whatever leaves the panel, so the ring is drawn inside the link.
+        "**:data-[slot=navigation-menu-link]:focus-visible:ring-inset",
         className,
       )}
       {...props}

@@ -36,7 +36,8 @@ export function DiscoveryLayerNav({
               className="
                 group flex min-h-14 items-center justify-between gap-2 px-2 py-3
                 outline-none
-                focus-visible:bg-muted
+                focus-visible:bg-muted focus-visible:ring-[3px]
+                focus-visible:ring-ring focus-visible:ring-inset
                 sm:min-h-20 sm:gap-4 sm:px-5 sm:py-4
               "
             >

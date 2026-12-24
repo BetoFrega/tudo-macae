@@ -4,7 +4,6 @@ import { readOpenReports } from "@/features/content-report/openReports";
 
 export const metadata: Metadata = { title: "Denúncias | Tudo Macaé" };
 
-/** The admin layout already refuses non-administrators; the Worker rechecks the role on every call. */
 export default async function AdminReportsPage() {
   const { groups, readAt } = await readOpenReports();
   return (

@@ -3,7 +3,7 @@ import { createPublishedSubmissionReader } from "../publishedArticle";
 import type { ArticleEditionReceipt } from "../publishedArticle";
 import type { Media } from "@tudomacae/media/model";
 
-test("public reading uses the receipt and never falls back for an incomplete managed Article", async () => {
+test("public reading requires the receipt", async () => {
   const fixture = publicationFixture();
   const receipt = fixture.receipt;
   let available = false;

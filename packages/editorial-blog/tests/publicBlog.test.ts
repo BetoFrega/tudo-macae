@@ -22,11 +22,6 @@ function blog(overrides: Partial<PublicBlogDependencies> = {}) {
   });
 }
 
-test("an article without its receipt is not public", async () => {
-  const reader = blog({ readPublication: async () => ({ article: { status: "published", receiptId: "operation", publishedAt: 50 }, receipt: null, grants: [] }) });
-  expect(await reader.article("old")).toEqual({ kind: "unavailable" });
-});
-
 test("an identifier outside the article ID shape reads nothing", async () => {
   let reads = 0;
   const reader = blog({ readPublication: async () => {

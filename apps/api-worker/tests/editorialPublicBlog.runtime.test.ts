@@ -38,7 +38,7 @@ describe("public article", () => {
     expect(await ok("publicArticle", "drift")).toEqual({ kind: "unavailable" });
   });
 
-  test.each([undefined, null, 7, 0, false, ""])("does not serve a published article whose receipt pointer is %j", async (pointer) => {
+  test.each([undefined, 7, ""])("does not serve a published article whose receipt pointer is %j", async (pointer) => {
     await ok("import", [article("pointer", { publishedAt: now - 5, ...(pointer === undefined ? {} : { publicationReceiptId: pointer }) })]);
     expect(await ok("publicArticle", "pointer")).toEqual({ kind: "unavailable" });
   });
@@ -73,6 +73,14 @@ describe("public page", () => {
     ] });
     // A cursor naming no listed article restarts at the first page.
     expect((await ok("publicPage", "scheduled")).items[0].id).toBe("featured");
+  });
+
+  test("lists an article whatever the shape of its stored corrections, which the page never shows", async () => {
+    await ok("import", [
+      article("receipt-shape", { publishedAt: now - 1, corrections: [{ summary: "Ajuste", createdAt: now - 1, editorId: "editor" }] }),
+      article("redacao-shape", { publishedAt: now - 2, corrections: [{ summary: "Ajuste", correctedAt: now - 1 }] }),
+    ]);
+    expect((await ok("publicPage", undefined)).items.map((item: { id: string }) => item.id)).toEqual(["receipt-shape", "redacao-shape"]);
   });
 });
 

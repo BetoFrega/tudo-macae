@@ -16,7 +16,7 @@ export default function NewsroomLayout({
   children: React.ReactNode;
 }) {
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense fallback={<Loading className="min-h-screen" />}>
       <NewsroomLayoutContent>{children}</NewsroomLayoutContent>
     </Suspense>
   );

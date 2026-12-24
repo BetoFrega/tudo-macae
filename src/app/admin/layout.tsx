@@ -27,7 +27,7 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense fallback={<Loading className="min-h-screen" />}>
       <AdminLayoutContent>{children}</AdminLayoutContent>
     </Suspense>
   );

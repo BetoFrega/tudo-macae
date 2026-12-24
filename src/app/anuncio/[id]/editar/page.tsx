@@ -23,7 +23,7 @@ interface EditAdPageProps {
 export default async function EditAdPage({ params }: EditAdPageProps) {
   return (
     <main className="container mx-auto px-4 py-8">
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<Loading className="min-h-screen" />}>
         <Content params={params} />
       </Suspense>
     </main>

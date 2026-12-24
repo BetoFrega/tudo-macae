@@ -74,6 +74,8 @@ export function DesktopProductNavigation({
                     </span>
                     <span className="
                       mt-2 block text-sm/relaxed text-muted-foreground
+                      group-hover:text-accent-foreground
+                      group-focus:text-accent-foreground
                     "
                     >
                       Produtos, serviços, trabalho e outras oportunidades de Macaé.

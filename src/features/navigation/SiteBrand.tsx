@@ -6,6 +6,8 @@ export function SiteBrand() {
   return (
     <Link
       href="/"
+      // On every page: see `NavigationIntegration.tsx`.
+      prefetch={false}
       aria-label="Tudo Macaé — página inicial"
       className="
         min-w-0 shrink rounded-sm

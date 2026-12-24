@@ -100,7 +100,7 @@ describe("MediaPicker browsing the acervo", () => {
     const technicalMessage
       = "Minified React error #441: storage credential secret";
     library.loadAction.mockRejectedValueOnce(new Error(technicalMessage));
-    window.history.replaceState({}, "", "/redacao/pautas/private-story-id?token=private");
+    window.history.replaceState({}, "", "/redacao/materias/private-story-id?token=private");
     reportFailure.mockClear();
 
     await openPicker(library);

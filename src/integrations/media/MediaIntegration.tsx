@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { MediaProvider, type MediaIntegrations } from "@tudomacae/media/ui";
 import { createMedia } from "@/features/media/createMedia";
 import { updateMedia } from "@/features/media/actions/updateMedia";
-import { getMediaOptionById } from "@/features/media/actions/getMediaOptions";
+import { getMediaOptionById, getMediaOptions } from "@/features/media/actions/getMediaOptions";
 import { publicImageRuntimeContext } from "@/integrations/public-images/runtimeContext";
 
 const integrations: MediaIntegrations = {
@@ -15,15 +15,12 @@ const integrations: MediaIntegrations = {
   Link,
   create: createMedia,
   update: updateMedia,
+  list: getMediaOptions,
   resolve: getMediaOptionById,
   capture: (event, properties) => posthog.capture(event, properties),
   reportFailure(event, operation) {
     const pathname = typeof window === "undefined" ? "" : window.location.pathname;
-    let route = "other";
-    if (pathname.startsWith("/redacao/acervo")) route = "/redacao/acervo";
-    else if (pathname.startsWith("/redacao/materias/")) route = "/redacao/materias/[id]";
-    else if (pathname.startsWith("/redacao/pautas/")) route = "/redacao/pautas/[id]";
-    else if (pathname.startsWith("/admin/midias")) route = "/admin/midias";
+    const route = pathname.startsWith("/redacao/materias/") ? "/redacao/materias/[id]" : "other";
     console.error(JSON.stringify({
       event, ...publicImageRuntimeContext(), service: "browser", route,
       statusClass: "unknown", executionId: crypto.randomUUID(), operation, outcome: "error",

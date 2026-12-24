@@ -21,10 +21,7 @@ import { MediaPickerOptions } from "./MediaPickerOptions";
 interface MediaPickerProps {
   /** What the context that opened the picker can use. Nothing else is offered. */
   kind: MediaKind;
-  loadAction: (kind: MediaKind, cursor?: string) => Promise<MediaOptionsResult>;
-  onCreateAction: (formData: FormData) => Promise<CreateMediaResult>;
   onSelectAction: (media: MediaOption) => void;
-  resolveAction?: (mediaId: string) => Promise<MediaOption | null>;
   triggerLabel?: string;
 }
 
@@ -80,14 +77,10 @@ function LibraryStatus({ options, loadError, isLoadingMore }: {
  */
 export function MediaPicker({
   kind,
-  loadAction,
-  onCreateAction,
   onSelectAction,
-  resolveAction,
   triggerLabel = "Escolher mídia",
 }: MediaPickerProps) {
-  const { resolve: resolveDefault, reportFailure: logPickerFailure } = useMediaIntegrations();
-  const resolve = resolveAction ?? resolveDefault;
+  const { list, create, resolve, reportFailure } = useMediaIntegrations();
   const [open, setOpen] = useState(false);
   // `null` while the acervo has not answered yet — distinct from an acervo
   // that answered with nothing.
@@ -102,10 +95,10 @@ export function MediaPicker({
    */
   const requestOptions = async (cursor?: string): Promise<MediaOptionsResult> => {
     try {
-      return await loadAction(kind, cursor);
+      return await list(kind, cursor);
     }
     catch {
-      logPickerFailure(
+      reportFailure(
         "media.picker.read.failed",
         cursor ? "media.options.next_page" : "media.options.read",
       );
@@ -118,7 +111,7 @@ export function MediaPicker({
       return await resolve(mediaId);
     }
     catch {
-      logPickerFailure("media.picker.resolve.failed", "media.options.resolve");
+      reportFailure("media.picker.resolve.failed", "media.options.resolve");
       return null;
     }
   };
@@ -171,7 +164,7 @@ export function MediaPicker({
    * back a media it never saw.
    */
   const handleCreate = async (formData: FormData): Promise<CreateMediaResult> => {
-    const creation = await onCreateAction(formData);
+    const creation = await create(formData);
     if (!creation.success) return creation;
 
     const reload = await requestOptions();

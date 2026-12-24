@@ -5,8 +5,6 @@ import { expect, test, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ save: vi.fn(), takeOffline: vi.fn(), replace: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: mocks.replace }) }));
 vi.mock("@/integrations/media/MediaComponents", () => ({ MediaPicker: () => null }));
-vi.mock("@/features/media/createMedia", () => ({ createMedia: vi.fn() }));
-vi.mock("@/features/media/actions/getMediaOptions", () => ({ getMediaOptionById: vi.fn(), getMediaOptions: vi.fn() }));
 vi.mock("../actions/blogActions", () => ({ saveBlogPost: mocks.save, takeBlogPostOffline: mocks.takeOffline }));
 import { ArticleDraftForm } from "./ArticleDraftForm";
 import type { BlogPost } from "@tudomacae/editorial-blog/blog";

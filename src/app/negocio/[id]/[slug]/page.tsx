@@ -121,7 +121,7 @@ export async function BusinessContent({ params, searchParams }: BusinessPageProp
             <BusinessNavigationFocusHeading href={canonicalPath} title={business.title} />
             {business.description && (
               <p className="
-                mt-4 max-w-[70ch] text-lg/8 whitespace-pre-line
+                mt-4 max-w-[70ch] text-lg/8 wrap-anywhere whitespace-pre-line
                 text-muted-foreground
               "
               >

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { editorialActivityExpiresAt } from "@tudomacae/editorial-access/activity";
+import { editorialActivityExpiresAt } from "../activity";
 
 describe("editorial activity", () => {
   test("retains operational history for exactly 365 days", () => {

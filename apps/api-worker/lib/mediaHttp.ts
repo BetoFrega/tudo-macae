@@ -1,7 +1,6 @@
 import { TRPCError } from "@trpc/server";
-import { firstPartyEditorialCaller } from "@tudomacae/editorial-access/caller";
 import type { EditorialPersistence } from "@tudomacae/editorial-persistence";
-import { administrativeMediaCaller } from "@tudomacae/editorial-media/caller";
+import { administrativeMediaCaller, firstPartyEditorialCaller } from "@tudomacae/editorial-media/caller";
 import { mediaOwnerId } from "@tudomacae/editorial-media/owner";
 import { mediaErrorSchema, type MediaErrorShape, type MediaReadOperation, type MediaWriteOperation } from "@tudomacae/editorial-media/protocol";
 import { MediaNotFoundError, MediaRevisionConflictError } from "@tudomacae/media/errors";

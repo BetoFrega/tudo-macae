@@ -18,7 +18,6 @@
     "@tudomacae/classifieds-client": "workspace:*",
     "@tudomacae/classifieds-persistence": "workspace:*",
     "@tudomacae/classifieds-photos": "workspace:*",
-    "@tudomacae/editorial-access": "workspace:*",
     "@tudomacae/editorial-blog": "workspace:*",
     "@tudomacae/editorial-media": "workspace:*",
     "@tudomacae/editorial-persistence": "workspace:*",

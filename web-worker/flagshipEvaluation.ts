@@ -1,4 +1,4 @@
-import { ReleaseFlagUnavailable } from "@tudomacae/release-control/unavailable";
+import { ReleaseFlagUnavailable } from "../src/integrations/release-control/releaseFlagUnavailable";
 
 export interface FlagshipBinding {
   getBooleanDetails(flagKey: string, defaultValue: boolean): Promise<{ value: boolean; errorCode?: string }>;

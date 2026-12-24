@@ -30,6 +30,27 @@ test("keeps administrative navigation and submits the administrative action", as
   expect(mocks.refresh).toHaveBeenCalled();
 });
 
+test("a page refresh keeps the save tied to the content that the administrator opened", async () => {
+  mocks.update.mockRejectedValue(new Error("conflict"));
+  const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  const form = (data: typeof initialData) => <AdminAdvertiserProfileForm initialData={data} profileId="profile" categories={categories} />;
+  const { rerender } = render(form(initialData));
+  const user = userEvent.setup();
+  const save = async () => {
+    await user.click(screen.getByRole("button", { name: "Salvar Alterações" }));
+    return (mocks.update.mock.lastCall?.[1] as FormData).get("expectedRevision");
+  };
+  // Hiding moves only the revision.
+  rerender(form({ ...initialData, revision: 3 }));
+  expect(await save()).toBe("3");
+  rerender(form({ ...initialData, title: "Oficina do dono", revision: 4 }));
+  expect(await save()).toBe("2");
+  await waitFor(() => expect(alert).toHaveBeenLastCalledWith(expect.stringContaining("O perfil mudou depois que você abriu esta página.")));
+  alert.mockRestore();
+  error.mockRestore();
+});
+
 test("asks admin to add a complete pending area before saving", async () => {
   const user = userEvent.setup();
   const twoCategories = [...categories, { id: "food", name: "Comida", isActive: true, subcategories: [{ id: "snacks", name: "Lanches", isActive: true }] }];

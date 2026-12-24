@@ -108,13 +108,22 @@ export async function publicPhotosOf(persistence: ClassifiedsPersistence, { kind
   return [...(photoPath ? [{ ownerKind: "profile" as const, path: photoPath }] : []), ...adPhotos((await allRecords(persistence, { kind: "ad", profileId: id })).items)];
 }
 
-/** Replaces the hide's purge state, or removes it once nothing stays cached. Resolves with false when the content is no longer hidden. */
-export async function setPhotoPurge(persistence: ClassifiedsPersistence, { kind, id }: { kind: "business" | "ad"; id: string }, photoPurge: ModerationHide["photoPurge"]) {
+const recordKey = ({ kind, id }: { kind: "business" | "ad"; id: string }) => [kind === "ad" ? "ad" : "profile", id] as const;
+
+/** Names the pending purge that the current hide or retry recorded. */
+export async function photoPurgeStart(persistence: ClassifiedsPersistence, target: { kind: "business" | "ad"; id: string }) {
+  return storedModeration((await persistence.read(...recordKey(target)))?.body.moderation)?.photoPurge?.startedAt;
+}
+
+/** Changes the hide's purge state; `undefined` means that nothing stays cached. Resolves with false when the content is no longer hidden. */
+export async function setPhotoPurge(persistence: ClassifiedsPersistence, target: { kind: "business" | "ad"; id: string }, change: (current: ModerationHide["photoPurge"]) => ModerationHide["photoPurge"]) {
   const { value } = await persistence.transact(null, async (tx) => {
-    const record = await tx.read(kind === "ad" ? "ad" : "profile", id);
+    const record = await tx.read(...recordKey(target));
     const stored = storedModeration(record?.body.moderation);
     if (!record || !stored) return false;
-    const { photoPurge: _previous, ...moderation } = stored;
+    const { photoPurge: current, ...moderation } = stored;
+    const photoPurge = change(current);
+    if (photoPurge === current) return true;
     tx.put({ ...record, body: asBody(jsonValue({ ...record.body, moderation: { ...moderation, ...(photoPurge ? { photoPurge } : {}) } })) });
     return true;
   });

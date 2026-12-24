@@ -25,14 +25,24 @@ export async function listProfileFixtures(owner: UserCredentials) {
 
 export type ClaimableProfileFixture = { id: string };
 
-/** Creates a claimable Business as an administrator, confirming the expected shared-contact duplicates. */
+/**
+ * Creates a claimable Business as an administrator, confirming the expected shared-contact duplicates. A parallel spec
+ * can change the duplicates between the refusal and the confirmation, so each refusal is answered with its own token.
+ */
 export async function createClaimableProfileFixture(input: ClaimableInput): Promise<ClaimableProfileFixture> {
   return withClassifiedsAdministrator(async (client) => {
-    const create = (duplicateConfirmationToken?: string) => client.write<AdministrationResult>("profiles.admin.create", { ...input, idempotencyKey: crypto.randomUUID(), duplicateConfirmationToken });
-    const result = await create().catch((error: unknown) => {
-      if (!(error instanceof AdvertiserProfileAdministrationError) || error.code !== "possibleDuplicate") throw error;
-      return create(String(error.details.confirmationToken));
-    });
+    const create = async (attemptsLeft: number, duplicateConfirmationToken?: string): Promise<AdministrationResult> => {
+      try {
+        return await client.write<AdministrationResult>("profiles.admin.create", { ...input, idempotencyKey: crypto.randomUUID(), duplicateConfirmationToken });
+      }
+      catch (error) {
+        if (!(error instanceof AdvertiserProfileAdministrationError)
+          || (error.code !== "possibleDuplicate" && error.code !== "duplicateConfirmationChanged")
+          || attemptsLeft === 1) throw error;
+        return create(attemptsLeft - 1, String(error.details.confirmationToken));
+      }
+    };
+    const result = await create(10);
     return { id: result.profileId };
   });
 }

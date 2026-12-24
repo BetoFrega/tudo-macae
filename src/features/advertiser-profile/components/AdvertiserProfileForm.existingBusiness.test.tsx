@@ -93,16 +93,17 @@ test("a failed check lets the registration go on and is counted", async () => {
   expect(mocks.capture).toHaveBeenCalledWith("business_existing_page_check_failed", { source_surface: "catalog", failure: "request" });
 });
 
-test("the name holds still while creation waits for the check", async () => {
+test("the whole registration holds still while creation waits for the check", async () => {
   const answer = Promise.withResolvers<Response>();
   request.mockReturnValue(answer.promise);
   const user = open();
   await user.type(nameField(), "Pizzaria Sol{Enter}");
-  await user.type(nameField(), " Bar");
-  expect(nameField()).toHaveValue("Pizzaria Sol");
-  answer.resolve(Response.json([]));
-  await waitFor(() => expect(mocks.create).toHaveBeenCalledOnce());
-  expect((mocks.create.mock.calls[0]?.[0] as FormData).get("title")).toBe("Pizzaria Sol");
+  expect(nameField()).toBeDisabled();
+  expect(screen.getByRole("textbox", { name: "Descrição (Opcional)" })).toBeDisabled();
+  expect(screen.getByRole("textbox", { name: "Número de contato 1" })).toBeDisabled();
+  await act(async () => answer.resolve(Response.json([sol])));
+  expect(await notice()).toHaveFocus();
+  expect(nameField()).toBeEnabled();
 });
 
 test("creation waits for the check that typing started and stops at its answer", async () => {
@@ -148,19 +149,41 @@ test("a check that fails before the typing pause ends is not repeated while the 
   expect(screen.queryByRole("region", { name: heading })).not.toBeInTheDocument();
 });
 
-test("the warning leaves with the name it answers, and returns with it still asking for an answer", async () => {
+test("a name typed again is checked again: a page that got an owner no longer warns", async () => {
   const user = open();
   await user.type(nameField(), "Pizzaria Sol");
   await notice();
-  request.mockReturnValue(new Promise(() => undefined));
+  request.mockImplementation(async () => Response.json([]));
   await user.type(nameField(), " B");
   expect(screen.queryByRole("region", { name: heading })).not.toBeInTheDocument();
   expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  await user.type(nameField(), "{Backspace}{Backspace}");
+  expect(screen.queryByRole("region", { name: heading })).not.toBeInTheDocument();
+  await user.click(create());
+  await waitFor(() => expect(mocks.create).toHaveBeenCalledOnce());
+});
 
-  await waitFor(() => expect(request).toHaveBeenLastCalledWith("/api/negocios/sem-dono?nome=Pizzaria+Sol+B"));
-  await user.type(nameField(), "{Backspace}{Backspace}{Enter}");
+test("creation checks again: a page published since the last answer stops it", async () => {
+  request.mockImplementation(async () => Response.json([]));
+  const user = open();
+  await user.type(nameField(), "Pizzaria Sol");
+  await waitFor(() => expect(request).toHaveBeenCalledOnce());
+  request.mockImplementation(async () => Response.json([sol]));
+  await user.click(create());
   await waitFor(async () => expect(await notice()).toHaveFocus());
   expect(mocks.create).not.toHaveBeenCalled();
+});
+
+test("a name too short to register is not checked", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  open();
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  await user.type(nameField(), "So");
+  await act(() => vi.advanceTimersByTimeAsync(1_000));
+  expect(request).not.toHaveBeenCalled();
+  await user.type(nameField(), "l");
+  await act(() => vi.advanceTimersByTimeAsync(1_000));
+  expect(request).toHaveBeenCalledOnce();
 });
 
 test("being asked for an answer about one name does not carry over to the next", async () => {

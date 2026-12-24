@@ -26,7 +26,7 @@ test.each([
   ["Pizzaria", "Pizzaria", "a name made only of trade words"],
   ["A&O", "A&O", "a name made only of connectors"],
   ["A O", "A&O", "connectors written apart"],
-  ["美味", "美味", "letters the word comparison drops"],
+  ["美味屋", "美味屋", "letters the word comparison drops"],
 ])("typing %s finds the ownerless page %s despite %s", async (typed, title) => {
   expect(await found(typed, [claimable("page", title), claimable("other", "Oficina Central")])).toEqual([title]);
 });

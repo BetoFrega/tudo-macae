@@ -97,10 +97,12 @@ export type ClassifyAdvertiserProfileInput = z.infer<
   typeof classifyAdvertiserProfileSchema
 >;
 
+export const minimumNameLength = 3;
+
 export const advertiserProfileFormSchema = z.object({
   title: z
     .string()
-    .min(3, "O nome deve ter pelo menos 3 caracteres")
+    .min(minimumNameLength, `O nome deve ter pelo menos ${minimumNameLength} caracteres`)
     .max(100, "O nome deve ter menos de 100 caracteres"),
   description: z
     .string()

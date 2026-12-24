@@ -15,7 +15,7 @@ test("public Blog reads need no session", async () => {
   const worker = await start();
   await (await editorialDatabase()).prepare("INSERT INTO editorial_records(kind,id,body,version) VALUES('article','antigo',?,'fixture')")
     .bind(JSON.stringify({ status: "published", title: "Antigo", body: "Texto.", slug: "antigo", storyId: "antigo", createdAt: 1, updatedAt: 1, publishedAt: 1 })).run();
-  expect((await read(worker, "article", { id: "antigo" })).result?.data).toMatchObject({ kind: "legacy", article: { id: "antigo", title: "Antigo" }, media: [], sources: [], story: null, editorName: null });
+  expect((await read(worker, "article", { id: "antigo" })).result?.data).toEqual({ kind: "unavailable" });
   expect((await read(worker, "page", {})).result?.data).toEqual({ items: [{ id: "antigo", title: "Antigo", slug: "antigo", publishedAt: 1 }] });
   expect((await read(worker, "article", { id: "antigo", extra: true })).error?.data.code).toBe("BAD_REQUEST");
 });

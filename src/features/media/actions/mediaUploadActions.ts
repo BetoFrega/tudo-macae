@@ -1,6 +1,6 @@
 "use server";
 
-import { updateTag } from "next/cache";
+import { refresh } from "next/cache";
 import type { Media } from "@tudomacae/media/model";
 import { MediaRequestError } from "@tudomacae/editorial-media/client";
 import { reportMediaFailure, workerMedia } from "@/packages/media-api";
@@ -65,7 +65,7 @@ export async function finalizeMediaUploadAction(
   try {
     const result = await (await workerMedia()).write<Correlated<FinalizedMediaUpload>>("ingestion.finalize", input);
     assertMediaUploadCompatibility(result);
-    updateTag("media");
+    refresh();
     return { success: true as const, ...result };
   }
   catch (error) {

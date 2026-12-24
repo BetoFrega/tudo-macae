@@ -91,7 +91,7 @@ function serveTrpc(request: Request, env: Env, dependencies: RequestDependencies
       authenticationDatabase: dependencies.authenticationDatabase,
       env,
       media: () => mediaContext(mediaDependencies(request, env, dependencies, auth)),
-      blogPublic: () => blogPublicContext({ service: dependencies.editorialMedia?.(env), accounts: dependencies.authenticationDatabase }),
+      blogPublic: () => blogPublicContext(dependencies.editorialMedia?.(env)),
       blog: () => blogContext({ ...mediaDependencies(request, env, dependencies, auth),
         // Deployments without PUBLIC_ARTICLE_INDEX_SERVICE drop the binding, so the declared type overstates its presence.
         ...(env.ARTICLE_INDEX ? { index: env.ARTICLE_INDEX as unknown as ArticleIndexWriter } : {}),

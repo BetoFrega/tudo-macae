@@ -21,8 +21,7 @@
     "./uploadQueries": "./uploadQueries.ts",
     "./ui": "./ui.ts",
     "./options": "./options.ts",
-    "./reader": "./reader.ts",
-    "./image": "./image.ts"
+    "./reader": "./reader.ts"
   },
   "dependencies": {
     "zod": "^4.6.7",

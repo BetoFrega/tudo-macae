@@ -6,7 +6,6 @@ import type { MediaPublicationGrant } from "@tudomacae/media/publicationGrants";
 const digest = "a".repeat(64);
 const grant: MediaPublicationGrant = { operationId: "receipt", articleId: "article", mediaId: "photo", revision: 1, digest };
 const state = (status = "published", publishedAt = 100): PublicationReadState => ({
-  managed: true,
   article: { status, publishedAt, receiptId: "receipt" },
   receipt: { status: "completed", operationId: "receipt", articleId: "article", grants: [grant] } as PublicationReadState["receipt"],
   grants: [grant],

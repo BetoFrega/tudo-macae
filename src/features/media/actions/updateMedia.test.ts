@@ -1,12 +1,12 @@
 import { responseFailure } from "@tudomacae/editorial-media/client";
-import { revalidateTag, updateTag } from "next/cache";
+import { refresh } from "next/cache";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { workerMedia } from "@/packages/media-api";
 import { MediaRevisionConflictError } from "@tudomacae/media/errors";
 import { updateMedia } from "./updateMedia";
 
-vi.mock("next/cache", () => ({ revalidateTag: vi.fn(), updateTag: vi.fn() }));
+vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 vi.mock("@/features/authentication/actions/getCurrentUser", () => ({
   getCurrentUser: vi.fn(),
 }));
@@ -70,8 +70,7 @@ describe("updateMedia", () => {
         },
       },
     });
-    expect(revalidateTag).toHaveBeenCalledWith("media", "max");
-    expect(updateTag).toHaveBeenCalledWith("media");
+    expect(refresh).toHaveBeenCalledOnce();
   });
 
   test("keeps the correction reason mandatory for Editors", async () => {
@@ -134,8 +133,7 @@ describe("updateMedia", () => {
       success: false,
       error: "Falha ao atualizar a mídia.",
     });
-    expect(revalidateTag).not.toHaveBeenCalled();
-    expect(updateTag).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
     expect(errorLog).toHaveBeenCalledTimes(1);
     const log = JSON.parse(String(errorLog.mock.calls[0]?.[0])) as Record<string, unknown>;
     expect(log).toMatchObject({

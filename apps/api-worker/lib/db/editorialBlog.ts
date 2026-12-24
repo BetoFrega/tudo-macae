@@ -21,7 +21,6 @@ const articleSchema = z.looseObject({
   publishedAt: z.number().optional(), publishedBy: z.string().optional(), createdBy: z.string().optional(), storyId: z.string().optional(),
   mediaIds: z.array(z.string()).optional(), leadMediaId: z.string().nullable().optional(), legacyHeaderMediaIds: z.array(z.string()).optional(),
   publicationReceiptId: z.string().optional(), pendingMediaPurges: z.array(z.string()).optional(),
-  corrections: z.array(z.object({ summary: z.string(), correctedAt: z.number() })).optional(),
 }).refine(data => data.body !== undefined || data.blogContent !== undefined, "article without text");
 const receiptSchema = z.looseObject({ content: content.optional(), corrections: corrections.optional() });
 const grantSchema = z.object({ operationId: z.string(), submissionId: z.string().optional(), articleId: z.string(), mediaId: z.string(), revision: z.number().int().nonnegative(), digest: z.string() });
@@ -64,11 +63,8 @@ function createLegacyAttribution(persistence: Pick<EditorialPersistence, "read">
   };
 }
 
-function correctionsFor(data: ArticleData, receipt: z.infer<typeof receiptSchema> | null) {
-  if (receipt?.corrections) return { corrections: receipt.corrections };
-  if (receipt || !data.corrections?.length) return {};
-  return { corrections: data.corrections.map(item => ({ summary: item.summary, createdAt: item.correctedAt })) };
-}
+/** Corrections come from the receipt; those stored in the article exist in more than one shape and are never read. */
+const correctionsOf = (receipt: z.infer<typeof receiptSchema> | null) => (receipt?.corrections ? { corrections: receipt.corrections } : {});
 
 function postFrom(id: string, data: ArticleData, content: ArticleReaderContent, now: number): BlogPost {
   return { id, status: data.status === "published" ? "published" : "draft",
@@ -109,7 +105,7 @@ export function createBlogStore(persistence: EditorialPersistence, identity: Blo
     const receipt = stored ? parseStoredMedia(receiptSchema, stored.body) : null;
     let content: ArticleReaderContent = data.blogContent ?? receipt?.content ?? legacyBlogContent(article.id, { ...data, body: data.body! });
     if (!receipt) content = await attribute(data, content);
-    content = { ...content, legacyHeaderMediaIds: blogHeaderMediaIds(content, data), ...correctionsFor(data, receipt) };
+    content = { ...content, legacyHeaderMediaIds: blogHeaderMediaIds(content, data), ...correctionsOf(receipt) };
     return postFrom(article.id, data, content, now());
   }
   async function previousGrants(tx: Transaction, articleId: string) {

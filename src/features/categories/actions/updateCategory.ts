@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidateTag, updateTag } from "next/cache";
+import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { authorizeCategoryManagement } from "./authorizeCategoryManagement";
 import { CategoryManagementError, updateManagedCategoryUseCase } from "@/packages/classifieds-api";
@@ -14,7 +14,6 @@ export async function updateCategory(params: UpdateCategoryInput) {
 
   try {
     await updateManagedCategoryUseCase(params);
-    revalidateTag("categories", "max");
     updateTag("categories");
   }
   catch (error) {

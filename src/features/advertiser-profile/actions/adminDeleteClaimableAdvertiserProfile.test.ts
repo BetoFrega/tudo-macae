@@ -1,12 +1,12 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { revalidatePath, revalidateTag, updateTag } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import {
   deleteAdvertiserProfileAdministrationUseCase,
 } from "@/packages/classifieds-api";
 import { adminDeleteClaimableAdvertiserProfile } from "./adminDeleteClaimableAdvertiserProfile";
 
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), updateTag: vi.fn(), revalidateTag: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), updateTag: vi.fn() }));
 vi.mock("@/features/authentication/actions/getCurrentUser", () => ({ getCurrentUser: vi.fn() }));
 vi.mock("@/packages/classifieds-api", () => ({
   deleteAdvertiserProfileAdministrationUseCase: vi.fn(),
@@ -33,10 +33,6 @@ test("administrator deletes through the dedicated claimable operation", async ()
   expect(deleteAdvertiserProfileAdministrationUseCase).toHaveBeenCalledWith({
     id: "profile", expectedRevision: 1, idempotencyKey: "operation", actorId: "admin", channel: "administration",
   });
-  expect(revalidateTag).toHaveBeenCalledWith(
-    "activity-area-advertisers:services:food",
-    "max",
-  );
   expect(updateTag).toHaveBeenCalledWith(
     "activity-area-advertisers:services:food",
   );

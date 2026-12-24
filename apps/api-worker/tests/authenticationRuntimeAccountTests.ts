@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vitest";
 import z from "zod";
+import { router } from "../lib/trpcRouter";
 import { start, serviceToken, authenticationDatabase, emails } from "./authenticationRuntimeHarness";
 
 test("creates an account with the existing six-character password and reads the same session", async () => {
@@ -131,21 +132,22 @@ async function signup(worker: Awaited<ReturnType<typeof start>>, email: string) 
   };
 }
 
-test("a role change answers before a slow notice to the administrators", async () => {
+test("a role change answers before its notice reaches the administrators", async () => {
   const worker = await start();
   const admin = await signup(worker, "admin@example.com");
-  const target = await signup(worker, "delivery-slow@example.com");
+  const target = await signup(worker, "target@example.com");
   const database = await authenticationDatabase();
   await database.prepare("UPDATE user SET claims=? WHERE id=?").bind(JSON.stringify({ admin: true }), admin.uid).run();
-  const began = performance.now();
-  const response = await worker.dispatchFetch("http://authentication.test/api/trpc/updateRoles", {
-    method: "POST",
-    headers: { "content-type": "application/json", "origin": "http://authentication.test", "cookie": admin.cookie },
-    body: JSON.stringify({ uid: target.uid, patch: { admin: true } }),
-  });
-  // `sendMail` gives up on a delivery after 2 seconds, so waiting for this one takes at least that long.
-  expect([response.status, performance.now() - began < 2000]).toEqual([200, true]);
-  await vi.waitFor(() => expect(emails.some(mail => mail.to === "admin@example.com" && mail.text.includes("delivery-slow@example.com"))).toBe(true));
+  const delivery = Promise.withResolvers<void>();
+  const background: Promise<unknown>[] = [];
+  const sendMail = vi.fn(() => delivery.promise);
+  const context = { request: new Request("http://authentication.test"), authenticationDatabase: database, sendMail, waitUntil: (work: Promise<unknown>) => void background.push(work),
+    auth: { api: { getSession: async () => ({ user: { id: admin.uid } }) } }, env: { EMAIL_FROM: "aviso@example.com", PUBLIC_APP_ORIGIN: "http://authentication.test", FLAGS: { getBooleanDetails: async () => ({ value: true }) } } };
+  // The delivery is still held, so an answer that waited for it would never come.
+  await expect(router.createCaller(context as unknown as Parameters<typeof router.createCaller>[0]).updateRoles({ uid: target.uid, patch: { admin: true } })).resolves.toEqual({ success: true });
+  delivery.resolve();
+  await Promise.all(background);
+  expect(sendMail).toHaveBeenCalledWith(expect.objectContaining({ to: "admin@example.com" }), { afterResponse: true });
 });
 
 test("role administration keeps unrelated claims and revokes sessions on removal", async () => {

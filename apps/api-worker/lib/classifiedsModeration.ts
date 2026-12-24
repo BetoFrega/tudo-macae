@@ -1,4 +1,4 @@
-import { afterResponse, type WaitUntil } from "./afterResponse";
+import { afterResponse, type MailDelivery, type WaitUntil } from "./afterResponse";
 import { createAdministrativeHistory, type HistoryAccount, type HistorySource } from "@tudomacae/advertiser-identity/administrativeHistory";
 import { deleteAdvertiserIdentitySchema, type createAdvertiserIdentityDeletion } from "@tudomacae/advertiser-identity/identityDeletion";
 import { z } from "zod";
@@ -24,7 +24,7 @@ type ModerationDependencies = {
   waitUntil?: WaitUntil | undefined;
   purgeCachedPhotos?: PurgeCachedPhotos | undefined;
   persistence: ClassifiedsPersistence; now(): number; correlationId: string; environment?: string | undefined; release?: string | undefined;
-  sendMail?: ((mail: BusinessClaimMail) => Promise<void>) | undefined; publicOrigin?: string | undefined;
+  sendMail?: ((mail: BusinessClaimMail, delivery?: MailDelivery) => Promise<void>) | undefined; publicOrigin?: string | undefined;
   administratorEmails?: (() => Promise<string[]>) | undefined; moderationReleased?: (() => Promise<boolean>) | undefined; moderationAccounts?: ModerationAccounts | undefined;
 };
 
@@ -68,10 +68,10 @@ export function createModerationNotifier(dependencies: ModerationDependencies) {
     }
   }
   /** Resolves with what went wrong, one error per undelivered message. */
-  async function deliver(notice: ModerationNotice, sendMail: (mail: BusinessClaimMail) => Promise<void>, publicOrigin: string): Promise<unknown[]> {
+  async function deliver(notice: ModerationNotice, sendMail: (mail: BusinessClaimMail, delivery?: MailDelivery) => Promise<void>, publicOrigin: string): Promise<unknown[]> {
     try {
       const mails = moderationMails(notice, publicOrigin, (await recipients(notice)).filter(email => !isSyntheticJourneyEmail(email)));
-      return (await Promise.allSettled(mails.map(sendMail))).flatMap(result => result.status === "rejected" ? [result.reason as unknown] : []);
+      return (await Promise.allSettled(mails.map(mail => sendMail(mail, { afterResponse: dependencies.waitUntil !== undefined })))).flatMap(result => result.status === "rejected" ? [result.reason as unknown] : []);
     }
     catch (error) {
       return [error];

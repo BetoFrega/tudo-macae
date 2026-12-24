@@ -24,6 +24,14 @@ function sanitizePrivateUrl(value: unknown): unknown {
   if (typeof value !== "string") return value;
   try {
     const url = new URL(value, window.location.origin);
+    // These tokens unsubscribe on their own; a referrer must not carry them.
+    const unsubscribe = /^\/(ofertas\/parar|convites\/descadastrar)\/[^/]+\/?$/u.exec(url.pathname);
+    if (unsubscribe) {
+      url.pathname = `/${unsubscribe[1]}/[token]`;
+      url.search = "";
+      url.hash = "";
+      return url.toString();
+    }
     if (/^\/minha-conta\/perfis\/[^/]+\/concluido\/?$/u.test(url.pathname)) {
       url.pathname = "/minha-conta/perfis/[profileId]/concluido";
       url.search = "";

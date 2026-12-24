@@ -34,9 +34,10 @@ export function createClassifiedsOfferNoticeStore(dependencies: { persistence: C
       const record = await persistence.read("profile", id);
       return record ? profileData(record) : null;
     },
+    // Random order, so a Business above the recipient limit reaches different people each week instead of the same first ones.
     async favoriters(businessId) {
       const { results } = await database.prepare(`SELECT favorites.user_id, consents.granted, consents.unsubscribe_token FROM classifieds_favorites favorites
-        LEFT JOIN classifieds_offers_consents consents ON consents.user_id = favorites.user_id WHERE favorites.profile_id = ?`)
+        LEFT JOIN classifieds_offers_consents consents ON consents.user_id = favorites.user_id WHERE favorites.profile_id = ? ORDER BY random()`)
         .bind(businessId).all<{ user_id: string; granted: number | null; unsubscribe_token: string | null }>();
       // Addresses are read only for accounts that agreed to offers; the others' stay in the account database.
       const agreed = results.filter(row => row.granted === 1);

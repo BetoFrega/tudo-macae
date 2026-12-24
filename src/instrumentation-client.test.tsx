@@ -65,6 +65,19 @@ test("removes raw business searches from automatic URL properties", async () => 
   }));
 });
 
+test("removes unsubscribe tokens from automatic URL properties", async () => {
+  await import("../instrumentation-client");
+  const beforeSend = init.mock.calls[0]?.[1]?.before_send;
+  expect(beforeSend?.({
+    event: "$pageview",
+    properties: { $referrer: "https://www.tudomacae.com.br/ofertas/parar/abc-123", $current_url: "https://www.tudomacae.com.br/negocios" },
+    $set_once: { $initial_referrer: "https://www.tudomacae.com.br/convites/descadastrar/xyz?x=1" },
+  })).toEqual(expect.objectContaining({
+    properties: expect.objectContaining({ $referrer: "https://www.tudomacae.com.br/ofertas/parar/[token]" }),
+    $set_once: expect.objectContaining({ $initial_referrer: "https://www.tudomacae.com.br/convites/descadastrar/[token]" }),
+  }));
+});
+
 test("removes site searches from automatic URL properties", async () => {
   await import("../instrumentation-client");
   const beforeSend = init.mock.calls[0]?.[1]?.before_send;

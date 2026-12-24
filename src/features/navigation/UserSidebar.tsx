@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Briefcase, List, LogOut, Newspaper, Plus, Settings, Shield, User } from "lucide-react";
 import Link from "next/link";
 import posthog from "posthog-js";
@@ -20,7 +20,8 @@ import { useLoginModal } from "../authentication/LoginModalContext";
 import { AccountEntry } from "@tudomacae/site-layout/account-entry";
 import { businessCreationDestination } from "@tudomacae/advertiser-identity/discovery";
 
-export default function UserSidebar({ showPreferences = false }: { showPreferences?: boolean }) {
+/** `preferences` is a slot the server fills once the points store's release is known, so the menu never waits for it. */
+export default function UserSidebar({ preferences }: { preferences?: ReactNode }) {
   const { user, isAdmin, isEditor, logout, logoutError, afterSessionRead } = useAuth();
   const [loggingOut, setLoggingOut] = useState(false);
   const firstNavigationLinkRef = useRef<HTMLAnchorElement>(null);
@@ -75,7 +76,7 @@ export default function UserSidebar({ showPreferences = false }: { showPreferenc
         <AccountNavigation
           showNewsroom={isEditor || isAdmin}
           showAdmin={isAdmin}
-          showPreferences={showPreferences}
+          preferences={preferences}
           firstNavigationLinkRef={firstNavigationLinkRef}
         />
         <SheetFooter>
@@ -107,14 +108,14 @@ export default function UserSidebar({ showPreferences = false }: { showPreferenc
 interface AccountNavigationProps {
   showNewsroom: boolean;
   showAdmin: boolean;
-  showPreferences: boolean;
+  preferences: ReactNode;
   firstNavigationLinkRef: RefObject<HTMLAnchorElement | null>;
 }
 
 function AccountNavigation({
   showNewsroom,
   showAdmin,
-  showPreferences,
+  preferences,
   firstNavigationLinkRef,
 }: AccountNavigationProps) {
   return (
@@ -173,20 +174,7 @@ function AccountNavigation({
           </Link>
         </Button>
       </SheetClose>
-      {showPreferences && (
-        <SheetClose asChild>
-          <Button
-            variant="ghost"
-            asChild
-            className="w-full justify-start gap-2"
-          >
-            <Link href="/minha-conta/preferencias">
-              <Settings />
-              Preferências
-            </Link>
-          </Button>
-        </SheetClose>
-      )}
+      {preferences}
       {showNewsroom && (
         <SheetClose asChild>
           <Button
@@ -216,5 +204,22 @@ function AccountNavigation({
         </SheetClose>
       )}
     </div>
+  );
+}
+
+export function PreferencesLink() {
+  return (
+    <SheetClose asChild>
+      <Button
+        variant="ghost"
+        asChild
+        className="w-full justify-start gap-2"
+      >
+        <Link href="/minha-conta/preferencias">
+          <Settings />
+          Preferências
+        </Link>
+      </Button>
+    </SheetClose>
   );
 }

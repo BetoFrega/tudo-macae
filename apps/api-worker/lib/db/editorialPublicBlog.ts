@@ -21,7 +21,8 @@ const listedArticleSchema = z.looseObject({
   leadMediaId: z.string().nullable().optional(), legacyHeaderMediaIds: z.array(z.unknown()).optional(),
   publishedAt: z.number().optional(),
 });
-const grantId = (grant: { operationId: string; mediaId: string }) => `${grant.operationId.length}-${grant.operationId}${grant.mediaId}`;
+/** The record ID of a publication grant. */
+export const grantId = (grant: { operationId: string; mediaId: string }) => `${grant.operationId.length}-${grant.operationId}${grant.mediaId}`;
 
 type ListedArticleData = z.infer<typeof listedArticleSchema>;
 /** The legacy header fallback: without a lead, the stored gallery or every Media. */

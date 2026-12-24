@@ -27,7 +27,7 @@ product rules. Bodies keep their legacy fields.
 | `mediaRevision` | `media/{id}/revisions` | Revision number; `namespace` is the Media ID. |
 | `publicationGrant` | `media_publication_grants` | Original ID; `body.articleId` and `body.mediaId`. |
 | `ingestionIntent`, `idempotency`, `activity` | `editorial_media_ingestion_intents`, `editorial_idempotencies`, `editorial_activities` | Original ID. |
-| `legacy` | Retired Redação collections still read for attribution or permissions | Original ID; `namespace` is the source collection name. |
+| `legacy` | Retired Redação collections; only source permissions and their revocations are still read | Original ID; `namespace` is the source collection name. |
 
 ## Transactions and queries
 

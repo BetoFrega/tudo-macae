@@ -50,7 +50,6 @@ test("visitante chega pelo convite de um negócio, cria o seu e recebe o próxim
       await waitForHydration(pageObject(page).getByLabel("Nome do negócio", { exact: true }));
       await pageObject(page).getByLabel("Nome do negócio", { exact: true }).fill(businessName);
       await pageObject(page).getByRole("textbox", { name: "Número de contato 1" }).fill("22988887777");
-      await pageObject(page).getByRole("checkbox", { name: "WhatsApp para contato 1" }).check();
       await capture(page, testInfo, "01-pessoa-indicada-cria-a-pagina");
       await click(pageObject(page).getByRole("button", { name: "Criar negócio", exact: true }));
       await expect(page).toHaveURL(/\/minha-conta\/perfis\/[^/]+\/concluido$/u);

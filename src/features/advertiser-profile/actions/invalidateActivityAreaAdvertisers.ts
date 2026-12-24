@@ -12,10 +12,7 @@ function changedTags(areas: ActivityArea[]) {
 
 /** Server Actions only: the acting person also reads their own write. */
 export function invalidateActivityAreaAdvertisers(areas: ActivityArea[]): void {
-  for (const tag of changedTags(areas)) {
-    revalidateTag(tag, "max");
-    updateTag(tag);
-  }
+  for (const tag of changedTags(areas)) updateTag(tag);
 }
 
 /** Route Handlers: Next refuses `updateTag` outside a Server Action, so listings refresh on the next read. */

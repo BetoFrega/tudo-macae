@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { revalidatePath, revalidateTag, updateTag } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import {
   deleteAdvertiserIdentityUseCase,
@@ -8,7 +8,7 @@ import {
 import { adminDeleteAdvertiserIdentity, previewAdminAdvertiserIdentityDeletion } from "./adminDeleteAdvertiserIdentity";
 import { AdvertiserProfileAdministrationError } from "@tudomacae/advertiser-identity/administration";
 
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), updateTag: vi.fn(), revalidateTag: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), updateTag: vi.fn() }));
 vi.mock("@/features/authentication/actions/getCurrentUser", () => ({ getCurrentUser: vi.fn() }));
 vi.mock("@/packages/classifieds-api", () => ({
   deleteAdvertiserIdentityUseCase: vi.fn(),
@@ -36,10 +36,6 @@ test("administrator confirms deletion and expires affected public caches", async
   expect(deleteAdvertiserIdentityUseCase).toHaveBeenCalledWith(expect.objectContaining({
     id: "profile", confirmationToken: "token", confirmedTitle: "Oficina", reason: "Duplicado", idempotencyKey: "operation", actorId: "admin", channel: "administration",
   }));
-  expect(revalidateTag).toHaveBeenCalledWith(
-    "activity-area-advertisers:services:food",
-    "max",
-  );
   expect(updateTag).toHaveBeenCalledWith(
     "activity-area-advertisers:services:food",
   );

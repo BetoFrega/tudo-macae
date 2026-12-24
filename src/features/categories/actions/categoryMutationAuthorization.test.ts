@@ -8,7 +8,7 @@ import { seedCategories } from "./seedCategories";
 import { updateCategory } from "./updateCategory";
 import { updateSubcategory } from "./updateSubcategory";
 
-vi.mock("next/cache", () => ({ revalidateTag: vi.fn(), updateTag: vi.fn() }));
+vi.mock("next/cache", () => ({ updateTag: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("./authorizeCategoryManagement", () => ({
   authorizeCategoryManagement: vi.fn(),

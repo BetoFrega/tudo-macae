@@ -31,18 +31,14 @@ const filters: [AdminListFilter<AdminAd>, ...AdminListFilter<AdminAd>[]] = [
   { value: "todos", label: "Todos", includes: () => true },
   { value: "ativos", label: "Ativos", includes: ad => ad.status === "active" },
   { value: "pausados", label: "Pausados", includes: ad => ad.status === "paused" },
-  { value: "ocultos", label: "Ocultos", includes: ad => ad.hidden === true },
+  { value: "ocultos", label: "Ocultos", includes: ad => ad.hidden === true, appearsWith: ad => ad.hidden === true },
 ];
-
-const [allFilter, ...otherFilters] = filters;
-/** The hidden filter appears once something is hidden. */
-const filtersFor = (items: AdminAd[]): typeof filters => items.some(({ hidden }) => hidden) ? filters : [allFilter, ...otherFilters.filter(({ value }) => value !== "ocultos")];
 
 const matches = ({ title, advertiser, owner, phones }: AdminAd, query: string) =>
   matchesSearch(query, [title, advertiser?.title, owner?.name, owner?.email], phones);
 
 export function AdminAdList({ ads, canModerate }: { ads: AdminAd[]; canModerate: boolean }) {
-  const list = useAdminList({ items: ads, matches, filters: filtersFor(ads) });
+  const list = useAdminList({ items: ads, matches, filters });
 
   return (
     <div className="space-y-6">

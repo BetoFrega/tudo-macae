@@ -89,6 +89,16 @@ test("keeping content on the site spares the copy whenever the administrator cou
   await keep(content, restored);
   expect(await persistence.read("audit", restored, "content_preserved")).toBeNull();
 
+  const unseen = Array.from({ length: 26 }, (_, n) => {
+    const { body } = ad(`ads/unseen-${n}.png`);
+    return { kind: "ad" as const, id: `unseen-${n}`, body: { ...body, createdAt: now + 1 + n, ...(n % 2 ? { status: "paused" } : { moderation: { rule: "other", reason: "Oculto", hiddenAt: now, hiddenBy: "admin" } }) } };
+  });
+  await save(...unseen.slice(0, 13));
+  await save(...unseen.slice(13));
+  const crowded = await report(content);
+  expect((await persistence.read("audit", crowded, "content_preserved"))?.body.photos).toEqual(["profile-photos/profile/photo.jpg", "ads/second.png"]);
+  await keep(content, crowded);
+
   const elsewhere = await report(content);
   expect(await isPhotoPreserved(database, "ads/draft.png")).toBe(false);
   await admin.write("moderation.hide", { ...target, rule: "illegal", reason: "Abuso", withholdNotice: true });

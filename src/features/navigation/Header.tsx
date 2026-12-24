@@ -71,7 +71,7 @@ function MobilePublishingAction() {
         variant="ghost"
         className="min-h-11 w-full"
       >
-        <Link href="/publicar">Anunciar grátis</Link>
+        <Link href="/publicar" prefetch={false}>Anunciar grátis</Link>
       </Button>
     </SheetClose>
   );
@@ -137,6 +137,7 @@ function SiteSearchEntry({ layout }: { layout: "compact" | "wide" }) {
   return (
     <Link
       href="/busca"
+      prefetch={false}
       aria-label="Buscar no Tudo Macaé"
       className="
         inline-flex min-h-11 min-w-11 items-center justify-center rounded-md
@@ -149,6 +150,7 @@ function SiteSearchEntry({ layout }: { layout: "compact" | "wide" }) {
   );
 }
 
+// Links here appear on every page: `prefetch={false}` for the reason in `NavigationIntegration.tsx`.
 export default function Header() {
   return (
     <SiteHeaderFrame
@@ -176,6 +178,7 @@ export default function Header() {
           </div>
           <Link
             href="/negocios?origem=navigation"
+            prefetch={false}
             className="
               inline-flex min-h-11 items-center rounded-md px-2 text-sm
               font-semibold text-primary underline-offset-4

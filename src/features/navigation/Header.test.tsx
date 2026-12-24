@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import Header from "./Header";
 
+vi.mock("next/link", () => ({
+  default: ({ prefetch, ...props }: ComponentProps<"a"> & { prefetch?: boolean }) => <a {...props} data-prefetch={String(prefetch)} />,
+}));
 vi.mock("next/server", () => ({
   connection: () => new Promise<void>(() => {}),
 }));
@@ -24,4 +27,12 @@ test("registration actions render in the initial header shell while live data is
   const registration = [...container.querySelectorAll("header button")]
     .filter(button => button.textContent === "Cadastrar negócio ou serviço");
   expect(registration).toHaveLength(2);
+});
+
+test("header links never prefetch, because every page shows them", () => {
+  const container = document.createElement("div");
+  container.innerHTML = renderToString(<Header />);
+  const links = [...container.querySelectorAll("header a")];
+  expect(links.map(link => link.getAttribute("href"))).toEqual(expect.arrayContaining(["/", "/busca", "/negocios?origem=navigation"]));
+  expect(links.filter(link => link.getAttribute("data-prefetch") !== "false")).toEqual([]);
 });

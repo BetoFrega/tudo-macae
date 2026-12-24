@@ -9,6 +9,8 @@ import { formatSaoPauloDateTime } from "@tudomacae/civil-time";
 import { createOpenGraph } from "@/lib/socialMetadata";
 
 const title = "Blog | Tudo Macaé";
+// Follows the list's grid columns below.
+const cardImageSizes = "(min-width: 1024px) 33vw, (min-width: 640px) 50vw, calc(100vw - 2rem)";
 const description = "Registros e publicações do Tudo Macaé.";
 
 export const metadata: Metadata = {
@@ -31,12 +33,12 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
         lg:grid-cols-3
       "
       >
-        {page.items.map((article) => {
+        {page.items.map((article, index) => {
           const { lead } = article;
           const href = `/noticia/${article.id}/${article.slug}`;
           return (
             <li key={article.id} className="overflow-hidden rounded-md border" data-testid="news-card">
-              {lead && <MediaFigure caption={lead.caption} credit={lead.credit}><EditorialImage src={editorialLeadImageUrl(lead, `/noticia/${article.id}/midias/${lead.id}`)} alt={lead.alt} width={600} height={400} /></MediaFigure>}
+              {lead && <MediaFigure caption={lead.caption} credit={lead.credit}><EditorialImage src={editorialLeadImageUrl(lead, `/noticia/${article.id}/midias/${lead.id}`)} alt={lead.alt} width={600} height={400} sizes={cardImageSizes} {...(index === 0 ? { loading: "eager", fetchPriority: "high" } : {})} /></MediaFigure>}
               <div className="space-y-2 p-4">
                 <h2>
                   <Link

@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({ page: vi.fn() }));
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("@/packages/editorial/publicBlogProduction", () => ({ readPublicBlogPage: mocks.page }));
 vi.mock("@/integrations/public-images/editorial", () => ({ editorialLeadImageUrl: vi.fn(() => "/lead.webp") }));
-vi.mock("@/integrations/public-images/EditorialImage", () => ({ EditorialImage: ({ alt }: { alt: string }) => <span data-alt={alt} /> }));
+vi.mock("@/integrations/public-images/EditorialImage", () => ({ EditorialImage: ({ alt, loading, sizes }: { alt: string; loading?: string; sizes?: string }) => <span data-alt={alt} data-loading={loading} data-sizes={sizes} /> }));
 import BlogPage from "./page";
 
 test("the public page renders each listed post with the lead Media it came with and links the next page", async () => {
@@ -22,4 +22,12 @@ test("the public page renders each listed post with the lead Media it came with 
   expect(html).toContain("Foto: Ana");
   expect(html.match(/data-alt=/g)).toHaveLength(1);
   expect(html).toContain("href=\"/noticias?cursor=plain\"");
+});
+
+test("only the first card's image loads eagerly and every card's image declares its rendered width", async () => {
+  const lead = (id: string) => ({ id, title: id, slug: id, lead: { id: "lead", alt: id, caption: "", credit: "" } });
+  mocks.page.mockResolvedValue({ items: [lead("first"), lead("second")] });
+  const html = renderToStaticMarkup(await BlogPage({ searchParams: Promise.resolve({}) }));
+  expect(html).toContain("data-alt=\"first\" data-loading=\"eager\" data-sizes=\"(min-width: 1024px) 33vw");
+  expect(html).toContain("data-alt=\"second\" data-sizes=\"(min-width: 1024px) 33vw");
 });

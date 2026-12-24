@@ -128,6 +128,7 @@ describe("UserSidebar", () => {
     expect(newsroomLink()).not.toBeInTheDocument();
     expect(adminLink()).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Meus anúncios" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Favoritos" })).toHaveAttribute("href", "/minha-conta/favoritos");
   });
 
   test("asks a signed-out visitor to sign in instead of showing the sheet", async () => {

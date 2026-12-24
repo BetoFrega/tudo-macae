@@ -1,12 +1,9 @@
-import type { Metadata } from "next";
 import { getMediaOptions } from "@/features/media/actions/getMediaOptions";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@tudomacae/react-primitives/card";
 import { getMedia } from "@/features/media/actions/getMedia";
 import { MediaForm } from "@/integrations/media/MediaComponents";
 import { MediaLibraryCatalog } from "@/integrations/media/MediaComponents";
 import { MediaPickerPreview } from "@/integrations/media/MediaComponents";
-
-export const metadata: Metadata = { title: "Acervo | Tudo Macaé" };
 
 export default async function NewsroomMediaLibraryPage(
   { searchParams }: PageProps<"/redacao/acervo">,

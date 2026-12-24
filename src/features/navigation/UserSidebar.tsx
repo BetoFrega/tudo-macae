@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { Briefcase, List, LogOut, Newspaper, Plus, Shield, User } from "lucide-react";
+import { Briefcase, Heart, List, LogOut, Newspaper, Plus, Shield, User } from "lucide-react";
 import Link from "next/link";
 import posthog from "posthog-js";
 import { Button } from "@tudomacae/react-primitives/button";
@@ -167,6 +167,18 @@ function AccountNavigation({
           <Link href="/minha-conta/perfis">
             <Briefcase />
             Meus negócios
+          </Link>
+        </Button>
+      </SheetClose>
+      <SheetClose asChild>
+        <Button
+          variant="ghost"
+          asChild
+          className="w-full justify-start gap-2"
+        >
+          <Link href="/minha-conta/favoritos">
+            <Heart />
+            Favoritos
           </Link>
         </Button>
       </SheetClose>

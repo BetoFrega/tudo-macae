@@ -224,7 +224,7 @@ A geometria é suave sem ser infantil. Controles usam cantos de 6–8px, diálog
 
 ### Buttons
 
-- **Highlight:** variante `highlight` em Laranja Quente, texto Tinta Quente, hover mais escuro e foco com contorno visível. Usada em Anunciar no cabeçalho e Criar Anúncio no menu da conta. A chamada da home usa fundo quente suave e chamada interna laranja; a manchete principal usa Laranja Editorial.
+- **Highlight:** variante `highlight` em Laranja Quente, texto Tinta Quente, hover mais escuro e foco com contorno visível. Usada em Anunciar no cabeçalho e Criar anúncio no menu da conta. A chamada da home usa fundo quente suave e chamada interna laranja; a manchete principal usa Laranja Editorial.
 
 - **Shape:** retângulos suavemente arredondados, normalmente com raio de 8px e alturas de 32, 36 ou 40px.
 - **Primary:** Azul Macaé, texto branco em negrito, borda secundária de 2px e padding horizontal de 16px.
@@ -256,7 +256,7 @@ As listas de negócios usam divisores horizontais, com avatar ao lado da identif
 
 ### Navigation
 
-O cabeçalho é fixo, branco e levemente elevado. A marca lidera à esquerda; autenticação e a ação de anunciar ficam à direita. Categorias usam triggers compactos de 14px, cantos de 8px e Névoa Fria no hover ou estado aberto. Em telas compactas, marca, conta e Menu ficam na mesma linha quando couberem. A linha principal e o grupo de ações podem quebrar dentro da largura disponível quando a tela ou o texto ampliado exigir, preservando controles e nomes sem rolagem horizontal. Verifique o frame compartilhado com `rg -n "flex-wrap|max-w-full" packages/site-layout/lib/SiteHeaderFrame.tsx`. O painel de navegação oferece Negócios e Classificados, revela subcategorias por expansão e mantém Anunciar grátis no rodapé. A lista rola dentro do painel; fechar devolve o foco ao botão Menu. Controles mobile têm área de toque mínima de 44px.
+O cabeçalho é fixo, branco e levemente elevado; em telas com menos de 30rem de altura ele rola com a página. O `scroll-padding-top` de `src/app/globals.css` mantém foco, âncoras e erros abaixo dele. A marca lidera à esquerda; autenticação e a ação de anunciar ficam à direita. Categorias usam triggers compactos de 14px, cantos de 8px e Névoa Fria no hover ou estado aberto. Em telas compactas, marca, conta e Menu ficam na mesma linha quando couberem. A linha principal e o grupo de ações podem quebrar dentro da largura disponível quando a tela ou o texto ampliado exigir, preservando controles e nomes sem rolagem horizontal. Verifique o frame compartilhado com `rg -n "flex-wrap|max-w-full" packages/site-layout/lib/SiteHeaderFrame.tsx`. O painel de navegação oferece Negócios e Classificados, revela subcategorias por expansão e mantém Anunciar grátis no rodapé. A lista rola dentro do painel; fechar devolve o foco ao botão Menu. Controles mobile têm área de toque mínima de 44px.
 
 ### Homepage Category Disclosure
 

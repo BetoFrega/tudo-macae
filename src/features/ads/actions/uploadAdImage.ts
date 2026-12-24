@@ -3,9 +3,8 @@
 import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
 import { PhotoError, photoByteLimit } from "@tudomacae/classifieds-photos";
 import { AdOperationError } from "@tudomacae/ads/operationError";
-import { updateTag } from "next/cache";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
-import { adListingTags } from "@tudomacae/ads";
+import { refreshAdPages } from "../refreshAdPages";
 import { publicImageRuntimeContext } from "@/integrations/public-images/runtimeContext";
 import { InvalidPhotoBytes, prepareAdPhoto } from "../../../integrations/ads/use-cases/prepareAdPhoto";
 import { uploadAdImageUseCase } from "../../../integrations/ads/use-cases/uploadAdImageUseCase";
@@ -58,10 +57,7 @@ export async function uploadAdImage(
     });
 
     stage = "cache_invalidation";
-    updateTag(`ad-${adId}`);
-    for (const tag of adListingTags(result)) {
-      updateTag(tag);
-    }
+    refreshAdPages(adId, result);
     return { success: true };
   }
   catch (error) {

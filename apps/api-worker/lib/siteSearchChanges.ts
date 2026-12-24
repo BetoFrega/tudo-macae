@@ -8,6 +8,7 @@ import { adSearchDocument, businessSearchDocument, staticPageSearchDocuments, ta
 import { z } from "zod";
 import { createClassifiedsCapabilities } from "./classifiedsCapabilities";
 import { createClassifiedsAdStores } from "./db/classifiedsAds";
+import { eventOrigin } from "./eventOrigin";
 
 // The writer's request id follows the change, so a write can be traced to its index update.
 const correlationId = z.string().min(1).max(128).optional();
@@ -178,7 +179,7 @@ type ConsumerDependencies = {
 };
 
 function changeEvent(env: Env) {
-  return { event: "site_search_change", service: "api-worker", environment: env.WORKERS_ENVIRONMENT ?? "unknown", release: env.CF_VERSION_METADATA?.id ?? "unknown", correlationId: crypto.randomUUID() };
+  return { event: "site_search_change", ...eventOrigin(env), correlationId: crypto.randomUUID() };
 }
 
 /** A malformed body is acknowledged and logged, since retrying cannot fix it. */

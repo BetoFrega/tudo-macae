@@ -2,9 +2,10 @@ import { persistenceLimits } from "@tudomacae/editorial-persistence/records";
 import { QuarantineSweepIncomplete } from "@tudomacae/media/quarantineCleanup";
 import type { EditorialMediaService } from "./mediaHttp";
 import type { WorkerDependencies } from "./workerDependencies";
+import { eventOrigin } from "./eventOrigin";
 
 function sweepEvent(env: Env, operationId: string) {
-  return { event: "media.quarantine.sweep", service: "api-worker", environment: env.WORKERS_ENVIRONMENT ?? "unknown", release: env.CF_VERSION_METADATA?.id ?? "unknown", operationId };
+  return { event: "media.quarantine.sweep", ...eventOrigin(env), operationId };
 }
 
 /** At most 8 pages of 25 per hourly run; more than 200 abandoned uploads per hour would outgrow it. */

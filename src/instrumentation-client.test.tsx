@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const { init } = vi.hoisted(() => ({ init: vi.fn() }));
 
-vi.mock("posthog-js", () => ({ default: { init } }));
+vi.mock("@/integrations/analytics/posthog", () => ({ default: { init } }));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -83,6 +83,15 @@ test("removes site searches from automatic URL properties", async () => {
 test("never records sessions", async () => {
   await import("../instrumentation-client");
   expect(init.mock.calls[0]?.[1]).toMatchObject({ disable_session_recording: true });
+});
+
+test("carries the features behind page views, clicks, web vitals and exceptions", async () => {
+  await import("../instrumentation-client");
+
+  expect(Object.keys(init.mock.calls[0]?.[1]?.extensionClasses)).toEqual(expect.arrayContaining([
+    "autocapture", "historyAutocapture", "webVitalsAutocapture", "deadClicksAutocapture", "heatmaps",
+    "exceptionObserver", "exceptions",
+  ]));
 });
 
 test("does not load the surveys script", async () => {

@@ -1,4 +1,4 @@
-import posthog from "posthog-js";
+import posthog from "@/integrations/analytics/posthog";
 
 type LoginFailureCategory = "transport" | "response_decode" | "invalid_response";
 type LoginResult = { success: true } | { success: false; error: string };

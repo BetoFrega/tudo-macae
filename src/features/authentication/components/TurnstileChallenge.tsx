@@ -1,6 +1,6 @@
 "use client";
 
-import posthog from "posthog-js";
+import posthog from "@/integrations/analytics/posthog";
 import { useEffect, useRef, useState } from "react";
 import type { HumanChallengeProps } from "@tudomacae/authentication/ui";
 

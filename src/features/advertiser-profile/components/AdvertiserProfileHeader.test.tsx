@@ -4,7 +4,7 @@ import { afterEach, describe, it, expect, vi } from "vitest";
 import { AdvertiserProfileHeader } from "./AdvertiserProfileHeader";
 
 const capture = vi.hoisted(() => vi.fn());
-vi.mock("posthog-js", () => ({ default: { capture } }));
+vi.mock("@/integrations/analytics/posthog", () => ({ default: { capture } }));
 
 // Keep the primitive wrapper lightweight; IdentityAvatar owns load readiness.
 vi.mock("@tudomacae/react-primitives/avatar", () => ({

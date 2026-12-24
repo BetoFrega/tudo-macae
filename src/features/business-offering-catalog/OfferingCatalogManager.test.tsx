@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { OfferingCatalogManager } from "./OfferingCatalogManager";
 import { changeOfferingCatalog } from "./actions";
 vi.mock("./actions", () => ({ changeOfferingCatalog: vi.fn() }));
-vi.mock("posthog-js", () => ({ default: { capture: vi.fn() } }));
+vi.mock("@/integrations/analytics/posthog", () => ({ default: { capture: vi.fn() } }));
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();

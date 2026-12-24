@@ -63,3 +63,16 @@ test("the dialog stays open until the deletion answers", async () => {
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Este perfil está na lixeira.");
 });
+
+test("a failed deletion stays in the dialog and can be retried", async () => {
+  push.mockClear();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.mocked(deleteAd).mockReset().mockRejectedValueOnce(new Error("network unavailable")).mockResolvedValueOnce({ success: true, byAdministrator: false });
+  render(<DeleteAdButton adId="ad-1" />);
+  await userEvent.click(screen.getByRole("button", { name: "Excluir" }));
+  await userEvent.click(screen.getByRole("button", { name: "Excluir" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível excluir o anúncio.");
+  await userEvent.click(screen.getByRole("button", { name: "Tentar excluir novamente" }));
+  expect(push).toHaveBeenCalledWith("/minha-conta/anuncios");
+});

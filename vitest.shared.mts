@@ -5,9 +5,9 @@ import { defineConfig, mergeConfig } from "vitest/config";
 // Delivery sets this path on each test step and sends the reports to Rulark.
 const jsonReport = process.env.TEST_JSON_REPORT;
 
-/** Keeps the default reporter and also writes Vitest's JSON report when `TEST_JSON_REPORT` names a file. */
+/** Keeps the default reporters and also writes Vitest's JSON report when `TEST_JSON_REPORT` names a file. */
 export const jsonReportConfig = jsonReport
-  ? { reporters: ["default", "json"], outputFile: { json: jsonReport } }
+  ? { reporters: ["default", ...(process.env.GITHUB_ACTIONS === "true" ? ["github-actions"] : []), "json"], outputFile: { json: jsonReport } }
   : {};
 
 // Fixture startup and parallel workers contend for CPU at suite start;

@@ -55,8 +55,8 @@ test.skipIf(inWorkers)("the application entrypoint collects only application jou
     const partition = [...application, ...isolatedHarness, ...appHarness];
     expect(new Set(partition).size).toBe(partition.length);
     expect(partition.sort()).toEqual(complete);
-    // The full collection serves the Next renderer, where the moderation journey only skips itself.
-    expect(full).toEqual(complete.filter(identity => !identity.startsWith("admin/moderation.spec.ts: ")));
+    // The full collection serves the Next renderer, where these journeys only skip themselves.
+    expect(full).toEqual(complete.filter(identity => !/^(admin\/moderation|business\/(claim|referral))\.spec\.ts: /.test(identity)));
   }
   finally { await rm(directory, { recursive: true, force: true }); }
 }, 30_000);

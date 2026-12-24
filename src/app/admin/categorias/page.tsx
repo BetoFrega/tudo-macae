@@ -17,10 +17,10 @@ export default async function AdminCategoriesPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-2xl font-bold">Categorias</h2>
+        <h2 className="min-w-0 text-2xl font-bold wrap-break-word">Categorias</h2>
         <div className="flex flex-wrap gap-2">
           <SeedCategoriesButton />
-          <Button asChild>
+          <Button asChild wrap>
             <Link href="/admin/categorias/novo">Nova Categoria</Link>
           </Button>
         </div>
@@ -30,7 +30,9 @@ export default async function AdminCategoriesPage() {
         {categories.map(category => (
           <div
             key={category.id}
-            className="flex min-w-0 flex-col gap-4 rounded-lg border p-4"
+            className="
+              flex min-w-0 flex-col gap-4 rounded-lg border p-4 wrap-anywhere
+            "
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">

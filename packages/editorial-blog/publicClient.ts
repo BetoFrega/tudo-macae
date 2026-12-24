@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { PublicBlogArticle, PublicBlogPage } from "./publicBlog";
 import { articleMediaId, articleMediaPath, articleMediaRoute, blogPublicErrorReportedHeader, blogPublicReadPath, editorialImageOriginPath, editorialImageOriginRoute, publicArticleIdPattern, publicBlogArticleSchema, publicBlogPageSchema, type BlogPublicReadInput } from "./publicProtocol";
-import { parseServiceOrigin } from "@tudomacae/service-origin";
+import { createServiceTransport, type ServiceConfiguration } from "@tudomacae/service-origin";
 
 /** The Worker could not answer, or answered outside the Blog protocol; never a public decision. */
 export class PublicBlogRequestError extends Error {
@@ -16,16 +16,13 @@ const reported = (response: Response) => response.status >= 500 && response.head
 const resultSchema = z.object({ result: z.object({ data: z.unknown() }) });
 
 /** The API Worker's public Blog reads; they carry no credential, only the app origin and the request id. */
-export function createPublicBlogClient(configuration: { origin: string; publicOrigin: string; allowLocal?: boolean; request?: typeof fetch }) {
-  const origin = parseServiceOrigin(configuration, "Destino do Blog inválido.");
-  const publicOrigin = new URL(configuration.publicOrigin).origin;
-  // A plain call: workerd rejects the global fetch invoked as a method of `configuration` (Illegal invocation).
-  const send = configuration.request ?? fetch;
+export function createPublicBlogClient(configuration: ServiceConfiguration) {
+  const { publicOrigin, send } = createServiceTransport(configuration, "Destino do Blog inválido.");
   async function read(input: BlogPublicReadInput, requestId: string) {
-    const url = new URL(`${blogPublicReadPath}?input=${encodeURIComponent(JSON.stringify(input))}`, origin);
+    const path = `${blogPublicReadPath}?input=${encodeURIComponent(JSON.stringify(input))}`;
     let response;
     try {
-      response = await send(url, { method: "GET", headers: { "origin": publicOrigin, "x-request-id": requestId }, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(5_000) });
+      response = await send(path, { method: "GET", headers: { "origin": publicOrigin, "x-request-id": requestId } });
     }
     catch { throw new PublicBlogRequestError("unavailable"); }
     const value: unknown = await response.json().catch(() => null);
@@ -36,7 +33,7 @@ export function createPublicBlogClient(configuration: { origin: string; publicOr
   }
   async function imageResponse(path: string, requestId: string, method: "GET" | "HEAD") {
     try {
-      return await send(new URL(path, origin), { method, headers: { "x-request-id": requestId }, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(5_000) });
+      return await send(path, { method, headers: { "x-request-id": requestId } });
     }
     catch { throw new PublicBlogRequestError("unavailable"); }
   }

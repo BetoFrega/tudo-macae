@@ -1,10 +1,9 @@
 import type { AdvertiserProfileData } from "@tudomacae/advertiser-identity/model";
-import { hasPublishableProfile, type PendingAdPublication } from "@tudomacae/ads/client";
+import { hasPublishableProfile, publicationPhotoSnapshots, type PendingAdPublication, type PublicationPhotoSnapshot } from "@tudomacae/ads/client";
 import type { PendingPhoto } from "@tudomacae/ads/syncPendingPublicationImages";
 import type { AdFormSchema } from "../../schemas/adFormSchema";
 import { durablePreview } from "./durablePreview";
 
-type SavedPhoto = { id: string; title: string; description: string; order: number };
 type FormImage = AdFormSchema["images"][number];
 type PublicationMetadataSource = Pick<AdFormSchema, "title" | "text" | "categoryId" | "subcategoryId"> & { advertiserProfileId?: string | undefined };
 
@@ -13,11 +12,7 @@ export function publicationMetadata(source: PublicationMetadataSource): string {
   return JSON.stringify({ title: source.title, text: source.text, categoryId: source.categoryId, subcategoryId: source.subcategoryId, advertiserProfileId: source.advertiserProfileId ?? "" });
 }
 
-export function savedPhotoSnapshot(images: PendingAdPublication["images"]): SavedPhoto[] {
-  return (images ?? []).map(image => ({ id: image.id, title: image.title ?? "", description: image.description ?? "", order: image.order }));
-}
-
-export function hasPhotoChanges(images: (Partial<FormImage> | undefined)[] | undefined, savedPhotos: SavedPhoto[]): boolean {
+export function hasPhotoChanges(images: (Partial<FormImage> | undefined)[] | undefined, savedPhotos: PublicationPhotoSnapshot[]): boolean {
   if (images?.some(image => image?.file)) return true;
   const current = images?.map((image, order) => ({ id: image?.id, title: image?.title, description: image?.description, order })) ?? [];
   return JSON.stringify(current) !== JSON.stringify(savedPhotos);
@@ -27,20 +22,22 @@ export function hasPhotoChanges(images: (Partial<FormImage> | undefined)[] | und
 export function initialJourneyState(initial: PendingAdPublication | undefined, profiles: AdvertiserProfileData[], userId: string | undefined) {
   if (!initial) {
     return {
-      step: "ad", locked: false, saved: false, savedPhotos: [] as SavedPhoto[], savedMetadata: "", publicationId: undefined, ownerId: userId,
+      step: "ad", locked: false, saved: false, savedPhotos: [] as PublicationPhotoSnapshot[], savedMetadata: "", publicationId: undefined, ownerId: userId,
       values: { title: "", text: "", categoryId: "", subcategoryId: "", advertiserProfileId: profiles[0]?.id ?? "", images: [] as FormImage[] },
     };
   }
-  const profile = profiles.find(p => p.id === initial.advertiserProfileId) ?? profiles[0];
+  return { ...savedJourneyState(initial, profiles), saved: true, publicationId: initial.id, ownerId: initial.userId ?? userId };
+}
+
+/** Where the journey resumes for a stored publication, whether the server or the browser loaded it. */
+export function savedJourneyState(publication: PendingAdPublication, profiles: AdvertiserProfileData[]) {
+  const profile = profiles.find(({ id }) => id === publication.advertiserProfileId) ?? profiles[0];
   return {
-    step: initial.published || hasPublishableProfile(profile) ? "publication" : "profile",
-    locked: !!initial.published,
-    saved: true,
-    savedPhotos: savedPhotoSnapshot(initial.images),
-    savedMetadata: publicationMetadata(initial),
-    publicationId: initial.id,
-    ownerId: initial.userId ?? userId,
-    values: pendingFormValues(initial, profile?.id ?? ""),
+    step: publication.published || hasPublishableProfile(profile) ? "publication" : "profile",
+    locked: !!publication.published,
+    savedPhotos: publicationPhotoSnapshots(publication.images),
+    savedMetadata: publicationMetadata(publication),
+    values: pendingFormValues(publication, profile?.id ?? ""),
   };
 }
 
@@ -60,7 +57,7 @@ export function recoveredFormImages(publication: PendingAdPublication): FormImag
   }));
 }
 
-export function photoSubmissionPayload(operationId: string, images: FormImage[], photoMetadata: string, savedPhotos: SavedPhoto[]): FormData {
+export function photoSubmissionPayload(operationId: string, images: FormImage[], photoMetadata: string, savedPhotos: PublicationPhotoSnapshot[]): FormData {
   const payload = new FormData();
   payload.append("operationId", operationId);
   payload.append("images", photoMetadata);

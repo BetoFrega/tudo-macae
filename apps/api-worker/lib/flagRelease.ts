@@ -25,3 +25,9 @@ export async function flagReleasedOrClosed(env: FlagEnvironment, flagKey: string
     return false;
   }
 }
+
+/** One request decides the release once, so what a deletion records about its notice matches the notice it sends. */
+export function decidedOnce(read: (() => Promise<boolean>) | undefined) {
+  let decision: Promise<boolean> | undefined;
+  return read && (() => decision ??= read());
+}

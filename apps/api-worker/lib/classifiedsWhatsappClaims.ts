@@ -1,10 +1,10 @@
-import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import { createWhatsappBusinessClaims, whatsappClaimReviewReason, type OfferedWhatsappClaim, type WhatsappClaimReviewReason, type WhatsappClaimView } from "@tudomacae/advertiser-identity/businessClaimWhatsapp";
 import type { ClassifiedsActor } from "./classifiedsCapabilities";
 import { createClassifiedsWhatsappClaimStore } from "./db/classifiedsWhatsappClaims";
 import type { OfferEvent } from "./offerEvents";
+import { sha256 } from "./sha256";
 
 const reference = z.object({ businessId: z.string().min(1).max(128) });
 
@@ -23,7 +23,7 @@ export function composeWhatsappClaims(dependencies: {
   return createWhatsappBusinessClaims({
     store: createClassifiedsWhatsappClaimStore(dependencies),
     now: dependencies.now, newId: dependencies.newId,
-    digest: value => createHash("sha256").update(value).digest("hex"),
+    digest: sha256,
     async account(uid) {
       const account = await dependencies.claimant(uid);
       internal.set(uid, account?.internal === true);

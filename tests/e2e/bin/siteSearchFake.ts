@@ -60,17 +60,11 @@ function scriptReply(state: FakeState, { body, send }: FakeRequest) {
   send(204, {});
 }
 
-function resetFake(state: FakeState, { send }: FakeRequest) {
-  state.replies.clear();
-  send(204, {});
-}
-
 const routes: Record<string, FakeRoute> = {
   "POST /flags": evaluateFlags,
   "POST /i/v0/e": (_state, { send }) => send(200, {}),
   "POST /search": search,
   "PUT /__replies": scriptReply,
-  "DELETE /__replies": resetFake,
 };
 
 export async function startSiteSearchFake() {

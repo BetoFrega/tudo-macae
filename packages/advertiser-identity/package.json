@@ -16,6 +16,8 @@
     "./photo": "./photo.ts",
     "./advertiserProfiles": "./advertiserProfiles.ts",
     "./ui": "./ui.ts",
+    "./integration": "./integration.ts",
+    "./publicOfferingCatalog": "./publicOfferingCatalog.ts",
     "./discovery": "./discovery.ts",
     "./presentation": "./presentation.ts",
     "./taxonomy": "./taxonomy.ts",

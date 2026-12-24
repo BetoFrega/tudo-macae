@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import posthog from "posthog-js";
 import { useEffect, useRef } from "react";
-import { muralSearchFieldId } from "./MuralSearch";
+import { unansweredSearch } from "./MuralSearch";
 import { muralHref } from "./muralSelection";
 
 interface MuralFiltersProps {
@@ -14,7 +14,10 @@ interface MuralFiltersProps {
   selection: MuralSelection;
 }
 
-/** One line of business types; on phones it scrolls sideways and shows the chosen one. */
+/**
+ * One line of business types; on phones it scrolls sideways and shows the chosen one.
+ * Links carry the search, so `ph-no-capture` keeps their addresses out of autocapture and replay.
+ */
 export function MuralFilters({ categories, selection: { search, categoryId } }: MuralFiltersProps) {
   const router = useRouter();
   const listRef = useRef<HTMLUListElement>(null);
@@ -26,7 +29,7 @@ export function MuralFilters({ categories, selection: { search, categoryId } }: 
   }, [categoryId]);
 
   return (
-    <nav aria-label="Tipos de negócio">
+    <nav aria-label="Tipos de negócio" className="ph-no-capture">
       <ul
         ref={listRef}
         className="
@@ -43,8 +46,8 @@ export function MuralFilters({ categories, selection: { search, categoryId } }: 
               aria-current={id === categoryId ? "true" : undefined}
               onNavigate={(event) => {
                 // The link was drawn before a search that is still loading.
-                const typed = document.querySelector<HTMLInputElement>(`#${muralSearchFieldId}`)?.value.trim() ?? "";
-                if (typed === (search ?? "")) return;
+                const typed = unansweredSearch(search);
+                if (typed === undefined) return;
                 event.preventDefault();
                 router.push(muralHref({ ...(typed ? { search: typed } : {}), ...(id ? { categoryId: id } : {}) }), { scroll: false });
               }}

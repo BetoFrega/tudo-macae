@@ -136,6 +136,7 @@ function MuralPlates({ view: { total, plates }, selection, size }: { view: Mural
         <MuralMore
           href={plates.length < total ? muralHref(selection, nextMuralSize(size)) : undefined}
           shown={plates.length}
+          search={selection.search}
         />
         <CatalogLink />
       </div>

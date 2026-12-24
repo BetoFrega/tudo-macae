@@ -49,6 +49,20 @@ test("a nearby type moves focus to the result instead of announcing it too", () 
   expect(capture).toHaveBeenCalledExactlyOnceWith("business_mural_filtered", { source_surface: "home", category_id: "saude", subcategory_id: "dentistas" });
 });
 
+test("a search answered before the chosen nearby type is announced and keeps the focus", () => {
+  const type = { categoryId: "saude", subcategoryId: "dentistas", name: "Dentistas", categoryName: "Saúde", examples: ["Sorriso"] };
+  const { rerender } = render(
+    <>
+      {heading("/?busca=x", "Nenhum negócio para “x”")}
+      <NearbyTypeLink type={type} />
+    </>,
+  );
+  fireEvent.click(screen.getByRole("link"));
+  rerender(<>{heading("/?busca=bolo", "2 negócios para “bolo”")}</>);
+  expect(screen.getByRole("heading")).not.toHaveFocus();
+  expect(screen.getByRole("status")).toHaveTextContent("2 negócios para “bolo”");
+});
+
 test("a nearby type opened in another tab leaves the focus of this one alone", () => {
   const type = { categoryId: "saude", subcategoryId: "dentistas", name: "Dentistas", categoryName: "Saúde", examples: ["Sorriso"] };
   const { rerender } = render(

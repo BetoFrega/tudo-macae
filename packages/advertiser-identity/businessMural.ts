@@ -79,7 +79,7 @@ export function muralLine(entry: MuralEntry): string {
 }
 
 // Every Business is in Macaé, so the city's name narrows nothing.
-const ignoredWords = new Set(["a", "o", "e", "de", "da", "do", "das", "dos", "em", "para", "com", "macae"]);
+const ignoredWords = new Set(["a", "o", "e", "de", "da", "do", "das", "dos", "em", "no", "na", "nos", "nas", "por", "um", "uma", "para", "com", "macae"]);
 const singular = (word: string) => word.length > 3 ? word.replace(/s$/u, "") : word;
 
 function searchTerms(search: string): string[] {

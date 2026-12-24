@@ -7,12 +7,19 @@ import { Input } from "@tudomacae/react-primitives/input";
 import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import posthog from "posthog-js";
-import { useEffect, useRef, type FormEvent } from "react";
+import { useEffect, useEffectEvent, useRef, type FormEvent } from "react";
 import { muralHref } from "./muralSelection";
 
 export const muralSearchFieldId = "mural-search";
 const typingPauseMs = 600;
 const currentAddress = () => window.location.pathname + window.location.search;
+
+/** What the field asks for while the page still shows another search. */
+export function unansweredSearch(shown = ""): string | undefined {
+  const field = document.querySelector<HTMLInputElement>(`#${muralSearchFieldId}`);
+  const typed = normalizeSiteSearchQuery(field?.value) ?? "";
+  return typed === shown ? undefined : typed;
+}
 
 interface MuralSearchProps {
   labelledBy: string;
@@ -32,13 +39,32 @@ export function MuralSearch({ labelledBy, search, categoryId }: MuralSearchProps
   const pause = useRef<ReturnType<typeof setTimeout>>(undefined);
   /** The search and the address before this typing began, and the last search requested since. */
   const typing = useRef<{ before: string; address: string; requested: string } | null>(null);
+  /** The last search requested, until its answer arrives; it outlives the typing that asked for it. */
+  const awaited = useRef<string>(undefined);
+  const drawn = useRef(false);
 
-  // Back, a filter or a nearby type changes the search from outside the field; the answer to what was typed does not.
-  useEffect(() => {
+  const onAnswer = useEffectEvent(() => {
+    // The field is in the first HTML, so a person can type before this code runs.
+    if (!drawn.current) {
+      drawn.current = true;
+      if (unansweredSearch(search) !== undefined) onChange();
+      return;
+    }
+    const answered = awaited.current === search;
+    if (answered) awaited.current = undefined;
     if (typing.current?.requested === search) return;
+    if (answered && typing.current) {
+      typing.current = { before: search, address: hrefOf(search), requested: search };
+      return;
+    }
     clearTimeout(pause.current);
     typing.current = null;
     if (inputRef.current) inputRef.current.value = search;
+  });
+
+  // Back, a filter or a nearby type changes the search from outside the field; the answer to what was typed does not.
+  useEffect(() => {
+    onAnswer();
   }, [search, categoryId]);
 
   useEffect(() => {
@@ -53,6 +79,8 @@ export function MuralSearch({ labelledBy, search, categoryId }: MuralSearchProps
     };
   }, []);
 
+  const hrefOf = (value: string) => muralHref({ ...(value ? { search: value } : {}), ...(categoryId ? { categoryId } : {}) });
+
   /** The first result adds one step. While it is loading the address is still the old one, which must stay in history. */
   function show(value: string, { before, address }: { before: string; address: string }) {
     const added = currentAddress() !== address;
@@ -61,8 +89,7 @@ export function MuralSearch({ labelledBy, search, categoryId }: MuralSearchProps
       else router.replace(address, { scroll: false });
       return;
     }
-    const href = muralHref({ ...(value ? { search: value } : {}), ...(categoryId ? { categoryId } : {}) });
-    router[added ? "replace" : "push"](href, { scroll: false });
+    router[added ? "replace" : "push"](hrefOf(value), { scroll: false });
   }
 
   function request() {
@@ -75,6 +102,7 @@ export function MuralSearch({ labelledBy, search, categoryId }: MuralSearchProps
       posthog.capture(event.name, event.properties);
     }
     current.requested = value;
+    awaited.current = value;
     show(value, current);
   }
 

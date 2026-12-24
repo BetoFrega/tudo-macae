@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { MuralSearch } from "./MuralSearch";
 
@@ -106,4 +107,26 @@ test("a return drawn before the browser reports it still shows the earlier searc
   rerender(search("bolo"));
   rerender(search(""));
   expect(field().value).toBe("");
+});
+
+test("what was typed before the page was ready is searched, not erased", () => {
+  const container = document.body.appendChild(document.createElement("div"));
+  container.innerHTML = renderToString(search(""));
+  container.querySelector("input")!.value = "dentista";
+  render(search(""), { container, hydrate: true });
+  expect(field().value).toBe("dentista");
+  pause();
+  expect(mocks.router.push).toHaveBeenCalledExactlyOnceWith("/?busca=dentista", { scroll: false });
+});
+
+test("letters typed after Enter survive the answer and become the next step", () => {
+  const { rerender } = render(search(""));
+  type("dent");
+  fireEvent.submit(screen.getByRole("search"));
+  type("dentista");
+  arrive("/?busca=dent");
+  rerender(search("dent"));
+  expect(field().value).toBe("dentista");
+  pause();
+  expect(mocks.router.push).toHaveBeenLastCalledWith("/?busca=dentista", { scroll: false });
 });

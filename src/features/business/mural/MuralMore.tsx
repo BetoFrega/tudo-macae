@@ -3,9 +3,10 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
+import { unansweredSearch } from "./MuralSearch";
 
-/** Adds plates in place. The size stays in the address, so returning from a Business shows them again. */
-export function MuralMore({ href, shown }: { href: string | undefined; shown: number }) {
+/** Adds plates in place. The size stays in the address, so returning from a Business shows them again. It carries the search, hence `ph-no-capture`. */
+export function MuralMore({ href, shown, search }: { href: string | undefined; shown: number; search: string | undefined }) {
   const shownBefore = useRef<number>(undefined);
 
   // The first new plate takes the button's place in the reading order.
@@ -24,12 +25,17 @@ export function MuralMore({ href, shown }: { href: string | undefined; shown: nu
       scroll={false}
       prefetch={false}
       // Not called when the link opens in another tab.
-      onNavigate={() => {
+      onNavigate={(event) => {
+        // Leaving the field already asked for a search, which this older link would discard.
+        if (unansweredSearch(search) !== undefined) {
+          event.preventDefault();
+          return;
+        }
         shownBefore.current = shown;
       }}
       className="
-        inline-flex min-h-11 items-center gap-2 rounded-md bg-primary px-5 py-2
-        font-semibold text-primary-foreground
+        ph-no-capture inline-flex min-h-11 items-center gap-2 rounded-md
+        bg-primary px-5 py-2 font-semibold text-primary-foreground
         hover:bg-primary/90
         focus-visible:outline-2 focus-visible:outline-offset-4
         focus-visible:outline-primary

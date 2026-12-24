@@ -66,6 +66,7 @@ const found = (selection: Parameters<typeof findInMural>[1]) => ids(findInMural(
 test("search ignores accents, plurals, the city and words that only contain the term", () => {
   expect(found({ search: "dentista em Macaé" })).toEqual(["sorriso", "vida"]);
   expect(found({ search: "JOAO chuveiro" })).toEqual(["luz"]);
+  expect(found({ search: "chuveiro no João" })).toEqual(["luz"]);
   expect(found({ search: "cliente" })).toEqual([]);
   expect(found({ search: "dente" })).toEqual([]);
   expect(found({ search: "!!!" })).toEqual([]);

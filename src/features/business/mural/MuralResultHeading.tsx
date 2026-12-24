@@ -7,8 +7,8 @@ import posthog from "posthog-js";
 import { useEffect, useRef } from "react";
 import { muralHref } from "./muralSelection";
 
-/** Set by a nearby type until its result is on screen; the link itself is gone by then. */
-let focusNextResult = false;
+/** Result chosen by a nearby type, until any result is on screen; the link itself is gone by then. */
+let resultToFocus: string | undefined;
 
 interface MuralResultHeadingProps {
   id: string;
@@ -27,10 +27,9 @@ export function MuralResultHeading({ id, resultKey, heading, announcement }: Mur
   useEffect(() => {
     if (lastKey.current === resultKey) return;
     lastKey.current = resultKey;
-    if (focusNextResult) {
-      focusNextResult = false;
-      headingRef.current?.focus();
-    }
+    const chosen = resultToFocus === resultKey;
+    resultToFocus = undefined;
+    if (chosen) headingRef.current?.focus();
     // A new text node, so two searches with the same words are both announced.
     else statusRef.current?.replaceChildren(announcement);
   }, [resultKey, announcement]);
@@ -42,7 +41,8 @@ export function MuralResultHeading({ id, resultKey, heading, announcement }: Mur
         id={id}
         tabIndex={-1}
         className="
-          scroll-mt-24 text-xl font-semibold tracking-tight wrap-anywhere
+          ph-no-capture scroll-mt-24 text-xl font-semibold tracking-tight
+          wrap-anywhere
           focus-visible:outline-2 focus-visible:outline-offset-4
           focus-visible:outline-primary
         "
@@ -56,13 +56,14 @@ export function MuralResultHeading({ id, resultKey, heading, announcement }: Mur
 
 export function NearbyTypeLink({ type }: { type: NearbyBusinessType }) {
   const { categoryId, subcategoryId } = type;
+  const href = muralHref({ categoryId, subcategoryId });
   return (
     <Link
-      href={muralHref({ categoryId, subcategoryId })}
+      href={href}
       prefetch={false}
       // Not called when the link opens in another tab.
       onNavigate={() => {
-        focusNextResult = true;
+        resultToFocus = href;
       }}
       onClick={() => {
         const event = businessMuralFilteredEvent({ categoryId, subcategoryId });

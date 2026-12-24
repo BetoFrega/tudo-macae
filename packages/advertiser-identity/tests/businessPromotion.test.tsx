@@ -3,7 +3,8 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { promotedBusiness } from "../businessPromotion";
-import { BusinessPrintMaterials, BusinessPromotionKit, IdentityProvider, type IdentityIntegrations } from "../ui";
+import { IdentityProvider, type IdentityIntegrations } from "../integration";
+import { BusinessPrintMaterials, BusinessPromotionKit } from "../ui";
 
 const business = promotedBusiness({
   id: "bolos-01", title: "Bolos da Ana", description: "Bolos caseiros por encomenda.",

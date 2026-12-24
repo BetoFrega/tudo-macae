@@ -3,7 +3,7 @@
 import { IdentityAppLink as Link, IdentityPublicImage } from "@/integrations/advertiser-identity/rendering";
 import posthog from "posthog-js";
 import type { ReactNode } from "react";
-import { IdentityProvider, type IdentityIntegrations, type BusinessPage } from "@tudomacae/advertiser-identity/ui";
+import { IdentityProvider, type IdentityIntegrations, type BusinessPage } from "@tudomacae/advertiser-identity/integration";
 import type { BusinessPublicData } from "@tudomacae/advertiser-identity/business";
 import { CANONICAL_APP_ORIGIN } from "../../../bin/appOrigin";
 

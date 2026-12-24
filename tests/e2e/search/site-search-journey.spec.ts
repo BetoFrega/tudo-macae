@@ -3,12 +3,10 @@ import { click, waitForHydration } from "../_helpers/click";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 import { installUserSession } from "../_helpers/auth/helpers/authentication";
-import { clearScriptedReplies, headerSearch, scriptReply } from "../_helpers/siteSearch";
+import { headerSearch, scriptReply } from "../_helpers/siteSearch";
 import { createClaimableProfileFixture } from "../_helpers/advertiser-profile/profileFixtures";
 import { deleteProfileFixture } from "../../_helpers/auth/db/deleteFixtureDocuments";
 import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPresentation";
-
-test.afterEach(clearScriptedReplies);
 
 const origin = "https://www.tudomacae.com.br";
 

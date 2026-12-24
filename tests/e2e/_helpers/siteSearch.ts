@@ -8,6 +8,7 @@ async function fakeUrl() {
   return (JSON.parse(await readFile(SITE_SEARCH_FAKE_ADDRESS_PATH, "utf8")) as { url: string }).url;
 }
 
+/** The fake serves every worker and keeps each reply, so `query` must be unique to the test. */
 export async function scriptReply(query: string, reply: SiteSearchFakeReply) {
   const response = await fetch(`${await fakeUrl()}/__replies`, {
     method: "PUT",
@@ -18,7 +19,4 @@ export async function scriptReply(query: string, reply: SiteSearchFakeReply) {
 
 export function headerSearch(page: Page) {
   return pageObject(page).getByRole("banner").getByRole("search", { name: "Buscar no Tudo Macaé" });
-}
-export async function clearScriptedReplies() {
-  await fetch(`${await fakeUrl()}/__replies`, { method: "DELETE" });
 }

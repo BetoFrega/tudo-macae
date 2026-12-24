@@ -2,7 +2,8 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { processImage, validateImageFile } from "@tudomacae/media/imageProcessing";
-import { IdentityProvider, useProfilePhoto, type IdentityIntegrations } from "../ui";
+import { IdentityProvider, type IdentityIntegrations } from "../integration";
+import { useProfilePhoto } from "../ui";
 
 vi.mock("@tudomacae/media/imageProcessing", () => ({ processImage: vi.fn(), validateImageFile: vi.fn() }));
 

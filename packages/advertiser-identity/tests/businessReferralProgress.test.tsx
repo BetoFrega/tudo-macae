@@ -3,7 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { BusinessReferralLanding, BusinessReferralProgress } from "../discovery";
-import { IdentityProvider, type IdentityIntegrations } from "../ui";
+import { IdentityProvider, type IdentityIntegrations } from "../integration";
 
 function integrations(capture: IdentityIntegrations["capture"]): IdentityIntegrations {
   return {

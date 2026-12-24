@@ -29,7 +29,7 @@ function CategoryEntry({
   const subcategoryListId = `business-subcategories-${category.id}`;
 
   return (
-    <div className="border-b border-border py-2">
+    <div className="border-b border-border py-2 wrap-anywhere">
       <div className="flex min-h-11 items-center gap-2">
         <Link
           href={`/categoria/${encodeURIComponent(category.id)}/${encodeURIComponent(category.slug)}`}
@@ -49,8 +49,8 @@ function CategoryEntry({
           aria-controls={subcategoryListId}
           onClick={() => setOpen(value => !value)}
           className="
-            flex size-11 shrink-0 items-center justify-center rounded-md
-            text-primary
+            flex size-[min(2.75rem,44px)] shrink-0 items-center justify-center
+            rounded-md text-primary
             hover:bg-accent
             focus-visible:outline-2 focus-visible:outline-offset-2
           "
@@ -80,7 +80,10 @@ function CategoryEntry({
               "
             >
               {subcategory.name}
-              <ArrowRight aria-hidden="true" className="size-4 text-primary" />
+              <ArrowRight
+                aria-hidden="true"
+                className="size-4 shrink-0 text-primary"
+              />
             </Link>
           </li>
         ))}

@@ -21,9 +21,9 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
         `,
         `
           focus-visible:border-ring focus-visible:ring-[3px]
-          focus-visible:ring-ring/50
+          focus-visible:ring-ring
         `,
-        `aria-invalid:border-destructive aria-invalid:ring-destructive/20`,
+        `aria-invalid:border-destructive aria-invalid:ring-destructive`,
         className,
       )}
       {...props}

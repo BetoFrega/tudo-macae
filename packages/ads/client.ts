@@ -37,7 +37,7 @@ export type PublicationReview = Pick<PendingAdPublication, "title" | "text" | "c
   advertiserProfile: { title: string; contacts: PublicationContact[] };
 };
 
-/** The server compares the photos the browser last saw with the stored ones as JSON, so key order and empty defaults matter. */
+/** Key order matters: in the browser, `hasPhotoChanges` and `persist` build the same object by hand and compare it with this one as JSON. */
 export function publicationPhotoSnapshots(images: readonly { id: string; title?: string; description?: string; order: number }[] | undefined): PublicationPhotoSnapshot[] {
   return images?.map(({ id, title, description, order }) => ({ id, title: title ?? "", description: description ?? "", order })) ?? [];
 }

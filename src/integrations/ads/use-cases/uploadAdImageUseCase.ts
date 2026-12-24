@@ -15,5 +15,5 @@ export async function uploadAdImageUseCase(input: UploadAdImageInput) {
   }, await classifiedsPhotoCredential(), operationId);
   return { image: { id: photo.id, path: photo.path, title: photo.title, description: photo.description,
     order: existing?.order ?? ad.images.length, url: `/api/anuncios/${encodeURIComponent(input.adId)}/fotos/${encodeURIComponent(photo.id)}` },
-  categoryId: ad.categoryId, subcategoryId: ad.subcategoryId };
+  advertiserProfileId: ad.advertiserProfileId, categoryId: ad.categoryId, subcategoryId: ad.subcategoryId };
 }

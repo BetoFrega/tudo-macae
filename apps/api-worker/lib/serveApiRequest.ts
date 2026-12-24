@@ -87,6 +87,7 @@ function serveTrpc(request: Request, env: Env, dependencies: RequestDependencies
       auth,
       request,
       reportOperation: dependencies.reportOperation,
+      waitUntil: dependencies.waitUntil,
       authenticationDatabase: dependencies.authenticationDatabase,
       env,
       media: () => mediaContext(mediaDependencies(request, env, dependencies, auth)),

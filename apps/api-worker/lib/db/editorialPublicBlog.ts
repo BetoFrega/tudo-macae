@@ -1,11 +1,10 @@
 import { z } from "zod";
-import type { EditorialPersistence, StoredRecord, Transaction } from "@tudomacae/editorial-persistence";
+import type { EditorialPersistence, PublicationRecords, StoredRecord } from "@tudomacae/editorial-persistence";
 import type { ListedArticle, PublicBlogDependencies } from "@tudomacae/editorial-blog/publicBlog";
-import type { ArticleEditionReceipt } from "@tudomacae/editorial-blog/publishedArticle";
+import type { ArticleEditionReceipt, PublicationReadState } from "@tudomacae/editorial-blog/publishedArticle";
 import { articleReaderContentSchema } from "@tudomacae/editorial-blog/publicProtocol";
 import { parseStoredMedia, readPages, toMedia } from "./editorialMedia";
 
-type Reader = Pick<Transaction, "read">;
 const pageSize = 20;
 export const grantSchema = z.object({ operationId: z.string(), submissionId: z.string().optional(), articleId: z.string(), mediaId: z.string(), revision: z.number().int().nonnegative(), digest: z.string() });
 const receiptSchema = z.looseObject({
@@ -38,27 +37,33 @@ function listedArticle(record: StoredRecord): ListedArticle {
     ...(data.publishedAt !== undefined ? { publishedAt: data.publishedAt } : {}) };
 }
 
-async function readPublication(reader: Reader, articleId: string) {
-  const article = await reader.read("article", articleId);
+/** The receipt state of one article: its grants match the receipt that names them, in the receipt's order. */
+function publicationState({ article, receipt: stored, grants: records }: PublicationRecords): PublicationReadState {
   const pointer = article?.body.publicationReceiptId;
-  const receiptId = typeof pointer === "string" ? pointer : undefined;
-  const stored = receiptId ? await reader.read("publicationReceipt", receiptId) : null;
-  const receipt = stored ? parseStoredMedia(receiptSchema, stored.body) as ArticleEditionReceipt : null;
-  const grants = receipt ? await Promise.all(receipt.grants.map(grant => reader.read("publicationGrant", grantId(grant)))) : [];
+  const receiptId = typeof pointer === "string" ? pointer : "";
+  const receipt = receiptId && stored ? parseStoredMedia(receiptSchema, stored.body) as ArticleEditionReceipt : null;
+  const byId = new Map(records.map(record => [record.id, record]));
   return {
-    article: article ? { status: String(article.body.status), receiptId: receiptId ?? "", publishedAt: article.body.publishedAt as number } : null,
+    article: article ? { status: String(article.body.status), receiptId, publishedAt: article.body.publishedAt as number } : null,
     receipt,
-    grants: grants.flatMap(record => (record ? [parseStoredMedia(grantSchema, record.body)] : [])),
+    grants: (receipt?.grants ?? []).flatMap((grant) => {
+      const record = byId.get(grantId(grant));
+      return record ? [parseStoredMedia(grantSchema, record.body)] : [];
+    }),
   };
 }
 
-/** The receipt state of one article, read in one snapshot so its grants match the receipt that names them. */
-export const readPublicationState = (persistence: Pick<EditorialPersistence, "snapshot">, articleId: string) => persistence.snapshot(reader => readPublication(reader, articleId));
+export const readPublicationState = async (persistence: Pick<EditorialPersistence, "publication">, articleId: string) => publicationState(await persistence.publication(articleId));
 
 /** Public Blog reads over the editorial D1. */
 export function createPublicBlogStore(persistence: EditorialPersistence): Omit<PublicBlogDependencies, "now"> {
   return {
-    readPublication: articleId => readPublicationState(persistence, articleId),
+    async readPublication(articleId) {
+      const records = await persistence.publication(articleId);
+      const state = publicationState(records);
+      const granted = new Set(state.receipt?.grants.map(grant => grant.mediaId));
+      return { ...state, media: records.media.filter(record => granted.has(record.id)).map(toMedia) };
+    },
     async readMedia(ids) {
       const records = await Promise.all(ids.map(id => persistence.read("media", id)));
       return records.flatMap(record => (record ? [toMedia(record)] : []));

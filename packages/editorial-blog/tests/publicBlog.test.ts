@@ -15,7 +15,7 @@ function blog(overrides: Partial<PublicBlogDependencies> = {}) {
   const library = [media("one"), media("two", "staged"), media("three")];
   return createPublicBlog({
     now: () => 100,
-    readPublication: async () => ({ article: null, receipt: null, grants: [] }),
+    readPublication: async () => ({ article: null, receipt: null, grants: [], media: [] }),
     readMedia: async ids => ids.flatMap(id => library.filter(item => item.id === id)),
     listPublished: async () => ({ items: [] }),
     ...overrides,
@@ -26,7 +26,7 @@ test("an identifier outside the article ID shape reads nothing", async () => {
   let reads = 0;
   const reader = blog({ readPublication: async () => {
     reads++;
-    return { article: null, receipt: null, grants: [] };
+    return { article: null, receipt: null, grants: [], media: [] };
   } });
   expect(await reader.article("../old")).toEqual({ kind: "unavailable" });
   expect(reads).toBe(0);
@@ -63,7 +63,7 @@ test("a published edition keeps each correction's summary and time, never the ed
   const content = { title: "Praça", body: "Texto.", path: "/noticia/old/praca", sources: [], media: [] };
   const reader = blog({ readPublication: async () => ({
     article: { status: "published", receiptId: "operation", publishedAt: 50 },
-    receipt: { operationId: "operation", articleId: "old", status: "completed", content, grants: [], corrections: [{ summary: "Ajuste", createdAt: 60, editorId: "editor" }] }, grants: [],
+    receipt: { operationId: "operation", articleId: "old", status: "completed", content, grants: [], corrections: [{ summary: "Ajuste", createdAt: 60, editorId: "editor" }] }, grants: [], media: [],
   }) });
   const article = await reader.article("old");
   expect(article).toMatchObject({ kind: "published", content: { corrections: [{ summary: "Ajuste", createdAt: 60 }] } });

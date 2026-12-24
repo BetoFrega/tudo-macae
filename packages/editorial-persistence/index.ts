@@ -40,6 +40,15 @@ export interface RecordPage {
   version: number;
   next?: string;
 }
+export interface PublicationRecords {
+  article: StoredRecord | null;
+  /** The receipt the article's `publicationReceiptId` names. */
+  receipt: StoredRecord | null;
+  /** Every grant of the article, whatever its operation. */
+  grants: StoredRecord[];
+  /** The current Media of those grants. */
+  media: StoredRecord[];
+}
 export interface OperationIntent {
   actorId: string;
   key: string;
@@ -67,6 +76,8 @@ export interface EditorialPersistence {
   read(kind: RecordKind, id: string, namespace?: string): Promise<StoredRecord | null>;
   /** Pin all pages to the first page's version; restart if it changes. */
   page(query: RecordQuery, expectedVersion?: number): Promise<RecordPage>;
+  /** Coherent records of one article's publication, in one round trip. */
+  publication(articleId: string): Promise<PublicationRecords>;
   /** Coherent point reads, including absences; callback may repeat without effects. */
   snapshot<T>(decide: (reader: Pick<Transaction, "read">) => Promise<T>): Promise<T>;
   /** Decision may repeat on a verified concurrent write; no external effects. */

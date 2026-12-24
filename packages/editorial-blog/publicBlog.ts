@@ -1,7 +1,7 @@
 import type { Media } from "@tudomacae/media/model";
 import { readerMedia, type ArticleReaderMedia } from "./articleReader";
 import { articleHeaderMediaIds } from "./articleMediaRoles";
-import { createPublishedSubmissionReader, type PublicationReadState } from "./publishedArticle";
+import { createPublishedSubmissionReader, type PublicationEditionState } from "./publishedArticle";
 import { publicArticleIdPattern } from "./publicProtocol";
 
 /** A published article as the Blog page lists it. */
@@ -28,7 +28,7 @@ export interface PublicBlogPage { items: PublicBlogPageItem[]; nextCursor?: stri
 
 export interface PublicBlogDependencies {
   now(): number;
-  readPublication(articleId: string): Promise<PublicationReadState>;
+  readPublication(articleId: string): Promise<PublicationEditionState>;
   /** Existing Media in the order of `ids`. */
   readMedia(ids: string[]): Promise<Media[]>;
   /** Visible articles at `at`, newest publication first, 20 per page after the article `cursor` names. */

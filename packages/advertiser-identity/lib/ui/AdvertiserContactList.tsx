@@ -130,7 +130,10 @@ export function AdvertiserContactList({
                 )}
             {prominent
               ? (
-                  <span className="flex flex-col text-left leading-tight">
+                  <span className="
+                    flex min-w-0 flex-col text-left leading-tight wrap-anywhere
+                  "
+                  >
                     <span>{contact.isWhatsapp ? "Chamar no WhatsApp" : "Ligar"}</span>
                     {" "}
                     <span className="text-sm font-normal">{formatPhoneNumber(contact.number)}</span>

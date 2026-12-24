@@ -229,6 +229,7 @@ A geometria é suave sem ser infantil. Controles usam cantos de 6–8px, diálog
 - **Shape:** retângulos suavemente arredondados, normalmente com raio de 8px e alturas de 32, 36 ou 40px.
 - **Primary:** Azul Macaé, texto branco em negrito, borda secundária de 2px e padding horizontal de 16px.
 - **Hover / Focus:** redução tonal discreta no hover; foco usa borda e anel de 3px em Ardósia de Foco sem remover o outline sem substituto.
+- **Wrap:** a variante `wrap` quebra em linhas o rótulo que não cabe na tela, e a margem lateral não passa de 16px (12px no tamanho `sm`). Use-a quando o rótulo pode ser mais largo que uma tela de 320px com texto a 200%.
 - **Secondary / Ghost / Link:** neutros frios ou fundo transparente; links usam Azul Macaé e sublinhado apenas no hover.
 
 ### Chips
@@ -242,7 +243,7 @@ A geometria é suave sem ser infantil. Controles usam cantos de 6–8px, diálog
 - **Background:** Neutro Claro sobre o Branco Atlântico; superfícies modais usam Branco Puro.
 - **Shadow Strategy:** elevação ambiente baixa em repouso e Interactive Lift no hover quando o cartão é acionável.
 - **Border:** uma Linha Fria fina preserva o contorno em fundos claros.
-- **Internal Padding:** 24px como composição padrão; cartões de anúncio podem usar 16px em regiões densas.
+- **Internal Padding:** 24px como composição padrão, sem crescer nas laterais quando o texto aumenta; cartões de anúncio podem usar 16px em regiões densas.
 
 ### Business Directory Rows
 

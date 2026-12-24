@@ -59,7 +59,7 @@ export interface IdentityIntegrations {
   origin: string;
   capture(event: string, properties: Record<string, unknown>): void;
   readBusinesses(input: { cursor: string; categoryId?: string; subcategoryId?: string }, signal: AbortSignal): Promise<BusinessPage>;
-  readClaimableBusinesses(name: string, signal: AbortSignal): Promise<BusinessPublicData[]>;
+  readClaimableBusinesses(name: string): Promise<BusinessPublicData[]>;
   readPublicOfferings(id: string, signal: AbortSignal): Promise<unknown>;
   profileCommands?: ProfileCommands;
   adminCommands?: AdminCommands;

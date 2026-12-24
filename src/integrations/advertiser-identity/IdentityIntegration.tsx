@@ -20,8 +20,8 @@ const integrations: IdentityIntegrations = {
     if (!response.ok) throw new Error("Falha ao carregar Negócios");
     return response.json() as Promise<BusinessPage>;
   },
-  async readClaimableBusinesses(name, signal) {
-    const response = await fetch(`/api/negocios/sem-dono?${new URLSearchParams({ nome: name })}`, { signal });
+  async readClaimableBusinesses(name) {
+    const response = await fetch(`/api/negocios/sem-dono?${new URLSearchParams({ nome: name })}`);
     if (!response.ok) throw new Error("Falha ao procurar páginas sem dono");
     return response.json() as Promise<BusinessPublicData[]>;
   },

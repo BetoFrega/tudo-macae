@@ -49,13 +49,24 @@ function nameVariants(name: string) {
 /** At 0.65, "Doce Alma" reaches "Doce Alma Confeitaria Saudável", and "Casa Verde" stays apart from "Casa Azul". */
 const similarEnough = 0.65;
 
+/**
+ * A name inside the other also counts when it opens the other, "Unimed" and "Unimed Costa do Sol", or leaves one word
+ * out, which may be a trade the list lacks: "Farol" and "Estética Farol". "Sol" alone does not reach "Unimed Costa do Sol".
+ */
+function suggestSameBusiness(left: string[], right: string[]) {
+  if (sharedLetters(left, right) >= similarEnough) return true;
+  const [shorter, longer] = left.length < right.length ? [left, right] : [right, left];
+  return shorter.length > 0 && shorter.every(word => longer.includes(word))
+    && (longer.length - shorter.length === 1 || shorter.includes(longer[0]!));
+}
+
 /** How alike two Business names are, or null when they do not suggest the same Business. Higher sorts first. */
 export function businessNameSimilarity(typed: string, existing: string): number | null {
   const scores = nameVariants(typed).flatMap(left => nameVariants(existing).map((right) => {
     const [from, to] = [nameWords(left), nameWords(right)];
     // The distinctive words decide; the trade words only order equal candidates.
-    return { distinctive: sharedLetters(from.distinctive, to.distinctive), all: sharedLetters(from.words, to.words) };
+    return { alike: suggestSameBusiness(from.distinctive, to.distinctive), distinctive: sharedLetters(from.distinctive, to.distinctive), all: sharedLetters(from.words, to.words) };
   }));
-  const similar = scores.filter(score => score.distinctive >= similarEnough);
+  const similar = scores.filter(score => score.alike);
   return similar.length ? Math.max(...similar.map(score => score.distinctive * 10 + score.all)) : null;
 }

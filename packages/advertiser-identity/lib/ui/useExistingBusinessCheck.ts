@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useWatch, type Control } from "react-hook-form";
 import type { BusinessPublicData } from "../../business";
 import { businessExistingPageCheckFailedEvent, businessExistingPageNoticeEvent } from "../../businessAnalytics";
@@ -8,6 +8,12 @@ import { useIdentityIntegrations } from "./context";
 const typingPauseMs = 500;
 /** Longest a person waits for the check after asking to create; past it, creation goes on without the warning. */
 const checkLimitMs = 3_000;
+
+const checkTimedOut = new Error("The check for existing pages took too long");
+
+function withinCheckLimit<T>(check: Promise<T>) {
+  return Promise.race([check, new Promise<never>((_, reject) => setTimeout(() => reject(checkTimedOut), checkLimitMs))]);
+}
 
 const unanswered = (businesses: BusinessPublicData[], declinedIds: string[]) => businesses.filter(business => !declinedIds.includes(business.id));
 
@@ -19,6 +25,8 @@ export function useExistingBusinessCheck({ control, enabled, source }: { control
   const [blockedAttempts, setBlockedAttempts] = useState(0);
   const noticeRef = useRef<HTMLElement>(null);
   const shownIds = useRef("");
+  const latestCheck = useRef<{ name: string; found: Promise<BusinessPublicData[]> } | null>(null);
+  const claimed = useRef(false);
   const [declinedIds, setDeclinedIds] = useState<string[]>([]);
   /** Read by `confirm` after its wait, during which the person may decline. */
   const latestDeclinedIds = useRef(declinedIds);
@@ -26,21 +34,28 @@ export function useExistingBusinessCheck({ control, enabled, source }: { control
   const visibleIds = businesses.map(business => business.id).join(",");
   const matchCount = businesses.length;
 
+  /** Typing and creation share one request per name, so creation never outruns an answer already on its way. */
+  const check = useCallback((checkedName: string) => {
+    if (latestCheck.current?.name === checkedName) return latestCheck.current.found;
+    const started = { name: checkedName, found: readClaimableBusinesses(checkedName) };
+    latestCheck.current = started;
+    started.found.then(
+      (found) => {
+        if (latestCheck.current === started) setChecked({ name: checkedName, businesses: found });
+      },
+      () => {
+        // The attempt to create repeats a failed check and reports its failure.
+        if (latestCheck.current === started) latestCheck.current = null;
+      },
+    );
+    return started.found;
+  }, [readClaimableBusinesses]);
+
   useEffect(() => {
     if (!enabled || !name) return;
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      readClaimableBusinesses(name, controller.signal).then(
-        found => controller.signal.aborted || setChecked({ name, businesses: found }),
-        // The attempt to create repeats an unfinished check and reports its failure.
-        () => undefined,
-      );
-    }, typingPauseMs);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [enabled, name, readClaimableBusinesses]);
+    const timer = setTimeout(() => void check(name).catch(() => undefined), typingPauseMs);
+    return () => clearTimeout(timer);
+  }, [check, enabled, name]);
 
   useEffect(() => {
     if (!visibleIds || shownIds.current === visibleIds) return;
@@ -54,16 +69,17 @@ export function useExistingBusinessCheck({ control, enabled, source }: { control
   }, [blockedAttempts]);
 
   async function businessesNamed() {
-    if (checked?.name === name) return checked.businesses;
     try {
-      const found = await readClaimableBusinesses(name, AbortSignal.timeout(checkLimitMs));
+      const found = await withinCheckLimit(check(name));
       setChecked({ name, businesses: found });
       return found;
     }
     catch (error) {
-      const timedOut = error instanceof DOMException && error.name === "TimeoutError";
-      const event = businessExistingPageCheckFailedEvent({ source, failure: timedOut ? "timeout" : "request" });
+      const event = businessExistingPageCheckFailedEvent({ source, failure: error === checkTimedOut ? "timeout" : "request" });
       capture(event.name, event.properties);
+      // Creation goes on, so an answer that arrives late must not open the warning over it.
+      latestCheck.current = null;
+      setChecked(null);
       return [];
     }
   }
@@ -72,13 +88,18 @@ export function useExistingBusinessCheck({ control, enabled, source }: { control
     businesses,
     noticeRef,
     answerRequired: blockedAttempts > 0,
-    /** False after taking the person back to an unanswered warning. */
+    /** False after taking the person back to an unanswered warning, or when they claimed a page during the wait. */
     async confirm() {
-      if (!enabled || !unanswered(await businessesNamed(), latestDeclinedIds.current).length) return true;
+      if (!enabled) return true;
+      claimed.current = false;
+      const found = await businessesNamed();
+      if (claimed.current) return false;
+      if (!unanswered(found, latestDeclinedIds.current).length) return true;
       setBlockedAttempts(attempts => attempts + 1);
       return false;
     },
     claim(business: BusinessPublicData) {
+      claimed.current = true;
       const event = businessExistingPageNoticeEvent({ source, matchCount, outcome: "claimed", businessId: business.id });
       capture(event.name, event.properties);
     },

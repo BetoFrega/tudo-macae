@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { categories, mocks } from "./AdvertiserProfileFormMocks";
@@ -16,9 +16,11 @@ const answerFirst = "Antes de criar, diga se a página que já existe é a sua."
 beforeEach(() => {
   request.mockReset().mockImplementation(async () => Response.json([sol]));
   vi.stubGlobal("fetch", request);
+  mocks.push.mockReset();
   mocks.create.mockReset().mockResolvedValue({ success: true, profileId: "new", revision: 1 });
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -98,12 +100,69 @@ test("declining and editing while creation waits for the check still sends the n
   const answer = Promise.withResolvers<Response>();
   request.mockReturnValue(answer.promise);
   await user.type(nameField(), " B{Enter}");
-  await waitFor(() => expect(request).toHaveBeenLastCalledWith("/api/negocios/sem-dono?nome=Pizzaria+Sol+B", expect.anything()));
+  await waitFor(() => expect(request).toHaveBeenLastCalledWith("/api/negocios/sem-dono?nome=Pizzaria+Sol+B"));
   await user.click(within(region).getByRole("button", { name: "Não é o meu, continuar" }));
   await user.type(nameField(), "ar");
   answer.resolve(Response.json([sol]));
   await waitFor(() => expect(mocks.create).toHaveBeenCalledOnce());
   expect((mocks.create.mock.calls[0]?.[0] as FormData).get("title")).toBe("Pizzaria Sol B");
+});
+
+test("creation waits for the check that typing started and stops at its answer", async () => {
+  const answer = Promise.withResolvers<Response>();
+  request.mockReturnValue(answer.promise);
+  const user = open();
+  await user.type(nameField(), "Pizzaria Sol");
+  await waitFor(() => expect(request).toHaveBeenCalledOnce());
+  await user.click(create());
+  answer.resolve(Response.json([sol]));
+  await waitFor(async () => expect(await notice()).toHaveFocus());
+  expect(request).toHaveBeenCalledOnce();
+  expect(mocks.create).not.toHaveBeenCalled();
+});
+
+test("a check over the limit lets the registration go on, and its late answer opens no warning", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const answer = Promise.withResolvers<Response>();
+  request.mockReturnValue(answer.promise);
+  mocks.create.mockReturnValue(new Promise(() => undefined));
+  open();
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  await user.type(nameField(), "Pizzaria Sol{Enter}");
+  await act(() => vi.advanceTimersByTimeAsync(2_500));
+  expect(mocks.create).not.toHaveBeenCalled();
+  await act(() => vi.advanceTimersByTimeAsync(600));
+  expect(mocks.create).toHaveBeenCalledOnce();
+  expect(mocks.capture).toHaveBeenCalledWith("business_existing_page_check_failed", { source_surface: "catalog", failure: "timeout" });
+  await act(async () => answer.resolve(Response.json([sol])));
+  expect(screen.queryByRole("region", { name: heading })).not.toBeInTheDocument();
+});
+
+test("claiming a page while creation waits for the check creates nothing", async () => {
+  const user = open();
+  await user.type(nameField(), "Pizzaria Sol");
+  const region = await notice();
+  const answer = Promise.withResolvers<Response>();
+  request.mockReturnValue(answer.promise);
+  await user.type(nameField(), " B{Enter}");
+  await waitFor(() => expect(request).toHaveBeenLastCalledWith("/api/negocios/sem-dono?nome=Pizzaria+Sol+B"));
+  await user.click(within(region).getByRole("button", { name: "É o meu, quero assumir: Sol Pizza" }));
+  await act(async () => answer.resolve(Response.json([])));
+  await waitFor(() => expect(create()).toBeEnabled());
+  expect(mocks.push).toHaveBeenCalledExactlyOnceWith("/negocio/sol/sol-pizza/reivindicar");
+  expect(mocks.create).not.toHaveBeenCalled();
+});
+
+test("declining while the create button is disabled moves focus to the description", async () => {
+  const user = open();
+  await user.type(nameField(), "Pizzaria Sol{Enter}");
+  const region = await notice();
+  await waitFor(() => expect(region).toHaveFocus());
+  request.mockReturnValue(new Promise(() => undefined));
+  await user.type(nameField(), " B{Enter}");
+  await waitFor(() => expect(screen.getByRole("button", { name: "Criando..." })).toBeDisabled());
+  await user.click(within(region).getByRole("button", { name: "Não é o meu, continuar" }));
+  expect(screen.getByRole("textbox", { name: "Descrição (Opcional)" })).toHaveFocus();
 });
 
 test("the generic registration checks a business and leaves a personal profile alone", async () => {

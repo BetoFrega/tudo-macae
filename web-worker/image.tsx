@@ -45,7 +45,7 @@ function intrinsicWidth(src: VinextImageProps["src"], width: VinextImageProps["w
 // vinext ignores `images.loaderFile` and calls a loader once with `width: imgWidth ?? 0` and no srcset,
 // so this resolves src and srcset the way Next.js does and hands vinext a loader that returns them.
 // The vinext build swaps `src/components/ui/image.tsx` for this module; `next build` never loads it.
-// @expires 2026-12-24 delete this module and its alias once vinext honours `images.loaderFile` and
+// @expires 2027-03-24 delete this module and its alias once vinext honours `images.loaderFile` and
 // builds a custom loader's srcset (cloudflare/vinext#3686).
 const Image = forwardRef<HTMLImageElement, VinextImageProps>(function Image({ loader, ...props }, ref) {
   if (props.unoptimized) return <VinextImage ref={ref} {...props} />;

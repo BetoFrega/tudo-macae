@@ -85,6 +85,11 @@ test("never records sessions", async () => {
   expect(init.mock.calls[0]?.[1]).toMatchObject({ disable_session_recording: true });
 });
 
+test("does not load the surveys script", async () => {
+  await import("../instrumentation-client");
+  expect(init.mock.calls[0]?.[1]).toMatchObject({ disable_surveys: true });
+});
+
 test("removes typed searches from session replay and network URLs", async () => {
   await import("../instrumentation-client");
   const mask = init.mock.calls[0]?.[1]?.session_recording?.maskCapturedNetworkRequestFn;

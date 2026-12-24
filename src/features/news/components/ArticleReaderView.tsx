@@ -146,7 +146,7 @@ export function ArticleReaderView({
               unoptimized
               referrerPolicy="no-referrer"
               className={styles.image}
-              loading={index === 0 ? "eager" : "lazy"}
+              {...(index === 0 ? { loading: "eager", fetchPriority: "high" } : { loading: "lazy" })}
             />
           )}
         </MediaFigure>

@@ -1,9 +1,8 @@
 import type { AdvertiserProfileData } from "../model";
 import { AdvertiserProfileAccessError } from "./advertiserProfileRules";
 import type { BusinessReferralProgress } from "./businessReferrals";
+import { offerNoticePrice } from "../businessPromotion";
 
-/** The points store's only item: one e-mail to the accounts that favorited the Business, about one of its Ads. */
-const offerNoticePrice = 10;
 /** A Business sends at most one notice in any window of this length, counted from its last send. */
 export const offerNoticeInterval = 7 * 24 * 60 * 60 * 1000;
 /**
@@ -117,7 +116,8 @@ export interface OfferNoticeDelivery {
   ownerId: string;
   accepted: number;
   uncertain: number;
-  refused: number;
+  /** Why each refused message failed, for the log to name the cause. */
+  refusals: unknown[];
 }
 
 /** Only an account that agreed to offers, with a confirmed address, other than the owner, receives the notice, up to the recipient limit. */
@@ -193,7 +193,8 @@ export function createBusinessOfferNotices(dependencies: {
       ...recipient, businessTitle: business.title, ad: { id: ad.id, title: ad.title, slug: ad.slug, photoPath: ad.photoPath },
     })));
     const count = (value: "accepted" | "uncertain") => results.filter(result => result.status === "fulfilled" && result.value === value).length;
-    const delivery = { businessId: business.id, adId: ad.id, ownerId, accepted: count("accepted"), uncertain: count("uncertain"), refused: results.filter(result => result.status === "rejected").length };
+    const refusals = results.flatMap(result => (result.status === "rejected" ? [result.reason] : []));
+    const delivery = { businessId: business.id, adId: ad.id, ownerId, accepted: count("accepted"), uncertain: count("uncertain"), refusals };
     const mayHaveLeft = delivery.accepted + delivery.uncertain;
     if (mayHaveLeft === 0) await store.refund(spend.id);
     else await store.finish(spend.id, { recipients: mayHaveLeft, deliveredAt: dependencies.now() });

@@ -277,11 +277,16 @@ test("dono avisa quem favoritou e aceitou ofertas por 10 pontos, e a pessoa para
       await page.goto(unsubscribe);
       await expect(pageObject(page).getByRole("heading", { name: "Parar de receber ofertas", exact: true })).toBeVisible();
       await capture(page, testInfo, "28-parar-de-receber");
+      // Screen readers announce the result only through a live region already on the page.
+      const status = await pageObject(page).getByRole("status").filter({ hasText: "Parar de receber ofertas" }).elementHandle();
       await click(await waitForHydration(pageObject(page).getByRole("button", { name: "Não quero mais receber ofertas", exact: true })));
       await expect(pageObject(page).getByRole("heading", { name: "Pronto, você não vai mais receber ofertas", exact: true })).toBeVisible();
+      expect(await status?.evaluate(node => node.isConnected && node.textContent)).toContain("Pronto, você não vai mais receber ofertas");
+      await expect(page).toHaveTitle(/^Pronto, você não vai mais receber ofertas/u);
       await capture(page, testInfo, "29-ofertas-desligadas");
       await page.goto("/minha-conta/preferencias");
       await expect(pageObject(page).getByRole("switch", { name: "Receber ofertas e promoções por e-mail" })).toHaveAttribute("aria-checked", "false");
+      await capture(page, testInfo, "30-preferencias-ofertas-desligadas");
     });
   }
   finally {

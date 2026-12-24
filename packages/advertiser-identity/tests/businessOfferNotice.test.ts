@@ -77,7 +77,7 @@ describe("new-ad notice", () => {
       { userId: "edu", email: "edu@example.test", emailVerified: true },
     ] });
     expect(await module.send({ ...owner, idempotencyKey: "press-1" })).toEqual({ outcome: "sending", recipients: 1, balance: 10 });
-    expect(await delivered()).toEqual([{ businessId: "bolos", adId: ad.id, ownerId: "ana", accepted: 1, uncertain: 0, refused: 0 }]);
+    expect(await delivered()).toEqual([{ businessId: "bolos", adId: ad.id, ownerId: "ana", accepted: 1, uncertain: 0, refusals: [] }]);
     expect(sent).toEqual([{ to: "bia@example.test", unsubscribeToken: "token-bia", businessTitle: "Bolos da Ana", ad: { id: ad.id, title: "Bolo de pote", slug: "bolo-de-pote", photoPath: "ad-images/bolo.jpg" } }]);
     expect([...spends.values()]).toEqual([{ id: "press-1", businessId: "bolos", adId: ad.id, points: 10, recipients: 1, spentAt: start, deliveredAt: start }]);
   });
@@ -111,14 +111,14 @@ describe("new-ad notice", () => {
   test("returns the points only when the mail service refused every message", async () => {
     const { module, spends, delivered } = notices({ favoriters: [consented("bia")], failing: ["bia@example.test"] });
     expect(await module.send({ ...owner, idempotencyKey: "k" })).toEqual({ outcome: "sending", recipients: 1, balance: 10 });
-    expect(await delivered()).toEqual([expect.objectContaining({ accepted: 0, uncertain: 0, refused: 1 })]);
+    expect(await delivered()).toEqual([expect.objectContaining({ accepted: 0, uncertain: 0, refusals: [new Error("refused")] })]);
     expect(spends.size).toBe(0);
   });
 
   test("keeps the points and the week when a message was abandoned at its deadline, since it may still arrive", async () => {
     const { module, spends, delivered } = notices({ favoriters: [consented("bia"), consented("caio")], failing: ["caio@example.test"], late: ["bia@example.test"] });
     await module.send({ ...owner, idempotencyKey: "k" });
-    expect(await delivered()).toEqual([expect.objectContaining({ accepted: 0, uncertain: 1, refused: 1 })]);
+    expect(await delivered()).toEqual([expect.objectContaining({ accepted: 0, uncertain: 1, refusals: [new Error("refused")] })]);
     expect([...spends.values()]).toEqual([expect.objectContaining({ id: "k", recipients: 1, deliveredAt: start })]);
     expect(await module.quote(owner)).toMatchObject({ balance: 10, refusal: "weekly-limit" });
   });

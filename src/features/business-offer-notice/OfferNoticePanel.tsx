@@ -62,7 +62,7 @@ function Refusal({ quote }: { quote: OfferNoticeQuote }) {
   }
   return (
     <div className="space-y-3 rounded-md bg-muted p-4 text-sm/relaxed">
-      <p>{`Faltam ${points(quote.price - quote.balance)} para mandar um aviso. Cada negócio que você convidar e que publicar um anúncio vale 10 pontos.`}</p>
+      <p>{`Faltam ${points(quote.price - quote.balance)} para mandar um aviso. Cada negócio que você convidar e que tiver WhatsApp e um anúncio publicado vale 10 pontos.`}</p>
       <Button asChild variant="outline" className="min-h-11 w-full">
         <Link href="/minha-conta/perfis">Convidar negócios</Link>
       </Button>

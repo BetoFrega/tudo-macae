@@ -1,6 +1,9 @@
 import { encode } from "uqr";
 import { businessCanonicalPath } from "./businessPresentation";
 
+/** The points store's only item: one e-mail to the accounts that favorited the Business, about one of its Ads. */
+export const offerNoticePrice = 10;
+
 /**
  * Promotion materials a Business unlocks with earned referral points. Each
  * referral is credited once and kept, so a material never closes again, and

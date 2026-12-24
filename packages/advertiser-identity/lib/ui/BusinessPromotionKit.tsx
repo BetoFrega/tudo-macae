@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Image as ImageIcon, Lock, Mail, Printer } from "lucide-react";
 import { Button } from "@tudomacae/react-primitives/button";
 import { businessPromotionMaterialCreatedEvent } from "../../businessAnalytics";
-import { businessPromotionUrl, promotionMaterials, promotionMaterialUnlocked } from "../../businessPromotion";
+import { businessPromotionUrl, offerNoticePrice, promotionMaterials, promotionMaterialUnlocked } from "../../businessPromotion";
 import { drawStoryArt, storySize } from "./storyArt";
 import { useIdentityIntegrations } from "./context";
 
@@ -58,7 +58,7 @@ function PointsStore({ balance }: { balance: number }) {
         {`Saldo: ${balance} ${balance === 1 ? "ponto" : "pontos"}`}
       </p>
       <p className="text-sm/relaxed">
-        Avise por e-mail quem favoritou seu negócio quando você publicar um anúncio. Cada aviso custa 10 pontos, 1 por semana. O material acima continua liberado.
+        {`Avise por e-mail quem favoritou seu negócio quando você publicar um anúncio. Cada aviso custa ${offerNoticePrice} pontos, 1 por semana. Gastar pontos não bloqueia o material já liberado.`}
       </p>
       <Button
         asChild

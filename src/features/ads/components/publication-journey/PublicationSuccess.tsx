@@ -1,5 +1,6 @@
 import { CheckCircle2, Mail } from "lucide-react";
 import Link from "next/link";
+import { offerNoticePrice } from "@tudomacae/advertiser-identity/businessPromotion";
 import { Button } from "@tudomacae/react-primitives/button";
 
 export function PublicationSuccess({ published, title, offerNotice = false }: { published: { adId: string; slug: string }; title: string | undefined; offerNotice?: boolean }) {
@@ -25,7 +26,7 @@ export function PublicationSuccess({ published, title, offerNotice = false }: { 
             <Mail aria-hidden="true" className="size-4 text-primary" />
             Conte para quem favoritou seu negócio
           </p>
-          <p className="text-sm/relaxed">Mande um e-mail com este anúncio para quem favoritou você. Custa 10 pontos, 1 aviso por semana.</p>
+          <p className="text-sm/relaxed">{`Mande um e-mail com este anúncio para quem favoritou você. Custa ${offerNoticePrice} pontos, 1 aviso por semana.`}</p>
           <Button asChild variant="outline" className="min-h-11 w-full">
             <Link href={`/minha-conta/anuncios/${published.adId}/avisar`}>Avisar quem favoritou</Link>
           </Button>

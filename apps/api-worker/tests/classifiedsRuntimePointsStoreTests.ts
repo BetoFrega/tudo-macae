@@ -57,20 +57,20 @@ test("a notice the mail service refused entirely returns its points and week in 
   await seedStore();
   const refused = await capability("offerNotices.send", { adId: "bolo", idempotencyKey: crypto.randomUUID() }, { ...owner, accounts, refusedMail: ["bia@example.test"] });
   expect(refused.value).toEqual({ outcome: "sending", recipients: 1, balance: 10 });
-  expect(refused.logs!.filter(log => log.event === "business_offer_notice")).toEqual([expect.objectContaining({ severity: "ERROR", outcome: "failed", businessId: "bolos", candidates: 1, accepted: 0, uncertain: 0, failed: 1 })]);
+  expect(refused.logs!.filter(log => log.event === "business_offer_notice")).toEqual([expect.objectContaining({ severity: "ERROR", outcome: "failed", businessId: "bolos", candidates: 1, accepted: 0, uncertain: 0, failed: 1, causeCode: "send_failed" })]);
   expect(refused.events).toEqual([]);
   expect(await (await classifiedsDatabase()).prepare("SELECT count(*) AS spends FROM classifieds_point_spends").first()).toEqual({ spends: 0 });
   expect(quote.parse((await capability("offerNotices.quote", { adId: "bolo" }, { ...owner, accounts })).value))
     .toEqual({ businessId: "bolos", businessTitle: "Bolos da Ana", adId: "bolo", adTitle: "Bolo de pote", price: 10, balance: 20, recipients: 1 });
 });
 
-test("a notice that only part of the mail service accepted logs how many failed, without addresses", async () => {
+test("a notice that only part of the mail service accepted logs how many failed and a bounded cause, without addresses", async () => {
   await seedStore();
   const confirmed = accounts.map(account => ({ ...account, emailVerified: true }));
   const sent = await capability("offerNotices.send", { adId: "bolo", idempotencyKey: crypto.randomUUID() }, { ...owner, accounts: confirmed, refusedMail: ["caio@example.test"] });
   expect(sent.value).toEqual({ outcome: "sending", recipients: 2, balance: 10 });
   const notice = sent.logs!.filter(log => log.event === "business_offer_notice");
-  expect(notice).toEqual([expect.objectContaining({ severity: "WARNING", outcome: "partially_sent", businessId: "bolos", candidates: 2, accepted: 1, uncertain: 0, failed: 1 })]);
+  expect(notice).toEqual([expect.objectContaining({ severity: "WARNING", outcome: "partially_sent", businessId: "bolos", candidates: 2, accepted: 1, uncertain: 0, failed: 1, causeCode: "send_failed" })]);
   expect(JSON.stringify(notice)).not.toContain("@example.test");
 });
 

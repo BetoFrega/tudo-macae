@@ -56,7 +56,7 @@ export function OffersConsentSwitch({ granted: initial }: { granted: boolean }) 
             focus-visible:outline-2 focus-visible:outline-offset-2
             focus-visible:outline-ring
             aria-disabled:opacity-60
-            ${granted ? "bg-primary" : "bg-muted-foreground/40"}
+            ${granted ? "bg-primary" : "bg-muted-foreground"}
           `}
         >
           <span

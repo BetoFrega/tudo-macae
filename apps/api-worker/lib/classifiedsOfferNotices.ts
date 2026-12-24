@@ -13,6 +13,7 @@ import type { ClassifiedsActor } from "./classifiedsCapabilities";
 import { createClassifiedsOfferNoticeStore, type ContactableAccounts } from "./db/classifiedsOfferNotices";
 import { createClassifiedsOffersConsentStore } from "./db/classifiedsOffersConsents";
 import { MailDeliveryDeadline } from "./mailDeliveryDeadline";
+import { noticeCause } from "./noticeCause";
 import type { OfferEvent } from "./offerEvents";
 
 const adInput = z.strictObject({ adId: z.string().min(1).max(128) });
@@ -70,8 +71,9 @@ export function createClassifiedsOfferNotices(dependencies: {
     release: dependencies.release ?? "unknown", correlationId: dependencies.correlationId, ...fields,
   }));
 
-  function delivered({ businessId, adId, ownerId, accepted, uncertain, refused }: OfferNoticeDelivery) {
-    const counts = { businessId, candidates: accepted + uncertain + refused, accepted, uncertain, failed: refused };
+  function delivered({ businessId, adId, ownerId, accepted, uncertain, refusals }: OfferNoticeDelivery) {
+    const refused = refusals.length;
+    const counts = { businessId, candidates: accepted + uncertain + refused, accepted, uncertain, failed: refused, ...(refused > 0 ? { causeCode: noticeCause(refusals) } : {}) };
     // Every message refused: the spend was returned, so the owner can try again.
     if (accepted + uncertain === 0) return report({ severity: "ERROR", outcome: "failed", ...counts }, console.error);
     if (uncertain > 0) report({ severity: "WARNING", outcome: "uncertain", ...counts }, console.warn);

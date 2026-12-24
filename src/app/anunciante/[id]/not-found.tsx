@@ -1,8 +1,5 @@
-import type { Metadata } from "next";
 import { PageExits } from "@/components/ui/page-exits";
 import { SiteSearchForm } from "@/components/site-search/SiteSearchForm";
-
-export const metadata: Metadata = { title: "Perfil não encontrado | Tudo Macaé" };
 
 export default function NotFound() {
   return (

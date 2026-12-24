@@ -4,6 +4,7 @@ import { AdCursorRecovery } from "@/features/ads/components/AdCursorRecovery";
 import { recoverAdPage } from "@/features/ads/utils/recoverAdPage";
 import { AdPagination } from "@/features/ads/components/AdPagination";
 import { ArrowLeft } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -19,6 +20,12 @@ import { getCategories } from "@/features/categories/actions/getCategories";
 interface AdvertiserPageProps {
   params: Promise<{ id: string }>;
   searchParams: Promise<{ adCursor?: string | string[] }>;
+}
+
+export async function generateMetadata({ params }: Pick<AdvertiserPageProps, "params">): Promise<Metadata> {
+  const { id } = await params;
+  const profile = isPublicAdProfileId(id) ? await getPublicAdvertiserProfile(id) : null;
+  return { title: `${profile ? profile.title || "Anunciante sem nome" : "Perfil não encontrado"} | Tudo Macaé` };
 }
 
 export default function AdvertiserPage(props: AdvertiserPageProps) {

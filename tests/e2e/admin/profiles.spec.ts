@@ -2,6 +2,7 @@ import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { expect, test } from "../_helpers/fixtures";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 import { click } from "../_helpers/click";
+import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
 
 test.describe("Admin Advertiser Profiles", () => {
   test("Jornada: cadastrar informações públicas sem assumir a titularidade", async ({
@@ -37,22 +38,10 @@ test.describe("Admin Advertiser Profiles", () => {
     await expect(row.getByText("Reivindicável", { exact: true })).toBeVisible();
 
     await test.step("Ler o painel com texto a 200% sem rolagem lateral nem nomes sobrepostos", async () => {
-      const desktop = page.viewportSize()!;
       const menuLinks = pageObject(page).getByRole("navigation", { name: "Navegação da Administração" }).getByRole("link");
-      await page.evaluate(() => {
-        document.documentElement.style.fontSize = "200%";
-      });
-      for (const width of [320, 390, 640]) {
-        await page.setViewportSize({ width, height: 844 });
-        // Buttons animate their size, and a page measured midway still fits.
-        await page.evaluate(() => Promise.all(document.getAnimations().map(animation => animation.finished)).then(() => undefined));
-        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}px page`).toBeLessThanOrEqual(0);
+      await expectEnlargedTextFits(page, [320, 390, 640, 768, 1024], async (width) => {
         await expect.poll(() => menuLinks.evaluateAll(links => Math.max(...links.map(link => link.scrollWidth - link.clientWidth))), `${width}px menu`).toBe(0);
-      }
-      await page.evaluate(() => {
-        document.documentElement.style.removeProperty("font-size");
       });
-      await page.setViewportSize(desktop);
     });
 
     const editHref = await row.getByRole("link", { name: "Editar", exact: true }).getAttribute("href");

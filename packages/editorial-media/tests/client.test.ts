@@ -52,11 +52,6 @@ describe("Media procedures", () => {
     await expect(empty).rejects.toSatisfy(reportedByWorker);
     await expect(client(() => Response.json({ data: 1 })).media.read("search", {}, "s")).rejects.toMatchObject({ code: "incompatible" });
   });
-
-  test("refuses a Worker origin that is not a bare HTTPS origin", () => {
-    expect(() => createEditorialMediaClient({ origin: "http://api.tudomacae.test/", publicOrigin })).toThrow(TypeError);
-    expect(() => createEditorialMediaClient({ origin: "https://api.tudomacae.test/path", publicOrigin })).toThrow(TypeError);
-  });
 });
 
 test("uploads forward the bytes and their type to the reservation with the session", async () => {

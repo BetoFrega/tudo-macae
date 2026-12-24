@@ -18,6 +18,7 @@ import { updateIdentityRoles } from "./db/roles";
 import { workerEmailVerification } from "./emailVerification";
 import type { authentication } from "./authentication";
 import type { AuthenticationMail } from "./workerDependencies";
+import { eventOrigin } from "./eventOrigin";
 
 /** Internal failures name the capability that failed and nothing else; Media procedures are not account access. */
 function internalMessage(error: TRPCError, path: string | undefined, message: string) {
@@ -101,7 +102,7 @@ async function administrator(ctx: {
 }
 /** The role is already stored; a failed notice is reported, never answered by undoing it. */
 async function announceAdministratorChange(ctx: { request: Request; authenticationDatabase: D1Database; env: Env; sendMail(mail: AuthenticationMail, delivery?: MailDelivery): Promise<void>; waitUntil?: WaitUntil | undefined }, actor: string, target: string, admin: boolean) {
-  const report = (errors: unknown[]) => console.warn(JSON.stringify({ severity: "WARNING", event: "administrator_change_notice_failed", service: "api-worker", environment: ctx.env.WORKERS_ENVIRONMENT ?? "unknown", release: ctx.env.CF_VERSION_METADATA?.id ?? "unknown", correlationId: ctx.request.headers.get("x-request-id"), outcome: "failed", causeCode: noticeCause(errors) }));
+  const report = (errors: unknown[]) => console.warn(JSON.stringify({ severity: "WARNING", event: "administrator_change_notice_failed", ...eventOrigin(ctx.env), correlationId: ctx.request.headers.get("x-request-id"), outcome: "failed", causeCode: noticeCause(errors) }));
   try {
     const [accounts, administrators] = await Promise.all([readAccountNames(ctx.authenticationDatabase, [actor, target]), readAdministratorEmails(ctx.authenticationDatabase)]);
     const name = (id: string) => {

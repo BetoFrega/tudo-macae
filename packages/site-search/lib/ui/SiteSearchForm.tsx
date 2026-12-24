@@ -32,9 +32,12 @@ export function SiteSearchForm(props: {
   defaultQuery?: string;
   filter?: SiteSearchFilter;
   className?: string;
+  /** Id for the query field, when the page links to it. */
+  fieldId?: string;
 }) {
   const { capture } = useSiteSearchIntegration();
-  const inputId = useId();
+  const generatedId = useId();
+  const inputId = props.fieldId ?? generatedId;
   return (
     <form
       role="search"

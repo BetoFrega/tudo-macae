@@ -1,11 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
-import { referralParameter } from "@tudomacae/advertiser-identity/businessReferral";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { AdvertiserIdentityTypeConflict, AdvertiserProfileCreationPayloadConflict, createAdvertiserProfileUseCase, verifyAdvertiserProfileOwnershipUseCase } from "@/packages/classifieds-api";
 import { advertiserProfileFieldsFromFormData, formDataText, identityTypeFromFormData } from "@tudomacae/advertiser-identity/formData";
+import { referralCookie } from "../referralCookie";
 import { invalidateActivityAreaAdvertisers } from "./invalidateActivityAreaAdvertisers";
 
 function operationIdFrom(formData: FormData) {
@@ -19,10 +18,6 @@ function identityTypeFrom(formData: FormData) {
   const identityType = identityTypeFromFormData(formData);
   if (!identityType) throw new Error("Identity type is required");
   return identityType;
-}
-
-async function referralCookie() {
-  return (await cookies()).get(referralParameter)?.value;
 }
 
 export async function createAdvertiserProfile(formData: FormData) {

@@ -1,6 +1,6 @@
 import { MediaNotFoundError, MediaRevisionConflictError } from "@tudomacae/media/errors";
 import { MediaIngestionError } from "@tudomacae/media/ingestionPolicy";
-import { parseServiceOrigin } from "@tudomacae/service-origin";
+import { createServiceTransport, type ServiceConfiguration } from "@tudomacae/service-origin";
 import { z } from "zod";
 import { mediaContentPath, mediaErrorReportedHeader, mediaErrorSchema, mediaUploadPath, type MediaErrorShape, type MediaReadOperation, type MediaWriteOperation } from "./protocol";
 
@@ -46,19 +46,11 @@ function domainError(error: MediaErrorShape, message: string) {
  * The API Worker's Media procedures and byte routes for one session. `publicOrigin` is the app origin the Worker
  * accepts on mutations; the session is the only credential, so the Worker re-checks the live role on every call.
  */
-export function createEditorialMediaClient(configuration: { origin: string; publicOrigin: string; allowLocal?: boolean; request?: typeof fetch }) {
-  const origin = parseServiceOrigin(configuration, "Destino da Mídia inválido.");
-  const publicOrigin = new URL(configuration.publicOrigin).origin;
-  // A plain call: workerd rejects the global fetch invoked as a method of `configuration` (Illegal invocation).
-  const send = configuration.request ?? fetch;
-  function headers(session: string | undefined, extra: Record<string, string> = {}) {
-    const value = new Headers({ origin: publicOrigin, ...extra });
-    if (session) value.set("cookie", `session=${encodeURIComponent(session)}`);
-    return value;
-  }
-  async function fetchWorker(path: string, init: RequestInit, timeout = 5_000) {
+export function createEditorialMediaClient(configuration: ServiceConfiguration) {
+  const { send, sessionHeaders: headers } = createServiceTransport(configuration, "Destino da Mídia inválido.");
+  async function fetchWorker(path: string, init: RequestInit, timeout?: number) {
     try {
-      return await send(new URL(path, origin), { ...init, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(timeout) });
+      return await send(path, init, timeout);
     }
     catch { throw new MediaRequestError("unavailable"); }
   }

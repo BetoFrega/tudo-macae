@@ -36,3 +36,11 @@ test("links in the initial header shell never prefetch, because every page shows
   expect(links.map(link => link.getAttribute("href"))).toEqual(expect.arrayContaining(["/", "/busca", "/negocios?origem=navigation"]));
   expect(links.filter(link => link.getAttribute("data-prefetch") !== "false")).toEqual([]);
 });
+
+test("the pending menu button already shows its icon, so the loaded one does not wrap the header", () => {
+  const container = document.createElement("div");
+  container.innerHTML = renderToString(<Header />);
+  const pending = container.querySelector("button[aria-label='Carregando menu']");
+  expect(pending?.querySelector("svg")).not.toBeNull();
+  expect(pending?.textContent).toBe("Menu");
+});

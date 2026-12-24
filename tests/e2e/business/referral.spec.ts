@@ -5,6 +5,9 @@ import { expect, test } from "../_helpers/fixtures";
 import { click, waitForHydration } from "../_helpers/click";
 import { setLocalFlag } from "../_helpers/flagship";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
+import { confirmDisposableEmail } from "../../_helpers/auth/helpers/verificationAccounts";
+import { loginUser } from "../_helpers/auth/helpers/authentication";
+import { CreateAdPage } from "../_helpers/ads/POMs/CreateAdPage";
 import { createAdFixture } from "../_helpers/ads/createAdFixture";
 import { createProfileFixture, listProfileFixtures } from "../_helpers/advertiser-profile/profileFixtures";
 import { deleteProfileFixture } from "../../_helpers/auth/db/deleteFixtureDocuments";
@@ -28,14 +31,23 @@ async function capture(page: Page, testInfo: TestInfo, name: string) {
 }
 
 test("visitante chega pelo convite de um negócio, cria o seu e recebe o próximo passo com os pontos de boas-vindas", async ({
-  page, authentication, userCredentials, verifiedUserCredentials, categoryFixture,
+  page, request, userCredentials, verifiedUserCredentials, categoryFixture,
 }, testInfo) => {
   const area = { categoryId: categoryFixture.category.id, subcategoryId: categoryFixture.subcategory.id };
+  const referrerTitle = `Trilhas ${makeRandomString()}`;
   const referrerId = await createProfileFixture(verifiedUserCredentials, {
-    title: `Trilhas ${makeRandomString()}`, description: "Guia de trilhas.", contacts: [{ number: "22999990000", isWhatsapp: true }], activityAreas: [area],
+    title: referrerTitle, description: "Guia de trilhas.", contacts: [{ number: "22999990000", isWhatsapp: true }], activityAreas: [area],
   });
   const created: string[] = [];
   try {
+    const invitation = `${referrerTitle} convidou você para o Tudo Macaé`;
+    await test.step("a prévia no WhatsApp cita quem convidou e mantém o endereço canônico", async () => {
+      const preview = await (await request.get(`/negocios?indicacao=${referrerId}`, { headers: { "user-agent": "WhatsApp/2.23.20.0" } })).text();
+      const head = preview.slice(0, preview.indexOf("</head>"));
+      expect(head).toContain(`<meta property="og:title" content="${invitation}"/>`);
+      expect(head).toMatch(/<link rel="canonical" href="[^"?]*\/negocios"\/>/u);
+    });
+
     await test.step("o convite guarda a indicação no navegador", async () => {
       await page.goto(`/negocios?indicacao=${referrerId}&utm_source=whatsapp&utm_medium=indicacao&utm_campaign=convite-negocio`);
       await expect(pageObject(page).getByRole("main")).toBeVisible();
@@ -43,14 +55,30 @@ test("visitante chega pelo convite de um negócio, cria o seu e recebe o próxim
       await capture(page, testInfo, "00-visitante-chega-pelo-convite");
     });
 
+    await test.step("a faixa cita quem convidou, leva à busca e ao cadastro com a conta", async () => {
+      const banner = pageObject(page).getByRole("region", { name: invitation, exact: true });
+      const register = await waitForHydration(banner.getByRole("button", { name: "Cadastrar meu negócio", exact: true }));
+      await expect(register).toBeInViewport({ ratio: 1 });
+      await banner.getByRole("link", { name: "Procure pelo nome", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      const search = pageObject(page).getByRole("main").getByRole("searchbox", { name: "O que você procura?", exact: true });
+      await expect(search).toBeFocused();
+      await expect(search).toBeInViewport({ ratio: 1 });
+
+      await click(register);
+      const dialog = pageObject(page).getByRole("dialog");
+      await click(dialog.getByRole("button", { name: "Já tem conta? Fazer login", exact: true }));
+      await dialog.getByLabel("E-mail", { exact: true }).fill(userCredentials.email);
+      await dialog.getByLabel("Senha", { exact: true }).fill(userCredentials.password);
+      await click(dialog.getByRole("button", { name: "Entrar", exact: true }));
+      await expect(page).toHaveURL(/\/minha-conta\/perfis\/novo\?origem=catalogo&entrada=referral$/u);
+    });
+
     const businessName = `Bolos ${makeRandomString()}`;
     await test.step("o negócio criado pela pessoa indicada vê 2 de 5 passos e 10 pontos", async () => {
-      await authentication.login(userCredentials);
-      await page.goto("/minha-conta/perfis/novo?origem=catalogo");
       await waitForHydration(pageObject(page).getByLabel("Nome do negócio", { exact: true }));
       await pageObject(page).getByLabel("Nome do negócio", { exact: true }).fill(businessName);
       await pageObject(page).getByRole("textbox", { name: "Número de contato 1" }).fill("22988887777");
-      await pageObject(page).getByRole("checkbox", { name: "WhatsApp para contato 1" }).check();
       await capture(page, testInfo, "01-pessoa-indicada-cria-a-pagina");
       await click(pageObject(page).getByRole("button", { name: "Criar negócio", exact: true }));
       await expect(page).toHaveURL(/\/minha-conta\/perfis\/[^/]+\/concluido$/u);
@@ -77,6 +105,50 @@ test("visitante chega pelo convite de um negócio, cria o seu e recebe o próxim
     });
   }
   finally {
+    await Promise.all([referrerId, ...created].map(deleteProfileFixture));
+  }
+});
+
+test("visitante chega pelo convite, anuncia grátis e dá pontos a quem convidou", async ({
+  page, browser, authentication, userCredentials, verifiedUserCredentials, categoryFixture,
+}, testInfo) => {
+  const area = { categoryId: categoryFixture.category.id, subcategoryId: categoryFixture.subcategory.id };
+  const referrer = { title: `Trilhas ${makeRandomString()}` };
+  const referrerId = await createProfileFixture(verifiedUserCredentials, { ...referrer, description: "Guia de trilhas.", contacts: [{ number: "22999990000", isWhatsapp: true }], activityAreas: [area] });
+  const businessName = `Bolos ${makeRandomString()}`;
+  try {
+    await confirmDisposableEmail(userCredentials.email);
+    await authentication.login(userCredentials);
+    await page.goto(`/negocios?indicacao=${referrerId}`);
+    await page.goto("/publicar");
+    const createAdPage = new CreateAdPage(page);
+    await createAdPage.fillTitle(`Bolo ${makeRandomString()}`);
+    await createAdPage.selectCategory(categoryFixture.category.name);
+    await createAdPage.selectSubcategory(categoryFixture.subcategory.name);
+    await createAdPage.fillAdText("Bolo de cenoura com chocolate, por encomenda.");
+    await createAdPage.submit();
+    await pageObject(page).getByRole("textbox", { name: "Nome do anunciante" }).fill(businessName);
+    await pageObject(page).getByRole("textbox", { name: "Telefone 1" }).fill("22988887777");
+    await pageObject(page).getByRole("radio", { name: "Um negócio", exact: true }).check();
+    await click(pageObject(page).getByRole("button", { name: "Criar perfil", exact: true }));
+    await click(pageObject(page).getByRole("button", { name: "Publicar anúncio", exact: true }));
+    await expect(pageObject(page).getByRole("heading", { name: "Seu anúncio está publicado" })).toBeVisible();
+
+    await page.goto("/minha-conta/perfis");
+    await expect(pageObject(page).getByRole("region", { name: `Próximos passos de ${businessName}` }).getByText("10 pontos", { exact: true })).toBeVisible();
+    await capture(page, testInfo, "14-anunciou-pelo-convite");
+
+    const guide = await browser.newContext({ baseURL: new URL(page.url()).origin });
+    try {
+      const guidePage = await guide.newPage();
+      await loginUser(guidePage, verifiedUserCredentials);
+      await guidePage.goto("/minha-conta/perfis");
+      await expect(pageObject(guidePage).getByRole("region", { name: `Próximos passos de ${referrer.title}` }).getByText("10 pontos", { exact: true })).toBeVisible();
+    }
+    finally { await guide.close(); }
+  }
+  finally {
+    const created = (await listProfileFixtures(userCredentials)).map(profile => profile.id);
     await Promise.all([referrerId, ...created].map(deleteProfileFixture));
   }
 });

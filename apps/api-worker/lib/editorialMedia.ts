@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { editorialCallerDetails, type EditorialCaller } from "@tudomacae/editorial-media/caller";
 import type { EditorialPersistence } from "@tudomacae/editorial-persistence";
 import { createMediaCorrection } from "@tudomacae/editorial-media/mediaCorrection";
@@ -16,6 +16,7 @@ import type { MediaUploadReservation } from "@tudomacae/media/uploadReservation"
 import { createMediaReaderStore, createMediaRevisionStore, createMediaScan, createMediaUploadQueryReader } from "./db/editorialMedia";
 import { createMediaCorrectionTransact, createMediaIngestionIntents } from "./db/editorialMediaActivity";
 import { createMediaFinalizationStore, createMediaUploadReservationStore, createQuarantineCleanupStore } from "./db/editorialMediaUploads";
+import { sha256 } from "./sha256";
 
 /** Byte storage for quarantined uploads and sanitized Media; records never leave the editorial D1. */
 export interface MediaBytes {
@@ -37,7 +38,7 @@ export function createEditorialMedia(dependencies: { persistence: EditorialPersi
     revisions: createMediaMetadataRevision({ now, store: createMediaRevisionStore(persistence) }),
     search: createMediaSearch({ scan: createMediaScan(persistence) }),
     preparation: createMediaUploadPreparation({
-      now, reservationId: operationId => createHash("sha256").update(operationId).digest("hex"),
+      now, reservationId: sha256,
       store: createMediaUploadReservationStore(persistence), sign: bytes.sign,
     }),
     finalization: createMediaUploadFinalization({
@@ -58,7 +59,7 @@ export function createEditorialMediaOperations(dependencies: { persistence: Edit
   const now = dependencies.now ?? Date.now;
   const newId = dependencies.newId ?? randomUUID;
   const correction = createMediaCorrection({
-    now, fingerprint: value => createHash("sha256").update(JSON.stringify(value)).digest("hex"),
+    now, fingerprint: value => sha256(JSON.stringify(value)),
     transact: createMediaCorrectionTransact(persistence, { now, newId }),
   });
   return {

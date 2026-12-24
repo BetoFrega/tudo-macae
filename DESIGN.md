@@ -18,7 +18,7 @@ colors:
   cool-mist: "oklch(96.8% 0.007 247.896)"
   quiet-slate: "oklch(50% 0.046 257.417)"
   cool-line: "oklch(92.9% 0.013 255.508)"
-  focus-slate: "oklch(70.4% 0.04 256.788)"
+  focus-slate: "oklch(60% 0.04 256.788)"
   danger-red: "oklch(53.5% 0.235 27.325)"
   success-green: "oklch(30.936% 0.09324 136.737)"
 typography:
@@ -145,7 +145,7 @@ A paleta combina o Azul Macaé, elétrico e cívico, com o Branco Atlântico e n
 - **Névoa Fria:** ações secundárias, estados suaves e áreas de apoio.
 - **Ardósia Silenciosa:** texto secundário e metadados.
 - **Linha Fria:** bordas, divisores e campos.
-- **Ardósia de Foco:** anéis de foco que permanecem visíveis sem introduzir outra cor de marca.
+- **Ardósia de Foco:** anéis de foco opacos, com pelo menos 3:1 contra os fundos claros. A transparência derruba esse contraste.
 
 ### Tertiary
 
@@ -229,6 +229,7 @@ A geometria é suave sem ser infantil. Controles usam cantos de 6–8px, diálog
 - **Shape:** retângulos suavemente arredondados, normalmente com raio de 8px e alturas de 32, 36 ou 40px.
 - **Primary:** Azul Macaé, texto branco em negrito, borda secundária de 2px e padding horizontal de 16px.
 - **Hover / Focus:** redução tonal discreta no hover; foco usa borda e anel de 3px em Ardósia de Foco sem remover o outline sem substituto.
+- **Wrap:** a variante `wrap` quebra em linhas o rótulo que não cabe na tela, e a margem lateral não passa de 16px (12px no tamanho `sm`). Use-a quando o rótulo pode ser mais largo que uma tela de 320px com texto a 200%.
 - **Secondary / Ghost / Link:** neutros frios ou fundo transparente; links usam Azul Macaé e sublinhado apenas no hover.
 
 ### Chips
@@ -242,7 +243,7 @@ A geometria é suave sem ser infantil. Controles usam cantos de 6–8px, diálog
 - **Background:** Neutro Claro sobre o Branco Atlântico; superfícies modais usam Branco Puro.
 - **Shadow Strategy:** elevação ambiente baixa em repouso e Interactive Lift no hover quando o cartão é acionável.
 - **Border:** uma Linha Fria fina preserva o contorno em fundos claros.
-- **Internal Padding:** 24px como composição padrão; cartões de anúncio podem usar 16px em regiões densas.
+- **Internal Padding:** 24px como composição padrão, sem crescer nas laterais quando o texto aumenta; cartões de anúncio podem usar 16px em regiões densas.
 
 ### Business Directory Rows
 
@@ -251,8 +252,8 @@ As listas de negócios usam divisores horizontais, com avatar ao lado da identif
 ### Inputs / Fields
 
 - **Style:** fundo transparente, borda Linha Fria, raio de 8px, altura de 36px e padding horizontal de 12px.
-- **Focus:** borda Ardósia de Foco e anel externo translúcido de 3px.
-- **Error / Disabled:** vermelho semântico com anel translúcido; disabled reduz opacidade e impede interação.
+- **Focus:** borda Ardósia de Foco e anel externo opaco de 3px.
+- **Error / Disabled:** vermelho semântico, com anel opaco no foco; disabled reduz opacidade e impede interação.
 
 ### Navigation
 

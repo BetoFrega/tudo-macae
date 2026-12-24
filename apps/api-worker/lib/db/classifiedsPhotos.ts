@@ -3,9 +3,8 @@ import { z } from "zod";
 import { asBody } from "@tudomacae/classifieds-persistence/records";
 import { photoRecordSchema, photoUploadQuotaSchema, type PhotoStore, type PhotoOwner, type PhotoReader } from "@tudomacae/classifieds-photos";
 import type { ClassifiedsPersistence, StoredRecord } from "@tudomacae/classifieds-persistence";
-import { createPhotoPathPolicy } from "@tudomacae/classifieds-photos/paths";
-import { createHash } from "node:crypto";
 import { scheduleAdPhotoCleanup } from "./classifiedsAdCleanupJobs";
+import { photoPaths } from "./photoPaths";
 
 function stored<T>(parse: () => T): T {
   try {
@@ -21,7 +20,6 @@ const ownerSchema = z.looseObject({
   pendingImageUploadReservations: z.array(z.object({ path: z.string(), expiresAt: z.number().optional() })).default([]),
 });
 export function createD1PhotoStore(database: D1Database, persistence: ClassifiedsPersistence): PhotoStore {
-  const paths = createPhotoPathPolicy(async bytes => createHash("sha256").update(bytes).digest("hex"));
   function reader(read: ClassifiedsPersistence["read"], remember?: (record: StoredRecord) => void): PhotoReader {
     return {
       async owner(kind, id) {
@@ -48,7 +46,7 @@ export function createD1PhotoStore(database: D1Database, persistence: Classified
         const record = await read("retirement", path, namespace);
         if (!record) return null;
         const value = stored(() => photoRecordSchema.parse(record.body));
-        if (value.path !== path || !await paths.owns(value)) throw new StoredClassifiedsDataError(new TypeError("Referência de arquivo incoerente."));
+        if (value.path !== path || !await photoPaths.owns(value)) throw new StoredClassifiedsDataError(new TypeError("Referência de arquivo incoerente."));
         return value;
       },
     };

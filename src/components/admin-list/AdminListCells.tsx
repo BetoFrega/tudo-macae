@@ -31,6 +31,7 @@ export function ContactDetails({ phones }: { phones: string[] }) {
             href={`tel:${phone}`}
             className={`
               whitespace-nowrap
+              @max-2xs:whitespace-normal
               ${linkStyle}
             `}
           >

@@ -30,6 +30,13 @@ import {
   type MediaFormInput,
 } from "../mediaForm";
 
+/** Shows the whole chosen value on more lines when it is wider than the screen. */
+const wrappingSelect = `
+  min-h-9 max-w-full py-1.5 text-left wrap-anywhere whitespace-normal
+  data-[size=default]:h-auto
+  *:data-[slot=select-value]:line-clamp-none
+`;
+
 interface MediaMetadataFieldsProps {
   form: UseFormReturn<MediaFormInput>;
   fixedKind?: MediaKind;
@@ -55,7 +62,7 @@ export function MediaMetadataFields({
               <FormLabel>Espécie</FormLabel>
               <Select onValueChange={field.onChange} value={field.value}>
                 <FormControl>
-                  <SelectTrigger>
+                  <SelectTrigger className={wrappingSelect}>
                     <SelectValue placeholder="Selecione a espécie" />
                   </SelectTrigger>
                 </FormControl>
@@ -122,7 +129,7 @@ export function MediaMetadataFields({
               }}
             >
               <FormControl>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger className={wrappingSelect}><SelectValue /></SelectTrigger>
               </FormControl>
               <SelectContent>
                 {mediaOrigins.map(value => (
@@ -210,7 +217,7 @@ export function MediaMetadataFields({
                 <FormLabel>Fundamento de exibição</FormLabel>
                 <Select onValueChange={field.onChange} value={field.value}>
                   <FormControl>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger className={wrappingSelect}><SelectValue /></SelectTrigger>
                   </FormControl>
                   <SelectContent>
                     {(["license", ...(allowPermission ? ["permission" as const] : [])] as const).map(value => (

@@ -9,7 +9,7 @@ import { getCategoriesLive } from "@/features/categories/actions/getCategories";
 import { listAdsByUserUseCase } from "@/integrations/ads/use-cases/listAdsByUserUseCase";
 import { UserAdListClient } from "./UserAdListClient";
 import { removeUndefinedFields } from "@/lib/utils";
-import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
+import { classifiedsFailureReport } from "@tudomacae/classifieds-client/protocol";
 import { publicImageRuntimeContext } from "@/integrations/public-images/runtimeContext";
 import type { Category } from "@tudomacae/categories/model";
 
@@ -19,11 +19,11 @@ async function categoriesOrEmpty(): Promise<Category[]> {
     return await getCategoriesLive();
   }
   catch (error) {
-    if (!(error instanceof ClassifiedsRequestError && error.serverReportedFailure)) {
+    const { alreadyLogged, ...failure } = classifiedsFailureReport(error);
+    if (!alreadyLogged) {
       console.error(JSON.stringify({
         event: "ads.user_list.categories_read_failed", ...publicImageRuntimeContext(), outcome: "failed",
-        cause: error instanceof ClassifiedsRequestError ? error.code : "unexpected",
-        correlationId: error instanceof ClassifiedsRequestError ? error.requestId : crypto.randomUUID(),
+        ...failure,
         route: "/minha-conta/anuncios",
       }));
     }

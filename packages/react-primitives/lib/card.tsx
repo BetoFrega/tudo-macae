@@ -18,6 +18,7 @@ function Card({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
+/** Header, content and footer share a side padding that stops growing with the text, which leaves enlarged text more room. */
 function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -25,7 +26,7 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
       className={cn(
         `
           @container/card-header grid auto-rows-min grid-rows-[auto_auto]
-          items-start gap-2 px-6
+          items-start gap-2 px-[min(1.5rem,24px)]
           [.border-b]:pb-6
         `,
         className,
@@ -59,7 +60,7 @@ function CardContent({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-content"
-      className={cn("px-6", className)}
+      className={cn("px-[min(1.5rem,24px)]", className)}
       {...props}
     />
   );
@@ -70,7 +71,7 @@ function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card-footer"
       className={cn(`
-        flex items-center px-6
+        flex items-center px-[min(1.5rem,24px)]
         [.border-t]:pt-6
       `, className)}
       {...props}

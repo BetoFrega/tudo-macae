@@ -1,5 +1,3 @@
-import { createPhotoPathPolicy } from "@tudomacae/classifieds-photos/paths";
-import { createHash } from "node:crypto";
 import { z } from "zod";
 import { AdvertiserProfileAdministrationError } from "@tudomacae/advertiser-identity/administration";
 import type { IdentityDeletionInput, IdentityDeletionResult, IdentityDeletionStore } from "@tudomacae/advertiser-identity/identityDeletion";
@@ -8,6 +6,8 @@ import { IdentityCleanupBlocked, IdempotencyConflict, PersistenceConflict, type 
 import { stableJson } from "@tudomacae/classifieds-persistence/records";
 import { deletionNoticeFacts } from "./classifiedsModeration";
 import { allRecords, jsonValue, parseStored, profileData } from "./classifiedsSupport";
+import { sha256 } from "../sha256";
+import { photoPaths } from "./photoPaths";
 
 const adsSchema = z.object({
   title: z.string().default(""), status: z.string(), categoryId: z.string().default(""), subcategoryId: z.string().optional(),
@@ -56,8 +56,7 @@ export function createClassifiedsIdentityDeletionStore(dependencies: { persisten
     return { ...parseStored(resultSchema, receipt.result), replayed: true };
   }
   async function ownsProfilePhoto(profileId: string, photoPath: string | undefined) {
-    const paths = createPhotoPathPolicy(async bytes => createHash("sha256").update(bytes).digest("hex"));
-    return photoPath && await paths.owns({ ownerKind: "profile", ownerId: profileId, path: photoPath });
+    return photoPath && await photoPaths.owns({ ownerKind: "profile", ownerId: profileId, path: photoPath });
   }
   async function deleteOnce(input: IdentityDeletionInput, decide: DeletionDecision) {
     const prior = await replay(input);
@@ -66,7 +65,7 @@ export function createClassifiedsIdentityDeletionStore(dependencies: { persisten
     const current = await snapshot(input.id, time);
     const plan = decide(current);
     const noticeFacts = deletionNoticeFacts(current.profile, input.actorId, await dependencies.noticesReleased?.() === true);
-    const operationId = createHash("sha256").update(JSON.stringify([input.actorId, input.idempotencyKey, "photo"])).digest("hex");
+    const operationId = sha256(JSON.stringify([input.actorId, input.idempotencyKey, "photo"]));
     const ownsPhoto = await ownsProfilePhoto(input.id, current.profile?.photoPath);
     const result = { ...plan.result, photoCleanup: ownsPhoto ? { status: "scheduled" as const, operationId } : { status: "not_required" as const } };
     try {

@@ -1,6 +1,7 @@
 import { globSync, readFileSync } from "node:fs";
 import { defineConfig, mergeConfig } from "vitest/config";
 import ordinary from "./vitest.config.mts";
+import { jsonReportConfig } from "./vitest.shared.mts";
 
 const unit = mergeConfig(ordinary, {
   test: { exclude: ["**/*.integration.test.{ts,tsx}"] },
@@ -31,6 +32,7 @@ export default defineConfig({
     // Process and signal suites have short protocol timeouts. Unbounded file
     // parallelism can starve their child processes and fabricate failures.
     maxWorkers: 4,
+    ...jsonReportConfig,
     projects: [
       { ...unit, test: { ...unit.test, name: "isolated", include: stateful } },
       {

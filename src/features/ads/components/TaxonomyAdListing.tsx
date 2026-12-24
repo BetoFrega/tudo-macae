@@ -37,7 +37,7 @@ export function TaxonomyAdListing({
     >
       <AdPageHeading
         id={headingId}
-        className="mb-5 text-2xl font-semibold tracking-tight"
+        className="mb-5 text-2xl font-semibold tracking-tight wrap-anywhere"
         cursor={currentCursor}
         invalidCursor={adPage.invalidCursor === true}
       >

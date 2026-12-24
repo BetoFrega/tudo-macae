@@ -31,6 +31,7 @@ async function collect(config: string, env = process.env) {
 
 test.skipIf(inWorkers)("the application entrypoint collects only application journeys, while harness collections partition every case", async () => {
   const directory = await mkdtemp(join(tmpdir(), "playwright-collections-"));
+  const next = { ...process.env, E2E_RENDERER: "next" };
   try {
     const all = join(directory, "all.config.mts");
     await writeFile(all, `import app from ${JSON.stringify(resolve("tests/e2e/playwright.config.ts"))}; export default { ...app, testDir: ${JSON.stringify(resolve("tests/e2e"))}, testIgnore: [], globalSetup: undefined };`);
@@ -39,7 +40,7 @@ test.skipIf(inWorkers)("the application entrypoint collects only application jou
       collect("tests/e2e/playwright.harness.config.ts"),
       collect("tests/e2e/playwright.harness-app.config.ts"),
       collect(all),
-      collect("tests/e2e/playwright.full.config.ts"),
+      collect("tests/e2e/playwright.full.config.ts", next),
     ]);
     const [application, isolatedHarness, appHarness, complete, full] = collections.map((result) => {
       if (result.status === "rejected") throw result.reason;
@@ -54,7 +55,8 @@ test.skipIf(inWorkers)("the application entrypoint collects only application jou
     const partition = [...application, ...isolatedHarness, ...appHarness];
     expect(new Set(partition).size).toBe(partition.length);
     expect(partition.sort()).toEqual(complete);
-    expect(full).toEqual(complete);
+    // The full collection serves the Next renderer, where these journeys only skip themselves.
+    expect(full).toEqual(complete.filter(identity => !/^(admin\/moderation|business\/(claim|referral))\.spec\.ts: /.test(identity)));
   }
   finally { await rm(directory, { recursive: true, force: true }); }
 }, 30_000);

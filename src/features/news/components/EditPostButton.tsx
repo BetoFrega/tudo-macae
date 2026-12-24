@@ -15,11 +15,12 @@ export function EditPostButton() {
   return isAdmin || isEditor ? <EditPostLink /> : null;
 }
 
+/** Mounts only for those who edit: `useParams` suspends the static shell, which has no `Suspense` around this row. */
 function EditPostLink() {
   const { id } = useParams<{ id: string }>();
   return (
     <Button asChild variant="outline" className="min-h-11">
-      <Link href={`/redacao/materias/${id}`}>
+      <Link href={`/redacao/materias/${id}`} prefetch={false}>
         <Pencil className="size-4" />
         Editar post
       </Link>

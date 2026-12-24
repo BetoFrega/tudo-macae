@@ -17,8 +17,6 @@ const inputSchema = z.object({
   barrier: z.string().optional(),
   /** Live operators; any other actor is refused. */
   operators: z.array(z.string()).default(["editor", "other"]),
-  /** Public names of the identity owner. */
-  names: z.record(z.string(), z.string()).default({}),
   /** `distribute` composes the Worker synchronization over an in-memory index with the writer's version rules. */
   synchronization: z.enum(["confirmed", "unconfirmed", "throw", "distribute"]).default("confirmed"),
   index: z.enum(["bound", "absent", "throw"]).default("bound"),
@@ -140,10 +138,7 @@ async function run(input: FixtureInput, env: FixtureEnv, onRoundTrip: () => void
   const purged: string[][] = [];
   const blog = createEditorialBlog({
     persistence, now: () => input.now, newId: () => "new-post",
-    identity: {
-      isOperator: async id => input.operators.includes(id),
-      displayName: async id => input.names[id],
-    },
+    isOperator: async id => input.operators.includes(id),
     synchronize: input.synchronization === "distribute"
       ? createBlogSynchronization({ persistence: base, index: memoryIndex(input.index), cleanup: cleanup(input, base, purged), context: { environment: "test", release: "test" } })
       : async (id) => {

@@ -44,7 +44,14 @@ export interface ModerationNoticeFailure {
   at: number;
 }
 
-export type NoticeFailure = ClaimNoticeFailure | ModerationNoticeFailure;
+/** A receipt or decision that did not reach who reported, or an urgent report that did not reach an administrator. */
+export interface ReportNoticeFailure {
+  reported: { kind: ModerationTargetKind; title: string };
+  audience: "administrators" | "reporter";
+  at: number;
+}
+
+export type NoticeFailure = ClaimNoticeFailure | ModerationNoticeFailure | ReportNoticeFailure;
 
 export interface AdministratorDigestNews {
   /** Perfis created after `since`; the digest itself keeps only Negócios. */

@@ -41,10 +41,12 @@ function continuationTargets(continueUrl: AccountActionParameter) {
   const publication = continuationId(target, "publication");
   const ad = continuationId(target, "ad");
   const claim = continuationId(target, "claim");
+  const report = continuationId(target, "report");
   return {
     ...(publication ? { publication } : {}),
     ...(ad ? { ad } : {}),
     ...(claim ? { claim } : {}),
+    ...(report ? { report } : {}),
   };
 }
 

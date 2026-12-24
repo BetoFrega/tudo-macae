@@ -1,4 +1,4 @@
-import type { AdministratorDigest, ClaimNoticeFailure, ModerationNoticeFailure, NoticeFailure } from "@tudomacae/advertiser-identity/administratorDigest";
+import type { AdministratorDigest, ClaimNoticeFailure, ModerationNoticeFailure, NoticeFailure, ReportNoticeFailure } from "@tudomacae/advertiser-identity/administratorDigest";
 import { reportCategories } from "@tudomacae/advertiser-identity/contentReport";
 import { escapeHtml, type BusinessClaimMail } from "./businessClaimMail";
 
@@ -21,11 +21,17 @@ const undeliveredModeration: Record<ModerationNoticeFailure["audience"], (title:
   administrators: title => `O aviso de um pedido de revisão sobre ${title} não chegou a algum administrador.`,
   owner: title => `O aviso da decisão sobre ${title} não chegou ao dono.`,
 };
+const undeliveredReport: Record<ReportNoticeFailure["audience"], (title: string) => string> = {
+  administrators: title => `O aviso de uma denúncia urgente sobre ${title} não chegou a algum administrador.`,
+  reporter: title => `Um aviso sobre a denúncia de ${title} não chegou a quem denunciou.`,
+};
 const claims = { text: "Ver os pedidos", path: "/admin/reivindicacoes" };
 const history = { text: "Ver o histórico", path: "/admin/historico" };
 
 function failureLine(failure: NoticeFailure): Line {
-  if ("moderated" in failure) return { text: undeliveredModeration[failure.audience](oneLine(failure.moderated.title, failure.moderated.kind === "ad" ? "um anúncio" : "um negócio")), path: history.path };
+  const named = ({ kind, title }: { kind: "business" | "ad"; title: string }) => oneLine(title, kind === "ad" ? "um anúncio" : "um negócio");
+  if ("moderated" in failure) return { text: undeliveredModeration[failure.audience](named(failure.moderated)), path: history.path };
+  if ("reported" in failure) return { text: undeliveredReport[failure.audience](named(failure.reported)), path: history.path };
   return { text: undelivered[failure.audience](oneLine(failure.businessTitle, "um negócio")), path: `/admin/perfis/${encodeURIComponent(failure.businessId)}` };
 }
 
@@ -37,7 +43,7 @@ function sectionsOf({ businesses, ads, noticeFailures, openReports }: Administra
       lines: businesses.map(({ id, title, claimable }) => ({ text: `${oneLine(title, "Negócio sem nome")}${claimable ? " (reivindicável)" : ""}`, path: `/admin/perfis/${encodeURIComponent(id)}` })) },
     { heading: counted(ads.length, "Anúncio novo", "Anúncios novos"), list: { text: "Ver todos os anúncios", path: "/admin/anuncios" },
       lines: ads.map(({ id, title, slug }) => ({ text: oneLine(title, "Anúncio sem título"), path: `/anuncio/${encodeURIComponent(id)}/${encodeURIComponent(slug || "-")}` })) },
-    { heading: counted(noticeFailures.length, "aviso não enviado", "avisos não enviados"), list: noticeFailures.every(failure => "moderated" in failure) ? history : claims,
+    { heading: counted(noticeFailures.length, "aviso não enviado", "avisos não enviados"), list: noticeFailures.some(failure => "businessId" in failure) ? claims : history,
       lines: noticeFailures.map(failureLine) },
   ].filter(section => section.lines.length > 0);
 }

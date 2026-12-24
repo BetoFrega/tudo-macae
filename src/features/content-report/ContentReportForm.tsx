@@ -1,15 +1,16 @@
 "use client";
 
 import { unstable_rethrow } from "next/navigation";
-import { useId, useRef, useState } from "react";
-import { reportTextLimit, type ReportCategory } from "@tudomacae/advertiser-identity/contentReport";
+import { startTransition, useEffect, useId, useRef, useState } from "react";
+import { reportTextLimit } from "@tudomacae/advertiser-identity/contentReport";
 import type { ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
 import { Button } from "@tudomacae/react-primitives/button";
 import { Input } from "@tudomacae/react-primitives/input";
 import { Label } from "@tudomacae/react-primitives/label";
 import { Textarea } from "@tudomacae/react-primitives/textarea";
 import { submitAnonymousReport, submitIdentifiedReport } from "./actions";
-import { CategoryGuidance, CategoryOptions, ModeOptions, ReportAccountStep, type ReportAccount, type ReportMode } from "./ContentReportFields";
+import { CategoryGuidance, CategoryOptions, ModeOptions, ReportAccountStep, type ReportAccount } from "./ContentReportFields";
+import { keepReportDraft, takeReportDraft, type ReportAnswers } from "./reportDraft";
 
 type Field = "category" | "mode" | "name" | "text";
 const messages: Record<Field, string> = { category: "Escolha o que aconteceu.", mode: "Escolha como enviar.", name: "Informe seu nome.", text: "Conte o que aconteceu." };
@@ -53,7 +54,7 @@ function TextField({ id, value, error, onChange }: TextInputProps) {
   );
 }
 
-function missingField({ category, mode, name, text }: { category: ReportCategory | undefined; mode: ReportMode | undefined; name: string; text: string }): Field | undefined {
+function missingField({ category, mode, name, text }: ReportAnswers): Field | undefined {
   if (!category) return "category";
   if (!mode) return "mode";
   if (mode === "identified" && !name.trim()) return "name";
@@ -62,18 +63,29 @@ function missingField({ category, mode, name, text }: { category: ReportCategory
 
 export function ContentReportForm({ kind, id, account }: { kind: ModerationTargetKind; id: string; account: ReportAccount | null }) {
   const fieldId = useId();
-  const [category, setCategory] = useState<ReportCategory>();
-  const [mode, setMode] = useState<ReportMode>();
-  const [name, setName] = useState("");
-  const [text, setText] = useState("");
+  const [answers, setAnswers] = useState<ReportAnswers>({ category: undefined, mode: undefined, name: "", text: "" });
+  const { category, mode, name, text } = answers;
   const [invalid, setInvalid] = useState<Field>();
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
+  const [submissionId] = useState(() => crypto.randomUUID());
   const form = useRef<HTMLFormElement>(null);
   const blocked = mode === "identified" && account?.emailVerified !== true;
 
+  // The server cannot see the draft, so it returns after the first render.
+  useEffect(() => {
+    const draft = takeReportDraft(kind, id);
+    if (draft) startTransition(() => setAnswers(draft));
+  }, [kind, id]);
+
+  /** A corrected answer takes its message away. */
+  const answer = <Name extends Field>(field: Name) => (value: ReportAnswers[Name]) => {
+    setAnswers(current => ({ ...current, [field]: value }));
+    setInvalid(current => (current === field ? undefined : current));
+  };
+
   async function send() {
-    const missing = missingField({ category, mode, name, text });
+    const missing = missingField(answers);
     setInvalid(missing);
     setError("");
     if (missing) {
@@ -81,7 +93,7 @@ export function ContentReportForm({ kind, id, account }: { kind: ModerationTarge
       return;
     }
     setSending(true);
-    const report = { kind, id, category, text };
+    const report = { submissionId, kind, id, category, text };
     const result = await (mode === "identified" ? submitIdentifiedReport({ ...report, name }) : submitAnonymousReport(report))
       .catch((failure: unknown) => {
         unstable_rethrow(failure);
@@ -100,23 +112,23 @@ export function ContentReportForm({ kind, id, account }: { kind: ModerationTarge
     <form
       ref={form}
       noValidate
-      className="mt-8 space-y-8"
+      className="ph-no-capture mt-8 space-y-8"
       onSubmit={(event) => {
         event.preventDefault();
         void send();
       }}
     >
-      <CategoryOptions value={category} onChange={setCategory} describedBy={described("category")} />
+      <CategoryOptions value={category} onChange={answer("category")} describedBy={described("category")} />
       <FieldError id={`${fieldId}-category-error`} message={errorOf("category")} />
-      {category && <CategoryGuidance category={category} />}
-      <ModeOptions value={mode} onChange={setMode} describedBy={described("mode")} />
+      <CategoryGuidance category={category} />
+      <ModeOptions value={mode} onChange={answer("mode")} describedBy={described("mode")} />
       <FieldError id={`${fieldId}-mode-error`} message={errorOf("mode")} />
       {blocked
-        ? <ReportAccountStep account={account} />
+        ? <ReportAccountStep account={account} kind={kind} id={id} onLeave={() => keepReportDraft({ kind, id, ...answers })} />
         : (
             <>
-              {mode === "identified" && <NameField id={`${fieldId}-name`} value={name} error={errorOf("name")} onChange={setName} />}
-              <TextField id={`${fieldId}-text`} value={text} error={errorOf("text")} onChange={setText} />
+              {mode === "identified" && <NameField id={`${fieldId}-name`} value={name} error={errorOf("name")} onChange={answer("name")} />}
+              <TextField id={`${fieldId}-text`} value={text} error={errorOf("text")} onChange={answer("text")} />
               {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
               <Button type="submit" className="min-h-11" disabled={sending}>{sending ? "Enviando…" : "Enviar denúncia"}</Button>
             </>

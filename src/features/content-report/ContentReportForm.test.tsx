@@ -7,7 +7,10 @@ import { ContentReportForm } from "./ContentReportForm";
 const actions = vi.hoisted(() => ({ submitAnonymousReport: vi.fn(), submitIdentifiedReport: vi.fn() }));
 vi.mock("./actions", () => actions);
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }), unstable_rethrow: vi.fn() }));
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  sessionStorage.clear();
+});
 
 const form = (account: { emailVerified: boolean } | null) => <ContentReportForm kind="ad" id="bike" account={account} />;
 const send = () => screen.getByRole("button", { name: "Enviar denúncia" });
@@ -20,6 +23,7 @@ test("each missing answer is named and focused, and a refusal keeps what was wri
   expect(screen.getByRole("alert")).toHaveTextContent("Escolha o que aconteceu.");
   expect(screen.getByRole("radio", { name: "Suspeita de golpe" })).toHaveFocus();
   await user.click(screen.getByRole("radio", { name: "Suspeita de golpe" }));
+  expect(screen.queryByRole("alert")).toBeNull();
   await user.click(screen.getByRole("radio", { name: /Sem me identificar/u }));
   await user.click(send());
   expect(screen.getByLabelText("O que está errado?")).toHaveFocus();
@@ -29,7 +33,9 @@ test("each missing answer is named and focused, and a refusal keeps what was wri
   await user.click(send());
   expect(await screen.findByText("Tente de novo mais tarde.")).toBeVisible();
   await user.click(send());
-  expect(actions.submitAnonymousReport).toHaveBeenLastCalledWith({ kind: "ad", id: "bike", category: "fraud", text: "Pediu depósito" });
+  const [[sent], [repeated]] = actions.submitAnonymousReport.mock.calls as [[{ submissionId: string }], [{ submissionId: string }]];
+  expect(repeated.submissionId).toBe(sent.submissionId);
+  expect(actions.submitAnonymousReport).toHaveBeenLastCalledWith({ submissionId: expect.any(String) as string, kind: "ad", id: "bike", category: "fraud", text: "Pediu depósito" });
 });
 
 test("sending with identification needs an account with a confirmed address, and the answers wait for it", async () => {
@@ -40,12 +46,31 @@ test("sending with identification needs an account with a confirmed address, and
   await user.click(screen.getByRole("radio", { name: /Com meu nome e e-mail/u }));
   expect(screen.getByRole("button", { name: "Entrar ou criar conta" })).toBeVisible();
   view.rerender(form({ emailVerified: false }));
-  expect(screen.getByRole("link", { name: "Confirmar e-mail" })).toHaveAttribute("href", "/minha-conta/verificar-email");
+  expect(screen.getByRole("link", { name: "Confirmar e-mail" })).toHaveAttribute("href", "/minha-conta/verificar-email?report=ad-bike");
   expect(screen.queryByRole("button", { name: "Enviar denúncia" })).toBeNull();
 
   view.rerender(form({ emailVerified: true }));
   await user.type(screen.getByLabelText("Seu nome"), "Ana");
   await user.type(screen.getByLabelText("O que está errado?"), "Sou eu");
   await user.click(send());
-  expect(actions.submitIdentifiedReport).toHaveBeenCalledWith({ kind: "ad", id: "bike", category: "intimate", text: "Sou eu", name: "Ana" });
+  expect(actions.submitIdentifiedReport).toHaveBeenCalledWith({ submissionId: expect.any(String) as string, kind: "ad", id: "bike", category: "intimate", text: "Sou eu", name: "Ana" });
+});
+
+test("leaving to confirm the address keeps the answers for the return, once and for the same content", async () => {
+  const user = userEvent.setup();
+  const first = render(form({ emailVerified: false }));
+  await user.click(screen.getByRole("radio", { name: /Sem me identificar/u }));
+  await user.type(screen.getByLabelText("O que está errado?"), "Sou eu");
+  await user.click(screen.getByRole("radio", { name: /Com meu nome e e-mail/u }));
+  const link = screen.getByRole("link", { name: "Confirmar e-mail" });
+  link.addEventListener("click", event => event.preventDefault());
+  await user.click(link);
+  first.unmount();
+
+  const back = render(form({ emailVerified: true }));
+  expect(await screen.findByLabelText("O que está errado?")).toHaveValue("Sou eu");
+  expect(screen.getByRole("radio", { name: /Com meu nome e e-mail/u })).toBeChecked();
+  back.unmount();
+  render(form({ emailVerified: true }));
+  expect(screen.getByLabelText("O que está errado?")).toHaveValue("");
 });

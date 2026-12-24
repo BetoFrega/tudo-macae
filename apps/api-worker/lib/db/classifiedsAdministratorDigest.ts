@@ -16,6 +16,7 @@ const digestSchema = z.object({ checkedThrough: z.number() });
 const failureSchema = z.union([
   z.object({ businessId: z.string(), businessTitle: z.string(), audience: z.enum(["administrators", "claimant", "owner"]), at: z.number() }),
   z.object({ moderated: z.object({ kind: z.enum(["business", "ad"]), title: z.string() }), audience: z.enum(["administrators", "owner"]), at: z.number() }),
+  z.object({ reported: z.object({ kind: z.enum(["business", "ad"]), title: z.string() }), audience: z.enum(["administrators", "reporter"]), at: z.number() }),
 ]);
 const adSchema = z.object({
   title: z.string().default(""), slug: z.string().default(""), createdAt: z.number(), publishedAt: z.number().optional(),
@@ -50,7 +51,7 @@ export function createClassifiedsAdministratorDigestStore(persistence: Classifie
         // The digest links to the public page, which a hidden Anúncio does not have.
         every({ kind: "ad", completedPublication: true, publiclyVisible: true }),
         every({ kind: "audit", namespace: failureNamespace }),
-        readBusinessCatalogSnapshot(() => readOpenReports(persistence)),
+        readOpenReports(persistence),
       ]);
       return {
         profiles,

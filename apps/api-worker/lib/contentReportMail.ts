@@ -14,6 +14,7 @@ function content(notice: ContentReportNotice, publicOrigin: string): { title: st
   if (notice.event === "urgent") return { title: `Denúncia urgente no Tudo Macaé: ${reportCategories[notice.category].label}`, lines: [
     `Chegou uma denúncia sobre ${what}.`,
     ...(notice.hidden ? ["O conteúdo já saiu do site até você decidir."] : []),
+    ...(notice.hideFailed ? ["O conteúdo continua no site, porque a ocultação automática falhou. Confira agora."] : []),
     `Leia e decida: ${new URL("/admin/denuncias", publicOrigin).href}`] };
   if (notice.event === "received") return { title: "Recebemos sua denúncia no Tudo Macaé", lines: [
     `Recebemos sua denúncia sobre ${what}.`, "Nossa equipe vai analisar. Você recebe a decisão neste e-mail.", "Quem publicou o conteúdo não recebe seu nome, seu contato nem o seu texto."] };

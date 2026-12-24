@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { QueueDecisions } from "@/components/admin-list/QueueDecisions";
 import { OpenReportList } from "@/features/content-report/OpenReportList";
 import { readOpenReports } from "@/features/content-report/openReports";
 
@@ -14,7 +15,9 @@ export default async function AdminReportsPage() {
           Para tirar um conteúdo do site, abra e oculte. Depois volte aqui e registre a decisão. Quem se identificou recebe a decisão e o motivo por e-mail.
         </p>
       </div>
-      {groups.length === 0 ? <p role="status">Nenhuma denúncia esperando decisão.</p> : <OpenReportList groups={groups} readAt={readAt} />}
+      <QueueDecisions>
+        {groups.length === 0 ? <p>Nenhuma denúncia esperando decisão.</p> : <OpenReportList groups={groups} readAt={readAt} />}
+      </QueueDecisions>
     </div>
   );
 }

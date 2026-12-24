@@ -6,6 +6,8 @@ import type { ReactNode } from "react";
 import { reportCategories, type ReportCategory } from "@tudomacae/advertiser-identity/contentReport";
 import { Button } from "@tudomacae/react-primitives/button";
 import { useLoginModal } from "@/features/authentication/LoginModalContext";
+import { reportContinuation } from "./reportPath";
+import type { ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
 
 export type ReportMode = "anonymous" | "identified";
 export interface ReportAccount { emailVerified: boolean }
@@ -76,17 +78,17 @@ const guidance: Partial<Record<ReportCategory, ReactNode>> = {
   ),
 };
 
-export function CategoryGuidance({ category }: { category: ReportCategory }) {
-  return guidance[category]
-    ? (
-        <p
-          role="status"
-          className="rounded-md bg-muted px-3 py-2"
-        >
+/** The region stays mounted, because a screen reader may miss one that arrives already filled. */
+export function CategoryGuidance({ category }: { category: ReportCategory | undefined }) {
+  return (
+    <div role="status" className="empty:hidden">
+      {category && guidance[category] && (
+        <p className="rounded-md bg-muted px-3 py-2">
           {guidance[category]}
         </p>
-      )
-    : null;
+      )}
+    </div>
+  );
 }
 
 export function ModeOptions({ value, onChange, describedBy }: { value: ReportMode | undefined; onChange: (value: ReportMode) => void; describedBy: string | undefined }) {
@@ -106,13 +108,13 @@ export function ModeOptions({ value, onChange, describedBy }: { value: ReportMod
 }
 
 /** The answers above stay on the page while the person signs in. */
-export function ReportAccountStep({ account }: { account: ReportAccount | null }) {
+export function ReportAccountStep({ account, kind, id, onLeave }: { account: ReportAccount | null; kind: ModerationTargetKind; id: string; onLeave: () => void }) {
   const { openLoginModal } = useLoginModal();
   const router = useRouter();
   if (account) return (
     <div className="space-y-3">
-      <p>Confirme seu e-mail para enviar com identificação. É nele que você recebe a decisão.</p>
-      <Button asChild className="min-h-11"><Link href="/minha-conta/verificar-email">Confirmar e-mail</Link></Button>
+      <p>Confirme seu e-mail para enviar com identificação. É nele que você recebe a decisão. Suas respostas ficam guardadas nesta aba.</p>
+      <Button asChild className="min-h-11"><Link href={`/minha-conta/verificar-email?report=${encodeURIComponent(reportContinuation(kind, id))}`} onClick={onLeave}>Confirmar e-mail</Link></Button>
     </div>
   );
   return (

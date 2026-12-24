@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { ModerationError, moderationTargetSchema, type ModerationAudit, type ModerationResult, type ModerationTarget, type ModerationTargetKind } from "./moderation";
+import type { ModerationHide } from "@tudomacae/ads/types";
+import { isHideConcealed, ModerationError, moderationTargetSchema, type ModerationAudit, type ModerationNotice, type ModerationResult, type ModerationTarget, type ModerationTargetKind } from "./moderation";
 
 export type ReportCategory = "fraud" | "prohibited" | "incorrect" | "spam" | "other" | "intimate" | "violence_against_women" | "child_safety";
 interface ReportCategoryRule {
@@ -30,13 +31,19 @@ const reportRetentionMs = 180 * day;
 /** Law 15.211/2025, article 27: six months, whichever months they are. */
 const childSafetyRetentionMs = 184 * day;
 
+export const reportsPerDecision = 100;
+
 export const anonymousReportSchema = moderationTargetSchema.extend({
+  /** One per filled form, so sending it again after a lost answer finds the report instead of repeating it. */
+  submissionId: z.uuid(),
   category: z.enum(Object.keys(reportCategories) as [ReportCategory, ...ReportCategory[]], "Escolha o que aconteceu."),
   text: z.string().trim().min(1, "Conte o que aconteceu.").max(reportTextLimit, `Use até ${reportTextLimit} caracteres.`),
 });
 export const identifiedReportSchema = anonymousReportSchema.extend({ name: z.string().trim().min(1, "Informe seu nome.").max(120, "Use até 120 caracteres no nome.") });
 export const closeReportsSchema = moderationTargetSchema.extend({
-  reports: z.array(z.string().min(1).max(128)).min(1).max(100),
+  reports: z.array(z.string().min(1).max(128)).min(1).max(reportsPerDecision),
+  /** What the administrator saw: the outcome told to people must be the one the button named. */
+  state: z.enum(["visible", "hidden", "removed"]),
   reason: z.string().trim().min(1, "Informe o motivo.").max(500, "Use até 500 caracteres no motivo."),
 });
 export type AnonymousReportInput = z.input<typeof anonymousReportSchema>;
@@ -68,17 +75,20 @@ export function reportedContentState(target: ModerationTarget | null): ReportedC
   return !target || target.trashed ? "removed" : "visible";
 }
 
+export interface ReportClosure { reports: StoredContentReport[]; moderation?: ModerationHide; audit?: ModerationAudit }
 export interface ContentReportStore {
-  /** Reads the content and stores the report in one commit. */
-  submit(ref: Reference, create: (target: ModerationTarget | null) => ContentReport): Promise<void>;
+  /** Reads the content and stores the report in one commit. Resolves with the report already stored under `id`, if any, and then changes nothing. */
+  submit(ref: Reference, id: string, create: (target: ModerationTarget | null) => ContentReport): Promise<StoredContentReport | null>;
   /** Every report of one content still kept, open or closed. */
   ofTarget(ref: Reference): Promise<StoredContentReport[]>;
   open(): Promise<{ report: StoredContentReport; state: ReportedContentState }[]>;
-  /** Replaces the named reports and records the audit in one commit. */
-  close(ref: Reference, ids: string[], decide: (target: ModerationTarget | null, reports: StoredContentReport[]) => { reports: StoredContentReport[]; audit: ModerationAudit }): Promise<void>;
+  /** The most reports one `close` accepts. */
+  closeLimit: number;
+  /** Replaces the named reports, and the hide and the audit when given, in one commit. Resolves with the audit's history id. */
+  close(ref: Reference, ids: string[], decide: (target: ModerationTarget | null, reports: StoredContentReport[]) => ReportClosure): Promise<string | null>;
 }
 export type ContentReportNotice = Reference & { title: string } & (
-  | { event: "urgent"; category: ReportCategory; hidden: boolean }
+  | { event: "urgent"; category: ReportCategory; hidden: boolean; /** The immediate hide was due and did not happen. */ hideFailed?: true }
   | { event: "received"; accountId: string }
   | { event: "decided"; accountId: string; outcome: ReportOutcome; reason: string }
 );
@@ -111,6 +121,29 @@ function groupOpen(entries: Awaited<ReturnType<ContentReportStore["open"]>>, ema
   return [...groups.values()].sort((left, right) => (deadline(left) === deadline(right) ? 0 : deadline(left) - deadline(right)));
 }
 
+function receivedNotices(content: Reference & { title: string }, category: ReportCategory, accountId: string | undefined, hiding: { hidden: boolean; hideFailed?: true }): ContentReportNotice[] {
+  return [
+    ...(reportCategories[category].urgent ? [{ ...content, event: "urgent" as const, category, ...hiding }] : []),
+    ...(accountId ? [{ ...content, event: "received" as const, accountId }] : []),
+  ];
+}
+
+const isSameReport = (stored: StoredContentReport, { kind, id, category }: z.output<typeof anonymousReportSchema>, accountId: string | undefined) =>
+  !stored.closed && stored.targetKind === kind && stored.targetId === id && stored.category === category && stored.reporter?.accountId === accountId;
+
+const closed = (report: StoredContentReport, at: number, outcome: ReportOutcome): StoredContentReport =>
+  ({ ...report, closed: { at, outcome }, expiresAt: at + (report.category === "child_safety" ? childSafetyRetentionMs : reportRetentionMs) });
+
+/** The administrator's decision on content a report hid: its reason replaces the precaution, and the owner hears it unless the law forbids. */
+function confirmHide(ref: Reference, target: ModerationTarget | null, reason: string) {
+  if (!target?.moderation?.preventive) return null;
+  const { preventive: _decided, ...hide } = target.moderation;
+  const moderation: ModerationHide = { ...hide, reason };
+  const concealed = isHideConcealed(moderation, target.businessModeration);
+  const notice = concealed || !target.ownerId ? undefined : { audience: "owner" as const, event: "confirmed" as const, ownerId: target.ownerId, title: target.title, reason, rule: moderation.rule, ...ref };
+  return { moderation, notice, audit: { rule: moderation.rule, ownerNotified: notice !== undefined, ...(concealed ? { noticeWithheld: true as const } : {}) } };
+}
+
 /**
  * Anyone may report a public Negócio or Anúncio. An anonymous report gets no answer; an identified one is the formal
  * notification of Decree 8.771, articles 16-D and 16-E, and gets a receipt and the decision. A report never hides
@@ -122,36 +155,41 @@ export function createContentReports(dependencies: {
   released(): Promise<boolean>;
   /** Spends one submission of the account, or of the visitor's network without one; false when none is left. */
   admit(accountId?: string): Promise<boolean>;
-  /** Hides until an administrator decides; `null` when hiding is not available or the content is already hidden. */
+  /** Hides until an administrator decides, or finds it already hidden; `null` when hiding is not available. */
   hide(ref: Reference): Promise<ModerationResult | null>;
   accounts(ids: string[]): Promise<Map<string, { email: string }>>;
   notify(notices: ContentReportNotice[]): Promise<void>;
+  notifyOwner(notices: ModerationNotice[]): Promise<void>;
 }) {
   const { store, now } = dependencies;
 
-  /** Repeating a notification an administrator already refused must not take the content down again. */
+  /** Content on the site after a decision on this account's report was kept or restored by an administrator, so the same account must not take it down again. */
   async function mayHide(ref: Reference, category: ReportCategory, accountId: string | undefined) {
     if (category !== "intimate" || !accountId) return false;
-    return !(await store.ofTarget(ref)).some(report => report.category === "intimate" && report.closed?.outcome === "kept" && report.reporter?.accountId === accountId);
+    return !(await store.ofTarget(ref)).some(report => report.category === "intimate" && report.closed && report.closed.outcome !== "removed" && report.reporter?.accountId === accountId);
+  }
+
+  async function admit(accountId: string | undefined) {
+    if (!await dependencies.released()) throw new ModerationError("unavailable");
+    if (!await dependencies.admit(accountId)) throw new ModerationError("limit");
   }
 
   async function submit(value: z.output<typeof anonymousReportSchema>, reporter?: { accountId: string; name: string }): Promise<{ hidden: ModerationResult | null }> {
-    if (!await dependencies.released()) throw new ModerationError("unavailable");
-    if (!await dependencies.admit(reporter?.accountId)) throw new ModerationError("limit");
-    const { category, text, kind, id } = value;
+    const { category, text, kind, id, submissionId } = value;
     const ref = { kind, id };
-    const hides = await mayHide(ref, category, reporter?.accountId);
+    const accountId = reporter?.accountId;
+    await admit(accountId);
+    const hides = await mayHide(ref, category, accountId);
     let title = "";
-    await store.submit(ref, (target) => {
+    const repeated = await store.submit(ref, submissionId, (target) => {
       if (!target || target.personal || reportedContentState(target) !== "visible") throw new ModerationError("not-found");
       title = target.title;
       return { targetKind: kind, targetId: id, title, category, text, createdAt: now(), ...(reporter ? { reporter } : {}) };
     });
+    if (repeated && !isSameReport(repeated, value, accountId)) throw new ModerationError("changed");
     const hidden = hides ? await dependencies.hide(ref) : null;
-    await dependencies.notify([
-      ...(reportCategories[category].urgent ? [{ ...ref, title, event: "urgent" as const, category, hidden: hidden !== null }] : []),
-      ...(reporter ? [{ ...ref, title, event: "received" as const, accountId: reporter.accountId }] : []),
-    ]);
+    if (repeated) return { hidden };
+    await dependencies.notify(receivedNotices({ ...ref, title }, category, accountId, { hidden: hidden !== null, ...(hides && !hidden ? { hideFailed: true } : {}) }));
     return { hidden };
   }
 
@@ -168,26 +206,40 @@ export function createContentReports(dependencies: {
       const ids = new Set(entries.flatMap(({ report }) => (report.reporter ? [report.reporter.accountId] : [])));
       return groupOpen(entries, ids.size ? await dependencies.accounts([...ids]) : new Map());
     },
-    /** Ends the named reports with what the content is now: the administrator hides it first, or keeps it. */
+    /** Ends the named reports with what the content is now: the administrator hides it first, or keeps it. A failure midway leaves the later reports open. */
     async close(actor: { uid: string; admin: boolean }, input: unknown): Promise<{ closed: number }> {
       if (!actor.admin) throw new ModerationError("forbidden");
-      const { reports: ids, reason, kind, id } = closeReportsSchema.parse(input);
+      const { reports: ids, reason, state: shown, kind, id } = closeReportsSchema.parse(input);
       const ref = { kind, id };
-      let notices: ContentReportNotice[] = [];
-      await store.close(ref, ids, (target, reports) => {
-        if (reports.length !== ids.length || reports.some(report => report.closed)) throw new ModerationError("changed");
-        const at = now();
-        const state = reportedContentState(target);
-        const outcome: ReportOutcome = state === "visible" ? "kept" : state;
-        const title = target?.title ?? reports[0]!.title;
-        const accounts = new Set(reports.flatMap(report => (report.reporter ? [report.reporter.accountId] : [])));
-        notices = [...accounts].map(accountId => ({ ...ref, title, event: "decided", accountId, outcome, reason }));
-        return {
-          reports: reports.map(report => ({ ...report, closed: { at, outcome }, expiresAt: at + (report.category === "child_safety" ? childSafetyRetentionMs : reportRetentionMs) })),
-          audit: { operation: "close_reports", actorId: actor.uid, targetKind: kind, targetId: id, title, reason, ownerNotified: false, at },
-        };
-      });
-      await dependencies.notify(notices);
+      const at = now();
+      const told = new Map<string, ContentReportNotice>();
+      const ownerNotices: ModerationNotice[] = [];
+
+      async function closeSome(some: string[], first: boolean) {
+        let committed: { accounts: string[]; title: string; ownerNotice: ModerationNotice | undefined } | undefined;
+        const outcome: ReportOutcome = shown === "visible" ? "kept" : shown;
+        const auditId = await store.close(ref, some, (target, reports) => {
+          const open = reports.filter(report => !report.closed);
+          if (reportedContentState(target) !== shown || open.length !== some.length) throw new ModerationError("changed");
+          const title = target?.title ?? reports[0]!.title;
+          const confirmed = first ? confirmHide(ref, target, reason) : null;
+          committed = { title, accounts: reports.flatMap(report => (report.reporter ? [report.reporter.accountId] : [])), ownerNotice: confirmed?.notice };
+          return {
+            reports: reports.map(report => closed(report, at, outcome)),
+            ...(confirmed ? { moderation: confirmed.moderation } : {}),
+            ...(first ? { audit: { operation: "close_reports", actorId: actor.uid, targetKind: kind, targetId: id, title, reason, ownerNotified: false, at, ...confirmed?.audit } } : {}),
+          };
+        });
+        const { accounts, title, ownerNotice } = committed!;
+        for (const accountId of accounts) told.set(accountId, { ...ref, title, event: "decided", accountId, outcome, reason });
+        if (ownerNotice) ownerNotices.push({ ...ownerNotice, ...(auditId ? { auditId } : {}) });
+      }
+      try {
+        for (let start = 0; start < ids.length; start += store.closeLimit) await closeSome(ids.slice(start, start + store.closeLimit), start === 0);
+      }
+      finally {
+        await Promise.all([dependencies.notify([...told.values()]), dependencies.notifyOwner(ownerNotices)]);
+      }
       return { closed: ids.length };
     },
   };

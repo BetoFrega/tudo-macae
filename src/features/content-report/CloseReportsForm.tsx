@@ -1,19 +1,29 @@
 "use client";
 
 import { useId, useState } from "react";
-import type { OpenReportGroup } from "@tudomacae/advertiser-identity/contentReport";
+import { reportsPerDecision, type OpenReportGroup } from "@tudomacae/advertiser-identity/contentReport";
 import { Button } from "@tudomacae/react-primitives/button";
+import { useAnnounceDecision } from "@/components/admin-list/QueueDecisions";
 import { ReasonField } from "@/features/moderation/ModerationPanelFields";
 import { useModerationForm } from "@/features/moderation/useModerationForm";
 import { closeReports } from "./actions";
 
 const labels: Record<OpenReportGroup["state"], string> = { visible: "Encerrar e manter no site", hidden: "Encerrar e manter oculto", removed: "Encerrar" };
+const decided: Record<OpenReportGroup["state"], string> = { visible: "O conteúdo continua no site.", hidden: "O conteúdo continua oculto.", removed: "O conteúdo já não está no site." };
+
+function hints(answers: boolean, state: OpenReportGroup["state"]) {
+  if (!answers) return "O motivo fica no histórico.";
+  return state === "hidden"
+    ? "Quem se identificou recebe este motivo por e-mail, e o dono também, se o conteúdo saiu do site por causa da denúncia. Não diga quem denunciou nem cite outras denúncias."
+    : "Quem se identificou recebe este motivo por e-mail. Não cite outras denúncias.";
+}
 
 /** The outcome comes from what the content is now, so the button says it instead of asking. */
 export function CloseReportsForm({ kind, id, title, state, reports, answers }: { kind: OpenReportGroup["kind"]; id: string; title: string; state: OpenReportGroup["state"]; reports: string[]; answers: boolean }) {
   const fieldId = useId();
   const [reason, setReason] = useState("");
   const [invalid, setInvalid] = useState(false);
+  const announce = useAnnounceDecision();
   const { pending, error, submit } = useModerationForm();
 
   async function close() {
@@ -22,7 +32,8 @@ export function CloseReportsForm({ kind, id, title, state, reports, answers }: {
       document.getElementById(fieldId)?.focus();
       return;
     }
-    await submit("close", () => closeReports({ kind, id, reports, reason }), "Denúncias encerradas.");
+    const confirmation = `Denúncias sobre “${title}” encerradas. ${decided[state]}`;
+    if (await submit("close", () => closeReports({ kind, id, state, reason, reports: reports.slice(0, reportsPerDecision) }), confirmation)) announce(confirmation);
   }
 
   return (
@@ -31,12 +42,13 @@ export function CloseReportsForm({ kind, id, title, state, reports, answers }: {
         id={fieldId}
         value={reason}
         invalid={invalid}
-        hint={answers ? "Quem se identificou recebe este motivo por e-mail. Não cite outras denúncias." : "O motivo fica no histórico."}
+        hint={hints(answers, state)}
         onChange={(value) => {
           setReason(value);
           setInvalid(false);
         }}
       />
+      {reports.length > reportsPerDecision && <p>{`Esta decisão encerra as ${reportsPerDecision} denúncias mais antigas. Ainda ficam na fila: ${reports.length - reportsPerDecision}.`}</p>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <Button type="button" className="min-h-11" disabled={pending !== undefined} aria-label={`${labels[state]}: ${title}`} onClick={() => void close()}>
         {pending ? "Registrando…" : labels[state]}

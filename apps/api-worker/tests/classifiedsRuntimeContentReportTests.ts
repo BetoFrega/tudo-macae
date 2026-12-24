@@ -1,5 +1,6 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { createClassifiedsCapabilities, createClassifiedsPersistence } from "../classifieds";
+import { administratorDigestMail } from "../lib/administratorDigestMail";
 import { searchChangesOf } from "../lib/siteSearchChanges";
 import { createClassifiedsAdministratorDigestStore } from "../lib/db/classifiedsAdministratorDigest";
 import { now, profile, category, save, adminActor, classifiedsDatabase } from "./classifiedsRuntimeHarness";
@@ -22,7 +23,7 @@ type Queue = { id: string; state: string; reports: { id: string; reporter?: unkn
 test("an anonymous report stores no account even from a signed-in browser, waits in the queue and expires after its decision", async () => {
   await save(profile(), category("category"));
   const { persistence, mails, reader, visitor, admin } = await compose();
-  await reader.write("reports.submitAnonymous", { ...content, category: "fraud", text: "Pediu depósito antes" });
+  await reader.write("reports.submitAnonymous", { submissionId: crypto.randomUUID(), ...content, category: "fraud", text: "Pediu depósito antes" });
   const stored = (await persistence.page({ kind: "audit", namespace: "content_report" })).items;
   expect(stored.map(record => record.body)).toEqual([{ targetKind: "business", targetId: "profile", title: "Negócio", category: "fraud", text: "Pediu depósito antes", createdAt: now }]);
   expect(mails.map(mail => [mail.to, mail.subject])).toEqual([["admin@example.com", "Denúncia urgente no Tudo Macaé: Suspeita de golpe"]]);
@@ -32,7 +33,7 @@ test("an anonymous report stores no account even from a signed-in browser, waits
 
   const [group] = await admin.read("reports.open", null) as Queue;
   expect(group).toMatchObject({ id: "profile", state: "visible", reports: [{ id: stored[0]!.id }] });
-  await admin.write("reports.close", { ...content, reports: [stored[0]!.id], reason: "Sem indício de golpe" });
+  await admin.write("reports.close", { ...content, state: "visible", reports: [stored[0]!.id], reason: "Sem indício de golpe" });
   expect(await admin.read("reports.open", null)).toEqual([]);
   expect((await admin.read("moderation.history", {}) as { items: unknown[] }).items).toMatchObject([{ operation: "close_reports", reason: "Sem indício de golpe", target: { id: "profile" } }]);
   await persistence.expireAudits(now + 180 * day - 1);
@@ -43,9 +44,9 @@ test("an anonymous report stores no account even from a signed-in browser, waits
 
 test("an identified intimate report takes the Negócio down before anyone decides, and each side hears only its part", async () => {
   await save(profile(), category("category"));
-  const { mails, reader, visitor, admin } = await compose();
-  await expect(visitor.write("reports.submitIdentified", { ...content, category: "intimate", name: "Ana", text: "Sou eu na foto" })).rejects.toMatchObject({ reason: "forbidden" });
-  const input = { ...content, category: "intimate", name: "Ana", text: "Sou eu na foto" };
+  const { persistence, mails, reader, visitor, admin } = await compose();
+  await expect(visitor.write("reports.submitIdentified", { submissionId: crypto.randomUUID(), ...content, category: "intimate", name: "Ana", text: "Sou eu na foto" })).rejects.toMatchObject({ reason: "forbidden" });
+  const input = { submissionId: crypto.randomUUID(), ...content, category: "intimate", name: "Ana", text: "Sou eu na foto" };
   const result = await reader.write("reports.submitIdentified", input);
   expect(result).toMatchObject({ hidden: { kind: "business", id: "profile", hidden: true } });
   expect(searchChangesOf("reports.submitIdentified", input, result)).toEqual([{ kind: "all" }]);
@@ -61,13 +62,18 @@ test("an identified intimate report takes the Negócio down before anyone decide
 
   const [group] = await admin.read("reports.open", null) as Queue;
   expect(group).toMatchObject({ state: "hidden", reports: [{ decideBy: now + 2 * 60 * 60 * 1000, reporter: { name: "Ana", email: "leitora@example.com" } }] });
-  await admin.write("reports.close", { ...content, reports: group!.reports.map(report => report.id), reason: "A imagem viola os Termos" });
+  await admin.write("reports.close", { ...content, state: "hidden", reports: group!.reports.map(report => report.id), reason: "A imagem viola os Termos" });
   expect(to("leitora@example.com")[1]!.text).toContain("ocultamos o conteúdo do site.\nMotivo: A imagem viola os Termos");
+  const [, decision, ...repeated] = to("dono@example.com");
+  expect(decision!.text).toContain("decidiu manter a ocultação");
+  expect(decision!.text).toContain("Motivo: A imagem viola os Termos");
+  expect(repeated).toEqual([]);
+  expect(await persistence.read("profile", "profile")).toMatchObject({ body: { title: "Negócio", moderation: { rule: "adult", reason: "A imagem viola os Termos" } } });
 });
 
 test("nothing is accepted while the release is off or unknown, or without a limiter", async () => {
   await save(profile(), category("category"));
-  const report = { ...content, category: "spam", text: "Repetido" };
+  const report = { submissionId: crypto.randomUUID(), ...content, category: "spam", text: "Repetido" };
   for (const gates of [{}, { reportsReleased: async () => false, admitReport: async () => true }, { reportsReleased: async () => true }]) {
     const { visitor, persistence } = await compose(gates);
     await expect(visitor.write("reports.submitAnonymous", report)).rejects.toMatchObject({ name: "ModerationError" });
@@ -81,9 +87,9 @@ test("an ad follows its Negócio: hidden with it, gone while it is in the trash,
   const reported = { kind: "ad" as const, id: "ad" };
   const queue = async () => await admin.read("reports.open", null) as Queue;
   const refuse = async (...targets: { kind: "business" | "ad"; id: string }[]) => {
-    for (const target of targets) await expect(visitor.write("reports.submitAnonymous", { ...target, category: "spam", text: "Repetido" })).rejects.toMatchObject({ name: "ModerationError" });
+    for (const target of targets) await expect(visitor.write("reports.submitAnonymous", { submissionId: crypto.randomUUID(), ...target, category: "spam", text: "Repetido" })).rejects.toMatchObject({ name: "ModerationError" });
   };
-  await reader.write("reports.submitIdentified", { ...reported, category: "fraud", name: "Ana", text: "Pediu depósito" });
+  await reader.write("reports.submitIdentified", { submissionId: crypto.randomUUID(), ...reported, category: "fraud", name: "Ana", text: "Pediu depósito" });
   expect((await queue())[0]).toMatchObject({ id: "ad", state: "visible" });
 
   await save({ ...profile(), body: { ...profile().body, trashedAt: now } });
@@ -95,6 +101,38 @@ test("an ad follows its Negócio: hidden with it, gone while it is in the trash,
   const [group] = await queue();
   expect(group).toMatchObject({ state: "hidden" });
   await refuse(content, reported);
-  await admin.write("reports.close", { ...reported, reports: group!.reports.map(report => report.id), reason: "O negócio aplicava golpes" });
+  await admin.write("reports.close", { ...reported, state: "hidden", reports: group!.reports.map(report => report.id), reason: "O negócio aplicava golpes" });
   expect(mails.filter(mail => mail.to === "leitora@example.com").at(-1)!.text).toContain("ocultamos o conteúdo do site.");
+});
+
+test("sixteen reports of one content close together and a repeated submission stores nothing", async () => {
+  await save(profile(), category("category"));
+  const { persistence, visitor, admin } = await compose();
+  const reports = Array.from({ length: 16 }, () => ({ submissionId: crypto.randomUUID(), ...content, category: "fraud", text: "Pediu depósito" }));
+  for (const report of [...reports, reports[0]!]) await visitor.write("reports.submitAnonymous", report);
+  const [group] = await admin.read("reports.open", null) as Queue;
+  expect(group!.reports).toHaveLength(16);
+  await admin.write("reports.close", { ...content, state: "visible", reports: group!.reports.map(report => report.id), reason: "Sem indício de golpe" });
+  expect(await admin.read("reports.open", null)).toEqual([]);
+  expect((await persistence.page({ kind: "audit", namespace: "content_moderation" })).items).toHaveLength(1);
+});
+
+test("a receipt that fails reaches the administrators through the daily digest", async () => {
+  await save(profile(), category("category"));
+  const { persistence, reader, mails } = await compose();
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    const { email } = accounts.get("reader")!;
+    accounts.delete("reader");
+    await reader.write("reports.submitIdentified", { submissionId: crypto.randomUUID(), ...content, category: "spam", name: "Ana", text: "Repetido" }).finally(() => accounts.set("reader", { email }));
+    expect(warn.mock.calls.map(([line]) => JSON.parse(String(line)) as unknown)).toEqual([expect.objectContaining({ event: "content_report_notice_failed", causeCode: "ReporterUnreachable" })]);
+  }
+  finally {
+    warn.mockRestore();
+  }
+  expect(mails).toEqual([]);
+  const { noticeFailures } = await createClassifiedsAdministratorDigestStore(persistence).readSince(now - 1);
+  expect(noticeFailures).toEqual([{ reported: { kind: "business", title: "Negócio" }, audience: "reporter", at: now }]);
+  const { text } = administratorDigestMail("admin@example.com", { businesses: [], ads: [], noticeFailures, openReports: [] }, "https://tudomacae.test");
+  expect(text).toContain("Um aviso sobre a denúncia de Negócio não chegou a quem denunciou.");
 });

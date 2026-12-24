@@ -17,10 +17,11 @@ vi.mock("@/features/authentication/actions/getCurrentUser", () => ({
 }));
 
 vi.mock("@/components/ui/area-navigation", () => ({ AreaNavigation: ({ items }: { items: { href: string }[] }) => items.map(({ href }) => href).join(" ") }));
-const released = vi.hoisted(() => ({ value: false }));
-vi.mock("@/integrations/advertiser-identity/contentModerationVisibility", () => ({ contentModerationVisible: async () => released.value }));
+const released = vi.hoisted(() => ({ history: false, reports: false, open: [] as object[] }));
+vi.mock("@/integrations/advertiser-identity/contentModerationVisibility", () => ({ contentModerationVisible: async () => released.history }));
 
-vi.mock("@/integrations/advertiser-identity/contentReportVisibility", () => ({ contentReportsVisible: async () => released.value }));
+vi.mock("@/integrations/advertiser-identity/contentReportVisibility", () => ({ contentReportsVisible: async () => released.reports }));
+vi.mock("@/features/content-report/openReports", () => ({ readOpenReports: async () => ({ groups: released.open }) }));
 vi.mock("@/features/content-report/OpenReportCount", () => ({ OpenReportCount: () => null }));
 
 vi.mock("next/navigation", () => ({
@@ -60,12 +61,17 @@ describe("the admin gate", () => {
     await expect(renderContent()).resolves.toBeTruthy();
   });
 
-  test.each([[false, false], [true, true]])("with the releases %s the history and report links show: %s", async (value, listed) => {
+  test.each([
+    { history: false, reports: false, open: [], links: [false, false] },
+    { history: true, reports: false, open: [], links: [true, false] },
+    { history: false, reports: true, open: [], links: [false, true] },
+    { history: false, reports: false, open: [{}], links: [false, true] },
+  ])("each release shows its own link, and open reports keep theirs: %o", async ({ links, ...state }) => {
     currentUser.value = { isAdmin: true, isEditor: false };
-    released.value = value;
+    Object.assign(released, state);
 
     const markup = renderToStaticMarkup(await renderContent());
-    expect([markup.includes("/admin/historico"), markup.includes("/admin/denuncias")]).toEqual([listed, listed]);
+    expect([markup.includes("/admin/historico"), markup.includes("/admin/denuncias")]).toEqual(links);
   });
 
   test("wraps the guarded content so a slow session shows the loader", () => {

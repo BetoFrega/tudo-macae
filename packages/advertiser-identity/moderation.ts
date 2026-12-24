@@ -17,7 +17,7 @@ export class ModerationError extends Error {
       "unavailable": "Esta função não está disponível agora.",
       "unverified": "Confirme seu e-mail para enviar com identificação.",
       "limit": "Você já enviou muitas denúncias. Tente de novo mais tarde.",
-      "changed": "Outro administrador já decidiu. Atualize a página.",
+      "changed": "Esta publicação mudou, ou outro administrador já decidiu. Atualize a página.",
     }[code]);
     this.name = "ModerationError";
   }
@@ -91,7 +91,7 @@ export interface ModerationStore {
 }
 /** Sent after the commit; a failed notice never undoes the decision. */
 export type ModerationNotice = { kind: ModerationTargetKind; id: string; title: string; /** The history entry that shows whether this notice arrived. */ auditId?: string } & (
-  | { audience: "owner"; ownerId: string; event: "hidden" | "restored" | "kept" | "deleted"; reason: string; rule?: ModerationRule; /** A restored ad stays off the site while its Negócio is hidden; `withheld` must not be told. */ businessHidden?: "told" | "withheld" }
+  | { audience: "owner"; ownerId: string; event: "hidden" | "restored" | "kept" | "confirmed" | "deleted"; reason: string; rule?: ModerationRule; /** A restored ad stays off the site while its Negócio is hidden; `withheld` must not be told. */ businessHidden?: "told" | "withheld" }
   | { audience: "administrators"; event: "review_requested" }
 );
 export interface ModerationResult {
@@ -157,7 +157,8 @@ export function createModeration(dependencies: { store: ModerationStore; now(): 
     return actor.uid;
   }
   return {
-    async hide(actor: { uid: string; admin: boolean }, input: unknown) {
+    /** A `preventive` hide waits for an administrator, whose decision replaces its reason. */
+    async hide(actor: { uid: string; admin: boolean }, input: unknown, preventive = false) {
       const actorId = administrator(actor);
       if (!await dependencies.released()) throw new ModerationError("unavailable");
       const { reason, rule, withholdNotice, ...ref } = moderationHideSchema.parse(input);
@@ -165,7 +166,7 @@ export function createModeration(dependencies: { store: ModerationStore; now(): 
         if (subject.personal) throw new ModerationError("personal");
         // Two administrators hiding at once would otherwise replace the reason the owner already received.
         if (subject.moderation) return null;
-        return decision(ref, subject, "hide", actorId, reason, { hiddenAt: now(), rule, reason, photoPurge: { startedAt: now() }, ...(withholdNotice ? { noticeWithheld: true } : {}) });
+        return decision(ref, subject, "hide", actorId, reason, { hiddenAt: now(), rule, reason, photoPurge: { startedAt: now() }, ...(withholdNotice ? { noticeWithheld: true } : {}), ...(preventive ? { preventive } : {}) });
       }, true);
     },
     async restore(actor: { uid: string; admin: boolean }, input: unknown) {

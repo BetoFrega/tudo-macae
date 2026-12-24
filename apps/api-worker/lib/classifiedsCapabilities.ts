@@ -89,7 +89,7 @@ export function createClassifiedsCapabilities(dependencies: {
   const moderationReleased = decidedOnce(dependencies.moderationReleased);
   const notifyModeration = createModerationNotifier({ ...dependencies, now });
   const moderation = createClassifiedsModeration({ ...dependencies, moderationReleased, now, notify: notifyModeration });
-  const contentReports = createClassifiedsContentReports({ ...dependencies, now, hide: moderation.hide });
+  const contentReports = createClassifiedsContentReports({ ...dependencies, now, hide: moderation.hide, notifyOwner: notifyModeration });
   const ads = createClassifiedsAds({ ...dependencies, moderationReleased, now, newId, recordOfferEvent, notifyModeration });
   const digest = (value: string) => createHash("sha256").update(value).digest("hex");
   const taxonomy = createClassifiedsCategoryStores({ persistence, actorId: actor?.uid ?? "", now, newId });

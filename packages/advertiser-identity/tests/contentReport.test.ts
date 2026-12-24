@@ -3,14 +3,16 @@ import { createContentReports } from "../contentReport";
 import { admin } from "./moderationFixture";
 import { ad, contentReportFixture, reader } from "./contentReportFixture";
 
-const fraud = { ...ad, category: "fraud", text: " Pediu depósito antes " };
-const intimate = { ...ad, category: "intimate", text: "Sou eu na foto", name: "Ana" };
-const close = (reports: string[], reason = "Conferimos") => ({ ...ad, reports, reason });
+const [first, second, third, fourth] = ["1", "2", "3", "4"].map(digit => `00000000-0000-4000-8000-00000000000${digit}`) as [string, string, string, string];
+const fraud = { ...ad, submissionId: first, category: "fraud", text: " Pediu depósito antes " };
+const intimate = { ...ad, submissionId: second, category: "intimate", text: "Sou eu na foto", name: "Ana" };
+const close = (reports: string[], state = "visible", reason = "Conferimos") => ({ ...ad, reports, state, reason });
+const hidden = { hiddenAt: 1, rule: "adult" as const, reason: "Por precaução", preventive: true as const };
 
 test("an anonymous fraud report keeps nothing about its author and reaches the administrators at once", async () => {
   const { state, dependencies } = contentReportFixture();
   await createContentReports(dependencies).submitAnonymous(fraud);
-  expect(state.reports).toEqual([{ id: "1", targetKind: "ad", targetId: "bike", title: "Bicicleta", category: "fraud", text: "Pediu depósito antes", createdAt: 1 }]);
+  expect(state.reports).toEqual([{ id: first, targetKind: "ad", targetId: "bike", title: "Bicicleta", category: "fraud", text: "Pediu depósito antes", createdAt: 1 }]);
   expect(state.notices).toEqual([{ ...ad, title: "Bicicleta", event: "urgent", category: "fraud", hidden: false }]);
   expect(state.admitted).toEqual([undefined]);
 });
@@ -24,7 +26,7 @@ test("an ordinary report waits for the digest", async () => {
 test("an identified intimate report hides at once; an anonymous one, or one already refused, does not", async () => {
   const { state, dependencies } = contentReportFixture();
   const reports = createContentReports(dependencies);
-  await reports.submitAnonymous(intimate);
+  await reports.submitAnonymous({ ...intimate, submissionId: first });
   expect(state.hides).toEqual([]);
 
   expect((await reports.submitIdentified(reader, intimate)).hidden).not.toBeNull();
@@ -32,9 +34,9 @@ test("an identified intimate report hides at once; an anonymous one, or one alre
   expect(state.notices[1]).toMatchObject({ hidden: true });
 
   delete state.target!.moderation;
-  await reports.close(admin, close(["1", "2"]));
-  expect((await reports.submitIdentified(reader, intimate)).hidden).toBeNull();
-  expect((await reports.submitIdentified({ ...reader, uid: "other" }, intimate)).hidden).not.toBeNull();
+  await reports.close(admin, close([first, second]));
+  expect((await reports.submitIdentified(reader, { ...intimate, submissionId: third })).hidden).toBeNull();
+  expect((await reports.submitIdentified({ ...reader, uid: "other" }, { ...intimate, submissionId: fourth })).hidden).not.toBeNull();
 });
 
 test("refuses a closed release, a spent limit, an unverified account and content nobody can see", async () => {
@@ -55,23 +57,25 @@ test("the decision tells each identified person what the content is now and star
   const reports = createContentReports(dependencies);
   await reports.submitAnonymous(fraud);
   await reports.submitIdentified(reader, { ...intimate, category: "child_safety" });
-  await expect(reports.close({ uid: "reader", admin: false }, close(["1"]))).rejects.toMatchObject({ code: "forbidden" });
+  await expect(reports.close({ uid: "reader", admin: false }, close([first]))).rejects.toMatchObject({ code: "forbidden" });
   state.target!.moderation = { hiddenAt: 1, rule: "illegal", reason: "x" };
   state.notices.length = 0;
 
-  await reports.close(admin, close(["1", "2"]));
+  await expect(reports.close(admin, close([first, second]))).rejects.toMatchObject({ code: "changed" });
+  expect(state.audits).toEqual([]);
+  await reports.close(admin, close([first, second], "hidden"));
   const day = 24 * 60 * 60 * 1000;
   expect(state.reports.map(report => [report.closed!.outcome, (report.expiresAt! - report.closed!.at) / day])).toEqual([["hidden", 180], ["hidden", 184]]);
   expect(state.notices).toEqual([{ ...ad, title: "Bicicleta", event: "decided", accountId: "reader", outcome: "hidden", reason: "Conferimos" }]);
   expect(state.audits).toMatchObject([{ operation: "close_reports", actorId: "admin", reason: "Conferimos" }]);
-  await expect(reports.close(admin, close(["1"]))).rejects.toMatchObject({ code: "changed" });
+  await expect(reports.close(admin, close([first], "hidden"))).rejects.toMatchObject({ code: "changed" });
 });
 
 test("the queue groups reports by content, the legal deadline first", async () => {
   const { state, dependencies } = contentReportFixture();
   const reports = createContentReports(dependencies);
   await reports.submitAnonymous(fraud);
-  await reports.submitAnonymous({ ...fraud, category: "spam" });
+  await reports.submitAnonymous({ ...fraud, submissionId: third, category: "spam" });
   await reports.submitIdentified(reader, { ...intimate, id: "boat", category: "violence_against_women" });
   const hour = 60 * 60 * 1000;
   expect(await reports.listOpen()).toEqual([
@@ -79,4 +83,50 @@ test("the queue groups reports by content, the legal deadline first", async () =
     expect.objectContaining({ id: "bike", reports: [expect.objectContaining({ category: "fraud" }), expect.objectContaining({ category: "spam" })] }),
   ]);
   expect((await reports.listOpen())[1]!.reports[0]).not.toHaveProperty("reporter");
+});
+
+test("sending the same form again finds its report, retries the hide and tells nobody twice", async () => {
+  const { state, dependencies } = contentReportFixture();
+  await createContentReports({ ...dependencies, hide: async () => null }).submitIdentified(reader, intimate);
+  expect(state.notices).toMatchObject([{ event: "urgent", hidden: false, hideFailed: true }, { event: "received" }]);
+  const reports = createContentReports(dependencies);
+  expect((await reports.submitIdentified(reader, intimate)).hidden).not.toBeNull();
+  expect([state.reports.length, state.notices.length, state.hides.length]).toEqual([1, 2, 1]);
+  await expect(reports.submitIdentified({ ...reader, uid: "other" }, intimate)).rejects.toMatchObject({ code: "changed" });
+  await expect(reports.submitIdentified(reader, { ...intimate, id: "boat" })).rejects.toMatchObject({ code: "changed" });
+  expect(state.hides).toHaveLength(1);
+});
+
+test("an account whose report was upheld cannot hide the content again after an administrator restores it", async () => {
+  const { state, dependencies } = contentReportFixture();
+  const reports = createContentReports(dependencies);
+  await reports.submitIdentified(reader, intimate);
+  state.target!.moderation = hidden;
+  await reports.close(admin, close([second], "hidden"));
+  delete state.target!.moderation;
+  expect((await reports.submitIdentified(reader, { ...intimate, submissionId: third })).hidden).toBeNull();
+});
+
+test("a decision that keeps a preventive hide gives the owner its reason, unless the law forbids", async () => {
+  for (const withheld of [false, true]) {
+    const { state, dependencies } = contentReportFixture();
+    const reports = createContentReports(dependencies);
+    await reports.submitIdentified(reader, intimate);
+    state.target!.moderation = { ...hidden, ...(withheld ? { noticeWithheld: true } : {}) };
+    await reports.close(admin, close([second], "hidden"));
+    const { preventive: _decided, ...settled } = state.target!.moderation;
+    expect(state.target!.moderation).toEqual({ ...settled, reason: "Conferimos" });
+    expect(state.ownerNotices).toEqual(withheld ? [] : [{ ...ad, audience: "owner", event: "confirmed", ownerId: "owner", title: "Bicicleta", rule: "adult", reason: "Conferimos", auditId: "audit-1" }]);
+    expect(state.audits).toMatchObject([{ operation: "close_reports", ownerNotified: !withheld, rule: "adult" }]);
+  }
+});
+
+test("a long queue closes in parts under one audit and one notice per person", async () => {
+  const { state, dependencies } = contentReportFixture();
+  const reports = createContentReports(dependencies);
+  for (const submissionId of [first, second, third]) await reports.submitIdentified(reader, { ...intimate, submissionId, category: "fraud" });
+  state.notices.length = 0;
+  expect(await reports.close(admin, close([first, second, third]))).toEqual({ closed: 3 });
+  expect(state.reports.every(report => report.closed?.outcome === "kept")).toBe(true);
+  expect([state.audits.length, state.notices.length]).toEqual([1, 1]);
 });

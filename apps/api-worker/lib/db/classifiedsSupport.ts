@@ -18,7 +18,7 @@ export function jsonValue(value: unknown): Json {
 }
 
 export const moderationSchema = z.object({
-  hiddenAt: z.number(), rule: moderationHideSchema.shape.rule, reason: z.string(), noticeWithheld: z.literal(true).optional(),
+  hiddenAt: z.number(), rule: moderationHideSchema.shape.rule, reason: z.string(), noticeWithheld: z.literal(true).optional(), preventive: z.literal(true).optional(),
   review: z.object({ requestedAt: z.number(), message: z.string() }).optional(), photoPurge: z.object({ startedAt: z.number(), failed: z.literal(true).optional() }).optional(),
 });
 

@@ -181,3 +181,24 @@ test("admin diagnostics discard SDK attribution and person enrichment before sen
   } });
   expect(JSON.stringify(result)).not.toContain(secret);
 });
+
+test("nothing about the report pages leaves with the account", async () => {
+  await import("../instrumentation-client");
+  const beforeSend = init.mock.calls[0]?.[1]?.before_send;
+  const report = "https://www.tudomacae.com.br/denunciar?negocio=b";
+  for (const event of ["$pageview", "$autocapture", "$pageleave"]) expect(beforeSend?.({ event, properties: { $current_url: report } })).toBeNull();
+  expect(beforeSend?.({ event: "$pageleave", properties: { $pathname: "/denunciar/enviada" } })).toBeNull();
+  expect(beforeSend?.({
+    event: "$pageview",
+    properties: {
+      $current_url: "https://www.tudomacae.com.br/minha-conta/verificar-email?report=ad-1", $referrer: report, $prev_pageview_pathname: "/denunciar",
+      $web_vitals_LCP_event: { $current_url: report }, title: "Tudo Macaé",
+    },
+    $set_once: { $initial_current_url: report },
+  })).toEqual({
+    event: "$pageview", $set_once: {},
+    properties: { $current_url: "https://www.tudomacae.com.br/minha-conta/verificar-email", title: "Tudo Macaé" },
+  });
+  window.history.replaceState(null, "", "/denunciar?negocio=b");
+  expect(beforeSend?.({ event: "$autocapture", properties: {} })).toBeNull();
+});

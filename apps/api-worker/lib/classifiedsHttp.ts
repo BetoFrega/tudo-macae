@@ -126,7 +126,9 @@ export async function classifiedsContext(dependencies: Omit<CapabilityDependenci
 
 /** The stored key is an HMAC that expires with the window, apart from the report, so it never leads from an anonymous report to its author. */
 async function admitReport({ accounts, env, request }: Pick<CapabilityDependencies, "accounts" | "env" | "request">, accountId?: string) {
-  const [key, rule] = accountId ? [`content-report:account:${accountId}`, reportLimits.account] : [`content-report:network:${request.headers.get("cf-connecting-ip") ?? "unknown"}`, reportLimits.network];
+  const [subject, rule] = accountId ? [`content-report:account:${accountId}`, reportLimits.account] : [`content-report:network:${request.headers.get("cf-connecting-ip") ?? "unknown"}`, reportLimits.network];
+  // The storage renews its expiry on every admission; naming the window in the key ends the count with the window.
+  const key = `${subject}:${Math.floor(Date.now() / (rule.window * 1000))}`;
   return (await authenticationRateLimitStorage(accounts, env.BETTER_AUTH_SECRET, Date.now).consume(key, rule)).allowed;
 }
 

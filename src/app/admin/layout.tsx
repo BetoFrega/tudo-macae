@@ -6,6 +6,7 @@ import { Loading } from "@/components/ui/loading";
 import { PendingClaimCount } from "@/features/business-claim/PendingClaimCount";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { OpenReportCount } from "@/features/content-report/OpenReportCount";
+import { readOpenReports } from "@/features/content-report/openReports";
 import { contentReportsVisible } from "@/integrations/advertiser-identity/contentReportVisibility";
 import { contentModerationVisible } from "@/integrations/advertiser-identity/contentModerationVisibility";
 
@@ -40,11 +41,16 @@ export default function AdminLayout({
   );
 }
 
+/** Reports already received still need a decision after the release closes. */
+async function reportsListed() {
+  return await contentReportsVisible() || await readOpenReports().then(({ groups }) => groups.length > 0, () => false);
+}
+
 export async function AdminLayoutContent({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
   if (!user.isAdmin) return forbidden();
-  const [history, reports] = await Promise.all([contentModerationVisible(), contentReportsVisible()]);
+  const [history, reports] = await Promise.all([contentModerationVisible(), reportsListed()]);
   const items = [...(reports ? [reportsNavigationItem] : []), ...adminNavigationItems, ...(history ? [historyNavigationItem] : [])];
 
   return (

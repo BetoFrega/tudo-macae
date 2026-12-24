@@ -41,7 +41,7 @@ const refreshHidden = ({ hidden }: { hidden: ModerationResult | null }) => {
 export async function submitAnonymousReport(input: unknown): Promise<ModerationOutcome> {
   const value = anonymousReportSchema.safeParse(input);
   if (!value.success) return { success: false, error: value.error.issues[0]!.message };
-  return confirm(await run("submit_anonymous", () => contentReports.submitAnonymous(value.data), refreshHidden), "anonima");
+  return confirm(await run("submit_anonymous", () => contentReports.submitAnonymous(value.data), () => undefined), "anonima");
 }
 
 export async function submitIdentifiedReport(input: unknown): Promise<ModerationOutcome> {

@@ -70,6 +70,8 @@ test("um visitante denuncia sem se identificar, uma pessoa identificada tira o N
     await (await waitForHydration(business.getByLabel("Motivo", { exact: true }))).fill("A foto expõe uma pessoa sem autorização.");
     await click(business.getByRole("button", { name: /^Encerrar e manter oculto/u }));
     await expect(business).toHaveCount(0);
+    await expect(pageObject(adminPage).getByText(`Denúncias sobre “${adProfileFixture.title}” encerradas. O conteúdo continua oculto.`)).toBeFocused();
+    await capture(adminPage, testInfo, "06b-decisao-confirmada");
 
     const ad = queue.filter({ hasText: adFixture.title });
     await (await waitForHydration(ad.getByLabel("Motivo", { exact: true }))).fill("O anúncio saiu do site com o negócio.");
@@ -78,6 +80,7 @@ test("um visitante denuncia sem se identificar, uma pessoa identificada tira o N
 
     await showAdministratorMail(page, userCredentials.email, "Decidimos sobre sua denúncia no Tudo Macaé", () => capture(page, testInfo, "07-email-da-decisao"), "Motivo: A foto expõe uma pessoa sem autorização.");
     await showAdministratorMail(page, userCredentials.email, `Ocultamos o negócio “${adProfileFixture.title}” no Tudo Macaé`, () => capture(page, testInfo, "08-email-do-dono"), "Motivo: Ocultamos por precaução");
+    await showAdministratorMail(page, userCredentials.email, `Mantivemos o negócio “${adProfileFixture.title}” oculto no Tudo Macaé`, () => capture(page, testInfo, "08b-decisao-ao-dono"), "Motivo: A foto expõe uma pessoa sem autorização.");
     await adminPage.goto("/admin/historico");
     await expect(pageObject(adminPage).getByRole("listitem").filter({ hasText: adProfileFixture.title })).toContainText([/^Decidiu denúncias sobre/u, /^Ocultou .*Sistema, após denúncia identificada de imagem íntima/u]);
     await capture(adminPage, testInfo, "09-historico");

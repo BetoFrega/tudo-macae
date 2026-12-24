@@ -9,6 +9,7 @@ import { AdOperationError } from "@tudomacae/ads/operationError";
 import { verifyAdOwnershipUseCase } from "@/integrations/ads/use-cases/verifyAdOwnershipUseCase";
 import { isPublicAdProfileId } from "@tudomacae/ads/publicDiscovery";
 import { businessClaimPath } from "@tudomacae/advertiser-identity/businessPresentation";
+import { continuedReportPath } from "@/features/content-report/reportPath";
 import { businessContestOpen } from "@/features/business-claim/BusinessContestLink";
 
 export interface VerificationContinuation {
@@ -16,6 +17,8 @@ export interface VerificationContinuation {
   ad?: string | undefined;
   /** The Business whose claim the person was asking for. */
   claim?: string | undefined;
+  /** The report form the person was filling, as `reportContinuation` names it. */
+  report?: string | undefined;
 }
 
 function continuationId(value: unknown) {
@@ -41,7 +44,7 @@ export async function verificationDestination(uid: string, continuation: Verific
     catch { /* A foreign or missing Ad cannot become a continuation. */ }
   }
   const claim = await claimDestination(continuation.claim);
-  return claim ?? "/minha-conta/anuncios";
+  return claim ?? continuedReportPath(continuation.report) ?? "/minha-conta/anuncios";
 }
 
 /** A claim continues on its claim page only while that page answers: a claimable Business, or a transferred one whose contest is open. A failed lookup drops the continuation, never the verification. */
@@ -72,7 +75,7 @@ export function verificationContinueUrl(destination: string, continuation: Verif
       ? ["ad", continuation.ad]
       : isClaimDestination(destination)
         ? ["claim", continuation.claim]
-        : undefined;
+        : destination.startsWith("/denunciar?") ? ["report", continuation.report] : undefined;
   const id = kept && continuationId(kept[1]);
   if (kept && id) target.searchParams.set(kept[0]!, id);
   return target.href;

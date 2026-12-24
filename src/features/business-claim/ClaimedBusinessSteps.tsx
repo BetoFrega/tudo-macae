@@ -20,8 +20,9 @@ export function ClaimedBusinessSteps({ business, offersDraft }: { business: { id
           <p className="text-lg/8">O que você escreveu antes do pedido está guardado. Ainda não está na página.</p>
           <Button
             asChild
+            wrap
             className="
-              mt-4 h-auto min-h-11 w-full whitespace-normal
+              mt-4 min-h-11 w-full
               sm:w-auto
             "
           >
@@ -34,15 +35,16 @@ export function ClaimedBusinessSteps({ business, offersDraft }: { business: { id
       </p>
       <h2 className="mt-8 text-xl font-semibold">Próximos passos</h2>
       <ul className="
-        mt-4 grid gap-3
+        mt-4 grid grid-cols-1 gap-3
         sm:grid-cols-2
       "
       >
         <li>
           <Button
             asChild
+            wrap
             variant={draft ? "outline" : "default"}
-            className="h-auto min-h-11 w-full whitespace-normal"
+            className="min-h-11 w-full"
           >
             <Link href="/publicar">Publicar o primeiro anúncio</Link>
           </Button>
@@ -51,8 +53,9 @@ export function ClaimedBusinessSteps({ business, offersDraft }: { business: { id
           <li>
             <Button
               asChild
+              wrap
               variant="outline"
-              className="h-auto min-h-11 w-full whitespace-normal"
+              className="min-h-11 w-full"
             >
               <Link href={editPath}>Conferir as informações</Link>
             </Button>
@@ -61,8 +64,9 @@ export function ClaimedBusinessSteps({ business, offersDraft }: { business: { id
         <li>
           <Button
             asChild
+            wrap
             variant="outline"
-            className="h-auto min-h-11 w-full whitespace-normal"
+            className="min-h-11 w-full"
           >
             <Link href={businessCanonicalPath(business)}>Ver a página pública</Link>
           </Button>
@@ -70,8 +74,9 @@ export function ClaimedBusinessSteps({ business, offersDraft }: { business: { id
         <li>
           <Button
             asChild
+            wrap
             variant="outline"
-            className="h-auto min-h-11 w-full whitespace-normal"
+            className="min-h-11 w-full"
           >
             <Link href="/minha-conta/perfis">Meus negócios</Link>
           </Button>

@@ -112,12 +112,16 @@ test("a press whose delivery never finished is never reported as sent, and after
   expect(await database.prepare("SELECT count(*) AS spends FROM classifieds_point_spends").first()).toEqual({ spends: 0 });
 });
 
-test("the points store is closed with its flag off, to visitors and to other accounts, while the e-mail link always revokes", async () => {
+test("the points store is closed with its flag off, to visitors and to other accounts, while a consent already given can still be read and revoked", async () => {
   await seedStore();
   const closed = { ...owner, accounts, pointsStoreReleased: false };
   expect((await capability("offerNotices.quote", { adId: "bolo" }, closed)).error).toBe("AdvertiserProfileAccessError");
   expect((await capability("offerNotices.send", { adId: "bolo", idempotencyKey: crypto.randomUUID() }, closed)).error).toBe("AdvertiserProfileAccessError");
   expect((await capability("offersConsent.change", { granted: true, source: "preferences" }, closed)).error).toBe("AdvertiserProfileAccessError");
+  const fanClosed = { ...fan("caio"), pointsStoreReleased: false };
+  expect((await capability("offersConsent.mine", null, fanClosed)).value).toEqual({ granted: true });
+  expect((await capability("offersConsent.change", { granted: false, source: "preferences" }, fanClosed)).value).toEqual({ granted: false });
+  expect((await capability("offersConsent.change", { granted: true, source: "preferences" }, fanClosed)).error).toBe("AdvertiserProfileAccessError");
   expect((await capability("offerNotices.quote", { adId: "bolo" }, { actor: undefined })).error).toBe("AdvertiserProfileAccessError");
   expect((await capability("offerNotices.quote", { adId: "bolo" }, { ...fan("bia"), accounts })).error).toBe("AdvertiserProfileAccessError");
 

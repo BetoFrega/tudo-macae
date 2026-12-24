@@ -41,7 +41,7 @@ function Refusal({ quote }: { quote: OfferNoticeQuote }) {
   }
   if (quote.refusal === "no-recipients") {
     return (
-      <p className="rounded-md bg-muted p-4 text-sm/relaxed">
+      <p className="rounded-md bg-muted p-4 text-sm/relaxed wrap-anywhere">
         {`Ainda não há quem receber este aviso. Ele chega a quem favoritou ${quote.businessTitle} e aceitou receber ofertas por e-mail. Peça aos seus clientes para tocar em “Favoritar” na página do seu negócio.`}
       </p>
     );
@@ -169,7 +169,7 @@ export function OfferNoticePanel({ quote: initial }: { quote: OfferNoticeQuote }
           <Mail aria-hidden="true" className="size-4" />
           O e-mail que elas recebem
         </figcaption>
-        <p className="font-semibold wrap-break-word">{`Novidade de ${quote.businessTitle}: ${quote.adTitle}`}</p>
+        <p className="font-semibold wrap-anywhere">{`Novidade de ${quote.businessTitle}: ${quote.adTitle}`}</p>
         <p className="text-muted-foreground">Com o link do anúncio e a foto, se ele tiver. Ninguém vê o e-mail de outra pessoa.</p>
       </figure>
       <Dialog open={open} onOpenChange={value => !sending && setOpen(value)}>
@@ -189,7 +189,7 @@ export function OfferNoticePanel({ quote: initial }: { quote: OfferNoticeQuote }
         >
           <DialogHeader>
             <DialogTitle>{`Avisar ${people(quote.recipients)} por ${points(quote.price)}?`}</DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="wrap-anywhere">
               {`Elas vão receber um e-mail com o anúncio “${quote.adTitle}”. Seu saldo fica em ${points(quote.balance - quote.price)}, e o próximo aviso libera em 7 dias.`}
             </DialogDescription>
           </DialogHeader>

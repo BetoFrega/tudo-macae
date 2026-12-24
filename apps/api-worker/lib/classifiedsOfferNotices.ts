@@ -59,8 +59,8 @@ export function createClassifiedsOfferNotices(dependencies: {
         () => "accepted" as const,
         (error: unknown) => (error instanceof MailDeliveryDeadline ? "uncertain" as const : Promise.reject(error)),
       ),
-      afterResponse: delivery => afterResponse(dependencies.waitUntil, delivery.then(delivered, (error: unknown) => {
-        report({ severity: "ERROR", outcome: "failed", reason: "unrecorded", error: error instanceof Error ? error.name : "unknown" }, console.error);
+      afterResponse: (delivery, notice) => afterResponse(dependencies.waitUntil, delivery.then(delivered, (error: unknown) => {
+        report({ severity: "ERROR", outcome: "failed", reason: "unrecorded", ...notice, error: error instanceof Error ? error.name : "unknown" }, console.error);
       })),
       // The delivery may have sent messages before it stopped; only this count shows how often that happens.
       released: ({ businessId, spends }) => report({ severity: "WARNING", outcome: "released", businessId, spends }, console.warn),
@@ -93,14 +93,15 @@ export function createClassifiedsOfferNotices(dependencies: {
   return {
     async read(operation: string, input: unknown, actor: () => ClassifiedsActor) {
       if (operation === "offerNotices.quote") return notices().quote({ ...adInput.parse(input), ownerId: (await opened(actor)).uid });
-      if (operation === "offersConsent.mine") return consent().read({ userId: (await opened(actor)).uid });
+      // Reading and revoking a consent already given stay open with the flag off, so a rollback never strands it.
+      if (operation === "offersConsent.mine") return consent().read({ userId: actor().uid });
     },
     async write(operation: string, input: unknown, actor: () => ClassifiedsActor) {
       if (operation === "offersConsent.revoke") return revoke(input);
       if (operation === "offerNotices.send") return send(input, await opened(actor));
       if (operation === "offersConsent.change") {
-        const { uid } = await opened(actor);
         const value = consentInput.parse(input);
+        const { uid } = value.granted ? await opened(actor) : actor();
         const result = await consent().change({ ...value, userId: uid });
         dependencies.recordOfferEvent({ name: "offers_consent_changed", actorId: uid, granted: value.granted, source: value.source });
         return result;

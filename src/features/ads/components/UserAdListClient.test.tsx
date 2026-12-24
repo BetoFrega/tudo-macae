@@ -150,10 +150,9 @@ it("notifies the global reminder only after a pending publication is deleted", a
   event.mockRestore();
 });
 
-it("offers the new-ad notice only for an active Ad that belongs to a Business", () => {
+it("offers the new-ad notice for every active Ad of a Business, hidden ones included, so the page can give the neutral refusal", () => {
   mocks.query = "filter=all";
   const active = { categoryId: "category", subcategoryId: "subcategory", slug: "bolo", text: "Feito no dia.", userId: "account", status: "active" as const, createdAt: 1, categoryName: "Doces", subcategoryName: "Bolos" };
-  render(<UserAdListClient ads={[{ ...active, id: "with-business", title: "Com negócio", advertiserProfileId: "bolos" }, { ...active, id: "legacy", title: "Sem negócio", advertiserProfileId: "" }]} publications={[]} offerNotice />);
-  expect(screen.getAllByRole("link", { name: "Avisar quem favoritou" })).toHaveLength(1);
-  expect(screen.getByRole("link", { name: "Avisar quem favoritou" })).toHaveAttribute("href", "/minha-conta/anuncios/with-business/avisar");
+  render(<UserAdListClient ads={[{ ...active, id: "with-business", title: "Com negócio", advertiserProfileId: "bolos" }, { ...active, id: "legacy", title: "Sem negócio", advertiserProfileId: "" }, { ...active, id: "hidden-business", title: "Negócio oculto", advertiserProfileId: "oculto", businessHidden: true }]} publications={[]} offerNotice />);
+  expect(screen.getAllByRole("link", { name: "Avisar quem favoritou" }).map(link => link.getAttribute("href"))).toEqual(["/minha-conta/anuncios/with-business/avisar", "/minha-conta/anuncios/hidden-business/avisar"]);
 });

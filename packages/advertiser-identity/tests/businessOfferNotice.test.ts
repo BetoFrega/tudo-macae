@@ -15,6 +15,7 @@ function notices(options: { earned?: number; favoriters?: OfferNoticeCandidate[]
   // Like `waitUntil`: the press answers before delivery ends.
   const deliveries: Promise<OfferNoticeDelivery>[] = [];
   const released: { businessId: string; spends: number }[] = [];
+  const pressed: { businessId: string; adId: string; idempotencyKey: string }[] = [];
   let now = start;
   const earned = options.earned ?? 20;
   const spent = () => [...spends.values()].reduce((sum, spend) => sum + spend.points, 0);
@@ -29,8 +30,9 @@ function notices(options: { earned?: number; favoriters?: OfferNoticeCandidate[]
       sent.push(message);
       return "accepted";
     },
-    afterResponse: async (delivery) => {
+    afterResponse: async (delivery, notice) => {
       deliveries.push(delivery);
+      pressed.push(notice);
     },
     released: report => released.push(report),
     store: {
@@ -57,7 +59,7 @@ function notices(options: { earned?: number; favoriters?: OfferNoticeCandidate[]
       },
     },
   });
-  return { module: subject, sent, spends, released, delivered: () => Promise.all(deliveries), later: (ms: number) => (now += ms) };
+  return { module: subject, sent, spends, released, pressed, delivered: () => Promise.all(deliveries), later: (ms: number) => (now += ms) };
 }
 
 const owner = { adId: ad.id, ownerId: "ana" };
@@ -121,6 +123,12 @@ describe("new-ad notice", () => {
     expect(await delivered()).toEqual([expect.objectContaining({ accepted: 0, uncertain: 1, refusals: [new Error("refused")] })]);
     expect([...spends.values()]).toEqual([expect.objectContaining({ id: "k", recipients: 1, deliveredAt: start })]);
     expect(await module.quote(owner)).toMatchObject({ balance: 10, refusal: "weekly-limit" });
+  });
+
+  test("a delivery carries its Business, Ad and press, so a failure to record its end can be traced", async () => {
+    const { module, pressed } = notices();
+    await module.send({ ...owner, idempotencyKey: "k" });
+    expect(pressed).toEqual([{ businessId: "bolos", adId: ad.id, idempotencyKey: "k" }]);
   });
 
   test("a repeated press reports only the messages that may have left", async () => {

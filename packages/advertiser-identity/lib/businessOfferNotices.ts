@@ -141,7 +141,8 @@ export function createBusinessOfferNotices(dependencies: {
   /** Resolves `uncertain` when the send was abandoned at its deadline, and rejects when the mail service refused the message. */
   deliver(message: OfferNoticeMessage): Promise<"accepted" | "uncertain">;
   /** Runs the delivery after the response where the runtime allows it, so a client that stops waiting does not stop it. */
-  afterResponse(delivery: Promise<OfferNoticeDelivery>): Promise<void>;
+  /** `notice` names the press, so a delivery that fails to record its end can still be found. */
+  afterResponse(delivery: Promise<OfferNoticeDelivery>, notice: { businessId: string; adId: string; idempotencyKey: string }): Promise<void>;
   /** A delivery that stopped before recording its end was released; it may have sent messages. */
   released(report: { businessId: string; spends: number }): void;
   now(): number;
@@ -232,7 +233,7 @@ export function createBusinessOfferNotices(dependencies: {
         if (concurrent) return concurrent.deliveredAt === undefined ? { outcome: "pending" } : replayed(concurrent);
         return { outcome: "refused", quote: (await assess(ad, business)).quote };
       }
-      await dependencies.afterResponse(deliverAll(spend, ad, business, input.ownerId, recipients));
+      await dependencies.afterResponse(deliverAll(spend, ad, business, input.ownerId, recipients), { businessId: business.id, adId: ad.id, idempotencyKey: spend.id });
       return { outcome: "sending", recipients: recipients.length, balance: Math.max(0, quote.balance - offerNoticePrice) };
     },
   };

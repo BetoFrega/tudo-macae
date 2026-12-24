@@ -95,7 +95,11 @@ export async function ownerOpensNotice(page: Page, credentials: { email: string;
   await click(link);
   await expect(page).toHaveURL(new RegExp(`/minha-conta/anuncios/${adId}/avisar$`, "u"));
   await expect(pageObject(page).getByRole("main").getByText("Vão receber", { exact: true })).toBeVisible();
-  await expectEnlargedTextFits(page, [320, 390]);
+  await expectEnlargedTextFits(page, [320, 390], async (width) => {
+    if (width !== 320) return;
+    await pageObject(page).getByRole("main").getByText(/^Mande um e-mail/u).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: join(dirname(screenshotPath), "22c-pagina-do-aviso-320px-texto-200.png") });
+  });
 }
 
 /** After a send, the notice page shows when the next one opens and offers no button; an Ad the owner lacks is not found. */
@@ -144,9 +148,12 @@ export async function seedNoticeBusinesses(ownerCredentials: Credentials, otherC
 }
 
 /** Publishes the invited Business's Ad, which credits the owner, and returns the owner's new Ad to announce. */
+// A valid title with no spaces is the worst case for reflow at 200% text: it must wrap anywhere.
+export const noticeAdTitle = "BolodepotedeninhocomNutellaemorangosfrescosdoverão";
+
 export async function publishNoticeAds(ownerCredentials: Credentials, otherCredentials: Credentials, category: CategorySubcategoryFixture, { ownerId, invitedId }: { ownerId: string; invitedId: string }) {
   await createAdFixture(otherCredentials, category, { id: invitedId } as AdvertiserProfileData, { title: "Pão de queijo", text: "Fornada diária." }, true);
-  return await createAdFixture(ownerCredentials, category, { id: ownerId } as AdvertiserProfileData, { title: "Bolo de pote de ninho", text: "Novo sabor, 250 ml." }, true);
+  return await createAdFixture(ownerCredentials, category, { id: ownerId } as AdvertiserProfileData, { title: noticeAdTitle, text: "Novo sabor, 250 ml." }, true);
 }
 
 /** Opens the notice mail, checks it links the Ad with campaign tags and returns its unsubscribe link. */

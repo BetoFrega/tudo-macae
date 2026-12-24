@@ -35,3 +35,15 @@ test("a save whose answer was lost says so and lets the person try again", async
   await user.click(control);
   expect(await screen.findByText("Pronto: você vai receber ofertas e promoções por e-mail.")).toBeVisible();
 });
+
+test("with the points store off, the switch revokes a consent but cannot grant it again", async () => {
+  mocks.changeOffersConsent.mockReset().mockResolvedValue({ status: "saved", granted: false });
+  const user = userEvent.setup();
+  render(<OffersConsentSwitch granted canGrant={false} />);
+  const control = screen.getByRole("switch", { name: "Receber ofertas e promoções por e-mail" });
+  await user.click(control);
+  expect(await screen.findByText("Pronto: você não vai mais receber ofertas e promoções.")).toBeVisible();
+  expect(control).toHaveAttribute("aria-disabled", "true");
+  await user.click(control);
+  expect(mocks.changeOffersConsent.mock.calls).toEqual([[false, "preferences"]]);
+});

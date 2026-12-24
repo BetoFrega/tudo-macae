@@ -3,11 +3,15 @@
 import { useState } from "react";
 import { changeOffersConsent } from "./actions";
 
-/** One switch grants and revokes; the stored answer changes only when the Worker confirms it. */
-export function OffersConsentSwitch({ granted: initial }: { granted: boolean }) {
+/**
+ * One switch grants and revokes; the stored answer changes only when the Worker confirms it.
+ * With the points store off, `canGrant` is false: the switch still revokes but cannot grant again.
+ */
+export function OffersConsentSwitch({ granted: initial, canGrant = true }: { granted: boolean; canGrant?: boolean }) {
   const [granted, setGranted] = useState(initial);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
+  const locked = saving || (!granted && !canGrant);
 
   async function toggle() {
     setSaving(true);
@@ -46,10 +50,10 @@ export function OffersConsentSwitch({ granted: initial }: { granted: boolean }) 
           aria-labelledby="offers-consent-label"
           aria-describedby="offers-consent-hint"
           // Not `disabled`: that would drop the keyboard focus while saving.
-          aria-disabled={saving}
+          aria-disabled={locked}
           aria-busy={saving}
           onClick={() => {
-            if (!saving) void toggle();
+            if (!locked) void toggle();
           }}
           className={`
             relative inline-flex h-11 w-18 shrink-0 items-center rounded-full

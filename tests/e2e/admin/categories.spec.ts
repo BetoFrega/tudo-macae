@@ -41,6 +41,14 @@ test.describe("Admin Categories", () => {
         await expect(dialog).toBeFocused();
         await adminCategoriesPage.page.keyboard.press("Shift+Tab");
         await expect(dialog.getByRole("button", { name: "Fechar" })).toBeFocused();
+        for (const name of ["Recriar categorias", "Cancelar", "Fechar"]) {
+          await adminCategoriesPage.page.keyboard.press("Shift+Tab");
+          const control = dialog.getByRole("button", { name });
+          await expect(control).toBeFocused();
+          await expect(control).toBeInViewport({ ratio: 1 });
+        }
+        await adminCategoriesPage.page.keyboard.press("Tab");
+        await expect(dialog.getByRole("button", { name: "Cancelar" })).toBeInViewport({ ratio: 1 });
         await adminCategoriesPage.page.keyboard.press("Escape");
         await expect(dialog).toBeHidden();
       });

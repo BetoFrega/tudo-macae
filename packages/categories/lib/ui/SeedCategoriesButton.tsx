@@ -52,7 +52,8 @@ export function SeedCategoriesButton() {
         }}
         onKeyDown={(event) => {
           // Radix wraps Shift+Tab only from the first control, and focus starts on the dialog, before it.
-          if (event.key !== "Tab" || !event.shiftKey || event.target !== event.currentTarget) return;
+          if (event.key !== "Tab" || !event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+          if (event.target !== event.currentTarget) return;
           event.preventDefault();
           [...event.currentTarget.querySelectorAll<HTMLElement>("button:enabled")].at(-1)?.focus();
         }}

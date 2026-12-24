@@ -1,5 +1,5 @@
 import { Loading } from "@/components/ui/loading";
 
 export default function BusinessDetailLoading() {
-  return <Loading className="min-h-96" />;
+  return <Loading className="min-h-screen" />;
 }

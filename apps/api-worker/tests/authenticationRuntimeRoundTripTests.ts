@@ -6,7 +6,6 @@ import { authenticationDatabase, start } from "./authenticationRuntimeHarness";
 
 const origin = "http://authentication.test";
 const credentials = { email: "viagens@example.com", password: "senha-segura" };
-// The secret matches the fixture Worker's, so both sides accept the same session cookie.
 const env = {
   WORKERS_ENVIRONMENT: "production", PUBLIC_APP_ORIGIN: origin, EMAIL_FROM: "conta@tudomacae.com.br",
   BETTER_AUTH_SECRET: "disposable-test-secret-longer-than-thirty-two-characters", TURNSTILE_ENFORCEMENT: "off",
@@ -74,4 +73,6 @@ test("the migrations hold every table and column the authentication configuratio
 
   expect(pending.toBeCreated).toEqual([]);
   expect(pending.toBeAdded).toEqual([]);
+  // A required column better-auth does not fill, which would fail every write to its table, appears only here.
+  expect(pending.schemaProblems).toEqual([]);
 });

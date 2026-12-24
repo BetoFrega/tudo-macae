@@ -9,6 +9,7 @@ import type { PublicationReview } from "@tudomacae/ads/client";
 
 import { revalidatePath, updateTag } from "next/cache";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
+import { referralCookie } from "@/features/advertiser-profile/referralCookie";
 import { refreshAdPages } from "../refreshAdPages";
 import { invalidateActivityAreaAdvertisers } from "@/features/advertiser-profile/actions/invalidateActivityAreaAdvertisers";
 import { pendingPublicationTransitions } from "../../../integrations/ads/pendingPublicationTransitions";
@@ -115,7 +116,7 @@ export async function savePublicationProfile(input: PublicationProfileInput) {
   try {
     const userId = await account();
     const parsed = publicationProfileInput.parse(input);
-    const profileId = await persistProfile(userId, profileWithIdentityType(parsed));
+    const profileId = await persistProfile(userId, { ...profileWithIdentityType(parsed), referredBy: await referralCookie() });
     stage = "after_write";
     if (parsed.declareActivityArea) {
       const publication = await readPublication(userId, parsed.publicationId);

@@ -25,10 +25,22 @@ export interface PendingAdPublication {
   images?: { id: string; path: string; title?: string; description?: string; order: number; url?: string; pending?: boolean; uploadRevision?: number }[];
 }
 
+export interface PublicationPhotoSnapshot {
+  id: string;
+  title: string;
+  description: string;
+  order: number;
+}
+
 export type PublicationReview = Pick<PendingAdPublication, "title" | "text" | "categoryId" | "subcategoryId" | "advertiserProfileId"> & {
-  images: { id: string; title: string; description: string; order: number }[];
+  images: PublicationPhotoSnapshot[];
   advertiserProfile: { title: string; contacts: PublicationContact[] };
 };
+
+/** The server compares the photos the browser last saw with the stored ones as JSON, so key order and empty defaults matter. */
+export function publicationPhotoSnapshots(images: readonly { id: string; title?: string; description?: string; order: number }[] | undefined): PublicationPhotoSnapshot[] {
+  return images?.map(({ id, title, description, order }) => ({ id, title: title ?? "", description: description ?? "", order })) ?? [];
+}
 
 export function publicationProfileReviewSnapshot(profile: unknown): PublicationReview["advertiserProfile"] {
   const record = profile && typeof profile === "object" ? profile : {};
@@ -49,7 +61,7 @@ export function publicationReviewSnapshot(publication: Omit<PublicationReview, "
     title: publication.title.trim(), text: publication.text,
     categoryId: publication.categoryId, subcategoryId: publication.subcategoryId,
     ...(publication.advertiserProfileId ? { advertiserProfileId: publication.advertiserProfileId } : {}),
-    images: (publication.images ?? []).map(image => ({ id: image.id, title: image.title ?? "", description: image.description ?? "", order: image.order })),
+    images: publicationPhotoSnapshots(publication.images),
     advertiserProfile: publicationProfileReviewSnapshot(profile),
   };
 }

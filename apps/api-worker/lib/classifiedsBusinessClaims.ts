@@ -4,6 +4,7 @@ import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence"
 import { jsonValue } from "./db/classifiedsSupport";
 import { createClassifiedsBusinessClaimStore } from "./db/classifiedsBusinessClaims";
 import type { ClassifiedsActor } from "./classifiedsCapabilities";
+import { sha256 } from "./sha256";
 
 const operationId = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/u);
 const reference = z.object({ businessId: z.string().min(1).max(128) });
@@ -15,11 +16,6 @@ const review = reference.extend({
   operationId, claimId: z.string().min(1).max(128), expectedRevision: z.number().int().nonnegative(),
   outcome: z.unknown(), verification: z.unknown().optional(), reason: z.unknown().optional(),
 });
-
-async function digest(bytes: Uint8Array<ArrayBuffer>) {
-  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-  return Array.from(hash, byte => byte.toString(16).padStart(2, "0")).join("");
-}
 
 /** Every operation requires a signed-in actor; listing and reviewing also require an administrator. */
 export function createClassifiedsBusinessClaims(dependencies: {
@@ -68,7 +64,7 @@ export function createClassifiedsBusinessClaims(dependencies: {
         const command = submission.parse(input);
         if (command.photos && await dependencies.photosReleased?.().catch(() => false) !== true) throw new BusinessClaimError("unavailable");
         // The receipt keeps a digest of each photo, never its bytes; another photo under the same operation id is a reused key.
-        const fingerprint = command.photos ? { ...command, photos: await Promise.all(command.photos.map(digest)) } : command;
+        const fingerprint = command.photos ? { ...command, photos: command.photos.map(sha256) } : command;
         return claims({ actorId: actor.uid, key: command.operationId, operation, input: jsonValue(fingerprint) }).submit({ ...command, actor: actorOf(actor) });
       }
       const command = review.parse(input);

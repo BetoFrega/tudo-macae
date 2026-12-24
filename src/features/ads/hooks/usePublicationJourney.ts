@@ -8,14 +8,14 @@ import { useAuth } from "@/features/authentication/AuthContext";
 import { useLoginModal } from "@/features/authentication/LoginModalContext";
 import { getUserAdvertiserProfiles } from "@/features/advertiser-profile/actions/getUserAdvertiserProfiles";
 import { notifyAccountReminderChanged } from "@/features/authentication/accountReminderEvents";
-import { hasPublishableProfile, publicationReviewSnapshot, type PendingAdPublication } from "@tudomacae/ads/client";
+import { hasPublishableProfile, publicationPhotoSnapshots, publicationReviewSnapshot, type PendingAdPublication } from "@tudomacae/ads/client";
 import { savePendingPublication, publishPendingPublication } from "../actions/publication";
 import { savePendingPhotos } from "../client/savePendingPhotos";
 import { useAdFormContext } from "../contexts/AdFormContext";
 import { adFormSchema, type AdFormSchema } from "../schemas/adFormSchema";
 import { focusJourneyTarget } from "./publication-journey/focusJourneyTarget";
 import {
-  attachSavedPhotos, hasPhotoChanges, initialJourneyState, photoSaveFailure, photoSubmissionPayload, publicationMetadata, recoveredFormImages, savedPhotoSnapshot,
+  attachSavedPhotos, hasPhotoChanges, initialJourneyState, photoSaveFailure, photoSubmissionPayload, publicationMetadata, recoveredFormImages,
 } from "./publication-journey/publicationSnapshots";
 import { syncPublicationRecovery } from "./publication-journey/syncPublicationRecovery";
 
@@ -131,7 +131,7 @@ export function usePublicationJourney(initial?: PendingAdPublication) {
     form.reset({ ...form.getValues(), title: publication.title, text: publication.text, categoryId: publication.categoryId, subcategoryId: publication.subcategoryId, advertiserProfileId: publication.advertiserProfileId ?? "", images });
     savedMetadata.current = publicationMetadata(publication);
     if (recoverImages) {
-      setSavedPhotos(savedPhotoSnapshot(publication.images));
+      setSavedPhotos(publicationPhotoSnapshots(publication.images));
       setSavedPhotoCount(images.length);
     }
   }

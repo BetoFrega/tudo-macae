@@ -1,10 +1,10 @@
 import { PersistenceConflict, PersistenceLimit, type IdentityDeletionAudit, type IdentityManifest, type Json, type OperationIntent, type RecordInput } from "@tudomacae/classifieds-persistence";
 import { byteLength, persistenceLimits, stableJson } from "@tudomacae/classifieds-persistence/records";
 import { createClassifiedsDeletionPolicy } from "@tudomacae/classifieds-persistence/deletion";
-import { createPhotoPathPolicy } from "@tudomacae/classifieds-photos/paths";
-import { createHash } from "node:crypto";
 import { identifier, identityScope, isGuardConflict, stored, type D1Statements, type Epoch, type Row } from "./classifiedsD1Statements";
 import type { createD1Receipts } from "./classifiedsD1Receipts";
+import { sha256 } from "../sha256";
+import { photoPaths } from "./photoPaths";
 
 function profileReservations(body: RecordInput["body"], now: number) {
   const values = body.pendingImageUploadReservations;
@@ -16,10 +16,9 @@ type IdentityDeletionCommand<T extends Json> = {
   profileId: string; expectedVersion: number; now: number; intent: OperationIntent; audit: IdentityDeletionAudit; result: T; correlationId?: string; photoOperationId?: string;
 };
 type DeletionPlan = Awaited<ReturnType<typeof deletionPolicy.plan>>;
-const photoPaths = createPhotoPathPolicy(async bytes => createHash("sha256").update(bytes).digest("hex"));
 const deletionPolicy = createClassifiedsDeletionPolicy((ownerId, path) => photoPaths.owns({ ownerKind: "profile", ownerId, path }));
 
-export const identityDeletionAuditId = (actorId: string, idempotencyKey: string) => createHash("sha256").update(stableJson([actorId, idempotencyKey])).digest("hex");
+export const identityDeletionAuditId = (actorId: string, idempotencyKey: string) => sha256(stableJson([actorId, idempotencyKey]));
 
 export function createD1IdentityDeletion(
   { sql, epochSql, batch, guard }: D1Statements,

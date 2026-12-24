@@ -176,3 +176,21 @@ test("with the points store on, reactivating the referred Business's Ad credits 
   await status("active", true);
   expect(await credits()).toEqual([{ referrer_id: "trilhas", referred_id: "paes" }]);
 });
+
+test("a Business created while publishing keeps its referral and, with the points store on, credits its referrer for good", async () => {
+  const subcategory = { kind: "subcategory", id: "subcategory", namespace: "category", body: { name: "Pães", slug: "paes", order: 1, isActive: true, categoryId: "category" } };
+  const seeded = await call({ action: "importRecords", records: [category("category"), subcategory, { ...profile("trilhas"), body: { ...profile("trilhas").body, userId: "other" } }] });
+  expect(seeded.error, seeded.message).toBeUndefined();
+  const draft = { title: "Pão", text: "Pão feito no dia, entregue cedo.", categoryId: "category", subcategoryId: "subcategory" };
+  expect((await capability("publications.save", { ...draft, id: "pao" }, owner)).error).toBeUndefined();
+  const created = z.string().parse((await capability("publications.profile", { publicationId: "pao", title: "Padaria", identityType: "business", contacts: [{ number: "22999999999", isWhatsapp: true }], referredBy: "trilhas" }, owner)).value);
+  // The photo upload runs outside this runtime, so the fixture marks the Ad published with a photo directly in D1.
+  const database = await classifiedsDatabase();
+  const stored = await database.prepare("SELECT body FROM classifieds_records WHERE kind = 'ad' AND id = 'pao'").first<{ body: string }>();
+  const published = { ...JSON.parse(stored!.body), images: [{ id: "photo", path: "ad-images/pao/photo.jpg", order: 0 }], status: "paused", publicationState: "published" };
+  await database.prepare("UPDATE classifieds_records SET body = ? WHERE kind = 'ad' AND id = 'pao'").bind(JSON.stringify(published)).run();
+
+  expect((await capability("ads.status", { id: "pao", status: "active" }, { ...owner, pointsStoreReleased: true })).error).toBeUndefined();
+  const credits = (await (await classifiedsDatabase()).prepare("SELECT referrer_id, referred_id FROM classifieds_referral_credits").all()).results;
+  expect(credits).toEqual([{ referrer_id: "trilhas", referred_id: created }]);
+});

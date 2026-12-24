@@ -1,10 +1,10 @@
-import { createHash } from "node:crypto";
 import type { ClassifiedsPersistence, OperationIntent, StoredRecord } from "@tudomacae/classifieds-persistence";
 import { asBody } from "@tudomacae/classifieds-persistence/records";
 import { advertiserProfileAuditRetentionMs } from "@tudomacae/advertiser-identity/administration";
 import { businessClaimLedgerSchema, type BusinessClaimLedger, type BusinessClaimStore, type ClaimedBusiness } from "@tudomacae/advertiser-identity/businessClaim";
 import { isClaimableAdvertiserProfile } from "@tudomacae/advertiser-identity/model";
 import { allRecords, jsonValue, parseStored, profileData } from "./classifiedsSupport";
+import { sha256 } from "../sha256";
 
 /** One ledger per Business, keyed by its id, holds every claim and review it ever received. */
 export const ledgerNamespace = "business_claims";
@@ -50,7 +50,7 @@ export function createClassifiedsBusinessClaimStore(dependencies: { persistence:
         const now = dependencies.now();
         if (result.transfer) tx.put({ ...profile!, body: ownedBody(profile!, result.transfer.ownerId, now) });
         if (result.audit) {
-          const id = createHash("sha256").update(JSON.stringify([result.audit.actorId, result.audit.operationId])).digest("hex");
+          const id = sha256(JSON.stringify([result.audit.actorId, result.audit.operationId]));
           await tx.read("audit", id, auditNamespace);
           tx.put({ kind: "audit", namespace: auditNamespace, id, body: asBody(jsonValue({ ...result.audit, title: businessOf(profile)?.title ?? "", createdAt: now, expiresAt: now + advertiserProfileAuditRetentionMs })) });
         }

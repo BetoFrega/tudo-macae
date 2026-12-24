@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ClassifiedsRequestError, type ClassifiedsReadOperation, type ClassifiedsWriteOperation } from "./protocol";
 import { remoteClassifiedsError } from "./lib/remoteErrors";
-import { parseServiceOrigin } from "@tudomacae/service-origin";
+import { createServiceTransport, type ServiceConfiguration } from "@tudomacae/service-origin";
 import { checkProtocol, classifiedsHeaders, classifiedsRequestId, unexpectedStatusError, type ClassifiedsCredential } from "./lib/transport";
 
 export type { ClassifiedsCredential } from "./lib/transport";
@@ -22,23 +22,20 @@ function trpcCall(operation: ClassifiedsOperation, input: unknown, mutation: boo
     : { path: `${endpoint}?input=${encodeURIComponent(body)}`, init: { method: "GET" } };
 }
 
-export function createClassifiedsClient(configuration: { origin: string; publicOrigin: string; allowLocal?: boolean; request?: typeof fetch }) {
-  const origin = parseServiceOrigin(configuration, "Destino de Classificados inválido.");
-  const publicOrigin = new URL(configuration.publicOrigin).origin;
+export function createClassifiedsClient(configuration: ServiceConfiguration) {
+  const transport = createServiceTransport(configuration, "Destino de Classificados inválido.");
   async function send(operation: ClassifiedsOperation, input: unknown, mutation: boolean, headers: Headers, requestId: string) {
     const call = trpcCall(operation, input, mutation);
     if (mutation) headers.set("content-type", "application/json");
     const timeout = aggregateOperations.includes(operation) ? 30_000 : 5_000;
     try {
-      return await (configuration.request ?? fetch)(new URL(call.path, origin), {
-        ...call.init, headers, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(timeout),
-      });
+      return await transport.send(call.path, { ...call.init, headers }, timeout);
     }
     catch { throw new ClassifiedsRequestError("unavailable", requestId); }
   }
   async function invoke<T>(operation: ClassifiedsOperation, input: unknown, mutation: boolean, credential: ClassifiedsCredential = {}, correlationId: string = crypto.randomUUID()): Promise<T> {
     const requestId = classifiedsRequestId(correlationId);
-    const headers = classifiedsHeaders(publicOrigin, requestId, credential);
+    const headers = classifiedsHeaders(transport.publicOrigin, requestId, credential);
     const response = await send(operation, input, mutation, headers, requestId);
     const serverReportedFailure = checkProtocol(response, requestId);
     const value: unknown = await response.json().catch(() => null);

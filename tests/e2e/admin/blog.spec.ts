@@ -85,8 +85,9 @@ test.describe("Posts da redação", () => {
       expect(image.headers()["content-type"]).toMatch(/^image\//u);
     });
 
-    await test.step("Retirar o post do ar", async () => {
-      await openPost(page, title);
+    await test.step("Retirar o post do ar pelo atalho da matéria", async () => {
+      await click(view.getByRole("link", { name: "Editar post", exact: true }));
+      await expect(page).toHaveURL(`/redacao/materias/${postId}`);
       await click(view.getByRole("button", { name: "Retirar do ar", exact: true }));
       await expect(view.getByRole("status")).toHaveText("Post retirado do ar. Conteúdo preservado.");
       await expect(await listedPost(page, title)).toContainText("Rascunho");

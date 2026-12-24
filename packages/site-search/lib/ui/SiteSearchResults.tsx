@@ -49,10 +49,12 @@ function OutcomeStatus({ children }: { children: string }) {
  * `ph-no-capture` keeps the query echo, titles and snippets out of autocapture
  * and session replay; clicks report only position, type and filter.
  */
-export function SiteSearchResults({ query, filter, response }: {
+export function SiteSearchResults({ query, filter, response, claimPreviewPaths = {} }: {
   query: string;
   filter?: SiteSearchFilter;
   response: SiteSearchResponse;
+  /** Where the owner of a result without one compares its page, by result path. */
+  claimPreviewPaths?: Record<string, string>;
 }) {
   const { link: Link, capture } = useSiteSearchIntegration();
   const resultCount = response.outcome === "results" ? response.results.length : 0;
@@ -79,6 +81,7 @@ export function SiteSearchResults({ query, filter, response }: {
         <ol className="mt-4 divide-y divide-border border-y">
           {response.results.map((result, index) => {
             const ResultLink = Link;
+            const claimPreviewPath = claimPreviewPaths[result.path];
             return (
               <li key={result.path} className="py-4">
                 <p className="
@@ -107,6 +110,9 @@ export function SiteSearchResults({ query, filter, response }: {
                   >
                     {result.snippet}
                   </p>
+                )}
+                {claimPreviewPath && (
+                  <Link href={claimPreviewPath} aria-label={`É seu? Veja como pode ficar: ${result.title}`} className={linkClassName}>É seu? Veja como pode ficar</Link>
                 )}
               </li>
             );

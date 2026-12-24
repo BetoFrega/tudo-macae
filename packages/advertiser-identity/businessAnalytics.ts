@@ -10,6 +10,7 @@ const BUSINESS_SOURCES = new Set([
   "navigation",
   "business_profile",
   "claim_search",
+  "site_search",
 ]);
 
 export function normalizeBusinessAnalyticsSource(source: string | undefined) {

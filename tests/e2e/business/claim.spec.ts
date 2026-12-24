@@ -14,7 +14,7 @@ import { readDisposableSignUpLink } from "../../_helpers/auth/helpers/verificati
 import { takeOverByWhatsapp } from "../_helpers/business/takeOverByWhatsapp";
 import { captureJourney as capture } from "../_helpers/business/captureJourney";
 import { showAdministratorMail } from "../_helpers/business/administratorMail";
-import { draftDescription, draftPhoto, fillRequest, findOwnPage, openImprovedPage, openRequestElsewhere, publishDraft } from "./claimPreviewSteps";
+import { draftDescription, draftPhoto, expectNoInvitationInSiteSearch, fillRequest, findOwnPage, openImprovedPage, openRequestElsewhere, publishDraft, searchSiteFor } from "./claimPreviewSteps";
 
 test.skip(e2eRenderer() !== "vinext", "The claim photo and contest flags are read only through the web Worker's Flagship binding.");
 // The sign-up journey follows a native verification link, which must not become a trace or video artifact.
@@ -54,7 +54,6 @@ test("dono pede a página, administrador aprova e o dono passa a administrar o N
     await click(pageObject(page).getByRole("link", { name: "Assumir esta página" }));
     await expect(pageObject(page).getByLabel("Seu nome")).toBeVisible();
     await capture(page, testInfo, "02-dono-abre-o-pedido");
-
     await fillRequest(page, "Ana Souza");
     await pageObject(page).getByLabel("Mensagem para a equipe (opcional)").fill("Pode ligar de manhã.");
     await click(pageObject(page).getByRole("button", { name: "Enviar pedido" }));
@@ -88,6 +87,7 @@ test("dono pede a página, administrador aprova e o dono passa a administrar o N
     await expect(pageObject(page).getByText("Pães de fermentação natural.")).toBeVisible();
     await expect(pageObject(page).getByRole("img", { name: title, exact: true })).toBeVisible();
     await capture(page, testInfo, "07-pagina-sem-convite");
+    await expectNoInvitationInSiteSearch(page, { id, title });
   }
   finally {
     await admin.close();
@@ -108,7 +108,7 @@ test("visitante acha a página, experimenta como ela pode ficar, cria a conta no
   });
   setLocalFlag("business-claim-preview", "on");
   try {
-    await findOwnPage(page, title);
+    await click(await searchSiteFor(page, { id, title }));
     await draftDescription(page, "Quartos com vista para o mar.");
     await click(pageObject(page).getByRole("link", { name: "É minha, quero assumir", exact: true }));
     const signUp = pageObject(page).getByRole("button", { name: "Criar conta ou entrar" });

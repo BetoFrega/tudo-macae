@@ -1,8 +1,11 @@
 import { join } from "node:path";
 import { expect, type Browser, type Page } from "@playwright/test";
 import { repositoryRoot } from "../../../bin/appPorts";
+import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPresentation";
 import { click, waitForHydration } from "../_helpers/click";
 import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
+import { setLocalFlag } from "../_helpers/flagship";
+import { scriptReply } from "../_helpers/siteSearch";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 
 export async function findOwnPage(page: Page, title: string) {
@@ -10,6 +13,24 @@ export async function findOwnPage(page: Page, title: string) {
   await pageObject(page).getByLabel("Nome do negócio").fill(title);
   await click(pageObject(page).getByRole("button", { name: "Procurar", exact: true }));
   await click(pageObject(page).getByRole("link", { name: title, exact: true }));
+}
+
+/** The site search answered with the page of one Business, and its invitation to the owner. */
+export async function searchSiteFor(page: Page, business: { id: string; title: string }) {
+  await scriptReply(business.title, {
+    status: 200,
+    body: { durationMs: 20, chunks: [{ key: `https://www.tudomacae.com.br${businessCanonicalPath(business)}`, title: business.title, text: "Página do negócio." }] },
+  });
+  await page.goto(`/busca?q=${encodeURIComponent(business.title)}`);
+  const results = pageObject(page).getByRole("region", { name: `1 resultado para ${business.title}` });
+  await expect(results).toBeVisible();
+  return results.getByRole("link", { name: `É seu? Veja como pode ficar: ${business.title}`, exact: true });
+}
+
+export async function expectNoInvitationInSiteSearch(page: Page, business: { id: string; title: string }) {
+  setLocalFlag("business-claim-preview", "on");
+  await expect(await searchSiteFor(page, business)).toHaveCount(0);
+  setLocalFlag("business-claim-preview", "off");
 }
 
 /** Opens "Como pode ficar" and returns its description field. */

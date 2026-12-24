@@ -2,6 +2,7 @@ import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import sharp from "sharp";
 import { randomBytes } from "node:crypto";
 import { expect, test } from "../_helpers/fixtures";
+import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
 import { readWebpSize } from "../_helpers/readWebpSize";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 
@@ -25,6 +26,7 @@ test.describe("Acervo de mídia", () => {
 
     await adminMediaPage.open();
     await expect(adminMediaPage.heading).toBeVisible();
+    await expectEnlargedTextFits(adminMediaPage.page, [320, 390]);
 
     await test.step("Cadastrar a mídia com espécie, arquivo e metadados", async () => {
       await expect(adminMediaPage.kindSelect).toHaveText("Imagem de matéria");

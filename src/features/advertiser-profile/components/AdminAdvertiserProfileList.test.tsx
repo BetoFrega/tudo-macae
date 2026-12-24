@@ -58,3 +58,8 @@ test("offers the hidden filter only once a profile is hidden", async () => {
   expect(screen.getByRole("button", { name: "Ocultos (1)" })).toHaveAttribute("aria-pressed", "true");
   expect(listedTitles()).toEqual(["hidden"]);
 });
+
+test("offers the hidden filter, empty, when the only hidden profile is in the trash", () => {
+  render(<AdminAdvertiserProfileList profiles={[{ ...base, id: "hidden", title: "Bar oculto", hidden: true, trashed: true }]} />);
+  expect(screen.getByRole("button", { name: "Ocultos (0)" })).toBeInTheDocument();
+});

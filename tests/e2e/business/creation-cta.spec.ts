@@ -91,7 +91,7 @@ test("visitante encontra cadastro na home e menu e conclui o negócio", async ({
   await expect(firstPhone).toHaveAttribute("type", "tel");
   await expect(firstPhone).toHaveAttribute("inputmode", "tel");
   await expect(firstPhone).toHaveAttribute("autocomplete", "tel");
-  await expect(pageObject(page).getByRole("checkbox", { name: "WhatsApp para contato 1" })).not.toBeChecked();
+  await expect(pageObject(page).getByRole("checkbox", { name: "WhatsApp para contato 1" })).toBeChecked();
   await expect(pageObject(page).getByText(/Sem contato, o cadastro fica salvo/)).toBeVisible();
   await firstPhone.focus();
   await page.keyboard.type("22988887777");
@@ -116,6 +116,7 @@ test("visitante encontra cadastro na home e menu e conclui o negócio", async ({
   await expect(publicLink).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/negocio\/[^/]+\//u);
+  await expect(pageObject(page).getByRole("link", { name: "Chamar no WhatsApp (22) 98888-7777", exact: true })).toBeVisible();
 
   await page.goto(`/negocios?categoria=${categoryFixture.category.id}&subcategoria=${categoryFixture.subcategory.id}`);
   await expect(pageObject(page).getByRole("link", { name: businessName, exact: true })).toBeVisible();

@@ -6,7 +6,7 @@ import { createAdUpdate } from "@tudomacae/ads/adUpdate";
 import { createPublicationPhotos, publicationPhotosInput } from "@tudomacae/ads/publicationPhotos";
 import { createPublicationDrafts } from "@tudomacae/ads/publicationDrafts";
 import { publicationIdentifier, publicationReviewInput, pendingPublicationInput, publicationProfileInput, createAdInput, updateAdInput, updateAdStatusSchema, deleteAdSchema } from "@tudomacae/ads/validation";
-import { AdvertiserProfileAccessError } from "@tudomacae/advertiser-identity/advertiserProfiles";
+import { AdvertiserProfileAccessError, type createAdvertiserProfiles } from "@tudomacae/advertiser-identity/advertiserProfiles";
 import type { ModerationNotice } from "@tudomacae/advertiser-identity/moderation";
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import type { ClassifiedsPhotos } from "./classifiedsPhotoHttp";
@@ -20,6 +20,8 @@ export function createClassifiedsAds(dependencies: {
   moderationReleased?: (() => Promise<boolean>) | undefined;
   notifyModeration?(notices: ModerationNotice[]): Promise<void>;
   recordOfferEvent?(event: OfferEvent): void;
+  recordIdentityCreated?: Parameters<typeof createAdvertiserProfiles>[0]["recordIdentityCreated"];
+  referrerOf?: ReturnType<typeof createAdvertiserProfiles>["referrerOf"];
 }) {
   const { actor } = dependencies;
   const stores = createClassifiedsAdStores({ ...dependencies, actorId: actor?.uid ?? "", admin: actor?.admin === true, emailVerified: actor?.emailVerified === true });
@@ -57,11 +59,13 @@ export function createClassifiedsAds(dependencies: {
     return published;
   }
   async function saveProfile(owner: ClassifiedsActor, input: unknown) {
-    const value = publicationProfileInput.parse(input);
-    const { profileId, created } = await drafts.saveProfileOutcome(owner.uid, value);
+    const { referredBy: referral, ...value } = publicationProfileInput.extend({ referredBy: z.unknown().optional() }).parse(input);
+    let referrer: Promise<string | undefined> | undefined;
+    const { profileId, created, referredBy } = await drafts.saveProfileOutcome(owner.uid, value,
+      async () => referrer ??= dependencies.referrerOf?.(referral, owner.uid));
     if (created) {
-      dependencies.recordOfferEvent?.({ name: "advertiser_identity_created", actorId: owner.uid, identityId: profileId,
-        ...(value.identityType ? { identityType: value.identityType } : {}) });
+      dependencies.recordIdentityCreated?.({ actorId: owner.uid, identityId: profileId,
+        ...(value.identityType ? { identityType: value.identityType } : {}), ...(referredBy ? { referredBy } : {}) });
     }
     return profileId;
   }

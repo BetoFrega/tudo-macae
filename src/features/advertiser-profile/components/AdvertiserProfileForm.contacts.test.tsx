@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import { categories, mocks } from "./AdvertiserProfileFormMocks";
 import AdvertiserProfileForm from "./AdvertiserProfileForm";
 
-test("starts a business with an optional telephone field and WhatsApp off", async () => {
+test("starts a business with an optional telephone field and WhatsApp on", async () => {
   mocks.create.mockResolvedValue({ success: true, profileId: "business-1", revision: 1 });
   const user = userEvent.setup();
   render(<AdvertiserProfileForm categories={categories} identityTypes={{ personalAvailable: true }} creationSource="catalog" />);
@@ -15,7 +15,7 @@ test("starts a business with an optional telephone field and WhatsApp off", asyn
   expect(phone).toHaveAttribute("type", "tel");
   expect(phone).toHaveAttribute("inputmode", "tel");
   expect(phone).toHaveAttribute("autocomplete", "tel");
-  expect(screen.getByRole("checkbox", { name: "WhatsApp para contato 1" })).not.toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "WhatsApp para contato 1" })).toBeChecked();
   expect(screen.getByText(/Sem contato, o cadastro fica salvo/)).toBeVisible();
 
   await user.type(screen.getByRole("textbox", { name: "Nome do negócio" }), "Oficina do Bairro");
@@ -56,6 +56,7 @@ test("keeps each phone and WhatsApp choice separate", async () => {
   fireEvent.change(first, { target: { value: "+55" } });
   expect(first).toHaveValue("+55");
   fireEvent.change(first, { target: { value: "+5522999999999" } });
+  await user.click(screen.getByRole("checkbox", { name: "WhatsApp para contato 1" }));
   await user.click(screen.getByRole("button", { name: "Adicionar Contato" }));
   await user.type(screen.getByRole("textbox", { name: "Número de contato 2" }), "22888888888");
   await user.click(screen.getByRole("checkbox", { name: "WhatsApp para contato 2" }));

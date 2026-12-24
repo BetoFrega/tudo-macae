@@ -99,22 +99,22 @@ export function createClassifiedsCapabilities(dependencies: {
   const moderationReleased = decidedOnce(dependencies.moderationReleased);
   const notifyModeration = createModerationNotifier({ ...dependencies, now });
   const moderation = createClassifiedsModeration({ ...dependencies, moderationReleased, now, notify: notifyModeration });
-  const ads = createClassifiedsAds({ ...dependencies, moderationReleased, now, newId, recordOfferEvent, notifyModeration });
   const digest = (value: string) => createHash("sha256").update(value).digest("hex");
   const taxonomy = createClassifiedsCategoryStores({ persistence, actorId: actor?.uid ?? "", now, newId });
   const management = createCategoryManagement({ store: taxonomy.management, slugify, isSupportedIcon: name => icons.has(name) });
   const catalog = createCategoryCatalog(taxonomy.catalog);
   const maintenance = createCategoryMaintenance({ management, categories: taxonomy.categories, subcategories: taxonomy.subcategories, slugify, newIdempotencyKey: newId });
+  const recordIdentityCreated: Parameters<typeof createAdvertiserProfiles>[0]["recordIdentityCreated"] = ({ actorId, identityId, identityType, referredBy }) => {
+    recordOfferEvent({ name: "advertiser_identity_created", actorId, identityId, ...(identityType ? { identityType } : {}) });
+    if (referredBy) recordOfferEvent({ name: "business_referral_attributed", actorId, identityId, referrerId: referredBy });
+  };
   const profiles = createAdvertiserProfiles({
     store: createClassifiedsProfileStore({ persistence, actorId: actor?.uid ?? "", admin: actor?.admin === true, now, newId, photoUrl: dependencies.photoUrl }),
     activityAreaCatalog: { isActive: value => activityAreaActive(persistence, value) },
-    now, digest,
-    recordIdentityCreated: ({ actorId, identityId, identityType, referredBy }) => {
-      recordOfferEvent({ name: "advertiser_identity_created", actorId, identityId, ...(identityType ? { identityType } : {}) });
-      if (referredBy) recordOfferEvent({ name: "business_referral_attributed", actorId, identityId, referrerId: referredBy });
-    },
+    now, digest, recordIdentityCreated,
     referralIgnored: ({ reason }) => console.info(JSON.stringify({ event: "business_referral_ignored", service: "api-worker", environment: dependencies.environment ?? "qualification", release: dependencies.release ?? "unknown", outcome: "ignored", correlationId: dependencies.correlationId, reason })),
   });
+  const ads = createClassifiedsAds({ ...dependencies, moderationReleased, now, newId, recordOfferEvent, notifyModeration, recordIdentityCreated, referrerOf: profiles.referrerOf });
   const { progress: referralProgress, partners: referralPartners } = createClassifiedsBusinessReferrals(persistence);
   const favorites = createClassifiedsFavorites({ persistence, database: dependencies.database, photoUrl: dependencies.photoUrl, now, released: dependencies.referralProgramReleased });
   const identityDeletion = createAdvertiserIdentityDeletion({

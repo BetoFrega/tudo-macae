@@ -17,5 +17,6 @@ import "./authenticationRuntimeBlogPublicTests";
 import "./authenticationRuntimeEditorialImageTests";
 import "./authenticationRuntimeMcpTests";
 import "./authenticationRuntimeSyntheticJourneyTests";
+import "./authenticationRuntimeRoundTripTests";
 
 registerAuthenticationRuntime();

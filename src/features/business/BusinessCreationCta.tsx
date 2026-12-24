@@ -7,7 +7,7 @@ import { IdentityIntegration } from "@/integrations/advertiser-identity/Identity
 import { useAuth } from "@/features/authentication/AuthContext";
 import { useLoginModal } from "@/features/authentication/LoginModalContext";
 
-function CreationIntegration({ children, returnFocusTargetId }: { children: ReactNode; returnFocusTargetId?: string | undefined }) {
+export function CreationIntegration({ children, returnFocusTargetId }: { children: ReactNode; returnFocusTargetId?: string | undefined }) {
   const router = useRouter();
   const { afterSessionRead } = useAuth();
   const { openLoginModal } = useLoginModal();

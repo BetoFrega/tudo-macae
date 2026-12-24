@@ -10,9 +10,24 @@ export type BusinessCreationButtonProps = ComponentProps<"button"> & {
   sourceSurface?: BusinessCreationSurface;
 };
 
-export function BusinessCreationButton({ sourceSurface = "catalog", children = "Cadastre seu negócio ou serviço", onClick, className, ...props }: BusinessCreationButtonProps) {
+/** Opens the registration form, asking for an account first when the person has no session. */
+export function useBusinessCreation(sourceSurface: BusinessCreationSurface, ctaVariant: string) {
   const { capture } = useIdentityIntegrations();
   const { afterSessionRead, navigate, requestSignIn } = useCreationCta();
+  return (name?: string) => afterSessionRead((signedIn) => {
+    capture("business_creation_cta_clicked", {
+      source_surface: sourceSurface, cta_variant: ctaVariant,
+      authentication_state: signedIn ? "authenticated" : "visitor",
+    });
+    const open = () => navigate(businessCreationDestination(sourceSurface, name));
+    if (signedIn) open();
+    else requestSignIn(open);
+  });
+}
+
+export function BusinessCreationButton({ sourceSurface = "catalog", children = "Cadastre seu negócio ou serviço", onClick, className, ...props }: BusinessCreationButtonProps) {
+  const { capture } = useIdentityIntegrations();
+  const startCreation = useBusinessCreation(sourceSurface, "create_business");
   const containerRef = useRef<HTMLButtonElement>(null);
   const viewedRef = useRef(false);
 
@@ -41,19 +56,6 @@ export function BusinessCreationButton({ sourceSurface = "catalog", children = "
     return () => observer.disconnect();
   }, [capture, sourceSurface]);
 
-  const handleClick = () => afterSessionRead((signedIn) => {
-    capture("business_creation_cta_clicked", {
-      source_surface: sourceSurface, cta_variant: "create_business",
-      authentication_state: signedIn ? "authenticated" : "visitor",
-    });
-
-    if (signedIn) {
-      navigate(businessCreationDestination(sourceSurface));
-      return;
-    }
-    requestSignIn(() => navigate(businessCreationDestination(sourceSurface)));
-  });
-
   return (
     <button
       {...props}
@@ -61,7 +63,7 @@ export function BusinessCreationButton({ sourceSurface = "catalog", children = "
       type="button"
       onClick={(event) => {
         onClick?.(event);
-        if (!event.defaultPrevented) handleClick();
+        if (!event.defaultPrevented) startCreation();
       }}
       className={className
         ? `

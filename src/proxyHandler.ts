@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { CanonicalLookup } from "@tudomacae/classifieds-client/canonical";
 import { edgeRequestIdHeader, requestCorrelationId, requestCorrelationIdHeader } from "@tudomacae/www-origin-routing/contract";
+import { homeMuralHeader } from "./integrations/advertiser-identity/homeMuralVisibility";
 import { canonicalPageResponse, type NotFoundCopy } from "./proxyCanonicalPages";
 import { isMcpHost } from "./proxyScope";
 import { referralCookieMaxAgeSeconds, referralParameter, referrerIdFrom } from "@tudomacae/advertiser-identity/businessReferral";
@@ -11,6 +12,7 @@ import { referralCookieMaxAgeSeconds, referralParameter, referrerIdFrom } from "
  */
 interface ProxyDependencies {
   canonicalLookup: () => Promise<CanonicalLookup>;
+  homeMuralReleased: (correlationId: string | undefined) => Promise<boolean>;
 }
 
 const genericNotFound: NotFoundCopy = { heading: "Página não encontrada", message: "O endereço pode estar errado, ou o conteúdo saiu do ar." };
@@ -76,9 +78,10 @@ function userAgentPolicy(request: NextRequest) {
   return { componentRequest, normalizeUserAgent };
 }
 
-function forwardedResponse(request: NextRequest, home: boolean): NextResponse {
+function forwardedResponse(request: NextRequest, home: { muralReleased: boolean } | undefined): NextResponse {
   const { componentRequest, normalizeUserAgent } = userAgentPolicy(request);
   const headers = new Headers(request.headers);
+  if (home) headers.set(homeMuralHeader, home.muralReleased ? "on" : "off");
   if (componentRequest) headers.delete("user-agent");
   if (normalizeUserAgent) {
     headers.set("user-agent", "UnknownPreviewClient");
@@ -98,16 +101,20 @@ function rememberReferral(request: NextRequest, response: NextResponse) {
   return true;
 }
 
+/** The same root the request-error log records, so a Worker failure joins the page request. */
+function pageCorrelationId({ headers }: NextRequest) {
+  return requestCorrelationId(headers.get(edgeRequestIdHeader)) ?? requestCorrelationId(headers.get(requestCorrelationIdHeader));
+}
+
 export function createProxy(dependencies: ProxyDependencies) {
   return async function proxy(request: NextRequest): Promise<Response> {
     if (isMcpHost(request.headers.get("host") ?? request.nextUrl.hostname)) return mcpNotFound();
 
-    // The same root the request-error log records, so a Worker failure joins the page request.
-    const correlationId = requestCorrelationId(request.headers.get(edgeRequestIdHeader)) ?? requestCorrelationId(request.headers.get(requestCorrelationIdHeader));
+    const correlationId = pageCorrelationId(request);
     const canonical = await canonicalPageResponse(request, dependencies.canonicalLookup, notFoundResponse, correlationId);
     if (canonical) return canonical;
     const home = request.nextUrl.pathname === "/";
-    const response = forwardedResponse(request, home);
+    const response = forwardedResponse(request, home ? { muralReleased: await dependencies.homeMuralReleased(correlationId) } : undefined);
     const rememberedReferral = rememberReferral(request, response);
     if (home || rememberedReferral || request.cookies.has("session")) {
       response.headers.set("cache-control", home ? "private, no-store, max-age=0, must-revalidate" : "private, no-store");

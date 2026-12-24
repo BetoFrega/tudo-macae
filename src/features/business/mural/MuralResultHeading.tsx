@@ -1,0 +1,83 @@
+"use client";
+
+import { businessMuralFilteredEvent } from "@tudomacae/advertiser-identity/businessAnalytics";
+import type { NearbyBusinessType } from "@tudomacae/advertiser-identity/businessMural";
+import Link from "next/link";
+import posthog from "posthog-js";
+import { useEffect, useRef } from "react";
+import { muralHref } from "./muralSelection";
+
+/** Set by a nearby type until its result is on screen; the link itself is gone by then. */
+let focusNextResult = false;
+
+interface MuralResultHeadingProps {
+  id: string;
+  /** Changes with the search or filter, not with the number of plates shown. */
+  resultKey: string;
+  heading: string;
+  announcement: string;
+}
+
+/** Tells a screen reader about each new result once: by focus after a nearby type, by the live region otherwise. */
+export function MuralResultHeading({ id, resultKey, heading, announcement }: MuralResultHeadingProps) {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const lastKey = useRef(resultKey);
+  const statusRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (lastKey.current === resultKey) return;
+    lastKey.current = resultKey;
+    if (focusNextResult) {
+      focusNextResult = false;
+      headingRef.current?.focus();
+    }
+    // A new text node, so two searches with the same words are both announced.
+    else statusRef.current?.replaceChildren(announcement);
+  }, [resultKey, announcement]);
+
+  return (
+    <>
+      <h2
+        ref={headingRef}
+        id={id}
+        tabIndex={-1}
+        className="
+          scroll-mt-24 text-xl font-semibold tracking-tight wrap-anywhere
+          focus-visible:outline-2 focus-visible:outline-offset-4
+          focus-visible:outline-primary
+        "
+      >
+        {heading}
+      </h2>
+      <p ref={statusRef} role="status" className="sr-only" />
+    </>
+  );
+}
+
+export function NearbyTypeLink({ type }: { type: NearbyBusinessType }) {
+  const { categoryId, subcategoryId } = type;
+  return (
+    <Link
+      href={muralHref({ categoryId, subcategoryId })}
+      prefetch={false}
+      // Not called when the link opens in another tab.
+      onNavigate={() => {
+        focusNextResult = true;
+      }}
+      onClick={() => {
+        const event = businessMuralFilteredEvent({ categoryId, subcategoryId });
+        posthog.capture(event.name, event.properties);
+      }}
+      className="
+        flex min-h-11 flex-col justify-center rounded-lg border border-border
+        bg-background px-4 py-3 wrap-anywhere
+        hover:border-primary
+        focus-visible:outline-2 focus-visible:outline-offset-2
+        focus-visible:outline-primary
+      "
+    >
+      <span className="font-semibold text-primary">{type.name}</span>
+      <span className="mt-1 text-sm text-muted-foreground">{type.examples.join(" e ")}</span>
+    </Link>
+  );
+}

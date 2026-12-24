@@ -72,6 +72,23 @@ export function businessActivityEvent(input: SourceInput & {
   } as const;
 }
 
+/** One event per search: neither the typed text nor each refinement is reported. */
+export function businessMuralSearchedEvent() {
+  return { name: "business_mural_searched", properties: { source_surface: "home" } } as const;
+}
+
+/** `subcategoryId` marks a nearby type chosen after a search without results. */
+export function businessMuralFilteredEvent(input: { categoryId?: string; subcategoryId?: string }) {
+  return {
+    name: "business_mural_filtered",
+    properties: {
+      source_surface: "home",
+      ...(input.categoryId ? { category_id: input.categoryId } : {}),
+      ...(input.subcategoryId ? { subcategory_id: input.subcategoryId } : {}),
+    },
+  } as const;
+}
+
 export function businessReferralInviteSharedEvent(input: { businessId: string; source: "completion" | "account" }) {
   return {
     name: "business_referral_invite_shared",

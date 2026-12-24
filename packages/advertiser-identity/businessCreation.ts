@@ -1,11 +1,20 @@
 export type BusinessCreationSurface = "home" | "catalog" | "navigation" | "account";
 
+/** Limit of the registration form's name field. */
+export const businessNameMaxLength = 100;
+
 export const businessCreationPath = "/minha-conta/perfis/novo?origem=catalogo";
 
 export function businessCreationSurface(value: unknown): BusinessCreationSurface {
   return value === "home" || value === "navigation" || value === "account" ? value : "catalog";
 }
 
-export function businessCreationDestination(surface: BusinessCreationSurface) {
-  return surface === "catalog" ? businessCreationPath : `${businessCreationPath}&entrada=${surface}`;
+/** Analytics drops `nome` from every URL it reports, so the typed name stays private. */
+export function businessCreationDestination(surface: BusinessCreationSurface, name?: string) {
+  const path = surface === "catalog" ? businessCreationPath : `${businessCreationPath}&entrada=${surface}`;
+  return name ? `${path}&nome=${encodeURIComponent(name)}` : path;
+}
+
+export function businessCreationName(value: unknown): string {
+  return typeof value === "string" ? value.trim().slice(0, businessNameMaxLength) : "";
 }

@@ -52,18 +52,18 @@ export function createClassifiedsWhatsappClaimStore(dependencies: { persistence:
   };
 }
 
-/** Requests deleted per hourly run; a backlog drains over later runs. */
+/** Requests deleted per hourly run, the oldest first; the day left by the retention drains a backlog of 2,400. */
 const purgeBatch = 100;
 
 /** Deletes requests that confirmed nothing within the retention period; a transfer already deletes its own. */
-export async function purgeWhatsappClaimRequests(persistence: ClassifiedsPersistence, now: number) {
+export async function purgeWhatsappClaimRequests(persistence: ClassifiedsPersistence, now: number, batch = purgeBatch) {
   const due = (record: StoredRecord | null) => {
     const request = requestOf(record);
     return request !== null && request.startedAt + whatsappClaimRetentionMs <= now;
   };
   const { items } = await allRecords(persistence, { kind: "operation", namespace: whatsappClaimNamespace });
   let purged = 0;
-  for (const { id } of items.filter(due).slice(0, purgeBatch)) {
+  for (const { id } of items.filter(due).sort((left, right) => requestOf(left)!.startedAt - requestOf(right)!.startedAt).slice(0, batch)) {
     // Read again with the removal: the person may have started a new request under the same reference.
     const { value } = await persistence.transact(null, async (tx) => {
       const stale = due(await tx.read("operation", id, whatsappClaimNamespace));

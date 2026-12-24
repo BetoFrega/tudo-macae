@@ -43,8 +43,19 @@ async function confirmFromWhatsapp(page: Page, { id, title, whatsapp }: { id: st
   await expect(view.getByText(message)).toBeVisible();
   await expect(view.getByText("Página assumida")).toHaveCount(0);
 
+  // The other proof opens a reviewed request, and the message still settles it on the open page.
+  await click(view.getByText("Não uso esse WhatsApp: enviar outra prova"));
+  await waitForHydration(view.getByLabel("Seu nome"));
+  await view.getByLabel("Seu nome").fill("Ana Souza");
+  await view.getByLabel("Pelo CNPJ do negócio").check();
+  await view.getByLabel("CNPJ do negócio", { exact: true }).fill("11.222.333/0001-81");
+  await click(view.getByRole("button", { name: "Enviar pedido" }));
+  const underReview = view.getByText("Seu pedido está em análise");
+  await expect(underReview).toBeVisible();
+
   await deliverWhatsappMessage({ from: whatsapp, text: message });
   await expect(view.getByRole("heading", { name: "Página assumida" })).toBeFocused({ timeout: 15_000 });
+  await expect(underReview).toHaveCount(0);
   await click(view.getByRole("link", { name: "Editar a página" }));
   await expect(page).toHaveURL(new RegExp(`/minha-conta/perfis/${id}/editar`, "u"));
 

@@ -6,6 +6,7 @@ import type { OfferedWhatsappClaim } from "@tudomacae/advertiser-identity/busine
 import { WhatsappClaim } from "./WhatsappClaim";
 
 const start = vi.hoisted(() => vi.fn());
+vi.mock("./BusinessClaimSignIn", () => ({ BusinessClaimSignIn: ({ onSignedIn }: { onSignedIn: () => void }) => <button type="button" onClick={onSignedIn}>Entrar</button> }));
 vi.mock("./actions", () => ({ startWhatsappClaim: start }));
 const fetched = vi.fn();
 
@@ -184,4 +185,38 @@ test("a path that closes while the focus is on the other proof's control moves i
   fireEvent(document, new Event("visibilitychange"));
 
   await waitFor(() => expect(screen.getByRole("heading", { name: "A confirmação pelo WhatsApp não está disponível agora" })).toHaveFocus());
+});
+
+test("a session that ends stops the checks and resumes them after signing in again", async () => {
+  vi.useFakeTimers();
+  fetched.mockResolvedValue(new Response("null", { status: 401 }));
+  show(waiting);
+
+  await act(() => vi.advanceTimersByTimeAsync(5_000));
+  await act(() => vi.advanceTimersByTimeAsync(60_000));
+  expect(fetched).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole("heading", { name: "Você saiu da sua conta" })).toHaveFocus();
+
+  answer(taken);
+  fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(screen.getByRole("heading", { name: "Página assumida" })).toBeVisible();
+});
+
+test("a control that stays keeps the focus while the change is announced", async () => {
+  answer(taken);
+  render(
+    <>
+      <button type="button">Voltar</button>
+      <WhatsappClaim business={{ id: "cafe", title: "Café" }} initial={waiting} notice={<p>Seu pedido está em análise</p>} />
+    </>,
+  );
+  expect(screen.getByText("Seu pedido está em análise")).toBeVisible();
+  const back = screen.getByRole("button", { name: "Voltar" });
+  back.focus();
+  fireEvent(document, new Event("visibilitychange"));
+
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Página assumida"));
+  expect(back).toHaveFocus();
+  expect(screen.queryByText("Seu pedido está em análise")).toBeNull();
 });

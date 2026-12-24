@@ -83,8 +83,8 @@ export type WhatsappClaimReviewReason = WhatsappClaimSuspension | WhatsappClaimP
 /** Actor of the transfers a WhatsApp message confirmed; no account has this id. */
 export const whatsappConfirmationActorId = "whatsapp-confirmation";
 export const whatsappClaimLifetimeMs = 60 * 60 * 1000;
-/** How long a request that confirmed nothing stays stored, counted from its start. */
-export const whatsappClaimRetentionMs = 30 * 24 * 60 * 60 * 1000;
+/** When a request that confirmed nothing may be deleted, counted from its start. The Privacy Policy promises 30 days at most, so the last one is left for the hourly runs to finish. */
+export const whatsappClaimRetentionMs = 29 * 24 * 60 * 60 * 1000;
 
 /** `sender` is comparable, or `null` when WhatsApp gave no Brazilian number. */
 type ReceivedMessage = { code: string; text: string; sender: string | null; email: string };

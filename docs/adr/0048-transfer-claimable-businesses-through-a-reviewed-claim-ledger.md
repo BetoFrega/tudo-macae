@@ -117,8 +117,8 @@ review instead. This is the only transfer in the ledger that no administrator de
   `published_whatsapp_message` and the actor `whatsapp-confirmation`, so contests work as for
   any other. The request is a separate `operation` record that the transfer deletes in the
   same transaction, which makes a redelivered message a no-op.
-- A request that confirms nothing is deleted 30 days after it started, by the hourly
-  maintenance and whatever the flag says.
+- A request that confirms nothing is deleted within 30 days of its start, as the Privacy Policy
+  promises: the hourly maintenance takes it from the 29th day, whatever the flag says.
 - Code from before this section cannot parse `whatsapp` evidence. To undo the feature, turn
   the `business-claim-whatsapp` flag off; revert the code only while no such claim exists.
 

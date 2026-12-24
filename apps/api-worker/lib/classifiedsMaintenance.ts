@@ -100,7 +100,7 @@ function purgeTrash(dependencies: WorkerDependencies, env: Env, operationId: str
   });
 }
 
-/** Deletes WhatsApp claim requests that confirmed nothing for 30 days, whether or not their release is on. */
+/** Deletes WhatsApp claim requests that confirmed nothing before the Privacy Policy's 30 days, whether or not their release is on. */
 function purgeWhatsappClaims(dependencies: WorkerDependencies, env: Env, operationId: string, now: number) {
   const persistence = dependencies.classifiedsPersistence;
   if (!persistence) return;

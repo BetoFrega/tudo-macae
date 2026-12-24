@@ -4,7 +4,7 @@ import { isMediaRoute, mediaUploadBodyLimit } from "./mediaHttp";
 import { readBounded } from "./storage/boundedStream";
 import type { WorkerDependencies } from "./workerDependencies";
 import { syntheticJourneyBusinessPath, syntheticJourneyCleanupPath } from "./syntheticJourney";
-import { whatsappWebhookBodyLimit, whatsappWebhookPath } from "./whatsappWebhook";
+import { whatsappReceiver, whatsappWebhookBodyLimit, whatsappWebhookPath } from "./whatsappWebhook";
 
 /** OAuth clients call these from their own servers: no browser origin, no session cookie. */
 const machineAuthPaths = [
@@ -47,7 +47,11 @@ function isForeignOriginMutation(request: Request, env: Env, path: string) {
     && request.headers.get("origin") !== new URL(env.PUBLIC_APP_ORIGIN).origin;
 }
 
-/** Rejects before buffering: protocol, route allowlist, origin, then photo service composition. */
+/** A route this deployment has no service or settings for. */
+const isUncomposed = (env: Env, path: string, photoRequest: boolean, dependencies: WorkerDependencies) =>
+  (photoRequest && !dependencies.classifiedsPhotos) || (path === whatsappWebhookPath && !whatsappReceiver(env));
+
+/** Rejects before buffering: protocol, route allowlist, origin, then the services and settings a route needs. */
 export function rejectRequest(request: Request, env: Env, path: string, photoRequest: boolean, dependencies: WorkerDependencies) {
   if (unsupportedProtocol(request)) return new Response(null, { status: 409 });
   if (!isServedPath(path, photoRequest)) return new Response(null, { status: 404 });
@@ -56,8 +60,7 @@ export function rejectRequest(request: Request, env: Env, path: string, photoReq
       { error: "Forbidden origin" },
       { status: 403, headers: { "cache-control": "private, no-store" } },
     );
-  if (photoRequest && !dependencies.classifiedsPhotos) return new Response(null, { status: 404 });
-  return undefined;
+  return isUncomposed(env, path, photoRequest, dependencies) ? new Response(null, { status: 404 }) : undefined;
 }
 
 export function requestBodyLimit(path: string, photoRequest: boolean) {

@@ -6,6 +6,7 @@ import { formatPhoneNumber } from "@tudomacae/advertiser-identity/phonePresentat
 import { formatSaoPauloDateTime } from "@tudomacae/civil-time";
 import { Button } from "@tudomacae/react-primitives/button";
 import { WhatsAppIcon } from "@tudomacae/react-primitives/whatsapp-icon";
+import { BusinessClaimSignIn } from "./BusinessClaimSignIn";
 import { ClaimedBusiness } from "./ClaimedBusiness";
 import { useWhatsappClaim, type WhatsappClaimCheck } from "./useWhatsappClaim";
 
@@ -191,7 +192,7 @@ function reviewOnly(claim: OfferedWhatsappClaim) {
   return undefined;
 }
 
-type Stage = "owner" | "unavailable" | "review" | "waiting" | "expired" | "none";
+type Stage = "signed_out" | "owner" | "unavailable" | "review" | "waiting" | "expired" | "none";
 
 function stageOf(claim: OfferedWhatsappClaim): Stage {
   if (!claim) return "review";
@@ -201,32 +202,48 @@ function stageOf(claim: OfferedWhatsappClaim): Stage {
   return claim.request?.status ?? "none";
 }
 
-/** Moves focus to the new stage, unless the person is filling in the other proof; then the change is only announced. */
+function focusIsGone(stage: Stage) {
+  const focused = document.activeElement;
+  // "review" hides the summary, which may still hold the focus until the next paint.
+  return !focused || focused === document.body || (stage === "review" && focused.matches("summary"));
+}
+
+/** Moves focus to the new stage only when the control that had it is gone; otherwise the change is announced where the person is. */
 function useStageFocus(stage: Stage) {
   const regionRef = useRef<HTMLDivElement>(null);
-  const proofRef = useRef<HTMLDivElement>(null);
   const announcementRef = useRef<HTMLParagraphElement>(null);
   const shown = useRef(stage);
   useEffect(() => {
     if (shown.current === stage) return;
     shown.current = stage;
     const heading = regionRef.current?.querySelector("h3");
-    const typing = Boolean(proofRef.current?.querySelector("form :focus"));
-    if (announcementRef.current) announcementRef.current.textContent = typing ? [heading, heading?.nextElementSibling].map(part => part?.textContent).join(". ") : "";
-    if (!typing) heading?.focus();
+    const gone = focusIsGone(stage);
+    if (announcementRef.current) announcementRef.current.textContent = gone ? "" : [heading, heading?.nextElementSibling].map(part => part?.textContent).join(". ");
+    if (gone) heading?.focus();
   }, [stage]);
-  return { regionRef, proofRef, announcementRef };
+  return { regionRef, announcementRef };
 }
 
-/** Takes the page with a message from its published WhatsApp; `reviewForm`, absent while a request is under review, asks for one when that path does not serve. */
-export function WhatsappClaim({ business, initial, reviewForm }: { business: { id: string; title: string }; initial: Claim; reviewForm?: ReactNode }) {
-  const { claim, check, checkNow, start, starting, startError } = useWhatsappClaim(business.id, initial);
-  const stage = stageOf(claim);
-  const { regionRef, proofRef, announcementRef } = useStageFocus(stage);
+/**
+ * Takes the page with a message from its published WhatsApp.
+ * `notice` tells of the account's reviewed request and holds until the page is taken; `reviewForm`, absent while one is under review, asks for one.
+ */
+export function WhatsappClaim({ business, initial, notice, reviewForm }: { business: { id: string; title: string }; initial: Claim; notice?: ReactNode; reviewForm?: ReactNode }) {
+  const { claim, signedOut, resume, check, checkNow, start, starting, startError } = useWhatsappClaim(business.id, initial);
+  const stage = signedOut ? "signed_out" : stageOf(claim);
+  const { regionRef, announcementRef } = useStageFocus(stage);
 
   function content() {
+    if (signedOut) {
+      return (
+        <>
+          <Closed title="Você saiu da sua conta">Entre de novo para acompanhar este pedido. Se você já enviou a mensagem, não precisa enviar outra vez.</Closed>
+          <BusinessClaimSignIn onSignedIn={resume} />
+        </>
+      );
+    }
     if (claim?.owner) return <ClaimedBusiness business={business} Heading="h3" />;
-    if (stage === "unavailable") return <Closed title="Esta página não pode mais ser assumida por aqui">Outra conta assumiu a página, ou ela saiu do site. O seu pedido não teve efeito. Volte para a página do negócio para ver como ela está.</Closed>;
+    if (stage === "unavailable") return <Closed title="Esta página não pode mais ser assumida por aqui">Outra conta assumiu a página, ou ela saiu do site. O pedido pelo WhatsApp não teve efeito. Volte para a página do negócio para ver como ela está.</Closed>;
     const review = reviewOnly(claim);
     if (review) {
       return (
@@ -243,9 +260,10 @@ export function WhatsappClaim({ business, initial, reviewForm }: { business: { i
   }
   return (
     <div ref={regionRef} className="mt-4">
-      <div>{content()}</div>
+      {stage !== "owner" && notice}
+      <div className={notice ? "mt-4" : undefined}>{content()}</div>
       <p ref={announcementRef} role="status" className="sr-only" />
-      {reviewForm && stage !== "owner" && stage !== "unavailable" && <div ref={proofRef}><OtherProof only={stage === "review"}>{reviewForm}</OtherProof></div>}
+      {reviewForm && stage !== "owner" && stage !== "unavailable" && <OtherProof only={stage === "review"}>{reviewForm}</OtherProof>}
     </div>
   );
 }

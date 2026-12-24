@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import type { OfferedWhatsappClaim } from "@tudomacae/advertiser-identity/businessClaimWhatsapp";
 import { startWhatsappClaim } from "./actions";
-import { readWhatsappClaimFromBrowser } from "./readWhatsappClaim";
+import { readWhatsappClaimFromBrowser, SignedOut } from "./readWhatsappClaim";
 
 export type WhatsappClaimCheck = "checking" | "not_received" | "failed";
 
@@ -9,15 +9,16 @@ const checkEveryMs = 5_000;
 
 /**
  * While the request waits, the page checks it when the person comes back from WhatsApp and every few seconds in view.
- * `claim` turns `null` when the site stops offering the path, which also ends the checks.
+ * `claim` turns `null` when the site stops offering the path, and `signedOut` when the session ended; both end the checks.
  */
 export function useWhatsappClaim(businessId: string, initial: NonNullable<OfferedWhatsappClaim>) {
   const [claim, setClaim] = useState<OfferedWhatsappClaim>(initial);
   const [check, setCheck] = useState<WhatsappClaimCheck>();
+  const [signedOut, setSignedOut] = useState(false);
   const [startError, setStartError] = useState<string>();
   const [starting, startTransition] = useTransition();
   const current = useRef<AbortController>(undefined);
-  const waiting = claim?.owner === false && claim.request?.status === "waiting";
+  const waiting = !signedOut && claim?.owner === false && claim.request?.status === "waiting";
 
   const read = useCallback(async () => {
     const controller = new AbortController();
@@ -26,6 +27,11 @@ export function useWhatsappClaim(businessId: string, initial: NonNullable<Offere
       const next = await readWhatsappClaimFromBrowser(businessId, controller.signal);
       if (!controller.signal.aborted) setClaim(next);
       return !controller.signal.aborted;
+    }
+    catch (error) {
+      if (!(error instanceof SignedOut)) throw error;
+      setSignedOut(true);
+      return false;
     }
     finally {
       if (current.current === controller) current.current = undefined;
@@ -38,7 +44,12 @@ export function useWhatsappClaim(businessId: string, initial: NonNullable<Offere
     current.current?.abort();
     setCheck("checking");
     const outcome = await read().then(finished => (finished ? "not_received" as const : undefined), () => "failed" as const);
-    if (outcome) setCheck(outcome);
+    setCheck(outcome);
+  }
+
+  function resume() {
+    setSignedOut(false);
+    void checkNow();
   }
 
   useEffect(() => {
@@ -62,5 +73,5 @@ export function useWhatsappClaim(businessId: string, initial: NonNullable<Offere
     setStartError(result.status === "error" ? result.message : undefined);
     if (result.status === "started") setClaim(result.claim);
   });
-  return { claim, check, checkNow, start, starting, startError };
+  return { claim, signedOut, resume, check, checkNow, start, starting, startError };
 }

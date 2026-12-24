@@ -26,13 +26,17 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-/** A claimable Business, or an owned one with `open` telling whether its contest is released. */
-async function claimableBusiness(id: string, slug: string) {
+/**
+ * A claimable Business, or an owned one with `open` telling whether its contest is released. A closed one stops here, before the
+ * redirect and any account read, unless WhatsApp may just have given it to the person who reloads.
+ */
+async function claimableBusiness(id: string, slug: string, whatsappVisible: Promise<boolean>) {
   if (!isPublicAdProfileId(id)) notFound();
   const business = await getBusinessUseCase({ id });
   if (!business) notFound();
   const contest = business.isClaimable !== true;
   const open = !contest || await businessContestOpen(business.id);
+  if (!open && !await whatsappVisible) notFound();
   const claimPath = businessClaimPath(business);
   if (!claimPath.endsWith(`/${slug}/reivindicar`)) permanentRedirect(claimPath);
   return { business, contest, open };
@@ -56,7 +60,8 @@ const publishesWhatsapp = (business: BusinessPublicData) => (business.contacts ?
 export default async function BusinessClaimPage({ params }: BusinessClaimPageProps) {
   await connection();
   const { id, slug } = await params;
-  const [{ business, contest, open }, whatsappEnabled, photosEnabled] = await Promise.all([claimableBusiness(id, slug), businessClaimWhatsappVisible(), businessClaimPhotoVisible()]);
+  const whatsappVisible = businessClaimWhatsappVisible();
+  const [{ business, contest, open }, whatsappEnabled, photosEnabled] = await Promise.all([claimableBusiness(id, slug, whatsappVisible), whatsappVisible, businessClaimPhotoVisible()]);
   const { transferred, ...account } = await accountClaim(business, { contest, whatsappEnabled });
   if (!open && !transferred) notFound();
   const offersWhatsapp = whatsappEnabled && !contest;
@@ -209,18 +214,16 @@ function ClaimRequest({ business, photosEnabled, signedIn, emailVerified, owner,
   }
   if (owner) return <p role="status" className="mt-3">Esta página já é administrada pela sua conta.</p>;
   if (claim?.status === "pending") {
-    return (
-      <>
-        <ClaimUnderReview submittedAt={claim.submittedAt} followed={followed} />
-        {canStillConfirm(whatsapp) && <WhatsappClaim business={{ id: business.id, title: business.title }} initial={whatsapp} />}
-      </>
-    );
+    const notice = <ClaimUnderReview submittedAt={claim.submittedAt} followed={followed} />;
+    return canStillConfirm(whatsapp) ? <WhatsappClaim business={{ id: business.id, title: business.title }} initial={whatsapp} notice={notice} /> : notice;
   }
   const reviewForm = <BusinessClaimForm businessId={business.id} operationId={crypto.randomUUID()} photosEnabled={photosEnabled} />;
+  const notice = claim?.status === "rejected" ? <ClaimRejected reason={claim.reason} /> : null;
+  if (whatsapp) return <WhatsappClaim business={{ id: business.id, title: business.title }} initial={whatsapp} notice={notice} reviewForm={reviewForm} />;
   return (
     <>
-      {claim?.status === "rejected" && <ClaimRejected reason={claim.reason} />}
-      {whatsapp ? <WhatsappClaim business={{ id: business.id, title: business.title }} initial={whatsapp} reviewForm={reviewForm} /> : reviewForm}
+      {notice}
+      {reviewForm}
     </>
   );
 }

@@ -6,6 +6,7 @@ import BusinessClaimPage from "./page";
 const state = vi.hoisted(() => ({
   claimable: true, contestOpen: false, owner: false, whatsappReleased: false, contacts: [{ number: "22999990000", isWhatsapp: true }],
   whatsapp: null as unknown,
+  ownFailure: null as Error | null,
   user: { uid: "owner", emailVerified: true } as { uid: string; emailVerified: boolean } | null,
   claim: null as null | { status: "pending" | "rejected"; submittedAt: number; reason?: string },
 }));
@@ -34,7 +35,10 @@ vi.mock("@/packages/classifieds-api", () => ({
 }));
 
 vi.mock("@/features/authentication/actions/getCurrentUser", () => ({ getCurrentUser: async () => state.user }));
-vi.mock("@/packages/classifieds-api/businessClaims", () => ({ businessClaims: { readOwn: async () => ({ claimable: state.claimable, contestable: state.contestOpen, owner: state.owner, claim: state.claim }), readWhatsapp: async () => {
+vi.mock("@/packages/classifieds-api/businessClaims", () => ({ businessClaims: { readOwn: async () => {
+  if (state.ownFailure) throw state.ownFailure;
+  return { claimable: state.claimable, contestable: state.contestOpen, owner: state.owner, claim: state.claim };
+}, readWhatsapp: async () => {
   if (state.whatsapp instanceof Error) throw state.whatsapp;
   return state.whatsapp;
 } } }));
@@ -49,6 +53,7 @@ beforeEach(() => {
   state.owner = false;
   state.whatsappReleased = false;
   state.whatsapp = null;
+  state.ownFailure = null;
   state.user = { uid: "owner", emailVerified: true };
   state.claim = null;
 });
@@ -104,7 +109,9 @@ test("a rejected request shows its reason and allows a new one", async () => {
 
 test("a business administered by its owner cannot be claimed", async () => {
   state.claimable = false;
+  state.ownFailure = new Error("unavailable");
   await expect(page()).rejects.toThrow("NEXT_NOT_FOUND");
+  await expect(page("titulo-anterior")).rejects.toThrow("NEXT_NOT_FOUND");
 });
 
 test("a released contest of a transferred business explains that only a call to the earlier phone moves the page", async () => {

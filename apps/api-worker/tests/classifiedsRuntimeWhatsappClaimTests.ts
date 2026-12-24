@@ -3,6 +3,7 @@ import { expect, test, vi } from "vitest";
 import { whatsappClaimRetentionMs } from "@tudomacae/advertiser-identity/businessClaimWhatsapp";
 import { createClassifiedsPersistence, createClassifiedsCapabilities } from "../classifieds";
 import { createApiWorker } from "../index";
+import { rejectRequest } from "../lib/apiRequestAdmission";
 import { createClassifiedsWhatsappClaims } from "../lib/classifiedsWhatsappClaims";
 import { purgeWhatsappClaimRequests, whatsappClaimNamespace } from "../lib/db/classifiedsWhatsappClaims";
 import { releasedWhatsappReceiver, serveWhatsappWebhook } from "../lib/whatsappWebhook";
@@ -20,18 +21,22 @@ test("a contest is not counted as a page without WhatsApp", async () => {
   expect(await claims.reviewReason({ businessId: "business" }, { ...ownerActor, uid: "rival" })).toBeUndefined();
 });
 
-test("the hourly purge deletes only the requests that confirmed nothing for 30 days", async () => {
+test("the hourly purge deletes unconfirmed requests before their 30th day, the oldest first", async () => {
   await save(claimable(), category("category"), { kind: "subcategory", namespace: "category", id: "subcategory", body: { categoryId: "category", name: "Pintura", slug: "pintura", order: 1, isActive: true } });
   const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
   const startAt = (uid: string, at: number) => createClassifiedsCapabilities({ persistence, correlationId: "claim", now: () => at, whatsappReceiver: async () => "552231880088", actor: { ...ownerActor, uid, email: `${uid}@example.test` } })
     .write("claims.whatsapp.start", { businessId: "business" });
-  await startAt("old", now);
-  await startAt("recent", now + 1);
+  await startAt("second", now + 1);
+  await startAt("first", now);
+  await startAt("recent", now + 60 * 60 * 1000);
   const claimants = async () => (await persistence.page({ kind: "operation", namespace: whatsappClaimNamespace })).items.map(item => item.body.claimantId);
 
   expect(await purgeWhatsappClaimRequests(persistence, now + whatsappClaimRetentionMs - 1)).toBe(0);
-  expect(await purgeWhatsappClaimRequests(persistence, now + whatsappClaimRetentionMs)).toBe(1);
-  expect(await claimants()).toEqual(["recent"]);
+  expect(await purgeWhatsappClaimRequests(persistence, now + whatsappClaimRetentionMs + 1, 1)).toBe(1);
+  expect((await claimants()).sort()).toEqual(["recent", "second"]);
+  // The request that misses a run by a moment is taken by the next one, still inside the promised limit.
+  expect(await purgeWhatsappClaimRequests(persistence, now + whatsappClaimRetentionMs + 60 * 60 * 1000)).toBe(2);
+  expect(whatsappClaimRetentionMs + 60 * 60 * 1000).toBeLessThan(30 * 24 * 60 * 60 * 1000);
 });
 
 /** One signed delivery and the failures it reported. */
@@ -115,4 +120,11 @@ test("a webhook failure is reported once, never as an authentication failure", a
 
   expect(response.status).toBe(503);
   expect(lines.map(line => (JSON.parse(line) as { event: string }).event)).toEqual(["business_claim_whatsapp_delivery"]);
+});
+
+test("a deployment without the settings refuses the webhook before its body is read", () => {
+  const request = new Request("https://api.test/api/whatsapp/webhook", { method: "POST", body: "{}" });
+  const refused = (env: object) => rejectRequest(request, { PUBLIC_APP_ORIGIN: "https://tudomacae.test", ...env } as unknown as Env, "/api/whatsapp/webhook", false, {})?.status;
+
+  expect([refused({}), refused(whatsappSettings)]).toEqual([404, undefined]);
 });

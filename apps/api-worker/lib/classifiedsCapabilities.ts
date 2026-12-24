@@ -14,7 +14,7 @@ import { createClassifiedsContentReports, type ContentReportGates } from "./clas
 import { withoutWithheldModeration } from "@tudomacae/advertiser-identity/moderation";
 import type { BusinessClaimPhotoStore } from "@tudomacae/advertiser-identity/businessClaim";
 import type { CatalogFlagDecision } from "@tudomacae/advertiser-identity/offeringCatalog";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createClassifiedsAds } from "./classifiedsAds";
 import { actorOfferEvents, type OfferEvent } from "./offerEvents";
@@ -39,6 +39,7 @@ import { activityAreaActive } from "./db/classifiedsSupport";
 import { createClassifiedsBusinessCatalogStore, readBusinessCatalogSnapshot } from "./db/classifiedsBusinessCatalog";
 import { createClassifiedsBusinessReferrals } from "./db/classifiedsBusinessReferrals";
 import { createClassifiedsFavorites } from "./classifiedsFavorites";
+import { sha256 as digest } from "./sha256";
 
 /** `mcp` marks an administrator acting through the OAuth-protected MCP endpoint. */
 export type ClassifiedsChannel = "administration" | "mcp";
@@ -90,22 +91,21 @@ export function createClassifiedsCapabilities(dependencies: {
   const notifyModeration = createModerationNotifier({ ...dependencies, now });
   const moderation = createClassifiedsModeration({ ...dependencies, moderationReleased, now, notify: notifyModeration });
   const contentReports = createClassifiedsContentReports({ ...dependencies, moderationReleased, now, hide: moderation.hide, notifyOwner: notifyModeration });
-  const ads = createClassifiedsAds({ ...dependencies, moderationReleased, now, newId, recordOfferEvent, notifyModeration });
-  const digest = (value: string) => createHash("sha256").update(value).digest("hex");
   const taxonomy = createClassifiedsCategoryStores({ persistence, actorId: actor?.uid ?? "", now, newId });
   const management = createCategoryManagement({ store: taxonomy.management, slugify, isSupportedIcon: name => icons.has(name) });
   const catalog = createCategoryCatalog(taxonomy.catalog);
   const maintenance = createCategoryMaintenance({ management, categories: taxonomy.categories, subcategories: taxonomy.subcategories, slugify, newIdempotencyKey: newId });
+  const recordIdentityCreated: Parameters<typeof createAdvertiserProfiles>[0]["recordIdentityCreated"] = ({ actorId, identityId, identityType, referredBy }) => {
+    recordOfferEvent({ name: "advertiser_identity_created", actorId, identityId, ...(identityType ? { identityType } : {}) });
+    if (referredBy) recordOfferEvent({ name: "business_referral_attributed", actorId, identityId, referrerId: referredBy });
+  };
   const profiles = createAdvertiserProfiles({
     store: createClassifiedsProfileStore({ persistence, actorId: actor?.uid ?? "", admin: actor?.admin === true, now, newId, photoUrl: dependencies.photoUrl }),
     activityAreaCatalog: { isActive: value => activityAreaActive(persistence, value) },
-    now, digest,
-    recordIdentityCreated: ({ actorId, identityId, identityType, referredBy }) => {
-      recordOfferEvent({ name: "advertiser_identity_created", actorId, identityId, ...(identityType ? { identityType } : {}) });
-      if (referredBy) recordOfferEvent({ name: "business_referral_attributed", actorId, identityId, referrerId: referredBy });
-    },
+    now, digest, recordIdentityCreated,
     referralIgnored: ({ reason }) => console.info(JSON.stringify({ event: "business_referral_ignored", service: "api-worker", environment: dependencies.environment ?? "qualification", release: dependencies.release ?? "unknown", outcome: "ignored", correlationId: dependencies.correlationId, reason })),
   });
+  const ads = createClassifiedsAds({ ...dependencies, moderationReleased, now, newId, recordOfferEvent, notifyModeration, recordIdentityCreated, referrerOf: profiles.referrerOf });
   const { progress: referralProgress, partners: referralPartners } = createClassifiedsBusinessReferrals(persistence);
   const favorites = createClassifiedsFavorites({ persistence, database: dependencies.database, photoUrl: dependencies.photoUrl, now, released: dependencies.referralProgramReleased });
   const identityDeletion = createAdvertiserIdentityDeletion({

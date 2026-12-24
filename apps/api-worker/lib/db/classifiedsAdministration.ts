@@ -6,9 +6,8 @@ import {
 } from "@tudomacae/advertiser-identity/administration";
 import { isClaimableAdvertiserProfile } from "@tudomacae/advertiser-identity/model";
 import { normalizeBusinessName } from "@tudomacae/advertiser-identity/business";
-import { createPhotoPathPolicy } from "@tudomacae/classifieds-photos/paths";
-import { createHash } from "node:crypto";
 import { activityAreaActive, allRecords, jsonValue, parseStored, profileData, publicPage } from "./classifiedsSupport";
+import { photoPaths } from "./photoPaths";
 
 const areaSchema = z.object({ categoryId: z.string(), subcategoryId: z.string() });
 const summarySchema = z.object({ id: z.string(), state: z.enum(["claimable", "owned"]), title: z.string(), activityAreas: z.array(areaSchema), revision: z.number(), createdAt: z.number(), updatedAt: z.number() });
@@ -28,7 +27,6 @@ export function createClassifiedsAdministrationStore(dependencies: {
   photoUrl?(path: string): string;
 }): AdvertiserProfileAdministrationStore {
   const store = dependencies.persistence;
-  const photoPaths = createPhotoPathPolicy(async bytes => createHash("sha256").update(bytes).digest("hex"));
   const map = (record: Parameters<typeof profileData>[0]) => profileData(record, dependencies.photoUrl);
   async function duplicates(title: string, contacts: string[]) {
     const normalizedTitle = normalizeBusinessName(title);

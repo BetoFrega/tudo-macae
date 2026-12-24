@@ -79,6 +79,8 @@ test("visitante encontra cadastro na home e menu e conclui o negócio", async ({
   await click(dialog.getByRole("button", { name: "Entrar", exact: true }));
 
   await expect(page).toHaveURL(/\/minha-conta\/perfis\/novo\?origem=catalogo&entrada=navigation$/u);
+  // When its exit animation ends, the login dialog returns focus to its opener, which would receive the typed phone.
+  await expect(pageObject(page).getByRole("dialog", { includeHidden: true })).toHaveCount(0);
   await expect(pageObject(page).getByRole("heading", { name: "Criar negócio", exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("initial-business-contact-mobile.png"), fullPage: true });
 
@@ -89,10 +91,11 @@ test("visitante encontra cadastro na home e menu e conclui o negócio", async ({
   await expect(firstPhone).toHaveAttribute("type", "tel");
   await expect(firstPhone).toHaveAttribute("inputmode", "tel");
   await expect(firstPhone).toHaveAttribute("autocomplete", "tel");
-  await expect(pageObject(page).getByRole("checkbox", { name: "WhatsApp para contato 1" })).not.toBeChecked();
+  await expect(pageObject(page).getByRole("checkbox", { name: "WhatsApp para contato 1" })).toBeChecked();
   await expect(pageObject(page).getByText(/Sem contato, o cadastro fica salvo/)).toBeVisible();
   await firstPhone.focus();
   await page.keyboard.type("22988887777");
+  await expect(firstPhone).toHaveValue("(22) 98888-7777");
   await pageObject(page).getByLabel("Categoria da área de atuação", { exact: true }).selectOption(categoryFixture.category.id);
   await pageObject(page).getByLabel("Subcategoria da área de atuação", { exact: true }).selectOption(categoryFixture.subcategory.id);
   await click(pageObject(page).getByRole("button", { name: "Adicionar área", exact: true }));
@@ -113,6 +116,7 @@ test("visitante encontra cadastro na home e menu e conclui o negócio", async ({
   await expect(publicLink).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/negocio\/[^/]+\//u);
+  await expect(pageObject(page).getByRole("link", { name: "Chamar no WhatsApp (22) 98888-7777", exact: true })).toBeVisible();
 
   await page.goto(`/negocios?categoria=${categoryFixture.category.id}&subcategoria=${categoryFixture.subcategory.id}`);
   await expect(pageObject(page).getByRole("link", { name: businessName, exact: true })).toBeVisible();

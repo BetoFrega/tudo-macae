@@ -6,6 +6,7 @@ import { personalProfileExistsMessage } from "@tudomacae/ads/publicationDrafts";
 import { readPublication, savePublicationProfile as persistProfile } from "@/integrations/ads/publication";
 import { savePublicationProfile } from "./publication";
 
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn(), updateTag: vi.fn() }));
 vi.mock("@/features/authentication/actions/getCurrentUser", () => ({ getCurrentUser: vi.fn(async () => ({ uid: "owner" })) }));
 vi.mock("../../../integrations/ads/pendingPublicationTransitions", () => ({ pendingPublicationTransitions: {} }));

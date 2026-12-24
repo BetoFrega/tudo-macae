@@ -69,5 +69,8 @@ export function businessNameSimilarity(typed: string, existing: string): number 
     return { alike: suggestSameBusiness(from.distinctive, to.distinctive), distinctive: sharedLetters(from.distinctive, to.distinctive), all: sharedLetters(from.words, to.words) };
   }));
   const similar = scores.filter(score => score.alike);
-  return similar.length ? Math.max(...similar.map(score => score.distinctive * 10 + score.all)) : null;
+  if (!similar.length) return null;
+  // Branches of one brand tie on the part before the dash; the whole name puts the typed branch first.
+  const wholeName = sharedLetters(nameWords(typed).words, nameWords(existing).words);
+  return Math.max(...similar.map(score => score.distinctive * 10 + score.all)) + wholeName / 10;
 }

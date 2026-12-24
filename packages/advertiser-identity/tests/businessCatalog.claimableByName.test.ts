@@ -44,6 +44,12 @@ test("lists at most three pages, the most alike first", async () => {
   ])).toEqual(["Pizzaria do Sol", "Sol Pizzaria Bar", "Sol Pizza e Bar"]);
 });
 
+test("puts the typed branch before the others of the same brand", async () => {
+  expect(await found("Sol Pizza - Laguna", [
+    claimable("a", "Sol Pizza - Cavaleiros"), claimable("b", "Sol Pizza - Laguna"),
+  ])).toEqual(["Sol Pizza - Laguna", "Sol Pizza - Cavaleiros"]);
+});
+
 test("offers only public pages without an owner, with their public data", async () => {
   const records = [
     claimable("page", "Sol Pizza"),

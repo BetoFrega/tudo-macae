@@ -21,7 +21,7 @@ const unanswered = (businesses: BusinessPublicData[], declinedIds: string[]) => 
 export function useExistingBusinessCheck({ control, enabled, source }: { control: Control<FormValues>; enabled: boolean; source: string }) {
   const { capture, readClaimableBusinesses } = useIdentityIntegrations();
   const name = useWatch({ control, name: "title" }).trim();
-  const [checked, setChecked] = useState<{ name: string; businesses: BusinessPublicData[] } | null>(null);
+  const [found, setFound] = useState<BusinessPublicData[]>([]);
   const [blockedAttempts, setBlockedAttempts] = useState(0);
   const noticeRef = useRef<HTMLElement>(null);
   const shownIds = useRef("");
@@ -31,7 +31,7 @@ export function useExistingBusinessCheck({ control, enabled, source }: { control
   const [declinedIds, setDeclinedIds] = useState<string[]>([]);
   /** Read by `confirm` after its wait, during which the person may decline. */
   const latestDeclinedIds = useRef(declinedIds);
-  const businesses = enabled && name && checked ? unanswered(checked.businesses, declinedIds) : [];
+  const businesses = enabled && name ? unanswered(found, declinedIds) : [];
   const visibleIds = businesses.map(business => business.id).join(",");
   const matchCount = businesses.length;
 
@@ -41,8 +41,8 @@ export function useExistingBusinessCheck({ control, enabled, source }: { control
     const started = { name: checkedName, found: readClaimableBusinesses(checkedName) };
     latestCheck.current = started;
     started.found.then(
-      (found) => {
-        if (latestCheck.current === started) setChecked({ name: checkedName, businesses: found });
+      (answer) => {
+        if (latestCheck.current === started) setFound(answer);
       },
       () => {
         // The attempt to create repeats a failed check and reports its failure.
@@ -71,16 +71,14 @@ export function useExistingBusinessCheck({ control, enabled, source }: { control
 
   async function businessesNamed() {
     try {
-      const found = await withinCheckLimit(check(name));
-      setChecked({ name, businesses: found });
-      return found;
+      return await withinCheckLimit(check(name));
     }
     catch (error) {
       const event = businessExistingPageCheckFailedEvent({ source, failure: error === checkTimedOut ? "timeout" : "request" });
       capture(event.name, event.properties);
       // Creation goes on, so an answer that arrives late must not open the warning over it.
       latestCheck.current = null;
-      setChecked(null);
+      setFound([]);
       return [];
     }
   }
@@ -95,9 +93,9 @@ export function useExistingBusinessCheck({ control, enabled, source }: { control
       claimed.current = false;
       // Left running, it would check again after a failure here and open the warning over the page being created.
       clearTimeout(typingTimer.current);
-      const found = await businessesNamed();
+      const named = await businessesNamed();
       if (claimed.current) return false;
-      if (!unanswered(found, latestDeclinedIds.current).length) return true;
+      if (!unanswered(named, latestDeclinedIds.current).length) return true;
       setBlockedAttempts(attempts => attempts + 1);
       return false;
     },

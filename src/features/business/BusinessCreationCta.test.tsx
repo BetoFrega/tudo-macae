@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({ push: vi.fn(), openLoginModal: vi.fn(), captur
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock("posthog-js", () => ({ default: { capture: mocks.capture } }));
 
-function renderCta(auth: Partial<AuthContextType> = {}) {
+function renderCta(auth: Partial<AuthContextType> = {}, pagePreview?: Promise<boolean>) {
   return render(
     <LoginModalContext.Provider value={{
       openLoginModal: mocks.openLoginModal,
@@ -19,7 +19,7 @@ function renderCta(auth: Partial<AuthContextType> = {}) {
     }}
     >
       <AuthContext.Provider value={authContextFixture(auth)}>
-        <BusinessCreationCta />
+        <BusinessCreationCta {...(pagePreview ? { pagePreview } : {})} />
       </AuthContext.Provider>
     </LoginModalContext.Provider>,
   );
@@ -96,4 +96,32 @@ test("counts exposure only when the invitation enters the viewport", () => {
     { source_surface: "catalog", cta_variant: "create_business" },
   );
   expect(disconnect).toHaveBeenCalled();
+});
+
+/** What a client component receives for a promise prop: `then` answers, but returns nothing to chain on. */
+function promiseSentByReact(answer: boolean | Error) {
+  const then = (resolve: (value: boolean) => void, reject: (reason: Error) => void) => answer instanceof Error ? reject(answer) : resolve(answer);
+  return Object.assign(Object.create(Promise.prototype) as Promise<boolean>, { then });
+}
+
+test("with the page preview released, a visitor sees the page before the account and an owner keeps the form", async () => {
+  const visitor = renderCta({}, promiseSentByReact(true));
+  await userEvent.click(screen.getByRole("button", { name: "Cadastre seu negócio ou serviço" }));
+  expect(mocks.push).toHaveBeenCalledWith("/crie-sua-pagina?entrada=catalog");
+  expect(mocks.openLoginModal).not.toHaveBeenCalled();
+  visitor.unmount();
+
+  renderCta({ user: { uid: "owner", email: null } }, promiseSentByReact(true));
+  await userEvent.click(screen.getByRole("button", { name: "Cadastre seu negócio ou serviço" }));
+  expect(mocks.push).toHaveBeenLastCalledWith("/minha-conta/perfis/novo?origem=catalogo");
+});
+
+test.each([
+  ["turned off", false],
+  ["lost with the page load", new Error("Connection closed.")],
+])("with the page preview %s, a visitor is asked for the account", async (_state, answer) => {
+  renderCta({}, promiseSentByReact(answer));
+  await userEvent.click(screen.getByRole("button", { name: "Cadastre seu negócio ou serviço" }));
+  expect(mocks.openLoginModal).toHaveBeenCalledOnce();
+  expect(mocks.push).not.toHaveBeenCalled();
 });

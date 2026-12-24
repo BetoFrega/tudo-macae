@@ -7,15 +7,21 @@ import {
   validateImageFile,
 } from "@tudomacae/media/imageProcessing";
 
+export interface ChosenPhoto {
+  file: File;
+  preview: string;
+}
+
 interface PhotoUploadTarget {
   profileId: string;
   revision: number;
 }
 
-export function useProfilePhoto(initialPhotoUrl?: string) {
+/** `chosen` is a photo picked before this form opened: it waits for the save like one picked here. */
+export function useProfilePhoto(initialPhotoUrl?: string, chosen?: ChosenPhoto) {
   const uploadProfilePhoto = usePhotoUpload();
-  const [photoFile, setPhotoFile] = useState<File | null>(null);
-  const [photoPreview, setPhotoPreview] = useState<string | null>(initialPhotoUrl ?? null);
+  const [photoFile, setPhotoFile] = useState<File | null>(chosen?.file ?? null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(chosen?.preview ?? initialPhotoUrl ?? null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [pendingPhotoUpload, setPendingPhotoUpload] = useState<PhotoUploadTarget | null>(null);

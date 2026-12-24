@@ -1,0 +1,88 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import posthog from "posthog-js";
+import { useEffect, useRef, useState } from "react";
+import { businessPagePreviewEvent } from "@tudomacae/advertiser-identity/businessAnalytics";
+import { businessPagePreviewPublicationPath, type BusinessCreationSurface } from "@tudomacae/advertiser-identity/discovery";
+import { useAuth } from "@/features/authentication/AuthContext";
+import { useLoginModal } from "@/features/authentication/LoginModalContext";
+import { BeforePublishing } from "./BeforePublishing";
+import { describePage } from "./FormingPage";
+import { useNewPageDraft } from "./newPageDraft";
+import { PreviewQuestions, stepFocusId } from "./PreviewQuestions";
+import { openStep, usePreviewStep } from "./previewStep";
+import { ReadyPage } from "./ReadyPage";
+
+/** Four questions that form the page in this browser. Nothing leaves it before the person decides to publish. */
+export function BusinessPagePreview({ origin, surface }: { origin: string; surface: BusinessCreationSurface }) {
+  const router = useRouter();
+  const { afterSessionRead } = useAuth();
+  const { openLoginModal } = useLoginModal();
+  const store = useNewPageDraft();
+  const step = usePreviewStep({ named: store.answer.title !== "", ready: store.draft?.ready ?? false });
+  const container = useRef<HTMLDivElement>(null);
+  const shownStep = useRef(step);
+  const [announcement, setAnnouncement] = useState("");
+  const reported = useRef(new Set<string>());
+
+  function reportOnce(reportedStep: "started" | "ready_viewed" | "publish_followed") {
+    if (reported.current.has(reportedStep)) return;
+    reported.current.add(reportedStep);
+    const event = businessPagePreviewEvent({ source: surface, step: reportedStep });
+    posthog.capture(event.name, event.properties);
+  }
+
+  useEffect(() => {
+    if (step === "pagina") reportOnce("ready_viewed");
+  });
+
+  useEffect(() => {
+    if (shownStep.current === step) return;
+    shownStep.current = step;
+    // From the top of the step, "Continuar" stays above a phone's keyboard; focusing alone would scroll only as far as the field.
+    container.current?.scrollIntoView({ block: "start" });
+    document.getElementById(stepFocusId)?.focus({ preventScroll: true });
+    setAnnouncement(describePage(store.answer));
+  }, [step, store.answer]);
+
+  useEffect(() => {
+    // A keyboard that opens over the page hides "Continuar" while the browser scrolls only as far as the field.
+    function keepStepAboveKeyboard() {
+      if (container.current?.contains(document.activeElement) && document.activeElement?.matches("input, textarea")) container.current.scrollIntoView({ block: "start" });
+    }
+    window.visualViewport?.addEventListener("resize", keepStepAboveKeyboard);
+    return () => window.visualViewport?.removeEventListener("resize", keepStepAboveKeyboard);
+  }, []);
+
+  return (
+    // `ph-no-capture` keeps what the person writes out of autocapture. `data-registration-journey` drops the header's
+    // registration button and lets the header scroll away. With at least a screen of height, any step can scroll to the top and stay above a keyboard.
+    <div
+      ref={container}
+      data-registration-journey
+      className="ph-no-capture min-h-svh scroll-mt-2"
+    >
+      <p role="status" className="sr-only">{announcement}</p>
+      {step === "pagina" && (
+        <ReadyPage
+          store={store}
+          origin={origin}
+          publish={() => {
+            reportOnce("publish_followed");
+            openStep("publicar");
+          }}
+        />
+      )}
+      {step === "publicar" && (
+        <BeforePublishing proceed={() => afterSessionRead((signedIn) => {
+          const publish = () => router.push(businessPagePreviewPublicationPath(surface));
+          if (signedIn) publish();
+          else openLoginModal(publish, undefined, "create-business");
+        })}
+        />
+      )}
+      {step !== "pagina" && step !== "publicar" && <PreviewQuestions key={step} step={step} store={store} started={() => reportOnce("started")} />}
+    </div>
+  );
+}

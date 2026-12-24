@@ -8,4 +8,5 @@ export { BusinessCatalogAnalytics } from "./lib/ui/BusinessTracking";
 export { BusinessReferralProgress } from "./lib/ui/BusinessReferralProgress";
 export { BusinessReferralLanding } from "./lib/ui/BusinessReferralLanding";
 export type { ResolvedBusinessActivity } from "./businessPresentation";
-export { businessCreationDestination, businessCreationSurface } from "./businessCreation";
+export { businessCreationDestination, businessCreationSurface, businessPagePreviewPath, businessPagePreviewPublicationPath } from "./businessCreation";
+export type { BusinessCreationSurface } from "./businessCreation";

@@ -1,0 +1,95 @@
+// @vitest-environment jsdom
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import posthog from "posthog-js";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { AuthContext } from "@/features/authentication/AuthContext";
+import { authContextFixture } from "@/features/authentication/authContextFixture";
+import { BusinessPagePreview } from "./BusinessPagePreview";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("posthog-js", () => ({ default: { capture: vi.fn() } }));
+
+const day = 24 * 60 * 60 * 1000;
+
+function open() {
+  return render(<AuthContext.Provider value={authContextFixture({})}><BusinessPagePreview origin="https://www.test" surface="home" /></AuthContext.Provider>);
+}
+const press = (name: string) => userEvent.click(screen.getByRole("button", { name }));
+
+async function answerOnlyTheName() {
+  await userEvent.type(screen.getByLabelText("Qual é o nome do seu negócio, ou o seu?"), "Bolos da Ana");
+  await press("Continuar");
+  for (const question of ["Qual é o seu WhatsApp?", "O que você vende ou faz?", "Quer pôr uma foto?"]) {
+    await screen.findByRole("heading", { name: question });
+    await press("Pular");
+  }
+  await screen.findByRole("heading", { name: "Esta é a sua página" });
+}
+
+beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+  vi.mocked(posthog.capture).mockClear();
+  window.localStorage.clear();
+  window.location.hash = "";
+});
+afterEach(() => vi.useRealTimers());
+
+test("only the name is needed, and each change leads back to the page", async () => {
+  open();
+  await press("Continuar");
+  expect(screen.getByRole("alert")).toHaveTextContent("Escreva um nome com pelo menos 3 letras.");
+  await answerOnlyTheName();
+  expect(screen.getByRole("status")).toHaveTextContent("Sua página até agora. Nome: Bolos da Ana. O que vende ou faz: ainda sem resposta. Contato: ainda sem resposta. Sem foto.");
+
+  await press("Dizer o que você faz");
+  await userEvent.type(await screen.findByLabelText("O que você vende ou faz?"), "Bolos caseiros");
+  await press("Continuar");
+  expect(await screen.findByRole("heading", { name: "Esta é a sua página" })).toHaveFocus();
+  expect(screen.getByText("Bolos caseiros")).toBeVisible();
+
+  expect(vi.mocked(posthog.capture).mock.calls).toEqual([
+    ["business_page_preview_started", { source_surface: "home" }],
+    ["business_page_preview_ready_viewed", { source_surface: "home" }],
+  ]);
+});
+
+test("a typed number without a valid area code does not pass, and skipping leaves it out", async () => {
+  open();
+  await userEvent.type(screen.getByLabelText("Qual é o nome do seu negócio, ou o seu?"), "Bolos da Ana");
+  await press("Continuar");
+  await userEvent.type(await screen.findByLabelText("Qual é o seu WhatsApp?"), "9988");
+  await press("Continuar");
+  expect(screen.getByRole("alert")).toHaveTextContent("Confira o número.");
+  await press("Pular");
+  await screen.findByLabelText("O que você vende ou faz?");
+  expect(screen.getByText("Seu contato")).toBeInTheDocument();
+});
+
+test("the draft lasts 30 days after the last answer and then leaves the browser", async () => {
+  const first = open();
+  await answerOnlyTheName();
+  first.unmount();
+  const answeredAt = Date.now();
+
+  vi.useFakeTimers({ now: answeredAt + 29 * day, toFake: ["Date"] });
+  const second = open();
+  expect(screen.getByRole("heading", { name: "Bolos da Ana" })).toBeVisible();
+  second.unmount();
+
+  vi.setSystemTime(answeredAt + 31 * day);
+  open();
+  expect(screen.getByLabelText("Qual é o nome do seu negócio, ou o seu?")).toHaveValue("");
+  expect(window.localStorage).toHaveLength(0);
+});
+
+test("erasing the answers returns to an empty first question", async () => {
+  open();
+  await answerOnlyTheName();
+  await press("Apagar o que escrevi");
+  await press("Apagar");
+  const name = await screen.findByLabelText("Qual é o nome do seu negócio, ou o seu?");
+  expect(name).toHaveValue("");
+  await waitFor(() => expect(name).toHaveFocus());
+  expect(window.localStorage).toHaveLength(0);
+});

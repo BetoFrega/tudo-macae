@@ -1,21 +1,31 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { BusinessCreationCta as View, BusinessCreationButton as ButtonView, type BusinessCreationButtonProps } from "@tudomacae/advertiser-identity/discovery";
+import { BusinessCreationCta as View, BusinessCreationButton as ButtonView, businessPagePreviewPath, type BusinessCreationButtonProps, type BusinessCreationSurface } from "@tudomacae/advertiser-identity/discovery";
 import type { ReactNode } from "react";
 import { IdentityIntegration } from "@/integrations/advertiser-identity/IdentityIntegration";
 import { useAuth } from "@/features/authentication/AuthContext";
 import { useLoginModal } from "@/features/authentication/LoginModalContext";
 
-function CreationIntegration({ children, returnFocusTargetId }: { children: ReactNode; returnFocusTargetId?: string | undefined }) {
+interface PagePreviewRelease {
+  /** Whether a visitor sees the page before the account. Read only at the click, so the button never waits for it to appear. */
+  pagePreview?: Promise<boolean>;
+}
+
+function CreationIntegration({ children, surface, returnFocusTargetId, pagePreview }: PagePreviewRelease & { children: ReactNode; surface: BusinessCreationSurface; returnFocusTargetId?: string | undefined }) {
   const router = useRouter();
   const { afterSessionRead } = useAuth();
   const { openLoginModal } = useLoginModal();
+  async function requestSignIn(continuation: () => void) {
+    // React sends the page a thenable without `catch`; an interrupted page load rejects it.
+    if (await Promise.resolve(pagePreview).catch(() => false)) router.push(businessPagePreviewPath(surface));
+    else openLoginModal(continuation, undefined, "create-business", returnFocusTargetId ? document.getElementById(returnFocusTargetId) : undefined);
+  }
   return (
     <IdentityIntegration commands={{ creationCta: {
       afterSessionRead,
       navigate: path => router.push(path),
-      requestSignIn: continuation => openLoginModal(continuation, undefined, "create-business", returnFocusTargetId ? document.getElementById(returnFocusTargetId) : undefined),
+      requestSignIn: continuation => void requestSignIn(continuation),
     } }}
     >
       {children}
@@ -23,10 +33,14 @@ function CreationIntegration({ children, returnFocusTargetId }: { children: Reac
   );
 }
 
-export function BusinessCreationCta() {
-  return <CreationIntegration><View /></CreationIntegration>;
+export function BusinessCreationCta({ pagePreview }: PagePreviewRelease) {
+  return <CreationIntegration surface="catalog" {...(pagePreview ? { pagePreview } : {})}><View /></CreationIntegration>;
 }
 
-export function BusinessCreationButton({ returnFocusTargetId, ...props }: BusinessCreationButtonProps & { returnFocusTargetId?: string }) {
-  return <CreationIntegration returnFocusTargetId={returnFocusTargetId}><ButtonView {...props} /></CreationIntegration>;
+export function BusinessCreationButton({ returnFocusTargetId, pagePreview, ...props }: BusinessCreationButtonProps & PagePreviewRelease & { returnFocusTargetId?: string }) {
+  return (
+    <CreationIntegration surface={props.sourceSurface ?? "catalog"} returnFocusTargetId={returnFocusTargetId} {...(pagePreview ? { pagePreview } : {})}>
+      <ButtonView {...props} />
+    </CreationIntegration>
+  );
 }

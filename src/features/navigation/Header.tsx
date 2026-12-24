@@ -15,6 +15,7 @@ import { ContextualNavigation } from "./NavigationIntegration";
 import { SiteBrand } from "./SiteBrand";
 import UserSidebar from "./UserSidebar";
 import { SiteHeaderFrame } from "@tudomacae/site-layout/frame";
+import { businessPagePreviewVisible } from "@/integrations/advertiser-identity/businessPagePreviewVisibility";
 import { BusinessCreationButton } from "@/features/business/BusinessCreationCta";
 
 const getNavigationData = cache(async () => {
@@ -51,6 +52,7 @@ function MobileRegistrationAction() {
     <SheetClose asChild>
       <BusinessCreationButton
         sourceSurface="navigation"
+        pagePreview={businessPagePreviewVisible()}
         returnFocusTargetId="business-registration-menu"
         className="
           min-h-11 w-full rounded-md bg-highlight px-4 py-3 text-left text-sm
@@ -82,10 +84,12 @@ function MobileRegistrationRail() {
     <div className="
       border-t py-2
       lg:hidden
+      [body:has([data-registration-journey])_&]:hidden
     "
     >
       <BusinessCreationButton
         sourceSurface="navigation"
+        pagePreview={businessPagePreviewVisible()}
         className="
           min-h-11 w-full justify-center rounded-md bg-highlight px-4 py-2
           text-center text-sm font-semibold text-highlight-foreground
@@ -111,6 +115,7 @@ function DesktopRegistrationAction() {
     >
       <BusinessCreationButton
         sourceSurface="navigation"
+        pagePreview={businessPagePreviewVisible()}
         className="
           min-h-11 rounded-md bg-highlight px-4 py-2 text-center text-sm
           font-semibold text-highlight-foreground

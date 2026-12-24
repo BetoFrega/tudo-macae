@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { Loading } from "@/components/ui/loading";
 import AdList from "@/features/ads/components/AdList";
 import { getCategories } from "@/features/categories/actions/getCategories";
+import { businessPagePreviewVisible } from "@/integrations/advertiser-identity/businessPagePreviewVisibility";
 import { BusinessCreationButton } from "@/features/business/BusinessCreationCta";
 import { SiteSearchForm } from "@/components/site-search/SiteSearchForm";
 import { HomepageCategoryNav } from "@/features/navigation/HomepageCategoryNav";
@@ -119,7 +120,7 @@ function HomePublishingCta() {
         Trabalha por conta própria? Você também pode aparecer aqui.
       </p>
       <div className="mt-6 flex flex-col items-start gap-3">
-        <BusinessCreationButton sourceSurface="home" />
+        <BusinessCreationButton sourceSurface="home" pagePreview={businessPagePreviewVisible()} />
         <Link
           href="/publicar"
           className="

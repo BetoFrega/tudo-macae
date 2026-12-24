@@ -13,6 +13,7 @@ import {
   type CatalogSelection,
 } from "@/features/business/businessCatalogSelection";
 import { BusinessCatalogGateway } from "@/features/business/BusinessCatalogGateway";
+import { businessPagePreviewVisible } from "@/integrations/advertiser-identity/businessPagePreviewVisibility";
 import { BusinessCreationCta } from "@/features/business/BusinessCreationCta";
 import { BusinessResults } from "@/features/business/BusinessResults";
 import { BusinessCatalogAnalytics } from "@/features/business/BusinessTracking";
@@ -258,7 +259,7 @@ function CatalogRegistration({ position }: { position: "main" | "sidebar" }) {
         lg:block
       `}
     >
-      <BusinessCreationCta />
+      <BusinessCreationCta pagePreview={businessPagePreviewVisible()} />
     </div>
   );
 }

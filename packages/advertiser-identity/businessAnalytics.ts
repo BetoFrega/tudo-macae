@@ -85,6 +85,17 @@ export function businessClaimPreviewEvent(input: SourceInput & { businessId: str
   } as const;
 }
 
+/** The steps of the page preview before the account: answered the name, saw the page ready, asked to publish it and published it. Never carries what the person wrote. */
+export function businessPagePreviewEvent(input: SourceInput & { step: "started" | "ready_viewed" | "publish_followed" } | SourceInput & { step: "published"; businessId: string }) {
+  return {
+    name: `business_page_preview_${input.step}`,
+    properties: {
+      source_surface: input.source,
+      ...(input.step === "published" ? { business_id: input.businessId } : {}),
+    },
+  } as const;
+}
+
 export function businessReferralInviteSharedEvent(input: { businessId: string; source: "completion" | "account" }) {
   return {
     name: "business_referral_invite_shared",

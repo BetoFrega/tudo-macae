@@ -1,0 +1,204 @@
+"use client";
+
+import { useState, type FormEvent, type ReactNode } from "react";
+import { Button } from "@tudomacae/react-primitives/button";
+import { Input } from "@tudomacae/react-primitives/input";
+import { Textarea } from "@tudomacae/react-primitives/textarea";
+import { PhotoField } from "@/features/business-claim/PageDraftForm";
+import { FormingPage } from "./FormingPage";
+import type { useNewPageDraft } from "./newPageDraft";
+import { phoneAnswer } from "./phoneAnswer";
+import { PhoneField } from "./PhoneField";
+import { openStep, questionSteps, stepAfter, type QuestionStep } from "./previewStep";
+
+/** The element that takes the focus when a step opens. */
+export const stepFocusId = "passo";
+
+type PageDraftStore = ReturnType<typeof useNewPageDraft>;
+type QuestionProps = { store: PageDraftStore; advance: () => void };
+
+function Question({ step, title, proceed, skip, children }: { step: QuestionStep; title: ReactNode; proceed: () => void; skip?: (() => void) | undefined; children: ReactNode }) {
+  const position = questionSteps.indexOf(step);
+  return (
+    <form
+      noValidate
+      className="space-y-2"
+      onSubmit={(event: FormEvent) => {
+        event.preventDefault();
+        proceed();
+      }}
+    >
+      <div className="
+        flex min-h-8 items-center justify-between gap-3 text-sm
+        text-muted-foreground
+      "
+      >
+        <p>{`Pergunta ${position + 1} de ${questionSteps.length}`}</p>
+        {position > 0 && (
+          <Button
+            type="button"
+            variant="ghost"
+            className="min-h-8"
+            onClick={() => openStep(questionSteps[position - 1]!)}
+          >
+            Voltar
+          </Button>
+        )}
+      </div>
+      {title}
+      {children}
+      <div className="flex flex-wrap gap-3">
+        <Button
+          type="submit"
+          size="lg"
+          className="h-auto min-h-12 flex-[1_1_9rem] whitespace-normal"
+        >
+          Continuar
+        </Button>
+        {skip && (
+          <Button
+            type="button"
+            size="lg"
+            variant="outline"
+            className="h-auto min-h-12 flex-[1_1_6rem] whitespace-normal"
+            onClick={skip}
+          >
+            Pular
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+const titleClass = "text-xl font-semibold tracking-tight";
+
+function LabelTitle({ children }: { children: ReactNode }) {
+  return <h1 className={titleClass}><label htmlFor={stepFocusId}>{children}</label></h1>;
+}
+
+function Hint({ children }: { children: ReactNode }) {
+  return <p id="passo-dica" className="text-sm text-muted-foreground">{children}</p>;
+}
+
+const nameMinLength = 3;
+
+function NameQuestion({ store: { draft, answer, change }, advance }: QuestionProps) {
+  const [refused, setRefused] = useState(false);
+  const error = refused && answer.title.length < nameMinLength;
+  return (
+    <Question
+      step="nome"
+      title={<LabelTitle>Qual é o nome do seu negócio, ou o seu?</LabelTitle>}
+      proceed={() => answer.title.length < nameMinLength ? setRefused(true) : advance()}
+    >
+      <Hint>Sem conta e sem publicar. Vale para quem trabalha em casa.</Hint>
+      <Input
+        id={stepFocusId}
+        maxLength={100}
+        autoComplete="organization"
+        placeholder="Ex.: Bolos da Ana"
+        className="min-h-12 text-lg"
+        value={draft?.title ?? ""}
+        aria-invalid={error || undefined}
+        aria-describedby={error ? "passo-erro passo-dica" : "passo-dica"}
+        onChange={event => change({ title: event.target.value })}
+      />
+      {error && (
+        <p
+          id="passo-erro"
+          role="alert"
+          className="text-sm text-destructive"
+        >
+          Escreva um nome com pelo menos 3 letras.
+        </p>
+      )}
+    </Question>
+  );
+}
+
+function PhoneQuestion({ store: { answer, change }, advance }: QuestionProps) {
+  const [refused, setRefused] = useState(false);
+  return (
+    <Question
+      step="whatsapp"
+      title={<LabelTitle>Qual é o seu WhatsApp?</LabelTitle>}
+      proceed={() => !answer.phone || phoneAnswer(answer.phone).outcome === "valid" ? advance() : setRefused(true)}
+      skip={() => {
+        change({ contacts: [] });
+        advance();
+      }}
+    >
+      <Hint>Só tem telefone fixo? Toque em Pular: você põe o número na hora de publicar.</Hint>
+      <PhoneField
+        id={stepFocusId}
+        number={answer.phone}
+        refused={refused}
+        describedBy="passo-dica"
+        change={number => change({ contacts: number ? [{ number, isWhatsapp: true }] : [] })}
+      />
+    </Question>
+  );
+}
+
+function OfferQuestion({ store: { draft, change }, advance }: QuestionProps) {
+  return (
+    <Question
+      step="o-que-faz"
+      title={<LabelTitle>O que você vende ou faz?</LabelTitle>}
+      proceed={advance}
+      skip={() => {
+        change({ description: "" });
+        advance();
+      }}
+    >
+      <Hint>Seu endereço só aparece se você escrever.</Hint>
+      <Textarea
+        id={stepFocusId}
+        rows={3}
+        maxLength={1000}
+        placeholder="Ex.: Bolos caseiros por encomenda, com entrega no Centro"
+        className="resize-none text-lg"
+        value={draft?.description ?? ""}
+        aria-describedby="passo-dica"
+        onChange={event => change({ description: event.target.value })}
+      />
+    </Question>
+  );
+}
+
+function PhotoQuestion({ store, advance }: QuestionProps) {
+  return (
+    <Question
+      step="foto"
+      title={<h1 id={stepFocusId} tabIndex={-1} className={titleClass}>Quer pôr uma foto?</h1>}
+      proceed={advance}
+      skip={store.answer.photo ? undefined : advance}
+    >
+      <Hint>Pode ser do seu trabalho, do lugar ou o seu logotipo.</Hint>
+      <PhotoField pageDraft={store} />
+      {store.preparingPhoto && <p role="status" className="text-sm">Preparando a foto…</p>}
+    </Question>
+  );
+}
+
+const questions = { "nome": NameQuestion, "whatsapp": PhoneQuestion, "o-que-faz": OfferQuestion, "foto": PhotoQuestion };
+
+export function PreviewQuestions({ step, store, started }: { step: QuestionStep; store: PageDraftStore; started: () => void }) {
+  const Current = questions[step];
+  return (
+    <div className="space-y-2">
+      <FormingPage answers={store.answer} />
+      <Current
+        store={store}
+        advance={() => {
+          if (step === "nome") started();
+          const next = stepAfter(step, store.draft?.ready ?? false);
+          if (next === "pagina") store.change({ ready: true });
+          openStep(next);
+        }}
+      />
+      {!store.stored && <p role="status" className="text-sm">Este navegador não deixou guardar. Se você sair desta página, o que escreveu se perde.</p>}
+    </div>
+  );
+}

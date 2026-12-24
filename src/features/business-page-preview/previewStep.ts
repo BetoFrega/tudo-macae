@@ -1,0 +1,31 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+
+export const questionSteps = ["nome", "whatsapp", "o-que-faz", "foto"] as const;
+export type QuestionStep = typeof questionSteps[number];
+export type PreviewStep = QuestionStep | "pagina" | "publicar";
+
+const steps: readonly string[] = [...questionSteps, "pagina", "publicar"];
+
+function subscribe(listener: () => void) {
+  window.addEventListener("hashchange", listener);
+  return () => window.removeEventListener("hashchange", listener);
+}
+
+/** The step lives in the address, so the browser's Back returns to the question before. Without a name there is only the first question. */
+export function usePreviewStep({ named, ready }: { named: boolean; ready: boolean }): PreviewStep {
+  const hash = useSyncExternalStore(subscribe, () => window.location.hash.slice(1), () => "");
+  if (!named) return "nome";
+  if (steps.includes(hash)) return hash as PreviewStep;
+  return ready ? "pagina" : "nome";
+}
+
+export function openStep(step: PreviewStep) {
+  window.location.hash = step;
+}
+
+/** An edited answer returns to the page; a first answer leads to the next question. */
+export function stepAfter(step: QuestionStep, ready: boolean): PreviewStep {
+  return ready ? "pagina" : questionSteps[questionSteps.indexOf(step) + 1] ?? "pagina";
+}

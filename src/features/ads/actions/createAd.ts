@@ -4,9 +4,8 @@ import { AdvertiserProfileAccessError } from "@tudomacae/advertiser-identity/adv
 
 import { assertEmailAllowsPublication } from "@tudomacae/ads/publicationEligibility";
 
-import { revalidatePath, updateTag } from "next/cache";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
-import { adListingTags } from "@tudomacae/ads";
+import { refreshAdPages } from "../refreshAdPages";
 import { verifyAdvertiserProfileOwnershipUseCase } from "@/packages/classifieds-api";
 import { createAdUseCase } from "../../../integrations/ads/use-cases/createAdUseCase";
 import { getUserAdvertiserProfilesUseCase } from "@/packages/classifieds-api";
@@ -41,14 +40,6 @@ async function resolveAdvertiserProfileId(userId: string, requestedId: string | 
   return { id: requestedId };
 }
 
-function invalidateAdListings(advertiserProfileId: string, fields: CreateAdFields) {
-  revalidatePath("/");
-  updateTag(`ads-by-profile-${advertiserProfileId}`);
-  for (const tag of adListingTags({ categoryId: fields.categoryId, subcategoryId: fields.subcategoryId })) {
-    updateTag(tag);
-  }
-}
-
 export async function createAd(formData: FormData): Promise<CreateAdResult> {
   try {
     const user = await getCurrentUser();
@@ -80,7 +71,7 @@ export async function createAd(formData: FormData): Promise<CreateAdResult> {
       ...(typeof publicationId === "string" ? { id: publicationId } : {}),
     });
 
-    invalidateAdListings(profile.id, fields);
+    refreshAdPages(result.id, { advertiserProfileId: profile.id, ...fields });
 
     return { success: true, adId: result.id, slug: result.slug };
   }

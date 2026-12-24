@@ -5,9 +5,8 @@ import {
   PublicationRequirementError,
 } from "@tudomacae/ads/publicationEligibility";
 
-import { revalidatePath, updateTag } from "next/cache";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
-import { adListingTags } from "@tudomacae/ads";
+import { refreshAdPages } from "../refreshAdPages";
 import { setAdStatus } from "@/integrations/ads/mutation";
 import type { AdStatus } from "@tudomacae/ads/types";
 import {
@@ -54,15 +53,7 @@ export async function updateAdStatus(adId: string, status: AdStatus): Promise<Up
   }
 
   try {
-    revalidatePath("/");
-    revalidatePath("/minha-conta/anuncios");
-    revalidatePath(`/anuncio/${adId}`);
-    updateTag(`ad-${adId}`);
-    if (advertiserProfileId)
-      updateTag(`ads-by-profile-${advertiserProfileId}`);
-    for (const tag of adListingTags(verifiedAd)) {
-      updateTag(tag);
-    }
+    refreshAdPages(adId, verifiedAd);
   }
   catch (error) {
     console.error("Error refreshing Ad listings:", error);

@@ -9,7 +9,7 @@ import type { PublicationReview } from "@tudomacae/ads/client";
 
 import { revalidatePath, updateTag } from "next/cache";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
-import { adListingTags } from "@tudomacae/ads";
+import { refreshAdPages } from "../refreshAdPages";
 import { invalidateActivityAreaAdvertisers } from "@/features/advertiser-profile/actions/invalidateActivityAreaAdvertisers";
 import { pendingPublicationTransitions } from "../../../integrations/ads/pendingPublicationTransitions";
 import {
@@ -136,11 +136,7 @@ export async function publishPendingPublication(id: string, reviewed: Publicatio
     assertEmailAllowsPublication(user.emailVerified, undefined, "active");
     const userId = user.uid;
     const result = await pendingPublicationTransitions.publish(userId, id, publicationReviewInput.parse(reviewed));
-    for (const tag of adListingTags(result)) updateTag(tag);
-    updateTag(`ads-by-profile-${result.advertiserProfileId}`);
-    updateTag(`ad-${result.adId}`);
-    revalidatePath("/");
-    revalidatePath("/minha-conta/anuncios");
+    refreshAdPages(result.adId, result);
     return { success: true as const, adId: result.adId, slug: result.slug };
   }
   catch (error) {

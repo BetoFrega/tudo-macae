@@ -109,15 +109,27 @@ function assertImagesSettled(record: PublicationRecord) {
   if (record.pendingImageCleanupPaths?.length || record.pendingImageCleanupClaims?.length) throw new AdOperationError("conflict", "A limpeza das fotos ainda não terminou. Tente publicar novamente.");
 }
 
+interface OwnedPublication {
+  transaction: PublicationDraftTransaction;
+  record: PublicationRecord;
+  publication: PendingAdPublication;
+  ownerId: string;
+}
+
 export function buildPublicationDrafts({ store, now }: PublicationDraftDependencies) {
-  /** `created` is true only for the call whose transaction wrote a profile that did not exist. */
-  async function saveProfileOutcome(userId: string, input: PublicationProfileInput) {
+  /** Decides on a publication the account holds, read in the transaction that writes the decision. */
+  async function changeOwned<Result>(userId: string, id: string, decide: (owned: OwnedPublication) => Result | Promise<Result>) {
     const ownerId = publicationIdentifier.parse(userId);
-    const parsed = publicationProfileInput.parse(input);
-    return store.transact(parsed.publicationId, async (transaction) => {
+    return store.transact(publicationIdentifier.parse(id), async (transaction) => {
       const record = await transaction.read();
       if (!record) throw new AdOperationError("conflict", "Publicação não encontrada nesta conta.");
-      const publication = owned(record, ownerId);
+      return decide({ transaction, record, publication: owned(record, ownerId), ownerId });
+    });
+  }
+  /** `created` is true only for the call whose transaction wrote a profile that did not exist. */
+  async function saveProfileOutcome(userId: string, input: PublicationProfileInput) {
+    const parsed = publicationProfileInput.parse(input);
+    return changeOwned(userId, parsed.publicationId, async ({ transaction, publication, ownerId }) => {
       if (publication.published) throw new AdOperationError("conflict", "Este anúncio já foi publicado.");
       assertNotDeleting(publication);
       const profileId = parsed.profileId ?? publication.advertiserProfileId ?? `publication-${parsed.publicationId}`;
@@ -152,11 +164,7 @@ export function buildPublicationDrafts({ store, now }: PublicationDraftDependenc
     },
     saveProfileOutcome,
     async publish(userId: string, id: string, reviewed?: PublicationReview): Promise<PublishedAd> {
-      const ownerId = publicationIdentifier.parse(userId);
-      return store.transact(publicationIdentifier.parse(id), async (transaction) => {
-        const record = await transaction.read();
-        if (!record) throw new AdOperationError("conflict", "Publicação não encontrada nesta conta.");
-        const publication = owned(record, ownerId);
+      return changeOwned(userId, id, async ({ transaction, record, publication, ownerId }) => {
         assertNotDeleting(publication);
         assertDraftReviewed(publication, reviewed);
         if (publication.published) return alreadyPublishedResult(record, publication, id);
@@ -172,11 +180,7 @@ export function buildPublicationDrafts({ store, now }: PublicationDraftDependenc
     },
     /** Resolves true only for the call that moved the publication to `published`; a repeated completion resolves false. */
     async complete(userId: string, id: string, reviewed?: PublicationReview) {
-      const ownerId = publicationIdentifier.parse(userId);
-      return store.transact(publicationIdentifier.parse(id), async (transaction) => {
-        const record = await transaction.read();
-        if (!record) throw new AdOperationError("conflict", "Publicação não encontrada nesta conta.");
-        const publication = owned(record, ownerId);
+      return changeOwned(userId, id, async ({ transaction, record, publication, ownerId }) => {
         if (!publication.published) throw new AdOperationError("conflict", "A publicação ainda não foi concluída.");
         if (record.publicationState === "published") return false;
         if (publication.advertiserProfileId) {
@@ -190,33 +194,21 @@ export function buildPublicationDrafts({ store, now }: PublicationDraftDependenc
       });
     },
     async returnToPending(userId: string, id: string) {
-      const ownerId = publicationIdentifier.parse(userId);
-      await store.transact(publicationIdentifier.parse(id), async (transaction) => {
-        const record = await transaction.read();
-        if (!record) throw new AdOperationError("conflict", "Publicação não encontrada nesta conta.");
-        owned(record, ownerId);
+      await changeOwned(userId, id, ({ transaction, record }) => {
         if (record.publicationState === "publishing") {
           transaction.updatePublication({ publicationState: "pending", status: "paused", updatedAt: now() });
         }
       });
     },
     async startDelete(userId: string, id: string) {
-      const ownerId = publicationIdentifier.parse(userId);
-      await store.transact(publicationIdentifier.parse(id), async (transaction) => {
-        const record = await transaction.read();
-        if (!record) throw new AdOperationError("conflict", "Publicação não encontrada nesta conta.");
-        const publication = owned(record, ownerId);
+      await changeOwned(userId, id, ({ transaction, record, publication }) => {
         if (publication.completed) throw new AdOperationError("conflict", "Use a exclusão do anúncio publicado.");
         if (record.pendingImageUploadReservations?.length) throw new AdOperationError("conflict", "Aguarde o envio das fotos terminar antes de excluir.");
         if (!publication.deleting) transaction.updatePublication({ publicationState: "deleting" });
       });
     },
     async delete(userId: string, id: string) {
-      const ownerId = publicationIdentifier.parse(userId);
-      await store.transact(publicationIdentifier.parse(id), async (transaction) => {
-        const record = await transaction.read();
-        if (!record) throw new AdOperationError("conflict", "Publicação não encontrada nesta conta.");
-        const publication = owned(record, ownerId);
+      await changeOwned(userId, id, ({ transaction, publication }) => {
         if (publication.published) throw new AdOperationError("conflict", "Use a exclusão do anúncio publicado.");
         if (!publication.deleting) throw new AdOperationError("conflict", "Inicie a exclusão da publicação antes de remover o registro.");
         transaction.deletePublication();

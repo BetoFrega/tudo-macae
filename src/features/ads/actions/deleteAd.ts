@@ -1,28 +1,12 @@
 "use server";
 
-import { revalidatePath, updateTag } from "next/cache";
 import { notFound, unauthorized } from "next/navigation";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
-import { adListingTags } from "@tudomacae/ads";
-import type { AdData } from "@tudomacae/ads/types";
+import { refreshAdPages } from "../refreshAdPages";
 import { AdOperationError } from "@tudomacae/ads/operationError";
 import { publicImageRuntimeContext } from "@/integrations/public-images/runtimeContext";
 import { deleteAdUseCase } from "../../../integrations/ads/use-cases/deleteAdUseCase";
 import { verifyAdOwnershipUseCase } from "../../../integrations/ads/use-cases/verifyAdOwnershipUseCase";
-
-function refreshPages(ad: AdData) {
-  revalidatePath("/");
-  revalidatePath("/minha-conta/anuncios");
-  updateTag("ads");
-  revalidatePath(`/anuncio/${ad.id}`);
-  if (ad.advertiserProfileId)
-    updateTag(`ads-by-profile-${ad.advertiserProfileId}`);
-
-  updateTag(`ad-${ad.id}`);
-  for (const tag of adListingTags(ad)) {
-    updateTag(tag);
-  }
-}
 
 type DeleteAdOutcome = { success: true; byAdministrator: boolean } | { success: false; reasonRequired: true; error: string };
 
@@ -43,7 +27,7 @@ export async function deleteAd(adId: string, reason?: string): Promise<DeleteAdO
 
     await deleteAdUseCase({ id: adId, ...(reason?.trim() ? { reason } : {}) });
 
-    refreshPages(ad);
+    refreshAdPages(adId, ad);
 
     return { success: true, byAdministrator: user.isAdmin };
   }

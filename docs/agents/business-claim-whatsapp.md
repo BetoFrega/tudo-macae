@@ -1,0 +1,46 @@
+---
+trigger: when_configuring_activating_or_disabling_business_claims_by_whatsapp
+---
+
+# WhatsApp claim runbook
+
+Rules and rationale: [ADR 0048](../adr/0048-transfer-claimable-businesses-through-a-reviewed-claim-ledger.md#whatsapp-confirmation).
+
+The path needs both the settings and the `business-claim-whatsapp` Flagship flag. Without all
+four settings the webhook answers 404 and the claim page keeps only the reviewed request.
+
+## Authorization
+
+A rehearsal with the real number, any spending or number change, and turning the flag on each
+need Beto's explicit authorization. The Privacy Policy must describe the messages received
+through Meta before the flag is on for the public.
+
+## Settings
+
+| Name | Where | Value |
+| --- | --- | --- |
+| `WHATSAPP_PHONE_NUMBER_ID` | GitHub repository variable | Meta's id of our number |
+| `WHATSAPP_RECEIVER_NUMBER` | GitHub repository variable | Our number, digits only, with 55 |
+| `WHATSAPP_APP_SECRET` | API Worker secret | The Meta app's secret |
+| `WHATSAPP_VERIFY_TOKEN` | API Worker secret | A random value, repeated in Meta's webhook form |
+
+A person sets the two secrets with `wrangler secret put`; no agent reads them. The variables
+reach the Worker on the next deploy.
+
+In the Meta app, register `https://<API Worker public host>/api/whatsapp/webhook` and
+subscribe only to `messages`. Meta verifies the address when it is registered, so deploy the
+settings first.
+
+## Check
+
+`GET` on the webhook without a token answers 403 when configured and 404 when not. Each
+message that carries a request code logs `business_claim_whatsapp_message` with its outcome.
+PostHog receives `business_claim_whatsapp_started`, `business_claimed` with
+`claim_method: "whatsapp"`, `business_claim_whatsapp_suspended` and
+`business_claim_review_requested`, the last two with `reason`.
+
+## Disable
+
+Turn the flag off. Pending requests stop confirming at once, their messages are dropped, and
+finished transfers and contests keep working. Do not revert the code after the first WhatsApp
+transfer: earlier code cannot read its evidence.

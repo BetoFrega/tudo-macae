@@ -3,7 +3,9 @@ import { BusinessClaimError, createBusinessClaims, maxBusinessClaimPhotos, type 
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import { jsonValue } from "./db/classifiedsSupport";
 import { createClassifiedsBusinessClaimStore } from "./db/classifiedsBusinessClaims";
+import type { WhatsappClaimReviewReason } from "@tudomacae/advertiser-identity/businessClaimWhatsapp";
 import type { ClassifiedsActor } from "./classifiedsCapabilities";
+import type { createClassifiedsWhatsappClaims } from "./classifiedsWhatsappClaims";
 
 const operationId = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/u);
 const reference = z.object({ businessId: z.string().min(1).max(128) });
@@ -26,6 +28,8 @@ export function createClassifiedsBusinessClaims(dependencies: {
   persistence: ClassifiedsPersistence; now(): number; newId(): string;
   claimed?: (event: { businessId: string; ownerId: string }) => void;
   notify?: Parameters<typeof createBusinessClaims>[0]["notify"];
+  /** The WhatsApp path, offered beside the review. */
+  whatsapp?: ReturnType<typeof createClassifiedsWhatsappClaims>;
   /** Absent while the Worker has no claim photo bucket; photo claims are then unavailable. */
   photos?: BusinessClaimPhotoStore | undefined;
   /** The `business-claim-photo` release decision; only an explicit `true` accepts photos. Stored photos stay readable for review. */
@@ -33,12 +37,13 @@ export function createClassifiedsBusinessClaims(dependencies: {
   /** The `business-claim-contest` release decision; only an explicit `true` accepts claims against an owned Business. Pending contests stay reviewable. */
   contestsReleased?: (() => Promise<boolean>) | undefined;
 }) {
-  function claims(intent?: Parameters<typeof createClassifiedsBusinessClaimStore>[0]["intent"]) {
+  function claims(intent?: Parameters<typeof createClassifiedsBusinessClaimStore>[0]["intent"], reason?: WhatsappClaimReviewReason) {
     return createBusinessClaims({
       store: createClassifiedsBusinessClaimStore({ persistence: dependencies.persistence, now: dependencies.now, ...(intent ? { intent } : {}) }),
       ...(dependencies.photos ? { photos: dependencies.photos } : {}),
       ...(dependencies.contestsReleased ? { contestsReleased: dependencies.contestsReleased } : {}),
       now: dependencies.now, newId: dependencies.newId,
+      ...(reason ? { opened: event => dependencies.whatsapp?.reviewRequested({ ...event, reason }) } : {}),
       ...(dependencies.claimed ? { claimed: dependencies.claimed } : {}), ...(dependencies.notify ? { notify: dependencies.notify } : {}),
     });
   }
@@ -61,15 +66,17 @@ export function createClassifiedsBusinessClaims(dependencies: {
     read(operation: string, input: unknown, actor: ClassifiedsActor) {
       if (operation === "claims.pending") return claims().listPending({ actor: actorOf(actor) });
       if (operation === "claims.photo") return readPhoto(input, actor);
+      if (operation === "claims.whatsapp") return dependencies.whatsapp?.read(input, actor) ?? null;
       return claims().readOwn({ ...reference.parse(input), actor: actorOf(actor) });
     },
     async write(operation: string, input: unknown, actor: ClassifiedsActor) {
+      if (operation === "claims.whatsapp.start") return dependencies.whatsapp?.start(input, actor) ?? null;
       if (operation === "claims.submit") {
         const command = submission.parse(input);
         if (command.photos && await dependencies.photosReleased?.().catch(() => false) !== true) throw new BusinessClaimError("unavailable");
         // The receipt keeps a digest of each photo, never its bytes; another photo under the same operation id is a reused key.
         const fingerprint = command.photos ? { ...command, photos: await Promise.all(command.photos.map(digest)) } : command;
-        return claims({ actorId: actor.uid, key: command.operationId, operation, input: jsonValue(fingerprint) }).submit({ ...command, actor: actorOf(actor) });
+        return claims({ actorId: actor.uid, key: command.operationId, operation, input: jsonValue(fingerprint) }, await dependencies.whatsapp?.reviewReason(command, actor)).submit({ ...command, actor: actorOf(actor) });
       }
       const command = review.parse(input);
       return claims({ actorId: actor.uid, key: command.operationId, operation, input: jsonValue(command) }).review({ ...command, actor: actorOf(actor) });

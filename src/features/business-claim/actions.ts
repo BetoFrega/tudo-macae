@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { BusinessClaimError } from "@tudomacae/advertiser-identity/businessClaim";
-import type { BusinessClaimFormState, BusinessClaimReviewState } from "./formState";
+import type { BusinessClaimFormState, BusinessClaimReviewState, WhatsappClaimStart } from "./formState";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { businessClaimPhotoVisible } from "@/integrations/advertiser-identity/businessClaimVisibility";
 import { businessClaims } from "@/packages/classifieds-api/businessClaims";
@@ -45,6 +45,18 @@ export async function submitBusinessClaim(businessId: string, _previous: Busines
   }
   revalidatePath("/negocio/[id]/[slug]/reivindicar", "page");
   return { status: "submitted" };
+}
+
+/** Opens the request that a message from the page's WhatsApp confirms; an open one is kept. */
+export async function startWhatsappClaim(businessId: string): Promise<WhatsappClaimStart> {
+  if (!await getCurrentUser()) return { status: "error", message: "Entre na sua conta para pedir esta página." };
+  try {
+    const claim = await businessClaims.startWhatsapp(businessId);
+    return claim ? { status: "started", claim } : { status: "error", message: "A confirmação pelo WhatsApp não está disponível agora. Use outra prova." };
+  }
+  catch (error) {
+    return { status: "error", message: error instanceof BusinessClaimError ? error.message : "Não foi possível começar agora. Tente novamente em alguns minutos." };
+  }
 }
 
 /** Only administrators review; the Worker rechecks the role and the claim's revision. */

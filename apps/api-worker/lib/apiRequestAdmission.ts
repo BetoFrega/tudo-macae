@@ -4,6 +4,7 @@ import { isMediaRoute, mediaUploadBodyLimit } from "./mediaHttp";
 import { readBounded } from "./storage/boundedStream";
 import type { WorkerDependencies } from "./workerDependencies";
 import { syntheticJourneyBusinessPath, syntheticJourneyCleanupPath } from "./syntheticJourney";
+import { whatsappWebhookBodyLimit, whatsappWebhookPath } from "./whatsappWebhook";
 
 /** OAuth clients call these from their own servers: no browser origin, no session cookie. */
 const machineAuthPaths = [
@@ -11,7 +12,7 @@ const machineAuthPaths = [
   "/api/auth/oauth2/token",
   "/api/auth/oauth2/revoke",
 ];
-const machineMutationPaths = new Set([...machineAuthPaths, "/api/mcp", syntheticJourneyBusinessPath, syntheticJourneyCleanupPath]);
+const machineMutationPaths = new Set([...machineAuthPaths, "/api/mcp", syntheticJourneyBusinessPath, syntheticJourneyCleanupPath, whatsappWebhookPath]);
 
 const servedAuthPaths = new Set([
   "/api/auth/sign-up/email",
@@ -35,7 +36,7 @@ function unsupportedProtocol(request: Request) {
 
 function isServedPath(path: string, photoRequest: boolean) {
   if (path.startsWith("/api/auth/")) return servedAuthPaths.has(path);
-  return photoRequest || path === "/api/mcp" || path === syntheticJourneyBusinessPath || path === syntheticJourneyCleanupPath || path === "/.well-known/oauth-protected-resource/api/mcp" || isMediaRoute(path) || isEditorialImageRoute(path) || path.startsWith("/api/trpc/");
+  return photoRequest || path === "/api/mcp" || path === syntheticJourneyBusinessPath || path === syntheticJourneyCleanupPath || path === whatsappWebhookPath || path === "/.well-known/oauth-protected-resource/api/mcp" || isMediaRoute(path) || isEditorialImageRoute(path) || path.startsWith("/api/trpc/");
 }
 
 function isForeignOriginMutation(request: Request, env: Env, path: string) {
@@ -65,6 +66,7 @@ export function requestBodyLimit(path: string, photoRequest: boolean) {
   if (path === "/api/trpc/blogWrite") return 2 * 1024 * 1024;
   // Up to 900 KB of claim photos, base64-encoded (4/3), plus the text fields.
   if (path === "/api/trpc/classifiedsClaimSubmit") return 1.5 * 1024 * 1024;
+  if (path === whatsappWebhookPath) return whatsappWebhookBodyLimit;
   return path.startsWith("/api/media/uploads/") ? mediaUploadBodyLimit : 65536;
 }
 

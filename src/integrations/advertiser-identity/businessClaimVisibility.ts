@@ -16,3 +16,11 @@ export const businessClaimPhotoVisible = createReleaseVisibility({
   context: "business-claim-photo",
   read: readFlagshipFlag,
 });
+
+/** Exposes taking a page with a message from its published WhatsApp, and following an open request from the public page. Off, unavailable or unknown keeps only the reviewed request. */
+export const businessClaimWhatsappVisible = createReleaseVisibility({
+  flagKey: "business-claim-whatsapp",
+  event: "business_claim_whatsapp_visibility_flag",
+  context: "business-claim-whatsapp",
+  read: readFlagshipFlag,
+});

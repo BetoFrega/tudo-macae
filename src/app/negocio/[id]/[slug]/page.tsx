@@ -17,6 +17,7 @@ import { AdGrid } from "@/features/ads/components/AdGrid";
 import { listAdsByProfilePage } from "@/features/ads/actions/listAdsByProfile";
 import { AdvertiserContactList } from "@/features/advertiser-profile/components/AdvertiserContactList";
 import { BusinessNavigationFocusHeading } from "@/features/business/BusinessNavigationFocus";
+import { AccountClaimInvite } from "@/features/business-claim/AccountClaimInvite";
 import { BusinessContestLink } from "@/features/business-claim/BusinessContestLink";
 import { BusinessFavorite } from "@/features/business-favorite/BusinessFavorite";
 import { businessReferralProgramVisible } from "@/integrations/advertiser-identity/businessReferralVisibility";
@@ -170,7 +171,7 @@ export async function BusinessContent({ params, searchParams }: BusinessPageProp
             <div className="mt-4">
               <BusinessAdministrationStatus isClaimable={business.isClaimable === true} />
             </div>
-            {business.isClaimable === true && <BusinessClaimInvite href={businessClaimPath(business)} Link={IdentityAppLink} />}
+            {business.isClaimable === true && <Suspense fallback={<BusinessClaimInvite href={businessClaimPath(business)} Link={IdentityAppLink} />}><AccountClaimInvite business={business} /></Suspense>}
           </div>
         </header>
 

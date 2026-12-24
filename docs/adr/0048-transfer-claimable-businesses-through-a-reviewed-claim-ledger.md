@@ -94,3 +94,35 @@ contested this way.
 - `claims.contestable` is the only anonymous claim read: it tells the public page whether to
   show "Contestar" and reveals only that a claim transferred the Business. The
   `business-claim-contest` flag releases new contests; pending ones stay reviewable.
+
+## WhatsApp confirmation
+
+Beto approved on 2026-12-24 that a message sent from the page's published WhatsApp transfers
+a claimable Business without a reviewer, and that every detectable conflict goes to manual
+review instead. This is the only transfer in the ledger that no administrator decides.
+
+- The person sends us the message; we never message them. The site shows a text that names
+  the masked account e-mail, the page and a one-hour code, and the message must arrive
+  unchanged. The text is the consent: someone tricked into sending a stranger's message can
+  read which account it favors. A person who sends it anyway loses the page until a contest,
+  the remaining risk of this path.
+- The webhook in `apps/api-worker/lib/whatsappWebhook.ts` accepts a message only when Meta's
+  signature over the raw body and our `phone_number_id` both match. Message text and sender
+  are neither stored nor logged.
+- `createWhatsappBusinessClaims` compares Brazilian numbers with or without the ninth digit.
+  A sender without country code 55, or that Meta reports only by its own id, proves nothing.
+- A number on another page, a contact changed during the request, or another account's pending
+  claim suspends the request. The person sends an ordinary claim, and the earlier one stays.
+- The transfer is an approved claim with `evidence.kind: "whatsapp"`, verification
+  `published_whatsapp_message` and the actor `whatsapp-confirmation`, so contests work as for
+  any other. The request is a separate `operation` record that the transfer deletes in the
+  same transaction, which makes a redelivered message a no-op.
+- Code from before this section cannot parse `whatsapp` evidence. To undo the feature, turn
+  the `business-claim-whatsapp` flag off; revert the code only while no such claim exists.
+
+Rejected: sending a code to the published number, because outbound templates cost money and
+message a business that asked for nothing; and trusting a click on the WhatsApp link, which
+proves nothing about the sender.
+
+Configuration and activation follow the
+[WhatsApp claim runbook](../agents/business-claim-whatsapp.md).

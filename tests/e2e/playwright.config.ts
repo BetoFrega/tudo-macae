@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { harnessTests } from "./bin/playwrightCollections";
 import { defineConfig, devices } from "@playwright/test";
 import { appUrl as localAppUrl, repositoryRoot } from "../../bin/appPorts";
+import { e2eRenderer } from "../../bin/e2eStack";
 import { reusePlaywrightServer } from "./bin/playwrightProcessEnvironment";
 
 // Terminal hosts can set both variables. Keep the harness's color choice
@@ -41,7 +42,9 @@ export default defineConfig({
   // 4 vCPU, the full collection takes 3.5 min of tests at 4 workers against 7.4 min at 1.
   // CI stays at 1 until runs at 4 on the GitHub runner pass: deploy runs 46993529348,
   // 47059045864 and 47108444973 each failed a different journey there.
-  workers: process.env.CI ? 1 : 4,
+  // On vinext, specs turn Flagship flags on for the whole stack, which changes the journeys
+  // of other specs, so files run one at a time.
+  workers: process.env.CI || e2eRenderer() === "vinext" ? 1 : 4,
   reporter: [
     ["html", { open: "never", outputFolder: fileURLToPath(new URL("playwright-report", import.meta.url)) }],
     // Delivery sets this path on each E2E step and sends the reports to Rulark.

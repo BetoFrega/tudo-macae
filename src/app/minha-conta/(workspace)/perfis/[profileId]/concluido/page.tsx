@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -13,6 +14,8 @@ import { BusinessPromotionKit } from "@/features/business/BusinessPromotion";
 import { promotedBusiness } from "@tudomacae/advertiser-identity/businessPromotion";
 import { businessCanonicalPath, businessMissingRequirements } from "@tudomacae/advertiser-identity/businessPresentation";
 import { CompletionHeading } from "./CompletionHeading";
+
+export const metadata: Metadata = { title: "Cadastro salvo | Tudo Macaé" };
 
 export default function BusinessCompletionPage({
   params,

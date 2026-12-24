@@ -60,8 +60,8 @@ test("administrador conecta o Claude e publica um Negócio reivindicável pelo M
     await page.goto(authorize.href);
     await page.waitForURL(url => url.pathname === "/conectar");
     await capture(page, testInfo, "01-conectar-pede-login");
-    await click(view.getByRole("button", { name: "Fazer login" }));
-    await view.getByLabel("Email").fill(adminUserCredentials.email);
+    await click(view.getByRole("button", { name: "Entrar ou criar conta" }));
+    await view.getByLabel("E-mail").fill(adminUserCredentials.email);
     await view.getByLabel("Senha", { exact: true }).fill(adminUserCredentials.password);
     await capture(page, testInfo, "02-login");
     await click(view.getByRole("button", { name: "Entrar", exact: true }));

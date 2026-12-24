@@ -22,7 +22,7 @@ test("announces a recoverable login error, preserves entered values, and allows 
   await user.type(screen.getByLabelText("Senha"), "safe-fixture-password");
   await user.click(screen.getByRole("button", { name: "Entrar" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível entrar. Tente novamente.");
-  expect(screen.getByLabelText("Email")).toHaveValue("ana@example.com");
+  expect(screen.getByLabelText("E-mail")).toHaveValue("ana@example.com");
   expect(screen.getByLabelText("Senha")).toHaveValue("safe-fixture-password");
   expect(screen.getByRole("button", { name: "Entrar" })).toBeEnabled();
 

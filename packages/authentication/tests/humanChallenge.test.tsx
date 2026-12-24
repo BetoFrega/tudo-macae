@@ -75,14 +75,14 @@ test("registration sends the signup challenge token", async () => {
 test("password recovery sends its own action token and renews the widget after each request", async () => {
   const user = userEvent.setup();
   const integration = renderWithChallenge(<ForgotPasswordForm email="ana@example.com" onEmailChange={vi.fn()} onSwitchToLogin={vi.fn()} />);
-  const submit = screen.getByRole("button", { name: "Enviar email de recuperação" });
+  const submit = screen.getByRole("button", { name: "Enviar e-mail de recuperação" });
   expect(submit).toBeDisabled();
   await user.click(screen.getByRole("button", { name: "Verificar" }));
   await user.click(submit);
   expect(integration.requestPasswordResetEmail).toHaveBeenCalledWith({ email: "ana@example.com", challengeToken: "password-reset-token-1" });
   expect(await screen.findByRole("alert")).toHaveTextContent("Recusado.");
   expect(mounts).toBe(2);
-  expect(screen.getByRole("button", { name: "Enviar email de recuperação" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Enviar e-mail de recuperação" })).toBeDisabled();
 });
 
 test("a challenge that cannot load leaves the decision to the server and sends no token", async () => {

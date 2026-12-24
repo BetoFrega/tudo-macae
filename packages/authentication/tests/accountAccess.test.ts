@@ -61,7 +61,7 @@ test("registration rejects invalid credentials before invoking the provider", as
 });
 
 test.each([
-  ["EMAIL_EXISTS", "Este e-mail já está em uso."],
+  ["EMAIL_EXISTS", "Este e-mail já tem uma conta. Use “Já tem conta? Fazer login” para entrar."],
   [
     "WEAK_PASSWORD : too short",
     "A senha é muito fraca. Use pelo menos 6 caracteres.",

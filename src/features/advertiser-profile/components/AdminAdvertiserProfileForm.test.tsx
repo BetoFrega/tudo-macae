@@ -51,17 +51,12 @@ test("a page refresh keeps the save tied to the content that the administrator o
   error.mockRestore();
 });
 
-test("asks admin to add a complete pending area before saving", async () => {
+test("saves a complete selection the admin did not add to the list", async () => {
   const user = userEvent.setup();
   const twoCategories = [...categories, { id: "food", name: "Comida", isActive: true, subcategories: [{ id: "snacks", name: "Lanches", isActive: true }] }];
   render(<AdminAdvertiserProfileForm initialData={initialData} profileId="profile" categories={twoCategories} />);
   await user.selectOptions(screen.getByLabelText("Categoria da área de atuação"), "food");
   await user.selectOptions(screen.getByLabelText("Subcategoria da área de atuação"), "snacks");
-  await user.click(screen.getByRole("button", { name: "Salvar Alterações" }));
-  expect(mocks.update).not.toHaveBeenCalled();
-  expect(screen.getByRole("button", { name: "Adicionar área" })).toHaveFocus();
-  expect(screen.getByRole("button", { name: "Adicionar área" })).toHaveAttribute("aria-describedby", "activity-area-pending-error");
-  await user.click(screen.getByRole("button", { name: "Adicionar área" }));
   await user.click(screen.getByRole("button", { name: "Salvar Alterações" }));
   await waitFor(() => expect(mocks.update).toHaveBeenCalled());
 });

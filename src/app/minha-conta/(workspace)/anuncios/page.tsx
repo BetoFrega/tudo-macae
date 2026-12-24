@@ -1,8 +1,11 @@
+import type { Metadata } from "next";
 import { Loader2, PlusCircle } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Button } from "@tudomacae/react-primitives/button";
 import UserAdList from "@/features/ads/components/UserAdList";
+
+export const metadata: Metadata = { title: "Meus anúncios | Tudo Macaé" };
 
 export default async function MyAdsPage() {
   return (

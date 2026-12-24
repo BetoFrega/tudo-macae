@@ -78,7 +78,7 @@ export function PublicOfferingCatalog({ businessId, initial }: {
           ref={section}
           id="catalogo"
           aria-labelledby="offering-catalog-title"
-          className="mt-10 scroll-mt-6"
+          className="mt-10"
         >
           <h2
             id="offering-catalog-title"

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Eye, LoaderCircle, Pencil, Plus, Trash2, User, Users } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -15,6 +16,8 @@ import { BusinessReferralProgress } from "@/features/business/BusinessReferral";
 import { BusinessPromotionKit } from "@/features/business/BusinessPromotion";
 import { promotedBusiness } from "@tudomacae/advertiser-identity/businessPromotion";
 import { businessCanonicalPath, businessMissingRequirements } from "@tudomacae/advertiser-identity/businessPresentation";
+
+export const metadata: Metadata = { title: "Meus negócios | Tudo Macaé" };
 
 export default async function AdvertiserProfilesPage() {
   return (

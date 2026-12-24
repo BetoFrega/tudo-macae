@@ -101,7 +101,7 @@ function CatalogHeader({ selection: { category, subcategory } }: { selection: Ca
     <header className="max-w-3xl">
       <h1
         className="
-          scroll-mt-36 text-3xl font-bold tracking-tight text-balance
+          text-3xl font-bold tracking-tight text-balance
           sm:text-4xl
         "
         id="business-results-title"

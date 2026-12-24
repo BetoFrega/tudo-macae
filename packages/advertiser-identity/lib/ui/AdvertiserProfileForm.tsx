@@ -131,7 +131,7 @@ export default function AdvertiserProfileForm({
 
   async function handleFormSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!hasPendingPhotoUpload && pendingAreaSelection.block()) return;
+    if (!hasPendingPhotoUpload) form.setValue("activityAreas", pendingAreaSelection.include(form.getValues("activityAreas")), { shouldDirty: true });
     if (await retryPhotoUpload(finishSuccessfulSubmission)) return;
     if (!identityType.confirm()) return;
     const isValid = await form.trigger(undefined, { shouldFocus: true });

@@ -35,12 +35,12 @@ export function ForgotPasswordForm({
       const result = await requestPasswordResetEmail({ email, ...(challengeToken === undefined ? {} : { challengeToken }) });
       if (result.success)
         setSuccessMessage(
-          "Email de recuperação enviado! Verifique sua caixa de entrada.",
+          "Se houver uma conta com este e-mail, você vai receber um link para criar uma nova senha. Confira também a caixa de spam.",
         );
-      else setError(result.error || "Erro ao enviar email de recuperação. Tente novamente.");
+      else setError(result.error || "Erro ao enviar e-mail de recuperação. Tente novamente.");
     }
     catch {
-      setError("Erro ao enviar email de recuperação. Tente novamente.");
+      setError("Erro ao enviar e-mail de recuperação. Tente novamente.");
     }
     finally {
       renew();
@@ -55,7 +55,7 @@ export function ForgotPasswordForm({
       className="space-y-4 py-4"
     >
       <div className="space-y-2">
-        <Label htmlFor="reset-email">Email</Label>
+        <Label htmlFor="reset-email">E-mail</Label>
         <Input
           id="reset-email"
           name="email"
@@ -90,7 +90,7 @@ export function ForgotPasswordForm({
 
       <div className="flex flex-col gap-2 pt-2">
         <Button type="submit" disabled={loading || !ready}>
-          {loading ? "Enviando..." : "Enviar email de recuperação"}
+          {loading ? "Enviando..." : "Enviar e-mail de recuperação"}
         </Button>
 
         <Button

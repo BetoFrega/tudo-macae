@@ -74,7 +74,7 @@ test("visitante encontra cadastro na home e menu e conclui o negócio", async ({
   await expect(dialog.getByText(registrationPurpose, { exact: true })).toBeVisible();
   await click(dialog.getByRole("button", { name: "Já tem conta? Fazer login", exact: true }));
   await expect(dialog.getByText(loginNotice, { exact: true })).toBeVisible();
-  await dialog.getByLabel("Email", { exact: true }).fill(userCredentials.email);
+  await dialog.getByLabel("E-mail", { exact: true }).fill(userCredentials.email);
   await dialog.getByLabel("Senha", { exact: true }).fill(userCredentials.password);
   await click(dialog.getByRole("button", { name: "Entrar", exact: true }));
 

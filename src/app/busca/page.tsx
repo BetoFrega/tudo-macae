@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { PageExits } from "@/components/ui/page-exits";
 import { SiteSearchForm } from "@/components/site-search/SiteSearchForm";
 import { SiteSearchResults } from "@/components/site-search/SiteSearchResults";
 import { SiteSearchFilters } from "@/components/site-search/SiteSearchFilters";
@@ -49,23 +50,33 @@ export default async function SiteSearchPage({ searchParams }: PageProps<"/busca
         {...(query ? { defaultQuery: query } : {})}
         {...(filter ? { filter } : {})}
       />
-      {query && <SiteSearchFilters query={query} {...(filter ? { filter } : {})} />}
-      {query && (
-        <Suspense
-          key={`${query}:${filter ?? "all"}`}
-          fallback={<SiteSearchLoading />}
-        >
-          <SiteSearchResultsContent query={query} {...(filter ? { filter } : {})} />
-        </Suspense>
-      )}
+      {query
+        ? <SiteSearchOutcome query={query} {...(filter ? { filter } : {})} />
+        : <PageExits />}
     </main>
   );
 }
 
-async function SiteSearchResultsContent({ query, filter }: {
+interface SiteSearchOutcomeProps {
   query: string;
   filter?: NonNullable<ReturnType<typeof normalizeSiteSearchFilter>>;
-}) {
+}
+
+function SiteSearchOutcome(props: SiteSearchOutcomeProps) {
+  return (
+    <>
+      <SiteSearchFilters {...props} />
+      <Suspense
+        key={`${props.query}:${props.filter ?? "all"}`}
+        fallback={<SiteSearchLoading />}
+      >
+        <SiteSearchResultsContent {...props} />
+      </Suspense>
+    </>
+  );
+}
+
+async function SiteSearchResultsContent({ query, filter }: SiteSearchOutcomeProps) {
   const correlationId = requestCorrelationId((await headers()).get(edgeRequestIdHeader));
   const response = await searchSite(query, filter, correlationId ? { correlationId } : {});
 

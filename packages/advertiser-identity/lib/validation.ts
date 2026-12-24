@@ -48,7 +48,7 @@ export const advertiserProfileRecordSchema = z.object({
   title: z
     .string()
     .min(1, "Título é obrigatório")
-    .max(100, "Título deve ter menos de 100 caracteres"),
+    .max(100, "O nome deve ter menos de 100 caracteres"),
   description: z
     .string()
     .max(1000, "Descrição deve ter menos de 1000 caracteres")
@@ -100,8 +100,8 @@ export type ClassifyAdvertiserProfileInput = z.infer<
 export const advertiserProfileFormSchema = z.object({
   title: z
     .string()
-    .min(3, "O título deve ter pelo menos 3 caracteres")
-    .max(100, "Título deve ter menos de 100 caracteres"),
+    .min(3, "O nome deve ter pelo menos 3 caracteres")
+    .max(100, "O nome deve ter menos de 100 caracteres"),
   description: z
     .string()
     .max(1000, "Descrição deve ter menos de 1000 caracteres"),

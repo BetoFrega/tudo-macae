@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound, redirect, unauthorized } from "next/navigation";
 import { Suspense } from "react";
 import { AdOperationError } from "@tudomacae/ads/operationError";
@@ -11,6 +12,8 @@ import { getAdvertiserProfileUseCase, getUserAdvertiserProfilesUseCase } from "@
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { getCategoriesLive } from "@/features/categories/actions/getCategories";
 
+export const metadata: Metadata = { title: "Editar anúncio | Tudo Macaé" };
+
 interface EditAdPageProps {
   params: Promise<{
     id: string;
@@ -19,11 +22,11 @@ interface EditAdPageProps {
 
 export default async function EditAdPage({ params }: EditAdPageProps) {
   return (
-    <div className="container mx-auto px-4 py-8">
+    <main className="container mx-auto px-4 py-8">
       <Suspense fallback={<Loading />}>
         <Content params={params} />
       </Suspense>
-    </div>
+    </main>
   );
 }
 

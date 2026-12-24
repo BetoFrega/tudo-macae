@@ -26,7 +26,7 @@ test("Jornada: login real, navegação da conta, logout e recuperação de senha
       const recovery = await plain.newPage();
       await recovery.goto(new URL("/minha-conta/acao?mode=resetPassword&token=disposable-proof&oobCode=disposable-proof", test.info().project.use.baseURL).href);
       const marker = "disposable-password-marker";
-      await pageObject(recovery).getByLabel("Nova Senha", { exact: true }).filter({ visible: true }).fill(marker);
+      await pageObject(recovery).getByLabel("Nova senha", { exact: true }).filter({ visible: true }).fill(marker);
       let submission: { navigation: boolean; method: string; passwordInQuery: boolean; passwordInBody: boolean } | undefined;
       await recovery.route("**/minha-conta/acao**", async (route) => {
         const request = route.request();
@@ -74,10 +74,10 @@ test("Jornada: login real, navegação da conta, logout e recuperação de senha
     await trigger.press("Enter");
     const dialog = pageObject(page).getByRole("dialog");
     await expect(dialog.getByRole("heading", { name: "Entre na sua conta", exact: true })).toBeVisible();
-    await expect(dialog.getByRole("textbox", { name: "Email", exact: true })).toBeFocused();
+    await expect(dialog.getByRole("textbox", { name: "E-mail", exact: true })).toBeFocused();
     await dialog.getByRole("button", { name: "Não tem conta? Criar uma nova conta", exact: true }).press("Enter");
     await expect(dialog.getByRole("heading", { name: "Crie sua conta", exact: true })).toBeVisible();
-    await expect(dialog.getByRole("textbox", { name: "Email", exact: true })).toBeFocused();
+    await expect(dialog.getByRole("textbox", { name: "E-mail", exact: true })).toBeFocused();
     await dialog.getByRole("button", { name: "Já tem conta? Fazer login", exact: true }).press("Enter");
     await expect(dialog.getByRole("heading", { name: "Entre na sua conta", exact: true })).toBeVisible();
     await dialog.getByRole("button", { name: "Esqueceu a senha?", exact: true }).press("Enter");
@@ -204,36 +204,36 @@ test("Jornada: login real, navegação da conta, logout e recuperação de senha
       dialog.getByRole("button", { name: "Esqueceu a senha?", exact: true }),
     );
     await dialog
-      .getByRole("textbox", { name: "Email", exact: true })
+      .getByRole("textbox", { name: "E-mail", exact: true })
       .fill(userCredentials.email);
     await click(
       dialog.getByRole("button", {
-        name: "Enviar email de recuperação",
+        name: "Enviar e-mail de recuperação",
         exact: true,
       }),
     );
     await expect(
       dialog.getByText(
-        "Email de recuperação enviado! Verifique sua caixa de entrada.",
+        "Se houver uma conta com este e-mail, você vai receber um link para criar uma nova senha. Confira também a caixa de spam.",
         { exact: true },
       ),
     ).toBeVisible();
     await page.goto("/minha-conta/recuperar-senha");
     const email = pageObject(page).getByRole("textbox", {
-      name: "Email",
+      name: "E-mail",
       exact: true,
     });
     await waitForHydration(email);
     await email.fill(userCredentials.email);
     await email.press("Enter");
     await expect(pageObject(page).getByRole("status")).toContainText(
-      "Email de recuperação enviado!",
+      "Se houver uma conta com este e-mail, você vai receber um link para criar uma nova senha.",
     );
     const link = await readDisposablePasswordResetLink(userCredentials.email);
     await page.goto("/minha-conta/acao");
     await page.evaluate(url => window.location.assign(url), link);
     const password = makeTestPassword();
-    const newPassword = pageObject(page).getByLabel("Nova Senha", { exact: true }).filter({ visible: true });
+    const newPassword = pageObject(page).getByLabel("Nova senha", { exact: true }).filter({ visible: true });
     await waitForHydration(newPassword);
     await newPassword.fill(password);
     await click(

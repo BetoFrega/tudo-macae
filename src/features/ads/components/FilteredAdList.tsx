@@ -18,10 +18,10 @@ export function FilteredAdEmptyState({
       id="anuncios"
       aria-labelledby="filtered-ads-empty-title"
       className={compact
-        ? "my-8 scroll-mt-24 rounded-xl border border-dashed bg-card px-5 py-6"
+        ? "my-8 rounded-xl border border-dashed bg-card px-5 py-6"
         : `
-          my-8 scroll-mt-24 overflow-hidden rounded-xl border border-dashed
-          bg-card px-6 py-10
+          my-8 overflow-hidden rounded-xl border border-dashed bg-card px-6
+          py-10
           sm:px-10 sm:py-12
         `}
     >

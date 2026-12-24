@@ -8,3 +8,15 @@
 @source "../../packages/advertiser-identity/lib";
 @source "../../packages/categories/lib/ui";
 @source "../";
+
+/* Focus, anchors and form errors scroll to just below the sticky header, which SiteHeaderFrame releases on short viewports. */
+@media (min-height: 30rem) {
+  html {
+    scroll-padding-top: 11rem;
+  }
+}
+@media (min-height: 30rem) and (min-width: 64rem) {
+  html {
+    scroll-padding-top: 8.5rem;
+  }
+}

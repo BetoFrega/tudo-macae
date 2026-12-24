@@ -9,7 +9,7 @@ vi.mock("./actions", () => ({ submitBusinessClaim: submit }));
 // jsdom decodes no images; the shrinking step has its own tests in the media package.
 vi.mock("@tudomacae/media/imageProcessing", () => ({ processImage: async (file: File) => file }));
 
-test("each invalid field is announced and tied to its message", async () => {
+test("a refused claim keeps what was typed and focuses the invalid field with its message", async () => {
   submit.mockResolvedValueOnce({ status: "error", message: "Confira os campos do pedido.", fieldErrors: { cnpj: "Informe um CNPJ válido, com 14 dígitos." } });
   render(<BusinessClaimForm businessId="business" operationId="op-1" />);
   const user = userEvent.setup();
@@ -22,6 +22,9 @@ test("each invalid field is announced and tied to its message", async () => {
   const cnpj = screen.getByLabelText("CNPJ do negócio");
   expect(cnpj).toHaveAttribute("aria-invalid", "true");
   expect(cnpj).toHaveAccessibleDescription("Pode digitar com ou sem pontos, barra e traço. Informe um CNPJ válido, com 14 dígitos.");
+  expect(cnpj).toHaveFocus();
+  expect(cnpj).toHaveValue("123");
+  expect(screen.getByLabelText("Seu nome")).toHaveValue("Ana");
   const form = submit.mock.calls[0]![2] as FormData;
   expect(Object.fromEntries(form)).toMatchObject({ operationId: "op-1", responsibleName: "Ana", cnpj: "123" });
   expect(submit.mock.calls[0]![0]).toBe("business");

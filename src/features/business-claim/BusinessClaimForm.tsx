@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useState, type FormEvent } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from "react";
 import { processImage } from "@tudomacae/media/imageProcessing";
 import type { BusinessClaimFieldErrors } from "@tudomacae/advertiser-identity/businessClaim";
 import { Button } from "@tudomacae/react-primitives/button";
@@ -31,11 +31,19 @@ async function withSmallerPhotos(form: FormData, files: File[]) {
   return form;
 }
 
-/** A CNPJ claim posts the form as is; a photo claim first checks the count and shrinks the photos in the browser. */
+/**
+ * Sends from the submit event because React empties a form submitted through its `action`, and a refused claim must keep what was typed.
+ * A photo claim first checks the count and shrinks the photos in the browser.
+ */
 function useClaimSubmission(businessId: string) {
   const [state, action, pending] = useActionState(submitBusinessClaim.bind(null, businessId), initial);
   const [photoError, setPhotoError] = useState<string>();
   const [preparing, setPreparing] = useState(false);
+  function submitCnpj(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    startTransition(() => action(form));
+  }
   async function submitPhotos(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const input = event.currentTarget.elements.namedItem("photos");
@@ -50,7 +58,7 @@ function useClaimSubmission(businessId: string) {
     startTransition(() => action(prepared));
   }
   const errors: BusinessClaimFieldErrors = { ...(state.status === "error" ? state.fieldErrors : {}), ...(photoError ? { photos: photoError } : {}) };
-  return { state, action, submitPhotos, errors, busy: pending || preparing };
+  return { state, action, submitCnpj, submitPhotos, errors, busy: pending || preparing };
 }
 
 function ProofChoice({ proof, onChange }: { proof: Proof; onChange: (proof: Proof) => void }) {
@@ -114,7 +122,11 @@ function PhotosField({ error, describe }: { error: string | undefined; describe:
 
 /** `operationId` is fixed per rendered form, so a repeated send replays the same claim. Photos appear only while their release is on. */
 export function BusinessClaimForm({ businessId, operationId, photosEnabled = false }: { businessId: string; operationId: string; photosEnabled?: boolean }) {
-  const { state, action, submitPhotos, errors, busy } = useClaimSubmission(businessId);
+  const { state, action, submitCnpj, submitPhotos, errors, busy } = useClaimSubmission(businessId);
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (state.status === "error") formRef.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
+  }, [state]);
   const [proof, setProof] = useState<Proof>("cnpj");
   if (state.status === "submitted") {
     return (
@@ -126,8 +138,9 @@ export function BusinessClaimForm({ businessId, operationId, photosEnabled = fal
   const describe: Describe = (field, hint) => [hint, errors[field] ? `${field}-error` : undefined].filter(Boolean).join(" ") || undefined;
   return (
     <form
+      ref={formRef}
       action={action}
-      onSubmit={proof === "photos" ? submitPhotos : undefined}
+      onSubmit={proof === "photos" ? submitPhotos : submitCnpj}
       className="mt-6 space-y-5"
       noValidate
     >

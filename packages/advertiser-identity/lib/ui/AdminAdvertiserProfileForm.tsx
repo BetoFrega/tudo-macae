@@ -129,7 +129,7 @@ export default function AdminAdvertiserProfileForm({
   };
 
   async function submit(confirmDuplicate = false) {
-    if (!hasPendingPhotoUpload && pendingAreaSelection.block()) return;
+    if (!hasPendingPhotoUpload) form.setValue("activityAreas", pendingAreaSelection.include(form.getValues("activityAreas")), { shouldDirty: true });
     if (await retryPhotoUpload(finishSuccessfulSubmission)) return;
     const isValid = await form.trigger();
     if (!isValid) return;

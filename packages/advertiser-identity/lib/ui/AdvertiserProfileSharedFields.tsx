@@ -30,14 +30,15 @@ export function AdvertiserProfileSharedFields({
   categories,
   terminology = "profile",
   onPendingAreaSelectionChange,
-  pendingAreaSelectionError,
+  areaSelectorKey,
   autofillOwnerPhone = false,
   onProgrammaticChange,
 }: {
   categories: ActivityAreaCategory[];
   terminology?: "profile" | "business";
-  onPendingAreaSelectionChange?(pending: boolean): void;
-  pendingAreaSelectionError?: boolean;
+  onPendingAreaSelectionChange?(pending: ActivityArea | null): void;
+  /** A new key empties the selector. */
+  areaSelectorKey?: number;
   autofillOwnerPhone?: boolean;
   onProgrammaticChange?: () => void;
 }) {
@@ -193,6 +194,7 @@ export function AdvertiserProfileSharedFields({
         )}
       </div>
       <ActivityAreaSelector
+        key={areaSelectorKey}
         categories={categories}
         value={activityAreas}
         onChange={(areas) => {
@@ -200,7 +202,6 @@ export function AdvertiserProfileSharedFields({
           onProgrammaticChange?.();
         }}
         {...(onPendingAreaSelectionChange ? { onPendingSelectionChange: onPendingAreaSelectionChange } : {})}
-        {...(pendingAreaSelectionError ? { pendingSelectionError: true } : {})}
       />
     </>
   );

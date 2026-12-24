@@ -103,7 +103,7 @@ export class BasePage {
    */
   get oopsHeading() {
     return this.getByRole("heading", {
-      name: "Opa! O que você está tentando fazer?",
+      name: "Você não tem acesso a esta página",
     });
   }
 

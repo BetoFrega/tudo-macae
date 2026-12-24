@@ -18,6 +18,8 @@ const placeholders: Record<SiteSearchSurface, string> = {
   header: "Buscar no site",
   page: "Ex.: padaria, bicicleta, obras na Linha Verde",
   catalog: "Ex.: padaria, eletricista",
+  home: "Ex.: padaria, eletricista",
+  not_found: "Ex.: padaria, eletricista",
 };
 
 /**

@@ -1,4 +1,5 @@
 import { AdPageHeading } from "@/features/ads/components/AdPageHeading";
+import { presentAdText } from "@tudomacae/ads/adText";
 import { isPublicAdProfileId } from "@tudomacae/ads/publicDiscovery";
 import { AdCursorRecovery } from "@/features/ads/components/AdCursorRecovery";
 import { adPageRedirectPath, recoverAdPage } from "@/features/ads/utils/recoverAdPage";
@@ -119,8 +120,12 @@ export async function BusinessContent({ params, searchParams }: BusinessPageProp
           <div>
             <BusinessNavigationFocusHeading href={canonicalPath} title={business.title} />
             {business.description && (
-              <p className="mt-4 max-w-[70ch] text-lg/8 text-muted-foreground">
-                {business.description}
+              <p className="
+                mt-4 max-w-[70ch] text-lg/8 whitespace-pre-line
+                text-muted-foreground
+              "
+              >
+                {presentAdText(business.description)}
               </p>
             )}
             {activities.length > 0 && (
@@ -208,7 +213,7 @@ function BusinessAdsSection({ adPage, cursor, canonicalPath, categories }: Omit<
     <section
       id="anuncios"
       aria-labelledby="business-ads-title"
-      className="mt-10 scroll-mt-36"
+      className="mt-10"
     >
       <AdPageHeading
         id="business-ads-title"

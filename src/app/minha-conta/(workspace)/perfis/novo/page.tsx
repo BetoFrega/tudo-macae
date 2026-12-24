@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { businessCreationSurface } from "@tudomacae/advertiser-identity/discovery";
 import { Suspense } from "react";
 import AdvertiserProfileForm from "@/features/advertiser-profile/components/AdvertiserProfileForm";
@@ -5,6 +6,8 @@ import { getCategoriesLive } from "@/features/categories/actions/getCategories";
 import { Loading } from "@/components/ui/loading";
 import { connection } from "next/server";
 import { identityTypeChoices } from "@/features/advertiser-profile/identityTypeChoices";
+
+export const metadata: Metadata = { title: "Criar negócio ou perfil | Tudo Macaé" };
 
 interface CreateAdvertiserProfilePageProps {
   searchParams: Promise<{ origem?: string | string[]; entrada?: string | string[] }>;

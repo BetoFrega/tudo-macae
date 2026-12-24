@@ -1,3 +1,4 @@
+import { presentAdText } from "@tudomacae/ads/adText";
 import { User } from "lucide-react";
 import { IdentityAvatar } from "./IdentityAvatar";
 import { Card, CardHeader, CardTitle } from "@tudomacae/react-primitives/card";
@@ -39,7 +40,7 @@ export function AdvertiserProfileHeader({
             <CardTitle className="text-2xl wrap-anywhere">{title}</CardTitle>
             {profile.isClaimable && <PublicInformationNotice />}
             {profile.description && (
-              <p className="mt-2 wrap-anywhere text-muted-foreground">{profile.description}</p>
+              <p className="mt-2 wrap-anywhere text-muted-foreground">{presentAdText(profile.description)}</p>
             )}
             <AdvertiserContactList
               contacts={profile.contacts ?? []}

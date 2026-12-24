@@ -57,10 +57,6 @@ test("duplicate expired reservation cannot hide a missing expiry; linked reserva
   expect(result.find(item => item.path === "unlinked")).toMatchObject({ expiresAt: null, reserved: 1, linked: 0, ownership: "foreign" });
   expect(result.find(item => item.path === "ad-images/ad/current.jpg")).toMatchObject({ linked: 1, completed: 1, ownership: "owned" });
 });
-test("raw legacy path blocks and foreign path is classified separately", () => {
-  const record = codec.parse({ kind: "ad", id: "ad", body: { userId: "owner", status: "active", createdAt: 0, pendingImageCleanupClaims: ["ad-images/ad/old.jpg", "ad-images/other/photo.jpg"] } });
-  expect(artifacts.artifacts(record).map(item => item.ownership)).toEqual(["legacy", "foreign"]);
-});
 test("canonical transfer comparison ignores object order and rejects invalid data", () => {
   const left = parseTransferItem({ type: "record", record: { kind: "audit", id: "audit", body: { b: 2, a: 1 } } }, artifacts);
   const right = parseTransferItem({ record: { body: { a: 1, b: 2 }, kind: "audit", id: "audit" }, type: "record" }, artifacts);
@@ -88,10 +84,9 @@ test.each([
 });
 test("deletion decisions use the shared cleanup policy without a database", async () => {
   const policy = createClassifiedsDeletionPolicy();
-  const manifest: IdentityManifest = { profile: { kind: "profile", id: "p", version: "v", body: { photoPath: "profile-photos/p/photo.jpg" } }, version: 1, activeReservations: 0, legacyImages: 0 };
+  const manifest: IdentityManifest = { profile: { kind: "profile", id: "p", version: "v", body: { photoPath: "profile-photos/p/photo.jpg" } }, version: 1, activeReservations: 0 };
   expect(await policy.plan(manifest, 1000)).toEqual({ dueAt: 1000, pendingDueAt: 1_201_000, auditExpiresAt: 31_536_001_000, writerCompleted: true, ownedPhotoPath: "profile-photos/p/photo.jpg" });
   await expect(policy.plan({ ...manifest, activeReservations: 1 }, 1000)).rejects.toBeInstanceOf(IdentityCleanupBlocked);
-  await expect(policy.plan({ ...manifest, legacyImages: 1 }, 1000)).rejects.toBeInstanceOf(IdentityCleanupBlocked);
   expect((await policy.plan({ ...manifest, profile: { ...manifest.profile!, body: { photoPath: "shared/photo.jpg" } } }, 1000)).ownedPhotoPath).toBeUndefined();
   expect(policy.audit({ reason: "  Duplicado  ", channel: "mcp" })).toEqual({ reason: "Duplicado", channel: "mcp" });
   expect(() => policy.audit({ reason: " " })).toThrow();

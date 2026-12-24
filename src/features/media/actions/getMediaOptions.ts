@@ -2,8 +2,7 @@
 
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import type { Media } from "@tudomacae/media/model";
-import { unreportedFailure, workerMedia } from "@/packages/media-api";
-import { publicImageRuntimeContext } from "@/integrations/public-images/runtimeContext";
+import { reportMediaFailure, workerMedia } from "@/packages/media-api";
 import type { MediaKind } from "@tudomacae/media/model";
 import {
   toMediaOption,
@@ -29,16 +28,7 @@ export async function getMediaOptionById(id: string) {
     return media ? await toMediaOption(media) : null;
   }
   catch (error) {
-    if (unreportedFailure(error)) console.error(JSON.stringify({
-      event: "media.options.resolve.failed",
-      ...publicImageRuntimeContext(),
-      route: "server-action:getMediaOptionById",
-      executionId: crypto.randomUUID(),
-      operation: "media.options.resolve",
-      outcome: "error",
-      statusClass: "5xx",
-      errorType: error instanceof Error ? "Error" : "UnknownError",
-    }));
+    reportMediaFailure(error, "media.options.resolve", "server-action:getMediaOptionById", "media.options.resolve.failed");
     return null;
   }
 }
@@ -70,16 +60,7 @@ export async function getMediaOptions(
     return { success: true, ...await readMediaOptions(kind, cursor) };
   }
   catch (error) {
-    if (unreportedFailure(error)) console.error(JSON.stringify({
-      event: "media.options.read.failed",
-      ...publicImageRuntimeContext(),
-      route: "server-action:getMediaOptions",
-      executionId: crypto.randomUUID(),
-      operation: cursor ? "media.options.next_page" : "media.options.read",
-      outcome: "error",
-      statusClass: "5xx",
-      errorType: error instanceof Error ? "Error" : "UnknownError",
-    }));
+    reportMediaFailure(error, cursor ? "media.options.next_page" : "media.options.read", "server-action:getMediaOptions", "media.options.read.failed");
     return { success: false, error: "Não foi possível ler o acervo." };
   }
 }

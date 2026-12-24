@@ -1,9 +1,12 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { EmailVerificationAction } from "@/features/authentication/components/EmailVerificationAction";
 import { Suspense } from "react";
 import { Loading } from "@/components/ui/loading";
 import { ResetPasswordForm } from "@tudomacae/authentication/ui";
+
+export const metadata: Metadata = { title: "Sua conta | Tudo Macaé" };
 
 export default async function AccountActionsPage({
   searchParams,

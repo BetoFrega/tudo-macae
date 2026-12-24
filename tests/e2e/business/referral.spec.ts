@@ -124,7 +124,7 @@ test("visitante favorita um negócio depois de entrar e o encontra em Favoritos"
       // A click before hydration opens no dialog.
       await click(await waitForHydration(toggle("Favoritar")));
       const dialog = pageObject(page).getByRole("dialog");
-      await dialog.getByLabel("Email", { exact: true }).fill(userCredentials.email);
+      await dialog.getByLabel("E-mail", { exact: true }).fill(userCredentials.email);
       await dialog.getByLabel("Senha", { exact: true }).fill(userCredentials.password);
       await click(dialog.getByRole("button", { name: "Entrar", exact: true }));
       await expect(toggle("Favoritado")).toHaveAttribute("aria-pressed", "true");

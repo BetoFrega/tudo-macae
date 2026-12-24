@@ -34,7 +34,6 @@ export function TaxonomyAdListing({
     <section
       id="anuncios"
       aria-labelledby={headingId}
-      className="scroll-mt-36"
     >
       <AdPageHeading
         id={headingId}

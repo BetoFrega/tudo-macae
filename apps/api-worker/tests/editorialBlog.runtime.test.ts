@@ -13,6 +13,7 @@ function media(id: string, seed: string, status = "staged", origin: object = pro
   } };
 }
 const legacy = (namespace: string, id: string, body: object) => ({ kind: "legacy", namespace, id, body });
+const stored = (id: string, title: string) => ({ title, body: "Texto.", path: `/noticia/${id}/texto`, sources: [], media: [] });
 const draft = (title: string, extra: object = {}) => ({ title, body: `Texto de ${title}.`, ...extra });
 const record = (kind: string, id: string, namespace?: string) => ok("record", { kind, id, namespace });
 const save = (input: object, options: object = {}) => ok("save", input, options);
@@ -34,7 +35,6 @@ describe("drafts and publication", () => {
     expect((await record("media", "lead")).body).toMatchObject({ status: "active", updatedAt: now + 1 });
     expect((await record("publicationReceipt", "blog-new-post")).body).toMatchObject({ articleId: "new-post", status: "completed", grants: [grant], publishedAt: now + 1 });
     expect((await record("article", "new-post")).body).toMatchObject({ blog: true, publicationReceiptId: "blog-new-post", slug: "praia", pendingMediaPurges: [] });
-    expect((await record("article", "new-post")).body).not.toHaveProperty("body");
     // The receipt's empty correction list reaches the reader.
     expect(await ok("read", "new-post", { now: now + 1 })).toEqual({ ...published.post, content: { ...published.post.content, corrections: [] } });
     expect(await ok("list", undefined, { now: now + 1 })).toEqual({ items: [{ id: "new-post", title: "Praia", status: "published", publishedAt: now + 1 }] });
@@ -101,7 +101,7 @@ describe("concurrency", () => {
   });
 
   test("two posts publishing the same staged Media both keep their grants", async () => {
-    await ok("import", [media("shared", "c"), { kind: "article", id: "other", body: { blog: true, status: "draft", revision: 1, title: "Outra", body: "Texto.", slug: "outra", createdAt: now, updatedAt: now, mediaIds: [] } }]);
+    await ok("import", [media("shared", "c"), { kind: "article", id: "other", body: { blog: true, status: "draft", revision: 1, title: "Outra", blogContent: stored("other", "Outra"), slug: "outra", createdAt: now, updatedAt: now, mediaIds: [] } }]);
     const gate = barrier("shared");
     const paused = call("save", { ...draft("Outra", { leadMediaId: "shared" }), id: "other", expectedRevision: 1, publish: true }, { barrier: "shared" });
     await gate.ready;
@@ -115,25 +115,16 @@ describe("concurrency", () => {
 });
 
 describe("legacy articles", () => {
-  test("reads attribution from imported Redação records and the editor's public name", async () => {
+  test("reads and edits an article the Redação published, keeping its author, story and byline", async () => {
+    const content = { title: "Antigo", body: "Texto.", path: "/noticia/antigo/antigo", sources: [{ name: "Prefeitura", url: "https://prefeitura.test" }], media: [], editorName: "Ana Lima" };
     await ok("import", [
-      { kind: "article", id: "antigo", body: { status: "published", title: "Antigo", body: "Texto.", slug: "antigo", createdAt: now - 10, updatedAt: now - 5, publishedAt: now - 5, storyId: "story", publishedBy: "author", mediaIds: [] } },
-      legacy("news_stories", "story", { captureIds: ["c1", "c2", "missing"] }),
-      legacy("news_captures", "c1", { sourceId: "s1", sourceUrl: "https://captura.test" }),
-      legacy("news_captures", "c2", { sourceUrl: "https://sem-fonte.test" }),
-      legacy("news_sources", "s1", { name: "Prefeitura", canonicalUrl: "https://prefeitura.test" }),
+      { kind: "publicationReceipt", id: "receipt", body: { operationId: "receipt", articleId: "antigo", status: "completed", content, grants: [], corrections: [] } },
+      { kind: "article", id: "antigo", body: { status: "published", title: "Antigo", slug: "antigo", blogContent: content, createdAt: now - 10, updatedAt: now - 5, publishedAt: now - 5, storyId: "story", publishedBy: "author", mediaIds: [], publicationReceiptId: "receipt" } },
     ]);
-    expect(await ok("read", "antigo", { names: { author: "Ana Lima" } })).toMatchObject({
-      id: "antigo", status: "published", revision: 0, createdBy: "author",
-      content: {
-        path: "/noticia/antigo/antigo", editorName: "Ana Lima", legacyHeaderMediaIds: [],
-        sources: [{ name: "Prefeitura", url: "https://prefeitura.test" }, { name: "Referência", url: "https://sem-fonte.test" }],
-      },
-    });
-    const edited = await save({ title: "Antigo revisto", body: "Texto.", id: "antigo", expectedRevision: 0 }, { now: now + 1, names: { author: "Ana Lima" } });
-    expect(edited.post).toMatchObject({ status: "published", revision: 1, publishedAt: now - 5, content: { editorName: "Ana Lima" } });
+    expect(await ok("read", "antigo")).toMatchObject({ id: "antigo", status: "published", revision: 0, createdBy: "author", content: { ...content, legacyHeaderMediaIds: [] } });
+    const edited = await save({ title: "Antigo revisto", body: "Texto.", id: "antigo", expectedRevision: 0 }, { now: now + 1 });
+    expect(edited.post).toMatchObject({ status: "published", revision: 1, publishedAt: now - 5, content: { editorName: "Ana Lima", sources: content.sources } });
     expect((await record("article", "antigo")).body).toMatchObject({ storyId: "story", publishedBy: "author", publicationReceiptId: "blog-antigo" });
-    expect((await record("article", "antigo")).body).not.toHaveProperty("body");
   });
 
   test.each(["createdAt", "correctedAt"])("lists, reads and edits an article whose stored corrections use %s, taking them from the receipt", async (field) => {
@@ -150,7 +141,7 @@ describe("legacy articles", () => {
   });
 
   test("lists twenty posts per page, newest first, skipping non-Blog articles", async () => {
-    const articles = Array.from({ length: 22 }, (_, index) => ({ kind: "article", id: `post-${String(index).padStart(2, "0")}`, body: { blog: true, status: "draft", title: `Post ${index}`, body: "Texto.", createdAt: now + index, updatedAt: now + index } }));
+    const articles = Array.from({ length: 22 }, (_, index) => ({ kind: "article", id: `post-${String(index).padStart(2, "0")}`, body: { blog: true, status: "draft", title: `Post ${index}`, blogContent: stored("post", `Post ${index}`), createdAt: now + index, updatedAt: now + index } }));
     await ok("import", [...articles, { kind: "article", id: "pauta", body: { status: "draft", title: "Pauta", body: "Texto.", createdAt: now + 30, updatedAt: now + 30 } }]);
     const first = await ok("list");
     expect(first.items).toHaveLength(19);

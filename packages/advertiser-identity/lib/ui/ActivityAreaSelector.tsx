@@ -45,13 +45,12 @@ export function ActivityAreaSelector({
   value,
   onChange,
   onPendingSelectionChange,
-  pendingSelectionError,
 }: {
   categories: ActivityAreaCategory[];
   value: ActivityArea[];
   onChange(value: ActivityArea[]): void;
-  onPendingSelectionChange?(pending: boolean): void;
-  pendingSelectionError?: boolean;
+  /** The complete selection that is not in the list yet, or null. */
+  onPendingSelectionChange?(pending: ActivityArea | null): void;
 }) {
   const [categoryId, setCategoryId] = useState("");
   const [subcategoryId, setSubcategoryId] = useState("");
@@ -59,11 +58,15 @@ export function ActivityAreaSelector({
   const hasUnavailable = hasUnavailableActivityAreas(value, categories);
   const isDuplicate = value.some(item => item.categoryId === categoryId && item.subcategoryId === subcategoryId);
   const canAdd = canAddSelection({ categoryId, subcategoryId, isDuplicate, count: value.length });
+  const select = (selected: string) => {
+    setSubcategoryId(selected);
+    const added = value.some(item => item.categoryId === categoryId && item.subcategoryId === selected);
+    onPendingSelectionChange?.(selected && !added ? { categoryId, subcategoryId: selected } : null);
+  };
   const add = () => {
     if (!canAdd) return;
     onChange([...value, { categoryId, subcategoryId }]);
-    setSubcategoryId("");
-    onPendingSelectionChange?.(false);
+    select("");
   };
   return (
     <div className="space-y-3">
@@ -98,9 +101,9 @@ export function ActivityAreaSelector({
               size="icon"
               title="Remover área de atuação"
               onClick={() => {
-                const remaining = value.filter((_, itemIndex) => itemIndex !== index);
-                onChange(remaining);
-                onPendingSelectionChange?.(Boolean(subcategoryId) && !remaining.some(item => item.categoryId === categoryId && item.subcategoryId === subcategoryId));
+                onChange(value.filter((_, itemIndex) => itemIndex !== index));
+                // Left selected, the removed area would be saved again as a pending selection.
+                if (area.categoryId === categoryId && area.subcategoryId === subcategoryId) select("");
               }}
             >
               <Trash2 className="size-4 text-destructive" />
@@ -124,8 +127,7 @@ export function ActivityAreaSelector({
           value={categoryId}
           onChange={(event) => {
             setCategoryId(event.target.value);
-            setSubcategoryId("");
-            onPendingSelectionChange?.(false);
+            select("");
           }}
           disabled={value.length === 3}
         >
@@ -144,10 +146,7 @@ export function ActivityAreaSelector({
           aria-invalid={isDuplicate}
           className="h-10 rounded-md border bg-background px-3"
           value={subcategoryId}
-          onChange={(event) => {
-            setSubcategoryId(event.target.value);
-            onPendingSelectionChange?.(Boolean(event.target.value) && !value.some(item => item.categoryId === categoryId && item.subcategoryId === event.target.value));
-          }}
+          onChange={event => select(event.target.value)}
           disabled={!categoryId || value.length === 3}
         >
           <option value="">Subcategoria</option>
@@ -158,8 +157,6 @@ export function ActivityAreaSelector({
           ))}
         </select>
         <Button
-          id="activity-area-add"
-          aria-describedby={pendingSelectionError ? "activity-area-pending-error" : undefined}
           type="button"
           variant="outline"
           onClick={add}
@@ -175,15 +172,6 @@ export function ActivityAreaSelector({
           className="text-sm text-destructive"
         >
           Esta área já foi adicionada. Escolha outra subcategoria.
-        </p>
-      )}
-      {pendingSelectionError && (
-        <p
-          id="activity-area-pending-error"
-          role="alert"
-          className="text-sm text-destructive"
-        >
-          Clique em Adicionar área para incluir a seleção antes de salvar.
         </p>
       )}
     </div>

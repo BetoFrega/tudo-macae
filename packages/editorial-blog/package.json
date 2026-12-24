@@ -11,7 +11,6 @@
     "./blog": "./blog.ts",
     "./blogRecords": "./blogRecords.ts",
     "./client": "./client.ts",
-    "./editorName": "./editorName.ts",
     "./mediaCleanup": "./mediaCleanup.ts",
     "./protocol": "./protocol.ts",
     "./publicBlog": "./publicBlog.ts",

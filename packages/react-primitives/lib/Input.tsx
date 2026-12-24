@@ -18,16 +18,12 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
           disabled:pointer-events-none disabled:cursor-not-allowed
           disabled:opacity-50
           md:text-sm
-          dark:bg-input/30
         `,
         `
           focus-visible:border-ring focus-visible:ring-[3px]
           focus-visible:ring-ring/50
         `,
-        `
-          aria-invalid:border-destructive aria-invalid:ring-destructive/20
-          dark:aria-invalid:ring-destructive/40
-        `,
+        `aria-invalid:border-destructive aria-invalid:ring-destructive/20`,
         className,
       )}
       {...props}

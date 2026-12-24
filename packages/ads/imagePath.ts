@@ -1,4 +1,3 @@
-import { isAdImagePathInDirectory } from "./rawImagePath";
 import { createHash } from "node:crypto";
 import { isValidPublicImageKey } from "@tudomacae/public-image-delivery/cacheTag";
 
@@ -11,6 +10,5 @@ export function adImageDirectoryPrefix(adId: string): string {
 }
 
 export function isAdImagePath(adId: string, path: string): boolean {
-  const directory = adImageDirectoryPrefix(adId);
-  return isAdImagePathInDirectory(adId, path, directory);
+  return path.startsWith(adImageDirectoryPrefix(adId)) && isValidPublicImageKey(path);
 }

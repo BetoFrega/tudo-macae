@@ -45,22 +45,33 @@ export function identityTypeCreationChoice(identityTypes: IdentityTypes, profile
   return { enabled: !profileId && creationSource !== "catalog", personalAvailable: identityTypes.personalAvailable };
 }
 
-export function profileFormTitle(isEditing: boolean, creationSource: CreationSource) {
-  if (isEditing) return "Editar Perfil";
-  return creationSource === "catalog" ? "Criar negócio" : "Criar Perfil de Anunciante";
+export type ProfileTerminology = "business" | "profile";
+
+/** A form that already knows it describes a business says so; any other says "perfil". */
+export function profileTerminology(identityTypes: IdentityTypes, creationSource: CreationSource): ProfileTerminology {
+  return creationSource === "catalog" || identityTypes.current === "business" ? "business" : "profile";
 }
 
-function invalidFieldLabel(path: PropertyKey[], creationSource: CreationSource) {
-  if (path[0] === "title") return creationSource === "catalog" ? "Nome do negócio" : "Título do Perfil";
+export function profileFormTitle(isEditing: boolean, terminology: ProfileTerminology) {
+  if (isEditing) return terminology === "business" ? "Editar negócio" : "Editar perfil";
+  return terminology === "business" ? "Criar negócio" : "Criar negócio ou perfil pessoal";
+}
+
+export function nameLabel(terminology: ProfileTerminology) {
+  return terminology === "business" ? "Nome do negócio" : "Nome";
+}
+
+function invalidFieldLabel(path: PropertyKey[], terminology: ProfileTerminology) {
+  if (path[0] === "title") return nameLabel(terminology);
   if (path[0] === "description") return "Descrição";
   if (path[0] === "contacts") return typeof path[1] === "number" ? `Número de contato ${path[1] + 1}` : "Contatos";
   return "Áreas de atuação";
 }
 
-export function invalidFieldLabels(values: FormValues, creationSource: CreationSource): string[] | null {
+export function invalidFieldLabels(values: FormValues, terminology: ProfileTerminology): string[] | null {
   const parsed = profileFormSchema.safeParse(values);
   if (parsed.success) return null;
-  const labels = parsed.error.issues.map(issue => invalidFieldLabel(issue.path, creationSource));
+  const labels = parsed.error.issues.map(issue => invalidFieldLabel(issue.path, terminology));
   return [...new Set(labels)];
 }
 

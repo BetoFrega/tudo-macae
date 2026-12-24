@@ -3,7 +3,7 @@ import { waitForHydration } from "../../click";
 
 export class LoginPage extends BasePage {
   private async fillEmail(email: string) {
-    await (await waitForHydration(this.getByRole("textbox", { name: "Email" }))).fill(email);
+    await (await waitForHydration(this.getByRole("textbox", { name: "E-mail" }))).fill(email);
   }
 
   private async fillPassword(password: string) {

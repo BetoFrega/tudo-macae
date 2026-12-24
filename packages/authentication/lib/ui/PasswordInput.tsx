@@ -11,9 +11,10 @@ interface PasswordInputProps {
   autoComplete: "current-password" | "new-password";
   value: string;
   onChange: (value: string) => void;
+  describedBy?: string;
 }
 
-export function PasswordInput({ id, name, autoComplete, value, onChange }: PasswordInputProps) {
+export function PasswordInput({ id, name, autoComplete, value, onChange, describedBy }: PasswordInputProps) {
   const [showPassword, setShowPassword] = useState(false);
   return (
     <div className="relative">
@@ -25,6 +26,7 @@ export function PasswordInput({ id, name, autoComplete, value, onChange }: Passw
         value={value}
         onChange={e => onChange(e.target.value)}
         required
+        aria-describedby={describedBy}
       />
       <Button
         type="button"

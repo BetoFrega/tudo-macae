@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { listBlogPosts } from "@/features/news/actions/blogActions";
+
+export const metadata: Metadata = { title: "Posts do blog | Tudo Macaé" };
 
 export default async function PostsPage({ searchParams }: { searchParams: Promise<{ cursor?: string }> }) {
   await connection();

@@ -2,7 +2,6 @@ import { expect, test } from "vitest";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { createClassifiedsPersistence } from "../classifieds";
-import { publicImageCacheGeneration } from "@tudomacae/public-image-delivery/cacheTag";
 import { now, runtime, gates, call, startRuntime, photoObject, photoObjectKey, upload, photo, png, classifiedsDatabase } from "./photosRuntimeHarness";
 test("retirement wins against a delayed writer and a purge retry keeps it retired", async () => {
   let entered!: () => void;
@@ -81,7 +80,7 @@ test("provider purge acceptance requires visibility verification and retains the
   expect((await call({ action: "sweep", now: now + 60_000 })).value).toMatchObject({ completed: 1 });
 });
 
-test("legacy owner IDs use safe new keys and preserve raw historical keys through retirement", async () => {
+test("owner IDs that are long or not ASCII receive photos under safe keys", async () => {
   const bytes = png;
   for (const [ownerKind, ownerId] of [["ad", "negócio 1"], ["ad", "a".repeat(200)], ["profile", "publication-" + "p".repeat(200)]] as const) {
     await call({ action: "save", records: [{ kind: ownerKind, id: ownerId, body: { userId: "owner", title: "Histórico", createdAt: now, ...(ownerKind === "ad" ? { status: "active", publicationState: "pending", images: [] } : {}) } }] });
@@ -89,19 +88,6 @@ test("legacy owner IDs use safe new keys and preserve raw historical keys throug
     expect((await call({ action: "read", path: linked.path, private: true })).value).toMatchObject({ bytes });
     if (ownerId === "negócio 1") expect(linked.path).toMatch(/^ad-images\/_legacy\/[a-f0-9]{64}\/pending\//);
   }
-  const ownerId = "perfil histórico";
-  const path = `profile-photos/${ownerId}/old.png`;
-  await call({ action: "save", records: [{ kind: "profile", id: ownerId, body: { userId: "owner", title: "Perfil", contacts: [{ number: "22999998888", isWhatsapp: true }], createdAt: now, photoPath: path } }] });
-  const inventory = { path, id: "photo", ownerKind: "profile", ownerId, operationId: crypto.randomUUID(), expectedRevision: 1, mimeType: "image/png", size: bytes.length, digest: createHash("sha256").update(new Uint8Array(bytes)).digest("hex"), sourceGeneration: "source-1", title: "", description: "" };
-  expect((await call({ action: "transfer", inventory, bytes, dryRun: false })).value).toMatchObject({ status: "imported" });
-  expect((await call({ action: "read", path })).value).toMatchObject({ bytes });
-  await call({ action: "remove", path });
-  const swept = await call({ action: "sweep" });
-  expect(swept.value).toMatchObject({ completed: 1, pending: 0 });
-  expect(swept.events).toContainEqual({ operation: "fixtureTargets", files: [
-    `https://photos.test/api/classifieds/photos/public/${encodeURIComponent(path)}?cache_generation=${publicImageCacheGeneration}`,
-  ] });
-  expect(await photoObject(path)).toEqual({ status: "retired", size: null });
 });
 
 test("Profile replacement leaves unmanaged and foreign-owned previous images intact", async () => {

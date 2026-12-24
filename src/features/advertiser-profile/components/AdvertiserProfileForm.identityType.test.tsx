@@ -6,7 +6,7 @@ import { categories, mocks } from "./AdvertiserProfileFormMocks";
 import AdvertiserProfileForm from "./AdvertiserProfileForm";
 
 async function fillProfile(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByRole("textbox", { name: "Título do Perfil" }), "Ana");
+  await user.type(screen.getByRole("textbox", { name: "Nome" }), "Ana");
   await user.type(screen.getByRole("textbox", { name: "Número de contato 1" }), "22999999999");
 }
 
@@ -15,14 +15,14 @@ test("creation requires an explicit type and sends it", async () => {
   const user = userEvent.setup();
   render(<AdvertiserProfileForm categories={categories} identityTypes={{ personalAvailable: true }} />);
   await fillProfile(user);
-  await user.click(screen.getByRole("button", { name: "Criar Perfil" }));
+  await user.click(screen.getByRole("button", { name: "Salvar cadastro" }));
 
   expect(screen.getByText("Escolha se este perfil é pessoal ou de um negócio.")).toBeVisible();
   expect(screen.getByRole("radio", { name: "Meu perfil pessoal" })).toHaveFocus();
   expect(mocks.create).not.toHaveBeenCalled();
 
   await user.click(screen.getByRole("radio", { name: "Meu perfil pessoal" }));
-  await user.click(screen.getByRole("button", { name: "Criar Perfil" }));
+  await user.click(screen.getByRole("button", { name: "Salvar cadastro" }));
   await waitFor(() => expect(mocks.create).toHaveBeenCalledOnce());
   expect((mocks.create.mock.calls[0][0] as FormData).get("identityType")).toBe("personal");
 });
@@ -33,11 +33,11 @@ test("a concurrent personal profile keeps the data and leaves only the business 
   render(<AdvertiserProfileForm categories={categories} identityTypes={{ personalAvailable: true }} />);
   await fillProfile(user);
   await user.click(screen.getByRole("radio", { name: "Meu perfil pessoal" }));
-  await user.click(screen.getByRole("button", { name: "Criar Perfil" }));
+  await user.click(screen.getByRole("button", { name: "Salvar cadastro" }));
 
   expect(await screen.findByText(/Sua conta já tem um perfil pessoal. Seus dados continuam aqui/)).toBeVisible();
   expect(screen.getByRole("radio", { name: "Meu perfil pessoal" })).toBeDisabled();
-  expect(screen.getByRole("textbox", { name: "Título do Perfil" })).toHaveValue("Ana");
+  expect(screen.getByRole("textbox", { name: "Nome" })).toHaveValue("Ana");
 });
 
 test("an untyped profile is classified by a separate action", async () => {

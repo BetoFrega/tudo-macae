@@ -1,3 +1,5 @@
+import { presentAdText } from "@tudomacae/ads/adText";
+
 export const storySize = { width: 1080, height: 1920 } as const;
 const brand = "#0000f6";
 const font = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
@@ -46,7 +48,7 @@ export function drawStoryArt(context: CanvasRenderingContext2D, story: { title: 
 
   context.font = `400 50px ${font}`;
   context.globalAlpha = 0.9;
-  y = drawLines(context, wrap(context, story.description, width - 200, 4), y + 48, 68);
+  y = drawLines(context, wrap(context, presentAdText(story.description), width - 200, 4), y + 48, 68);
   context.globalAlpha = 1;
 
   if (story.whatsapp) {

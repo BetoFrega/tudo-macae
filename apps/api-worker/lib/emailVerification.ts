@@ -6,6 +6,7 @@ import {
   verificationAttempts,
 } from "./db/emailVerification";
 import type { AuthenticationMail } from "./workerDependencies";
+import { emailConfirmationMail } from "./accountMails";
 export function workerEmailVerification(configuration: {
   database: D1Database;
   publicOrigin: string;
@@ -46,9 +47,7 @@ export function workerEmailVerification(configuration: {
     }
     await configuration.send({
       to: recipient,
-      subject: "Confirme seu e-mail no Tudo Macaé",
-      text: `Confirme seu e-mail no Tudo Macaé.\n${url.href}`,
-      html: `<p>Confirme seu e-mail no Tudo Macaé.</p><p><a href="${url.href.replaceAll("&", "&amp;")}">Confirmar e-mail</a></p>`,
+      ...emailConfirmationMail(url.href),
     });
   }
   return createEmailVerification({

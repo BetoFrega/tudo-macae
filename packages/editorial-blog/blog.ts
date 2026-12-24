@@ -2,7 +2,7 @@ import { z } from "zod";
 import { slugify } from "@tudomacae/text-normalization/slugify";
 import { mediaMetadataSchema, type Media } from "@tudomacae/media/model";
 import { sanitizedMediaPath } from "@tudomacae/media/sanitizedContent";
-import type { ArticleReaderContent } from "./articleReader";
+import { readerMedia, type ArticleReaderContent } from "./articleReader";
 import { articleMediaUseIds } from "./articleMediaBody";
 
 const id = z.string().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/);
@@ -95,10 +95,6 @@ async function assertMediaPermissions(transaction: BlogTransaction, content: Art
     const deniedMedia = media.find(item => permissionReference(item) === invalidPermission)!;
     throw new BlogError("media", "A permissão de uso da imagem não está vigente. Remova ou substitua a imagem.", mediaField(content, deniedMedia.id));
   }
-}
-
-function readerMedia(item: Media) {
-  return { id: item.id, ...(item.digest ? { digest: item.digest } : {}), alt: item.alt, caption: item.caption, credit: item.provenance.credit, generated: item.provenance.origin === "generated" };
 }
 
 function authorship(previous: BlogPost | null, actorId: string) {

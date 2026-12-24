@@ -61,7 +61,7 @@ test("registration rejects invalid credentials before invoking the provider", as
 });
 
 test.each([
-  ["EMAIL_EXISTS", "Este e-mail já está em uso."],
+  ["EMAIL_EXISTS", "Este e-mail já tem uma conta. Use “Já tem conta? Fazer login” para entrar."],
   [
     "WEAK_PASSWORD : too short",
     "A senha é muito fraca. Use pelo menos 6 caracteres.",
@@ -128,7 +128,7 @@ test("password recovery preserves validation, provider errors and the recovered 
     await access.requestPasswordResetEmail({ email: "ana@example.com" }),
   ).toEqual({
     success: false,
-    error: "Ocorreu um erro ao enviar o email de redefinição de senha.",
+    error: "Ocorreu um erro ao enviar o e-mail de redefinição de senha.",
   });
   expect(await access.resetPassword("code", "Password123!")).toEqual({
     success: false,

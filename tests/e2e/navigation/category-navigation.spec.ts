@@ -1,4 +1,5 @@
 import { expect, test } from "../_helpers/fixtures";
+import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 
 test.describe("Category Navigation", () => {
   test("navigates through the shared header and direct SEO routes", async ({
@@ -12,6 +13,18 @@ test.describe("Category Navigation", () => {
       await page.goto("/");
       await storeCategoriesPage.clickHeaderCategory(category.name);
       await expect(storeCategoriesPage.getHeading(category.name)).toBeVisible();
+    });
+
+    await test.step("The menu link to all categories keeps the page title below the header", async () => {
+      await page.goto("/negocios");
+      await storeCategoriesPage.clickAllClassifieds();
+      await expect(page).toHaveURL(/\/#classificados$/);
+      const title = storeCategoriesPage.getHeading("Encontre em Macaé");
+      await expect(title).toBeVisible();
+      await expect.poll(async () => {
+        const [heading, header] = await Promise.all([title.boundingBox(), pageObject(page).getByRole("banner").boundingBox()]);
+        return heading && header ? heading.y - (header.y + header.height) : -1;
+      }).toBeGreaterThanOrEqual(0);
     });
 
     await test.step("Navigate to Category via Homepage", async () => {

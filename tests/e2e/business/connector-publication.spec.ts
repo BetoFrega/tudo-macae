@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import type { Page, TestInfo } from "@playwright/test";
 import { playwrightTarget } from "../../../bin/playwrightTarget";
 import { expect, test } from "../_helpers/fixtures";
-import { click } from "../_helpers/click";
+import { click, waitForHydration } from "../_helpers/click";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { deleteProfileFixture } from "../../_helpers/auth/db/deleteFixtureDocuments";
 import { makeRandomString } from "../../_helpers/makeRandomString";
@@ -60,8 +60,8 @@ test("administrador conecta o Claude e publica um Negócio reivindicável pelo M
     await page.goto(authorize.href);
     await page.waitForURL(url => url.pathname === "/conectar");
     await capture(page, testInfo, "01-conectar-pede-login");
-    await click(view.getByRole("button", { name: "Fazer login" }));
-    await view.getByLabel("Email").fill(adminUserCredentials.email);
+    await click(view.getByRole("button", { name: "Entrar ou criar conta" }));
+    await view.getByLabel("E-mail").fill(adminUserCredentials.email);
     await view.getByLabel("Senha", { exact: true }).fill(adminUserCredentials.password);
     await capture(page, testInfo, "02-login");
     await click(view.getByRole("button", { name: "Entrar", exact: true }));
@@ -69,7 +69,7 @@ test("administrador conecta o Claude e publica um Negócio reivindicável pelo M
     await expect(view.getByRole("heading", { name: "Conectar o Claude ao Tudo Macaé" })).toBeVisible();
     await expect(view.getByText(/volta para claude\.ai/)).toBeVisible();
     await capture(page, testInfo, "03-consentimento");
-    await click(view.getByRole("button", { name: "Permitir", exact: true }));
+    await click(await waitForHydration(view.getByRole("button", { name: "Permitir", exact: true })));
     await page.waitForURL(url => url.href.startsWith(callback));
     expect(code).toBeTruthy();
   });

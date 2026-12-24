@@ -19,6 +19,7 @@ import {
 import { authenticationRateLimitStorage } from "./db/rateLimits";
 import type { AuthenticationMail, WorkerDependencies } from "./workerDependencies";
 import { admitsHumanChallenge, admitsSyntheticJourney, type HumanChallengeEnv } from "./humanChallenge";
+import { passwordRecoveryMail } from "./accountMails";
 
 /** The MCP endpoint is the only protected resource; its URL is the access token audience. */
 export function mcpResource(env: Pick<Env, "PUBLIC_APP_ORIGIN">) {
@@ -119,13 +120,10 @@ export function authentication(env: HumanChallengeEnv, dependencies: WorkerDepen
         const url = new URL("/minha-conta/acao", env.PUBLIC_APP_ORIGIN);
         url.searchParams.set("mode", "resetPassword");
         url.searchParams.set("token", token);
-        const text = `Defina sua senha no Tudo Macaé.\n${url.href}`;
         const mail: AuthenticationMail = {
           to: user.email,
           from: env.EMAIL_FROM,
-          subject: "Recupere o acesso ao Tudo Macaé",
-          text,
-          html: `<p>Defina sua senha no Tudo Macaé.</p><p><a href="${url.href.replaceAll("&", "&amp;")}">Definir senha</a></p>`,
+          ...passwordRecoveryMail(url.href),
         };
         if (dependencies.sendMail) await dependencies.sendMail(mail, env);
         else await env.EMAIL.send(mail);

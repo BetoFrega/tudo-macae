@@ -1,3 +1,4 @@
+import { presentAdText } from "@tudomacae/ads/adText";
 import { ChevronRight, UserRound } from "lucide-react";
 import type { IdentityImage } from "./rendering";
 import { IdentityAvatar } from "./IdentityAvatar";
@@ -81,7 +82,7 @@ export function BusinessCard({
               mt-2 max-w-[70ch] text-sm/6 wrap-anywhere text-muted-foreground
             "
             >
-              {business.description}
+              {presentAdText(business.description)}
             </p>
           )}
           {activities.length > 0 && (

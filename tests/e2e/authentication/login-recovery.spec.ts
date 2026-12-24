@@ -26,7 +26,7 @@ test("HTTP sign-in from the publish modal resumes the draft without a document n
   await click(pageObject(page).getByRole("button", { name: "Continuar", exact: true }).filter({ visible: true }));
   await expect(pageObject(page).getByRole("heading", { name: "Entre na sua conta" })).toBeVisible();
 
-  await pageObject(page).getByRole("textbox", { name: "Email" }).fill(userCredentials.email);
+  await pageObject(page).getByRole("textbox", { name: "E-mail" }).fill(userCredentials.email);
   await pageObject(page).getByRole("textbox", { name: "Senha" }).fill(userCredentials.password);
   const desktopCapture = testInfo.outputPath("login-desktop.png");
   await page.screenshot({ path: desktopCapture, fullPage: false });

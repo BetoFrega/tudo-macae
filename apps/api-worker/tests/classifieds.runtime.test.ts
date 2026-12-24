@@ -17,4 +17,5 @@ import "./classifiedsRuntimeSiteSearchTests";
 import "./classifiedsRuntimeIdentityTrashTests";
 import "./classifiedsRuntimeModerationTests";
 import "./classifiedsRuntimeContentReportTests";
+import "./classifiedsRuntimePreservedContentTests";
 import "./classifiedsRuntimeModerationFailureTests";

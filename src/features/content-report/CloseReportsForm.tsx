@@ -20,14 +20,14 @@ function hintOf(answers: boolean, tellsOwner: boolean) {
 type Preventive = OpenReportGroup["preventive"];
 
 /** What would change the decision and does not show on the content's page. */
-function BeforeDeciding({ state, review }: { state: OpenReportGroup["state"]; review: NonNullable<Preventive>["review"] }) {
+function BeforeDeciding({ state, review, answered }: { state: OpenReportGroup["state"]; review: NonNullable<Preventive>["review"]; answered: boolean }) {
   return (
     <>
       {review && (
         <div className="space-y-1">
           <p className="font-medium">{`O dono pediu revisão em ${formatSaoPauloDateTime(review.requestedAt)}`}</p>
           <p className="wrap-anywhere whitespace-pre-line">{review.message}</p>
-          <p className="text-sm text-muted-foreground">Esta decisão responde ao pedido.</p>
+          <p className="text-sm text-muted-foreground">{answered ? "Esta decisão responde ao pedido." : "O dono não vai receber resposta a este pedido."}</p>
         </div>
       )}
       {state === "trashed" && <p>O dono pode restaurar este conteúdo. Para que ele não volte ao site, abra e oculte antes de encerrar.</p>}
@@ -58,7 +58,7 @@ export function CloseReportsForm({ kind, id, title, state, preventive, reports, 
 
   return (
     <div className="space-y-4 border-t border-border pt-4">
-      <BeforeDeciding state={state} review={preventive?.review} />
+      <BeforeDeciding state={state} review={preventive?.review} answered={!hide.withholdNotice} />
       {preventive && <HideFields id={`${fieldId}-rule`} value={hide} invalid={false} canNotify={preventive.canNotify} onChange={setHide} />}
       <ReasonField
         id={fieldId}

@@ -84,6 +84,8 @@ export function reportedContentState(target: ModerationTarget | null): ReportedC
 
 export interface ReportedContent {
   state: ReportedContentState;
+  /** The content differs from the copy that a report preserved. */
+  changed?: true;
   /** The hide that a report caused and no administrator has decided on. `canNotify`: an owner would hear the decision. `review`: the owner contested the hide, and the decision answers it. */
   preventive?: { rule: ModerationRule; canNotify: boolean; review?: { requestedAt: number; message: string } };
 }
@@ -154,8 +156,8 @@ const isSameReport = (stored: StoredContentReport, { kind, id, category, text }:
 const closed = (report: StoredContentReport, at: number, outcome: ReportOutcome): StoredContentReport =>
   ({ ...report, closed: { at, outcome }, expiresAt: at + (reportCategories[report.category].preserves ? childSafetyRetentionMs : reportRetentionMs) });
 
-/** How long the copy of reported content outlives its decision; content that an administrator found fit for the site keeps none. */
-export const preservedUntil = ({ closed, expiresAt }: ContentReport) => (closed?.outcome === "kept" ? undefined : expiresAt);
+/** How long the copy of reported content outlives its decision. Only content found fit for the site and unchanged since the report keeps none: otherwise the administrator judged something else. */
+export const preservedUntil = ({ closed, expiresAt }: ContentReport, changed: boolean) => (closed?.outcome === "kept" && !changed ? undefined : expiresAt);
 
 /**
  * The administrator's decision on content a report hid: its reason and rule replace the precaution, and the owner hears

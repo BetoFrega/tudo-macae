@@ -1,25 +1,9 @@
 import { expect, test, vi } from "vitest";
-import { createClassifiedsCapabilities, createClassifiedsPersistence } from "../classifieds";
 import { administratorDigestMail } from "../lib/administratorDigestMail";
 import { searchChangesOf } from "../lib/siteSearchChanges";
-import { isPhotoPreserved } from "../lib/db/classifiedsPreservedContent";
 import { createClassifiedsAdministratorDigestStore, recordNoticeFailures } from "../lib/db/classifiedsAdministratorDigest";
-import { now, profile, category, save, adminActor, classifiedsDatabase } from "./classifiedsRuntimeHarness";
-
-const reader = { ...adminActor, uid: "reader", admin: false, editor: false, emailVerified: true };
-const accounts = new Map([["owner", { email: "dono@example.com" }], ["reader", { email: "leitora@example.com" }]]);
-const content = { kind: "business" as const, id: "profile" };
-const day = 24 * 60 * 60 * 1000;
-
-async function compose(gates: { persistence?: ReturnType<typeof createClassifiedsPersistence>; moderationReleased?: () => Promise<boolean>; reportsReleased?: () => Promise<boolean>; admitReport?: () => Promise<boolean>; waitUntil?: (work: Promise<unknown>) => void } = { reportsReleased: async () => true, admitReport: async () => true }) {
-  const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase(), observe: () => undefined });
-  const mails: { to: string; subject: string; text: string }[] = [];
-  const as = (actor?: typeof reader) => createClassifiedsCapabilities({ persistence, ...(actor ? { actor } : {}), correlationId: crypto.randomUUID(), now: () => now, offeringFlag: async () => "enabled" as const,
-    sendMail: async mail => void mails.push(mail), publicOrigin: "https://tudomacae.test", administratorEmails: async () => ["admin@example.com"], moderationReleased: async () => true, ...gates,
-    moderationAccounts: { find: async ids => new Map([...accounts].filter(([id]) => ids.includes(id))), roleChanges: { read: async () => ({ items: [], more: false }) } } });
-  return { persistence, mails, as, visitor: as(), reader: as(reader), admin: as({ ...adminActor, emailVerified: true }) };
-}
-type Queue = { id: string; state: string; reports: { id: string; reporter?: unknown }[] }[];
+import { accounts, compose, content, day, type Queue } from "./contentReportHarness";
+import { now, profile, category, save } from "./classifiedsRuntimeHarness";
 
 test("an anonymous report stores no account even from a signed-in browser, waits in the queue and expires after its decision", async () => {
   await save(profile(), category("category"));
@@ -183,51 +167,6 @@ test("a receipt that fails reaches the administrators through the daily digest",
   expect(noticeFailures).toEqual([{ reported: { kind: "business", title: "Negócio" }, audience: "reporter", at: now }]);
   const { text } = administratorDigestMail("admin@example.com", { businesses: [], ads: [], noticeFailures, openReports: [] }, "https://tudomacae.test");
   expect(text).toContain("Um aviso sobre a denúncia de Negócio não chegou a quem denunciou.");
-});
-
-test("content reported for child abuse outlives its owner's deletion, for as long as the decision asks", async () => {
-  const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase(), observe: () => undefined });
-  const database = await classifiedsDatabase();
-  const ad = { kind: "ad" as const, id: "ad", body: { userId: "owner", advertiserProfileId: "profile", title: "Anúncio", text: "Texto", slug: "anuncio", categoryId: "category", subcategoryId: "subcategory", status: "active", publicationState: "published", createdAt: now, images: [{ id: "photo", path: "ads/photo.png", order: 0 }] } };
-  const target = { kind: "ad" as const, id: "ad" };
-  const copies = async () => (await persistence.page({ kind: "audit", namespace: "content_preserved" })).items;
-  const { visitor, admin, as } = await compose();
-  const report = async (reported: { kind: "ad" | "business"; id: string }, category: string) => {
-    const submissionId = crypto.randomUUID();
-    await visitor.write("reports.submitAnonymous", { submissionId, ...reported, category, text: "Foto de criança" });
-    return submissionId;
-  };
-  // The largest catalog and texts that the forms accept, and more: the copy must still fit one record.
-  const items = Array.from({ length: 100 }, (_, n) => ({ id: `item-${n}`, name: "界".repeat(100), description: "界".repeat(1000), visible: true, price: { mode: "on_request" } }));
-  const sourced = items.map(item => ({ ...item, source: { url: `https://example.com/${"界".repeat(1900)}`, checkedAt: now } }));
-  const longAds = Array.from({ length: 24 }, (_, n) => ({ ...ad, id: `long-${n}`, body: { ...ad.body, createdAt: now - 1 - n, text: "界".repeat(10_000), images: [{ id: "photo", path: `ads/long-${n}.png`, order: 0 }] } }));
-  await save(profile(), category("category"), ad, { kind: "catalog", id: "profile", body: { enabled: true, revision: 1, items: sourced } });
-  for (let start = 0; start < longAds.length; start += 4) await save(...longAds.slice(start, start + 4));
-  const fraud = await report(target, "fraud");
-  expect(await copies()).toEqual([]);
-
-  const unfounded = await report(target, "child_safety");
-  expect(await isPhotoPreserved(database, "ads/photo.png")).toBe(true);
-  await admin.write("reports.close", { ...target, state: "visible", reports: [fraud, unfounded], reason: "Nada encontrado" });
-  expect(await copies()).toEqual([]);
-  expect(await isPhotoPreserved(database, "ads/photo.png")).toBe(false);
-
-  const founded = await report(content, "child_safety");
-  const [copy, ...others] = await copies();
-  expect(others).toEqual([]);
-  expect(copy).toMatchObject({ id: founded, body: { targetId: "profile", content: { title: "Negócio" }, catalog: items } });
-  const texts = copy!.body.ads as unknown[];
-  expect(texts[0]).toMatchObject({ id: "ad", body: { title: "Anúncio", userId: "owner" } });
-  expect(texts.length).toBeLessThan(25);
-  expect(copy!.body.photos).toEqual(["profile-photos/profile/photo.jpg", "ads/photo.png", ...longAds.map(({ body }) => body.images[0]!.path)]);
-  await admin.write("moderation.hide", { ...content, rule: "illegal", reason: "Abuso", withholdNotice: true });
-  await admin.write("reports.close", { ...content, state: "hidden", reports: [founded], reason: "Comunicado" });
-  await as({ ...reader, uid: "owner" }).write("ads.delete", { id: "ad" });
-  expect(await persistence.read("ad", "ad")).toBeNull();
-  await persistence.expireAudits(now + 184 * day - 1);
-  expect(await isPhotoPreserved(database, "ads/photo.png")).toBe(true);
-  await persistence.expireAudits(now + 184 * day);
-  expect(await copies()).toEqual([]);
 });
 
 test("a restoration that lands while the same account reports again is not undone", async () => {

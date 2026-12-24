@@ -117,6 +117,10 @@ test("a preserved photo leaves every reader at once, and its bytes go only after
   expect(await f.lifecycle.sweep()).toMatchObject({ completed: 0 });
   expect(await f.lifecycle.read(photo.path)).toBeNull();
   expect(f.bytes.has(photo.path)).toBe(true);
+  const attempts = f.records.get(photo.path)!.attempts;
+  f.advance(60 * 60_000);
+  await f.lifecycle.sweep();
+  expect(f.records.get(photo.path)!.attempts).toBe(attempts);
   f.preserved.clear();
   f.advance(24 * 60 * 60_000);
   expect(await f.lifecycle.sweep()).toMatchObject({ completed: 1 });

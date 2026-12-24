@@ -1,6 +1,6 @@
 import type { ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
 import type { StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
-import { asBody, byteLength, persistenceLimits } from "@tudomacae/classifieds-persistence/records";
+import { asBody, byteLength, persistenceLimits, stableJson } from "@tudomacae/classifieds-persistence/records";
 import { jsonValue } from "./classifiedsSupport";
 
 /** An audit named after the report that asked for it, so the hourly expiry deletes it once its `expiresAt` passes. */
@@ -20,24 +20,45 @@ function publicCatalog(record: StoredRecord | null) {
   return { catalog: record.body.items.map(item => (item !== null && typeof item === "object" && !Array.isArray(item) ? { ...item, source: undefined } : item)) };
 }
 
-/** Copies what the public saw, in the commit that stores the report: the owner may edit or delete it right after. A Negócio takes its offering catalog and its 25 newest ads along; the oldest texts give way to `copyBytes`, never a photo. */
-export async function preserveContent(tx: Transaction, reportId: string, kind: ModerationTargetKind, content: StoredRecord, createdAt: number) {
+type Reader = Pick<Transaction, "read" | "page">;
+/** Everything of the content that the public may read now. A Negócio takes its offering catalog and its 25 newest ads along. */
+async function publicContent(reader: Reader, kind: ModerationTargetKind, content: StoredRecord) {
   const [catalog, ads] = kind === "business"
-    ? await Promise.all([tx.read("catalog", content.id), tx.page({ kind: "ad", profileId: content.id, order: "createdDesc" }).then(page => page.items)])
+    ? await Promise.all([reader.read("catalog", content.id), reader.page({ kind: "ad", profileId: content.id, completedPublication: true, order: "createdDesc" }).then(page => page.items)])
     : [null, []];
-  await tx.read("audit", reportId, namespace);
-  const texts = ads.map(({ id, body }) => ({ id, body }));
-  const copy = () => jsonValue({ targetKind: kind, targetId: content.id, content: content.body, ...publicCatalog(catalog), ads: texts, photos: [content, ...ads].flatMap(photosOf), createdAt });
-  while (texts.length && byteLength(JSON.stringify(copy())) > copyBytes) texts.pop();
+  return { content: content.body, ...publicCatalog(catalog), ads: ads.map(({ id, body }) => ({ id, body })), photos: [content, ...ads].flatMap(photosOf) };
+}
+
+/** Copies the content in the commit that stores the report: the owner may edit or delete it right after. The texts of the oldest ads give way to `copyBytes`, never a photo. */
+export async function preserveContent(tx: Transaction, reportId: string, kind: ModerationTargetKind, content: StoredRecord, createdAt: number) {
+  const [found] = await Promise.all([publicContent(tx, kind, content), tx.read("audit", reportId, namespace)]);
+  const total = found.ads.length;
+  const copy = () => jsonValue({ targetKind: kind, targetId: content.id, ...found, ...(found.ads.length < total ? { partial: true } : {}), createdAt });
+  while (found.ads.length && byteLength(JSON.stringify(copy())) > copyBytes) found.ads.pop();
   tx.put({ kind: "audit", namespace, id: reportId, body: asBody(copy()) });
 }
 
+const same = (left: unknown, right: unknown) => stableJson(jsonValue(left ?? null)) === stableJson(jsonValue(right ?? null));
+/** The queue already shows whether the reported content itself is hidden, and hiding it changes nothing else. */
+const withoutHide = (body: unknown) => ({ ...(body as StoredRecord["body"]), moderation: undefined });
+/** Whether the site still shows all that the copy holds. Any doubt counts as a change, because the copy may be the only evidence left. */
+function stillShown(copy: StoredRecord["body"], now: Awaited<ReturnType<typeof publicContent>>) {
+  if (copy.partial || !Array.isArray(copy.ads) || !same(withoutHide(copy.content), withoutHide(now.content)) || !same(copy.catalog, "catalog" in now ? now.catalog : null)) return false;
+  // An ad hidden or edited since then has another body; one out of the page is absent.
+  return copy.ads.every(ad => now.ads.some(current => same(ad, current)));
+}
+
+/** Tells, for each of these reports with a copy, whether the content changed after it. */
+export async function preservedContentChanges(reader: Reader, kind: ModerationTargetKind, content: StoredRecord | null, reportIds: string[]) {
+  const copies = (await Promise.all(reportIds.map(id => reader.read("audit", id, namespace)))).filter(copy => copy !== null);
+  const now = content && copies.length ? await publicContent(reader, kind, content) : null;
+  return new Map(copies.map(copy => [copy.id, { copy, changed: !now || !stillShown(copy.body, now) }]));
+}
+
 /** Without `until`, the copy goes with the decision. */
-export async function settlePreservedContent(tx: Transaction, reportId: string, until: number | undefined) {
-  const record = await tx.read("audit", reportId, namespace);
-  if (!record) return;
-  if (until === undefined) tx.remove("audit", reportId, namespace);
-  else tx.put({ ...record, body: { ...record.body, expiresAt: until } });
+export function settlePreservedContent(tx: Transaction, copy: StoredRecord, until: number | undefined) {
+  if (until === undefined) tx.remove("audit", copy.id, namespace);
+  else tx.put({ ...copy, body: { ...copy.body, expiresAt: until } });
 }
 
 export async function isPhotoPreserved(database: D1Database, path: string) {

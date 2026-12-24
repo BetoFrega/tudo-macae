@@ -44,7 +44,7 @@ function ChildSafetySteps() {
           , com o endereço da página.
         </li>
         <li>Não exclua o conteúdo antes de a Polícia Federal confirmar que recebeu.</li>
-        <li>Se o dono apagar ou trocar algo, uma cópia restrita fica guardada para as autoridades. “Encerrar e manter no site” apaga essa cópia.</li>
+        <li>Se o dono apagar ou trocar algo, uma cópia restrita fica guardada para as autoridades. “Encerrar e manter no site” só apaga essa cópia se nada mudou desde a denúncia.</li>
       </ol>
     </div>
   );
@@ -71,6 +71,7 @@ export function OpenReportList({ groups, readAt }: { groups: OpenReportGroup[]; 
               {group.reports.map(report => <Report key={report.id} report={report} readAt={readAt} />)}
             </ul>
             {group.reports.some(report => report.category === "child_safety") && <ChildSafetySteps />}
+            {group.changed && <p className="font-medium">O conteúdo pode ter mudado depois da denúncia. O que você vê agora pode não ser o que foi denunciado. A cópia fica guardada.</p>}
             {group.state !== "removed" && (
               <Button asChild variant="outline" className="min-h-11">
                 <Link href={`/admin/${group.kind === "ad" ? "anuncios" : "perfis"}/${encodeURIComponent(group.id)}`}>{group.state === "hidden" ? "Abrir para rever ou restaurar" : "Abrir para analisar ou ocultar"}</Link>

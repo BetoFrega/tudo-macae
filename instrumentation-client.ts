@@ -188,7 +188,7 @@ else if (window.location.pathname !== "/minha-conta/acao") {
     capture_exceptions: !qualification,
     // The Privacy Policy states that sessions are not recorded; masking below only limits a re-enabled replay.
     disable_session_recording: true,
-    // Loads PostHog's survey script on every visit when enabled; the site shows no surveys.
+    // The site shows no surveys. Enabling them also needs SurveysExtensions in `extensionClasses`.
     disable_surveys: true,
     ...(qualification
       ? {

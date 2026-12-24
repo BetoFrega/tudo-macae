@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { render, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import BusinessClaimPreviewPage from "./page";
@@ -40,6 +41,14 @@ test.each([
   render(await page());
   expect(screen.getByText(proof)).toBeVisible();
   expect(screen.getByRole("link", { name: "Política de Privacidade" })).toHaveAttribute("href", "/politica-de-privacidade");
+});
+
+test("names the same responsible person and address as the Privacy Policy", async () => {
+  render(await page());
+  const responsible = screen.getByText(/^Quem responde pelo Tudo Macaé é/u).textContent.match(/Macaé é ([^.]+)\. Para/u)?.[1];
+  const policy = readFileSync("src/content/privacy-policy.md", "utf8");
+  expect(policy).toContain(`**Responsável:** ${responsible},`);
+  expect(policy).toContain(`(${screen.getByRole("link", { name: "privacidade@tudomacae.com.br" }).getAttribute("href")})`);
 });
 
 test.each([

@@ -10,7 +10,7 @@ import { Input } from "@tudomacae/react-primitives/input";
 import { Label } from "@tudomacae/react-primitives/label";
 import { Textarea } from "@tudomacae/react-primitives/textarea";
 import type { MockedBusiness } from "./BusinessPageMockup";
-import type { PageDraft, PageDraftContact } from "./pageDraft";
+import type { PageDraft, PageDraftContact, usePageDraft } from "./pageDraft";
 
 // Browsers keep about 5 MB per site; as base64, a photo of this size leaves room for the drafts of several pages.
 const photoBytes = 400 * 1024;
@@ -26,7 +26,7 @@ function dataUrl(file: File) {
   });
 }
 
-function PhotoField({ hasDraftPhoto, change }: { hasDraftPhoto: boolean; change: (fields: PageDraft) => void }) {
+function PhotoField({ hasDraftPhoto, choosePhoto, removePhoto }: { hasDraftPhoto: boolean } & Pick<ReturnType<typeof usePageDraft>, "choosePhoto" | "removePhoto">) {
   const [error, setError] = useState<string>();
   const input = useRef<HTMLInputElement>(null);
   async function choose(event: ChangeEvent<HTMLInputElement>) {
@@ -36,9 +36,10 @@ function PhotoField({ hasDraftPhoto, change }: { hasDraftPhoto: boolean; change:
     setError(validation.error);
     if (!validation.isValid) return;
     try {
-      change({ photo: await dataUrl(await processImage(file, photoBytes, "image/jpeg")) });
+      await choosePhoto(processImage(file, photoBytes, "image/jpeg").then(dataUrl));
     }
-    catch {
+    catch (failure) {
+      console.error("Page draft photo processing failed", { reason: failure instanceof Error ? failure.name : "unknown" });
       setError(photoFailure);
     }
   }
@@ -70,7 +71,7 @@ function PhotoField({ hasDraftPhoto, change }: { hasDraftPhoto: boolean; change:
           variant="outline"
           className="min-h-11"
           onClick={() => {
-            change({ photo: undefined });
+            removePhoto();
             if (input.current) input.current.value = "";
             input.current?.focus();
           }}
@@ -168,18 +169,14 @@ function DiscardDraft({ discard }: { discard: () => void }) {
   );
 }
 
-function draftStatus(hasDraft: boolean, stored: boolean) {
+function draftStatus(hasDraft: boolean, { stored, preparingPhoto }: { stored: boolean; preparingPhoto: boolean }) {
+  if (preparingPhoto) return "Preparando a foto…";
   if (!hasDraft) return "Você ainda não mudou nada.";
   return stored ? "Guardado neste aparelho." : "Este navegador não deixou guardar. Se você sair desta página, o que escreveu se perde.";
 }
 
-export function PageDraftForm({ improved, draft, stored, change, discard }: {
-  improved: MockedBusiness;
-  draft: PageDraft | null;
-  stored: boolean;
-  change: (fields: PageDraft) => void;
-  discard: () => void;
-}) {
+export function PageDraftForm({ improved, pageDraft }: { improved: MockedBusiness; pageDraft: ReturnType<typeof usePageDraft> }) {
+  const { draft, change, discard } = pageDraft;
   const status = useRef<HTMLParagraphElement>(null);
   return (
     <form
@@ -188,7 +185,7 @@ export function PageDraftForm({ improved, draft, stored, change, discard }: {
       onSubmit={event => event.preventDefault()}
     >
       <h3 id="page-draft-title" className="text-lg font-semibold">Experimente</h3>
-      <PhotoField hasDraftPhoto={draft?.photo !== undefined} change={change} />
+      <PhotoField hasDraftPhoto={draft?.photo !== undefined} choosePhoto={pageDraft.choosePhoto} removePhoto={pageDraft.removePhoto} />
       <div className="space-y-2">
         <Label htmlFor="draft-description">Descrição</Label>
         <Textarea
@@ -200,7 +197,7 @@ export function PageDraftForm({ improved, draft, stored, change, discard }: {
         />
       </div>
       <ContactFields contacts={draft?.contacts ?? improved.contacts} change={change} />
-      <p ref={status} role="status" tabIndex={-1} className="text-sm">{draftStatus(draft !== null, stored)}</p>
+      <p ref={status} role="status" tabIndex={-1} className="text-sm">{draftStatus(draft !== null, pageDraft)}</p>
       {draft && (
         <DiscardDraft discard={() => {
           discard();

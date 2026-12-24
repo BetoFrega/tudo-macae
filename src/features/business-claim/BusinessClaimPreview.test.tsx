@@ -6,9 +6,13 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { BusinessClaimPreview } from "./BusinessClaimPreview";
 
 vi.mock("posthog-js", () => ({ default: { capture: vi.fn() } }));
+const preparation = vi.hoisted(() => ({ finish: undefined as undefined | (() => void), held: false }));
 vi.mock("@tudomacae/media/imageProcessing", async importOriginal => ({
   ...await importOriginal<typeof import("@tudomacae/media/imageProcessing")>(),
-  processImage: async () => new File(["foto"], "foto.jpg", { type: "image/jpeg" }),
+  processImage: async () => {
+    if (preparation.held) await new Promise<void>(resolve => preparation.finish = resolve);
+    return new File(["foto"], "foto.jpg", { type: "image/jpeg" });
+  },
 }));
 
 const landline = { id: "business", title: "Café com Arte", contacts: [{ number: "2227591234", isWhatsapp: false }] };
@@ -21,6 +25,7 @@ const contacts = () => panel().getByRole("list", { name: "Contatos" }).textConte
 
 beforeEach(() => {
   vi.restoreAllMocks();
+  preparation.held = false;
   vi.mocked(posthog.capture).mockClear();
   window.localStorage.clear();
 });
@@ -68,6 +73,33 @@ test("the person can erase what they wrote", async () => {
   expect(screen.getByLabelText("Descrição")).toHaveValue("");
   expect(window.localStorage).toHaveLength(0);
   await vi.waitFor(() => expect(screen.getByRole("status")).toHaveFocus());
+});
+
+test("a photo still in preparation does not return after the person erases the draft", async () => {
+  const user = userEvent.setup();
+  preparation.held = true;
+  open();
+  await user.click(screen.getByRole("tab", { name: "Como pode ficar" }));
+  await user.type(screen.getByLabelText("Descrição"), "Cafés");
+  await user.upload(screen.getByLabelText("Foto"), new File(["x"], "x.png", { type: "image/png" }));
+  expect(screen.getByRole("status")).toHaveTextContent("Preparando a foto…");
+  await user.click(screen.getByRole("button", { name: "Apagar o que escrevi" }));
+  await user.click(screen.getByRole("button", { name: "Apagar" }));
+  preparation.finish?.();
+  await new Promise(resolve => setTimeout(resolve, 20));
+
+  expect(window.localStorage).toHaveLength(0);
+  expect(screen.getByRole("status")).toHaveTextContent("Você ainda não mudou nada.");
+});
+
+test("taking away the only thing changed leaves no draft", async () => {
+  const user = userEvent.setup();
+  open();
+  await user.click(screen.getByRole("tab", { name: "Como pode ficar" }));
+  await user.upload(screen.getByLabelText("Foto"), new File(["x"], "x.png", { type: "image/png" }));
+  await user.click(await screen.findByRole("button", { name: "Tirar esta foto" }));
+
+  expect(window.localStorage).toHaveLength(0);
 });
 
 test("a browser that refuses storage still shows the result and says it will not be kept", async () => {

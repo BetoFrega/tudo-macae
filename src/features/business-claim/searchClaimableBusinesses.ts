@@ -3,11 +3,12 @@ import { normalizedWords } from "@tudomacae/text-normalization/normalizedWords";
 import { listSitemapBusinessesUseCase } from "@/packages/classifieds-api";
 
 const resultLimit = 20;
+const connectors = new Set(["a", "as", "o", "os", "e", "de", "da", "das", "do", "dos", "em", "na", "no"]);
 
-/** Connectors such as "da" and "do" say nothing about which Business it is, unless nothing else was typed. */
+/** Connectors say nothing about which Business it is, unless nothing else was typed. */
 function searchedWords(name: string) {
   const words = [...new Set(normalizedWords(name))];
-  const distinctive = words.filter(word => word.length > 2);
+  const distinctive = words.filter(word => !connectors.has(word));
   return distinctive.length ? distinctive : words;
 }
 

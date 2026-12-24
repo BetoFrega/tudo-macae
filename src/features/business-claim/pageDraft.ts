@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useSyncExternalStore } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 export interface PageDraftContact {
   number: string;
@@ -41,7 +41,22 @@ function readSerialized(businessId: string) {
   }
 }
 
+/** Unreadable text counts as no draft; the error stays here because its message quotes what the person wrote. */
+function parseDraft(serialized: string | null): PageDraft | null {
+  if (serialized === null) return null;
+  try {
+    return JSON.parse(serialized) as PageDraft;
+  }
+  catch {
+    return null;
+  }
+}
+
 function savePageDraft(businessId: string, draft: PageDraft) {
+  if (Object.values(draft).every(value => value === undefined)) {
+    discardPageDraft(businessId);
+    return;
+  }
   const serialized = JSON.stringify(draft);
   try {
     window.localStorage.setItem(storageKey(businessId), serialized);
@@ -66,12 +81,40 @@ function discardPageDraft(businessId: string) {
 export function usePageDraft(businessId: string) {
   const serialized = useSyncExternalStore(subscribe, () => readSerialized(businessId), () => null);
   const stored = useSyncExternalStore(subscribe, () => !unstored.has(businessId), () => true);
-  const draft = useMemo(() => serialized === null ? null : JSON.parse(serialized) as PageDraft, [serialized]);
+  const draft = useMemo(() => parseDraft(serialized), [serialized]);
+  const photoChoice = useRef(0);
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
+  // Reads the latest draft: a photo finishes processing after later typing.
+  const change = (fields: PageDraft) => savePageDraft(businessId, { ...parseDraft(readSerialized(businessId)), ...fields });
+  // Every choice, removal or erasure starts a new turn, so a photo still in preparation cannot return after it.
+  function dropPreparingPhoto() {
+    photoChoice.current += 1;
+    setPreparingPhoto(false);
+  }
   return {
     draft,
     stored,
-    // Reads the latest draft: a photo finishes processing after later typing.
-    change: (fields: PageDraft) => savePageDraft(businessId, { ...JSON.parse(readSerialized(businessId) ?? "{}") as PageDraft, ...fields }),
-    discard: () => discardPageDraft(businessId),
+    preparingPhoto,
+    change,
+    async choosePhoto(prepared: Promise<string>) {
+      dropPreparingPhoto();
+      const choice = photoChoice.current;
+      setPreparingPhoto(true);
+      try {
+        const photo = await prepared;
+        if (choice === photoChoice.current) change({ photo });
+      }
+      finally {
+        if (choice === photoChoice.current) setPreparingPhoto(false);
+      }
+    },
+    removePhoto() {
+      dropPreparingPhoto();
+      change({ photo: undefined });
+    },
+    discard() {
+      dropPreparingPhoto();
+      discardPageDraft(businessId);
+    },
   };
 }

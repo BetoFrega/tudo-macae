@@ -79,7 +79,8 @@ export function BusinessClaimPreview({ business, activities, origin, source, chi
   children: ReactNode;
 }) {
   const [tab, setTab] = useState<Tab>("today");
-  const { draft, stored, change, discard } = usePageDraft(business.id);
+  const pageDraft = usePageDraft(business.id);
+  const { draft } = pageDraft;
   const improved = withDraft(business, draft);
   const reported = useRef(new Set<string>());
 
@@ -113,6 +114,7 @@ export function BusinessClaimPreview({ business, activities, origin, source, chi
             focus-visible:outline-primary
           "
         >
+          <h2 className="sr-only">{tabs.find(({ id }) => id === tab)?.label}</h2>
           {tab === "today" && <CurrentPage business={business} activities={activities} />}
           {tab === "improved" && (
             <div className="
@@ -121,7 +123,7 @@ export function BusinessClaimPreview({ business, activities, origin, source, chi
             "
             >
               <ImprovedPage business={improved} activities={activities} />
-              <PageDraftForm improved={improved} draft={draft} stored={stored} change={change} discard={discard} />
+              <PageDraftForm improved={improved} pageDraft={pageDraft} />
             </div>
           )}
           {tab === "whatsapp" && <WhatsAppLink business={improved} origin={origin} />}

@@ -191,25 +191,13 @@ export function WhatsAppLink({ business, origin }: { business: MockedBusiness; o
         "
         >
           <div className="overflow-hidden rounded-md bg-[#cdf0c7]">
-            {business.photoURL
-              ? (
-                  <Photo
-                    src={business.photoURL}
-                    alt={`Foto de ${business.title}`}
-                    width={600}
-                    height={315}
-                    className="aspect-[1.91] w-full"
-                  />
-                )
-              : (
-                  <Photo
-                    src={DEFAULT_SOCIAL_IMAGE.url}
-                    alt="Imagem do Tudo Macaé"
-                    width={600}
-                    height={315}
-                    className="aspect-[1.91] w-full"
-                  />
-                )}
+            <Photo
+              src={business.photoURL ?? DEFAULT_SOCIAL_IMAGE.url}
+              alt={business.photoURL ? `Foto de ${business.title}` : "Imagem do Tudo Macaé"}
+              width={600}
+              height={315}
+              className="aspect-[1.91] w-full"
+            />
             <div className="space-y-1 p-3">
               <h3 className="font-semibold wrap-anywhere">{business.title}</h3>
               <p className="text-sm wrap-anywhere">{businessMetadataDescription(business)}</p>

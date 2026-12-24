@@ -7,7 +7,7 @@ import { updateSubcategory } from "./updateSubcategory";
 
 vi.mock("next/cache", () => ({ updateTag: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
-vi.mock("./authorizeCategoryManagement", () => ({ authorizeCategoryManagement: vi.fn() }));
+vi.mock("@/features/authentication/requireAdministrator", () => ({ requireAdministrator: vi.fn() }));
 vi.mock("@/packages/classifieds-api", () => ({
   createManagedCategoryUseCase: vi.fn(),
   createManagedSubcategoryUseCase: vi.fn(),

@@ -1,7 +1,6 @@
 "use server";
 
-import { forbidden, unauthorized } from "next/navigation";
-import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
+import { requireAdministrator } from "@/features/authentication/requireAdministrator";
 import type { AdData } from "@tudomacae/ads/types";
 import { listAllAdsUseCase } from "../../../integrations/ads/use-cases/listAllAdsUseCase";
 
@@ -10,9 +9,7 @@ import { listAllAdsUseCase } from "../../../integrations/ads/use-cases/listAllAd
  * Returns all ads including paused ones.
  */
 export async function listAllAds(): Promise<AdData[]> {
-  const currentUser = await getCurrentUser();
-  if (!currentUser) return unauthorized();
-  if (!currentUser.isAdmin) return forbidden();
+  await requireAdministrator();
 
   return await listAllAdsUseCase();
 }

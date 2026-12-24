@@ -1,6 +1,6 @@
 # Política de Privacidade
 
-**Revisão:** 1.1.0
+**Revisão:** 1.3.0
 
 **Em vigor desde:** a data de publicação desta revisão no site.
 
@@ -25,6 +25,8 @@ Nunca envie senha, código de verificação ou link de recuperação por esses c
 | Sessão e segurança | Cookies de sessão, endereço IP, dados do navegador, registros de erros e de tentativas de acesso | Manter você conectado, impedir abuso e investigar falhas | Execução do serviço e legítimo interesse em manter o site seguro |
 | Perfil de Pessoa ou de Negócio | Nome de apresentação, descrição, foto, áreas de atuação, telefone e WhatsApp que você informar | Mostrar o perfil e permitir que interessados falem com você | Execução do serviço |
 | Anúncio | Título, categoria, descrição, preço, fotos e perfil que publicou | Guardar, editar e mostrar a oferta | Execução do serviço |
+| Favoritos | Negócios que você favoritou, com a data | Guardar e mostrar seus favoritos em Minha conta | Execução do serviço que você pediu |
+| Ofertas e promoções | E-mail da conta, Negócios favoritados e a sua escolha de receber, com data | Avisar sobre anúncios novos dos Negócios que você favoritou | Consentimento, que você revoga em Minha conta > Preferências ou pelo link em cada e-mail |
 | Diretório de Negócios | Nome, descrição, áreas de atuação, foto e contatos de Negócios obtidos de fontes públicas, com a origem registrada | Mostrar Negócios locais, marcados como "Informações públicas" | Legítimo interesse, com direito de correção e retirada |
 | Uso do site | Páginas visitadas, cliques, erros e um identificador do visitante ou da conta | Entender como o site é usado e corrigir problemas | Legítimo interesse |
 | Decisão e contestação | Conteúdo atingido, medida, motivo, datas e o que você escrever ao contestar | Explicar a decisão, garantir a sua defesa e rever a medida | Cumprimento de obrigação legal e exercício regular de direitos |
@@ -70,6 +72,8 @@ O Tudo Macaé não vende dados pessoais. Pedidos de autoridades são atendidos s
 | Sessões e códigos de acesso | Sessões valem por 5 dias. Códigos de confirmação e de recuperação valem por 1 hora. Os vencidos são apagados em até 1 dia. |
 | Registros técnicos de erros e acessos | Os poucos dias em que a Cloudflare os guarda, até 7 dias. |
 | Análise de uso | Até 30 dias no PostHog. A medição do Zaraz segue o prazo da Cloudflare. |
+| Favoritos | Enquanto o favorito existir. Ele é apagado quando você desfavorita o Negócio, quando a conta é apagada ou quando o Negócio sai do site. |
+| Escolha de receber ofertas | Enquanto a conta existir, com a data da última escolha, para comprovar o consentimento. Quando você deixa de aceitar, nenhum aviso novo é enviado. |
 | Pedidos de privacidade | 5 anos, para comprovar que o pedido foi atendido. |
 | Contestações completas | Até 180 dias depois da última decisão. A exclusão pode levar mais 7 dias. |
 | Histórico mínimo da decisão sobre um conteúdo | Até 24 meses depois que a decisão deixar de ter efeito. |

@@ -50,7 +50,7 @@ export async function confirmOfferNotice(page: Page, people: string, screenshot:
   const dialog = pageObject(page).getByRole("dialog", { name: `Avisar ${people} por 10 pontos?` });
   await expect(dialog).toContainText("Seu saldo fica em 10 pontos");
   await dialog.evaluate(element => Promise.all(element.getAnimations({ subtree: true }).map(animation => animation.finished)));
-  await expectDialogFitsEnlarged(page, dialog, [320, 390]);
+  await expectDialogFitsEnlarged(page, dialog, [320, 390], screenshot.replace(/\.png$/u, "-320px-texto-200.png"));
   await page.screenshot({ path: screenshot });
   await click(dialog.getByRole("button", { name: "Avisar agora", exact: true }));
   return notice.getByRole("status");
@@ -124,7 +124,9 @@ export async function unsubscribeThroughMailLink(page: Page, link: string, captu
   await capture("29-ofertas-desligadas");
   await page.goto("/minha-conta/preferencias");
   await expect(pageObject(page).getByRole("switch", { name: "Receber ofertas e promoções por e-mail" })).toHaveAttribute("aria-checked", "false");
-  await expectEnlargedTextFits(page, [320, 390]);
+  await expectEnlargedTextFits(page, [320, 390], async (width) => {
+    if (width === 320) await capture("31-preferencias-320px-texto-200");
+  });
   await capture("30-preferencias-ofertas-desligadas");
 }
 

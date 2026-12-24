@@ -23,8 +23,8 @@ export async function expectEnlargedTextFits(page: Page, widths: number[], check
   await page.setViewportSize(desktop);
 }
 
-/** At 200% text, the open `dialog` stays inside the window at each width and scrolls its own content instead of spilling past its edges. */
-export async function expectDialogFitsEnlarged(page: Page, dialog: Locator, widths: number[]) {
+/** At 200% text, the open `dialog` stays inside the window at each width and scrolls its own content instead of spilling past its edges. `firstWidthScreenshot` saves the first width. */
+export async function expectDialogFitsEnlarged(page: Page, dialog: Locator, widths: number[], firstWidthScreenshot?: string) {
   const desktop = page.viewportSize()!;
   await page.evaluate(() => {
     document.documentElement.style.fontSize = "200%";
@@ -36,6 +36,7 @@ export async function expectDialogFitsEnlarged(page: Page, dialog: Locator, widt
       const outside = Math.max(0, -box.top, box.bottom - innerHeight, -box.left, box.right - innerWidth);
       return outside + Math.max(0, node.scrollWidth - node.clientWidth);
     }), `${width}px dialog`).toBeLessThanOrEqual(0);
+    if (firstWidthScreenshot && width === widths[0]) await page.screenshot({ path: firstWidthScreenshot });
   }
   await page.evaluate(() => {
     document.documentElement.style.removeProperty("font-size");

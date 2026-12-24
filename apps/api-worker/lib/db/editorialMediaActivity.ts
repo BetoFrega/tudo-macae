@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { EditorialPersistence, StoredRecord, Transaction } from "@tudomacae/editorial-persistence";
 import { stableJson } from "@tudomacae/editorial-persistence/records";
@@ -9,11 +8,10 @@ import type { EditorialMediaIngestionDependencies, MediaIngestionIntent } from "
 import { createMediaMetadataRevision } from "@tudomacae/media/metadataRevision";
 import { finalizeMediaUploadSchema, MediaIngestionError, prepareMediaUploadSchema } from "@tudomacae/media/ingestionPolicy";
 import { mediaRevisionTransaction, parseStoredMedia, recordBody, StoredMediaDataError, toMedia, transactMedia } from "./editorialMedia";
+import { sha256 } from "../sha256";
 
 type ActivityCaller = Pick<EditorialActivity, "editorId" | "channel"> & Partial<Pick<EditorialActivity, "administratorId" | "editorialClientId" | "editorialDelegationId">>;
 type IntentStore = Pick<EditorialMediaIngestionDependencies, "begin" | "complete" | "read" | "recordFailure">;
-
-const sha256 = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
 /** The activity id must already be read in `tx`; a correlation id names one activity only. */
 function putActivity(tx: Transaction, id: string, caller: ActivityCaller, operation: EditorialActivityOperation, targetId: string, at: number, reason?: string) {
@@ -89,7 +87,7 @@ export function createMediaIngestionIntents(persistence: EditorialPersistence, n
   return {
     async begin(caller, input, operation) {
       const ownerId = mediaOwnerId(caller);
-      const id = sha256([ownerId, operation, input.idempotencyKey]);
+      const id = sha256(JSON.stringify([ownerId, operation, input.idempotencyKey]));
       await transactMedia(persistence, async (tx) => {
         const existing = await tx.read("ingestionIntent", id);
         if (!existing) {

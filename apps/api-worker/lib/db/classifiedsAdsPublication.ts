@@ -8,10 +8,11 @@ import { jsonValue, parseStored } from "./classifiedsSupport";
 import { adSchema, body, forbidden, type StoredAd } from "./classifiedsAdsRecords";
 import type { ClassifiedsAdContext } from "./classifiedsAdsContext";
 import { draftTransaction } from "./classifiedsAdsDrafts";
+import { photoPaths } from "./photoPaths";
 
 /** Owner publication flow: photo selection, publish and draft deletion. */
 export function createPublicationWrites(context: ClassifiedsAdContext, drafts: PublicationDraftStore) {
-  const { persistence, actorId, now, authority, paths, authorize, cleanup } = context;
+  const { persistence, actorId, now, authority, authorize, cleanup } = context;
   type Reservation = NonNullable<StoredAd["pendingImageUploadReservations"]>[number];
   const reservationsOf = (value: StoredAd): Reservation[] => value.pendingImageUploadReservations ?? [];
 
@@ -22,12 +23,12 @@ export function createPublicationWrites(context: ClassifiedsAdContext, drafts: P
     const photo = await tx.read("retirement", reservations[0]!.path, "classifieds_photos");
     if (!photo) throw new PersistenceConflict();
     const candidate = parseStored(photoRecordSchema, photo.body);
-    if (candidate.id !== imageId || candidate.path !== reservations[0]!.path || !await paths.owns(candidate)) throw new PersistenceConflict();
+    if (candidate.id !== imageId || candidate.path !== reservations[0]!.path || !await photoPaths.owns(candidate)) throw new PersistenceConflict();
     return candidate;
   }
 
   async function stagePhotos(tx: Transaction, id: string, value: StoredAd, submission: z.infer<typeof publicationPhotosInput>) {
-    const prefix = `${await paths.directory("ad", id)}pending/`;
+    const prefix = `${await photoPaths.directory("ad", id)}pending/`;
     const added = submission.images.map(image => image.id).filter(imageId => !value.images.some(image => image.id === imageId));
     return new Map<string, PhotoRecord>(await Promise.all(added.map(async imageId => [imageId, await readStagedPhoto(tx, value, prefix, imageId)] as const)));
   }
@@ -46,7 +47,7 @@ export function createPublicationWrites(context: ClassifiedsAdContext, drafts: P
       const record = await tx.read("retirement", reservation.path, "classifieds_photos");
       if (!record) return;
       const candidate = parseStored(photoRecordSchema, record.body);
-      if (candidate.path === reservation.path && await paths.owns(candidate) && discardedPublicationPhoto(candidate, id, selectedPaths)) discarded.add(candidate.path);
+      if (candidate.path === reservation.path && await photoPaths.owns(candidate) && discardedPublicationPhoto(candidate, id, selectedPaths)) discarded.add(candidate.path);
     }));
     return discarded;
   }

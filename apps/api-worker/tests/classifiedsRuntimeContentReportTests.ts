@@ -10,7 +10,7 @@ const accounts = new Map([["owner", { email: "dono@example.com" }], ["reader", {
 const content = { kind: "business" as const, id: "profile" };
 const day = 24 * 60 * 60 * 1000;
 
-async function compose(gates: { reportsReleased?: () => Promise<boolean>; admitReport?: () => Promise<boolean> } = { reportsReleased: async () => true, admitReport: async () => true }) {
+async function compose(gates: { moderationReleased?: () => Promise<boolean>; reportsReleased?: () => Promise<boolean>; admitReport?: () => Promise<boolean> } = { reportsReleased: async () => true, admitReport: async () => true }) {
   const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase(), observe: () => undefined });
   const mails: { to: string; subject: string; text: string }[] = [];
   const as = (actor?: typeof reader) => createClassifiedsCapabilities({ persistence, ...(actor ? { actor } : {}), correlationId: crypto.randomUUID(), now: () => now, offeringFlag: async () => "enabled" as const,
@@ -71,10 +71,10 @@ test("an identified intimate report takes the Negócio down before anyone decide
   expect(await persistence.read("profile", "profile")).toMatchObject({ body: { title: "Negócio", moderation: { rule: "adult", reason: "A imagem viola os Termos" } } });
 });
 
-test("nothing is accepted while the release is off or unknown, or without a limiter", async () => {
+test("nothing is accepted while the release or the hiding it relies on is off or unknown, or without a limiter", async () => {
   await save(profile(), category("category"));
   const report = { submissionId: crypto.randomUUID(), ...content, category: "spam", text: "Repetido" };
-  for (const gates of [{}, { reportsReleased: async () => false, admitReport: async () => true }, { reportsReleased: async () => true }]) {
+  for (const gates of [{}, { reportsReleased: async () => false, admitReport: async () => true }, { reportsReleased: async () => true }, { reportsReleased: async () => true, admitReport: async () => true, moderationReleased: async () => false }]) {
     const { visitor, persistence } = await compose(gates);
     await expect(visitor.write("reports.submitAnonymous", report)).rejects.toMatchObject({ name: "ModerationError" });
     expect((await persistence.page({ kind: "audit", namespace: "content_report" })).items).toEqual([]);

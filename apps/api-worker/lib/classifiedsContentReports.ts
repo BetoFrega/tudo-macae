@@ -23,6 +23,8 @@ export interface ContentReportGates {
 type Dependencies = ContentReportGates & NoticeDeliveryDependencies & {
   persistence: ClassifiedsPersistence; now(): number;
   administratorEmails?: (() => Promise<string[]>) | undefined; moderationAccounts?: ModerationAccounts | undefined;
+  /** Shared with `hide`, so a report is only admitted by the decision that also lets it hide. */
+  moderationReleased?: (() => Promise<boolean>) | undefined;
   hide: ReturnType<typeof createModeration>["hide"];
   notifyOwner: (notices: ModerationNotice[]) => Promise<void>;
 };
@@ -45,7 +47,11 @@ export function createClassifiedsContentReports(dependencies: Dependencies) {
   });
   const reports = createContentReports({
     store: createClassifiedsContentReportStore(persistence), now, accounts, notify, notifyOwner: dependencies.notifyOwner,
-    released: async () => await dependencies.reportsReleased?.() === true,
+    // An identified intimate report promises that the content leaves the site, so reports stay closed while hiding is.
+    async released() {
+      const [reports, moderation] = await Promise.all([dependencies.reportsReleased?.(), dependencies.moderationReleased?.()]);
+      return reports === true && moderation === true;
+    },
     // Without a limiter nothing holds back abuse, so the form stays closed.
     admit: async accountId => await dependencies.admitReport?.(accountId) === true,
     async hide(ref) {

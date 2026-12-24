@@ -230,7 +230,8 @@ export function createBusinessOfferNotices(dependencies: {
       const spend = { id: input.idempotencyKey, businessId: business.id, adId: ad.id, points: offerNoticePrice, recipients: recipients.length, spentAt };
       if (!await store.spend(spend, { earned, notBefore: spentAt - offerNoticeInterval })) {
         const concurrent = await earlierSpend(input.idempotencyKey, business.id);
-        if (concurrent) return concurrent.deliveredAt === undefined ? { outcome: "pending" } : replayed(concurrent);
+        // The quote above predates the winning spend, so a replay reads the balance again.
+        if (concurrent) return concurrent.deliveredAt === undefined ? { outcome: "pending" } : { outcome: "sent", recipients: concurrent.recipients, balance: (await assess(ad, business)).quote.balance };
         return { outcome: "refused", quote: (await assess(ad, business)).quote };
       }
       await dependencies.afterResponse(deliverAll(spend, ad, business, input.ownerId, recipients), { businessId: business.id, adId: ad.id, idempotencyKey: spend.id });

@@ -9,7 +9,7 @@ const bolos: AdvertiserProfileData = { id: "bolos", userId: "ana", title: "Bolos
 const ad = { id: "bolo-de-pote", title: "Bolo de pote", slug: "bolo-de-pote", businessId: "bolos", published: true, hidden: false, photoPath: "ad-images/bolo.jpg" };
 const consented = (userId: string, email = `${userId}@example.test`): OfferNoticeCandidate => ({ userId, email, emailVerified: true, consent: { granted: true, unsubscribeToken: `token-${userId}` } });
 
-function notices(options: { earned?: number; favoriters?: OfferNoticeCandidate[]; failing?: string[]; late?: string[]; stalled?: boolean } = {}) {
+function notices(options: { earned?: number; favoriters?: OfferNoticeCandidate[]; failing?: string[]; late?: string[]; stalled?: boolean; raced?: boolean } = {}) {
   const spends = new Map<string, OfferNoticeSpend>();
   const sent: OfferNoticeMessage[] = [];
   // Like `waitUntil`: the press answers before delivery ends.
@@ -42,6 +42,11 @@ function notices(options: { earned?: number; favoriters?: OfferNoticeCandidate[]
       lastSpentAt: async () => Math.max(...[...spends.values()].map(spend => spend.spentAt)) || undefined,
       findSpend: async id => spends.get(id) ?? null,
       spend: async (spend, guard) => {
+        // Another press with the same key inserted and finished its spend first.
+        if (options.raced && !spends.has(spend.id)) {
+          spends.set(spend.id, { ...spend, deliveredAt: now });
+          return false;
+        }
         if (spends.has(spend.id) || guard.earned - spent() < spend.points || [...spends.values()].some(item => item.spentAt > guard.notBefore)) return false;
         spends.set(spend.id, spend);
         return true;
@@ -129,6 +134,11 @@ describe("new-ad notice", () => {
     const { module, pressed } = notices();
     await module.send({ ...owner, idempotencyKey: "k" });
     expect(pressed).toEqual([{ businessId: "bolos", adId: ad.id, idempotencyKey: "k" }]);
+  });
+
+  test("a press that loses the race to the same key replays the sent notice with the balance after the spend", async () => {
+    const { module } = notices({ raced: true });
+    expect(await module.send({ ...owner, idempotencyKey: "k" })).toEqual({ outcome: "sent", recipients: 2, balance: 10 });
   });
 
   test("a repeated press reports only the messages that may have left", async () => {

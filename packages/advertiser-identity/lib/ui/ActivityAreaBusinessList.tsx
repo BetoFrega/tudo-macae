@@ -100,7 +100,10 @@ export function ActivityAreaBusinessList({
                 </CardTitle>
               </div>
               {business.description && (
-                <p className="line-clamp-3 text-sm text-muted-foreground">
+                <p className="
+                  line-clamp-3 text-sm wrap-anywhere text-muted-foreground
+                "
+                >
                   {presentAdText(business.description)}
                 </p>
               )}
@@ -113,7 +116,6 @@ export function ActivityAreaBusinessList({
               <AdvertiserContactList
                 contacts={business.contacts ?? []}
                 sourcePath={businessCanonicalPath(business)}
-                fitWithinParent
                 analytics={{
                   source: "activity_preview",
                   businessId: business.id,

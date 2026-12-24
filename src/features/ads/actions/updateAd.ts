@@ -5,9 +5,9 @@ import {
   PublicationRequirementError,
 } from "@tudomacae/ads/publicationEligibility";
 
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
-import { adListingTags } from "@tudomacae/ads";
+import { refreshAdPages } from "../refreshAdPages";
 import type { AdStatus } from "@tudomacae/ads/types";
 import {
   activationIssueFromError,
@@ -77,7 +77,8 @@ export async function updateAd(
       observedImageIds,
     });
 
-    invalidateUpdatedAd(adId, result.slug, ad, { advertiserProfileId, categoryId, subcategoryId });
+    refreshAdPages(adId, ad, { advertiserProfileId, categoryId, subcategoryId });
+    revalidatePath(`/anuncio/${adId}/${result.slug}`);
     return { success: true, slug: result.slug };
   }
   catch (error) {
@@ -107,20 +108,5 @@ function emailRequirementIssue(emailVerified: boolean, ad: OwnedAd, status: AdSt
       return activationIssueFromError(error, { adId, advertiserProfileId, technicalMessage });
     }
     throw error;
-  }
-}
-
-function invalidateUpdatedAd(adId: string, slug: string, ad: OwnedAd, next: { advertiserProfileId: string; categoryId: string; subcategoryId: string }) {
-  revalidatePath("/");
-  revalidatePath(`/anuncio/${adId}`);
-  revalidatePath(`/anuncio/${adId}/${slug}`);
-  updateTag(`ad-${adId}`);
-  updateTag(`ads-by-profile-${ad.advertiserProfileId}`);
-  updateTag(`ads-by-profile-${next.advertiserProfileId}`);
-  for (const tag of adListingTags(
-    ad,
-    { categoryId: next.categoryId, subcategoryId: next.subcategoryId },
-  )) {
-    updateTag(tag);
   }
 }

@@ -72,6 +72,7 @@ describe("updateAdStatus", () => {
       "ads-by-profile-profile-1",
     );
     expect(vi.mocked(updateTag).mock.calls.map(([tag]) => tag)).toEqual([
+      "ads",
       "ad-ad-1",
       "ads-by-profile-profile-1",
       "ads-category-category-1",

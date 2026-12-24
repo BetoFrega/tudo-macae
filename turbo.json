@@ -2,6 +2,7 @@
   "$schema": "https://turborepo.dev/schema.json",
   "globalDependencies": [
     "tsconfig.json",
+    "tsconfig.workspace.json",
     "vitest*.mts",
     "vitest.setup.ts"
   ],

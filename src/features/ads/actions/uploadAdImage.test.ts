@@ -1,4 +1,4 @@
-import { revalidateTag, updateTag } from "next/cache";
+import { revalidatePath, revalidateTag, updateTag } from "next/cache";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { uploadAdImageUseCase } from "../../../integrations/ads/use-cases/uploadAdImageUseCase";
@@ -10,7 +10,7 @@ import { PhotoError, PhotoUploadLimited } from "@tudomacae/classifieds-photos";
 // (quality-flare's Tests check) cannot load.
 const inWorkers = globalThis.navigator?.userAgent === "Cloudflare-Workers";
 
-vi.mock("next/cache", () => ({ revalidateTag: vi.fn(), updateTag: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn(), updateTag: vi.fn() }));
 
 vi.mock("@/features/authentication/actions/getCurrentUser", () => ({
   getCurrentUser: vi.fn(),
@@ -81,6 +81,8 @@ describe.skipIf(inWorkers)("uploadAdImage", () => {
     });
     expect(revalidateTag).not.toHaveBeenCalled();
     expect(updateTag).toHaveBeenCalledWith("ad-ad-1");
+    expect(updateTag).toHaveBeenCalledWith("ads");
+    expect(revalidatePath).toHaveBeenCalledWith("/");
     expect(listingTagCalls()).toEqual([
       "ads-category-category-1",
       "ads-subcategory-subcategory-1",

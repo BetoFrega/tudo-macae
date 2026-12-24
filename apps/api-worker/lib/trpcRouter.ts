@@ -1,3 +1,4 @@
+import { afterResponse, type WaitUntil } from "./afterResponse";
 import { noticeCause } from "./noticeCause";
 import { contentModerationReleased } from "./contentModerationRelease";
 import z from "zod";
@@ -37,6 +38,7 @@ const t = initTRPC
   blog(): ReturnType<typeof blogContext>;
   blogPublic(): ReturnType<typeof blogPublicContext>;
   sendMail(mail: AuthenticationMail): Promise<void>;
+  waitUntil?: WaitUntil | undefined;
   reportOperation?: ((operation: string) => void) | undefined;
 }>()
   .create({
@@ -157,7 +159,7 @@ export const router = t.router({
         throw new TRPCError({ code: "BAD_REQUEST", message: refusal });
       const recorded = await contentModerationReleased(ctx.env, ctx.request.headers.get("x-request-id"));
       const { administratorChanged } = await updateIdentityRoles(ctx.authenticationDatabase, actor, input.uid, input.patch, recorded);
-      if (recorded && administratorChanged) await announceAdministratorChange(ctx, actor, input.uid, input.patch.admin === true);
+      if (recorded && administratorChanged) await afterResponse(ctx.waitUntil, announceAdministratorChange(ctx, actor, input.uid, input.patch.admin === true));
       return { success: true };
     }),
   listUsers: t.procedure

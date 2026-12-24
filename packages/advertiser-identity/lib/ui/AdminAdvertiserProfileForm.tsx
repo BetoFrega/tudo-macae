@@ -104,7 +104,7 @@ export default function AdminAdvertiserProfileForm({
   const [duplicates, setDuplicates] = useState<{ id: string; title: string }[]>([]);
   const [duplicateConfirmationToken, setDuplicateConfirmationToken] = useState<string>();
   const [verifySource, setVerifySource] = useState(mode === "create-claimable");
-  const { revision, contentChanged } = useOpenedRevision(initialData);
+  const { revision, contentChanged, adoptSaved } = useOpenedRevision(initialData);
   const operationKey = useRef(crypto.randomUUID());
   const commands = useAdminCommands();
   const router = commands.navigation;
@@ -161,6 +161,9 @@ export default function AdminAdvertiserProfileForm({
         setDuplicateConfirmationToken(result.confirmationToken);
         return;
       }
+      adoptSaved(result.revision);
+      // Another save is another operation, not a repetition of this one.
+      operationKey.current = crypto.randomUUID();
 
       if (photoFile) {
         const target = { profileId: result.profileId, revision: result.revision };

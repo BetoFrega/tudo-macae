@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect } from "react";
-import { usePageDraft, type PageDraft } from "@/features/business-claim/pageDraft";
+import { erasePageDraftIfExpired, usePageDraft, type PageDraft } from "@/features/business-claim/pageDraft";
 
 /** The answers about a page that does not exist yet. */
 export interface NewPageDraft extends PageDraft {
   title?: string;
   /** The person already saw the page ready, so each later change leads back to it. */
   ready?: boolean;
-  /** Repeating a publication that got no answer with the same id returns the page it created. */
-  operationId?: string;
+  /** The page exists; the draft stays only until its photo arrives or the person gives up on it. */
+  published?: { profileId: string; revision: number; uploadId: string };
 }
 
 const nameMinLength = 3;
@@ -24,15 +24,29 @@ function answersOf(draft: NewPageDraft | null) {
   return { title: title.trim(), description: description.trim(), phone: contacts[0]?.number ?? "", photo };
 }
 
+const draftKey = "novo";
 const lifetimeMs = 30 * 24 * 60 * 60 * 1000;
+const expiryCheckMs = 60 * 1000;
+
+/** Every answer starts the 30 days again. The id, born with the first answer, is the publication's: two tabs with the same draft publish one page. */
+function stampOf(current: NewPageDraft | null) {
+  return { id: current?.id ?? crypto.randomUUID(), expiresAt: Date.now() + lifetimeMs };
+}
 
 export function useNewPageDraft() {
-  const store = usePageDraft<NewPageDraft>("novo");
-  const { expired, discard } = store;
+  const store = usePageDraft<NewPageDraft>(draftKey, stampOf);
   useEffect(() => {
-    if (expired) discard();
-  });
-  /** Every answer starts the 30 days again. */
-  const change = (fields: Partial<NewPageDraft>) => store.change({ ...fields, expiresAt: Date.now() + lifetimeMs });
-  return { ...store, change, answer: answersOf(store.draft) };
+    const eraseIfExpired = () => erasePageDraftIfExpired(draftKey);
+    eraseIfExpired();
+    const check = setInterval(eraseIfExpired, expiryCheckMs);
+    // A phone stops the timers of a page in the background.
+    document.addEventListener("visibilitychange", eraseIfExpired);
+    window.addEventListener("focus", eraseIfExpired);
+    return () => {
+      clearInterval(check);
+      document.removeEventListener("visibilitychange", eraseIfExpired);
+      window.removeEventListener("focus", eraseIfExpired);
+    };
+  }, []);
+  return { ...store, answer: answersOf(store.draft) };
 }

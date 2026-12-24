@@ -5,8 +5,10 @@ import posthog from "posthog-js";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { businessPagePreviewEvent } from "@tudomacae/advertiser-identity/businessAnalytics";
 import { businessPagePreviewPublicationPath, type BusinessCreationSurface } from "@tudomacae/advertiser-identity/discovery";
+import { Button } from "@tudomacae/react-primitives/button";
 import { useAuth } from "@/features/authentication/AuthContext";
 import { useLoginModal } from "@/features/authentication/LoginModalContext";
+import { DiscardDraft } from "@/features/business-claim/PageDraftForm";
 import { BeforePublishing } from "./BeforePublishing";
 import { describePage } from "./FormingPage";
 import { isNamed, useNewPageDraft } from "./newPageDraft";
@@ -66,6 +68,15 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
     return () => element?.removeAttribute(journeyMarker);
   }, []);
 
+  function goPublish() {
+    afterSessionRead((signedIn) => {
+      const publish = () => router.push(businessPagePreviewPublicationPath(surface));
+      if (signedIn) publish();
+      else openLoginModal(publish, undefined, "create-business");
+    });
+  }
+
+  if (store.draft?.published) return <PhotoLeftToSend proceed={goPublish} discard={store.discard} />;
   return (
     // `ph-no-capture` keeps what the person writes out of autocapture. `data-registration-journey` drops the header's
     // registration button and lets the header scroll away. With at least a screen of height, any step can scroll to the top and stay above a keyboard.
@@ -89,15 +100,22 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
           }}
         />
       )}
-      {step === "publicar" && (
-        <BeforePublishing proceed={() => afterSessionRead((signedIn) => {
-          const publish = () => router.push(businessPagePreviewPublicationPath(surface));
-          if (signedIn) publish();
-          else openLoginModal(publish, undefined, "create-business");
-        })}
-        />
-      )}
+      {step === "publicar" && <BeforePublishing proceed={goPublish} />}
       {step !== "pagina" && step !== "publicar" && <PreviewQuestions key={step} step={step} store={store} started={() => reportOnce("started")} />}
+    </div>
+  );
+}
+
+/** The page exists and this browser still keeps the photo that did not reach it. */
+function PhotoLeftToSend({ proceed, discard }: { proceed: () => void; discard: () => void }) {
+  return (
+    <div className="space-y-4">
+      <h1 className="text-3xl font-semibold tracking-tight">Sua página já está publicada</h1>
+      <p>Falta enviar a sua foto, que continua guardada neste aparelho.</p>
+      <div className="flex flex-wrap gap-3">
+        <Button type="button" wrap className="min-h-11" onClick={proceed}>Continuar</Button>
+        <DiscardDraft description="A foto e as respostas saem deste aparelho. A página publicada não muda." discard={discard} />
+      </div>
     </div>
   );
 }

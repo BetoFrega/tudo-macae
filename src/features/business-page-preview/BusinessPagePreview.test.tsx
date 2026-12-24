@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import posthog from "posthog-js";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -81,6 +81,24 @@ test("the draft lasts 30 days after the last answer and then leaves the browser"
   open();
   expect(screen.getByLabelText("Qual é o nome do seu negócio, ou o seu?")).toHaveValue("");
   expect(window.localStorage).toHaveLength(0);
+});
+
+test("the draft expires in a tab left open", async () => {
+  const eraseLater = vi.spyOn(globalThis, "setInterval");
+  open();
+  await answerOnlyTheName();
+  vi.useFakeTimers({ now: Date.now() + 31 * day, toFake: ["Date"] });
+  act(() => void window.dispatchEvent(new Event("focus")));
+  expect(screen.getByLabelText("Qual é o nome do seu negócio, ou o seu?")).toHaveValue("");
+  expect(window.localStorage).toHaveLength(0);
+  expect(eraseLater).toHaveBeenCalledWith(expect.any(Function), 60_000);
+});
+
+test("a page already published only offers to send the photo that is left", () => {
+  window.localStorage.setItem("tudo-macae:page-draft:v1:novo", JSON.stringify({ id: "draft", title: "Bolos da Ana", photo: "data:image/jpeg;base64,", published: { profileId: "profile", revision: 1, uploadId: "upload" } }));
+  open();
+  expect(screen.getByRole("heading", { name: "Sua página já está publicada" })).toBeVisible();
+  expect(screen.queryByText(/ainda não está publicada/u)).not.toBeInTheDocument();
 });
 
 test("erasing the answers returns to an empty first question, where a new name can be typed", async () => {

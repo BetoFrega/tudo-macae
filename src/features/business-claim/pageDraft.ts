@@ -9,6 +9,8 @@ export interface PageDraftContact {
 
 /** What the person changed before asking for the page; an absent field keeps the page's current value. */
 export interface PageDraft {
+  /** Tells this draft from one started after it was erased. Absent in a draft that only its page identifies. */
+  id?: string;
   description?: string;
   contacts?: PageDraftContact[];
   /** JPEG data URL. */
@@ -80,16 +82,26 @@ function discardPageDraft(businessId: string) {
   listeners.forEach(listener => listener());
 }
 
-/** The draft lives only in this browser. `stored` is false while the browser refuses to keep it past this document. */
-export function usePageDraft<Draft extends PageDraft = PageDraft>(businessId: string) {
+/** Drafts last while the document is open, so a tab left open calls this again as time passes. */
+export function erasePageDraftIfExpired(businessId: string) {
+  const serialized = readSerialized(businessId);
+  if (serialized !== null && parseDraft(serialized) === null) discardPageDraft(businessId);
+}
+
+/** The draft lives only in this browser. `stamp` adds to every save. `stored` is false while the browser refuses to keep it past this document. */
+export function usePageDraft<Draft extends PageDraft = PageDraft>(businessId: string, stamp?: (current: Draft | null) => Partial<Draft>) {
   const serialized = useSyncExternalStore(subscribe, () => readSerialized(businessId), () => null);
   const stored = useSyncExternalStore(subscribe, () => !unstored.has(businessId), () => true);
   const draft = useMemo(() => parseDraft<Draft>(serialized), [serialized]);
   const photoChoice = useRef(0);
   const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState<string>();
-  // Reads the latest draft: a photo finishes processing after later typing.
-  const change = (fields: Partial<Draft>) => savePageDraft(businessId, { ...parseDraft(readSerialized(businessId)), ...fields });
+  /** What the browser keeps now, which another tab may have changed after this render. */
+  const latest = () => parseDraft<Draft>(readSerialized(businessId));
+  function change(fields: Partial<Draft>) {
+    const current = latest();
+    savePageDraft(businessId, { ...current, ...fields, ...stamp?.(current) });
+  }
   // Every choice, removal or erasure starts a new turn, so neither a photo still in preparation nor an earlier error survives it.
   function startPhotoChoice() {
     photoChoice.current += 1;
@@ -98,8 +110,7 @@ export function usePageDraft<Draft extends PageDraft = PageDraft>(businessId: st
   }
   return {
     draft,
-    /** Something is kept but no longer counts as a draft. */
-    expired: serialized !== null && draft === null,
+    latest,
     stored,
     preparingPhoto,
     photoError,
@@ -108,9 +119,12 @@ export function usePageDraft<Draft extends PageDraft = PageDraft>(businessId: st
       startPhotoChoice();
       const choice = photoChoice.current;
       setPreparingPhoto(true);
+      const before = latest();
+      // Another tab may erase the draft while the photo is prepared.
+      const erased = () => before !== null && (latest() === null || latest()?.id !== before.id);
       try {
         const photo = await prepared;
-        if (choice === photoChoice.current) change({ photo } as Partial<Draft>);
+        if (choice === photoChoice.current && !erased()) change({ photo } as Partial<Draft>);
       }
       catch (failure) {
         console.error("Page draft photo processing failed", { reason: failure instanceof Error ? failure.name : "unknown" });

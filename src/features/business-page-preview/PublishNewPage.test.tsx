@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Activity } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -13,11 +13,17 @@ vi.mock("@/features/advertiser-profile/actions/uploadProfilePhoto", () => ({ upl
 
 const categories = [{ id: "food", name: "Comida", isActive: true, subcategories: [{ id: "cakes", name: "Bolos", isActive: true }, { id: "old", name: "Antiga", isActive: false }] }];
 const draftKey = "tudo-macae:page-draft:v1:novo";
+const draftId = "11111111-1111-4111-8111-111111111111";
 const whatsapp = { number: "22999998888", isWhatsapp: true };
 
 function open(draft: Record<string, unknown>) {
-  window.localStorage.setItem(draftKey, JSON.stringify({ title: "Bolos da Ana", ...draft }));
+  window.localStorage.setItem(draftKey, JSON.stringify({ id: draftId, title: "Bolos da Ana", ...draft }));
   return render(<PublishNewPage categories={categories} surface="home" />);
+}
+/** What another tab, or this one before the person came back, keeps. */
+function rewrite(draft: Record<string, unknown>) {
+  window.localStorage.setItem(draftKey, JSON.stringify(draft));
+  window.dispatchEvent(new StorageEvent("storage"));
 }
 const publish = () => userEvent.click(screen.getByRole("button", { name: "Publicar minha página" }));
 const chooseCakes = () => userEvent.selectOptions(screen.getByLabelText("Que tipo de negócio é o seu?"), "Bolos");
@@ -41,7 +47,7 @@ test("publishes what was written, asking only the type, and erases the draft", a
 
   expect(mocks.create).toHaveBeenCalledOnce();
   expect(sent(0)).toEqual({
-    identityType: "business", operationId: expect.any(String), title: "Bolos da Ana", description: "Bolos caseiros",
+    identityType: "business", operationId: draftId, title: "Bolos da Ana", description: "Bolos caseiros",
     contacts: JSON.stringify([whatsapp]), activityAreas: JSON.stringify([{ categoryId: "food", subcategoryId: "cakes" }]),
   });
   expect(mocks.push).toHaveBeenCalledWith("/minha-conta/perfis/profile/concluido");
@@ -78,16 +84,57 @@ test("a publication without an answer keeps the draft, and the next attempt cann
   expect(screen.getByRole("link", { name: "Mudar texto, contato ou foto" })).toHaveAttribute("href", "/minha-conta/perfis/profile/editar");
 });
 
-test("a photo that did not arrive can be sent again to the page already published", async () => {
+const photo = `data:image/jpeg;base64,${btoa("foto")}`;
+
+test("a photo that did not arrive can be sent again after a reload, as the same upload", async () => {
   mocks.upload.mockResolvedValueOnce({ success: false, error: "Sem conexão." }).mockResolvedValueOnce({ success: true });
-  open({ contacts: [whatsapp], photo: `data:image/jpeg;base64,${btoa("foto")}` });
+  const first = open({ contacts: [whatsapp], photo });
   await chooseCakes();
   await publish();
-  expect(await screen.findByRole("alert")).toHaveTextContent("a foto não foi enviada: Sem conexão.");
+  expect(await screen.findByRole("alert")).toHaveTextContent("A foto não foi enviada: Sem conexão.");
   expect(mocks.push).not.toHaveBeenCalled();
-  await userEvent.click(screen.getByRole("button", { name: "Enviar a foto de novo" }));
+  first.unmount();
+
+  render(<PublishNewPage categories={categories} surface="home" />);
+  await userEvent.click(screen.getByRole("button", { name: "Enviar a foto" }));
   expect(mocks.create).toHaveBeenCalledOnce();
+  const uploads = mocks.upload.mock.calls.map(([profileId, revision, form]) => [profileId, revision, (form as FormData).get("uploadId")]);
+  expect(uploads[1]).toEqual(uploads[0]);
   expect(mocks.push).toHaveBeenCalledWith("/minha-conta/perfis/profile/concluido");
+  expect(window.localStorage.getItem(draftKey)).toBeNull();
+});
+
+test("a photo the site refuses is not offered again", async () => {
+  mocks.upload.mockResolvedValueOnce({ success: false, reason: "invalid_photo", error: "Formato inválido." });
+  open({ contacts: [whatsapp], photo });
+  await chooseCakes();
+  await publish();
+  expect(await screen.findByRole("alert")).toHaveTextContent("A foto não foi enviada: Formato inválido.");
+  expect(screen.queryByRole("button", { name: "Enviar a foto" })).not.toBeInTheDocument();
+  expect(window.localStorage.getItem(draftKey)).toBeNull();
+});
+
+test("two tabs that publish the same draft send one operation and count one publication", async () => {
+  const answers: ((result: unknown) => void)[] = [];
+  mocks.create.mockImplementation(() => new Promise(resolve => answers.push(resolve)));
+  open({ contacts: [whatsapp] });
+  render(<PublishNewPage categories={categories} surface="home" />);
+  for (const type of screen.getAllByRole("combobox")) await userEvent.selectOptions(type, "Bolos");
+  for (const button of screen.getAllByRole("button", { name: "Publicar minha página" })) await userEvent.click(button);
+  await act(async () => answers.forEach(answer => answer({ success: true, profileId: "profile", revision: 1 })));
+  expect([sent(0).operationId, sent(1).operationId]).toEqual([draftId, draftId]);
+  expect(mocks.capture.mock.calls.map(([name]) => name as string)).toEqual(["advertiser_profile_created", "business_page_preview_published"]);
+});
+
+test("a publication that ends after another draft began leaves that draft in the browser", async () => {
+  let answer: (result: unknown) => void = () => undefined;
+  mocks.create.mockImplementation(() => new Promise(resolve => answer = resolve));
+  open({ contacts: [whatsapp] });
+  await chooseCakes();
+  await publish();
+  act(() => rewrite({ id: "22222222-2222-4222-8222-222222222222", title: "Outro negócio" }));
+  await act(async () => answer({ success: true, profileId: "profile", revision: 1 }));
+  expect(window.localStorage.getItem(draftKey)).toContain("Outro negócio");
 });
 
 test("a tap repeated after the publication does not publish again", async () => {
@@ -101,15 +148,11 @@ test("a tap repeated after the publication does not publish again", async () => 
 
 test("answers changed while the router kept the form hidden are the ones published, and a later draft gets its own page", async () => {
   const form = <PublishNewPage categories={categories} surface="home" />;
-  const rewrite = (draft: Record<string, unknown>) => {
-    window.localStorage.setItem(draftKey, JSON.stringify(draft));
-    window.dispatchEvent(new StorageEvent("storage"));
-  };
-  window.localStorage.setItem(draftKey, JSON.stringify({ title: "Nome antigo" }));
+  window.localStorage.setItem(draftKey, JSON.stringify({ id: draftId, title: "Nome antigo" }));
   const { rerender } = render(<Activity>{form}</Activity>);
   expect(screen.getByLabelText("Telefone para o cliente falar com você")).toBeVisible();
   rerender(<Activity mode="hidden">{form}</Activity>);
-  rewrite({ ...JSON.parse(window.localStorage.getItem(draftKey)!) as object, title: "Nome novo", contacts: [whatsapp] });
+  rewrite({ id: draftId, title: "Nome novo", contacts: [whatsapp] });
   rerender(<Activity>{form}</Activity>);
   expect(screen.queryByLabelText("Telefone para o cliente falar com você")).not.toBeInTheDocument();
   await chooseCakes();
@@ -117,7 +160,7 @@ test("answers changed while the router kept the form hidden are the ones publish
   expect(sent(0)).toMatchObject({ title: "Nome novo", contacts: JSON.stringify([whatsapp]) });
 
   rerender(<Activity mode="hidden">{form}</Activity>);
-  rewrite({ title: "Outro negócio", contacts: [whatsapp] });
+  rewrite({ id: "22222222-2222-4222-8222-222222222222", title: "Outro negócio", contacts: [whatsapp] });
   rerender(<Activity>{form}</Activity>);
   await chooseCakes();
   await publish();

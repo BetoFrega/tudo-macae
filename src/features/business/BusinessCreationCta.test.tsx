@@ -99,8 +99,8 @@ test("counts exposure only when the invitation enters the viewport", () => {
 });
 
 /** What a client component receives for a promise prop: `then` answers, but returns nothing to chain on. */
-function promiseSentByReact(answer: boolean | Error) {
-  const then = (resolve: (value: boolean) => void, reject: (reason: Error) => void) => answer instanceof Error ? reject(answer) : resolve(answer);
+function promiseSentByReact(answer: boolean | Error | undefined) {
+  const then = (resolve: (value: boolean) => void, reject: (reason: Error) => void) => answer === undefined ? undefined : answer instanceof Error ? reject(answer) : resolve(answer);
   return Object.assign(Object.create(Promise.prototype) as Promise<boolean>, { then });
 }
 
@@ -117,6 +117,7 @@ test("with the page preview released, a visitor sees the page before the account
 });
 
 test.each([
+  ["still loading", undefined],
   ["turned off", false],
   ["lost with the page load", new Error("Connection closed.")],
 ])("with the page preview %s, a visitor is asked for the account", async (_state, answer) => {

@@ -37,18 +37,20 @@ export function BeforePublishing({ proceed }: { proceed: () => void }) {
       </p>
       <div className="flex flex-wrap gap-3">
         <Button
+          wrap
           type="button"
           size="lg"
-          className="h-auto min-h-12 flex-[1_1_12rem] whitespace-normal"
+          className="min-h-12 flex-[1_1_12rem]"
           onClick={proceed}
         >
           {user ? "Continuar" : "Criar a conta ou entrar"}
         </Button>
         <Button
+          wrap
           type="button"
           size="lg"
           variant="outline"
-          className="h-auto min-h-12 flex-[1_1_8rem] whitespace-normal"
+          className="min-h-12 flex-[1_1_8rem]"
           onClick={() => openStep("pagina")}
         >
           Voltar à página

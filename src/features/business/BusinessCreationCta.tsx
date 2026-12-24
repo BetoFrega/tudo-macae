@@ -2,13 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { BusinessCreationCta as View, BusinessCreationButton as ButtonView, BusinessReferralInvite as InviteView, businessPagePreviewPath, type BusinessCreationButtonProps, type BusinessCreationSurface, type BusinessReferralInviteProps } from "@tudomacae/advertiser-identity/discovery";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { IdentityIntegration } from "@/integrations/advertiser-identity/IdentityIntegration";
 import { useAuth } from "@/features/authentication/AuthContext";
 import { useLoginModal } from "@/features/authentication/LoginModalContext";
 
 interface PagePreviewRelease {
-  /** Whether a visitor sees the page before the account. Read only at the click, so the button never waits for it to appear. */
+  /** Whether a visitor sees the page before the account. Until it answers, the button asks for the account. */
   pagePreview?: Promise<boolean>;
 }
 
@@ -16,16 +16,20 @@ function CreationIntegration({ children, surface, returnFocusTargetId, pagePrevi
   const router = useRouter();
   const { afterSessionRead } = useAuth();
   const { openLoginModal } = useLoginModal();
-  async function requestSignIn(continuation: () => void) {
+  const previewReleased = useRef(false);
+  useEffect(() => {
     // React sends the page a thenable without `catch`; an interrupted page load rejects it.
-    if (await Promise.resolve(pagePreview).catch(() => false)) router.push(businessPagePreviewPath(surface));
+    void Promise.resolve(pagePreview).catch(() => false).then(released => previewReleased.current = released === true);
+  }, [pagePreview]);
+  function requestSignIn(continuation: () => void) {
+    if (previewReleased.current) router.push(businessPagePreviewPath(surface));
     else openLoginModal(continuation, undefined, "create-business", returnFocusTargetId ? document.getElementById(returnFocusTargetId) : undefined);
   }
   return (
     <IdentityIntegration commands={{ creationCta: {
       afterSessionRead,
       navigate: path => router.push(path),
-      requestSignIn: continuation => void requestSignIn(continuation),
+      requestSignIn,
     } }}
     >
       {children}

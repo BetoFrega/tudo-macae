@@ -34,9 +34,10 @@ export function PhoneField({ id, number, refused, describedBy, change }: { id: s
           </p>
           {answer.outcome === "missing_area_code" && (
             <Button
+              wrap
               type="button"
               variant="outline"
-              className="h-auto min-h-11 px-3 whitespace-normal"
+              className="min-h-11 px-3"
               onClick={() => {
                 change(answer.suggestion);
                 document.getElementById(id)?.focus();

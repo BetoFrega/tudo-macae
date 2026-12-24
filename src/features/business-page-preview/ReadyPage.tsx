@@ -14,8 +14,6 @@ const tabs = [
   { id: "whatsapp", label: "No WhatsApp" },
 ] as const;
 
-const wrappingButton = "h-auto min-h-11 max-w-full whitespace-normal";
-
 type PageDraftStore = ReturnType<typeof useNewPageDraft>;
 
 function mockedBusiness({ draft, answer }: PageDraftStore) {
@@ -75,11 +73,9 @@ export function ReadyPage({ store, origin, publish }: { store: PageDraftStore; o
             {!answer.photo && (
               <Button
                 type="button"
+                wrap
                 variant="outline"
-                className={`
-                  mt-3
-                  ${wrappingButton}
-                `}
+                className="mt-3 min-h-11"
                 onClick={() => openStep("foto")}
               >
                 Pôr minha foto
@@ -89,9 +85,10 @@ export function ReadyPage({ store, origin, publish }: { store: PageDraftStore; o
         )}
       </div>
       <Button
+        wrap
         type="button"
         size="lg"
-        className="h-auto min-h-12 w-full whitespace-normal"
+        className="min-h-12 w-full"
         onClick={publish}
       >
         Gostei, quero publicar grátis
@@ -100,7 +97,16 @@ export function ReadyPage({ store, origin, publish }: { store: PageDraftStore; o
         <h2 id="mudar-respostas" className="text-lg font-semibold">Quer mudar algo?</h2>
         <div className="flex flex-wrap gap-2">
           {shortcuts(answer).map(({ step, label }) => (
-            <Button key={step} type="button" variant="outline" className={wrappingButton} onClick={() => openStep(step)}>{label}</Button>
+            <Button
+              key={step}
+              type="button"
+              variant="outline"
+              wrap
+              className="min-h-11"
+              onClick={() => openStep(step)}
+            >
+              {label}
+            </Button>
           ))}
           <DiscardDraft description="O nome, o WhatsApp, o texto e a foto saem deste aparelho. Nada disso foi publicado." discard={discard} />
         </div>

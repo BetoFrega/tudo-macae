@@ -49,18 +49,20 @@ function Question({ step, title, proceed, skip, children }: { step: QuestionStep
       {children}
       <div className="flex flex-wrap gap-3">
         <Button
+          wrap
           type="submit"
           size="lg"
-          className="h-auto min-h-12 flex-[1_1_9rem] whitespace-normal"
+          className="min-h-12 flex-[1_1_9rem]"
         >
           Continuar
         </Button>
         {skip && (
           <Button
+            wrap
             type="button"
             size="lg"
             variant="outline"
-            className="h-auto min-h-12 flex-[1_1_6rem] whitespace-normal"
+            className="min-h-12 flex-[1_1_6rem]"
             onClick={skip}
           >
             Pular

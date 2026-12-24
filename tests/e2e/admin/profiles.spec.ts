@@ -35,6 +35,24 @@ test.describe("Admin Advertiser Profiles", () => {
     await expect(adminProfilesPage.heading).toBeVisible();
     const row = adminProfilesPage.getClaimableRow(profileName);
     await expect(row.getByText("Reivindicável", { exact: true })).toBeVisible();
+
+    await test.step("Ler o painel com texto a 200% sem rolagem lateral nem nomes sobrepostos", async () => {
+      const desktop = page.viewportSize()!;
+      const menuLinks = pageObject(page).getByRole("navigation", { name: "Navegação da Administração" }).getByRole("link");
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = "200%";
+      });
+      for (const width of [320, 390, 640]) {
+        await page.setViewportSize({ width, height: 844 });
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}px page`).toBeLessThanOrEqual(0);
+        await expect.poll(() => menuLinks.evaluateAll(links => Math.max(...links.map(link => link.scrollWidth - link.clientWidth))), `${width}px menu`).toBe(0);
+      }
+      await page.evaluate(() => {
+        document.documentElement.style.removeProperty("font-size");
+      });
+      await page.setViewportSize(desktop);
+    });
+
     const editHref = await row.getByRole("link", { name: "Editar", exact: true }).getAttribute("href");
     expect(editHref).toMatch(/^\/admin\/perfis\//);
     const profileId = editHref!.split("/").at(-1)!;

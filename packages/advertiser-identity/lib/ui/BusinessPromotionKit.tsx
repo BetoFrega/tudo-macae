@@ -62,8 +62,9 @@ function PointsStore({ balance }: { balance: number }) {
       </p>
       <Button
         asChild
+        wrap
         variant="outline"
-        className="h-auto min-h-11 w-full py-2 whitespace-normal"
+        className="min-h-11 w-full"
       >
         <Link href="/minha-conta/anuncios">Escolher anúncio para avisar</Link>
       </Button>

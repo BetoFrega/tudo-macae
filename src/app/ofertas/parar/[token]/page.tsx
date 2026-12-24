@@ -5,7 +5,7 @@ import { revokeOffersConsent } from "@/features/offers-consent/actions";
 const results = {
   ok: { title: "Pronto, você não vai mais receber ofertas", text: "Não enviaremos mais avisos de negócios que você favoritou. Se mudar de ideia, ligue de novo em Minha conta, Preferências." },
   desconhecido: { title: "Não encontramos este link", text: "Ele pode estar incompleto. Você também pode desligar as ofertas em Minha conta, Preferências." },
-  indisponivel: { title: "Não deu para concluir agora", text: "Nada mudou. Tente de novo em alguns minutos." },
+  indisponivel: { title: "Não deu para confirmar agora", text: "Tente de novo em alguns minutos." },
 } as const;
 
 function resultOf(resultado: string | string[] | undefined) {

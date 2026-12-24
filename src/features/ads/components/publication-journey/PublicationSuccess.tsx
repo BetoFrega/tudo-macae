@@ -27,7 +27,7 @@ export function PublicationSuccess({ published, title, offerNotice = false }: { 
             Conte para quem favoritou seu negócio
           </p>
           <p className="text-sm/relaxed">{`Mande um e-mail com este anúncio para quem favoritou você. Custa ${offerNoticePrice} pontos, 1 aviso por semana.`}</p>
-          <Button asChild variant="outline" className="min-h-11 w-full">
+          <Button asChild wrap variant="outline" className="min-h-11 w-full">
             <Link href={`/minha-conta/anuncios/${published.adId}/avisar`}>Avisar quem favoritou</Link>
           </Button>
         </div>

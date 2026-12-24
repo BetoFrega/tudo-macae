@@ -1,3 +1,4 @@
+import { dirname, join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 import { workerFixture } from "../../../_helpers/auth/helpers/workerFixture";
 import { playwrightTarget } from "../../../../bin/playwrightTarget";
@@ -73,7 +74,22 @@ export async function ownerOpensNotice(page: Page, credentials: { email: string;
   await kit.scrollIntoViewIfNeeded();
   await page.screenshot({ path: screenshotPath });
   await page.goto("/minha-conta/anuncios");
-  await click(pageObject(page).getByRole("link", { name: "Avisar quem favoritou", exact: true }));
+  const link = pageObject(page).getByRole("link", { name: "Avisar quem favoritou", exact: true });
+  // The Ad card clips what passes its edge, so the label itself must fit its button at 200% text.
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect.poll(() => link.evaluate(node => node.scrollWidth - node.clientWidth), `${width}px label`).toBeLessThanOrEqual(0);
+    await link.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: join(dirname(screenshotPath), `22b-avisar-${width}px-texto-200.png`) });
+  }
+  await page.evaluate(() => {
+    document.documentElement.style.removeProperty("font-size");
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await click(link);
   await expect(page).toHaveURL(new RegExp(`/minha-conta/anuncios/${adId}/avisar$`, "u"));
 }
 

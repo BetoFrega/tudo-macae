@@ -63,7 +63,7 @@ function Refusal({ quote }: { quote: OfferNoticeQuote }) {
   return (
     <div className="space-y-3 rounded-md bg-muted p-4 text-sm/relaxed">
       <p>{`Faltam ${points(quote.price - quote.balance)} para mandar um aviso. Cada negócio que você convidar e que tiver WhatsApp e um anúncio publicado vale 10 pontos.`}</p>
-      <Button asChild variant="outline" className="min-h-11 w-full">
+      <Button asChild wrap variant="outline" className="min-h-11 w-full">
         <Link href="/minha-conta/perfis">Convidar negócios</Link>
       </Button>
     </div>
@@ -135,7 +135,7 @@ export function OfferNoticePanel({ quote: initial }: { quote: OfferNoticeQuote }
           {`Saldo: ${points(sent.balance)}. O próximo aviso fica liberado em 7 dias.`}
           {!sent.finished && " Se nenhum e-mail puder sair, seus pontos voltam."}
         </p>
-        <Button asChild className="min-h-11 w-full">
+        <Button asChild wrap className="min-h-11 w-full">
           <Link href="/minha-conta/anuncios">Voltar para Meus anúncios</Link>
         </Button>
       </div>
@@ -174,10 +174,7 @@ export function OfferNoticePanel({ quote: initial }: { quote: OfferNoticeQuote }
           ? <Blocked quote={quote} focusTarget={refusal} />
           : (
               <DialogTrigger asChild>
-                <Button className="
-                  h-auto min-h-11 w-full py-2 whitespace-normal
-                "
-                >
+                <Button wrap className="min-h-11 w-full">
                   {`Avisar ${people(quote.recipients)} por ${points(quote.price)}`}
                 </Button>
               </DialogTrigger>
@@ -193,9 +190,28 @@ export function OfferNoticePanel({ quote: initial }: { quote: OfferNoticeQuote }
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <DialogFooter className="gap-2">
             <DialogClose asChild>
-              <Button variant="outline" className="min-h-11" disabled={sending}>Cancelar</Button>
+              <Button
+                variant="outline"
+                className="
+                  min-h-11
+                  aria-disabled:opacity-60
+                "
+                aria-disabled={sending}
+                onClick={event => sending && event.preventDefault()}
+              >
+                Cancelar
+              </Button>
             </DialogClose>
-            <Button className="min-h-11" disabled={sending} aria-busy={sending} onClick={() => void confirm()}>
+            {/* aria-disabled keeps focus on the button while sending, so a failed send leaves keyboard users in place. */}
+            <Button
+              className="
+                min-h-11
+                aria-disabled:opacity-60
+              "
+              aria-disabled={sending}
+              aria-busy={sending}
+              onClick={() => { if (!sending) void confirm(); }}
+            >
               {sending ? "Enviando…" : "Avisar agora"}
             </Button>
           </DialogFooter>

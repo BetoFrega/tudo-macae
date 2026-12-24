@@ -68,13 +68,19 @@ export function AdminAdvertiserProfileList({ profiles }: { profiles: AdminProfil
                 <StackedCell label="Contato"><ContactDetails phones={profile.phones} /></StackedCell>
                 <StackedCell
                   label="Data de Criação"
-                  className="whitespace-nowrap"
+                  className="
+                    whitespace-nowrap
+                    @max-2xs:whitespace-normal
+                  "
                 >
                   {formatSaoPauloDate(profile.createdAt)}
                 </StackedCell>
                 <StackedCell
                   label="Última Atualização"
-                  className="whitespace-nowrap"
+                  className="
+                    whitespace-nowrap
+                    @max-2xs:whitespace-normal
+                  "
                 >
                   {profile.updatedAt ? formatSaoPauloDate(profile.updatedAt) : "-"}
                 </StackedCell>
@@ -85,7 +91,7 @@ export function AdminAdvertiserProfileList({ profiles }: { profiles: AdminProfil
                     </Button>
                     {/* The advertiser page redirects a public Business to its canonical address. */}
                     {!profile.trashed && !profile.hidden && (
-                      <Button variant="ghost" size="sm" asChild>
+                      <Button variant="ghost" size="sm" wrap asChild>
                         <Link href={`/anunciante/${profile.id}`} prefetch={false} aria-label={`Ver página de ${profile.title || "perfil sem título"}`}>Ver página</Link>
                       </Button>
                     )}

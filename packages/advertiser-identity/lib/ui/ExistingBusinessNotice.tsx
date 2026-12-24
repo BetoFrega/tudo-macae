@@ -10,7 +10,6 @@ import { useProfileCommands } from "./context";
 import type { useExistingBusinessCheck } from "./useExistingBusinessCheck";
 
 const heading = "Este negócio já tem página aqui?";
-const wrappingButton = "h-auto min-h-11 w-full px-2 whitespace-normal";
 
 function activityName(business: BusinessPublicData, categories: ActivityAreaCategory[]) {
   return categories.flatMap(category => category.subcategories
@@ -40,7 +39,7 @@ function ExistingBusiness({ business, categories, onClaim }: { business: Busines
           {activityName(business, categories)}
         </p>
       )}
-      <Button type="button" className={wrappingButton} aria-label={`É o meu, quero assumir: ${business.title}`} onClick={onClaim}>
+      <Button type="button" wrap className="min-h-11 w-full" aria-label={`É o meu, quero assumir: ${business.title}`} onClick={onClaim}>
         É o meu, quero assumir
       </Button>
     </li>
@@ -93,7 +92,13 @@ export function ExistingBusinessNotice({ check, categories }: { check: ReturnTyp
               <ExistingBusiness key={business.id} business={business} categories={categories} onClaim={() => claim(business)} />
             ))}
           </ul>
-          <Button type="button" variant="outline" className={wrappingButton} onClick={decline}>
+          <Button
+            type="button"
+            variant="outline"
+            wrap
+            className="min-h-11 w-full"
+            onClick={decline}
+          >
             {businesses.length > 1 ? "Nenhum é o meu, continuar" : "Não é o meu, continuar"}
           </Button>
         </section>

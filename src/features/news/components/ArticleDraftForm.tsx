@@ -73,9 +73,9 @@ function DraftActions({ post, pending, onPublish, onTakeOffline }: {
     <>
       {published && <p>{post.scheduled ? "Agendamento antigo mantido. Você pode editar ou retirar do ar." : "Ao salvar, as alterações ficam públicas imediatamente."}</p>}
       <div className="flex flex-wrap gap-3">
-        <Button className="min-h-11" type="submit">{pending ? "Salvando…" : published ? "Salvar alterações" : "Salvar rascunho"}</Button>
-        {!published && <Button className="min-h-11" type="button" onClick={onPublish}>Publicar</Button>}
-        {published && <Button className="min-h-11" type="button" variant="outline" onClick={onTakeOffline}>Retirar do ar</Button>}
+        <Button wrap className="min-h-11" type="submit">{pending ? "Salvando…" : published ? "Salvar alterações" : "Salvar rascunho"}</Button>
+        {!published && <Button wrap className="min-h-11" type="button" onClick={onPublish}>Publicar</Button>}
+        {published && <Button wrap className="min-h-11" type="button" variant="outline" onClick={onTakeOffline}>Retirar do ar</Button>}
       </div>
     </>
   );
@@ -178,7 +178,10 @@ export function ArticleDraftForm({ initialPost }: { initialPost: BlogPost | null
       <h2 className="text-2xl font-bold">{post ? "Editar post" : "Novo post"}</h2>
       {error && <p id={errorId} role="alert">{error}</p>}
       <p role="status" aria-live="polite">{message}</p>
-      <fieldset disabled={pending || needsConfirmation} className="space-y-6">
+      <fieldset
+        disabled={pending || needsConfirmation}
+        className="min-w-0 space-y-6"
+      >
         <div className="space-y-2">
           <label htmlFor={titleId}>Título</label>
           <Input id={titleId} aria-invalid={errorField === "title" || undefined} aria-describedby={errorField === "title" ? errorId : undefined} required maxLength={500} value={title} onChange={event => setTitle(event.target.value)} />

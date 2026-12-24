@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { BlogError, type BlogPost, type BlogPostSummary, type SavePostInput } from "./blog";
 import { blogErrorReportedHeader, blogErrorSchema, type BlogErrorShape, type BlogReadOperation, type BlogWriteOperation } from "./protocol";
-import { parseServiceOrigin } from "@tudomacae/service-origin";
+import { createServiceTransport, type ServiceConfiguration } from "@tudomacae/service-origin";
 
 /** The Worker could not answer, or answered outside the Blog protocol; never a domain decision. */
 export class BlogRequestError extends Error {
@@ -49,20 +49,12 @@ type Saved = { post: BlogPost; synchronization: "confirmed" | "unconfirmed" };
  * The API Worker's Blog procedures for one session. `publicOrigin` is the app origin the Worker accepts on
  * mutations; the session is the only credential, so the Worker re-checks the live role on every call.
  */
-export function createEditorialBlogClient(configuration: { origin: string; publicOrigin: string; allowLocal?: boolean; request?: typeof fetch }) {
-  const origin = parseServiceOrigin(configuration, "Destino do Blog inválido.");
-  const publicOrigin = new URL(configuration.publicOrigin).origin;
-  // A plain call: workerd rejects the global fetch invoked as a method of `configuration` (Illegal invocation).
-  const send = configuration.request ?? fetch;
-  function headers(session: string | undefined, extra: Record<string, string> = {}) {
-    const value = new Headers({ origin: publicOrigin, ...extra });
-    if (session) value.set("cookie", `session=${encodeURIComponent(session)}`);
-    return value;
-  }
+export function createEditorialBlogClient(configuration: ServiceConfiguration) {
+  const { send, sessionHeaders: headers } = createServiceTransport(configuration, "Destino do Blog inválido.");
   async function procedure<T>(path: string, init: RequestInit, timeout: number, schema: z.ZodType): Promise<T> {
     let response: Response;
     try {
-      response = await send(new URL(path, origin), { ...init, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(timeout) });
+      response = await send(path, init, timeout);
     }
     catch { throw new BlogRequestError("unavailable"); }
     const value: unknown = await response.json().catch(() => null);

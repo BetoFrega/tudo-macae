@@ -70,12 +70,13 @@ async function declaredActivityAreas(transaction: PublicationDraftTransaction, p
   return [...current, area];
 }
 
-function profileWrite(parsed: PublicationProfileInput, ownerId: string, profile: PublicationProfileRecord | null, updatedAt: number, activityAreas: PublicationActivityArea[] | undefined) {
+function profileWrite(parsed: PublicationProfileInput, ownerId: string, profile: PublicationProfileRecord | null, updatedAt: number, activityAreas: PublicationActivityArea[] | undefined, referredBy: string | undefined) {
   return {
     userId: ownerId, title: parsed.title, contacts: parsed.contacts, updatedAt,
     revision: profile ? (profile.revision ?? 1) + 1 : 1,
     ...(!profile ? { description: "", createdAt: updatedAt } : {}),
     ...(!profile && parsed.identityType ? { identityType: parsed.identityType } : {}),
+    ...(referredBy ? { referredBy } : {}),
     ...(activityAreas ? { activityAreas } : {}),
   };
 }
@@ -126,8 +127,11 @@ export function buildPublicationDrafts({ store, now }: PublicationDraftDependenc
       return decide({ transaction, record, publication: owned(record, ownerId), ownerId });
     });
   }
-  /** `created` is true only for the call whose transaction wrote a profile that did not exist. */
-  async function saveProfileOutcome(userId: string, input: PublicationProfileInput) {
+  /**
+   * `created` is true only for the call whose transaction wrote a profile that did not exist. Only that call asks for
+   * the referrer; the transaction may run again, so `referrer` must answer the same each time.
+   */
+  async function saveProfileOutcome(userId: string, input: PublicationProfileInput, referrer?: () => Promise<string | undefined>) {
     const parsed = publicationProfileInput.parse(input);
     return changeOwned(userId, parsed.publicationId, async ({ transaction, publication, ownerId }) => {
       if (publication.published) throw new AdOperationError("conflict", "Este anúncio já foi publicado.");
@@ -137,8 +141,9 @@ export function buildPublicationDrafts({ store, now }: PublicationDraftDependenc
       assertSelectableProfile(profile, parsed.profileId, ownerId);
       await assertIdentityTypeAvailable(transaction, parsed, ownerId, profile);
       const activityAreas = await declaredActivityAreas(transaction, parsed, publication, profile);
-      transaction.saveProfile(profileId, profileWrite(parsed, ownerId, profile, now(), activityAreas));
-      return { profileId, created: !profile };
+      const referredBy = profile ? undefined : await referrer?.();
+      transaction.saveProfile(profileId, profileWrite(parsed, ownerId, profile, now(), activityAreas, referredBy));
+      return { profileId, created: !profile, ...(referredBy ? { referredBy } : {}) };
     });
   }
   return {

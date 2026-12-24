@@ -26,7 +26,7 @@ function initialContacts(initialData: ProfileInitialData | undefined, profileId:
   return initialData?.contacts?.map(c => ({
     number: c.number,
     isWhatsapp: c.isWhatsapp ?? false,
-  })) ?? (profileId ? [] : [{ number: "", isWhatsapp: false }]);
+  })) ?? (profileId ? [] : [{ number: "", isWhatsapp: true }]);
 }
 
 export function profileDefaultValues(initialData: ProfileInitialData | undefined, profileId: string | undefined): FormValues {

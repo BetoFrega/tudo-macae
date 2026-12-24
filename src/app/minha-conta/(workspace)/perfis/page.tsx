@@ -164,7 +164,7 @@ const TrashedProfiles = async () => {
                     , com os anúncios e o catálogo.
                   </p>
                 </CardContent>
-                <CardFooter className="mx-6 border-t px-0 pt-4">
+                <CardFooter className="mx-[min(1.5rem,24px)] border-t px-0 pt-4">
                   <RestoreProfileButton profileId={profile.id} title={title} />
                 </CardFooter>
               </Card>
@@ -226,7 +226,10 @@ function ProfileCard({ profile, business, missing, referral }: {
         {referral && <BusinessReferralProgress business={{ id: profile.id, title }} progress={referral} source="account" />}
         {referral && business && <BusinessPromotionKit business={promotedBusiness({ ...profile, title })} points={referral.points} />}
       </CardContent>
-      <CardFooter className="mx-6 flex-col gap-2 border-t px-0 pt-4">
+      <CardFooter className="
+        mx-[min(1.5rem,24px)] flex-col gap-2 border-t px-0 pt-4
+      "
+      >
         {business && <BusinessLink business={business} title={title} />}
         <EditProfileLink profileId={profile.id} title={title} listed={missing.length === 0 || Boolean(profile.moderation)} />
         <TrashProfileButton profileId={profile.id} title={title} />

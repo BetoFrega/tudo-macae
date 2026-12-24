@@ -1,4 +1,5 @@
 import { expect, test } from "../_helpers/fixtures";
+import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
 
 test.describe("Admin Dashboard", () => {
   test("Jornada: Acesso e navegação do dashboard admin", async ({
@@ -17,6 +18,7 @@ test.describe("Admin Dashboard", () => {
 
       await expect(page).toHaveURL("/admin");
       await expect(adminDashboardPage.heading).toBeVisible();
+      await expectEnlargedTextFits(page, [320, 390]);
     });
 
     await test.step("Navegar para gerenciamento de categorias", async () => {

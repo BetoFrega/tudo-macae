@@ -2,8 +2,8 @@ import { createPhotoLifecycle, type PhotoDependencies, type PhotoObjects } from 
 import { createD1ClassifiedsPersistence } from "./lib/db/classifieds";
 import type { D1PersistenceDependencies } from "./lib/db/classifiedsD1Statements";
 import { createD1PhotoStore } from "./lib/db/classifiedsPhotos";
-import { createHash } from "node:crypto";
 import { createClassifiedsPhotoDecoder } from "./lib/storage/classifiedsPhotoDecoder";
+import { sha256 } from "./lib/sha256";
 
 export function createClassifiedsPhotos(input: {
   database: D1Database; objects: PhotoObjects; images: Pick<ImagesBinding, "info" | "input">; purge: PhotoDependencies["purge"]; observe: PhotoDependencies["observe"];
@@ -16,7 +16,7 @@ export function createClassifiedsPhotos(input: {
     decode: createClassifiedsPhotoDecoder(input.images),
     normalize: input.normalize, normalizedMimeType: input.normalizedMimeType,
     now: input.now ?? Date.now, newId: input.newId ?? (() => crypto.randomUUID()),
-    digest: async bytes => createHash("sha256").update(bytes).digest("hex"), purge: input.purge, observe: input.observe,
+    digest: async bytes => sha256(bytes), purge: input.purge, observe: input.observe,
   });
 }
 export { createD1PhotoStore } from "./lib/db/classifiedsPhotos";

@@ -31,7 +31,8 @@ export function BusinessCard({
     "
     >
       <div className="
-        grid grid-cols-[3rem_minmax(0,1fr)] items-start gap-x-4 gap-y-3
+        grid grid-cols-[min(3rem,48px)_minmax(0,1fr)] items-start
+        gap-x-[min(1rem,16px)] gap-y-3
         sm:grid-cols-[4rem_minmax(0,1fr)]
         xl:grid-cols-[4rem_minmax(0,1fr)_auto]
       "
@@ -44,9 +45,17 @@ export function BusinessCard({
           height={64}
           imageClassName="aspect-square size-full object-cover"
           fallbackClassName="rounded-xl bg-primary/10 text-primary"
-          fallback={<UserRound aria-hidden="true" className="size-7" />}
+          fallback={(
+            <UserRound
+              aria-hidden="true"
+              className="
+                size-[min(1.75rem,28px)]
+                sm:size-7
+              "
+            />
+          )}
           className="
-            size-12 rounded-xl
+            size-[min(3rem,48px)] rounded-xl
             sm:size-16
           "
         />

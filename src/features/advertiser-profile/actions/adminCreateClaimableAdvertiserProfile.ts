@@ -1,8 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { forbidden, unauthorized } from "next/navigation";
-import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
+import { requireAdministrator } from "@/features/authentication/requireAdministrator";
 import {
   AdvertiserProfileAdministrationError,
   createAdvertiserProfileAdministrationUseCase,
@@ -11,9 +10,7 @@ import { advertiserProfileFieldsFromFormData, formDataText } from "@tudomacae/ad
 import { invalidateActivityAreaAdvertisers } from "./invalidateActivityAreaAdvertisers";
 
 export async function adminCreateClaimableAdvertiserProfile(formData: FormData) {
-  const user = await getCurrentUser();
-  if (!user) return unauthorized();
-  if (!user.isAdmin) return forbidden();
+  const user = await requireAdministrator();
 
   const fields = advertiserProfileFieldsFromFormData(formData);
 

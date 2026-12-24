@@ -1,7 +1,11 @@
 import { forbidden, unauthorized } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
-import { authorizeCategoryManagement } from "./authorizeCategoryManagement";
+import { listAllAds } from "@/features/ads/actions/listAllAds";
+import { adminGetAdvertiserProfile } from "@/features/advertiser-profile/actions/adminGetAdvertiserProfile";
+import { getAllAdvertiserProfiles } from "@/features/advertiser-profile/actions/getAllAdvertiserProfiles";
+import { listUsers } from "@/features/users/actions/listUsers";
+import { requireAdministrator } from "./requireAdministrator";
 
 vi.mock("next/navigation", () => ({
   forbidden: vi.fn(() => {
@@ -16,13 +20,13 @@ vi.mock("@/features/authentication/actions/getCurrentUser", () => ({
   getCurrentUser: vi.fn(),
 }));
 
-describe("authorizeCategoryManagement", () => {
+describe("requireAdministrator", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("rejects an anonymous caller", async () => {
     vi.mocked(getCurrentUser).mockResolvedValue(null);
 
-    await expect(authorizeCategoryManagement()).rejects.toThrow("unauthorized");
+    await expect(requireAdministrator()).rejects.toThrow("unauthorized");
     expect(unauthorized).toHaveBeenCalledOnce();
   });
 
@@ -35,7 +39,7 @@ describe("authorizeCategoryManagement", () => {
       isEditor: false,
     });
 
-    await expect(authorizeCategoryManagement()).rejects.toThrow("forbidden");
+    await expect(requireAdministrator()).rejects.toThrow("forbidden");
     expect(forbidden).toHaveBeenCalledOnce();
   });
 
@@ -48,8 +52,19 @@ describe("authorizeCategoryManagement", () => {
       isEditor: false,
     });
 
-    await expect(authorizeCategoryManagement()).resolves.toBeUndefined();
+    await expect(requireAdministrator()).resolves.toMatchObject({ uid: "admin-1" });
     expect(unauthorized).not.toHaveBeenCalled();
     expect(forbidden).not.toHaveBeenCalled();
   });
+});
+
+it.each([
+  ["listUsers", () => listUsers()],
+  ["listAllAds", () => listAllAds()],
+  ["getAllAdvertiserProfiles", () => getAllAdvertiserProfiles()],
+  ["adminGetAdvertiserProfile", () => adminGetAdvertiserProfile("profile-1")],
+])("%s answers only an administrator", async (_, read) => {
+  vi.mocked(getCurrentUser).mockResolvedValue(null);
+
+  await expect(read()).rejects.toThrow("unauthorized");
 });

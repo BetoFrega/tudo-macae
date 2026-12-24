@@ -3,9 +3,7 @@ import { click } from "../_helpers/click";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 import { installUserSession } from "../_helpers/auth/helpers/authentication";
-import { clearScriptedReplies, scriptReply } from "../_helpers/siteSearch";
-
-test.afterEach(clearScriptedReplies);
+import { scriptReply } from "../_helpers/siteSearch";
 
 test("no celular, a busca opera por teclado e mostra resultado e busca vazia sem rolagem horizontal", async ({ page, userCredentials }) => {
   const query = `busca móvel ${makeRandomString()}`;

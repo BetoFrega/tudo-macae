@@ -22,7 +22,7 @@ export function createClassifiedsOffersConsentStore(database: D1Database): Offer
   };
 }
 
-/** Account deletion calls this, like `deleteAccountFavorites`. */
+/** Removes the account's offers choice; the manual account deletion in `docs/agents/account-deletion.md` runs the same statement. */
 export async function deleteAccountOffersConsent(database: D1Database, userId: string) {
   await database.prepare("DELETE FROM classifieds_offers_consents WHERE user_id = ?").bind(userId).run();
 }

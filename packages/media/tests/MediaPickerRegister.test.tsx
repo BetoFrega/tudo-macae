@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { reportFailure } from "./uiFixtures";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
+import type { CreateMediaResult } from "../lib/mediaForm";
 import type { MediaOption } from "@tudomacae/media/options";
 import {
   articleImage,
@@ -118,7 +119,8 @@ describe("MediaPicker registering a new media", () => {
       success: false,
       error: "Não foi possível ler o acervo.",
     });
-    library.create.mockResolvedValueOnce({ success: true, mediaId: "media-new" });
+    const registration = Promise.withResolvers<CreateMediaResult>();
+    library.create.mockReturnValueOnce(registration.promise);
     const technicalMessage = "storage credential detail";
     reportFailure.mockClear();
     const { onSelectAction } = renderPicker(library, async () => {
@@ -128,6 +130,9 @@ describe("MediaPicker registering a new media", () => {
     await screen.findByRole("img", { name: prefeitura.alt });
     await fillNewMediaForm();
     await userEvent.click(screen.getByRole("button", { name: "Cadastrar e escolher" }));
+
+    await screen.findByRole("button", { name: "Cadastrando..." });
+    registration.resolve({ success: true, mediaId: "media-new" });
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("A mídia foi cadastrada, mas não foi possível carregá-la para seleção.");

@@ -7,18 +7,17 @@ const offerNoticePrice = 10;
 /** A Business sends at most one notice in any window of this length, counted from its last send. */
 export const offerNoticeInterval = 7 * 24 * 60 * 60 * 1000;
 /**
- * A spend whose delivery has not finished this long after it was recorded belongs to a request that
- * ended mid-delivery, and holds neither its points nor the week. It must exceed the longest request
- * that delivers: the web gives `offerNotices.send` 5 s (`packages/classifieds-client/client.ts`), and
- * the Worker stops when its caller disconnects.
+ * A spend whose delivery has not finished this long after it was recorded belongs to a delivery that
+ * stopped before recording its end, and holds neither its points nor the week. It must exceed the
+ * longest delivery: each message gets at most 2 s (`sendMail` in `apps/api-worker/index.ts`), and
+ * Cloudflare stops work that outlives the response 30 s after it.
  */
 export const offerNoticeDeliveryWindow = 60 * 1000;
 /**
  * The most messages one notice writes. Each message is one subrequest, and a Workers Paid invocation
  * allows 10,000 of them, shared with the D1 and account reads of the same request
  * (https://developers.cloudflare.com/workers/platform/limits/#subrequests): far above this, the send
- * fails midway with "Too many subrequests". Every message must also leave within the web's 5 s for
- * `offerNotices.send`.
+ * fails midway with "Too many subrequests".
  */
 export const offerNoticeRecipientLimit = 1000;
 
@@ -30,6 +29,8 @@ export interface OfferNoticeAd {
   ownerId: string;
   /** Active, fully published and not being deleted: the state in which the public page shows it. */
   published: boolean;
+  /** Moderation hid the Ad or its Business. The owner may not know of the hide, so only a neutral refusal says so. */
+  hidden: boolean;
   photoPath?: string | undefined;
 }
 
@@ -48,7 +49,7 @@ export interface OfferNoticeSpend {
   points: number;
   recipients: number;
   spentAt: number;
-  /** Set once delivery ends with at least one message accepted; absent while delivering or after a request ended mid-delivery. */
+  /** Set once delivery ends with at least one message that may have left; absent while delivering or after a delivery stopped before its end. */
   deliveredAt?: number | undefined;
 }
 
@@ -67,10 +68,10 @@ export interface BusinessOfferNoticeStore {
   spend(spend: OfferNoticeSpend, guard: { earned: number; notBefore: number }): Promise<boolean>;
   /** Removes a spend whose notice reached nobody, returning its points and its weekly slot. */
   refund(id: string): Promise<void>;
-  /** Marks the delivery finished, keeping how many messages the mail service accepted, so a repeated press reports that count. */
+  /** Marks the delivery finished, keeping how many messages may have left, so a repeated press reports that count. */
   finish(id: string, delivery: { recipients: number; deliveredAt: number }): Promise<void>;
-  /** Removes the Business's spends whose delivery never finished and that were recorded at or before `staleBefore`. */
-  releaseUnfinished(businessId: string, staleBefore: number): Promise<void>;
+  /** Removes the Business's spends whose delivery never finished and that were recorded at or before `staleBefore`, answering how many it removed. */
+  releaseUnfinished(businessId: string, staleBefore: number): Promise<number>;
 }
 
 export interface OfferNoticeMessage {
@@ -80,7 +81,8 @@ export interface OfferNoticeMessage {
   unsubscribeToken: string;
 }
 
-export type OfferNoticeRefusal = "no-recipients" | "insufficient-points" | "weekly-limit";
+/** `unavailable` is the neutral answer for an Ad or Business hidden by moderation: it never says why. */
+export type OfferNoticeRefusal = "unavailable" | "no-recipients" | "insufficient-points" | "weekly-limit";
 
 export interface OfferNoticeQuote {
   businessId: string;
@@ -97,13 +99,28 @@ export interface OfferNoticeQuote {
 }
 
 export type OfferNoticeResult =
-  /** `recipients` counts the messages the mail service accepted, and `failed` those it refused; a repeated press does not know `failed`. */
-  | { outcome: "sent"; businessId: string; recipients: number; failed?: number; balance: number; replayed: boolean }
+  /** The points are spent and the messages leave after the response; they return only if the mail service refuses every message. */
+  | { outcome: "sending"; recipients: number; balance: number }
+  /** A repeated press whose delivery ended: `recipients` counts the messages that may have left. */
+  | { outcome: "sent"; recipients: number; balance: number }
   | { outcome: "refused"; quote: OfferNoticeQuote }
-  /** No message was accepted, and the points were returned. `failed` is absent when the delivering request stopped before finishing. */
-  | { outcome: "undelivered"; failed?: number }
+  /** A repeated press whose delivery stopped before recording its end; the points were returned. */
+  | { outcome: "undelivered" }
   /** The same press is still delivering; repeating it later answers how it ended. */
   | { outcome: "pending" };
+
+/**
+ * How one notice's delivery ended. `uncertain` counts messages whose send was abandoned at its deadline:
+ * the mail service may still deliver them, so they keep the spend like accepted ones.
+ */
+export interface OfferNoticeDelivery {
+  businessId: string;
+  adId: string;
+  ownerId: string;
+  accepted: number;
+  uncertain: number;
+  refused: number;
+}
 
 /** Only an account that agreed to offers, with a confirmed address, other than the owner, receives the notice, up to the recipient limit. */
 function recipientsOf(candidates: OfferNoticeCandidate[], ownerId: string | undefined) {
@@ -111,7 +128,8 @@ function recipientsOf(candidates: OfferNoticeCandidate[], ownerId: string | unde
   return recipients.map(candidate => ({ to: candidate.email!, unsubscribeToken: candidate.consent!.unsubscribeToken }));
 }
 
-function refusalOf(quote: Omit<OfferNoticeQuote, "refusal">): OfferNoticeRefusal | undefined {
+function refusalOf(quote: Omit<OfferNoticeQuote, "refusal">, hidden: boolean): OfferNoticeRefusal | undefined {
+  if (hidden) return "unavailable";
   if (quote.recipients === 0) return "no-recipients";
   if (quote.nextAvailableAt !== undefined) return "weekly-limit";
   return quote.balance < quote.price ? "insufficient-points" : undefined;
@@ -121,12 +139,17 @@ export function createBusinessOfferNotices(dependencies: {
   store: BusinessOfferNoticeStore;
   /** The owner's referral progress, which credits referrals before it reports earned points and balance. */
   progress: { assess(businesses: AdvertiserProfileData[]): Promise<BusinessReferralProgress[]> };
-  deliver(message: OfferNoticeMessage): Promise<void>;
+  /** Resolves `uncertain` when the send was abandoned at its deadline, and rejects when the mail service refused the message. */
+  deliver(message: OfferNoticeMessage): Promise<"accepted" | "uncertain">;
+  /** Runs the delivery after the response where the runtime allows it, so a client that stops waiting does not stop it. */
+  afterResponse(delivery: Promise<OfferNoticeDelivery>): Promise<void>;
+  /** A delivery that stopped before recording its end was released; it may have sent messages. */
+  released(report: { businessId: string; spends: number }): void;
   now(): number;
 }) {
   const { store } = dependencies;
 
-  /** Only the owner of both the Ad and its Business, with the Ad published, reaches a notice; anything else is not found. */
+  /** Only the owner of both the Ad and its Business, with the Ad published, reaches a notice; anything else is not found. A moderation hide is refused, never not found. */
   async function owned(input: { adId: string; ownerId: string }) {
     const ad = await store.ad(input.adId);
     const business = ad && await store.business(ad.businessId);
@@ -134,8 +157,13 @@ export function createBusinessOfferNotices(dependencies: {
     return { ad, business };
   }
 
+  async function release(businessId: string) {
+    const spends = await store.releaseUnfinished(businessId, dependencies.now() - offerNoticeDeliveryWindow);
+    if (spends > 0) dependencies.released({ businessId, spends });
+  }
+
   async function assess(ad: OfferNoticeAd, business: AdvertiserProfileData) {
-    await store.releaseUnfinished(business.id, dependencies.now() - offerNoticeDeliveryWindow);
+    await release(business.id);
     const [[progress], candidates, lastSpentAt] = await Promise.all([
       dependencies.progress.assess([business]), store.favoriters(business.id), store.lastSpentAt(business.id),
     ]);
@@ -146,7 +174,7 @@ export function createBusinessOfferNotices(dependencies: {
       balance: progress!.balance, recipients: recipients.length,
       ...(nextAvailableAt !== undefined && nextAvailableAt > dependencies.now() ? { nextAvailableAt } : {}),
     };
-    const refusal = refusalOf(base);
+    const refusal = refusalOf(base, ad.hidden);
     return { quote: { ...base, ...(refusal ? { refusal } : {}) } as OfferNoticeQuote, recipients, earned: progress!.points };
   }
 
@@ -155,6 +183,19 @@ export function createBusinessOfferNotices(dependencies: {
     const spend = await store.findSpend(key);
     if (spend && spend.businessId !== businessId) throw new AdvertiserProfileAccessError("not-found");
     return spend;
+  }
+
+  /** Keeps the spend while any message may have left; only a notice the mail service refused entirely returns it. */
+  async function deliverAll(spend: OfferNoticeSpend, ad: OfferNoticeAd, business: AdvertiserProfileData, recipients: ReturnType<typeof recipientsOf>): Promise<OfferNoticeDelivery> {
+    const results = await Promise.allSettled(recipients.map(recipient => dependencies.deliver({
+      ...recipient, businessTitle: business.title, ad: { id: ad.id, title: ad.title, slug: ad.slug, photoPath: ad.photoPath },
+    })));
+    const count = (value: "accepted" | "uncertain") => results.filter(result => result.status === "fulfilled" && result.value === value).length;
+    const delivery = { businessId: business.id, adId: ad.id, ownerId: ad.ownerId, accepted: count("accepted"), uncertain: count("uncertain"), refused: results.filter(result => result.status === "rejected").length };
+    const mayHaveLeft = delivery.accepted + delivery.uncertain;
+    if (mayHaveLeft === 0) await store.refund(spend.id);
+    else await store.finish(spend.id, { recipients: mayHaveLeft, deliveredAt: dependencies.now() });
+    return delivery;
   }
 
   return {
@@ -166,18 +207,18 @@ export function createBusinessOfferNotices(dependencies: {
     /**
      * `idempotencyKey` names one press of the confirm button: repeating it never charges or sends twice.
      * A repeat while that press is still delivering answers pending; once its delivery window passes
-     * unfinished, the repeat returns the points and answers undelivered.
+     * unfinished, the repeat releases it and answers undelivered.
      */
     async send(input: { adId: string; ownerId: string; idempotencyKey: string }): Promise<OfferNoticeResult> {
       const { ad, business } = await owned(input);
       const earlier = await earlierSpend(input.idempotencyKey, business.id);
       if (earlier && earlier.deliveredAt === undefined) {
         if (earlier.spentAt > dependencies.now() - offerNoticeDeliveryWindow) return { outcome: "pending" };
-        await store.refund(earlier.id);
+        await release(business.id);
         return { outcome: "undelivered" };
       }
       const { quote, recipients, earned } = await assess(ad, business);
-      const replayed = (spend: OfferNoticeSpend): OfferNoticeResult => ({ outcome: "sent", businessId: business.id, recipients: spend.recipients, balance: quote.balance, replayed: true });
+      const replayed = (spend: OfferNoticeSpend): OfferNoticeResult => ({ outcome: "sent", recipients: spend.recipients, balance: quote.balance });
       if (earlier) return replayed(earlier);
       if (quote.refusal) return { outcome: "refused", quote };
       const spentAt = dependencies.now();
@@ -187,17 +228,8 @@ export function createBusinessOfferNotices(dependencies: {
         if (concurrent) return concurrent.deliveredAt === undefined ? { outcome: "pending" } : replayed(concurrent);
         return { outcome: "refused", quote: (await assess(ad, business)).quote };
       }
-      const delivered = await Promise.allSettled(recipients.map(recipient => dependencies.deliver({
-        ...recipient, businessTitle: business.title, ad: { id: ad.id, title: ad.title, slug: ad.slug, photoPath: ad.photoPath },
-      })));
-      const accepted = delivered.filter(result => result.status === "fulfilled").length;
-      const failed = recipients.length - accepted;
-      if (accepted === 0) {
-        await store.refund(spend.id);
-        return { outcome: "undelivered", failed };
-      }
-      await store.finish(spend.id, { recipients: accepted, deliveredAt: dependencies.now() });
-      return { outcome: "sent", businessId: business.id, recipients: accepted, failed, balance: Math.max(0, quote.balance - offerNoticePrice), replayed: false };
+      await dependencies.afterResponse(deliverAll(spend, ad, business, recipients));
+      return { outcome: "sending", recipients: recipients.length, balance: Math.max(0, quote.balance - offerNoticePrice) };
     },
   };
 }

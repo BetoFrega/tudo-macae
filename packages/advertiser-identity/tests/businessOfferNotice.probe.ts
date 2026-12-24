@@ -2,12 +2,19 @@ import { strict as assert } from "node:assert";
 import type { createBusinessOfferNotices } from "../businessOfferNotice";
 export async function run(module: { createBusinessOfferNotices: typeof createBusinessOfferNotices }) {
   const business = { id: "business", title: "Negócio", userId: "owner", description: "", contacts: [], createdAt: 1, updatedAt: 1 };
-  const ad = { id: "ad", title: "Anúncio", slug: "anuncio", businessId: "business", ownerId: "owner", published: true };
+  const ad = { id: "ad", title: "Anúncio", slug: "anuncio", businessId: "business", ownerId: "owner", published: true, hidden: false };
   const sent: string[] = [];
   const notices = module.createBusinessOfferNotices({
     now: () => 1,
     progress: { assess: async () => [{ businessId: "business", hasWhatsapp: true, hasPublishedAd: true, validReferrals: 1, points: 10, balance: 10 }] },
-    deliver: async (message) => { sent.push(message.to); },
+    deliver: async (message) => {
+      sent.push(message.to);
+      return "accepted" as const;
+    },
+    afterResponse: async (delivery) => {
+      await delivery;
+    },
+    released: () => {},
     store: {
       ad: async () => ad,
       business: async () => business,
@@ -17,10 +24,10 @@ export async function run(module: { createBusinessOfferNotices: typeof createBus
       spend: async () => true,
       refund: async () => undefined,
       finish: async () => undefined,
-      releaseUnfinished: async () => undefined,
+      releaseUnfinished: async () => 0,
     },
   });
   assert.equal((await notices.quote({ adId: "ad", ownerId: "owner" })).recipients, 1);
-  assert.equal((await notices.send({ adId: "ad", ownerId: "owner", idempotencyKey: "k" })).outcome, "sent");
+  assert.equal((await notices.send({ adId: "ad", ownerId: "owner", idempotencyKey: "k" })).outcome, "sending");
   assert.deepEqual(sent, ["fan@example.test"]);
 }

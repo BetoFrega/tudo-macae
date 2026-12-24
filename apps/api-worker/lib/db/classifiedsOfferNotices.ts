@@ -11,11 +11,8 @@ const spend = (row: SpendRow): OfferNoticeSpend => ({
   ...(row.delivered_at === null ? {} : { deliveredAt: row.delivered_at }),
 });
 
-/** The public listing's conditions; a moderation hide on the Ad or on its Business keeps a notice from sending it. */
-function announceable(ad: ReturnType<typeof data>, businessModeration: unknown) {
-  return ad.status === "active" && (ad.publicationState ?? "published") === "published" && ad.deleting !== true
-    && ad.moderation === undefined && businessModeration === undefined;
-}
+/** The public listing's conditions, apart from moderation, which the notice refuses without saying why. */
+const published = (ad: ReturnType<typeof data>) => ad.status === "active" && (ad.publicationState ?? "published") === "published" && ad.deleting !== true;
 
 export function createClassifiedsOfferNoticeStore(dependencies: { persistence: ClassifiedsPersistence; database: D1Database; accounts: ContactableAccounts }): BusinessOfferNoticeStore {
   const { database, persistence } = dependencies;
@@ -28,7 +25,7 @@ export function createClassifiedsOfferNoticeStore(dependencies: { persistence: C
       const photo = ad.images.filter(image => image.pending !== true).sort((left, right) => left.order - right.order)[0];
       return {
         id: ad.id, title: ad.title, slug: ad.slug, businessId: ad.advertiserProfileId ?? "", ownerId: ad.userId,
-        published: announceable(ad, business?.body.moderation),
+        published: published(ad), hidden: ad.moderation !== undefined || business?.body.moderation !== undefined,
         photoPath: photo?.path,
       };
     },
@@ -76,7 +73,8 @@ export function createClassifiedsOfferNoticeStore(dependencies: { persistence: C
       await database.prepare("UPDATE classifieds_point_spends SET recipients = ?, delivered_at = ? WHERE id = ?").bind(delivery.recipients, delivery.deliveredAt, id).run();
     },
     async releaseUnfinished(businessId, staleBefore) {
-      await database.prepare("DELETE FROM classifieds_point_spends WHERE business_id = ? AND delivered_at IS NULL AND spent_at <= ?").bind(businessId, staleBefore).run();
+      const { results } = await database.prepare("DELETE FROM classifieds_point_spends WHERE business_id = ? AND delivered_at IS NULL AND spent_at <= ? RETURNING id").bind(businessId, staleBefore).all();
+      return results.length;
     },
   };
 }

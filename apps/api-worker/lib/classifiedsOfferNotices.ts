@@ -1,16 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { AdvertiserProfileAccessError } from "@tudomacae/advertiser-identity/advertiserProfiles";
-import { createBusinessOfferNotices } from "@tudomacae/advertiser-identity/businessOfferNotice";
+import { createBusinessOfferNotices, type OfferNoticeDelivery } from "@tudomacae/advertiser-identity/businessOfferNotice";
 import type { BusinessReferralProgress } from "@tudomacae/advertiser-identity/businessReferral";
 import { createOffersConsent } from "@tudomacae/advertiser-identity/offersConsent";
 import type { AdvertiserProfileData } from "@tudomacae/advertiser-identity/model";
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import type { BusinessClaimMail } from "./businessClaimMail";
 import { offerNoticeMail } from "./businessOfferNoticeMail";
+import { afterResponse, type WaitUntil } from "./afterResponse";
 import type { ClassifiedsActor } from "./classifiedsCapabilities";
 import { createClassifiedsOfferNoticeStore, type ContactableAccounts } from "./db/classifiedsOfferNotices";
 import { createClassifiedsOffersConsentStore } from "./db/classifiedsOffersConsents";
+import { MailDeliveryDeadline } from "./mailDeliveryDeadline";
 import type { OfferEvent } from "./offerEvents";
 
 const adInput = z.strictObject({ adId: z.string().min(1).max(128) });
@@ -26,6 +28,7 @@ export function createClassifiedsOfferNotices(dependencies: {
   pointsStoreReleased?: (() => Promise<boolean>) | undefined;
   contactableAccounts?: ContactableAccounts | undefined; sendMail?: ((mail: BusinessClaimMail) => Promise<void>) | undefined; publicOrigin?: string | undefined;
   recordOfferEvent(event: OfferEvent): void;
+  waitUntil?: WaitUntil | undefined;
   environment?: string | undefined; release?: string | undefined; correlationId: string;
 }) {
   function database() {
@@ -51,7 +54,15 @@ export function createClassifiedsOfferNotices(dependencies: {
     return createBusinessOfferNotices({
       store: createClassifiedsOfferNoticeStore({ persistence: dependencies.persistence, database: database(), accounts }),
       progress: dependencies.progress, now: dependencies.now,
-      deliver: message => sendMail(offerNoticeMail(message, publicOrigin)),
+      deliver: message => sendMail(offerNoticeMail(message, publicOrigin)).then(
+        () => "accepted" as const,
+        (error: unknown) => (error instanceof MailDeliveryDeadline ? "uncertain" as const : Promise.reject(error)),
+      ),
+      afterResponse: delivery => afterResponse(dependencies.waitUntil, delivery.then(delivered, (error: unknown) => {
+        report({ severity: "ERROR", outcome: "failed", reason: "unrecorded", error: error instanceof Error ? error.name : "unknown" }, console.error);
+      })),
+      // The delivery may have sent messages before it stopped; only this count shows how often that happens.
+      released: ({ businessId, spends }) => report({ severity: "WARNING", outcome: "released", businessId, spends }, console.warn),
     });
   }
   const report = (fields: Record<string, unknown>, log = console.info) => log(JSON.stringify({
@@ -59,22 +70,21 @@ export function createClassifiedsOfferNotices(dependencies: {
     release: dependencies.release ?? "unknown", correlationId: dependencies.correlationId, ...fields,
   }));
 
+  function delivered({ businessId, adId, ownerId, accepted, uncertain, refused }: OfferNoticeDelivery) {
+    const counts = { businessId, candidates: accepted + uncertain + refused, accepted, uncertain, failed: refused };
+    // Every message refused: the spend was returned, so the owner can try again.
+    if (accepted + uncertain === 0) return report({ severity: "ERROR", outcome: "failed", ...counts }, console.error);
+    if (uncertain > 0) report({ severity: "WARNING", outcome: "uncertain", ...counts }, console.warn);
+    else if (refused > 0) report({ severity: "WARNING", outcome: "partially_sent", ...counts }, console.warn);
+    else report({ outcome: "sent", ...counts });
+    dependencies.recordOfferEvent({ name: "business_offer_notice_sent", actorId: ownerId, businessId, adId, recipients: accepted + uncertain });
+  }
+
   async function send(input: unknown, actor: ClassifiedsActor) {
     const { adId, idempotencyKey } = sendInput.parse(input);
     const result = await notices().send({ adId, idempotencyKey, ownerId: actor.uid });
-    if (result.outcome === "sent" && !result.replayed) {
-      const failed = result.failed ?? 0;
-      const counts = { businessId: result.businessId, candidates: result.recipients + failed, accepted: result.recipients, failed };
-      if (failed > 0) report({ severity: "WARNING", outcome: "partially_sent", ...counts }, console.warn);
-      else report({ outcome: "sent", ...counts });
-      dependencies.recordOfferEvent({ name: "business_offer_notice_sent", actorId: actor.uid, businessId: result.businessId, adId, recipients: result.recipients });
-    }
-    else if (result.outcome === "refused") report({ outcome: "refused", reason: result.quote.refusal });
+    if (result.outcome === "refused") report({ outcome: "refused", reason: result.quote.refusal });
     else if (result.outcome === "pending") report({ outcome: "pending" });
-    // No message was accepted, or the request that delivered stopped before finishing; the spend was returned, so the owner can try again.
-    else if (result.outcome === "undelivered") {
-      report({ severity: "ERROR", outcome: "failed", ...(result.failed === undefined ? { reason: "unfinished" } : { candidates: result.failed, accepted: 0, failed: result.failed }) }, console.error);
-    }
     return result;
   }
 

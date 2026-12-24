@@ -17,6 +17,7 @@ import { blogPublicFailureRoute, blogPublicUnavailableMessage } from "./lib/blog
 import type { AuthenticationMail, WorkerDependencies } from "./lib/workerDependencies";
 import type { HumanChallengeUnavailable } from "./lib/humanChallenge";
 import { createOfferEvents } from "./lib/offerEvents";
+import { MailDeliveryDeadline } from "./lib/mailDeliveryDeadline";
 
 type Diagnostics = ReturnType<typeof createAuthenticationDiagnostics>;
 /** Mutable per-request outcome shared by the handler, its dependencies and late runtime proofs. */
@@ -254,7 +255,7 @@ export function createApiWorker(dependencies: WorkerDependencies = {}) {
                 ? dependencies.sendMail(mail, environment)
                 : environment.EMAIL.send(mail),
               new Promise<never>((_, reject) => {
-                timer = setTimeout(() => reject(new Error("Email delivery deadline")), budget);
+                timer = setTimeout(() => reject(new MailDeliveryDeadline()), budget);
               }),
             ]);
           }

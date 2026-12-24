@@ -7,6 +7,7 @@ import { isAdImagePath } from "@tudomacae/ads/imagePath";
 import { adImageCleanupJobId } from "@tudomacae/ads/imageCleanupJob";
 import { createClassifiedsTransfer } from "@tudomacae/classifieds-persistence/transfer";
 import { measureReturnedBytes } from "./returnedBytes";
+import { MailDeliveryDeadline } from "../lib/mailDeliveryDeadline";
 
 const codec = createClassifiedsRecordCodec();
 const artifactIndex = createClassifiedsArtifactIndex({ ownsImagePath: isAdImagePath, cleanupJobId: adImageCleanupJobId });
@@ -27,6 +28,8 @@ const inputSchema = z.object({
   accounts: z.array(z.object({ uid: z.string(), email: z.string(), emailVerified: z.boolean() })).default([]),
   /** Addresses the fake mail service refuses. */
   refusedMail: z.array(z.string()).default([]),
+  /** Addresses whose send the Worker abandons at its deadline. */
+  lateMail: z.array(z.string()).default([]),
 });
 
 type FixtureInput = z.infer<typeof inputSchema>;
@@ -55,6 +58,7 @@ async function runCapability({ input, store, env, mails, events }: FixtureContex
     pointsStoreReleased: async () => input.pointsStoreReleased, publicOrigin: "https://www.tudomacae.test", recordOfferEvent: event => events.push(event),
     sendMail: async (mail) => {
       if (input.refusedMail.includes(mail.to)) throw new Error("fixture-mail-refused");
+      if (input.lateMail.includes(mail.to)) throw new MailDeliveryDeadline();
       mails.push(mail);
     },
     contactableAccounts: async ids => new Map(input.accounts.filter(account => ids.includes(account.uid)).map(account => [account.uid, account])) });

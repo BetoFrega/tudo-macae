@@ -1,17 +1,20 @@
 import { describe, expect, test } from "vitest";
-import { createBusinessOfferNotices, offerNoticeDeliveryWindow, offerNoticeInterval, offerNoticeRecipientLimit, type OfferNoticeCandidate, type OfferNoticeMessage, type OfferNoticeSpend } from "../businessOfferNotice";
+import { createBusinessOfferNotices, offerNoticeDeliveryWindow, offerNoticeInterval, offerNoticeRecipientLimit, type OfferNoticeCandidate, type OfferNoticeDelivery, type OfferNoticeMessage, type OfferNoticeSpend } from "../businessOfferNotice";
 import { createOffersConsent, type OffersConsent } from "../offersConsent";
 import type { AdvertiserProfileData } from "../model";
 
 const day = 24 * 60 * 60 * 1000;
 const start = Date.UTC(2026, 11, 23, 15);
 const bolos: AdvertiserProfileData = { id: "bolos", userId: "ana", title: "Bolos da Ana", description: "", contacts: [], createdAt: 1, updatedAt: 1 };
-const ad = { id: "bolo-de-pote", title: "Bolo de pote", slug: "bolo-de-pote", businessId: "bolos", ownerId: "ana", published: true, photoPath: "ad-images/bolo.jpg" };
+const ad = { id: "bolo-de-pote", title: "Bolo de pote", slug: "bolo-de-pote", businessId: "bolos", ownerId: "ana", published: true, hidden: false, photoPath: "ad-images/bolo.jpg" };
 const consented = (userId: string, email = `${userId}@example.test`): OfferNoticeCandidate => ({ userId, email, emailVerified: true, consent: { granted: true, unsubscribeToken: `token-${userId}` } });
 
-function notices(options: { earned?: number; favoriters?: OfferNoticeCandidate[]; failing?: string[]; stalled?: boolean } = {}) {
+function notices(options: { earned?: number; favoriters?: OfferNoticeCandidate[]; failing?: string[]; late?: string[]; stalled?: boolean } = {}) {
   const spends = new Map<string, OfferNoticeSpend>();
   const sent: OfferNoticeMessage[] = [];
+  // Like `waitUntil`: the press answers before delivery ends.
+  const deliveries: Promise<OfferNoticeDelivery>[] = [];
+  const released: { businessId: string; spends: number }[] = [];
   let now = start;
   const earned = options.earned ?? 20;
   const spent = () => [...spends.values()].reduce((sum, spend) => sum + spend.points, 0);
@@ -22,10 +25,16 @@ function notices(options: { earned?: number; favoriters?: OfferNoticeCandidate[]
       // A Worker that stops mid-delivery never comes back to finish the spend.
       if (options.stalled) await new Promise(() => {});
       if (options.failing?.includes(message.to)) throw new Error("refused");
+      if (options.late?.includes(message.to)) return "uncertain";
       sent.push(message);
+      return "accepted";
     },
+    afterResponse: async (delivery) => {
+      deliveries.push(delivery);
+    },
+    released: report => released.push(report),
     store: {
-      ad: async id => (id === ad.id ? ad : id === "paused" ? { ...ad, id, published: false } : null),
+      ad: async id => (id === ad.id ? ad : id === "paused" ? { ...ad, id, published: false } : id === "hidden" ? { ...ad, id, hidden: true } : null),
       business: async id => (id === "bolos" ? bolos : null),
       favoriters: async () => options.favoriters ?? [consented("bia"), consented("caio")],
       lastSpentAt: async () => Math.max(...[...spends.values()].map(spend => spend.spentAt)) || undefined,
@@ -42,13 +51,13 @@ function notices(options: { earned?: number; favoriters?: OfferNoticeCandidate[]
         spends.set(id, { ...spends.get(id)!, ...delivery });
       },
       releaseUnfinished: async (businessId, staleBefore) => {
-        for (const spend of spends.values()) {
-          if (spend.businessId === businessId && spend.deliveredAt === undefined && spend.spentAt <= staleBefore) spends.delete(spend.id);
-        }
+        const stale = [...spends.values()].filter(spend => spend.businessId === businessId && spend.deliveredAt === undefined && spend.spentAt <= staleBefore);
+        for (const spend of stale) spends.delete(spend.id);
+        return stale.length;
       },
     },
   });
-  return { module: subject, sent, spends, later: (ms: number) => (now += ms) };
+  return { module: subject, sent, spends, released, delivered: () => Promise.all(deliveries), later: (ms: number) => (now += ms) };
 }
 
 const owner = { adId: ad.id, ownerId: "ana" };
@@ -60,22 +69,24 @@ describe("new-ad notice", () => {
   });
 
   test("writes once to each account that agreed, confirmed its address and is not the owner, and charges 10 points", async () => {
-    const { module, sent, spends } = notices({ favoriters: [
+    const { module, sent, spends, delivered } = notices({ favoriters: [
       consented("bia"),
       consented("ana"),
       { ...consented("caio"), emailVerified: false },
       { ...consented("duda"), consent: { granted: false, unsubscribeToken: "token-duda" } },
       { userId: "edu", email: "edu@example.test", emailVerified: true },
     ] });
-    expect(await module.send({ ...owner, idempotencyKey: "press-1" })).toEqual({ outcome: "sent", businessId: "bolos", recipients: 1, failed: 0, balance: 10, replayed: false });
+    expect(await module.send({ ...owner, idempotencyKey: "press-1" })).toEqual({ outcome: "sending", recipients: 1, balance: 10 });
+    expect(await delivered()).toEqual([{ businessId: "bolos", adId: ad.id, ownerId: "ana", accepted: 1, uncertain: 0, refused: 0 }]);
     expect(sent).toEqual([{ to: "bia@example.test", unsubscribeToken: "token-bia", businessTitle: "Bolos da Ana", ad: { id: ad.id, title: "Bolo de pote", slug: "bolo-de-pote", photoPath: "ad-images/bolo.jpg" } }]);
     expect([...spends.values()]).toEqual([{ id: "press-1", businessId: "bolos", adId: ad.id, points: 10, recipients: 1, spentAt: start, deliveredAt: start }]);
   });
 
   test("repeating the same press neither charges nor writes again", async () => {
-    const { module, sent, spends } = notices();
+    const { module, sent, spends, delivered } = notices();
     await module.send({ ...owner, idempotencyKey: "press-1" });
-    expect(await module.send({ ...owner, idempotencyKey: "press-1" })).toEqual({ outcome: "sent", businessId: "bolos", recipients: 2, balance: 10, replayed: true });
+    await delivered();
+    expect(await module.send({ ...owner, idempotencyKey: "press-1" })).toEqual({ outcome: "sent", recipients: 2, balance: 10 });
     expect(sent).toHaveLength(2);
     expect(spends.size).toBe(1);
   });
@@ -86,7 +97,7 @@ describe("new-ad notice", () => {
     later(6 * day);
     expect(await module.send({ ...owner, idempotencyKey: "press-2" })).toEqual({ outcome: "refused", quote: expect.objectContaining({ refusal: "weekly-limit", nextAvailableAt: start + offerNoticeInterval, balance: 20 }) });
     later(day);
-    expect(await module.send({ ...owner, idempotencyKey: "press-3" })).toMatchObject({ outcome: "sent", balance: 10 });
+    expect(await module.send({ ...owner, idempotencyKey: "press-3" })).toMatchObject({ outcome: "sending", balance: 10 });
   });
 
   test("refuses without charging when the balance is short or nobody would receive it", async () => {
@@ -97,43 +108,54 @@ describe("new-ad notice", () => {
     expect(empty.spends.size).toBe(0);
   });
 
-  test("returns the points when no message was accepted", async () => {
-    const { module, spends } = notices({ favoriters: [consented("bia")], failing: ["bia@example.test"] });
-    expect(await module.send({ ...owner, idempotencyKey: "k" })).toEqual({ outcome: "undelivered", failed: 1 });
+  test("returns the points only when the mail service refused every message", async () => {
+    const { module, spends, delivered } = notices({ favoriters: [consented("bia")], failing: ["bia@example.test"] });
+    expect(await module.send({ ...owner, idempotencyKey: "k" })).toEqual({ outcome: "sending", recipients: 1, balance: 10 });
+    expect(await delivered()).toEqual([expect.objectContaining({ accepted: 0, uncertain: 0, refused: 1 })]);
     expect(spends.size).toBe(0);
   });
 
-  test("a repeated press reports only the messages the mail service accepted", async () => {
-    const { module } = notices({ failing: ["caio@example.test"] });
-    expect(await module.send({ ...owner, idempotencyKey: "k" })).toMatchObject({ outcome: "sent", recipients: 1, failed: 1 });
-    expect(await module.send({ ...owner, idempotencyKey: "k" })).toMatchObject({ outcome: "sent", recipients: 1, replayed: true });
+  test("keeps the points and the week when a message was abandoned at its deadline, since it may still arrive", async () => {
+    const { module, spends, delivered } = notices({ favoriters: [consented("bia"), consented("caio")], failing: ["caio@example.test"], late: ["bia@example.test"] });
+    await module.send({ ...owner, idempotencyKey: "k" });
+    expect(await delivered()).toEqual([expect.objectContaining({ accepted: 0, uncertain: 1, refused: 1 })]);
+    expect([...spends.values()]).toEqual([expect.objectContaining({ id: "k", recipients: 1, deliveredAt: start })]);
+    expect(await module.quote(owner)).toMatchObject({ balance: 10, refusal: "weekly-limit" });
+  });
+
+  test("a repeated press reports only the messages that may have left", async () => {
+    const { module, delivered } = notices({ failing: ["caio@example.test"] });
+    await module.send({ ...owner, idempotencyKey: "k" });
+    await delivered();
+    expect(await module.send({ ...owner, idempotencyKey: "k" })).toEqual({ outcome: "sent", recipients: 1, balance: 10 });
   });
 
   test("a press repeated while its delivery is unfinished is not reported as sent, and after the delivery window gets its points back", async () => {
-    const { module, sent, spends, later } = notices({ stalled: true });
-    void module.send({ ...owner, idempotencyKey: "k" });
-    await new Promise(resolve => setTimeout(resolve, 0));
+    const { module, sent, spends, released, later } = notices({ stalled: true });
+    expect(await module.send({ ...owner, idempotencyKey: "k" })).toEqual({ outcome: "sending", recipients: 2, balance: 10 });
     expect(await module.send({ ...owner, idempotencyKey: "k" })).toEqual({ outcome: "pending" });
     later(offerNoticeDeliveryWindow);
     expect(await module.send({ ...owner, idempotencyKey: "k" })).toEqual({ outcome: "undelivered" });
     expect(sent).toEqual([]);
     expect(spends.size).toBe(0);
+    expect(released).toEqual([{ businessId: "bolos", spends: 1 }]);
   });
 
   test("a delivery that never finished holds neither the points nor the week for a new press", async () => {
     const stalled = notices({ stalled: true });
-    void stalled.module.send({ ...owner, idempotencyKey: "lost" });
-    await new Promise(resolve => setTimeout(resolve, 0));
+    await stalled.module.send({ ...owner, idempotencyKey: "lost" });
     expect(await stalled.module.quote(owner)).toMatchObject({ balance: 10, refusal: "weekly-limit" });
     stalled.later(offerNoticeDeliveryWindow);
     expect(await stalled.module.quote(owner)).toEqual({ businessId: "bolos", businessTitle: "Bolos da Ana", adId: ad.id, adTitle: "Bolo de pote", price: 10, balance: 20, recipients: 2 });
+    expect(stalled.released).toEqual([{ businessId: "bolos", spends: 1 }]);
   });
 
   test("writes to at most the recipient limit in one notice", async () => {
     const favoriters = Array.from({ length: offerNoticeRecipientLimit + 1 }, (_, index) => consented(`fan-${index}`));
-    const { module, sent } = notices({ favoriters });
+    const { module, sent, delivered } = notices({ favoriters });
     expect(await module.quote(owner)).toMatchObject({ recipients: 1000 });
-    expect(await module.send({ ...owner, idempotencyKey: "k" })).toMatchObject({ outcome: "sent", recipients: 1000, failed: 0 });
+    expect(await module.send({ ...owner, idempotencyKey: "k" })).toMatchObject({ outcome: "sending", recipients: 1000 });
+    await delivered();
     expect(sent.map(message => message.to)).toEqual(favoriters.slice(0, 1000).map(fan => fan.email));
   });
 
@@ -141,6 +163,14 @@ describe("new-ad notice", () => {
     const { module } = notices();
     await expect(module.quote({ adId: "paused", ownerId: "ana" })).rejects.toMatchObject({ reason: "not-found" });
     await expect(module.quote({ adId: ad.id, ownerId: "bia" })).rejects.toMatchObject({ reason: "not-found" });
+  });
+
+  test("refuses an Ad hidden by moderation without saying why, before charging or writing", async () => {
+    const { module, sent, spends } = notices();
+    expect(await module.quote({ adId: "hidden", ownerId: "ana" })).toMatchObject({ adId: "hidden", refusal: "unavailable" });
+    expect(await module.send({ adId: "hidden", ownerId: "ana", idempotencyKey: "k" })).toEqual({ outcome: "refused", quote: expect.objectContaining({ refusal: "unavailable" }) });
+    expect(sent).toEqual([]);
+    expect(spends.size).toBe(0);
   });
 });
 

@@ -34,14 +34,14 @@ test("a notice charges 10 points once per press, reaches only consenting confirm
 
   const key = crypto.randomUUID();
   const sent = await capability("offerNotices.send", { adId: "bolo", idempotencyKey: key }, { ...owner, accounts });
-  expect(sent.value).toEqual({ outcome: "sent", businessId: "bolos", recipients: 1, failed: 0, balance: 10, replayed: false });
+  expect(sent.value).toEqual({ outcome: "sending", recipients: 1, balance: 10 });
   expect(sent.mails).toEqual([expect.objectContaining({ to: "bia@example.test", subject: "Novidade de Bolos da Ana: Bolo de pote" })]);
   expect(String(sent.mails![0]!.text)).toContain("https://www.tudomacae.test/anuncio/bolo/bolo-de-pote?utm_source=aviso-favoritos&utm_medium=email");
   expect(String(sent.mails![0]!.html)).toContain("https://www.tudomacae.test/api/classifieds/photos/public/ad-images%2Fbolo%2Fphoto.jpg?w=640");
   expect(sent.events).toEqual([{ name: "business_offer_notice_sent", actorId: "owner", businessId: "bolos", adId: "bolo", recipients: 1 }]);
 
   const repeated = await capability("offerNotices.send", { adId: "bolo", idempotencyKey: key }, { ...owner, accounts });
-  expect(repeated.value).toMatchObject({ outcome: "sent", replayed: true, balance: 10 });
+  expect(repeated.value).toEqual({ outcome: "sent", recipients: 1, balance: 10 });
   expect(repeated.mails).toEqual([]);
   expect((await (await classifiedsDatabase()).prepare("SELECT business_id, ad_id, points, recipients, spent_at, delivered_at FROM classifieds_point_spends").all()).results)
     .toEqual([{ business_id: "bolos", ad_id: "bolo", points: 10, recipients: 1, spent_at: now, delivered_at: now }]);
@@ -49,14 +49,16 @@ test("a notice charges 10 points once per press, reaches only consenting confirm
   const blocked = await capability("offerNotices.send", { adId: "bolo", idempotencyKey: crypto.randomUUID() }, { ...owner, accounts, now: now + 6 * day });
   expect(blocked.value).toMatchObject({ outcome: "refused", quote: { refusal: "weekly-limit", nextAvailableAt: now + 7 * day, balance: 10 } });
   expect(blocked.mails).toEqual([]);
-  expect((await capability("offerNotices.send", { adId: "bolo", idempotencyKey: crypto.randomUUID() }, { ...owner, accounts, now: now + 7 * day })).value).toMatchObject({ outcome: "sent", balance: 0 });
+  expect((await capability("offerNotices.send", { adId: "bolo", idempotencyKey: crypto.randomUUID() }, { ...owner, accounts, now: now + 7 * day })).value).toMatchObject({ outcome: "sending", balance: 0 });
   expect(quote.parse((await capability("offerNotices.quote", { adId: "bolo" }, { ...owner, accounts, now: now + 15 * day })).value)).toMatchObject({ balance: 0, refusal: "insufficient-points" });
 });
 
 test("a notice the mail service refused entirely returns its points and week in D1", async () => {
   await seedStore();
   const refused = await capability("offerNotices.send", { adId: "bolo", idempotencyKey: crypto.randomUUID() }, { ...owner, accounts, refusedMail: ["bia@example.test"] });
-  expect(refused.value).toEqual({ outcome: "undelivered", failed: 1 });
+  expect(refused.value).toEqual({ outcome: "sending", recipients: 1, balance: 10 });
+  expect(refused.logs!.filter(log => log.event === "business_offer_notice")).toEqual([expect.objectContaining({ severity: "ERROR", outcome: "failed", businessId: "bolos", candidates: 1, accepted: 0, uncertain: 0, failed: 1 })]);
+  expect(refused.events).toEqual([]);
   expect(await (await classifiedsDatabase()).prepare("SELECT count(*) AS spends FROM classifieds_point_spends").first()).toEqual({ spends: 0 });
   expect(quote.parse((await capability("offerNotices.quote", { adId: "bolo" }, { ...owner, accounts })).value))
     .toEqual({ businessId: "bolos", businessTitle: "Bolos da Ana", adId: "bolo", adTitle: "Bolo de pote", price: 10, balance: 20, recipients: 1 });
@@ -66,16 +68,27 @@ test("a notice that only part of the mail service accepted logs how many failed,
   await seedStore();
   const confirmed = accounts.map(account => ({ ...account, emailVerified: true }));
   const sent = await capability("offerNotices.send", { adId: "bolo", idempotencyKey: crypto.randomUUID() }, { ...owner, accounts: confirmed, refusedMail: ["caio@example.test"] });
-  expect(sent.value).toEqual({ outcome: "sent", businessId: "bolos", recipients: 1, failed: 1, balance: 10, replayed: false });
+  expect(sent.value).toEqual({ outcome: "sending", recipients: 2, balance: 10 });
   const notice = sent.logs!.filter(log => log.event === "business_offer_notice");
-  expect(notice).toEqual([expect.objectContaining({ severity: "WARNING", outcome: "partially_sent", businessId: "bolos", candidates: 2, accepted: 1, failed: 1 })]);
+  expect(notice).toEqual([expect.objectContaining({ severity: "WARNING", outcome: "partially_sent", businessId: "bolos", candidates: 2, accepted: 1, uncertain: 0, failed: 1 })]);
   expect(JSON.stringify(notice)).not.toContain("@example.test");
+});
+
+test("a message abandoned at its deadline may still arrive, so the notice keeps its points and week", async () => {
+  await seedStore();
+  const key = crypto.randomUUID();
+  const late = await capability("offerNotices.send", { adId: "bolo", idempotencyKey: key }, { ...owner, accounts, lateMail: ["bia@example.test"] });
+  expect(late.value).toEqual({ outcome: "sending", recipients: 1, balance: 10 });
+  expect(late.logs!.filter(log => log.event === "business_offer_notice")).toEqual([expect.objectContaining({ severity: "WARNING", outcome: "uncertain", businessId: "bolos", candidates: 1, accepted: 0, uncertain: 1, failed: 0 })]);
+  expect((await (await classifiedsDatabase()).prepare("SELECT recipients, delivered_at FROM classifieds_point_spends").all()).results).toEqual([{ recipients: 1, delivered_at: now }]);
+  expect((await capability("offerNotices.send", { adId: "bolo", idempotencyKey: key }, { ...owner, accounts })).value).toEqual({ outcome: "sent", recipients: 1, balance: 10 });
+  expect(quote.parse((await capability("offerNotices.quote", { adId: "bolo" }, { ...owner, accounts })).value)).toMatchObject({ balance: 10, refusal: "weekly-limit" });
 });
 
 test("two different presses racing in the same week charge once", async () => {
   await seedStore();
   const presses = await Promise.all([crypto.randomUUID(), crypto.randomUUID()].map(key => capability("offerNotices.send", { adId: "bolo", idempotencyKey: key }, { ...owner, accounts })));
-  expect(presses.map(press => z.object({ outcome: z.string() }).loose().parse(press.value).outcome).sort()).toEqual(["refused", "sent"]);
+  expect(presses.map(press => z.object({ outcome: z.string() }).loose().parse(press.value).outcome).sort()).toEqual(["refused", "sending"]);
   expect((await (await classifiedsDatabase()).prepare("SELECT count(*) AS spends FROM classifieds_point_spends").first())).toEqual({ spends: 1 });
 });
 
@@ -93,6 +106,7 @@ test("a press whose delivery never finished is never reported as sent, and after
   const undelivered = await capability("offerNotices.send", { adId: "bolo", idempotencyKey: replayed }, { ...owner, accounts, now: now + minute });
   expect(undelivered.value).toEqual({ outcome: "undelivered" });
   expect(undelivered.mails).toEqual([]);
+  expect(undelivered.logs!.filter(log => log.event === "business_offer_notice")).toEqual([expect.objectContaining({ severity: "WARNING", outcome: "released", businessId: "bolos", spends: 2 })]);
   expect(quote.parse((await capability("offerNotices.quote", { adId: "bolo" }, { ...owner, accounts, now: now + minute })).value))
     .toEqual({ businessId: "bolos", businessTitle: "Bolos da Ana", adId: "bolo", adTitle: "Bolo de pote", price: 10, balance: 20, recipients: 1 });
   expect(await database.prepare("SELECT count(*) AS spends FROM classifieds_point_spends").first()).toEqual({ spends: 0 });
@@ -117,17 +131,21 @@ test("the points store is closed with its flag off, to visitors and to other acc
   expect((await (await classifiedsDatabase()).prepare("SELECT granted, source, changed_at FROM classifieds_offers_consents WHERE user_id = 'bia'").first())).toEqual({ granted: 0, source: "email-link", changed_at: now });
 });
 
-test("an Ad or a Business hidden by moderation cannot be announced", async () => {
+test("an Ad or a Business hidden by moderation, even under a withheld notice, gets a neutral refusal that spends nothing", async () => {
   await seedStore();
   const hidden = { hiddenAt: now, rule: "misleading", reason: "Preço falso" };
   const listed = (id: string, profileId: string) => ({ ...ad(id, profileId), body: { ...ad(id, profileId).body, title: "Bolo", slug: "bolo", images: [{ id: "photo", path: `ad-images/${id}/photo.jpg`, order: 0 }], text: "Feito no dia.", categoryId: "category", subcategoryId: "subcategory", publicationState: "published" } });
   const doces = { ...profile("doces"), body: { ...profile("doces").body, moderation: hidden } };
-  const seeded = await call({ action: "importRecords", records: [{ ...listed("oculto", "bolos"), body: { ...listed("oculto", "bolos").body, moderation: hidden } }, doces, listed("doce", "doces")] });
+  const hiddenAd = (id: string, moderation: object) => ({ ...listed(id, "bolos"), body: { ...listed(id, "bolos").body, moderation } });
+  const seeded = await call({ action: "importRecords", records: [hiddenAd("oculto", hidden), hiddenAd("sigiloso", { ...hidden, noticeWithheld: true }), doces, listed("doce", "doces")] });
   expect(seeded.error, seeded.message).toBeUndefined();
-  for (const adId of ["oculto", "doce"]) {
-    expect((await capability("offerNotices.quote", { adId }, { ...owner, accounts })).error).toBe("AdvertiserProfileAccessError");
-    expect((await capability("offerNotices.send", { adId, idempotencyKey: crypto.randomUUID() }, { ...owner, accounts })).error).toBe("AdvertiserProfileAccessError");
+  for (const adId of ["oculto", "sigiloso", "doce"]) {
+    expect(quote.parse((await capability("offerNotices.quote", { adId }, { ...owner, accounts })).value)).toMatchObject({ refusal: "unavailable" });
+    const sent = await capability("offerNotices.send", { adId, idempotencyKey: crypto.randomUUID() }, { ...owner, accounts });
+    expect(sent.value).toEqual({ outcome: "refused", quote: expect.objectContaining({ adId, refusal: "unavailable" }) });
+    expect(sent.mails).toEqual([]);
   }
+  expect(await (await classifiedsDatabase()).prepare("SELECT count(*) AS spends FROM classifieds_point_spends").first()).toEqual({ spends: 0 });
 });
 
 test("with the points store on, reactivating the referred Business's Ad credits its referrer at once", async () => {

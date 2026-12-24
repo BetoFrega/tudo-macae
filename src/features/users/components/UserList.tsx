@@ -52,8 +52,8 @@ function SortableHead({ column, label, sort, kept }: { column: SortColumn; label
         <Icon
           aria-hidden="true"
           className={active
-            ? "size-4"
-            : `size-4 opacity-40`}
+            ? "size-4 shrink-0"
+            : `size-4 shrink-0 opacity-40`}
         />
       </Link>
     </StackedHead>
@@ -129,12 +129,24 @@ export function UserList({ users, currentUserUid, sort }: UserListProps) {
             <StackedRow key={user.uid}>
               <StackedCell label="Email">{user.email ?? "-"}</StackedCell>
               <StackedCell label="Nome">{user.displayName ?? "-"}</StackedCell>
-              <StackedCell label="Data de Criação" className="whitespace-nowrap">
+              <StackedCell
+                label="Data de Criação"
+                className="
+                  whitespace-nowrap
+                  @max-2xs:whitespace-normal
+                "
+              >
                 {user.createdAt
                   ? formatSaoPauloDate(Date.parse(user.createdAt))
                   : "-"}
               </StackedCell>
-              <StackedCell label="Último Acesso" className="whitespace-nowrap">
+              <StackedCell
+                label="Último Acesso"
+                className="
+                  whitespace-nowrap
+                  @max-2xs:whitespace-normal
+                "
+              >
                 {user.lastSignIn
                   ? formatSaoPauloDate(Date.parse(user.lastSignIn))
                   : "-"}

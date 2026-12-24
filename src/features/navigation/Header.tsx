@@ -1,4 +1,4 @@
-import { Search } from "lucide-react";
+import { Menu, Search } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { cache, Suspense } from "react";
@@ -196,13 +196,15 @@ export default function Header() {
           </Link>
           <UserSidebar />
           <div className="lg:hidden">
+            {/* Same content width as the loaded trigger: a wider one wraps the header into a second row. */}
             <Suspense fallback={(
               <Button
                 variant="ghost"
                 disabled
-                className="min-h-11 min-w-11 px-2"
+                className="min-h-11 min-w-11 gap-2 px-2"
                 aria-label="Carregando menu"
               >
+                <Menu aria-hidden="true" className="size-5" />
                 <span className="
                   hidden
                   min-[380px]:inline

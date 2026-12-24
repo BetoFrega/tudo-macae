@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { publicationPhotoSnapshots } from "./client";
 import { publicationIdentifier } from "./validation";
 import { PendingPhotoConflict } from "./syncPendingPublicationImages";
 import type { PendingPhoto } from "./syncPendingPublicationImages";
@@ -15,7 +16,7 @@ export function createPublicationPhotos(dependencies: {
     const value = publicationPhotosInput.parse(input);
     if (new Set(value.images.map(image => image.id)).size !== value.images.length) throw new PendingPhotoConflict();
     return dependencies.transact(value.id, (current) => {
-      const snapshot = (images: readonly Omit<PendingPhoto, "path">[]) => JSON.stringify(images.map(image => ({ id: image.id, title: image.title ?? "", description: image.description ?? "", order: image.order })));
+      const snapshot = (images: readonly Omit<PendingPhoto, "path">[]) => JSON.stringify(publicationPhotoSnapshots(images));
       const observed = new Set(value.observedImages.map(image => image.id));
       if (snapshot(current.filter(image => observed.has(image.id))) !== snapshot(value.observedImages)) throw new PendingPhotoConflict();
       const desired = new Set(value.images.map(image => image.id));

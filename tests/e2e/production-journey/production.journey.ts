@@ -201,7 +201,6 @@ test("convidado abre o convite, cadastra o negócio e cria a arte para story", a
   const businessName = `Teste Convite ${run} (não é um negócio real)`;
   await name.fill(businessName);
   await page.getByRole("textbox", { name: "Número de contato 1" }).filter({ visible: true }).fill("2200000000");
-  await page.getByRole("checkbox", { name: "WhatsApp para contato 1" }).filter({ visible: true }).check();
   await page.getByLabel("Categoria da área de atuação", { exact: true }).filter({ visible: true }).selectOption({ label: "Serviços" });
   await page.getByLabel("Subcategoria da área de atuação", { exact: true }).filter({ visible: true }).selectOption({ label: "Consultoria empresarial" });
   await click(page.getByRole("button", { name: "Adicionar área", exact: true }).filter({ visible: true }));

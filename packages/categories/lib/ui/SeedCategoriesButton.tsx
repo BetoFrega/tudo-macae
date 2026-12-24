@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@tudomacae/react-primitives/button";
 import {
   Dialog,
@@ -17,6 +17,7 @@ import { useCategoryUI } from "./context";
 /** Seeding overwrites what administrators changed in the initial categories, so it waits for a confirmation. */
 export function SeedCategoriesButton() {
   const { seedCategories } = useCategoryUI();
+  const contentRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<"idle" | "seeding" | "done" | "failed">("idle");
   const handleSeed = async () => {
@@ -41,9 +42,17 @@ export function SeedCategoriesButton() {
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="outline">Recriar categorias iniciais</Button>
+        <Button variant="outline" wrap>Recriar categorias iniciais</Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent
+        ref={contentRef}
+        className="max-h-[85vh] overflow-y-auto wrap-anywhere"
+        onOpenAutoFocus={(event) => {
+          // With enlarged text the first button is below the visible part, so focus starts on the dialog.
+          event.preventDefault();
+          contentRef.current?.focus();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>Recriar as categorias iniciais?</DialogTitle>
           <DialogDescription>
@@ -61,10 +70,10 @@ export function SeedCategoriesButton() {
         {state === "done" && <p role="status" className="text-sm font-medium">As categorias iniciais foram recriadas.</p>}
         <DialogFooter>
           <DialogClose asChild>
-            <Button variant="outline" disabled={state === "seeding"}>{state === "done" ? "Fechar" : "Cancelar"}</Button>
+            <Button variant="outline" wrap disabled={state === "seeding"}>{state === "done" ? "Fechar" : "Cancelar"}</Button>
           </DialogClose>
           {state !== "done" && (
-            <Button variant="destructive" disabled={state === "seeding"} onClick={handleSeed}>
+            <Button variant="destructive" wrap disabled={state === "seeding"} onClick={handleSeed}>
               {state === "seeding" ? "Recriando…" : "Recriar categorias"}
             </Button>
           )}

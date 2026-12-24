@@ -68,6 +68,7 @@ function DuplicateMatches({ matches, onUse, onPrepareNew }: {
           key={match.id}
           type="button"
           variant="outline"
+          wrap
           onClick={() => onUse(match.id)}
         >
           Usar
@@ -75,7 +76,7 @@ function DuplicateMatches({ matches, onUse, onPrepareNew }: {
           {match.alt}
         </Button>
       ))}
-      <Button type="button" variant="outline" onClick={onPrepareNew}>
+      <Button type="button" variant="outline" wrap onClick={onPrepareNew}>
         Preparar novo envio
       </Button>
     </div>
@@ -230,7 +231,7 @@ export function MediaForm({
           onUse={selectExistingMedia}
           onPrepareNew={prepareNewUpload}
         />
-        <Button type="submit" disabled={isBusy}>
+        <Button type="submit" wrap disabled={isBusy}>
           {form.formState.isSubmitting ? "Cadastrando..." : submitLabel}
         </Button>
       </form>

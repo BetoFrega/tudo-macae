@@ -1,6 +1,8 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { z } from "zod";
-import { ad, call, capability, category, ownerActor, profile } from "./classifiedsRuntimeHarness";
+import { createClassifiedsPersistence, createClassifiedsCapabilities } from "../classifieds";
+import type { OfferEvent } from "../lib/offerEvents";
+import { ad, adFields, call, capability, category, classifiedsDatabase, now, ownerActor, profile } from "./classifiedsRuntimeHarness";
 
 const subcategory = (id: string, categoryId: string, isActive = true) => ({ kind: "subcategory", id, namespace: categoryId, body: { name: id, slug: id, order: 1, isActive, categoryId } });
 const business = (id: string, title: string, extra: object = {}) => {
@@ -106,6 +108,49 @@ test("business catalog assesses the owner's own D1 profiles by id and refuses ot
   expect((await capability("business.assessOwned", { ids: ["foreign"] }, owner)).error).toBe("AdvertiserProfileAccessError");
   expect((await capability("business.assessOwned", { ids: ["ready"] }, anonymous)).error).toBe("AdvertiserProfileAccessError");
   expect((await capability("business.assessOwned", { ids: "ready" }, owner)).error).toBe("ZodError");
+});
+
+test("a profile created while publishing keeps the referral once, and an existing profile never gains one", async () => {
+  await catalogTaxonomy();
+  await seed(business("trilhas", "Trilhas do Sana", { userId: "guide" }), business("doces", "Doces", { userId: "baker" }), business("existing", "Oficina"));
+  const events: OfferEvent[] = [];
+  const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
+  const { read, write } = createClassifiedsCapabilities({ persistence, actor: ownerActor, correlationId: "referral", now: () => now, recordOfferEvent: event => void events.push(event) });
+  const { advertiserProfileId: _profile, ...draft } = adFields;
+  const saveProfile = async (publicationId: string, input: object) => {
+    await write("publications.save", { ...draft, id: publicationId });
+    return z.string().parse(await write("publications.profile", { publicationId, title: "Ana", contacts: [{ number: "22999999999", isWhatsapp: true }], ...input }));
+  };
+  const attributed = () => events.filter(event => event.name === "business_referral_attributed");
+
+  for (const identityType of ["business", "personal"]) {
+    events.length = 0;
+    const created = await saveProfile(`${identityType}-draft`, { identityType, referredBy: "trilhas" });
+    expect(await read("profiles.private", { id: created })).toMatchObject({ identityType, referredBy: "trilhas" });
+    await saveProfile(`${identityType}-draft`, { identityType, referredBy: "doces" });
+    expect(await read("profiles.private", { id: created })).toMatchObject({ referredBy: "trilhas" });
+    expect(attributed()).toEqual([expect.objectContaining({ identityId: created, referrerId: "trilhas" })]);
+  }
+
+  events.length = 0;
+  await saveProfile("edit-draft", { profileId: "existing", referredBy: "trilhas" });
+  expect(await read("profiles.private", { id: "existing" })).not.toHaveProperty("referredBy");
+  expect(events).toEqual([]);
+});
+
+test.each([["malformed", "a b"], ["not-found", "absent"], ["not-public", "hidden"], ["own-business", "mine"]])("a %s referral does not stop the profile created while publishing", async (reason, referredBy) => {
+  await catalogTaxonomy();
+  await seed(business("hidden", "Sem contato", { userId: "guide", contacts: [] }), business("mine", "Minha oficina"));
+  const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+  const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
+  const { read, write } = createClassifiedsCapabilities({ persistence, actor: ownerActor, correlationId: "referral", now: () => now });
+  const { advertiserProfileId: _profile, ...draft } = adFields;
+  await write("publications.save", { ...draft, id: "refused-draft" });
+  const created = await write("publications.profile", { publicationId: "refused-draft", title: "Ana", identityType: "business", contacts: [{ number: "22999999999", isWhatsapp: true }], referredBy });
+  expect(await read("profiles.private", { id: created })).not.toHaveProperty("referredBy");
+  const ignored = info.mock.calls.map(([line]) => JSON.parse(String(line)) as { event: string }).filter(line => line.event === "business_referral_ignored");
+  info.mockRestore();
+  expect(ignored).toEqual([expect.objectContaining({ reason })]);
 });
 
 test("business referral persists on creation in D1 and counts toward the referrer's progress once the referred Business publishes", async () => {

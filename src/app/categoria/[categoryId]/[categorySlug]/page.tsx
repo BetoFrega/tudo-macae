@@ -87,7 +87,10 @@ export async function CategoryContent({
   ]);
   const ads = adPage.items;
   const subcategoryNav = (
-    <details className="group mb-8 rounded-xl border border-border bg-muted/40">
+    <details className="
+      group mb-8 rounded-xl border border-border bg-muted/40 wrap-anywhere
+    "
+    >
       <summary className="
         flex min-h-12 cursor-pointer list-none items-center justify-between
         gap-3 px-4 font-semibold text-primary
@@ -166,7 +169,7 @@ export async function CategoryContent({
   return (
     <>
       <header className="mb-6 max-w-3xl">
-        <h1 className="mb-2 text-3xl font-bold">{category.name}</h1>
+        <h1 className="mb-2 text-3xl font-bold wrap-anywhere">{category.name}</h1>
         <p className="text-muted-foreground">
           Encontre negócios locais e anúncios atuais. Escolha uma subcategoria para refinar sua busca.
         </p>

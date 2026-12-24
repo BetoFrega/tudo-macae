@@ -11,7 +11,7 @@ function PanelSection({ children }: { children: React.ReactNode }) {
       aria-labelledby="pending-claims"
       className="space-y-4 rounded-lg border border-border p-4"
     >
-      <h2 id="pending-claims" className="text-xl font-semibold">Pedidos esperando decisão</h2>
+      <h2 id="pending-claims" className="text-xl font-semibold wrap-break-word">Pedidos esperando decisão</h2>
       {children}
     </section>
   );

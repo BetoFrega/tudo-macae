@@ -18,15 +18,18 @@ export function FilteredAdEmptyState({
       id="anuncios"
       aria-labelledby="filtered-ads-empty-title"
       className={compact
-        ? "my-8 rounded-xl border border-dashed bg-card px-5 py-6"
+        ? `
+          my-8 rounded-xl border border-dashed bg-card px-[min(1.25rem,20px)]
+          py-6
+        `
         : `
-          my-8 overflow-hidden rounded-xl border border-dashed bg-card px-6
-          py-10
+          my-8 overflow-hidden rounded-xl border border-dashed bg-card
+          px-[min(1.5rem,24px)] py-10
           sm:px-10 sm:py-12
         `}
     >
       <div className="
-        grid items-center gap-10
+        grid grid-cols-1 items-center gap-10
         md:grid-cols-[1fr_auto]
       "
       >
@@ -38,7 +41,7 @@ export function FilteredAdEmptyState({
           <h2
             id="filtered-ads-empty-title"
             className="
-              text-2xl font-bold tracking-tight text-balance
+              text-2xl font-bold tracking-tight text-balance wrap-anywhere
               sm:text-3xl
             "
           >
@@ -51,7 +54,14 @@ export function FilteredAdEmptyState({
               ? "Ainda não há anúncios ativos aqui. Publique uma oportunidade no Tudo Macaé."
               : `Ainda não há anúncios${scopeCopy}. Seu anúncio pode abrir esta vitrine local.`}
           </p>
-          <Button asChild size="lg" className="group mt-6">
+          <Button
+            asChild
+            size="lg"
+            className="
+              group mt-6 h-auto min-h-10 max-w-full py-2 wrap-anywhere
+              whitespace-normal
+            "
+          >
             <Link href="/publicar">
               {compact ? "Publicar anúncio grátis" : "Publicar meu anúncio"}
               <ArrowRight

@@ -3,7 +3,7 @@ import {
   activityAreaCivilDate,
   listCategoryBusinessPreviewUseCase,
 } from "@/packages/classifieds-api";
-import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
+import { classifiedsFailureReport } from "@tudomacae/classifieds-client/protocol";
 import { publicImageRuntimeContext } from "@/integrations/public-images/runtimeContext";
 import type { BusinessPublicData } from "@tudomacae/advertiser-identity/business";
 import { businessCatalogTaxonomyTag } from "@/features/advertiser-profile/actions/activityAreas";
@@ -25,11 +25,11 @@ export async function getCategoryBusinessPreviewOrEmpty(
   }
   catch (error) {
     // The category page stays up without Businesses; a failure the Worker logged is not logged twice.
-    if (!(error instanceof ClassifiedsRequestError && error.serverReportedFailure)) {
+    const { alreadyLogged, ...failure } = classifiedsFailureReport(error);
+    if (!alreadyLogged) {
       console.error(JSON.stringify({
         event: "business.category_preview.read_failed", ...publicImageRuntimeContext(), outcome: "failed",
-        cause: error instanceof ClassifiedsRequestError ? error.code : "unexpected",
-        correlationId: error instanceof ClassifiedsRequestError ? error.requestId : crypto.randomUUID(),
+        ...failure,
         route: "/categoria/[categoryId]/[categorySlug]",
       }));
     }

@@ -117,6 +117,12 @@ Ao consultar ou manter catálogo, regras, decisões, propostas ou estado de entr
 produto, siga [`docs/agents/product.md`](./docs/agents/product.md) para o cânone no
 Notion Tudo Macaé, os formatos nativos e a migração dos contratos existentes.
 
+### Regras no Rulark
+
+Ao implementar uma Regra registrada no [Rulark](https://rulark.frega.workers.dev)
+(prefixo TDM), ponha a Regra e a versão no nome do teste que a prova, como
+`(TDM-001 v1)`, e na descrição da PR, em uma linha `Implements TDM-001 v1`.
+
 ### Observability
 
 Ao alterar runtime, telemetria, alertas, dependências ou operação, preserve os sinais,

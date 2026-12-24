@@ -25,10 +25,7 @@ export default async function AdminProfilesPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="min-w-0 text-2xl font-bold wrap-break-word">Perfis de Anunciantes</h2>
-        <Button
-          asChild
-          className="h-auto min-h-9 shrink py-1.5 text-center whitespace-normal"
-        >
+        <Button asChild wrap>
           <Link href="/admin/perfis/novo">Criar perfil reivindicável</Link>
         </Button>
       </div>

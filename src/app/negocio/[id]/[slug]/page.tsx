@@ -63,7 +63,7 @@ export async function generateMetadata({ params }: BusinessPageProps): Promise<M
 }
 
 export default function BusinessPage(props: BusinessPageProps) {
-  return <Suspense fallback={<Loading className="min-h-96" />}><BusinessContent {...props} /></Suspense>;
+  return <Suspense fallback={<Loading className="min-h-screen" />}><BusinessContent {...props} /></Suspense>;
 }
 
 export async function BusinessContent({ params, searchParams }: BusinessPageProps) {
@@ -103,7 +103,7 @@ export async function BusinessContent({ params, searchParams }: BusinessPageProp
 
       <article className="mx-auto mt-6 max-w-5xl">
         <header className="
-          grid gap-6 border-b border-foreground/20 pb-8
+          grid grid-cols-1 gap-6 border-b border-foreground/20 pb-8
           sm:grid-cols-[6rem_minmax(0,1fr)] sm:items-start
         "
         >
@@ -122,7 +122,7 @@ export async function BusinessContent({ params, searchParams }: BusinessPageProp
             <BusinessNavigationFocusHeading href={canonicalPath} title={business.title} />
             {business.description && (
               <p className="
-                mt-4 max-w-[70ch] text-lg/8 whitespace-pre-line
+                mt-4 max-w-[70ch] text-lg/8 wrap-anywhere whitespace-pre-line
                 text-muted-foreground
               "
               >
@@ -140,9 +140,9 @@ export async function BusinessContent({ params, searchParams }: BusinessPageProp
                       href={activity.href}
                       aria-label={`${activity.categoryName}: ${activity.subcategoryName}`}
                       className="
-                        inline-flex min-h-11 items-center gap-1 rounded-md
-                        bg-primary/10 px-3 py-2 text-sm font-semibold
-                        text-primary
+                        inline-flex min-h-11 flex-wrap items-center gap-1
+                        rounded-md bg-primary/10 px-3 py-2 text-sm font-semibold
+                        wrap-anywhere text-primary
                         hover:bg-primary/15
                         focus-visible:outline-2 focus-visible:outline-offset-2
                       "

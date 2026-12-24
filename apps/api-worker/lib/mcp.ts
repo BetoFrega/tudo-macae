@@ -12,6 +12,7 @@ import { authentication, mcpResource } from "./authentication";
 import { classifiedsActor, classifiedsContext, classifiedsError } from "./classifiedsHttp";
 import { flagReleased } from "./flagRelease";
 import type { WorkerDependencies } from "./workerDependencies";
+import { eventOrigin } from "./eventOrigin";
 
 /** Created Businesses' Activity Areas, so the web Worker can refresh the listings it caches. */
 const mcpActivityAreasHeader = "x-classifieds-activity-areas";
@@ -198,8 +199,7 @@ export async function serveMcp(request: Request, env: Env, dependencies: McpDepe
   if (parsed.data.id === undefined) return new Response(null, { status: 202, headers: noStore });
   const correlationId = request.headers.get("x-request-id") ?? crypto.randomUUID();
   const report = (outcome: string, tool: string) => console.info(JSON.stringify({
-    event: "business_publication_mcp_call", service: "api-worker", environment: env.WORKERS_ENVIRONMENT ?? "unknown",
-    release: env.CF_VERSION_METADATA?.id ?? "unknown", correlationId, tool, outcome,
+    event: "business_publication_mcp_call", ...eventOrigin(env), correlationId, tool, outcome,
   }));
   const classifieds = () => classifiedsContext({
     request, env, accounts: dependencies.authenticationDatabase, session, channel: "mcp",

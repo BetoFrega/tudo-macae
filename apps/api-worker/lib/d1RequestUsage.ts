@@ -1,4 +1,5 @@
 import { requestRoute } from "./requestRoute";
+import { eventOrigin } from "./eventOrigin";
 
 /** The aggregate part of one `db.batch` that both Classifieds and Editorial persistence report. */
 export type D1BatchMetrics = { statements: number; rowsRead: number; rowsWritten: number; durationMs: number; failed?: boolean | undefined };
@@ -31,8 +32,7 @@ export function createD1RequestUsage() {
     log(request: { env: Env; pathname: string; status: number; requestId: string; correlationId: string }) {
       if (!totals.roundTrips) return;
       console.info(JSON.stringify({
-        event: "api.request.d1_usage", service: "api-worker", environment: request.env.WORKERS_ENVIRONMENT ?? "unknown",
-        release: request.env.CF_VERSION_METADATA?.id ?? "unknown", outcome: request.status >= 500 ? "failed" : "succeeded",
+        event: "api.request.d1_usage", ...eventOrigin(request.env), outcome: request.status >= 500 ? "failed" : "succeeded",
         route: requestRoute(request.pathname), ...(operation ? { operation } : {}),
         statusClass: `${Math.floor(request.status / 100)}xx`, requestId: request.requestId, correlationId: request.correlationId,
         d1RoundTrips: totals.roundTrips, d1FailedRoundTrips: totals.failedRoundTrips, d1Statements: totals.statements, d1RowsRead: totals.rowsRead,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { BusinessCreationCta as View, BusinessCreationButton as ButtonView, businessPagePreviewPath, type BusinessCreationButtonProps, type BusinessCreationSurface } from "@tudomacae/advertiser-identity/discovery";
+import { BusinessCreationCta as View, BusinessCreationButton as ButtonView, BusinessReferralInvite as InviteView, businessPagePreviewPath, type BusinessCreationButtonProps, type BusinessCreationSurface, type BusinessReferralInviteProps } from "@tudomacae/advertiser-identity/discovery";
 import type { ReactNode } from "react";
 import { IdentityIntegration } from "@/integrations/advertiser-identity/IdentityIntegration";
 import { useAuth } from "@/features/authentication/AuthContext";
@@ -35,6 +35,10 @@ function CreationIntegration({ children, surface, returnFocusTargetId, pagePrevi
 
 export function BusinessCreationCta({ pagePreview }: PagePreviewRelease) {
   return <CreationIntegration surface="catalog" {...(pagePreview ? { pagePreview } : {})}><View /></CreationIntegration>;
+}
+
+export function BusinessReferralInvite({ pagePreview, ...props }: BusinessReferralInviteProps & PagePreviewRelease) {
+  return <CreationIntegration surface="referral" {...(pagePreview ? { pagePreview } : {})}><InviteView {...props} /></CreationIntegration>;
 }
 
 export function BusinessCreationButton({ returnFocusTargetId, pagePreview, ...props }: BusinessCreationButtonProps & PagePreviewRelease & { returnFocusTargetId?: string }) {

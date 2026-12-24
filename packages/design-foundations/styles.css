@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 @import "tw-animate-css";
 @plugin "@tailwindcss/typography";
+/* The site has one theme. Without this line, any `dark:` utility would follow the visitor's system. */
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {

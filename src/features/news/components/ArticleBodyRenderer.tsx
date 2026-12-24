@@ -151,11 +151,7 @@ export function ArticleBodyRenderer({
   };
 
   return (
-    <div className="
-      prose max-w-none min-w-0 prose-slate
-      dark:prose-invert
-    "
-    >
+    <div className="prose max-w-none min-w-0 prose-slate">
       <ReactMarkdown remarkPlugins={[remarkGfm, articleMediaFlowPlugin]} components={components}>{body}</ReactMarkdown>
     </div>
   );

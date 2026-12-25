@@ -9,7 +9,7 @@ const bolos: AdvertiserProfileData = { id: "bolos", userId: "ana", title: "Bolos
 const ad = { id: "bolo-de-pote", title: "Bolo de pote", slug: "bolo-de-pote", businessId: "bolos", published: true, hidden: false, photoPath: "ad-images/bolo.jpg" };
 const consented = (userId: string, email = `${userId}@example.test`): OfferNoticeCandidate => ({ userId, email, emailVerified: true, consent: { granted: true, unsubscribeToken: `token-${userId}` } });
 
-function notices(options: { earned?: number; favoriters?: OfferNoticeCandidate[]; failing?: string[]; late?: string[]; stalled?: boolean; raced?: boolean } = {}) {
+function notices(options: { earned?: number; favoriters?: OfferNoticeCandidate[]; failing?: string[]; late?: string[]; stalled?: boolean; raced?: boolean; accountsDown?: boolean } = {}) {
   const spends = new Map<string, OfferNoticeSpend>();
   const sent: OfferNoticeMessage[] = [];
   // Like `waitUntil`: the press answers before delivery ends.
@@ -38,7 +38,10 @@ function notices(options: { earned?: number; favoriters?: OfferNoticeCandidate[]
     store: {
       ad: async id => (id === ad.id ? ad : id === "paused" ? { ...ad, id, published: false } : id === "hidden" ? { ...ad, id, hidden: true } : null),
       business: async id => (id === "bolos" ? bolos : null),
-      favoriters: async () => options.favoriters ?? [consented("bia"), consented("caio")],
+      favoriters: async () => {
+        if (options.accountsDown) throw new Error("account database unavailable");
+        return options.favoriters ?? [consented("bia"), consented("caio")];
+      },
       lastSpentAt: async () => Math.max(...[...spends.values()].map(spend => spend.spentAt)) || undefined,
       findSpend: async id => spends.get(id) ?? null,
       spend: async (spend, guard) => {
@@ -183,8 +186,8 @@ describe("new-ad notice", () => {
     await expect(module.quote({ adId: ad.id, ownerId: "bia" })).rejects.toMatchObject({ reason: "not-found" });
   });
 
-  test("refuses an Ad hidden by moderation without saying why, before charging or writing", async () => {
-    const { module, sent, spends } = notices();
+  test("refuses an Ad hidden by moderation without saying why, before charging, writing or reading the account database", async () => {
+    const { module, sent, spends } = notices({ accountsDown: true });
     expect(await module.quote({ adId: "hidden", ownerId: "ana" })).toMatchObject({ adId: "hidden", refusal: "unavailable" });
     expect(await module.send({ adId: "hidden", ownerId: "ana", idempotencyKey: "k" })).toEqual({ outcome: "refused", quote: expect.objectContaining({ refusal: "unavailable" }) });
     expect(sent).toEqual([]);

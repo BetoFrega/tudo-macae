@@ -108,7 +108,7 @@ export function createBusinessReferralProgress(dependencies: { store: BusinessRe
       return Promise.all(businesses.map(async (business) => {
         const [hasPublishedAd, valid, spent] = await Promise.all([
           store.hasPublishedAd(business.id),
-          validNow(business.id, await store.referredBusinesses(business.id)),
+          store.referredBusinesses(business.id).then(referred => validNow(business.id, referred)),
           store.spentPoints(business.id),
         ]);
         const validReferrals = await store.credit({ referrerId: business.id, referred: valid, creditedAt: dependencies.now() });

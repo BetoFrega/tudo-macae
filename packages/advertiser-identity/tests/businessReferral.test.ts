@@ -59,6 +59,39 @@ describe("referral progress", () => {
     return { progress, credits };
   }
 
+  test("a failed Ad read while the Profiles still load rejects the assessment instead of reaching the runtime unhandled", async () => {
+    let releaseProfiles!: () => void;
+    const profilesLoaded = new Promise<void>((resolve) => {
+      releaseProfiles = resolve;
+    });
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      const progress = createBusinessReferralProgress({ now: () => 1, store: {
+        hasPublishedAd: async () => {
+          throw new Error("ads unavailable");
+        },
+        referredBusinesses: async () => {
+          await profilesLoaded;
+          return [];
+        },
+        referredBusiness: async () => null,
+        referredWithPublishedAd: async () => new Set(),
+        credit: async () => 0,
+        spentPoints: async () => 0,
+      } });
+      const outcome = progress.assess([business("ana")]).then(() => "resolved", (error: Error) => error.message);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      releaseProfiles();
+      expect(await outcome).toBe("ads unavailable");
+      expect(unhandled).toEqual([]);
+    }
+    finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   test("counts only referred Businesses with WhatsApp and a published Ad, plus the welcome points of a referred Business", async () => {
     const referred = [
       business("valid", { referredBy: "ana" }),

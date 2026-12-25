@@ -127,8 +127,7 @@ function recipientsOf(candidates: OfferNoticeCandidate[], ownerId: string | unde
   return recipients.map(candidate => ({ to: candidate.email!, unsubscribeToken: candidate.consent!.unsubscribeToken }));
 }
 
-function refusalOf(quote: Omit<OfferNoticeQuote, "refusal">, hidden: boolean): OfferNoticeRefusal | undefined {
-  if (hidden) return "unavailable";
+function refusalOf(quote: Omit<OfferNoticeQuote, "refusal">): OfferNoticeRefusal | undefined {
   if (quote.recipients === 0) return "no-recipients";
   if (quote.nextAvailableAt !== undefined) return "weekly-limit";
   return quote.balance < quote.price ? "insufficient-points" : undefined;
@@ -166,6 +165,14 @@ export function createBusinessOfferNotices(dependencies: {
     if (spends > 0) dependencies.released({ businessId, spends });
   }
 
+  /**
+   * Content hidden by moderation answers before any read of favorites, accounts or balance: the neutral
+   * sentence must not depend on those stores, and the zeros are never shown.
+   */
+  function unavailable(ad: OfferNoticeAd, business: AdvertiserProfileData): OfferNoticeQuote {
+    return { businessId: business.id, businessTitle: business.title, adId: ad.id, adTitle: ad.title, price: offerNoticePrice, balance: 0, recipients: 0, refusal: "unavailable" };
+  }
+
   async function assess(ad: OfferNoticeAd, business: AdvertiserProfileData) {
     await release(business.id);
     const [[progress], candidates, lastSpentAt] = await Promise.all([
@@ -178,7 +185,7 @@ export function createBusinessOfferNotices(dependencies: {
       balance: progress!.balance, recipients: recipients.length,
       ...(nextAvailableAt !== undefined && nextAvailableAt > dependencies.now() ? { nextAvailableAt } : {}),
     };
-    const refusal = refusalOf(base, ad.hidden);
+    const refusal = refusalOf(base);
     return { quote: { ...base, ...(refusal ? { refusal } : {}) } as OfferNoticeQuote, recipients, earned: progress!.points };
   }
 
@@ -206,7 +213,7 @@ export function createBusinessOfferNotices(dependencies: {
   return {
     async quote(input: { adId: string; ownerId: string }): Promise<OfferNoticeQuote> {
       const { ad, business } = await owned(input);
-      return (await assess(ad, business)).quote;
+      return ad.hidden ? unavailable(ad, business) : (await assess(ad, business)).quote;
     },
 
     /**
@@ -216,6 +223,7 @@ export function createBusinessOfferNotices(dependencies: {
      */
     async send(input: { adId: string; ownerId: string; idempotencyKey: string }): Promise<OfferNoticeResult> {
       const { ad, business } = await owned(input);
+      if (ad.hidden) return { outcome: "refused", quote: unavailable(ad, business) };
       const earlier = await earlierSpend(input.idempotencyKey, business.id);
       if (earlier && earlier.deliveredAt === undefined) {
         if (earlier.spentAt > dependencies.now() - offerNoticeDeliveryWindow) return { outcome: "pending" };

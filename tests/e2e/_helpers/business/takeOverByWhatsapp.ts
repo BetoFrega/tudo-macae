@@ -9,12 +9,8 @@ import { deliverWhatsappMessage } from "./whatsappDelivery";
 
 type Credentials = { email: string; password: string };
 
-/** The session ends while the other proof is half filled; signing in again brings the same request and what was typed. */
-async function signInAgain(page: Page, credentials: Credentials) {
-  const view = pageObject(page);
-  await page.context().clearCookies();
-  await expect(view.getByRole("heading", { name: "Você saiu da sua conta" })).toBeFocused({ timeout: 15_000 });
-  await expect(view.getByLabel("Seu nome")).toBeHidden();
+/** With text at 200%, nothing passes the edge of a narrow screen. */
+async function expectReflow(page: Page) {
   const viewport = page.viewportSize()!;
   await page.evaluate(() => void (document.documentElement.style.fontSize = "200%"));
   for (const width of [320, 390]) {
@@ -23,6 +19,15 @@ async function signInAgain(page: Page, credentials: Credentials) {
   }
   await page.evaluate(() => void (document.documentElement.style.fontSize = ""));
   await page.setViewportSize(viewport);
+}
+
+/** The session ends while the other proof is half filled; signing in again brings the same request and what was typed. */
+async function signInAgain(page: Page, credentials: Credentials) {
+  const view = pageObject(page);
+  await page.context().clearCookies();
+  await expect(view.getByRole("heading", { name: "Você saiu da sua conta" })).toBeFocused({ timeout: 15_000 });
+  await expect(view.getByLabel("Seu nome")).toBeHidden();
+  await expectReflow(page);
 
   await click(view.getByRole("button", { name: "Entrar na conta" }));
   const dialog = view.getByRole("dialog");
@@ -34,7 +39,8 @@ async function signInAgain(page: Page, credentials: Credentials) {
 
 /** Publishes a claimable Negócio in `area` and has the signed-in person take it from its WhatsApp. */
 export async function takeOverByWhatsapp(page: Page, area: { categoryId: string; subcategoryId: string }, credentials: Credentials) {
-  const title = `Padaria Confirmada ${makeRandomString()}`;
+  // One long word, which only wraps where the page allows it.
+  const title = `PadariaConfirmadaDoCentroDeMacaé${makeRandomString()}`;
   const { id } = await createClaimableProfileFixture({
     title,
     description: "Pães e cafés no centro de Macaé.",
@@ -83,6 +89,7 @@ async function confirmFromWhatsapp(page: Page, { id, title, whatsapp }: { id: st
   await deliverWhatsappMessage({ from: whatsapp, text: message });
   await expect(view.getByRole("heading", { name: "Página assumida" })).toBeFocused({ timeout: 15_000 });
   await expect(underReview).toHaveCount(0);
+  await expectReflow(page);
   await click(view.getByRole("link", { name: "Editar a página" }));
   await expect(page).toHaveURL(new RegExp(`/minha-conta/perfis/${id}/editar`, "u"));
 

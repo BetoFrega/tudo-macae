@@ -52,7 +52,8 @@ async function deliverWhatsapp(env: object, payload: string, secret = "secret") 
   const failures: Array<Record<string, unknown>> = [];
   const spies = (["warn", "error"] as const).map(level => vi.spyOn(console, level).mockImplementation(line => void failures.push(JSON.parse(String(line)))));
   const signature = `sha256=${createHmac("sha256", secret).update(payload).digest("hex")}`;
-  const response = await serveWhatsappWebhook(new Request("https://api.test/api/whatsapp/webhook", { method: "POST", body: payload, headers: { "x-hub-signature-256": signature } }), env as Env, {
+  const response = await serveWhatsappWebhook(new Request("https://api.test/api/whatsapp/webhook", { method: "POST", body: payload, headers: { "x-hub-signature-256": signature, "x-request-id": "request" } }), env as Env, {
+    correlationId: "edge",
     accounts: undefined as unknown as D1Database, recordOfferEvent: undefined, sendMail: async () => {},
     persistence: new Proxy({}, { get: () => {
       throw new RangeError("The delivery reached the records of 5522999999999");
@@ -73,7 +74,7 @@ test("the webhook does not exist without its settings and drops deliveries while
   expect(await deliverWhatsapp({ ...whatsappSettings, ...whatsappFlag(false) }, payload)).toMatchObject({ status: 200, reasons: [] });
   const failed = await deliverWhatsapp({ ...whatsappSettings, ...whatsappFlag(true) }, payload);
   expect(failed).toMatchObject({ status: 503, reasons: [["business_claim_whatsapp_delivery", "failed"]] });
-  expect(failed.log).toContain("range_error");
+  expect(JSON.parse(failed.log)).toEqual([expect.objectContaining({ requestId: "request", correlationId: "edge", causeCode: "range_error" })]);
   expect(failed.log).not.toContain("5522999999999");
 });
 

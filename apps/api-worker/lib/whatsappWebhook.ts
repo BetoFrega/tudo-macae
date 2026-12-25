@@ -90,29 +90,33 @@ async function handshake(request: Request, receiver: Receiver) {
 }
 
 type WebhookDependencies = {
+  correlationId: string;
   accounts: D1Database; persistence: ClassifiedsPersistence | undefined;
   recordOfferEvent: ((event: OfferEvent) => void) | undefined;
   sendMail: (mail: BusinessClaimMail, delivery?: MailDelivery) => Promise<void>;
 };
 
+/** The ids the response also carries, so a delivery is found by either one. */
+const originOf = (request: Request, env: Env, correlationId: string) => ({ ...eventOrigin(env), requestId: request.headers.get("x-request-id"), correlationId });
+type Origin = ReturnType<typeof originOf>;
+
 /** A delivery that confirmed nothing because of its signature, its shape or a failure of ours. It never carries content or phones. */
-function reportDelivery(env: Env, correlationId: string | null, reason: DroppedReason | "invalid_signature" | "failed", causeCode?: string) {
-  const entry = { event: "business_claim_whatsapp_delivery", ...eventOrigin(env), correlationId, outcome: "failed", reason, ...(causeCode ? { causeCode } : {}) };
+function reportDelivery(origin: Origin, reason: DroppedReason | "invalid_signature" | "failed", causeCode?: string) {
+  const entry = { event: "business_claim_whatsapp_delivery", ...origin, outcome: "failed", reason, ...(causeCode ? { causeCode } : {}) };
   if (reason === "failed") console.error(JSON.stringify({ severity: "ERROR", ...entry }));
   else console.warn(JSON.stringify({ severity: "WARNING", ...entry }));
 }
 
 /** Applies each message to the request its code names; only the outcome is logged. */
-async function applyMessages(messages: ReturnType<typeof receivedMessages>["messages"], env: Env, correlationId: string | null, { accounts, persistence, recordOfferEvent, sendMail }: WebhookDependencies & { persistence: ClassifiedsPersistence }) {
-  const context = { ...eventOrigin(env), correlationId };
+async function applyMessages(messages: ReturnType<typeof receivedMessages>["messages"], env: Env, origin: Origin, { accounts, persistence, recordOfferEvent, sendMail }: WebhookDependencies & { persistence: ClassifiedsPersistence }) {
   const claims = composeWhatsappClaims({
     persistence, now: Date.now, newId: randomUUID, record: recordOfferEvent, claimant: uid => readClaimant(accounts, uid),
     notify: createBusinessClaimNotifier({ persistence, actorEmail: undefined, now: Date.now, sendMail, publicOrigin: env.PUBLIC_APP_ORIGIN, administratorEmails: undefined,
-      warn: (event, details) => console.warn(JSON.stringify({ severity: "WARNING", event, ...context, outcome: "failed", ...details })) }),
+      warn: (event, details) => console.warn(JSON.stringify({ severity: "WARNING", event, ...origin, outcome: "failed", ...details })) }),
   });
   for (const message of messages) {
     const outcome = await claims.receive(message);
-    if (outcome !== "ignored") console.info(JSON.stringify({ event: "business_claim_whatsapp_message", ...context, outcome }));
+    if (outcome !== "ignored") console.info(JSON.stringify({ event: "business_claim_whatsapp_message", ...origin, outcome }));
   }
 }
 
@@ -122,20 +126,20 @@ async function readClaimant(accounts: D1Database, uid: string) {
   return { email: account.email, internal: account.claims.admin === true || account.claims.editor === true };
 }
 
-async function receiveDelivery(request: Request, env: WhatsappEnv, receiver: Receiver, correlationId: string | null, dependencies: WebhookDependencies) {
+async function receiveDelivery(request: Request, env: WhatsappEnv, receiver: Receiver, origin: Origin, dependencies: WebhookDependencies) {
   const body = await request.arrayBuffer();
   if (!await signedByMeta(request, body, receiver.appSecret)) {
-    reportDelivery(env, correlationId, "invalid_signature");
+    reportDelivery(origin, "invalid_signature");
     return 401;
   }
   const { messages, dropped } = receivedMessages(JSON.parse(new TextDecoder().decode(body)), receiver.phoneNumberId);
   // Meta does not repeat an acknowledged delivery, so a wrong setting or a new format shows only here.
-  for (const reason of dropped) reportDelivery(env, correlationId, reason);
+  for (const reason of dropped) reportDelivery(origin, reason);
   // With the release off a delivery is acknowledged and dropped, so turning it on later replays nothing. A failed evaluation is ours: Meta must deliver again.
   if (!messages.length || !await flagReleasedOrFailed(env.FLAGS, businessClaimWhatsappFlag)) return 200;
   const { persistence } = dependencies;
   if (!persistence) throw new Error("Classifieds persistence is not configured");
-  await applyMessages(messages, env, correlationId, { ...dependencies, persistence });
+  await applyMessages(messages, env, origin, { ...dependencies, persistence });
   return 200;
 }
 
@@ -148,12 +152,12 @@ export async function serveWhatsappWebhook(request: Request, env: WhatsappEnv, d
   if (!receiver) return new Response(null, { status: 404 });
   if (request.method === "GET") return handshake(request, receiver);
   if (request.method !== "POST") return new Response(null, { status: 405, headers: { allow: "GET, POST" } });
-  const correlationId = request.headers.get("x-request-id");
+  const origin = originOf(request, env, dependencies.correlationId);
   try {
-    return new Response(null, { status: await receiveDelivery(request, env, receiver, correlationId, dependencies) });
+    return new Response(null, { status: await receiveDelivery(request, env, receiver, origin, dependencies) });
   }
   catch (error) {
-    reportDelivery(env, correlationId, "failed", classifiedsFailureCause(error));
+    reportDelivery(origin, "failed", classifiedsFailureCause(error));
     return new Response(null, { status: 503 });
   }
 }

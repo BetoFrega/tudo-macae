@@ -62,23 +62,24 @@ test("starting opens the exact message to our number and explains that opening t
 });
 
 test("a refused start explains why and keeps the other proof", async () => {
-  start.mockResolvedValue({ status: "error", message: "Este negócio não pode mais ser assumido." });
+  start.mockResolvedValue({ status: "error", message: "Não foi possível começar agora. Tente novamente em alguns minutos." });
   show(offered);
 
   await userEvent.click(screen.getByRole("button", { name: "Confirmar pelo WhatsApp" }));
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("Este negócio não pode mais ser assumido.");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível começar agora.");
   expect(screen.getByText("Não uso esse WhatsApp: enviar outra prova")).toBeVisible();
 });
 
-test("a path that closed before the start leaves the review open", async () => {
-  start.mockResolvedValue({ status: "answered", claim: null });
+test.each([
+  ["a page that closed", { ...offered, claimable: false, numbers: [] }, "Esta página não pode mais ser assumida por aqui", false],
+  ["a path that closed", null, "A confirmação pelo WhatsApp não está disponível agora", true],
+])("%s before the start leaves only what still works", async (_case, claim, title, reviewed) => {
+  start.mockResolvedValue({ status: "answered", claim });
   show(offered);
-
   await userEvent.click(screen.getByRole("button", { name: "Confirmar pelo WhatsApp" }));
-
-  await waitFor(() => expect(screen.getByRole("heading", { name: "A confirmação pelo WhatsApp não está disponível agora" })).toHaveFocus());
-  expect(screen.getByText("Envie o CNPJ")).toBeVisible();
+  await waitFor(() => expect(screen.getByRole("heading", { name: title })).toHaveFocus());
+  expect([!!screen.queryByText("Envie o CNPJ"), !!screen.queryByLabelText("Seu nome")]).toEqual([reviewed, reviewed]);
 });
 
 test.each([

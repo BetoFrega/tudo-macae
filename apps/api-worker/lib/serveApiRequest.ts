@@ -24,7 +24,7 @@ import { mcpMetadataPath, mcpReleased, serveMcp, serveMcpMetadata } from "./mcp"
 import { serveWhatsappWebhook, whatsappWebhookPath } from "./whatsappWebhook";
 import { serveSyntheticJourneyBusiness, serveSyntheticJourneyCleanup, syntheticJourneyBusinessPath, syntheticJourneyCleanupPath } from "./syntheticJourney";
 
-type RequestDependencies = WorkerDependencies & { verifyRuntimeIdentity(): Promise<boolean>; authenticationDatabase: D1Database };
+type RequestDependencies = WorkerDependencies & { verifyRuntimeIdentity(): Promise<boolean>; correlationId: string; authenticationDatabase: D1Database };
 type Authentication = ReturnType<typeof authentication>;
 
 const credentialPaths = new Set([
@@ -172,7 +172,7 @@ async function machineResponse(request: Request, env: Env, path: string, depende
   if (path === syntheticJourneyBusinessPath) return serveSyntheticJourneyBusiness(request, env, dependencies);
   if (path === syntheticJourneyCleanupPath) return serveSyntheticJourneyCleanup(request, env, dependencies);
   if (path === whatsappWebhookPath)
-    return serveWhatsappWebhook(request, env, { accounts: dependencies.authenticationDatabase, persistence: dependencies.classifiedsPersistence?.(env), recordOfferEvent: dependencies.offerEvents?.(env), sendMail: claimMailSender(env, dependencies) });
+    return serveWhatsappWebhook(request, env, { correlationId: dependencies.correlationId, accounts: dependencies.authenticationDatabase, persistence: dependencies.classifiedsPersistence?.(env), recordOfferEvent: dependencies.offerEvents?.(env), sendMail: claimMailSender(env, dependencies) });
   if (!(await mcpReleased(env))) return new Response(null, { status: 404 });
   return path === mcpMetadataPath ? serveMcpMetadata(env) : serveMcp(request, env, dependencies, auth);
 }

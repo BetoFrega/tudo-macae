@@ -13,7 +13,7 @@ export function ClaimedBusiness({ business, Heading }: { business: { id: string;
       >
         Página assumida
       </Heading>
-      <p className="mt-3">
+      <p className="mt-3 wrap-anywhere">
         A página de
         {" "}
         <strong>{business.title}</strong>

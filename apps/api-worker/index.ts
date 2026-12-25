@@ -201,6 +201,7 @@ export function createApiWorker(dependencies: WorkerDependencies = {}) {
         ...(dependencies.classifiedsPhotos ? { classifiedsPhotos: (environment: Env) => dependencies.classifiedsPhotos!(environment, { requestId }) } : {}),
         diagnostics,
         verifyRuntimeIdentity,
+        correlationId: state.correlationId,
         ...backgroundWork(execution),
         offerEvents: dependencies.offerEvents ?? ((environment: Env) => createOfferEvents({
           projectToken: environment.POSTHOG_PROJECT_TOKEN, environment: environment.WORKERS_ENVIRONMENT, release: environment.CF_VERSION_METADATA?.id,

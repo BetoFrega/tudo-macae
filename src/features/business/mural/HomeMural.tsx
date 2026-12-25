@@ -54,8 +54,7 @@ export function HomeMural({ parameters }: { parameters: SearchParameters }) {
         // A nearby type answers one search; the next search starts from the whole mural.
         {...(categoryId && !subcategoryId ? { categoryId } : {})}
       />
-      {/* The menu's link to every category ends here. */}
-      <div id="classificados" className="mt-3 scroll-mt-24">
+      <div className="mt-3">
         <YourPlaceDraft>
           <Suspense fallback={<Loading className="min-h-dvh" />}>
             <Mural parameters={parameters} />
@@ -63,7 +62,12 @@ export function HomeMural({ parameters }: { parameters: SearchParameters }) {
         </YourPlaceDraft>
       </div>
       <PageBenefits />
-      <section aria-labelledby="home-ads" className="mt-12">
+      {/* The classifieds links of the menu end here. */}
+      <section
+        id="classificados"
+        aria-labelledby="home-ads"
+        className="mt-12 scroll-mt-24"
+      >
         <h2 id="home-ads" className="mb-5 text-xl font-semibold">Anúncios publicados</h2>
         <Suspense fallback={<Loading />}>
           <AdList />

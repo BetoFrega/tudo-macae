@@ -85,13 +85,13 @@ test("never records sessions", async () => {
   expect(init.mock.calls[0]?.[1]).toMatchObject({ disable_session_recording: true });
 });
 
-test("carries the features behind page views, clicks, web vitals and exceptions", async () => {
+test("carries only the features behind page views, clicks, web vitals, exceptions and the toolbar", async () => {
   await import("../instrumentation-client");
 
-  expect(Object.keys(init.mock.calls[0]?.[1]?.extensionClasses)).toEqual(expect.arrayContaining([
-    "autocapture", "historyAutocapture", "webVitalsAutocapture", "deadClicksAutocapture", "heatmaps",
-    "exceptionObserver", "exceptions",
-  ]));
+  expect(Object.keys(init.mock.calls[0]?.[1]?.extensionClasses).sort()).toEqual([
+    "autocapture", "deadClicksAutocapture", "exceptionObserver", "exceptions", "heatmaps", "historyAutocapture",
+    "toolbar", "webVitalsAutocapture",
+  ]);
 });
 
 test("does not load the surveys script", async () => {

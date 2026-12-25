@@ -5,7 +5,7 @@ import { MuralResultHeading, NearbyTypeLink } from "./MuralResultHeading";
 
 const capture = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock("posthog-js", () => ({ default: { capture } }));
+vi.mock("@/integrations/analytics/posthog", () => ({ default: { capture } }));
 vi.mock("next/link", () => ({
   default: ({ prefetch: _prefetch, onClick, onNavigate, ...props }: React.ComponentProps<"a"> & { prefetch?: boolean; onNavigate?: (event: { preventDefault: () => void }) => void }) => (
     <a

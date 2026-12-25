@@ -6,7 +6,7 @@ import { MuralSearch } from "./MuralSearch";
 
 const mocks = vi.hoisted(() => ({ router: { push: vi.fn(), replace: vi.fn(), back: vi.fn() }, capture: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => mocks.router }));
-vi.mock("posthog-js", () => ({ default: { capture: mocks.capture } }));
+vi.mock("@/integrations/analytics/posthog", () => ({ default: { capture: mocks.capture } }));
 
 beforeEach(() => {
   vi.useFakeTimers();

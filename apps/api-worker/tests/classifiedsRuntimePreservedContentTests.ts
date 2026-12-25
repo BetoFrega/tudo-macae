@@ -240,3 +240,15 @@ test("a report about an Anúncio keeps what its page shows, the advertiser inclu
   await admin.write("reports.close", { ...target, state: "visible", reports: [submissionId], reason: "Nada encontrado" });
   expect(await isPhotoPreserved(database, "profile-photos/profile/photo.jpg")).toBe(true);
 });
+
+test("a Negócio without an active activity area is still reported as on the site, because its advertiser page still shows it", async () => {
+  const { visitor, admin } = await compose();
+  const inactive = category("category");
+  await save(profile(), { ...inactive, body: { ...inactive.body, isActive: false } });
+  await visitor.write("reports.submitAnonymous", { submissionId: crypto.randomUUID(), ...content, category: "child_safety", text: "Foto de criança" });
+  expect(await visitor.read("business.read", { id: content.id })).toBeNull();
+  expect(await visitor.read("profiles.public", { id: content.id })).toMatchObject({ title: "Negócio", description: "Descrição", contacts: [{ number: "(22) 99999-9999" }] });
+  const [group] = await admin.read("reports.open", null) as (Queue[number] & { changed?: true })[];
+  expect(group).toMatchObject({ state: "visible" });
+  expect(group!.changed).toBeUndefined();
+});

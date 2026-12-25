@@ -55,7 +55,7 @@ export interface StoredContentReport extends ContentReport { id: string }
 
 /** The owner may take content in the trash back for 30 days. */
 export type ReportedContentState = "visible" | "hidden" | "trashed" | "removed";
-/** What the public finds: a Negócio takes its ads along when it is hidden or in the trash. */
+/** What the public finds: a Negócio takes its ads along when it is hidden or in the trash. One without an active activity area leaves the catalog, yet its advertiser page still shows it. */
 export function reportedContentState(target: ModerationTarget | null): ReportedContentState {
   if (target?.moderation || target?.businessModeration) return "hidden";
   if (!target) return "removed";

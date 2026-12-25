@@ -134,6 +134,8 @@ const visitorScreens: VisitorScreen[] = [
   { width: 384, density: 1, fontSize: 16, photoWidth: 384 },
   { width: 411, density: 2.625, fontSize: 16, photoWidth: 828 },
   { width: 820, density: 1.25, fontSize: 16, photoWidth: 640 },
+  { width: 820, density: 1.3359375, fontSize: 16, photoWidth: 640 },
+  { width: 820, density: 1.33984375, fontSize: 16, photoWidth: 750 },
   { width: 1023, density: 1.25, fontSize: 16, photoWidth: 640 },
   { width: 1201, density: 2, fontSize: 16, photoWidth: 828 },
   { width: 1920, density: 1.1, fontSize: 16, photoWidth: 640 },

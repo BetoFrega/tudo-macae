@@ -13,18 +13,19 @@ import { PublicImage } from "@/integrations/public-images/PublicImage";
  *
  * The page's `container` and grid step at `rem` breakpoints and stay fixed between them, so each length here is fixed
  * too. A viewport length would grow past the viewer and skip the candidate that already covers it.
+ * The 2px are the viewer's border: counting them would also skip that candidate at some densities.
  *
- * `calc` keeps the small candidates: the image component drops every width below the smallest plain `vw` it reads.
+ * `calc(…vw)` keeps the small candidates: the image component drops every width below the smallest plain `vw` it reads.
  */
 const viewerPhotoSizes = [
   "(min-width: 64rem) and (min-resolution: 1.5dppx) 25rem",
   "(min-width: 64rem) and (min-resolution: 1.25dppx) 30rem",
   "(min-width: 64rem) and (min-resolution: 1.05dppx) 35rem",
-  "(min-width: 64rem) 36.67rem",
+  "(min-width: 64rem) calc(110rem / 3 - 2px)",
   "(min-width: 48rem) and (min-resolution: 1.5dppx) 21rem",
-  "(min-width: 48rem) 30rem",
+  "(min-width: 48rem) calc(30rem - 2px)",
   "(min-width: 40rem) and (min-resolution: 1.5dppx) 27rem",
-  "(min-width: 40rem) 38rem",
+  "(min-width: 40rem) calc(38rem - 2px)",
   "(min-resolution: 1.5dppx) calc(70vw)",
   "calc(100vw)",
 ].join(", ");

@@ -4,7 +4,7 @@ import { cardImageSizes } from "@/app/noticias/cardImageSizes";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 
 /**
- * Only a browser resolves `sizes` against the screen, the density and the pointer. The E2E stack serves covers without
+ * Only a browser resolves `sizes` against the viewport, the screen's shape, the density and the pointer. The E2E stack serves covers without
  * width variants, so this renders the blog card's own `sizes` with Next's candidates on a blank page.
  */
 const origin = "http://covers.test";
@@ -41,11 +41,15 @@ const cases: CoverCase[] = [
   { name: "celular de 450 px, densidade 2, zoom de 125%", viewport: 360, screen: { width: 450, height: 982 }, density: 2.5, touch: true, expected: 828 },
   { name: "celular de 450 px, densidade 2, zoom de 125% no Firefox", viewport: 360, screen: { width: 360, height: 786 }, density: 2.5, touch: true, expected: 828 },
   { name: "celular de 412 px, densidade 2,4, zoom de 110%", viewport: 375, screen: { width: 412, height: 915 }, density: 2.64, touch: true, expected: 1080 },
+  { name: "celular de 444 px, densidade 2,4", viewport: 444, screen: { width: 444, height: 988 }, density: 2.4, touch: true, expected: 1080 },
+  { name: "celular de 444 px, densidade 2,4, zoom de 115%", viewport: 386, screen: { width: 444, height: 988 }, density: 2.76, touch: true, expected: 1080 },
+  { name: "celular de 393 px, densidade 2,75", viewport: 393, screen: { width: 393, height: 873 }, density: 2.75, touch: true, expected: 750 },
   { name: "celular de 360 px, densidade 3", viewport: 360, screen: { width: 360, height: 800 }, density: 3, touch: true, expected: 750 },
   { name: "celular de 384 px, densidade 2,8125", viewport: 384, screen: { width: 384, height: 854 }, density: 2.8125, touch: true, expected: 750 },
   { name: "celular de 412 px, densidade 2,625, zoom de 150%", viewport: 275, screen: { width: 412, height: 915 }, density: 3.9375, touch: true, expected: 1080 },
   { name: "janela com toque de 720 px, zoom de 150%", viewport: 480, screen: { width: 1440, height: 900 }, density: 3, touch: true, expected: 1920 },
   { name: "tablet de 800 px no Firefox, zoom de 200%", viewport: 400, screen: { width: 400, height: 640 }, density: 4, touch: true, expected: 1920 },
+  { name: "monitor ultrawide em retrato com mouse, zoom de 300%", viewport: 480, screen: { width: 1440, height: 3440 }, density: 3, touch: false, expected: 1920 },
   { name: "janela com mouse de 750 px, zoom de 200%", viewport: 375, screen: { width: 1440, height: 900 }, density: 4, touch: false, expected: 1920 },
   { name: "desktop de 1024 px, densidade 1", viewport: 1024, screen: { width: 1024, height: 768 }, density: 1, touch: false, expected: 384 },
 ];
@@ -68,7 +72,7 @@ for (const { name, viewport, screen, density, touch, expected } of cases) {
           }
         : { contentType: "image/svg+xml", body: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"3\" height=\"2\"/>" }));
       await page.goto(`${origin}/`);
-      await expect(pageObject(page).getByRole("img", { name: "Capa" })).toHaveJSProperty("currentSrc", `${origin}/cover/${expected}`);
+      await expect(pageObject(page).getByRole("img", { name: "Capa", exact: true })).toHaveJSProperty("currentSrc", `${origin}/cover/${expected}`);
     }
     finally {
       await context.close();

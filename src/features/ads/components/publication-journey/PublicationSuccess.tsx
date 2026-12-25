@@ -18,7 +18,7 @@ export function PublicationSuccess({ published, title }: { published: { adId: st
         Seu anúncio está publicado
       </h2>
       <p className="wrap-break-word">{title}</p>
-      <Button asChild><Link href={`/anuncio/${published.adId}/${published.slug}`}>Ver anúncio</Link></Button>
+      <Button asChild wrap><Link href={`/anuncio/${published.adId}/${published.slug}`}>Ver anúncio</Link></Button>
       <nav
         aria-label="Depois da publicação"
         className="flex flex-wrap gap-5 text-sm text-primary"

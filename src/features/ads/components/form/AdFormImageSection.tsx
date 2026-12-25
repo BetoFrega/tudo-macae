@@ -32,7 +32,7 @@ export function AdFormImageSection({ maxOutputSize, showSaveStatus = false, onPr
   } = useAdImages(maxOutputSize, onProcessingChange, captureCurrentPublication);
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
         <Label>Fotos do Anúncio</Label>
         <span
           data-testid="photo-counter"
@@ -93,7 +93,7 @@ export function AdFormImageSection({ maxOutputSize, showSaveStatus = false, onPr
                   </p>
                 )}
                 <div className="grid gap-2">
-                  <Label htmlFor={`title-${index}`}>
+                  <Label htmlFor={`title-${index}`} className="flex-wrap">
                     Título da imagem
                     <span className="font-normal text-muted-foreground">
                       (opcional)
@@ -108,7 +108,7 @@ export function AdFormImageSection({ maxOutputSize, showSaveStatus = false, onPr
                   />
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor={`desc-${index}`}>
+                  <Label htmlFor={`desc-${index}`} className="flex-wrap">
                     Descrição
                     <span className="font-normal text-muted-foreground">
                       (opcional)

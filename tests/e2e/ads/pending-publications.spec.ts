@@ -1,5 +1,5 @@
-import type { Locator } from "@playwright/test";
 import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
+import { expectNothingCut } from "../_helpers/expectNothingCut";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { createProfileFixture } from "../_helpers/advertiser-profile/profileFixtures";
 import { photoReleasedFixture, readPublicationFixture, savePublicationFixture, savePublicationProfileFixture } from "../_helpers/ads/publicationFixtures";
@@ -49,6 +49,10 @@ test("recalcula publicações pendentes após editar perfis e excluir anúncios"
     await click(pageObject(page).getByRole("combobox", { name: "Perfil do Anunciante" }).filter({ visible: true }));
     await click(pageObject(page).getByRole("option", { name: secondProfile, exact: true }).filter({ visible: true }));
     await click(pageObject(page).getByRole("button", { name: "Editar perfil", exact: true }).filter({ visible: true }));
+    await click(pageObject(page).getByRole("button", { name: "Adicionar telefone", exact: true }));
+    const removePhone = pageObject(page).getByRole("button", { name: "Remover telefone 2", exact: true });
+    await expectEnlargedTextFits(page, [320, 390], () => expectNothingCut(removePhone));
+    await click(removePhone);
     await click(pageObject(page).getByRole("button", { name: "Salvar perfil", exact: true }).filter({ visible: true }));
     await expect(pageObject(page).getByRole("button", { name: "Publicar anúncio", exact: true }).filter({ visible: true })).toBeVisible();
     await expectEnlargedTextFits(page, [320, 390], () => expectNothingCut(pageObject(page).getByRole("button", { name: "Publicar anúncio", exact: true })));
@@ -132,14 +136,3 @@ test("excluir a última publicação interrompida remove o minibanner e suas fot
   await expect(pageObject(page).getByRole("complementary", { name: "Pendência da conta" })).toHaveCount(0);
   expect(await photoReleasedFixture(photoPath)).toBe(true);
 });
-
-/** The publication card hides what leaves it, so the page width does not show the cut. */
-async function expectNothingCut(control: Locator) {
-  await expect.poll(() => control.evaluate((element) => {
-    let cut = 0;
-    for (let parent = element.parentElement; parent; parent = parent.parentElement) {
-      if (getComputedStyle(parent).overflowX === "hidden") cut = Math.max(cut, parent.scrollWidth - parent.clientWidth);
-    }
-    return cut;
-  }), "card overflow").toBe(0);
-}

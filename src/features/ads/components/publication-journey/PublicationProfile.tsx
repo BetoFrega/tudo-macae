@@ -130,13 +130,13 @@ export function PublicationProfile({ journey }: { journey: Journey }) {
             Este número tem WhatsApp
           </label>
           {contacts.length > 1 && (
-            <Button type="button" variant="ghost" onClick={() => setContacts(contacts.filter((_, i) => i !== index))}>
+            <Button type="button" variant="ghost" wrap onClick={() => setContacts(contacts.filter((_, i) => i !== index))}>
               {`Remover telefone ${index + 1}`}
             </Button>
           )}
         </div>
       ))}
-      {contacts.length < 3 && <Button type="button" variant="outline" onClick={() => setContacts([...contacts, { number: "", isWhatsapp: false }])}>Adicionar telefone</Button>}
+      {contacts.length < 3 && <Button type="button" variant="outline" wrap onClick={() => setContacts([...contacts, { number: "", isWhatsapp: false }])}>Adicionar telefone</Button>}
       <ActivityAreaSuggestion suggestion={activityArea} />
       <div><Button type="submit">{journey.busy ? "Salvando..." : profile ? "Salvar perfil" : "Criar perfil"}</Button></div>
     </form>

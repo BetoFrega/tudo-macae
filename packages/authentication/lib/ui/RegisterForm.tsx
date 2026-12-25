@@ -184,6 +184,8 @@ export function RegisterForm({
             id="offers-consent"
             className="mt-1 size-5 cursor-pointer border-muted-foreground"
             checked={offers.wanted}
+            // The answer is read when the account is created, so it cannot change while that is in progress.
+            disabled={loading}
             onCheckedChange={checked => offers.setWanted(checked === true)}
           />
           <Label

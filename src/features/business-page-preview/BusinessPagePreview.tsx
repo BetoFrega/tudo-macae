@@ -25,7 +25,7 @@ const journeyMarker = "data-registration-journey";
  */
 function markStepStart(container: HTMLElement, step: PreviewStep) {
   const question = container.querySelector("form");
-  const height = window.visualViewport?.height ?? window.innerHeight;
+  const height = (window.visualViewport?.height ?? window.innerHeight) - parseFloat(getComputedStyle(container).scrollMarginTop || "0");
   const fits = !question || question.getBoundingClientRect().bottom - container.getBoundingClientRect().top <= height;
   const start = fits ? container : question;
   container.removeAttribute("id");

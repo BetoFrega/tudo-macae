@@ -5,10 +5,11 @@ import { Activity } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { PublishNewPage } from "./PublishNewPage";
 
-const mocks = vi.hoisted(() => ({ push: vi.fn(), create: vi.fn(), upload: vi.fn(), capture: vi.fn() }));
+const mocks = vi.hoisted(() => ({ push: vi.fn(), create: vi.fn(), upload: vi.fn(), read: vi.fn(), capture: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock("posthog-js", () => ({ default: { capture: mocks.capture } }));
 vi.mock("@/features/advertiser-profile/actions/createAdvertiserProfile", () => ({ createAdvertiserProfile: mocks.create }));
+vi.mock("@/features/advertiser-profile/actions/getAdvertiserProfile", () => ({ getAdvertiserProfile: mocks.read }));
 vi.mock("@/features/advertiser-profile/actions/uploadProfilePhoto", () => ({ uploadProfilePhoto: mocks.upload }));
 
 const categories = [{ id: "food", name: "Comida", isActive: true, subcategories: [{ id: "cakes", name: "Bolos", isActive: true }, { id: "old", name: "Antiga", isActive: false }] }];
@@ -116,6 +117,28 @@ test("a page created by an attempt whose answer was lost still gets the photo", 
   await userEvent.click(screen.getByRole("button", { name: "Enviar a foto" }));
   expect(mocks.upload.mock.calls.map(([profileId, revision]) => [profileId, revision])).toEqual([["profile", 3], ["profile", 3]]);
   expect(await screen.findByRole("alert")).toHaveTextContent("com as respostas daquela hora");
+  expect(window.localStorage.getItem(draftKey)).toBeNull();
+});
+
+const uploadedTo = () => mocks.upload.mock.calls.map(([, revision]) => revision as number);
+const conflict = { success: false, reason: "conflict", error: "O conteúdo mudou." };
+
+test("a photo goes to the page as it is after the person changed its text", async () => {
+  mocks.upload.mockResolvedValueOnce(conflict).mockResolvedValueOnce({ success: true });
+  mocks.read.mockResolvedValue({ id: "profile", revision: 2 });
+  open({ contacts: [whatsapp], photo, published: { profileId: "profile", revision: 1, uploadId: "first" } });
+  await userEvent.click(screen.getByRole("button", { name: "Enviar a foto" }));
+  expect(uploadedTo()).toEqual([1, 2]);
+  expect(mocks.push).toHaveBeenCalledWith("/minha-conta/perfis/profile/concluido");
+});
+
+test("a photo saved on the page meanwhile is not replaced", async () => {
+  mocks.upload.mockResolvedValueOnce(conflict);
+  mocks.read.mockResolvedValue({ id: "profile", revision: 2, photoURL: "/outra.jpg" });
+  open({ contacts: [whatsapp], photo, published: { profileId: "profile", revision: 1, uploadId: "first" } });
+  await userEvent.click(screen.getByRole("button", { name: "Enviar a foto" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("A sua página já tem uma foto.");
+  expect(uploadedTo()).toEqual([1]);
   expect(window.localStorage.getItem(draftKey)).toBeNull();
 });
 

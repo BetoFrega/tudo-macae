@@ -13,7 +13,8 @@ test.each<[string, PageDraft | null]>([
   window.localStorage.setItem(key, JSON.stringify({ id: "first", description: "Bolos" }));
   const { result } = renderHook(() => usePageDraft("business"));
   let finish: (photo: string) => void = () => undefined;
-  const chosen = result.current.choosePhoto(new Promise(resolve => finish = resolve));
+  let chosen: Promise<void> | undefined;
+  act(() => void (chosen = result.current.choosePhoto(new Promise(resolve => finish = resolve))));
   if (left) window.localStorage.setItem(key, JSON.stringify(left));
   else window.localStorage.removeItem(key);
   await act(async () => {

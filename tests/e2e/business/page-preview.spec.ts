@@ -28,6 +28,8 @@ async function setTextSize(page: Page, size: string) {
 
 async function expectContinueAboveKeyboard(page: Page, type = async () => {}) {
   await setTextSize(page, "130%");
+  // Buttons animate their size, and a person's text is already large when the keyboard opens.
+  await page.waitForFunction(() => document.getAnimations().length === 0);
   await page.setViewportSize(aboveKeyboard);
   await type();
   await expect(pageObject(page).getByRole("button", { name: "Continuar", exact: true })).toBeInViewport({ ratio: 1 });
@@ -49,7 +51,8 @@ test.afterAll(() => setLocalFlag("business-page-preview", "off"));
 test("visitante monta a página em quatro perguntas, cria a conta e publica sem digitar de novo", async ({
   page, unregisteredCredentials, registrationPage, categoryFixture,
 }, testInfo) => {
-  const title = `Bolos da Ana ${makeRandomString()}`;
+  // The digits do not break by themselves, so every screen that shows the name has to break them.
+  const title = `Bolos da Ana ${makeRandomString()} 1234567890123`;
   const sent: string[] = [];
   page.on("request", request => sent.push(`${request.url()} ${request.postData() ?? ""}`));
   await page.setViewportSize(phone);
@@ -93,6 +96,7 @@ test("visitante monta a página em quatro perguntas, cria a conta e publica sem 
   await expect(ready).toBeFocused();
   await expect(pageObject(page).getByText("Administrado pelo negócio")).toHaveCount(0);
   await capture(page, testInfo, "05-pagina-pronta");
+  await expectEnlargedTextFits(page, [320, 390]);
   await click(pageObject(page).getByRole("tab", { name: "No WhatsApp", exact: true }));
   const linkImage = pageObject(page).getByRole("img", { name: "Imagem do Tudo Macaé", exact: true });
   await expect.poll(() => linkImage.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);

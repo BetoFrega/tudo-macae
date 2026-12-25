@@ -6,6 +6,7 @@ import { useState } from "react";
 import { businessPagePreviewEvent } from "@tudomacae/advertiser-identity/businessAnalytics";
 import type { BusinessCreationSurface } from "@tudomacae/advertiser-identity/discovery";
 import { createAdvertiserProfile } from "@/features/advertiser-profile/actions/createAdvertiserProfile";
+import { getAdvertiserProfile } from "@/features/advertiser-profile/actions/getAdvertiserProfile";
 import { uploadProfilePhoto } from "@/features/advertiser-profile/actions/uploadProfilePhoto";
 import { notifyAccountReminderChanged } from "@/features/authentication/accountReminderEvents";
 import { isNamed, useNewPageDraft, type NewPageDraft } from "./newPageDraft";
@@ -14,6 +15,7 @@ import { isNamed, useNewPageDraft, type NewPageDraft } from "./newPageDraft";
 export type NamedDraft = NewPageDraft & { title: string; id: string };
 type Published = NonNullable<NewPageDraft["published"]>;
 
+const photoNotSent = "A foto não foi enviada. Tente de novo.";
 const earlierAnswersNotice = "Ela foi publicada na tentativa anterior, com as respostas daquela hora. Abra para mudar o que for preciso.";
 
 function namedDraft(draft: NewPageDraft | null): NamedDraft | undefined {
@@ -47,11 +49,30 @@ export function usePublication(surface: BusinessCreationSurface) {
     router.push(`/minha-conta/perfis/${published.profileId}/concluido`);
   }
 
-  async function sendPhoto(sent: NamedDraft, published: Published, photo: string) {
+  /** The person may have changed the page before sending the photo again. One that already has a photo keeps it. */
+  async function sendToChangedPage(sent: NamedDraft, published: Published, photo: string) {
+    const page = await getAdvertiserProfile(published.profileId);
+    if (!page) return { published, result: { outcome: "retry" as const, reason: photoNotSent } };
+    if (page.photoURL) return { published, result: { outcome: "refused" as const, reason: "A sua página já tem uma foto. Para trocar, toque em “Mudar texto, contato ou foto”." } };
+    const current = { ...published, revision: page.revision ?? 1, uploadId: crypto.randomUUID() };
+    if (keptOf(sent.id)) store.change({ published: current });
+    return { published: current, result: await uploadKeptPhoto(current, photo) };
+  }
+
+  async function deliverPhoto(sent: NamedDraft, published: Published, photo: string) {
     const result = await uploadKeptPhoto(published, photo);
-    if (result.outcome === "retry") return setHeld({ draft: { ...sent, published }, notice: result.reason });
+    if (result.outcome !== "page_changed") return { published, result };
+    return sendToChangedPage(sent, published, photo).catch((error: unknown) => {
+      console.error("New page read failed", { reason: error instanceof Error ? error.name : "unknown" });
+      return { published, result };
+    });
+  }
+
+  async function sendPhoto(sent: NamedDraft, before: Published, photo: string) {
+    const { published, result } = await deliverPhoto(sent, before, photo);
+    if (result.outcome === "sent") return finish(sent, published);
     if (result.outcome === "refused") return settle(sent, published, result.reason);
-    finish(sent, published);
+    setHeld({ draft: { ...sent, published }, notice: result.reason });
   }
 
   /** The same publication answers in every tab that sent it; only the first one to record it reports it. */
@@ -94,8 +115,10 @@ function reportPublished(businessId: string, { surface, hasPhoto }: { surface: B
   posthog.capture(event.name, event.properties);
 }
 
+type PhotoDelivery = { outcome: "sent" } | { outcome: "retry" | "refused" | "page_changed"; reason: string };
+
 /** The upload id stays with the draft, so sending again after a lost answer does not send a second photo. */
-async function uploadKeptPhoto({ profileId, revision, uploadId }: Published, photo: string): Promise<{ outcome: "sent" } | { outcome: "retry" | "refused"; reason: string }> {
+async function uploadKeptPhoto({ profileId, revision, uploadId }: Published, photo: string): Promise<PhotoDelivery> {
   const bytes = Uint8Array.from(atob(photo.slice(photo.indexOf(",") + 1)), character => character.charCodeAt(0));
   const form = new FormData();
   form.append("photo", new File([bytes], "foto.jpg", { type: "image/jpeg" }));
@@ -103,10 +126,11 @@ async function uploadKeptPhoto({ profileId, revision, uploadId }: Published, pho
   try {
     const result = await uploadProfilePhoto(profileId, revision, form);
     if (result.success) return { outcome: "sent" };
+    if (result.reason === "conflict") return { outcome: "page_changed", reason: photoNotSent };
     return { outcome: result.reason === "invalid_photo" ? "refused" : "retry", reason: `A foto não foi enviada: ${result.error}` };
   }
   catch (error) {
     console.error("New page photo upload failed", { reason: error instanceof Error ? error.name : "unknown" });
-    return { outcome: "retry", reason: "A foto não foi enviada. Tente de novo." };
+    return { outcome: "retry", reason: photoNotSent };
   }
 }

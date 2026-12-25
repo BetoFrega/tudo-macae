@@ -4,7 +4,8 @@ import { businessNameMaxLength, useBusinessCreation } from "@tudomacae/advertise
 import { Button } from "@tudomacae/react-primitives/button";
 import { Input } from "@tudomacae/react-primitives/input";
 import { createContext, use, useId, useLayoutEffect, useRef, type FormEvent, type ReactNode, type RefObject } from "react";
-import { CreationIntegration } from "../BusinessCreationCta";
+import { nameNewPage } from "@/features/business-page-preview/newPageDraft";
+import { CreationIntegration, type PagePreviewRelease } from "../BusinessCreationCta";
 
 interface Draft { name: string; focused: boolean }
 
@@ -37,7 +38,10 @@ function YourPlaceForm() {
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
-    startCreation(inputRef.current?.value.trim());
+    const name = inputRef.current?.value.trim() ?? "";
+    // A name typed before the page was ready to listen is only in the field.
+    remember({ name });
+    startCreation(name);
   }
 
   return (
@@ -79,6 +83,11 @@ function YourPlaceForm() {
   );
 }
 
-export function YourPlace() {
-  return <CreationIntegration surface="home"><YourPlaceForm /></CreationIntegration>;
+export function YourPlace(release: PagePreviewRelease) {
+  const draft = use(DraftContext);
+  return (
+    <CreationIntegration surface="home" {...release} beforePreview={() => draft && nameNewPage(draft.current.name)}>
+      <YourPlaceForm />
+    </CreationIntegration>
+  );
 }

@@ -7,12 +7,20 @@ import { IdentityIntegration } from "@/integrations/advertiser-identity/Identity
 import { useAuth } from "@/features/authentication/AuthContext";
 import { useLoginModal } from "@/features/authentication/LoginModalContext";
 
-interface PagePreviewRelease {
+export interface PagePreviewRelease {
   /** Whether a visitor sees the page before the account. Until it answers, the button asks for the account. */
   pagePreview?: Promise<boolean>;
 }
 
-export function CreationIntegration({ children, surface, returnFocusTargetId, pagePreview }: PagePreviewRelease & { children: ReactNode; surface: BusinessCreationSurface; returnFocusTargetId?: string | undefined }) {
+interface CreationIntegrationProps extends PagePreviewRelease {
+  children: ReactNode;
+  surface: BusinessCreationSurface;
+  returnFocusTargetId?: string | undefined;
+  /** Runs right before the preview opens, to hand it what the person already wrote. */
+  beforePreview?: () => void;
+}
+
+export function CreationIntegration({ children, surface, returnFocusTargetId, pagePreview, beforePreview }: CreationIntegrationProps) {
   const router = useRouter();
   const { afterSessionRead } = useAuth();
   const { openLoginModal } = useLoginModal();
@@ -36,7 +44,10 @@ export function CreationIntegration({ children, surface, returnFocusTargetId, pa
     afterSessionRead(action);
   }
   function requestSignIn(continuation: () => void) {
-    if (releasedAtClick.current) router.push(businessPagePreviewPath(surface));
+    if (releasedAtClick.current) {
+      beforePreview?.();
+      router.push(businessPagePreviewPath(surface));
+    }
     else openLoginModal(continuation, undefined, "create-business", returnFocusTargetId ? document.getElementById(returnFocusTargetId) : undefined);
   }
   return (

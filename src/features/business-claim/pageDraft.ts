@@ -103,13 +103,23 @@ function discardPageDraft(businessId: string) {
   listeners.forEach(listener => listener());
 }
 
+export function readPageDraft<Draft extends PageDraft>(businessId: string) {
+  return parseDraft<Draft>(readSerialized(businessId));
+}
+
+/** `stamp` adds to every save. */
+export function changePageDraft<Draft extends PageDraft>(businessId: string, fields: Partial<Draft>, stamp?: (current: Draft | null) => Partial<Draft>) {
+  const current = readPageDraft<Draft>(businessId);
+  savePageDraft(businessId, { ...current, ...fields, ...stamp?.(current) });
+}
+
 /** Drafts last while the document is open, so a tab left open calls this again as time passes. */
 export function erasePageDraftIfExpired(businessId: string) {
   const serialized = readSerialized(businessId);
   if (serialized !== null && parseDraft(serialized) === null) discardPageDraft(businessId);
 }
 
-/** The draft lives only in this browser. `stamp` adds to every save. `stored` is false while the browser refuses to keep it past this document. */
+/** The draft lives only in this browser. `stored` is false while the browser refuses to keep it past this document. */
 export function usePageDraft<Draft extends PageDraft = PageDraft>(businessId: string, stamp?: (current: Draft | null) => Partial<Draft>) {
   const serialized = useSyncExternalStore(subscribe, () => readSerialized(businessId), () => null);
   const stored = useSyncExternalStore(subscribe, () => readUnstored(businessId) === undefined, () => true);
@@ -118,11 +128,8 @@ export function usePageDraft<Draft extends PageDraft = PageDraft>(businessId: st
   const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState<string>();
   /** What the browser keeps now, which another tab may have changed after this render. */
-  const latest = () => parseDraft<Draft>(readSerialized(businessId));
-  function change(fields: Partial<Draft>) {
-    const current = latest();
-    savePageDraft(businessId, { ...current, ...fields, ...stamp?.(current) });
-  }
+  const latest = () => readPageDraft<Draft>(businessId);
+  const change = (fields: Partial<Draft>) => changePageDraft(businessId, fields, stamp);
   // Every choice, removal or erasure starts a new turn, so neither a photo still in preparation nor an earlier error survives it.
   function startPhotoChoice() {
     photoChoice.current += 1;

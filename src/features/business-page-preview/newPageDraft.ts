@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { erasePageDraftIfExpired, usePageDraft, type PageDraft } from "@/features/business-claim/pageDraft";
+import { changePageDraft, erasePageDraftIfExpired, readPageDraft, usePageDraft, type PageDraft } from "@/features/business-claim/pageDraft";
 
 /** The answers about a page that does not exist yet. */
 export interface NewPageDraft extends PageDraft {
@@ -31,6 +31,11 @@ const expiryCheckMs = 60 * 1000;
 /** Every answer starts the 30 days again. The id, born with the first answer, is the publication's: two tabs with the same draft publish one page. */
 function stampOf(current: NewPageDraft | null) {
   return { id: current?.id ?? crypto.randomUUID(), expiresAt: Date.now() + lifetimeMs };
+}
+
+/** Takes a name typed outside the preview. A page already published keeps its own: its draft only waits for the photo. */
+export function nameNewPage(title: string) {
+  if (!readPageDraft<NewPageDraft>(draftKey)?.published) changePageDraft<NewPageDraft>(draftKey, { title }, stampOf);
 }
 
 export function useNewPageDraft() {

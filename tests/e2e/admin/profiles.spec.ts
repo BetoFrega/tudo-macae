@@ -64,8 +64,7 @@ test.describe("Admin Advertiser Profiles", () => {
 
     await page.goto(`/anunciante/${profileId}`);
     await expect(
-      pageObject(page).getByText("Informações públicas", { exact: true })
-        .filter({ visible: true }),
+      pageObject(page).getByText("Informações públicas", { exact: true }),
     ).toBeVisible();
 
     await page.goto(`/categoria/${categoryFixture.category.id}/${categoryFixture.category.slug}/${categoryFixture.subcategory.id}/${categoryFixture.subcategory.slug}`);
@@ -77,7 +76,7 @@ test.describe("Admin Advertiser Profiles", () => {
     await adminProfilesPage.search(profileName);
     await click(adminProfilesPage.getClaimableRow(profileName).getByRole("link", { name: "Editar", exact: true }));
     await click(adminProfilesPage.deleteButton);
-    const deletion = pageObject(page).getByRole("dialog").filter({ visible: true });
+    const deletion = pageObject(page).getByRole("dialog");
     await deletion.getByLabel("Motivo da exclusão").fill("Cadastro duplicado");
     await deletion.getByLabel("Digite o nome do perfil para confirmar").fill(profileName);
     await click(deletion.getByRole("button", { name: "Confirmar exclusão", exact: true }));
@@ -110,7 +109,7 @@ test.describe("Admin Advertiser Profiles", () => {
     // The home shows only the newest ads of every worker; the test's own category lists this one.
     await test.step("Aquecer a listagem da categoria com o anúncio associado", async () => {
       await storeCategoriesPage.gotoCategory(categoryFixture.category.id, categoryFixture.category.slug);
-      await expect(pageObject(page).getByText(adFixture.title, { exact: true }).filter({ visible: true })).toBeVisible();
+      await expect(pageObject(page).getByText(adFixture.title, { exact: true })).toBeVisible();
       await adminProfilesPage.goto();
     });
 
@@ -125,7 +124,7 @@ test.describe("Admin Advertiser Profiles", () => {
     await test.step("Verificar link de navegação na sidebar admin", async () => {
       await page.goto("/admin");
       await expect(
-        pageObject(page).getByRole("link", { name: "Perfis de Anunciantes", exact: true }).filter({ visible: true }),
+        pageObject(page).getByRole("link", { name: "Perfis de Anunciantes", exact: true }),
       ).toBeVisible();
     });
 
@@ -221,7 +220,7 @@ test.describe("Admin Advertiser Profiles", () => {
 
       await page.goto(subcategoryUrl);
       await expect(
-        pageObject(page).getByRole("heading", { name: "Página não encontrada", exact: true }).filter({ visible: true }),
+        pageObject(page).getByRole("heading", { name: "Página não encontrada", exact: true }),
       ).toBeVisible();
 
       await adminProfilesPage.goto();
@@ -233,7 +232,7 @@ test.describe("Admin Advertiser Profiles", () => {
     await test.step("Excluir o perfil com titular pela confirmação administrativa", async () => {
       await adminProfilesPage.deleteButton.focus();
       await adminProfilesPage.deleteButton.press("Enter");
-      const deletion = pageObject(page).getByRole("dialog").filter({ visible: true });
+      const deletion = pageObject(page).getByRole("dialog");
       await expect(deletion.getByText(adFixture.title, { exact: true })).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(deletion).toBeHidden();
@@ -257,7 +256,7 @@ test.describe("Admin Advertiser Profiles", () => {
       await expect(adminProfilesPage.heading).toBeVisible();
       await expect(adminProfilesPage.getProfileRow(updatedTitle)).toBeHidden();
       await storeCategoriesPage.gotoCategory(categoryFixture.category.id, categoryFixture.category.slug);
-      await expect(pageObject(page).getByText(adFixture.title, { exact: true }).filter({ visible: true })).toBeHidden();
+      await expect(pageObject(page).getByText(adFixture.title, { exact: true })).toBeHidden();
       expect((await page.goto(`/anuncio/${adFixture.id}/${adFixture.slug}`))?.status()).toBe(404);
       await expect(pageObject(page).getByRole("heading", { name: "Anúncio não encontrado", exact: true })).toBeVisible();
       expect((await page.goto(`/anunciante/${adProfileFixture.id}`))?.status()).toBe(404);

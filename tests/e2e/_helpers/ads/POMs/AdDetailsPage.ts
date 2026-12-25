@@ -30,6 +30,6 @@ export class AdDetailsPage extends BasePage {
 
   async confirmDelete() {
     // Handling the confirmation dialog
-    await this.click(this.getByRole("button", { name: "Excluir" }).filter({ visible: true }).last());
+    await this.click(this.getByRole("button", { name: "Excluir" }).last());
   }
 }

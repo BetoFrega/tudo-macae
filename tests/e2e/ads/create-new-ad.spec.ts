@@ -22,7 +22,7 @@ test("Jornada: proprietário publica, edita e exclui anúncio sem foto", async (
   await createAdPage.finishPublication();
 
   await page.waitForURL(/anuncio\/\w+\/[\w-]+$/);
-  await expect(pageObject(page).getByRole("heading", { name: adTitle }).filter({ visible: true })).toBeVisible();
+  await expect(pageObject(page).getByRole("heading", { name: adTitle })).toBeVisible();
 
   const adUrl = page.url();
   await test.step("Editar o anúncio publicado", async () => {
@@ -33,12 +33,8 @@ test("Jornada: proprietário publica, edita e exclui anúncio sem foto", async (
     await editAdPage.saveChanges();
 
     await page.waitForURL(/\/anuncio\/[^/]+\/[^/]+$/);
-    await expect(
-      pageObject(page).getByText(editedAdText).filter({ visible: true }),
-    ).toBeVisible();
-    await expect(
-      pageObject(page).getByText(adText).filter({ visible: true }),
-    ).not.toBeVisible();
+    await expect(pageObject(page).getByText(editedAdText)).toBeVisible();
+    await expect(pageObject(page).getByText(adText)).not.toBeVisible();
   });
   await test.step("Abrir a confirmação de exclusão pelo teclado, com texto a 200%, e desistir das três formas", async () => {
     await page.goto("/minha-conta/anuncios");
@@ -79,14 +75,14 @@ test("Jornada: proprietário publica, edita e exclui anúncio sem foto", async (
 
     // The redirect confirms completion and cache invalidation before absence checks.
     await page.waitForURL("**/minha-conta/anuncios");
-    await expect(pageObject(page).getByRole("link", { name: adTitle }).filter({ visible: true })).not.toBeVisible();
+    await expect(pageObject(page).getByRole("link", { name: adTitle })).not.toBeVisible();
 
     // Verify the deleted ad shows not found
     await page.goto(adUrl);
     await expect(
       pageObject(page).getByText(
         "O anúncio que você está procurando não existe ou foi removido.",
-      ).filter({ visible: true }),
+      ),
     ).toBeVisible();
   });
 });

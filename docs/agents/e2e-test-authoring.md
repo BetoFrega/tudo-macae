@@ -65,10 +65,16 @@ When a literal names the complete label, status or control, pass
 `{ exact: true }`; keep substring matching only when containment is the
 behaviour under test.
 
-Server components can render more than once. `pageObject(page)` and the page
-objects already select the visible copy. Add `filter({ visible: true })` only to
-a locator that starts elsewhere, such as inside a container. Use
-`first()`, `last()` or `nth()` only when position is part of the interface
+Server components can render more than once. The searches of `BasePage`, which
+`pageObject(page)` and the page objects call, select the visible copy. A search
+chained on their result does not: it can match a hidden descendant of a visible
+container. Filter that descendant when a hidden copy can match:
+
+```ts
+pageObject(page).getByRole("banner").getByRole("link", { name: "Blog" }).filter({ visible: true });
+```
+
+Use `first()`, `last()` or `nth()` only when position is part of the interface
 contract, not to silence an unexplained strict-mode failure. Put locators reused
 across journeys in their page object.
 

@@ -3,13 +3,11 @@
 import Link from "next/link";
 import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPresentation";
 import { Button } from "@tudomacae/react-primitives/button";
-import { usePageDraft } from "./pageDraft";
 import { unconfirmedDraftMessage, useOpeningDraft } from "./useOpeningDraft";
 
 /** The next steps of a new owner. A draft kept in this browser for the approved request comes first and takes the main button. */
 export function ClaimedBusinessSteps({ business }: { business: { id: string; title: string } }) {
-  const { draft: kept } = usePageDraft(business.id);
-  const { draft, checking, unconfirmed } = useOpeningDraft(business.id, kept);
+  const { draft, checking, unconfirmed } = useOpeningDraft(business.id);
   const editPath = `/minha-conta/perfis/${business.id}/editar`;
   return (
     <>

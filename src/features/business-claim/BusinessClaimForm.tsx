@@ -10,7 +10,7 @@ import { Textarea } from "@tudomacae/react-primitives/textarea";
 import { submitBusinessClaim } from "./actions";
 import type { BusinessClaimFormState } from "./formState";
 import { KeptDraftNote } from "./KeptDraftNote";
-import { tieDraftToRequest } from "./pageDraft";
+import { keepSentDraft } from "./pageDraft";
 
 const initial: BusinessClaimFormState = { status: "idle" };
 const maxPhotos = 3;
@@ -41,7 +41,7 @@ function useClaimSubmission(businessId: string) {
   const [state, action, pending] = useActionState(async (previous: BusinessClaimFormState, form: FormData) => {
     const next = await submitBusinessClaim(businessId, previous, form);
     // Here, because the page refreshed by the request replaces this form before it could run an effect.
-    if (next.status === "submitted" && next.request !== null) tieDraftToRequest(businessId, next.request);
+    if (next.status === "submitted" && next.request !== null) keepSentDraft(businessId, next.request);
     return next;
   }, initial);
   const [photoError, setPhotoError] = useState<string>();

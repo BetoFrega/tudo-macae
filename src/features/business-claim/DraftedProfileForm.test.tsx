@@ -6,7 +6,7 @@ import { categories, mocks } from "@/features/advertiser-profile/components/Adve
 import * as image from "@tudomacae/media/imageProcessing";
 import { DraftedProfileForm } from "./DraftedProfileForm";
 
-const key = "tudo-macae:page-draft:v1:business";
+const key = "tudo-macae:page-draft:v1:business:7";
 const page = { title: "Café com Arte", description: "Texto de hoje", contacts: [{ number: "2227591234", isWhatsapp: false }], activityAreas: [], revision: 3 };
 const answer = (request: number | null) => vi.fn(async () => Response.json({ request }));
 const open = async () => {
@@ -20,7 +20,8 @@ beforeEach(() => {
   vi.stubGlobal("fetch", answer(7));
   mocks.update.mockReset();
   mocks.push.mockReset();
-  window.localStorage.setItem(key, JSON.stringify({ request: 7, description: "Cafés e bolos", photo: `data:image/jpeg;base64,${btoa("foto")}` }));
+  window.localStorage.clear();
+  window.localStorage.setItem(key, JSON.stringify({ description: "Cafés e bolos", photo: `data:image/jpeg;base64,${btoa("foto")}` }));
 });
 
 afterEach(() => {
@@ -76,7 +77,7 @@ test("when the photo fails, only the photo of the latest attempt stays kept, and
   const { container } = await open();
   await userEvent.click(screen.getByRole("button", { name: /^Salvar/u }));
   expect(await screen.findByText(/a foto não foi enviada/u)).toBeVisible();
-  expect(JSON.parse(window.localStorage.getItem(key)!)).toEqual({ request: 7, photo: expect.any(String) });
+  expect(JSON.parse(window.localStorage.getItem(key)!)).toEqual({ photo: expect.any(String) });
   expect(screen.queryByRole("button", { name: "Apagar o que escrevi" })).not.toBeInTheDocument();
 
   await choosePhoto(container, "outra");
@@ -103,13 +104,20 @@ test.each([
     await waitFor(() => expect(mocks.push).toHaveBeenCalled());
   }],
 ])("a draft with only a photo is forgotten and not counted as published when %s", async (_, finish) => {
-  window.localStorage.setItem(key, JSON.stringify({ request: 7, photo: `data:image/jpeg;base64,${btoa("foto")}` }));
+  window.localStorage.setItem(key, JSON.stringify({ photo: `data:image/jpeg;base64,${btoa("foto")}` }));
   mocks.update.mockResolvedValue({ success: true, revision: 4 });
   await open();
   await finish();
 
   expect(window.localStorage).toHaveLength(0);
   expect(published()).toHaveLength(0);
+});
+
+test("with drafts of two requests, the form opens with the one of the approved request", async () => {
+  window.localStorage.setItem("tudo-macae:page-draft:v1:business:8", JSON.stringify({ description: "De outra pessoa" }));
+  await open();
+
+  expect(description()).toHaveValue("Cafés e bolos");
 });
 
 test("a draft of another request stays out of the form and in the browser", async () => {
@@ -139,7 +147,8 @@ test.each([
 test("without a draft tied to a request, the form opens without asking the server", async () => {
   const fetch = answer(7);
   vi.stubGlobal("fetch", fetch);
-  window.localStorage.setItem(key, JSON.stringify({ description: "De outra pessoa" }));
+  window.localStorage.clear();
+  window.localStorage.setItem("tudo-macae:page-draft:v1:business", JSON.stringify({ description: "De outra pessoa" }));
   await open();
 
   expect(description()).toHaveValue("Texto de hoje");

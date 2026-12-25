@@ -5,7 +5,7 @@ import { useRef, useState, type ComponentProps, type RefObject } from "react";
 import { businessClaimPreviewEvent } from "@tudomacae/advertiser-identity/businessAnalytics";
 import AdvertiserProfileForm from "@/features/advertiser-profile/components/AdvertiserProfileForm";
 import { DiscardDraft } from "./PageDraftForm";
-import { usePageDraft, type PageDraft } from "./pageDraft";
+import { discardSentDraft, saveSentDraft, type PageDraft } from "./pageDraft";
 import { unconfirmedDraftMessage, useOpeningDraft } from "./useOpeningDraft";
 
 type ProfileFormProps = ComponentProps<typeof AdvertiserProfileForm>;
@@ -28,8 +28,7 @@ function OpeningNotice({ erased, unconfirmed, status }: { erased: boolean; uncon
 
 /** The owner's edit form, filled with the draft this browser kept for the approved request. Only saving the form publishes the draft: the text leaves the browser once saved, the photo once uploaded. */
 export function DraftedProfileForm({ profileId, initialData, ...form }: ProfileFormProps & { profileId: string; initialData: EditedProfile }) {
-  const { draft: kept, change, discard } = usePageDraft(profileId);
-  const { draft, checking, unconfirmed, forget } = useOpeningDraft(profileId, kept);
+  const { draft, checking, unconfirmed, forget } = useOpeningDraft(profileId);
   const [saved, setSaved] = useState(false);
   const [erased, setErased] = useState(false);
   const published = useRef(false);
@@ -43,6 +42,8 @@ export function DraftedProfileForm({ profileId, initialData, ...form }: ProfileF
       </AdvertiserProfileForm>
     );
   }
+  const { request } = draft;
+  const discard = () => discardSentDraft(profileId, request);
   function capturePublished() {
     if (published.current) return;
     published.current = true;
@@ -65,7 +66,7 @@ export function DraftedProfileForm({ profileId, initialData, ...form }: ProfileF
       onPhotoUpload={(upload) => {
         // Replaces the photo of the attempt before, so reopening the form brings back the one that did not arrive.
         discard();
-        if (upload.step === "sending") change({ request: draft.request, photo: upload.preview });
+        if (upload.step === "sending") saveSentDraft(profileId, { request, photo: upload.preview });
         if (upload.step === "sent") capturePublished();
       }}
     >

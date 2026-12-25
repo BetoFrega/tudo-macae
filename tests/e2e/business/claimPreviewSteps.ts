@@ -49,9 +49,10 @@ export async function openRequestElsewhere(browser: Browser, page: Page, publicP
   return async () => {
     await click(pageObject(other).getByRole("button", { name: "Enviar pedido" }));
     await expect(pageObject(other).getByRole("status").filter({ hasText: "Seu pedido está em análise" })).toBeVisible();
-    const drafts = await other.evaluate(() => Object.entries(window.localStorage).filter(([key]) => key.includes("page-draft")).map(([, value]) => JSON.parse(value) as unknown));
-    expect(drafts).toEqual([expect.not.objectContaining({ request: expect.anything() })]);
     await expect(pageObject(other).getByText("continua guardado neste aparelho")).toHaveCount(0);
+    await other.goto(publicPath);
+    await click(pageObject(other).getByRole("link", { name: "Assumir esta página", exact: true }));
+    await expect(await openImprovedPage(other)).toHaveValue("Outro texto, de outro navegador.");
     await elsewhere.close();
   };
 }

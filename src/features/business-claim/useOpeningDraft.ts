@@ -1,7 +1,7 @@
 import posthog from "posthog-js";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { businessClaimDraftCheckFailedEvent } from "@tudomacae/advertiser-identity/businessAnalytics";
-import type { PageDraft } from "./pageDraft";
+import { readSentDraft, useKeepsSentDraft, type SentDraft } from "./pageDraft";
 
 export const unconfirmedDraftMessage = "Não conseguimos abrir agora o que você escreveu antes do pedido. Continua guardado neste aparelho; recarregue a página para tentar de novo.";
 
@@ -15,21 +15,22 @@ async function readApprovedRequest(businessId: string) {
 }
 
 /**
- * The draft of the approved request that a screen opens with: undefined until decided, null for none. Only a browser that keeps a draft tied to a request asks the server about it.
+ * The draft of the approved request that a screen opens with: undefined until decided, null for none. Only a browser that keeps the draft of some request asks the server about it.
  * The choice is made once: another tab may write, publish or erase the stored draft, and swapping the edit form would drop what is typed in it.
  */
-export function useOpeningDraft(businessId: string, kept: PageDraft | null) {
+export function useOpeningDraft(businessId: string) {
+  const keeps = useKeepsSentDraft(businessId);
   const hydrated = useSyncExternalStore(subscribeToNothing, () => true, () => false);
-  const [draft, setDraft] = useState<PageDraft | null>();
+  const [draft, setDraft] = useState<SentDraft | null>();
   const [unconfirmed, setUnconfirmed] = useState(false);
-  const checking = hydrated && draft === undefined && kept?.request !== undefined;
+  const checking = hydrated && draft === undefined && keeps;
   if (hydrated && draft === undefined && !checking) setDraft(null);
   useEffect(() => {
     if (!checking) return;
     let current = true;
     readApprovedRequest(businessId).then(
       (request) => {
-        if (current) setDraft(request === kept?.request ? kept : null);
+        if (current) setDraft(request === null ? null : readSentDraft(businessId, request));
       },
       (error: unknown) => {
         if (!current) return;
@@ -42,6 +43,6 @@ export function useOpeningDraft(businessId: string, kept: PageDraft | null) {
     return () => {
       current = false;
     };
-  }, [businessId, checking, kept]);
+  }, [businessId, checking]);
   return { draft, checking, unconfirmed, forget: () => setDraft(null) };
 }

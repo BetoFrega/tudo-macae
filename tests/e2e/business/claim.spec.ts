@@ -151,7 +151,7 @@ test("visitante acha a página, experimenta como ela pode ficar, cria a conta no
 
     await page.goto(businessCanonicalPath({ id, title }));
     await click(pageObject(page).getByRole("link", { name: "Assumir esta página", exact: true }));
-    await expect(await openImprovedPage(page)).toHaveValue("Quartos com vista para o mar.");
+    await expect(await openImprovedPage(page)).toHaveValue("Hospedagem no centro de Macaé.");
   }
   finally {
     setLocalFlag("business-claim-preview", "off");

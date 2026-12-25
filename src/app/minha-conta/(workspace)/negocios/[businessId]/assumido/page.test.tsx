@@ -21,7 +21,7 @@ test("the new owner is invited to publish the first Ad and check the Business", 
   expect(screen.getByRole("link", { name: "Ver a página pública" })).toHaveAttribute("href", "/negocio/business/cafe-com-arte");
 });
 
-const keepDraft = () => window.localStorage.setItem("tudo-macae:page-draft:v1:business", JSON.stringify({ request: 7, description: "Cafés" }));
+const keepDraft = () => window.localStorage.setItem("tudo-macae:page-draft:v1:business:7", JSON.stringify({ description: "Cafés" }));
 
 afterEach(() => {
   window.localStorage.clear();

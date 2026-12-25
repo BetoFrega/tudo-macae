@@ -13,15 +13,22 @@ export interface PageDraft {
   contacts?: PageDraftContact[] | undefined;
   /** JPEG data URL. */
   photo?: string | undefined;
-  /** When the request this draft went with was sent. Another account that uses this browser must not receive the draft as its own. */
-  request?: number | undefined;
 }
+
+/** The draft that went with a request, named by when the request was sent. */
+export type SentDraft = PageDraft & { request: number };
 
 /** Drafts the browser refused to store; they last until the document closes. */
 const unstored = new Map<string, string>();
 const listeners = new Set<() => void>();
 // A change to the shape of `PageDraft` needs a new version here: stored drafts are read back unchecked.
-const storageKey = (businessId: string) => `tudo-macae:page-draft:v1:${businessId}`;
+const storageKey = (slot: string) => `tudo-macae:page-draft:v1:${slot}`;
+/**
+ * The preview writes in the slot named by the Business alone; each request keeps its draft in a slot of its own.
+ * People who share a browser may ask for the same page: sharing a slot would publish the text of one through the request of another.
+ */
+const sentSlots = (businessId: string) => `${businessId}:`;
+const sentSlot = (businessId: string, request: number | null) => `${sentSlots(businessId)}${request}`;
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
@@ -32,11 +39,11 @@ function subscribe(listener: () => void) {
   };
 }
 
-function readSerialized(businessId: string) {
-  const pending = unstored.get(businessId);
+function readSerialized(slot: string) {
+  const pending = unstored.get(slot);
   if (pending !== undefined) return pending;
   try {
-    return window.localStorage.getItem(storageKey(businessId));
+    return window.localStorage.getItem(storageKey(slot));
   }
   catch {
     return null;
@@ -68,39 +75,87 @@ function withoutPageValues(draft: PageDraft, page: PageValues): PageDraft {
   };
 }
 
-function savePageDraft(businessId: string, draft: PageDraft) {
+function saveDraft(slot: string, draft: PageDraft) {
   if ([draft.description, draft.contacts, draft.photo].every(value => value === undefined)) {
-    discardPageDraft(businessId);
+    discardDraft(slot);
     return;
   }
   const serialized = JSON.stringify(draft);
   try {
-    window.localStorage.setItem(storageKey(businessId), serialized);
-    unstored.delete(businessId);
+    window.localStorage.setItem(storageKey(slot), serialized);
+    unstored.delete(slot);
   }
   catch {
-    unstored.set(businessId, serialized);
+    unstored.set(slot, serialized);
   }
   listeners.forEach(listener => listener());
 }
 
-function discardPageDraft(businessId: string) {
-  unstored.delete(businessId);
+function discardDraft(slot: string) {
+  unstored.delete(slot);
   try {
-    window.localStorage.removeItem(storageKey(businessId));
+    window.localStorage.removeItem(storageKey(slot));
   }
   catch { /* A browser that refuses storage holds no draft. */ }
   listeners.forEach(listener => listener());
 }
 
-/** Called when a request is sent from this browser. A draft already tied to a request stays with it. */
-export function tieDraftToRequest(businessId: string, request: number) {
-  const draft = parseDraft(readSerialized(businessId));
-  if (draft && draft.request === undefined) savePageDraft(businessId, { ...draft, request });
+/** Leaves both slots as they are when there is nothing to move or the destination already holds a draft. */
+function moveDraft(from: string, to: string) {
+  const draft = parseDraft(readSerialized(from));
+  if (!draft || readSerialized(to) !== null) return;
+  // Both copies at once could exceed what the browser stores.
+  discardDraft(from);
+  saveDraft(to, draft);
 }
 
-/** The draft lives only in this browser. Without `page`, a change keeps emptied fields as written: only the page tells an emptied field from an unchanged one. `stored` is false while the browser refuses to keep it past this document. */
-export function usePageDraft(businessId: string, page?: PageValues) {
+/** Called when a request is sent from this browser: its draft leaves the preview, which starts over for whoever writes next. */
+export function keepSentDraft(businessId: string, request: number) {
+  moveDraft(businessId, sentSlot(businessId, request));
+}
+
+/** Gives the draft of a refused request back to the preview, so it can go with the next one. */
+export function returnRefusedDraft(businessId: string, request: number) {
+  moveDraft(sentSlot(businessId, request), businessId);
+}
+
+export function readSentDraft(businessId: string, request: number): SentDraft | null {
+  const draft = parseDraft(readSerialized(sentSlot(businessId, request)));
+  return draft && { ...draft, request };
+}
+
+export function saveSentDraft(businessId: string, { request, ...draft }: SentDraft) {
+  saveDraft(sentSlot(businessId, request), draft);
+}
+
+export function discardSentDraft(businessId: string, request: number) {
+  discardDraft(sentSlot(businessId, request));
+}
+
+function keepsSentDraft(businessId: string) {
+  const prefix = sentSlots(businessId);
+  if ([...unstored.keys()].some(slot => slot.startsWith(prefix))) return true;
+  try {
+    return Object.keys(window.localStorage).some(key => key.startsWith(storageKey(prefix)));
+  }
+  catch {
+    return false;
+  }
+}
+
+/** Whether this browser keeps the draft of any request for the Business. */
+export function useKeepsSentDraft(businessId: string) {
+  return useSyncExternalStore(subscribe, () => keepsSentDraft(businessId), () => false);
+}
+
+/** Whether the browser stored the draft of this request past the current document. */
+export function useStoredSentDraft(businessId: string, request: number | null) {
+  const slot = sentSlot(businessId, request);
+  return useSyncExternalStore(subscribe, () => !unstored.has(slot) && readSerialized(slot) !== null, () => false);
+}
+
+/** The draft the preview writes, which lives only in this browser. `stored` is false while the browser refuses to keep it past this document. */
+export function usePageDraft(businessId: string, page: PageValues) {
   const serialized = useSyncExternalStore(subscribe, () => readSerialized(businessId), () => null);
   const stored = useSyncExternalStore(subscribe, () => !unstored.has(businessId), () => true);
   const draft = useMemo(() => parseDraft(serialized), [serialized]);
@@ -109,8 +164,7 @@ export function usePageDraft(businessId: string, page?: PageValues) {
   const [photoError, setPhotoError] = useState<string>();
   // Reads the latest draft: a photo finishes processing after later typing.
   const change = (fields: PageDraft) => {
-    const changed = { ...parseDraft(readSerialized(businessId)), ...fields };
-    savePageDraft(businessId, page ? withoutPageValues(changed, page) : changed);
+    saveDraft(businessId, withoutPageValues({ ...parseDraft(readSerialized(businessId)), ...fields }, page));
   };
   // Every choice, removal or erasure starts a new turn, so neither a photo still in preparation nor an earlier error survives it.
   function startPhotoChoice() {
@@ -150,7 +204,7 @@ export function usePageDraft(businessId: string, page?: PageValues) {
     },
     discard() {
       startPhotoChoice();
-      discardPageDraft(businessId);
+      discardDraft(businessId);
     },
   };
 }

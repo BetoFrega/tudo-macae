@@ -130,6 +130,8 @@ interface VisitorScreen {
 
 /** One screen per side of a grid step, a density step or a length that lands close to a photo version. */
 const visitorScreens: VisitorScreen[] = [
+  { width: 320, density: 1, fontSize: 16, photoWidth: 384 },
+  { width: 384, density: 1, fontSize: 16, photoWidth: 384 },
   { width: 411, density: 2.625, fontSize: 16, photoWidth: 828 },
   { width: 820, density: 1.25, fontSize: 16, photoWidth: 640 },
   { width: 1023, density: 1.25, fontSize: 16, photoWidth: 640 },
@@ -149,8 +151,8 @@ async function expectViewerPhoto(browser: Browser, adUrl: string, photoTitle: st
     await devtools.send("Page.enable");
     await devtools.send("Page.setFontSizes", { fontSizes: { standard: fontSize } });
     await visitorPage.goto(adUrl);
-    const photo = pageObject(visitorPage).getByRole("img", { name: photoTitle }).filter({ visible: true });
-    await expect(photo).toHaveJSProperty("complete", true);
+    const photo = pageObject(visitorPage).getByRole("img", { name: photoTitle, exact: true });
+    await expect(photo).not.toHaveJSProperty("naturalWidth", 0);
     const shown = await photo.evaluate((image: HTMLImageElement) => ({
       photoWidth: Number(new URL(image.currentSrc).searchParams.get("w")),
       viewerWidth: image.getBoundingClientRect().width,

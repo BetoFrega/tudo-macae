@@ -13,6 +13,8 @@ import { PublicImage } from "@/integrations/public-images/PublicImage";
  *
  * The page's `container` and grid step at `rem` breakpoints and stay fixed between them, so each length here is fixed
  * too. A viewport length would grow past the viewer and skip the candidate that already covers it.
+ *
+ * `calc` keeps the small candidates: the image component drops every width below the smallest plain `vw` it reads.
  */
 const viewerPhotoSizes = [
   "(min-width: 64rem) and (min-resolution: 1.5dppx) 25rem",
@@ -23,8 +25,8 @@ const viewerPhotoSizes = [
   "(min-width: 48rem) 30rem",
   "(min-width: 40rem) and (min-resolution: 1.5dppx) 27rem",
   "(min-width: 40rem) 38rem",
-  "(min-resolution: 1.5dppx) 70vw",
-  "100vw",
+  "(min-resolution: 1.5dppx) calc(70vw)",
+  "calc(100vw)",
 ].join(", ");
 
 interface AdGalleryProps {

@@ -7,11 +7,20 @@
 const highDensityPhones = [[411, 2.6], [392, 2.75], [384, 2.8], [360, 3]];
 
 /**
+ * Leaves out the screens that page zoom makes look like a phone's. Firefox divides the screen by the zoom, so the screen's
+ * width alone is not enough:
+ * - tablets and laptops are less than twice as tall as wide, a shape that zoom keeps;
+ * - a monitor turned to portrait has a mouse or is wider than 1,417 device pixels, the product of the two maximums.
+ *
+ * In Firefox at 300%, a touch monitor 1,080 px wide matches a 360 px phone in every feature, so it stays in.
+ */
+const phoneScreen = "(pointer: coarse) and (max-device-aspect-ratio: 1/2) and (max-device-width: 450px) and (max-resolution: 3.15dppx)";
+
+/**
  * Follows the blog list's grid columns; from 640px the container has a fixed width per breakpoint.
  *
  * A high-density phone asks for 69% of the card, about two image pixels per CSS pixel: at density 3, a 390 px phone
- * takes the 750 px cover and a 430 px phone the 828 px one. Zoom keeps the screen's shape: at least twice
- * as tall as wide leaves tablets and laptops out, and touch leaves out an ultrawide monitor turned to portrait.
+ * takes the 750 px cover and a 430 px phone the 828 px one.
  *
  * A plain `vw` length here would drop the 384 px cover from the srcset, which density 1 desktops use.
  */
@@ -22,6 +31,6 @@ export const cardImageSizes = [
   "(min-width: 768px) 354px",
   "(min-width: 640px) 290px",
   ...highDensityPhones.map(([width, density]) =>
-    `(pointer: coarse) and (max-device-aspect-ratio: 1/2) and (min-width: ${width}px) and (min-resolution: ${density}dppx) calc((100vw - 2rem) * 0.69)`),
+    `${phoneScreen} and (min-width: ${width}px) and (min-resolution: ${density}dppx) calc((100vw - 2rem) * 0.69)`),
   "calc(100vw - 2rem)",
 ].join(", ");

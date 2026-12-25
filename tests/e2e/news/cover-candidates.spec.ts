@@ -50,6 +50,11 @@ const cases: CoverCase[] = [
   { name: "janela com toque de 720 px, zoom de 150%", viewport: 480, screen: { width: 1440, height: 900 }, density: 3, touch: true, expected: 1920 },
   { name: "tablet de 800 px no Firefox, zoom de 200%", viewport: 400, screen: { width: 400, height: 640 }, density: 4, touch: true, expected: 1920 },
   { name: "monitor ultrawide em retrato com mouse, zoom de 300%", viewport: 480, screen: { width: 1440, height: 3440 }, density: 3, touch: false, expected: 1920 },
+  { name: "monitor ultrawide em retrato com toque, zoom de 300%", viewport: 480, screen: { width: 1440, height: 3440 }, density: 3, touch: true, expected: 1920 },
+  { name: "monitor ultrawide em retrato com toque, zoom de 300% no Firefox", viewport: 480, screen: { width: 480, height: 1147 }, density: 3, touch: true, expected: 1920 },
+  { name: "monitor ultrawide em retrato com toque, zoom de 350% no Firefox", viewport: 411, screen: { width: 411, height: 983 }, density: 3.5, touch: true, expected: 1920 },
+  { name: "monitor de 1080 px em retrato com toque, zoom de 300%", viewport: 360, screen: { width: 1080, height: 2560 }, density: 3, touch: true, expected: 1080 },
+  { name: "celular de 448 px, densidade 3", viewport: 448, screen: { width: 448, height: 997 }, density: 3, touch: true, expected: 1080 },
   { name: "janela com mouse de 750 px, zoom de 200%", viewport: 375, screen: { width: 1440, height: 900 }, density: 4, touch: false, expected: 1920 },
   { name: "desktop de 1024 px, densidade 1", viewport: 1024, screen: { width: 1024, height: 768 }, density: 1, touch: false, expected: 384 },
 ];

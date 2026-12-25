@@ -57,6 +57,25 @@ function isPrivateCompletionUrl(value: string): boolean {
   }
 }
 
+/** Heatmaps group their points by the address where they happened. */
+function sanitizeHeatmap(pointsByUrl: Record<string, unknown[]>) {
+  const sanitized: Record<string, unknown[]> = {};
+  for (const [url, points] of Object.entries(pointsByUrl)) {
+    const key = String(sanitizePrivateUrl(url));
+    sanitized[key] = [...(sanitized[key] ?? []), ...points];
+  }
+  return sanitized;
+}
+
+/** Addresses that some automatic events carry inside a property. */
+function sanitizeNestedUrls(properties: Properties) {
+  if (properties.$heatmap_data) properties.$heatmap_data = sanitizeHeatmap(properties.$heatmap_data);
+  for (const key of Object.keys(properties)) {
+    if (!/^\$web_vitals_.+_event$/u.test(key) || !properties[key]) continue;
+    properties[key] = { ...properties[key], $current_url: sanitizePrivateUrl(properties[key].$current_url) };
+  }
+}
+
 function sanitizeAutomaticUrlProperties(input: Properties): Properties {
   const properties: Properties = { ...input };
   for (const key of AUTOMATIC_URL_PROPERTIES) {
@@ -68,6 +87,7 @@ function sanitizeAutomaticUrlProperties(input: Properties): Properties {
       properties[key] = "/minha-conta/perfis/[profileId]/concluido";
     }
   }
+  sanitizeNestedUrls(properties);
   return properties;
 }
 

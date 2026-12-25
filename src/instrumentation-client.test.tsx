@@ -72,6 +72,14 @@ test("removes the id of the page draft from automatic URL properties", async () 
     properties: { $current_url: publication, $referrer: preview, $session_entry_url: preview },
     $set_once: { $initial_current_url: preview, $initial_referrer: publication },
   });
+  expect(beforeSend?.({
+    event: "$$heatmap",
+    properties: { $heatmap_data: { [`${preview}:draft-id`]: [{ x: 1 }], [`${preview}:other-id`]: [{ x: 2 }], [`${publication}&rascunho=draft-id`]: [{ x: 3 }] } },
+  }).properties.$heatmap_data).toEqual({ [preview]: [{ x: 1 }, { x: 2 }], [publication]: [{ x: 3 }] });
+  expect(beforeSend?.({
+    event: "$web_vitals",
+    properties: { $web_vitals_LCP_event: { name: "LCP", value: 9, $current_url: `${preview}:draft-id` }, $web_vitals_LCP_value: 9 },
+  }).properties).toMatchObject({ $web_vitals_LCP_event: { name: "LCP", value: 9, $current_url: preview }, $web_vitals_LCP_value: 9 });
 });
 
 test("removes site searches from automatic URL properties", async () => {

@@ -219,6 +219,12 @@ test.each([["Pa", "Continuar a página de Pa"], ["", "Continuar a página anteri
   expect(kept()).toMatchObject({ id: "bakery", title, description: "Pães" });
 });
 
+test("the same name written another way corrects a draft that only has a name", () => {
+  keep({ id: "bakery", title: "padaria", reached: "foto" });
+  nameNewPage("Padaria");
+  expect(kept()).toMatchObject({ id: "bakery", title: "Padaria", reached: "foto" });
+});
+
 test.each([
   ["the same name", bakery, " padaria "],
   ["a draft with only a name", { id: "bakery", title: "Padaria" }, "Ateliê"],

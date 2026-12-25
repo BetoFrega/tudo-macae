@@ -28,6 +28,7 @@ export const getBusinessUseCase = route<Business["read"]>("business.read", first
 export const listBusinessesUseCase = route<Business["list"]>("business.list", first);
 export const listSitemapBusinessesUseCase = route<Business["listAll"]>("business.sitemap", () => null);
 export const listCategoryBusinessPreviewUseCase = route<Business["previewCategory"]>("business.preview", first);
+export const findClaimableBusinessesByNameUseCase = route<Business["findClaimableByName"]>("business.claimableByName", first);
 export const listBusinessCatalogActivityAreasUseCase = route<Business["listRepresentedActivityAreas"]>("business.areas", () => null);
 const assessBusinessBatch = route<Business["assessMany"]>("business.assessOwned", profiles => ({ ids: profiles.map(profile => profile.id) }));
 /** The Worker assesses at most 100 Profile ids per call; an owner may hold more Business Profiles. */

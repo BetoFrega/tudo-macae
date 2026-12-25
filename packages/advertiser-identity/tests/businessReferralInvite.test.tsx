@@ -12,7 +12,7 @@ function setup(signedIn: boolean) {
   const capture = vi.fn();
   const integrations: IdentityIntegrations = {
     Link: props => <a {...props} />, Image: () => null, origin: "https://example.test",
-    capture, readBusinesses: async () => ({ items: [] }), readPublicOfferings: async () => null,
+    capture, readBusinesses: async () => ({ items: [] }), readClaimableBusinesses: async () => [], readPublicOfferings: async () => null,
     creationCta: { afterSessionRead: action => action(signedIn), navigate, requestSignIn: continuation => continuation() },
   };
   render(

@@ -9,16 +9,7 @@ const { resolveSession, sessionCookie } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/integrations/authentication/session", () => ({
-  resolveSession,
-  createSessionSynchronizer: (dependencies: { resolve: typeof resolveSession; clearInvalidCookies: () => Promise<void> }) => ({
-    async synchronize(cookie: string | undefined) {
-      const session = await dependencies.resolve(cookie);
-      if (session.status === "invalid") await dependencies.clearInvalidCookies();
-      return session.status === "valid" ? session.user : null;
-    },
-  }),
-}));
+vi.mock("@/integrations/authentication/session", () => ({ resolveSession }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({
     get: (name: string) =>

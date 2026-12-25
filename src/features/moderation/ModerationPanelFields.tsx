@@ -19,7 +19,7 @@ export function HideFields({ value, onChange, invalid, canNotify, id }: { value:
           <SelectTrigger
             id={id}
             className="
-              w-full whitespace-normal
+              w-full wrap-anywhere whitespace-normal
               data-[size=default]:h-auto data-[size=default]:min-h-11
             "
             aria-invalid={invalid || undefined}

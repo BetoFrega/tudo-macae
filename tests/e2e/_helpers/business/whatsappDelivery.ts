@@ -1,10 +1,10 @@
 import { createHmac } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { repositoryRoot } from "../../../../bin/appPorts";
+import { E2E_AUTHENTICATION_FIXTURE_PATH } from "../../../../bin/e2eStack";
 
 /** Stands in for Meta: delivers a text message to the API Worker's webhook, signed with the fixture's disposable secret. */
 export async function deliverWhatsappMessage({ from, text }: { from: string; text: string }) {
-  const configuration = JSON.parse(await readFile(process.env.AUTHENTICATION_FIXTURE_CONFIGURATION ?? `${repositoryRoot}/tests/e2e/test-results/authentication-runtime.json`, "utf8")) as { AUTHENTICATION_API_URL: string };
+  const configuration = JSON.parse(await readFile(process.env.AUTHENTICATION_FIXTURE_CONFIGURATION ?? E2E_AUTHENTICATION_FIXTURE_PATH, "utf8")) as { AUTHENTICATION_API_URL: string };
   const body = JSON.stringify({ object: "whatsapp_business_account", entry: [{ id: "e2e", changes: [{ field: "messages", value: {
     messaging_product: "whatsapp", metadata: { display_phone_number: "552231880088", phone_number_id: "100000000000001" },
     messages: [{ from, id: "wamid.e2e", timestamp: "1", type: "text", text: { body: text } }],

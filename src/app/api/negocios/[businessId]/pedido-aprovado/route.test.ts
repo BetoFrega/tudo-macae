@@ -31,11 +31,14 @@ test("a visitor without an account learns nothing", async () => {
   expect(mocks.readOwn).not.toHaveBeenCalled();
 });
 
-test("a failed read is reported without its message", async () => {
+test("a failed read is reported without its message, under the id its answer carries", async () => {
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   mocks.readOwn.mockRejectedValue(new Error("private detail"));
 
-  expect((await read()).status).toBe(503);
+  const response = await read();
+  expect(response.status).toBe(503);
+  expect(response.headers.get("x-request-id")).toBeTruthy();
+  expect(log).toHaveBeenCalledWith(expect.stringContaining(response.headers.get("x-request-id")!));
   expect(log).toHaveBeenCalledWith(expect.stringContaining("business_claim_draft_recovery"));
   expect(log).not.toHaveBeenCalledWith(expect.stringContaining("private detail"));
 });

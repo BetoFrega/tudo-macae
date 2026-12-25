@@ -15,6 +15,9 @@ export interface ChosenPhoto {
 /** `sending` starts every attempt, `sent` ends it, and `dropped` means no photo is left to send: the server refused it for good or the person gave it up. */
 export type PhotoUploadStep = { step: "sending"; preview: string } | { step: "sent" | "dropped" };
 
+/** May answer `sending` with what the person must know if that attempt fails and can be repeated. */
+export type PhotoUploadListener = (step: PhotoUploadStep) => string | undefined;
+
 interface PhotoUploadTarget {
   profileId: string;
   revision: number;
@@ -29,7 +32,7 @@ function previewOf(file: File) {
 }
 
 /** `chosen` is a photo picked before this form opened: it waits for the save like one picked here. */
-export function useProfilePhoto(initialPhotoUrl?: string, chosen?: ChosenPhoto, onUpload?: (step: PhotoUploadStep) => void) {
+export function useProfilePhoto(initialPhotoUrl?: string, chosen?: ChosenPhoto, onUpload?: PhotoUploadListener) {
   const uploadProfilePhoto = usePhotoUpload();
   const [photoFile, setPhotoFile] = useState<File | null>(chosen?.file ?? null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(chosen?.preview ?? initialPhotoUrl ?? null);
@@ -81,8 +84,10 @@ export function useProfilePhoto(initialPhotoUrl?: string, chosen?: ChosenPhoto, 
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
+  /** Returns how to word a failure that the person can repeat. */
   function announceAttempt() {
-    if (photoPreview) onUpload?.({ step: "sending", preview: photoPreview });
+    const warning = photoPreview ? onUpload?.({ step: "sending", preview: photoPreview }) : undefined;
+    return (message: string) => warning ? `${message} ${warning}` : message;
   }
 
   function forgetRefusedPhoto() {
@@ -91,13 +96,21 @@ export function useProfilePhoto(initialPhotoUrl?: string, chosen?: ChosenPhoto, 
     removePhoto();
   }
 
+  function reportFailure({ reason, error }: { reason?: string; error?: string }, target: PhotoUploadTarget, repeatable: (message: string) => string) {
+    const refused = reason === "invalid_photo";
+    if (refused) forgetRefusedPhoto();
+    const message = `O cadastro foi salvo, mas a foto não foi enviada: ${error}`;
+    setUploadError(refused ? message : repeatable(message));
+    setPendingPhotoUpload(refused ? null : target);
+  }
+
   const uploadPhoto = async (target: PhotoUploadTarget) => {
     if (!photoFile) {
       onUpload?.({ step: "dropped" });
       setPendingPhotoUpload(null);
       return true;
     }
-    announceAttempt();
+    const repeatable = announceAttempt();
     setUploadingPhoto(true);
     setUploadError(null);
     try {
@@ -111,10 +124,7 @@ export function useProfilePhoto(initialPhotoUrl?: string, chosen?: ChosenPhoto, 
         photoFormData,
       );
       if (!uploadResult.success) {
-        const refused = uploadResult.reason === "invalid_photo";
-        if (refused) forgetRefusedPhoto();
-        setUploadError(`O cadastro foi salvo, mas a foto não foi enviada: ${uploadResult.error}`);
-        setPendingPhotoUpload(refused ? null : target);
+        reportFailure(uploadResult, target, repeatable);
         return false;
       }
       onUpload?.({ step: "sent" });
@@ -123,7 +133,7 @@ export function useProfilePhoto(initialPhotoUrl?: string, chosen?: ChosenPhoto, 
     }
     catch (error) {
       console.error("Error uploading profile photo:", error);
-      setUploadError("O cadastro foi salvo, mas a foto não foi enviada. Tente novamente.");
+      setUploadError(repeatable("O cadastro foi salvo, mas a foto não foi enviada. Tente novamente."));
       setPendingPhotoUpload(target);
       return false;
     }

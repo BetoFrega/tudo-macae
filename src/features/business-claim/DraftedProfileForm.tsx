@@ -86,8 +86,9 @@ function OpenedProfileForm({ profileId, initialData, opening: { draft, unconfirm
       onPhotoUpload={(upload) => {
         // Replaces the photo of the attempt before, so reopening the form brings back the one that did not arrive.
         discard();
-        if (upload.step === "sending") saveSentDraft(profileId, { request, photo: upload.preview });
         if (upload.step === "sent") capturePublished();
+        if (upload.step !== "sending" || saveSentDraft(profileId, { request, photo: upload.preview })) return undefined;
+        return "A foto só está nesta tela, porque o navegador não tem espaço para guardá-la. Se você recarregar ou fechar a página, vai precisar escolher a foto de novo.";
       }}
     >
       {!saved && (

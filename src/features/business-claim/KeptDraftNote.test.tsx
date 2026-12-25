@@ -55,6 +55,18 @@ test("a refused request gives its draft back to the preview, unless something wa
   expect(readSentDraft("business", "refused")).toBeNull();
 });
 
+test("a refusal leaves the preview empty after a later request emptied it", () => {
+  const draft = preview();
+  act(() => draft.current.change({ description: "Cafés" }));
+  send("earlier");
+  act(() => draft.current.change({ description: "Bolos" }));
+  send("later");
+  render(<RefusedRequestDraft businessId="business" request="earlier" />);
+
+  expect(draft.current.draft).toBeNull();
+  expect(readSentDraft("business", "earlier")).toMatchObject({ description: "Cafés" });
+});
+
 test("what is written while the request is on its way stays in the preview", () => {
   const draft = preview();
   act(() => draft.current.change({ description: "Cafés" }));

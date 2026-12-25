@@ -27,7 +27,7 @@ import {
   submittedContacts,
   type FormValues,
 } from "./advertiserProfileFormValues";
-import { useProfilePhoto, type ChosenPhoto, type PhotoUploadStep } from "./useProfilePhoto";
+import { useProfilePhoto, type ChosenPhoto, type PhotoUploadListener } from "./useProfilePhoto";
 import { IdentityTypeChoiceField, useIdentityTypeChoice } from "./IdentityTypeField";
 import { ExistingBusinessNotice } from "./ExistingBusinessNotice";
 import { useExistingBusinessCheck } from "./useExistingBusinessCheck";
@@ -49,7 +49,7 @@ interface AdvertiserProfileFormProps {
   savedPath?: string;
   /** The data is saved; a chosen photo is still on its way. */
   onSaved?: () => void;
-  onPhotoUpload?: (step: PhotoUploadStep) => void;
+  onPhotoUpload?: PhotoUploadListener;
   /** Opens the form; its controls stop while the form saves. */
   children?: ReactNode;
   creationSource?: "catalog";

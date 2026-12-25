@@ -30,6 +30,9 @@ const storageKey = (slot: string) => `tudo-macae:page-draft:v1:${slot}`;
 const sentSlots = (businessId: string) => `${businessId}:`;
 const sentSlot = (businessId: string, request: string) => `${sentSlots(businessId)}${request}`;
 
+/** Names the request that last emptied the preview. */
+const emptiedByKey = (businessId: string) => `tudo-macae:page-draft-emptied-by:v1:${businessId}`;
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
   window.addEventListener("storage", listener);
@@ -87,14 +90,17 @@ function store(slot: string, serialized: string) {
   }
 }
 
+/** False when the draft lasts only until the document closes. */
 function saveDraft(slot: string, draft: PageDraft) {
   if ([draft.description, draft.contacts, draft.photo].every(value => value === undefined)) {
     discardDraft(slot);
-    return;
+    return true;
   }
   const serialized = JSON.stringify(draft);
-  if (!store(slot, serialized)) unstored.set(slot, serialized);
+  const stored = store(slot, serialized);
+  if (!stored) unstored.set(slot, serialized);
   listeners.forEach(listener => listener());
+  return stored;
 }
 
 function discardDraft(slot: string) {
@@ -133,15 +139,33 @@ export function copyDraftToSend(businessId: string, request: string) {
 /** Once the request is open, its draft leaves the preview, which starts over for whoever writes next. What was written there since stays. */
 export function clearSentPreview(businessId: string, request: string) {
   const sent = readSerialized(sentSlot(businessId, request));
-  if (sent !== null && sent === readSerialized(businessId)) discardDraft(businessId);
+  if (sent === null || sent !== readSerialized(businessId)) return;
+  discardDraft(businessId);
+  try {
+    window.localStorage.removeItem(emptiedByKey(businessId));
+    window.localStorage.setItem(emptiedByKey(businessId), request);
+  }
+  catch { /* Without the name, a refusal leaves the draft with its request. */ }
 }
 
-/** Gives the draft of a refused request back to the preview, so it can go with the next one, unless something was written there since. */
+function emptiedPreview(businessId: string, request: string) {
+  try {
+    return window.localStorage.getItem(emptiedByKey(businessId)) === request;
+  }
+  catch {
+    return false;
+  }
+}
+
+/**
+ * Gives the draft of a refused request back to the preview, so it can go with the next one, unless something was written there since.
+ * A preview that a later request emptied stays empty: the next person to use it could send this text as their own.
+ */
 export function returnRefusedDraft(businessId: string, request: string) {
   const slot = sentSlot(businessId, request);
   const sent = readSerialized(slot);
   if (sent === null) return;
-  if (readSerialized(businessId) === null && !store(businessId, sent)) return;
+  if (readSerialized(businessId) === null && !(emptiedPreview(businessId, request) && store(businessId, sent))) return;
   if (readSerialized(businessId) === sent) discardDraft(slot);
 }
 
@@ -150,12 +174,14 @@ export function readSentDraft(businessId: string, request: string): SentDraft | 
   return draft && { ...draft, request };
 }
 
+/** False when the draft lasts only until the document closes. */
 export function saveSentDraft(businessId: string, { request, ...draft }: SentDraft) {
-  saveDraft(sentSlot(businessId, request), draft);
+  return saveDraft(sentSlot(businessId, request), draft);
 }
 
 export function discardSentDraft(businessId: string, request: string) {
   discardDraft(sentSlot(businessId, request));
+  if (emptiedPreview(businessId, request)) window.localStorage.removeItem(emptiedByKey(businessId));
 }
 
 function keepsSentDraft(businessId: string) {

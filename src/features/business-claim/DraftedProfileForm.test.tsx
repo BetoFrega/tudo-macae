@@ -90,6 +90,22 @@ test("when the photo fails, only the photo of the latest attempt stays kept, and
   expect(published()).toHaveLength(1);
 });
 
+test("a photo that fails and that the browser has no room to keep warns that leaving the screen loses it", async () => {
+  mocks.update.mockResolvedValue({ success: true, revision: 4 });
+  mocks.upload.mockResolvedValue(failed);
+  await open();
+  const refusal = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("full", "QuotaExceededError");
+  });
+  await userEvent.click(screen.getByRole("button", { name: /^Salvar/u }));
+
+  expect(await screen.findByText(/a foto não foi enviada.*vai precisar escolher a foto de novo/u)).toBeVisible();
+  refusal.mockRestore();
+  await userEvent.click(screen.getByRole("button", { name: "Tentar enviar foto novamente" }));
+  await waitFor(() => expect(window.localStorage).toHaveLength(1));
+  expect(await screen.findByText(/a foto não foi enviada/u)).not.toHaveTextContent("escolher a foto de novo");
+});
+
 test.each([
   ["the server refuses it for good", async () => {
     mocks.upload.mockResolvedValue({ success: false, reason: "invalid_photo", error: "arquivo inválido" });

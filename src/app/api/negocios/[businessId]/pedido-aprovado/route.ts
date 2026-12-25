@@ -1,9 +1,7 @@
 import { isPublicAdProfileId } from "@tudomacae/ads/publicDiscovery";
+import { accountStatusHeaders, reportAccountStatusFailure } from "@/features/authentication/accountStatusHttp";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
-import { operationalContext } from "@/lib/operationalContext";
 import { businessClaims } from "@/packages/classifieds-api/businessClaims";
-
-const headers = { "Cache-Control": "private, no-store", "Vary": "Cookie" };
 
 /** The submission that opened the request which gave this account the Business; null when it does not own the page or received it another way. */
 async function approvedOwnRequest(businessId: string) {
@@ -13,6 +11,8 @@ async function approvedOwnRequest(businessId: string) {
 
 /** Lets a browser that keeps a draft check that it belongs to the request that gave this account the page. */
 export async function GET(_request: Request, { params }: { params: Promise<{ businessId: string }> }) {
+  const requestId = crypto.randomUUID();
+  const headers = accountStatusHeaders(requestId);
   const { businessId } = await params;
   if (!isPublicAdProfileId(businessId)) return Response.json({ request: null }, { status: 404, headers });
   try {
@@ -20,15 +20,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ bus
     return Response.json({ request: await approvedOwnRequest(businessId) }, { headers });
   }
   catch (error) {
-    console.error(JSON.stringify({
-      severity: "ERROR",
-      event: "business_claim_draft_recovery",
-      ...operationalContext(),
-      route: "/api/negocios/[businessId]/pedido-aprovado",
-      outcome: "omitted",
-      businessId,
-      failure: error instanceof Error ? error.name : "unknown",
-    }));
+    reportAccountStatusFailure("business_claim_draft_recovery", "/api/negocios/[businessId]/pedido-aprovado", requestId, error);
     return Response.json({ request: null }, { status: 503, headers });
   }
 }

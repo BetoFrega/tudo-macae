@@ -12,6 +12,8 @@ vi.mock("@tudomacae/media/imageProcessing", () => ({ processImage: async (file: 
 
 beforeEach(() => window.localStorage.clear());
 
+const keptDrafts = () => Object.keys(window.localStorage).filter(key => key.startsWith("tudo-macae:page-draft:"));
+
 test("a refused claim keeps what was typed and focuses the invalid field with its message", async () => {
   submit.mockResolvedValueOnce({ status: "error", message: "Confira os campos do pedido.", fieldErrors: { cnpj: "Informe um CNPJ válido, com 14 dígitos." } });
   render(<BusinessClaimForm businessId="business" accountId="ana" operationId="op-1" />);
@@ -74,7 +76,7 @@ test.each([
 
   await screen.findByRole("status");
   expect(window.localStorage.getItem(`tudo-macae:page-draft:v1:business:${operationId}`)).toBe(JSON.stringify({ description: sent }));
-  expect(window.localStorage).toHaveLength(sent === "Cafés" ? 2 : 1);
+  expect(keptDrafts()).toHaveLength(sent === "Cafés" ? 2 : 1);
 });
 
 test("a request whose answer never arrived takes its draft along when the page opens again", async () => {
@@ -87,7 +89,7 @@ test("a request whose answer never arrived takes its draft along when the page o
   render(<KeptDraftNote businessId="business" request="op-lost" />);
 
   expect(screen.getByText(/continua guardado neste aparelho/u)).toBeVisible();
-  expect(Object.keys(window.localStorage)).toEqual(["tudo-macae:page-draft:v1:business:op-lost"]);
+  expect(keptDrafts()).toEqual(["tudo-macae:page-draft:v1:business:op-lost"]);
 });
 
 test("without a CNPJ, the claimant chooses photos and the form sends them instead", async () => {

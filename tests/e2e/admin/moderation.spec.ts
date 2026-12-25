@@ -3,6 +3,7 @@ import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPr
 import { expect, test } from "../_helpers/fixtures";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { installUserSession, signInVerified } from "../_helpers/auth/helpers/authentication";
+import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
 import { showAdministratorMail } from "../_helpers/business/administratorMail";
 import { setLocalFlag } from "../_helpers/flagship";
 import { click, waitForHydration } from "../_helpers/click";
@@ -38,7 +39,9 @@ test("administrador oculta um Negócio, o dono pede revisão e o administrador r
     const adminPage = await admin.newPage();
     await installUserSession(adminPage, adminUserCredentials);
     await adminPage.goto(`/admin/perfis/${adProfileFixture.id}`);
-    await click(await waitForHydration(pageObject(adminPage).getByRole("combobox", { name: "Regra" })));
+    const rule = await waitForHydration(pageObject(adminPage).getByRole("combobox", { name: "Regra" }));
+    await expectEnlargedTextFits(adminPage, [320, 390]);
+    await click(rule);
     await click(pageObject(adminPage).getByRole("option", { name: "Informações falsas ou enganosas" }));
     await decide(adminPage, "O telefone publicado é de outra empresa.", "Ocultar negócio", "O negócio foi ocultado.");
     await expect(pageObject(adminPage).getByRole("button", { name: "Restaurar negócio" })).toBeVisible();

@@ -15,7 +15,7 @@ test("another account can contest a Business a claim transferred, and the owner 
   const f = await transferred();
   expect(await f.claims.readContestable({ businessId: "business" })).toEqual({ contestable: true });
 
-  expect(await f.submit(rival)).toEqual({ status: "pending", submittedAt: 1_000, opened: true });
+  expect(await f.submit(rival)).toEqual({ status: "pending", submittedAt: 1_000, operationId: "submit" });
   expect(f.notices).toEqual([
     { businessId: "business", businessTitle: "Café com Arte", ownerEmail: "owner@example.test", outcome: "contested" },
     { businessId: "business", businessTitle: "Café com Arte", audience: "administrators", claimId: "claim-2", outcome: "contest_opened" },

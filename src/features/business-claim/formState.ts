@@ -2,8 +2,8 @@ import type { BusinessClaimFieldErrors } from "@tudomacae/advertiser-identity/bu
 
 export type BusinessClaimFormState =
   | { status: "idle" }
-  /** `request` is null when this form met a request another submission had opened, whose draft is not the one kept here. */
-  | { status: "submitted"; request: number | null }
+  /** `opened` is false when this form met a request another submission had opened, whose draft is not the one kept here. */
+  | { status: "submitted"; opened: boolean }
   /** `uncertain` when the answer was lost and the request may have been opened. */
   | { status: "error"; message: string; fieldErrors: BusinessClaimFieldErrors; uncertain?: true };
 

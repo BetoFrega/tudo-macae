@@ -15,8 +15,8 @@ export interface PageDraft {
   photo?: string | undefined;
 }
 
-/** The draft that went with a request, named by when the request was sent. */
-export type SentDraft = PageDraft & { request: number };
+/** The draft that went with a request, named by the submission that opened it. */
+export type SentDraft = PageDraft & { request: string };
 
 /** Drafts the browser refused to store; they last until the document closes. */
 const unstored = new Map<string, string>();
@@ -28,7 +28,7 @@ const storageKey = (slot: string) => `tudo-macae:page-draft:v1:${slot}`;
  * People who share a browser may ask for the same page: sharing a slot would publish the text of one through the request of another.
  */
 const sentSlots = (businessId: string) => `${businessId}:`;
-const sentSlot = (businessId: string, request: number | null) => `${sentSlots(businessId)}${request}`;
+const sentSlot = (businessId: string, request: string) => `${sentSlots(businessId)}${request}`;
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
@@ -106,45 +106,46 @@ function discardDraft(slot: string) {
   listeners.forEach(listener => listener());
 }
 
+/** Submissions this document already sent, whose request may be open even without an answer. */
+const attempted = new Set<string>();
+
 /**
- * Moves `serialized`, read from `from`, unless `to` already holds a draft. What was written in `from` since then stays there.
- * The draft leaves `from` only once `to` is stored, so a browser without room for the second copy loses nothing.
+ * Called before a request is sent: copies the draft of the preview for it, so an answer that never arrives does not separate them.
+ * A repeated submission keeps the copy of the first one. Without room for the copy, the draft stays only in the preview.
  */
-function moveDraft(from: string, to: string, serialized: string | null) {
-  if (serialized === null || readSerialized(to) !== null) return;
-  if (!store(to, serialized)) return;
-  if (readSerialized(from) === serialized) discardDraft(from);
-  listeners.forEach(listener => listener());
-}
-
-/** The draft each submission left with, while its answer is unknown: the first send may have opened the request, so a repeated one brings the same draft. */
-const unanswered = new Map<string, string | null>();
-
-/** Called when a request starts to be sent, with the submission it repeats or starts. */
-export function takeDraftToSend(businessId: string, operationId: string) {
-  const repeated = unanswered.has(operationId);
-  const serialized = repeated ? unanswered.get(operationId) ?? null : readSerialized(businessId);
-  unanswered.set(operationId, serialized);
+export function copyDraftToSend(businessId: string, request: string) {
+  const repeated = attempted.has(request);
+  const serialized = readSerialized(businessId);
+  attempted.add(request);
+  if (!repeated && serialized !== null) {
+    store(sentSlot(businessId, request), serialized);
+    listeners.forEach(listener => listener());
+  }
   return {
-    /** The draft leaves the preview, which starts over for whoever writes next. */
-    keepWith(request: number) {
-      unanswered.delete(operationId);
-      moveDraft(businessId, sentSlot(businessId, request), serialized);
-    },
-    /** This send opened no request; an earlier one without an answer still may have. */
-    refused() {
-      if (!repeated) unanswered.delete(operationId);
+    repeated,
+    discard() {
+      attempted.delete(request);
+      discardSentDraft(businessId, request);
     },
   };
 }
 
-/** Gives the draft of a refused request back to the preview, so it can go with the next one. */
-export function returnRefusedDraft(businessId: string, request: number) {
-  const slot = sentSlot(businessId, request);
-  moveDraft(slot, businessId, readSerialized(slot));
+/** Once the request is open, its draft leaves the preview, which starts over for whoever writes next. What was written there since stays. */
+export function clearSentPreview(businessId: string, request: string) {
+  const sent = readSerialized(sentSlot(businessId, request));
+  if (sent !== null && sent === readSerialized(businessId)) discardDraft(businessId);
 }
 
-export function readSentDraft(businessId: string, request: number): SentDraft | null {
+/** Gives the draft of a refused request back to the preview, so it can go with the next one, unless something was written there since. */
+export function returnRefusedDraft(businessId: string, request: string) {
+  const slot = sentSlot(businessId, request);
+  const sent = readSerialized(slot);
+  if (sent === null) return;
+  if (readSerialized(businessId) === null && !store(businessId, sent)) return;
+  if (readSerialized(businessId) === sent) discardDraft(slot);
+}
+
+export function readSentDraft(businessId: string, request: string): SentDraft | null {
   const draft = parseDraft(readSerialized(sentSlot(businessId, request)));
   return draft && { ...draft, request };
 }
@@ -153,7 +154,7 @@ export function saveSentDraft(businessId: string, { request, ...draft }: SentDra
   saveDraft(sentSlot(businessId, request), draft);
 }
 
-export function discardSentDraft(businessId: string, request: number) {
+export function discardSentDraft(businessId: string, request: string) {
   discardDraft(sentSlot(businessId, request));
 }
 
@@ -174,7 +175,7 @@ export function useKeepsSentDraft(businessId: string) {
 }
 
 /** Whether the browser stored the draft of this request past the current document. */
-export function useStoredSentDraft(businessId: string, request: number | null) {
+export function useStoredSentDraft(businessId: string, request: string) {
   const slot = sentSlot(businessId, request);
   return useSyncExternalStore(subscribe, () => !unstored.has(slot) && readSerialized(slot) !== null, () => false);
 }

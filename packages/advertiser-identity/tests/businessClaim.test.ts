@@ -14,15 +14,15 @@ test.each([
 
 test("an owner's claim waits for review and repeating it keeps the same request", async () => {
   const f = fixture();
-  expect(await f.submit()).toEqual({ status: "pending", submittedAt: 1_000, opened: true });
-  expect(await f.submit()).toMatchObject({ opened: true });
-  expect(await f.submit(owner, "another-form")).toEqual({ status: "pending", submittedAt: 1_000, opened: false });
+  expect(await f.submit()).toEqual({ status: "pending", submittedAt: 1_000, operationId: "submit" });
+  expect(await f.submit()).toMatchObject({ operationId: "submit" });
+  expect(await f.submit(owner, "another-form")).toEqual({ status: "pending", submittedAt: 1_000, operationId: "submit" });
 
   expect(f.ledger().claims).toHaveLength(1);
   expect(f.notices).toEqual([{ businessId: "business", businessTitle: "Café com Arte", audience: "administrators", claimId: "claim-1", outcome: "claim_opened" }]);
   expect(f.ledger().claims[0]).toMatchObject({ claimantId: "owner", claimantEmail: "owner@example.test", evidence: { kind: "cnpj", cnpj: "11222333000181" } });
   expect(f.business()).toEqual({ title: "Café com Arte", claimable: true, phones: ["22999990000"] });
-  expect(await f.claims.readOwn({ businessId: "business", actor: owner })).toEqual({ claimable: true, contestable: false, owner: false, claim: { status: "pending", submittedAt: 1_000 } });
+  expect(await f.claims.readOwn({ businessId: "business", actor: owner })).toEqual({ claimable: true, contestable: false, owner: false, claim: { status: "pending", submittedAt: 1_000, operationId: "submit" } });
 });
 
 test("an invalid claim names each field to fix", async () => {
@@ -59,7 +59,7 @@ test("approval transfers the Business, settles the competing claim and is audite
     { businessId: "business", businessTitle: "Café com Arte", claimantEmail: "rival@example.test", outcome: "rejected", reason: competingClaimApprovedReason },
   ]);
   expect(f.audits).toEqual([expect.objectContaining({ actorId: "admin", claimantId: "owner", outcome: "approved", verification: "published_contact_call", rejectedCompetingClaims: [rivalClaim!.id], operationId: "op-1" })]);
-  expect(await f.claims.readOwn({ businessId: "business", actor: rival })).toEqual({ claimable: false, contestable: true, owner: false, claim: { status: "rejected", submittedAt: 1_000, reason: competingClaimApprovedReason } });
+  expect(await f.claims.readOwn({ businessId: "business", actor: rival })).toEqual({ claimable: false, contestable: true, owner: false, claim: { status: "rejected", submittedAt: 1_000, operationId: "submit", reason: competingClaimApprovedReason } });
   expect(f.ledger().publishedPhones).toEqual(["22999990000"]);
 });
 
@@ -117,7 +117,7 @@ test("only an account with a confirmed e-mail can ask for a Business", async () 
 
 test("a claimant without a CNPJ sends photos that only an administrator can open", async () => {
   const f = fixture();
-  expect(await f.submitPhotos([jpeg(), png()])).toEqual({ status: "pending", submittedAt: 1_000, opened: true });
+  expect(await f.submitPhotos([jpeg(), png()])).toEqual({ status: "pending", submittedAt: 1_000, operationId: "submit" });
 
   const claim = f.ledger().claims[0]!;
   expect(claim.evidence).toEqual({ kind: "photos", photos: [{ id: expect.any(String), mimeType: "image/jpeg" }, { id: expect.any(String), mimeType: "image/png" }] });
@@ -149,8 +149,8 @@ test("a claim carries a CNPJ or photos, not both", async () => {
 test("photos are not stored when the claim is not created", async () => {
   const f = fixture();
   await f.submitPhotos([jpeg()]);
-  expect(await f.submitPhotos([jpeg()])).toMatchObject({ opened: true });
-  expect(await f.submitPhotos([jpeg(), jpeg()], owner, "another-form")).toMatchObject({ opened: false });
+  expect(await f.submitPhotos([jpeg()])).toMatchObject({ operationId: "submit" });
+  expect(await f.submitPhotos([jpeg(), jpeg()], owner, "another-form")).toMatchObject({ operationId: "submit" });
   expect(f.objects.size).toBe(1);
 
   f.setBusiness({ title: "Café com Arte", claimable: false, phones: [] });

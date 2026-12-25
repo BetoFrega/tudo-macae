@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { BusinessClaimForm } from "./BusinessClaimForm";
+import { KeptDraftNote } from "./KeptDraftNote";
 
 const submit = vi.hoisted(() => vi.fn());
 vi.mock("./actions", () => ({ submitBusinessClaim: submit }));
 // jsdom decodes no images; the shrinking step has its own tests in the media package.
 vi.mock("@tudomacae/media/imageProcessing", () => ({ processImage: async (file: File) => file }));
+
+beforeEach(() => window.localStorage.clear());
 
 test("a refused claim keeps what was typed and focuses the invalid field with its message", async () => {
   submit.mockResolvedValueOnce({ status: "error", message: "Confira os campos do pedido.", fieldErrors: { cnpj: "Informe um CNPJ válido, com 14 dígitos." } });
@@ -31,7 +34,7 @@ test("a refused claim keeps what was typed and focuses the invalid field with it
 });
 
 test("a sent request confirms that the team will review it and takes the draft of this browser with it", async () => {
-  submit.mockResolvedValueOnce({ status: "submitted", request: 7 });
+  submit.mockResolvedValueOnce({ status: "submitted", opened: true });
   window.localStorage.setItem("tudo-macae:page-draft:v1:business", JSON.stringify({ description: "Cafés" }));
   render(<BusinessClaimForm businessId="business" operationId="op-1" />);
   const user = userEvent.setup();
@@ -43,7 +46,7 @@ test("a sent request confirms that the team will review it and takes the draft o
 });
 
 test("a form that met a request opened by another one leaves the draft of this browser untied", async () => {
-  submit.mockResolvedValueOnce({ status: "submitted", request: null });
+  submit.mockResolvedValueOnce({ status: "submitted", opened: false });
   const kept = JSON.stringify({ description: "Bolos" });
   window.localStorage.setItem("tudo-macae:page-draft:v1:business", kept);
   render(<BusinessClaimForm businessId="business" operationId="op-2" />);
@@ -53,6 +56,7 @@ test("a form that met a request opened by another one leaves the draft of this b
   expect(await screen.findByRole("status")).toHaveTextContent("Pedido enviado.");
   expect(screen.queryByText(/continua guardado neste aparelho/u)).toBeNull();
   expect(window.localStorage.getItem("tudo-macae:page-draft:v1:business")).toBe(kept);
+  expect(window.localStorage).toHaveLength(1);
 });
 
 test.each([
@@ -60,8 +64,7 @@ test.each([
   ["a refusal, the next send takes the draft of its own moment", {}, "Bolos"],
 ])("when the first answer is %s", async (_, answer, sent) => {
   const operationId = `op-${sent}`;
-  submit.mockResolvedValueOnce({ status: "error", message: "Não foi possível enviar agora.", fieldErrors: {}, ...answer }).mockResolvedValueOnce({ status: "submitted", request: 9 });
-  window.localStorage.clear();
+  submit.mockResolvedValueOnce({ status: "error", message: "Não foi possível enviar agora.", fieldErrors: {}, ...answer }).mockResolvedValueOnce({ status: "submitted", opened: true });
   window.localStorage.setItem("tudo-macae:page-draft:v1:business", JSON.stringify({ description: "Cafés" }));
   render(<BusinessClaimForm businessId="business" operationId={operationId} />);
   await userEvent.click(screen.getByRole("button", { name: "Enviar pedido" }));
@@ -70,12 +73,25 @@ test.each([
   await userEvent.click(screen.getByRole("button", { name: "Enviar pedido" }));
 
   await screen.findByRole("status");
-  expect(window.localStorage.getItem("tudo-macae:page-draft:v1:business:9")).toBe(JSON.stringify({ description: sent }));
+  expect(window.localStorage.getItem(`tudo-macae:page-draft:v1:business:${operationId}`)).toBe(JSON.stringify({ description: sent }));
   expect(window.localStorage).toHaveLength(sent === "Cafés" ? 2 : 1);
 });
 
+test("a request whose answer never arrived takes its draft along when the page opens again", async () => {
+  submit.mockResolvedValueOnce({ status: "error", message: "Não foi possível enviar agora.", fieldErrors: {}, uncertain: true });
+  window.localStorage.setItem("tudo-macae:page-draft:v1:business", JSON.stringify({ description: "Cafés" }));
+  const form = render(<BusinessClaimForm businessId="business" operationId="op-lost" />);
+  await userEvent.click(screen.getByRole("button", { name: "Enviar pedido" }));
+  await screen.findByRole("alert");
+  form.unmount();
+  render(<KeptDraftNote businessId="business" request="op-lost" />);
+
+  expect(screen.getByText(/continua guardado neste aparelho/u)).toBeVisible();
+  expect(Object.keys(window.localStorage)).toEqual(["tudo-macae:page-draft:v1:business:op-lost"]);
+});
+
 test("without a CNPJ, the claimant chooses photos and the form sends them instead", async () => {
-  submit.mockResolvedValueOnce({ status: "submitted", request: 7 });
+  submit.mockResolvedValueOnce({ status: "submitted", opened: true });
   render(<BusinessClaimForm businessId="business" operationId="op-1" photosEnabled />);
   const user = userEvent.setup();
 

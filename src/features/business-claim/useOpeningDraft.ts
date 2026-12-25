@@ -11,7 +11,7 @@ const subscribeToNothing = () => () => {};
 async function readApprovedRequest(businessId: string) {
   const response = await fetch(`/api/negocios/${encodeURIComponent(businessId)}/pedido-aprovado`, { signal: AbortSignal.timeout(3_000) });
   if (!response.ok) throw new Error("approved_request_unavailable");
-  return (await response.json() as { request: number | null }).request;
+  return (await response.json() as { request: string | null }).request;
 }
 
 /**

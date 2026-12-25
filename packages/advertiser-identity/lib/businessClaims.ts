@@ -89,6 +89,8 @@ function assertIdentifiers(...values: unknown[]) {
 export interface OwnBusinessClaim {
   status: BusinessClaim["status"];
   submittedAt: number;
+  /** The submission that opened the request, repeated or not: another one that met it under review reads a different id. */
+  operationId?: string;
   reason?: string;
 }
 
@@ -96,13 +98,9 @@ function ownView(claim: BusinessClaim | undefined): OwnBusinessClaim | null {
   if (!claim) return null;
   return {
     status: claim.status, submittedAt: claim.submittedAt,
+    ...(claim.operationId ? { operationId: claim.operationId } : {}),
     ...(claim.status === "rejected" && claim.review?.reason ? { reason: claim.review.reason } : {}),
   };
-}
-
-/** What the claimant hears after submitting. `opened` tells the submission that opened the request, repeated or not, from another that met it already under review. */
-function submissionView(claim: BusinessClaim, operationId: string) {
-  return { ...ownView(claim)!, opened: claim.operationId === operationId };
 }
 
 /** Only an explicit `true` opens a release; an absent or failing decision keeps it closed. */
@@ -155,7 +153,7 @@ export function createBusinessClaims(dependencies: {
       if (value.photos) {
         // A claimant already under review keeps that request, so their new photos are never stored.
         const current = latestOf((await dependencies.store.read(input.businessId)).ledger, input.actor.id);
-        if (current?.status === "pending") return submissionView(current, input.operationId);
+        if (current?.status === "pending") return ownView(current)!;
         if (!dependencies.photos) throw new BusinessClaimError("unavailable");
         ({ evidence, keys: stored } = await storeBusinessClaimPhotos(dependencies.photos, input.businessId, claimId, value.photos, dependencies.newId));
       }
@@ -174,7 +172,7 @@ export function createBusinessClaims(dependencies: {
           return admitted.change;
         });
         await notifyAll(notices);
-        return submissionView(latestOf(ledger, input.actor.id)!, input.operationId);
+        return ownView(latestOf(ledger, input.actor.id))!;
       }
       finally {
         // Photos no committed claim references are removed now; the bucket's expiry rule catches a failed removal.

@@ -6,9 +6,9 @@ import { categories, mocks } from "@/features/advertiser-profile/components/Adve
 import * as image from "@tudomacae/media/imageProcessing";
 import { DraftedProfileForm } from "./DraftedProfileForm";
 
-const key = "tudo-macae:page-draft:v1:business:7";
+const key = "tudo-macae:page-draft:v1:business:op-7";
 const page = { title: "Café com Arte", description: "Texto de hoje", contacts: [{ number: "2227591234", isWhatsapp: false }], activityAreas: [], revision: 3 };
-const answer = (request: number | null) => vi.fn(async () => Response.json({ request }));
+const answer = (request: string | null) => vi.fn(async () => Response.json({ request }));
 const open = async () => {
   const opened = render(<DraftedProfileForm profileId="business" initialData={page} categories={categories} identityTypes={{ current: "business", personalAvailable: true }} />);
   await waitFor(() => expect(description()).toBeVisible());
@@ -17,7 +17,7 @@ const open = async () => {
 const description = () => screen.getByRole("textbox", { name: /^Descrição/u });
 
 beforeEach(() => {
-  vi.stubGlobal("fetch", answer(7));
+  vi.stubGlobal("fetch", answer("op-7"));
   mocks.update.mockReset();
   mocks.push.mockReset();
   window.localStorage.clear();
@@ -114,7 +114,7 @@ test.each([
 });
 
 test("with drafts of two requests, the form opens with the one of the approved request", async () => {
-  window.localStorage.setItem("tudo-macae:page-draft:v1:business:8", JSON.stringify({ description: "De outra pessoa" }));
+  window.localStorage.setItem("tudo-macae:page-draft:v1:business:op-8", JSON.stringify({ description: "De outra pessoa" }));
   const opened = open();
   const status = screen.getByRole("status");
   expect(status).toHaveTextContent("Abrindo o que você escreveu antes do pedido…");
@@ -126,7 +126,7 @@ test("with drafts of two requests, the form opens with the one of the approved r
 });
 
 test("a draft of another request stays out of the form and in the browser", async () => {
-  vi.stubGlobal("fetch", answer(8));
+  vi.stubGlobal("fetch", answer("op-8"));
   await open();
 
   expect(description()).toHaveValue("Texto de hoje");
@@ -150,7 +150,7 @@ test.each([
 });
 
 test("without a draft tied to a request, the form opens without asking the server", async () => {
-  const fetch = answer(7);
+  const fetch = answer("op-7");
   vi.stubGlobal("fetch", fetch);
   window.localStorage.clear();
   window.localStorage.setItem("tudo-macae:page-draft:v1:business", JSON.stringify({ description: "De outra pessoa" }));

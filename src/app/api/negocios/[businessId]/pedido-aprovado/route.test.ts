@@ -12,10 +12,11 @@ beforeEach(() => {
 });
 
 test.each([
-  ["the owner through an approved request", { owner: true, claim: { status: "approved", submittedAt: 7 } }, 7],
+  ["the owner through an approved request", { owner: true, claim: { status: "approved", operationId: "op-7" } }, "op-7"],
+  ["an owner whose request did not record its submission", { owner: true, claim: { status: "approved" } }, null],
   ["an owner without a request", { owner: true, claim: null }, null],
-  ["an owner whose latest request was refused", { owner: true, claim: { status: "rejected", submittedAt: 7 } }, null],
-  ["someone who no longer owns the page", { owner: false, claim: { status: "approved", submittedAt: 7 } }, null],
+  ["an owner whose latest request was refused", { owner: true, claim: { status: "rejected", operationId: "op-7" } }, null],
+  ["someone who no longer owns the page", { owner: false, claim: { status: "approved", operationId: "op-7" } }, null],
 ])("%s receives only the matching request, uncached", async (_, own, request) => {
   mocks.readOwn.mockResolvedValue(own);
   const response = await read();

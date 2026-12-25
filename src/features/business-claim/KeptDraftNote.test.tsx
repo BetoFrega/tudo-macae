@@ -2,7 +2,7 @@
 import { act, render, renderHook, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { KeptDraftNote, RefusedRequestDraft } from "./KeptDraftNote";
-import { readSentDraft, takeDraftToSend, usePageDraft } from "./pageDraft";
+import { copyDraftToSend, readSentDraft, usePageDraft } from "./pageDraft";
 
 beforeEach(() => window.localStorage.clear());
 
@@ -10,55 +10,59 @@ const promise = /continua guardado neste aparelho/u;
 const page = { description: "Texto de hoje", contacts: [{ number: "2227591234", isWhatsapp: false }] };
 const preview = () => renderHook(() => usePageDraft("business", page)).result;
 
+/** Sends the draft of the preview with a request and opens the page that shows the request. */
+function send(request: string) {
+  act(() => void copyDraftToSend("business", request));
+  render(<KeptDraftNote businessId="business" request={request} />);
+}
+
 test("promises only the draft that the browser stored with this request", () => {
   const draft = preview();
   act(() => draft.current.change({ description: "Cafés" }));
-  render(<KeptDraftNote businessId="business" request={7} />);
-  act(() => takeDraftToSend("business", "op-8").keepWith(8));
+  render(<KeptDraftNote businessId="business" request="another" />);
+  act(() => void copyDraftToSend("business", "first"));
   expect(screen.queryByText(promise)).not.toBeInTheDocument();
 
-  render(<KeptDraftNote businessId="business" request={8} />);
+  render(<KeptDraftNote businessId="business" request="first" />);
   expect(screen.getByText(promise)).toBeVisible();
 });
 
 test("two requests from the same browser keep a draft each, and the preview starts over after each one", () => {
   const draft = preview();
   act(() => draft.current.change({ description: "Cafés", photo: "data:," }));
-  act(() => takeDraftToSend("business", "op-6").keepWith(6));
+  send("cafes");
   expect(draft.current.draft).toBeNull();
 
   act(() => draft.current.change({ description: "Bolos" }));
-  // The first request, sent again after its answer was lost, does not take what was written since.
-  act(() => takeDraftToSend("business", "op-6").keepWith(6));
-  act(() => takeDraftToSend("business", "op-7").keepWith(7));
+  send("bolos");
 
-  expect(readSentDraft("business", 6)).toEqual({ request: 6, description: "Cafés", photo: "data:," });
-  expect(readSentDraft("business", 7)).toEqual({ request: 7, description: "Bolos" });
+  expect(readSentDraft("business", "cafes")).toEqual({ request: "cafes", description: "Cafés", photo: "data:," });
+  expect(readSentDraft("business", "bolos")).toEqual({ request: "bolos", description: "Bolos" });
 });
 
 test("a refused request gives its draft back to the preview, unless something was written there since", () => {
   const draft = preview();
   act(() => draft.current.change({ description: "Cafés" }));
-  act(() => takeDraftToSend("business", "op-6").keepWith(6));
+  send("refused");
   act(() => draft.current.change({ description: "Bolos" }));
-  render(<RefusedRequestDraft businessId="business" request={6} />);
+  render(<RefusedRequestDraft businessId="business" request="refused" />);
   expect(draft.current.draft).toEqual({ description: "Bolos" });
-  expect(readSentDraft("business", 6)).toMatchObject({ description: "Cafés" });
+  expect(readSentDraft("business", "refused")).toMatchObject({ description: "Cafés" });
 
   act(() => draft.current.discard());
-  render(<RefusedRequestDraft businessId="business" request={6} />);
+  render(<RefusedRequestDraft businessId="business" request="refused" />);
   expect(draft.current.draft).toEqual({ description: "Cafés" });
-  expect(readSentDraft("business", 6)).toBeNull();
+  expect(readSentDraft("business", "refused")).toBeNull();
 });
 
 test("what is written while the request is on its way stays in the preview", () => {
   const draft = preview();
   act(() => draft.current.change({ description: "Cafés" }));
-  const sending = takeDraftToSend("business", "op-6");
+  act(() => void copyDraftToSend("business", "late"));
   act(() => draft.current.change({ description: "Bolos" }));
-  act(() => sending.keepWith(6));
+  render(<KeptDraftNote businessId="business" request="late" />);
 
-  expect(readSentDraft("business", 6)).toEqual({ request: 6, description: "Cafés" });
+  expect(readSentDraft("business", "late")).toEqual({ request: "late", description: "Cafés" });
   expect(draft.current.draft).toEqual({ description: "Bolos" });
 });
 
@@ -69,11 +73,11 @@ test("a browser without room keeps the preview, and its last stored version, whe
     throw new DOMException("full", "QuotaExceededError");
   });
   act(() => draft.current.change({ description: "Cafés e bolos" }));
-  act(() => takeDraftToSend("business", "op-6").keepWith(6));
+  send("no-room");
   refusal.mockRestore();
 
   expect(window.localStorage.getItem("tudo-macae:page-draft:v1:business")).toContain("Cafés");
-  expect(readSentDraft("business", 6)).toBeNull();
+  expect(readSentDraft("business", "no-room")).toBeNull();
   expect(draft.current.draft).toEqual({ description: "Cafés e bolos" });
   act(() => draft.current.discard());
 });
@@ -81,7 +85,7 @@ test("a browser without room keeps the preview, and its last stored version, whe
 test("a request keeps the description and phones the person removed", () => {
   const draft = preview();
   act(() => draft.current.change({ description: "", contacts: [] }));
-  act(() => takeDraftToSend("business", "op-7").keepWith(7));
+  send("emptied");
 
-  expect(readSentDraft("business", 7)).toEqual({ request: 7, description: "", contacts: [] });
+  expect(readSentDraft("business", "emptied")).toEqual({ request: "emptied", description: "", contacts: [] });
 });

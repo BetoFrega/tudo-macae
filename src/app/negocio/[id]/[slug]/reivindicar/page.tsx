@@ -142,7 +142,7 @@ function ClaimRequest({ businessId, photosEnabled, signedIn, emailVerified, owne
         {" "}
         {formatSaoPauloDate(claim.submittedAt)}
         . Vamos avisar no e-mail da sua conta.
-        <KeptDraftNote businessId={businessId} request={claim.submittedAt} />
+        {claim.operationId && <KeptDraftNote businessId={businessId} request={claim.operationId} />}
       </p>
     );
   }
@@ -153,7 +153,7 @@ function ClaimRequest({ businessId, photosEnabled, signedIn, emailVerified, owne
           <p className="font-medium">Seu pedido anterior não foi aprovado.</p>
           {claim.reason && <p className="mt-1 text-muted-foreground">{claim.reason}</p>}
           <p className="mt-1">Você pode enviar um novo pedido.</p>
-          <RefusedRequestDraft businessId={businessId} request={claim.submittedAt} />
+          <RefusedRequestDraft businessId={businessId} request={claim.operationId} />
         </div>
       )}
       <BusinessClaimForm businessId={businessId} operationId={crypto.randomUUID()} photosEnabled={photosEnabled} />

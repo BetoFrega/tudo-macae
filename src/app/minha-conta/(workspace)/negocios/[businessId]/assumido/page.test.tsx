@@ -21,7 +21,7 @@ test("the new owner is invited to publish the first Ad and check the Business", 
   expect(screen.getByRole("link", { name: "Ver a página pública" })).toHaveAttribute("href", "/negocio/business/cafe-com-arte");
 });
 
-const keepDraft = () => window.localStorage.setItem("tudo-macae:page-draft:v1:business:7", JSON.stringify({ description: "Cafés" }));
+const keepDraft = () => window.localStorage.setItem("tudo-macae:page-draft:v1:business:op-7", JSON.stringify({ description: "Cafés" }));
 
 afterEach(() => {
   window.localStorage.clear();
@@ -30,7 +30,7 @@ afterEach(() => {
 
 test("a draft kept in this browser for the approved request comes first and takes the main button", async () => {
   keepDraft();
-  vi.stubGlobal("fetch", async () => Response.json({ request: 7 }));
+  vi.stubGlobal("fetch", async () => Response.json({ request: "op-7" }));
   render(await page());
 
   expect(await screen.findByText("O que você escreveu antes do pedido está guardado. Ainda não está na página.")).toBeVisible();
@@ -57,7 +57,7 @@ test("the draft is announced where the search was, without taking the focus from
   act(() => link.focus());
   const status = screen.getByRole("status");
   expect(status).toHaveTextContent("Procurando o que você escreveu antes do pedido…");
-  await act(async () => answer(Response.json({ request: 7 })));
+  await act(async () => answer(Response.json({ request: "op-7" })));
 
   expect(await screen.findByRole("link", { name: "Revisar e publicar o que escrevi" })).toBeVisible();
   expect(link).toHaveFocus();

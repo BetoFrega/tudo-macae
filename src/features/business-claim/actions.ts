@@ -33,20 +33,21 @@ export async function submitBusinessClaim(businessId: string, _previous: Busines
   if (!user) return { status: "error", message: "Entre na sua conta para pedir esta página.", fieldErrors: {} };
   const withPhotos = text(form, "proof") === "photos";
   if (withPhotos && !await businessClaimPhotoVisible()) return { status: "error", message: unavailable, fieldErrors: {} };
-  let request: number | null;
+  const operationId = text(form, "operationId");
+  let opened: boolean;
   try {
-    const sent = await businessClaims.submit({
-      businessId, operationId: text(form, "operationId"),
+    const claim = await businessClaims.submit({
+      businessId, operationId,
       responsibleName: text(form, "responsibleName"), note: text(form, "note"),
       ...(withPhotos ? { photos: await photos(form) } : { cnpj: text(form, "cnpj") }),
     });
-    request = sent.opened ? sent.submittedAt : null;
+    opened = claim.operationId === operationId;
   }
   catch (error) {
     return failure(error);
   }
   revalidatePath("/negocio/[id]/[slug]/reivindicar", "page");
-  return { status: "submitted", request };
+  return { status: "submitted", opened };
 }
 
 /** Only administrators review; the Worker rechecks the role and the claim's revision. */

@@ -7,6 +7,9 @@ import { resolveCatalogSelection } from "../businessCatalogSelection";
 export const firstPage = 10;
 const step = 24;
 
+/** How long an address keeps the order of the day its list began. */
+const keptDays = 7;
+
 export type SearchParameters = Record<string, string | string[] | undefined>;
 
 const single = (value: string | string[] | undefined) => Array.isArray(value) ? value[0] : value;
@@ -36,15 +39,28 @@ export function readMuralSize(parameters: SearchParameters): number {
   return firstPage + Math.ceil((requested - firstPage) / step) * step;
 }
 
-export const nextMuralSize = (size: number) => size + step;
+const nextMuralSize = (size: number) => size + step;
+
+/** The day whose order a longer list continues; other values fall back to today, which also bounds the cached orders. */
+export function readMuralDay(parameters: SearchParameters, today: string): string {
+  const requested = single(parameters.dia) ?? "";
+  const age = (Date.parse(today) - Date.parse(requested)) / 86_400_000;
+  return /^\d{4}-\d{2}-\d{2}$/u.test(requested) && age > 0 && age <= keptDays ? requested : today;
+}
+
+/** The address of a longer list. The day keeps the plates already seen in place after midnight. */
+export function longerMuralHref(selection: MuralSelection, size: number, day: string): string {
+  const parameters = new URLSearchParams({ mostrar: String(nextMuralSize(size)), dia: day });
+  const href = muralHref(selection);
+  return `${href}${href.includes("?") ? "&" : "?"}${parameters.toString()}`;
+}
 
 /** Analytics drops `busca` from every URL it reports. */
-export function muralHref({ search, categoryId, subcategoryId }: MuralSelection, size = firstPage): string {
+export function muralHref({ search, categoryId, subcategoryId }: MuralSelection): string {
   const parameters = new URLSearchParams();
   if (search) parameters.set("busca", search);
   if (categoryId) parameters.set("categoria", categoryId);
   if (subcategoryId) parameters.set("subcategoria", subcategoryId);
-  if (size > firstPage) parameters.set("mostrar", String(size));
   const query = parameters.toString();
   return query ? `/?${query}` : "/";
 }

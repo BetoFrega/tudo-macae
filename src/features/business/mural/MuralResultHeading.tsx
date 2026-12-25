@@ -3,8 +3,10 @@
 import { businessMuralFilteredEvent } from "@tudomacae/advertiser-identity/businessAnalytics";
 import type { NearbyBusinessType } from "@tudomacae/advertiser-identity/businessMural";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import posthog from "posthog-js";
 import { useEffect, useRef } from "react";
+import { takeChoiceAfter, waitForTypedSearch } from "./choiceAfterSearch";
 import { muralHref } from "./muralSelection";
 
 /** Result chosen by a nearby type, until any result is on screen; the link itself is gone by then. */
@@ -14,12 +16,14 @@ interface MuralResultHeadingProps {
   id: string;
   /** Changes with the search or filter, not with the number of plates shown. */
   resultKey: string;
+  search: string | undefined;
   heading: string;
   announcement: string;
 }
 
 /** Tells a screen reader about each new result once: by focus after a nearby type, by the live region otherwise. */
-export function MuralResultHeading({ id, resultKey, heading, announcement }: MuralResultHeadingProps) {
+export function MuralResultHeading({ id, resultKey, search, heading, announcement }: MuralResultHeadingProps) {
+  const router = useRouter();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const lastKey = useRef(resultKey);
   const statusRef = useRef<HTMLParagraphElement>(null);
@@ -32,7 +36,16 @@ export function MuralResultHeading({ id, resultKey, heading, announcement }: Mur
     if (chosen) headingRef.current?.focus();
     // A new text node, so two searches with the same words are both announced.
     else statusRef.current?.replaceChildren(announcement);
-  }, [resultKey, announcement]);
+
+    const next = takeChoiceAfter(search);
+    if (!next || next.href === resultKey) return;
+    if (next.nearbyType) resultToFocus = next.href;
+    router.push(next.href, { scroll: next.nearbyType });
+  }, [resultKey, search, announcement, router]);
+
+  useEffect(() => () => {
+    takeChoiceAfter(undefined);
+  }, []);
 
   return (
     <>
@@ -54,7 +67,7 @@ export function MuralResultHeading({ id, resultKey, heading, announcement }: Mur
   );
 }
 
-export function NearbyTypeLink({ type }: { type: NearbyBusinessType }) {
+export function NearbyTypeLink({ type, search }: { type: NearbyBusinessType; search: string | undefined }) {
   const { categoryId, subcategoryId } = type;
   const href = muralHref({ categoryId, subcategoryId });
   return (
@@ -62,8 +75,9 @@ export function NearbyTypeLink({ type }: { type: NearbyBusinessType }) {
       href={href}
       prefetch={false}
       // Not called when the link opens in another tab.
-      onNavigate={() => {
-        resultToFocus = href;
+      onNavigate={(event) => {
+        if (waitForTypedSearch(search, () => href, { nearbyType: true })) event.preventDefault();
+        else resultToFocus = href;
       }}
       onClick={() => {
         const event = businessMuralFilteredEvent({ categoryId, subcategoryId });

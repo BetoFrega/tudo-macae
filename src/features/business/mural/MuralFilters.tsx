@@ -3,10 +3,9 @@
 import { businessMuralFilteredEvent } from "@tudomacae/advertiser-identity/businessAnalytics";
 import type { MuralSelection } from "@tudomacae/advertiser-identity/businessMural";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import posthog from "posthog-js";
-import { useEffect, useEffectEvent, useRef } from "react";
-import { requestTypedSearch, unansweredSearch } from "./MuralSearch";
+import { useEffect, useRef } from "react";
+import { waitForTypedSearch } from "./choiceAfterSearch";
 import { muralHref } from "./muralSelection";
 
 interface MuralFiltersProps {
@@ -18,26 +17,9 @@ interface MuralFiltersProps {
  * One line of business types; on phones it scrolls sideways and shows the chosen one.
  * Links carry the search, so `ph-no-capture` keeps their addresses out of autocapture and replay.
  */
-export function MuralFilters({ categories, selection: { search, categoryId, subcategoryId } }: MuralFiltersProps) {
-  const router = useRouter();
+export function MuralFilters({ categories, selection: { search, categoryId } }: MuralFiltersProps) {
   const listRef = useRef<HTMLUListElement>(null);
-  const hrefOf = (id: string | undefined) => muralHref({ ...(search ? { search } : {}), ...(id ? { categoryId: id } : {}) });
-  /** The type chosen while a search was loading. */
-  const waiting = useRef<{ search: string; categoryId: string | undefined } | null>(null);
-
-  const chooseWaiting = useEffectEvent(() => {
-    const chosen = waiting.current;
-    waiting.current = null;
-    if (chosen?.search !== (search ?? "")) return;
-    // A search that leaves a nearby type also leaves its category, so only the answer tells if the choice is already open.
-    if (chosen.categoryId === categoryId && !subcategoryId) return;
-    router.push(hrefOf(chosen.categoryId), { scroll: false });
-  });
-
-  // The type opens only after its search is in history, so Back undoes one at a time.
-  useEffect(() => {
-    chooseWaiting();
-  }, [search, categoryId, subcategoryId]);
+  const hrefOf = (id: string | undefined, searched = search) => muralHref({ ...(searched ? { search: searched } : {}), ...(id ? { categoryId: id } : {}) });
 
   useEffect(() => {
     const list = listRef.current;
@@ -62,12 +44,7 @@ export function MuralFilters({ categories, selection: { search, categoryId, subc
               prefetch={false}
               aria-current={id === categoryId ? "true" : undefined}
               onNavigate={(event) => {
-                const typed = unansweredSearch(search);
-                waiting.current = null;
-                if (typed === undefined) return;
-                event.preventDefault();
-                waiting.current = { search: typed, categoryId: id };
-                requestTypedSearch();
+                if (waitForTypedSearch(search, typed => hrefOf(id, typed), { nearbyType: false })) event.preventDefault();
               }}
               onClick={() => {
                 const event = businessMuralFilteredEvent(id ? { categoryId: id } : {});

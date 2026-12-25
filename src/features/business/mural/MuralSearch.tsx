@@ -18,7 +18,9 @@ const searchField = () => document.querySelector<HTMLInputElement>(`#${muralSear
 
 /** What the field asks for while the page still shows another search. */
 export function unansweredSearch(shown = ""): string | undefined {
-  const typed = normalizeSiteSearchQuery(searchField()?.value) ?? "";
+  const field = searchField();
+  if (!field) return undefined;
+  const typed = normalizeSiteSearchQuery(field.value) ?? "";
   return typed === shown ? undefined : typed;
 }
 

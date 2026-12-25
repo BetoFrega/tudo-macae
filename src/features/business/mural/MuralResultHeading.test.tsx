@@ -4,22 +4,23 @@ import { afterEach, expect, test, vi } from "vitest";
 import { MuralResultHeading, NearbyTypeLink } from "./MuralResultHeading";
 
 const capture = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("posthog-js", () => ({ default: { capture } }));
 vi.mock("next/link", () => ({
-  default: ({ prefetch: _prefetch, onClick, onNavigate, ...props }: React.ComponentProps<"a"> & { prefetch?: boolean; onNavigate?: () => void }) => (
+  default: ({ prefetch: _prefetch, onClick, onNavigate, ...props }: React.ComponentProps<"a"> & { prefetch?: boolean; onNavigate?: (event: { preventDefault: () => void }) => void }) => (
     <a
       {...props}
       onClick={(event) => {
         event.preventDefault();
         onClick?.(event);
-        if (!event.ctrlKey) onNavigate?.();
+        if (!event.ctrlKey) onNavigate?.({ preventDefault: () => {} });
       }}
     />
   ),
 }));
 afterEach(cleanup);
 
-const heading = (resultKey: string, text: string) => <MuralResultHeading id="result" resultKey={resultKey} heading={text} announcement={text} />;
+const heading = (resultKey: string, text: string) => <MuralResultHeading id="result" resultKey={resultKey} search={new URLSearchParams(resultKey.slice(1)).get("busca") ?? undefined} heading={text} announcement={text} />;
 
 test("announces a new result once and stays silent on arrival and when more plates appear", () => {
   const { rerender } = render(heading("/", "3 negócios de Macaé"));
@@ -37,7 +38,7 @@ test("a nearby type moves focus to the result instead of announcing it too", () 
   const { rerender } = render(
     <>
       {heading("/?busca=x", "Nenhum negócio para “x”")}
-      <NearbyTypeLink type={type} />
+      <NearbyTypeLink type={type} search="x" />
     </>,
   );
   const link = screen.getByRole("link", { name: /Dentistas.*Sorriso e Vida/u });
@@ -54,7 +55,7 @@ test("a search answered before the chosen nearby type is announced and keeps the
   const { rerender } = render(
     <>
       {heading("/?busca=x", "Nenhum negócio para “x”")}
-      <NearbyTypeLink type={type} />
+      <NearbyTypeLink type={type} search="x" />
     </>,
   );
   fireEvent.click(screen.getByRole("link"));
@@ -68,7 +69,7 @@ test("a nearby type opened in another tab leaves the focus of this one alone", (
   const { rerender } = render(
     <>
       {heading("/?busca=x", "Nenhum negócio para “x”")}
-      <NearbyTypeLink type={type} />
+      <NearbyTypeLink type={type} search="x" />
     </>,
   );
   fireEvent.click(screen.getByRole("link"), { ctrlKey: true });

@@ -15,7 +15,7 @@ import { MuralBusinessLink } from "./MuralIntegration";
 import { MuralMore } from "./MuralMore";
 import { MuralResultHeading, NearbyTypeLink } from "./MuralResultHeading";
 import { MuralSearch } from "./MuralSearch";
-import { muralHref, nextMuralSize, readMuralSelection, readMuralSize, requestedSelection, type SearchParameters } from "./muralSelection";
+import { longerMuralHref, muralHref, readMuralSelection, readMuralSize, requestedSelection, type SearchParameters } from "./muralSelection";
 import { readMural, readNearbyTypes, type MuralPlate, type MuralView } from "./readMural";
 import { suggestTypes } from "./suggestTypes";
 import { YourPlace, YourPlaceDraft } from "./YourPlace";
@@ -79,7 +79,7 @@ async function Mural({ parameters }: { parameters: SearchParameters }) {
   const size = readMuralSize(parameters);
   const [filters, view] = await Promise.all([
     getBusinessCatalogCategories(categories),
-    readMural(selection, size),
+    readMural(selection, parameters),
   ]);
   const heading = resultHeading(view.total, selection, categories);
   return (
@@ -89,6 +89,7 @@ async function Mural({ parameters }: { parameters: SearchParameters }) {
         <MuralResultHeading
           id={resultId}
           resultKey={muralHref(selection)}
+          search={selection.search}
           heading={heading}
           announcement={view.total > 0 ? heading : "Nenhum negócio encontrado. Veja tipos próximos."}
         />
@@ -117,7 +118,7 @@ function CatalogLink() {
   );
 }
 
-function MuralPlates({ view: { total, plates }, selection, size }: { view: MuralView; selection: MuralSelection; size: number }) {
+function MuralPlates({ view: { total, day, plates }, selection, size }: { view: MuralView; selection: MuralSelection; size: number }) {
   return (
     <>
       <ul className="
@@ -136,7 +137,7 @@ function MuralPlates({ view: { total, plates }, selection, size }: { view: Mural
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
         <MuralMore
-          href={plates.length < total ? muralHref(selection, nextMuralSize(size)) : undefined}
+          href={plates.length < total ? longerMuralHref(selection, size, day) : undefined}
           shown={plates.length}
           search={selection.search}
         />
@@ -205,7 +206,7 @@ async function NearbyTypes({ selection }: { selection: MuralSelection }) {
       "
       >
         {types.map(type => (
-          <li key={`${type.categoryId}:${type.subcategoryId}`}><NearbyTypeLink type={type} /></li>
+          <li key={`${type.categoryId}:${type.subcategoryId}`}><NearbyTypeLink type={type} search={selection.search} /></li>
         ))}
       </ul>
     </>

@@ -13,7 +13,7 @@ import {
 import type { ActivityArea } from "@tudomacae/advertiser-identity/model";
 import { cacheLife, cacheTag } from "next/cache";
 import { businessCatalogTaxonomyTag } from "@/features/advertiser-profile/actions/activityAreas";
-import { firstPage } from "./muralSelection";
+import { firstPage, readMuralDay, readMuralSize, type SearchParameters } from "./muralSelection";
 import { getCategories } from "@/features/categories/actions/getCategories";
 import { activityAreaCivilDate, listSitemapBusinessesUseCase } from "@/packages/classifieds-api";
 
@@ -29,6 +29,8 @@ export interface MuralPlate {
 
 export interface MuralView {
   total: number;
+  /** The day that drew the order. */
+  day: string;
   plates: MuralPlate[];
 }
 
@@ -50,10 +52,11 @@ async function cachedEntries(civilDate: string): Promise<MuralEntry[]> {
   return loadEntries(civilDate);
 }
 
-function view(entries: MuralEntry[], selection: MuralSelection, size: number): MuralView {
+function view(entries: MuralEntry[], selection: MuralSelection, size: number, day: string): MuralView {
   const found = findInMural(entries, selection);
   return {
     total: found.length,
+    day,
     plates: found.slice(0, size).map((entry) => {
       const type = muralType(entry, selection);
       return { id: entry.id, title: entry.title, line: muralLine(entry), ...(type ? { type } : {}) };
@@ -64,15 +67,17 @@ function view(entries: MuralEntry[], selection: MuralSelection, size: number): M
 async function cachedFirstPage(selection: MuralSelection, civilDate: string): Promise<MuralView> {
   "use cache";
   expireWithCatalog();
-  return view(await loadEntries(civilDate), selection, firstPage);
+  return view(await loadEntries(civilDate), selection, firstPage, civilDate);
 }
 
 /** Most visits need only the first plates, so they skip the whole mural. Typed searches and sizes never become cache keys. */
-export async function readMural(selection: MuralSelection, size: number): Promise<MuralView> {
-  const civilDate = activityAreaCivilDate(Date.now());
+export async function readMural(selection: MuralSelection, parameters: SearchParameters): Promise<MuralView> {
+  const today = activityAreaCivilDate(Date.now());
+  const size = readMuralSize(parameters);
+  const day = size > firstPage ? readMuralDay(parameters, today) : today;
   return selection.search || size > firstPage
-    ? view(await cachedEntries(civilDate), selection, size)
-    : cachedFirstPage(selection, civilDate);
+    ? view(await cachedEntries(day), selection, size, day)
+    : cachedFirstPage(selection, day);
 }
 
 export async function readNearbyTypes(selection: MuralSelection, suggested: ActivityArea[]): Promise<NearbyBusinessType[]> {

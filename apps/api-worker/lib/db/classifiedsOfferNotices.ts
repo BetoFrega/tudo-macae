@@ -27,6 +27,7 @@ export function createClassifiedsOfferNoticeStore(dependencies: { persistence: C
       return {
         id: ad.id, title: ad.title, slug: ad.slug, businessId: ad.advertiserProfileId ?? "",
         published: published(ad), hidden: ad.moderation !== undefined || business?.body.moderation !== undefined,
+        publishedAt: typeof ad.publishedAt === "number" ? ad.publishedAt : ad.createdAt,
         photoPath: photo?.path,
       };
     },
@@ -58,16 +59,20 @@ export function createClassifiedsOfferNoticeStore(dependencies: { persistence: C
       const row = await database.prepare("SELECT max(spent_at) AS spent_at FROM classifieds_point_spends WHERE business_id = ?").bind(businessId).first<{ spent_at: number | null }>();
       return row?.spent_at ?? undefined;
     },
+    async announced(adId) {
+      return await database.prepare("SELECT 1 FROM classifieds_point_spends WHERE ad_id = ? LIMIT 1").bind(adId).first() !== null;
+    },
     async findSpend(id) {
       const row = await database.prepare("SELECT id, business_id, ad_id, points, recipients, spent_at, delivered_at FROM classifieds_point_spends WHERE id = ?").bind(id).first<SpendRow>();
       return row && spend(row);
     },
     async spend(value, guard) {
-      // One statement: two presses that race cannot both pass the balance and the weekly checks.
+      // One statement: two presses that race cannot both pass the balance, weekly and once-per-Ad checks.
       const result = await database.prepare(`INSERT INTO classifieds_point_spends (id, business_id, ad_id, points, recipients, spent_at)
         SELECT ?1, ?2, ?3, ?4, ?5, ?6
         WHERE ?7 - (SELECT coalesce(sum(points), 0) FROM classifieds_point_spends WHERE business_id = ?2) >= ?4
           AND NOT EXISTS (SELECT 1 FROM classifieds_point_spends WHERE business_id = ?2 AND spent_at > ?8)
+          AND NOT EXISTS (SELECT 1 FROM classifieds_point_spends WHERE ad_id = ?3)
         ON CONFLICT (id) DO NOTHING`)
         .bind(value.id, value.businessId, value.adId, value.points, value.recipients, value.spentAt, guard.earned, guard.notBefore).run();
       return result.meta.changes === 1;

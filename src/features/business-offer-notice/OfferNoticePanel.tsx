@@ -39,6 +39,12 @@ function Refusal({ quote }: { quote: OfferNoticeQuote }) {
   if (quote.refusal === "unavailable") {
     return <p className="rounded-md bg-muted p-4 text-sm/relaxed">Este anúncio não pode ser avisado agora.</p>;
   }
+  if (quote.refusal === "already-announced") {
+    return <p className="rounded-md bg-muted p-4 text-sm/relaxed">Você já avisou quem favoritou sobre este anúncio. Cada anúncio pode ser avisado uma vez.</p>;
+  }
+  if (quote.refusal === "not-new") {
+    return <p className="rounded-md bg-muted p-4 text-sm/relaxed">O aviso é para anúncios novos, publicados nos últimos 7 dias. Publique um anúncio novo para avisar quem favoritou.</p>;
+  }
   if (quote.refusal === "no-recipients") {
     return (
       <p className="rounded-md bg-muted p-4 text-sm/relaxed wrap-anywhere">

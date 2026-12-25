@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import type { createBusinessOfferNotices } from "../businessOfferNotice";
 export async function run(module: { createBusinessOfferNotices: typeof createBusinessOfferNotices }) {
   const business = { id: "business", title: "Negócio", userId: "owner", description: "", contacts: [{ number: "22999990000", isWhatsapp: true }], activityAreas: [{ categoryId: "c", subcategoryId: "s" }], createdAt: 1, updatedAt: 1 };
-  const ad = { id: "ad", title: "Anúncio", slug: "anuncio", businessId: "business", published: true, hidden: false };
+  const ad = { id: "ad", title: "Anúncio", slug: "anuncio", businessId: "business", published: true, hidden: false, publishedAt: 1 };
   const sent: string[] = [];
   const notices = module.createBusinessOfferNotices({
     now: () => 1,
@@ -22,6 +22,7 @@ export async function run(module: { createBusinessOfferNotices: typeof createBus
       confirmedAddress: async () => "owner@example.test",
       favoriters: async () => [{ userId: "fan", email: "fan@example.test", emailVerified: true, consent: { granted: true, unsubscribeToken: "t" } }],
       lastSpentAt: async () => undefined,
+      announced: async () => false,
       findSpend: async () => null,
       spend: async () => true,
       refund: async () => undefined,

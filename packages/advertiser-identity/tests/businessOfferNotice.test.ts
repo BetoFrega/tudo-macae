@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { createBusinessOfferNotices, offerNoticeDeliveryWindow, offerNoticeInterval, offerNoticeRecipientLimit, type OfferNoticeCandidate, type OfferNoticeDelivery, type OfferNoticeMessage, type OfferNoticeSpend } from "../businessOfferNotice";
+import { createBusinessOfferNotices, offerNoticeDeliveryWindow, offerNoticeInterval, offerNoticeNewAdWindow, offerNoticeRecipientLimit, type OfferNoticeCandidate, type OfferNoticeDelivery, type OfferNoticeMessage, type OfferNoticeSpend } from "../businessOfferNotice";
 import { createOffersConsent, type OffersConsent } from "../offersConsent";
 import type { AdvertiserProfileData } from "../model";
 
@@ -7,7 +7,9 @@ const day = 24 * 60 * 60 * 1000;
 const start = Date.UTC(2026, 11, 23, 15);
 const area = { categoryId: "doces", subcategoryId: "bolos" };
 const bolos: AdvertiserProfileData = { id: "bolos", userId: "ana", title: "Bolos da Ana", description: "", contacts: [{ number: "22999990000", isWhatsapp: true }], activityAreas: [area], createdAt: 1, updatedAt: 1 };
-const ad = { id: "bolo-de-pote", title: "Bolo de pote", slug: "bolo-de-pote", businessId: "bolos", published: true, hidden: false, photoPath: "ad-images/bolo.jpg" };
+const ad = { id: "bolo-de-pote", title: "Bolo de pote", slug: "bolo-de-pote", businessId: "bolos", published: true, hidden: false, publishedAt: start, photoPath: "ad-images/bolo.jpg" };
+/** Another Ad of the same Business, published a week after the first. */
+const novo = { ...ad, id: "brigadeiro", title: "Brigadeiro", slug: "brigadeiro", publishedAt: start + 7 * day };
 const consented = (userId: string, email = `${userId}@example.test`): OfferNoticeCandidate => ({ userId, email, emailVerified: true, consent: { granted: true, unsubscribeToken: `token-${userId}` } });
 
 function notices(options: { noOwnerAddress?: boolean; earned?: number; favoriters?: OfferNoticeCandidate[]; failing?: string[]; late?: string[]; stalled?: boolean; raced?: boolean; accountsDown?: boolean; business?: AdvertiserProfileData } = {}) {
@@ -38,7 +40,7 @@ function notices(options: { noOwnerAddress?: boolean; earned?: number; favoriter
     released: report => released.push(report),
     activityAreas: { isActive: async () => true },
     store: {
-      ad: async id => (id === ad.id ? ad : id === "paused" ? { ...ad, id, published: false } : id === "hidden" ? { ...ad, id, hidden: true } : null),
+      ad: async id => (id === ad.id ? ad : id === novo.id ? novo : id === "old" ? { ...ad, id, publishedAt: start - offerNoticeNewAdWindow - 1 } : id === "paused" ? { ...ad, id, published: false } : id === "hidden" ? { ...ad, id, hidden: true } : null),
       business: async id => (id === "bolos" ? options.business ?? bolos : null),
       confirmedAddress: async userId => (options.noOwnerAddress ? undefined : `${userId}@example.test`),
       favoriters: async () => {
@@ -46,6 +48,7 @@ function notices(options: { noOwnerAddress?: boolean; earned?: number; favoriter
         return options.favoriters ?? [consented("bia"), consented("caio")];
       },
       lastSpentAt: async () => Math.max(...[...spends.values()].map(spend => spend.spentAt)) || undefined,
+      announced: async adId => [...spends.values()].some(spend => spend.adId === adId),
       findSpend: async id => spends.get(id) ?? null,
       spend: async (spend, guard) => {
         // Another press with the same key inserted and finished its spend first.
@@ -131,9 +134,17 @@ describe("new-ad notice", () => {
     const { module, later } = notices({ earned: 30 });
     await module.send({ ...owner, idempotencyKey: "press-1" });
     later(6 * day);
-    expect(await module.send({ ...owner, idempotencyKey: "press-2" })).toEqual({ outcome: "refused", quote: expect.objectContaining({ refusal: "weekly-limit", nextAvailableAt: start + offerNoticeInterval, balance: 20 }) });
+    expect(await module.send({ adId: novo.id, ownerId: "ana", idempotencyKey: "press-2" })).toEqual({ outcome: "refused", quote: expect.objectContaining({ refusal: "weekly-limit", nextAvailableAt: start + offerNoticeInterval, balance: 20, adId: novo.id }) });
     later(day);
-    expect(await module.send({ ...owner, idempotencyKey: "press-3" })).toMatchObject({ outcome: "sending", balance: 10 });
+    expect(await module.send({ ...owner, idempotencyKey: "press-3" })).toMatchObject({ outcome: "refused", quote: { refusal: "already-announced" } });
+    expect(await module.send({ adId: novo.id, ownerId: "ana", idempotencyKey: "press-4" })).toMatchObject({ outcome: "sending", balance: 10 });
+  });
+
+  test("announces only a new Ad: one published in the last 7 days and never announced before (#709)", async () => {
+    const { module, spends } = notices();
+    expect(await module.quote({ adId: "old", ownerId: "ana" })).toMatchObject({ refusal: "not-new" });
+    expect(await module.send({ adId: "old", ownerId: "ana", idempotencyKey: "old" })).toMatchObject({ outcome: "refused", quote: { refusal: "not-new" } });
+    expect(spends.size).toBe(0);
   });
 
   test("refuses without charging when the balance is short or nobody would receive it (TDM-056 v1)", async () => {
@@ -156,7 +167,7 @@ describe("new-ad notice", () => {
     await module.send({ ...owner, idempotencyKey: "k" });
     expect(await delivered()).toEqual([expect.objectContaining({ accepted: 0, uncertain: 1, refusals: [new Error("refused")] })]);
     expect([...spends.values()]).toEqual([expect.objectContaining({ id: "k", recipients: 1, deliveredAt: start })]);
-    expect(await module.quote(owner)).toMatchObject({ balance: 10, refusal: "weekly-limit" });
+    expect(await module.quote({ adId: novo.id, ownerId: "ana" })).toMatchObject({ balance: 10, refusal: "weekly-limit" });
   });
 
   test("a delivery carries its Business, Ad and press, so a failure to record its end can be traced", async () => {
@@ -191,7 +202,7 @@ describe("new-ad notice", () => {
   test("a delivery that never finished holds neither the points nor the week for a new press (TDM-069 v1)", async () => {
     const stalled = notices({ stalled: true });
     await stalled.module.send({ ...owner, idempotencyKey: "lost" });
-    expect(await stalled.module.quote(owner)).toMatchObject({ balance: 10, refusal: "weekly-limit" });
+    expect(await stalled.module.quote({ adId: novo.id, ownerId: "ana" })).toMatchObject({ balance: 10, refusal: "weekly-limit" });
     stalled.later(offerNoticeDeliveryWindow);
     expect(await stalled.module.quote(owner)).toEqual({ businessId: "bolos", businessTitle: "Bolos da Ana", adId: ad.id, adTitle: "Bolo de pote", price: 10, balance: 20, recipients: 2 });
     expect(stalled.released).toEqual([{ businessId: "bolos", spends: 1 }]);

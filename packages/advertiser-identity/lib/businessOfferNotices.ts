@@ -20,6 +20,8 @@ export const offerNoticeDeliveryWindow = 60 * 1000;
  * known and the product owner's approval; the Workers subrequest limit (10,000) is far above it.
  */
 export const offerNoticeRecipientLimit = 100;
+/** A notice announces a new Ad: one published at most this long ago, and only once (#709). */
+export const offerNoticeNewAdWindow = 7 * 24 * 60 * 60 * 1000;
 
 export interface OfferNoticeAd {
   id: string;
@@ -30,6 +32,8 @@ export interface OfferNoticeAd {
   published: boolean;
   /** Moderation hid the Ad or its Business. The owner may not know of the hide, so only a neutral refusal says so. */
   hidden: boolean;
+  /** When the Ad was published; Ads published before the platform kept that instant use their creation, which is never later. */
+  publishedAt: number;
   photoPath?: string | undefined;
 }
 
@@ -60,11 +64,13 @@ export interface BusinessOfferNoticeStore {
   /** The account's confirmed e-mail address, where the owner's copy goes. */
   confirmedAddress(userId: string): Promise<string | undefined>;
   lastSpentAt(businessId: string): Promise<number | undefined>;
+  /** Whether any spend, finished or still delivering, already announced the Ad. */
+  announced(adId: string): Promise<boolean>;
   findSpend(id: string): Promise<OfferNoticeSpend | null>;
   /**
    * Records the spend only while, in the same statement, `earned` minus every recorded spend of the
-   * Business still covers it and no spend of the Business is newer than `notBefore`; an existing `id`
-   * records nothing. Answers whether this call recorded it.
+   * Business still covers it, no spend of the Business is newer than `notBefore` and no spend announced
+   * the same Ad; an existing `id` records nothing. Answers whether this call recorded it.
    */
   spend(spend: OfferNoticeSpend, guard: { earned: number; notBefore: number }): Promise<boolean>;
   /** Removes a spend whose notice reached nobody, returning its points and its weekly slot. */
@@ -84,7 +90,7 @@ export interface OfferNoticeMessage {
 }
 
 /** `unavailable` is the neutral answer for an Ad or Business hidden by moderation: it never says why. */
-export type OfferNoticeRefusal = "unavailable" | "no-recipients" | "insufficient-points" | "weekly-limit";
+export type OfferNoticeRefusal = "unavailable" | "not-new" | "already-announced" | "no-recipients" | "insufficient-points" | "weekly-limit";
 
 export interface OfferNoticeQuote {
   businessId: string;
@@ -133,7 +139,10 @@ function recipientsOf(candidates: OfferNoticeCandidate[], ownerId: string | unde
   return recipients.map(candidate => ({ to: candidate.email!, unsubscribeToken: candidate.consent!.unsubscribeToken }));
 }
 
-function refusalOf(quote: Omit<OfferNoticeQuote, "refusal">): OfferNoticeRefusal | undefined {
+/** The Ad's own refusals come first: no favorite, balance or week makes an old or announced Ad new again. */
+function refusalOf(quote: Omit<OfferNoticeQuote, "refusal">, ad: { isNew: boolean; announced: boolean }): OfferNoticeRefusal | undefined {
+  if (ad.announced) return "already-announced";
+  if (!ad.isNew) return "not-new";
   if (quote.recipients === 0) return "no-recipients";
   if (quote.nextAvailableAt !== undefined) return "weekly-limit";
   return quote.balance < quote.price ? "insufficient-points" : undefined;
@@ -188,8 +197,8 @@ export function createBusinessOfferNotices(dependencies: {
 
   async function assess(ad: OfferNoticeAd, business: AdvertiserProfileData) {
     await release(business.id);
-    const [[progress], candidates, lastSpentAt] = await Promise.all([
-      dependencies.progress.assess([business]), store.favoriters(business.id), store.lastSpentAt(business.id),
+    const [[progress], candidates, lastSpentAt, announced] = await Promise.all([
+      dependencies.progress.assess([business]), store.favoriters(business.id), store.lastSpentAt(business.id), store.announced(ad.id),
     ]);
     const recipients = recipientsOf(candidates, business.userId);
     const nextAvailableAt = lastSpentAt === undefined ? undefined : lastSpentAt + offerNoticeInterval;
@@ -198,7 +207,7 @@ export function createBusinessOfferNotices(dependencies: {
       balance: progress!.balance, recipients: recipients.length,
       ...(nextAvailableAt !== undefined && nextAvailableAt > dependencies.now() ? { nextAvailableAt } : {}),
     };
-    const refusal = refusalOf(base);
+    const refusal = refusalOf(base, { isNew: dependencies.now() - ad.publishedAt <= offerNoticeNewAdWindow, announced });
     return { quote: { ...base, ...(refusal ? { refusal } : {}) } as OfferNoticeQuote, recipients, earned: progress!.points };
   }
 

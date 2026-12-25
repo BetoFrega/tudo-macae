@@ -11,7 +11,7 @@ export function AdFormSection({ icon: Icon, title, description, children }: AdFo
   return (
     <fieldset className="min-w-0 space-y-5">
       <legend className="w-full">
-        <span className="flex items-start gap-3">
+        <span className="flex flex-wrap items-start gap-3">
           <span className="
             flex size-9 shrink-0 items-center justify-center rounded-lg
             bg-primary/10 text-primary
@@ -19,7 +19,7 @@ export function AdFormSection({ icon: Icon, title, description, children }: AdFo
           >
             <Icon className="size-4" aria-hidden="true" />
           </span>
-          <span className="space-y-0.5">
+          <span className="flex-1 basis-32 space-y-0.5">
             <span className="block text-base font-semibold text-foreground">{title}</span>
             <span className="
               block text-sm/relaxed font-normal text-muted-foreground

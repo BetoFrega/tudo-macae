@@ -43,7 +43,10 @@ export function AdFormDetailsSection({ form, activeCategories, activeSubcategori
         name="title"
         render={({ field }) => (
           <FormItem>
-            <div className="flex items-baseline justify-between gap-4">
+            <div className="
+              flex flex-wrap items-baseline justify-between gap-x-4
+            "
+            >
               <FormLabel>Título do Anúncio</FormLabel>
               <AdFormCharacterCount current={titleLength} maximum={MAX_TITLE_LENGTH} />
             </div>
@@ -75,7 +78,10 @@ export function AdFormDetailsSection({ form, activeCategories, activeSubcategori
         name="text"
         render={({ field }) => (
           <FormItem>
-            <div className="flex items-baseline justify-between gap-4">
+            <div className="
+              flex flex-wrap items-baseline justify-between gap-x-4
+            "
+            >
               <FormLabel>Texto do Anúncio</FormLabel>
               <AdFormCharacterCount current={textLength} maximum={MAX_TEXT_LENGTH} />
             </div>

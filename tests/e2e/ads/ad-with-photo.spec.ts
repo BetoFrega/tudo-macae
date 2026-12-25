@@ -1,5 +1,7 @@
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { expect, test } from "../_helpers/fixtures/readonly-category-test";
+import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
+import { expectNothingCut } from "../_helpers/expectNothingCut";
 import { makePng } from "../../_helpers/makePng";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 
@@ -76,6 +78,7 @@ test.describe("Anúncio com foto", () => {
       await editAdPage.choosePhoto("lateral.png", "image/png", SMALL_PNG);
       await expect(editAdPage.photoCounter).toHaveText("2/3");
       await editAdPage.photoTitleField(1).fill(secondPhotoTitle);
+      await expectEnlargedTextFits(page, [320, 390], () => expectNothingCut(editAdPage.photoTitleField(1)));
 
       await editAdPage.fillAdText(editedText);
       await editAdPage.saveChanges();

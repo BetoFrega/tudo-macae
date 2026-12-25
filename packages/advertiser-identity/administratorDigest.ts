@@ -1,5 +1,5 @@
 import { saoPauloDayAndHour } from "@tudomacae/civil-time";
-import type { ReportCategory } from "./contentReport";
+import type { ReportCategory } from "./reportCategories";
 import type { ModerationTargetKind } from "./moderation";
 import { identityTypeOf, isClaimableAdvertiserProfile, type AdvertiserProfileData } from "./model";
 

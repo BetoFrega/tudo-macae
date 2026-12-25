@@ -184,3 +184,17 @@ test("a decision that keeps a preventive hide answers the owner's review, which 
   await reports.close(admin, { ...close([second], "hidden"), hide: { ...settled.hide, reviewedAt: 5 } });
   expect(state.target!.moderation).toEqual({ hiddenAt: 1, rule: "adult", reason: "Conferimos" });
 });
+
+test("a claim to own the content is accepted only about a Negócio and with identification", async () => {
+  const { state, dependencies } = contentReportFixture();
+  const reports = createContentReports(dependencies);
+  const claim = { ...intimate, kind: "business", id: "padaria", category: "ownership", text: "Sou a dona" };
+  const { name: _name, ...anonymous } = claim;
+  await expect(reports.submitAnonymous(anonymous)).rejects.toThrow("Para este motivo, envie com seu nome e e-mail.");
+  await expect(reports.submitIdentified(reader, { ...claim, ...ad })).rejects.toThrow("Este motivo vale só para Negócios.");
+  await expect(reports.submitIdentified({ uid: "reader" }, claim)).rejects.toMatchObject({ code: "unverified" });
+  expect(state.reports).toEqual([]);
+  expect(await reports.submitIdentified(reader, claim)).toEqual({ hidden: null });
+  expect(state.hides).toEqual([]);
+  expect(state.notices).toMatchObject([{ event: "received", accountId: "reader" }]);
+});

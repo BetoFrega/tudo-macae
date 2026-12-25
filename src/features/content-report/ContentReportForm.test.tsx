@@ -104,3 +104,25 @@ test("the form is ready again for whoever returns after a report was accepted", 
   await user.click(send());
   expect(await screen.findByRole("button", { name: "Enviar denúncia" })).toBeEnabled();
 });
+
+test("claiming a Negócio always identifies the person, and an Anúncio does not offer it", async () => {
+  const user = userEvent.setup();
+  actions.submitIdentifiedReport.mockResolvedValue(undefined);
+  const ad = render(form(null));
+  expect(screen.queryByRole("radio", { name: "Esse negócio é meu" })).toBeNull();
+  ad.unmount();
+  const claim = (account: { emailVerified: boolean } | null) => <ContentReportForm kind="business" id="padaria" account={account} />;
+  const view = render(claim(null));
+  await user.click(screen.getByRole("radio", { name: /Sem me identificar/u }));
+  await user.click(screen.getByRole("radio", { name: "Esse negócio é meu" }));
+  expect(screen.queryByRole("radio", { name: /Sem me identificar/u })).toBeNull();
+  expect(screen.getByRole("status")).toHaveTextContent("O envio não passa a página para você.");
+  expect(screen.getByRole("button", { name: "Entrar ou criar conta" })).toBeVisible();
+
+  view.rerender(claim({ emailVerified: true }));
+  await user.type(screen.getByLabelText("Seu nome"), "Ana");
+  await user.type(screen.getByLabelText("Qual é a sua ligação com o negócio?"), "Sou a dona");
+  await user.click(send());
+  expect(actions.submitIdentifiedReport).toHaveBeenCalledWith({ submissionId: expect.any(String) as string, kind: "business", id: "padaria", category: "ownership", text: "Sou a dona", name: "Ana" });
+  expect(actions.submitAnonymousReport).not.toHaveBeenCalled();
+});

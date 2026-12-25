@@ -64,6 +64,18 @@ test("um visitante denuncia sem se identificar, uma pessoa identificada tira o N
     await pageObject(page).getByLabel("Seu nome").fill("Ana Souza");
     await pageObject(page).getByLabel("O que está errado?").fill("A foto do perfil é minha e eu não autorizei.");
     await capture(page, testInfo, "04-notificacao-identificada");
+    await pageObject(page).getByRole("radio", { name: "Esse negócio é meu" }).check();
+    await expect(pageObject(page).getByRole("radio", { name: /Sem me identificar/u })).toHaveCount(0);
+    await pageObject(page).getByLabel("Qual é a sua ligação com o negócio?").fill("Sou a dona da loja.");
+    await capture(page, testInfo, "04b-esse-negocio-e-meu");
+    await expectEnlargedTextFits(page, [320, 390]);
+    await click(pageObject(page).getByRole("button", { name: "Enviar denúncia" }));
+    await expect(pageObject(page).getByText("Enviamos uma confirmação para o seu e-mail.")).toBeVisible();
+    await openReport(page, businessPath);
+    await (await waitForHydration(pageObject(page).getByRole("radio", { name: "Imagem íntima publicada sem autorização" }))).check();
+    await pageObject(page).getByRole("radio", { name: /Com meu nome e e-mail/u }).check();
+    await pageObject(page).getByLabel("Seu nome").fill("Ana Souza");
+    await pageObject(page).getByLabel("O que está errado?").fill("A foto do perfil é minha e eu não autorizei.");
     await expectEnlargedTextFits(page, [320, 390]);
     await click(pageObject(page).getByRole("button", { name: "Enviar denúncia" }));
     await expect(pageObject(page).getByText("Enviamos uma confirmação para o seu e-mail.")).toBeVisible();
@@ -76,6 +88,7 @@ test("um visitante denuncia sem se identificar, uma pessoa identificada tira o N
     const business = queue.filter({ hasText: adProfileFixture.title });
     await expect(business).toContainText("Prazo legal para decidir");
     await expect(business).toContainText("Ana Souza");
+    await expect(business).toContainText("Esse negócio é meu");
     await capture(adminPage, testInfo, "05-fila");
     await expectEnlargedTextFits(adminPage, [320, 390], width => capture(adminPage, testInfo, `05-fila-ampliada-${width}`));
     await adminPage.setViewportSize({ width: 390, height: 844 });

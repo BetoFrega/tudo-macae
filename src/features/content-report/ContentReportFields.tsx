@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
-import { reportCategories, type ReportCategory } from "@tudomacae/advertiser-identity/contentReport";
+import { reportCategories, type ReportCategory } from "@tudomacae/advertiser-identity/reportCategories";
 import { Button } from "@tudomacae/react-primitives/button";
 import { useLoginModal } from "@/features/authentication/LoginModalContext";
 import { reportContinuation } from "./reportPath";
@@ -12,7 +12,7 @@ import type { ModerationTargetKind } from "@tudomacae/advertiser-identity/modera
 export type ReportMode = "anonymous" | "identified";
 export interface ReportAccount { emailVerified: boolean }
 
-const commonCategories: ReportCategory[] = ["fraud", "prohibited", "incorrect", "spam", "other"];
+const commonCategories: ReportCategory[] = ["fraud", "prohibited", "incorrect", "spam", "ownership", "other"];
 const urgentCategories: ReportCategory[] = ["intimate", "violence_against_women", "child_safety"];
 
 function Option({ name, value, checked, onSelect, describedBy, children }: { name: string; value: string; checked: boolean; onSelect: () => void; describedBy: string | undefined; children: ReactNode }) {
@@ -38,14 +38,14 @@ function Option({ name, value, checked, onSelect, describedBy, children }: { nam
   );
 }
 
-export function CategoryOptions({ value, onChange, describedBy }: { value: ReportCategory | undefined; onChange: (value: ReportCategory) => void; describedBy: string | undefined }) {
+export function CategoryOptions({ kind, value, onChange, describedBy }: { kind: ModerationTargetKind; value: ReportCategory | undefined; onChange: (value: ReportCategory) => void; describedBy: string | undefined }) {
   const options = (categories: ReportCategory[]) => categories.map(category => (
     <Option key={category} name="category" value={category} checked={value === category} onSelect={() => onChange(category)} describedBy={describedBy}>{reportCategories[category].label}</Option>
   ));
   return (
     <fieldset className="space-y-2">
       <legend className="mb-3 text-xl font-semibold">O que aconteceu?</legend>
-      {options(commonCategories)}
+      {options(commonCategories.filter(category => kind === "business" || !reportCategories[category].ownership))}
       <div
         role="group"
         aria-labelledby="casos-urgentes"
@@ -59,6 +59,7 @@ export function CategoryOptions({ value, onChange, describedBy }: { value: Repor
 }
 
 const guidance: Partial<Record<ReportCategory, ReactNode>> = {
+  ownership: "Este motivo pede seu nome e uma conta com e-mail confirmado, para a nossa equipe responder. O envio não passa a página para você. Se a página oferecer a opção de assumir, faça o pedido por lá.",
   intimate: "Para o conteúdo sair do site na hora, envie com identificação. Ele fica fora do ar até a nossa equipe decidir.",
   violence_against_women: (
     <>

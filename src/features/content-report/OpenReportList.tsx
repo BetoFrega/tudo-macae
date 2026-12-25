@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { reportCategories, type OpenReportGroup } from "@tudomacae/advertiser-identity/contentReport";
+import type { OpenReportGroup } from "@tudomacae/advertiser-identity/contentReport";
+import { reportCategories } from "@tudomacae/advertiser-identity/reportCategories";
 import { formatElapsedTime, formatSaoPauloDateTime } from "@tudomacae/civil-time";
 import { Badge } from "@tudomacae/react-primitives/badge";
 import { Button } from "@tudomacae/react-primitives/button";

@@ -3,6 +3,7 @@
 import { unstable_rethrow } from "next/navigation";
 import { startTransition, useEffect, useId, useRef, useState } from "react";
 import { reportTextLimit } from "@tudomacae/advertiser-identity/contentReport";
+import { reportCategories } from "@tudomacae/advertiser-identity/reportCategories";
 import type { ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
 import { Button } from "@tudomacae/react-primitives/button";
 import { Input } from "@tudomacae/react-primitives/input";
@@ -41,13 +42,13 @@ function NameField({ id, value, error, onChange }: TextInputProps) {
   );
 }
 
-function TextField({ id, value, error, onChange }: TextInputProps) {
+function TextField({ id, value, error, onChange, ownership }: TextInputProps & { ownership: boolean }) {
   return (
     <div className="space-y-2">
-      <Label htmlFor={id}>O que está errado?</Label>
+      <Label htmlFor={id}>{ownership ? "Qual é a sua ligação com o negócio?" : "O que está errado?"}</Label>
       <Textarea id={id} name="text" rows={5} maxLength={reportTextLimit} value={value} aria-invalid={Boolean(error)} aria-describedby={`${id}-hint${error ? ` ${id}-error` : ""}`} onChange={event => onChange(event.target.value)} />
       <p id={`${id}-hint`} className="text-sm text-muted-foreground">
-        Diga qual parte do conteúdo tem o problema. O que você escrever pode identificar você, então não inclua dados pessoais que não sejam necessários.
+        {ownership ? "Conte como podemos confirmar que o negócio é seu. Não inclua documentos nem dados pessoais que não sejam necessários." : "Diga qual parte do conteúdo tem o problema. O que você escrever pode identificar você, então não inclua dados pessoais que não sejam necessários."}
       </p>
       <FieldError id={`${id}-error`} message={error} />
     </div>
@@ -63,7 +64,10 @@ function missingField({ category, mode, name, text }: ReportAnswers): Field | un
 
 export function ContentReportForm({ kind, id, account }: { kind: ModerationTargetKind; id: string; account: ReportAccount | null }) {
   const fieldId = useId();
-  const [answers, setAnswers] = useState<ReportAnswers>({ category: undefined, mode: undefined, name: "", text: "" });
+  const [given, setAnswers] = useState<ReportAnswers>({ category: undefined, mode: undefined, name: "", text: "" });
+  const ownership = given.category !== undefined && reportCategories[given.category].ownership === true;
+  // The choice made for another reason waits, in case the person goes back to it.
+  const answers: ReportAnswers = ownership ? { ...given, mode: "identified" } : given;
   const { category, mode, name, text } = answers;
   const [invalid, setInvalid] = useState<Field>();
   const [error, setError] = useState("");
@@ -126,17 +130,17 @@ export function ContentReportForm({ kind, id, account }: { kind: ModerationTarge
         void send();
       }}
     >
-      <CategoryOptions value={category} onChange={answer("category")} describedBy={described("category")} />
+      <CategoryOptions kind={kind} value={category} onChange={answer("category")} describedBy={described("category")} />
       <FieldError id={`${fieldId}-category-error`} message={errorOf("category")} />
       <CategoryGuidance category={category} />
-      <ModeOptions value={mode} onChange={answer("mode")} describedBy={described("mode")} />
+      {!ownership && <ModeOptions value={mode} onChange={answer("mode")} describedBy={described("mode")} />}
       <FieldError id={`${fieldId}-mode-error`} message={errorOf("mode")} />
       {blocked
         ? <ReportAccountStep account={account} kind={kind} id={id} onLeave={() => keepReportDraft({ kind, id, ...answers })} />
         : (
             <>
               {mode === "identified" && <NameField id={`${fieldId}-name`} value={name} error={errorOf("name")} onChange={answer("name")} />}
-              <TextField id={`${fieldId}-text`} value={text} error={errorOf("text")} onChange={answer("text")} />
+              <TextField ownership={ownership} id={`${fieldId}-text`} value={text} error={errorOf("text")} onChange={answer("text")} />
               {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
               <Button type="submit" wrap className="min-h-11" disabled={sending}>{sending ? "Enviando…" : "Enviar denúncia"}</Button>
             </>

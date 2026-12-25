@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { preservedUntil, reportCategories, reportCategorySchema, reportedContent, type ContentReportStore, type StoredContentReport } from "@tudomacae/advertiser-identity/contentReport";
+import { preservedUntil, reportedContent, type ContentReportStore, type StoredContentReport } from "@tudomacae/advertiser-identity/contentReport";
+import { reportCategories, reportCategorySchema } from "@tudomacae/advertiser-identity/reportCategories";
 import type { ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
 import type { ClassifiedsPersistence, RecordQuery, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import { asBody, persistenceLimits } from "@tudomacae/classifieds-persistence/records";

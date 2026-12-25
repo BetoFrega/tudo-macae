@@ -1,4 +1,5 @@
-import { reportCategories, type ContentReportNotice, type ReportOutcome } from "@tudomacae/advertiser-identity/contentReport";
+import type { ContentReportNotice, ReportOutcome } from "@tudomacae/advertiser-identity/contentReport";
+import { reportCategories } from "@tudomacae/advertiser-identity/reportCategories";
 import { escapeHtml, type BusinessClaimMail } from "./businessClaimMail";
 import { contestAddress } from "./moderationMail";
 

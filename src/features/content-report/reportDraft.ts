@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { reportCategorySchema, type ReportCategory } from "@tudomacae/advertiser-identity/contentReport";
+import { reportCategorySchema, type ReportCategory } from "@tudomacae/advertiser-identity/reportCategories";
 import type { ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
 import type { ReportMode } from "./ContentReportFields";
 

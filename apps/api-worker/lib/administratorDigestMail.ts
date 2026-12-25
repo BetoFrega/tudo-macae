@@ -1,5 +1,5 @@
 import type { AdministratorDigest, ClaimNoticeFailure, ModerationNoticeFailure, NoticeFailure, ReportNoticeFailure } from "@tudomacae/advertiser-identity/administratorDigest";
-import { reportCategories } from "@tudomacae/advertiser-identity/contentReport";
+import { reportCategories } from "@tudomacae/advertiser-identity/reportCategories";
 import { escapeHtml, type BusinessClaimMail } from "./businessClaimMail";
 
 /** Items listed per section; the administrative list holds the rest. */

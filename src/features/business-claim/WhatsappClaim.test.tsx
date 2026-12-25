@@ -47,7 +47,7 @@ afterEach(() => {
 });
 
 test("starting opens the exact message to our number and explains that opening the conversation is not enough", async () => {
-  start.mockResolvedValue({ status: "started", claim: waiting });
+  start.mockResolvedValue({ status: "answered", claim: waiting });
   show(offered);
 
   await userEvent.click(screen.getByRole("button", { name: "Confirmar pelo WhatsApp" }));
@@ -69,6 +69,31 @@ test("a refused start explains why and keeps the other proof", async () => {
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Este negócio não pode mais ser assumido.");
   expect(screen.getByText("Não uso esse WhatsApp: enviar outra prova")).toBeVisible();
+});
+
+test("a path that closed before the start leaves the review open", async () => {
+  start.mockResolvedValue({ status: "answered", claim: null });
+  show(offered);
+
+  await userEvent.click(screen.getByRole("button", { name: "Confirmar pelo WhatsApp" }));
+
+  await waitFor(() => expect(screen.getByRole("heading", { name: "A confirmação pelo WhatsApp não está disponível agora" })).toHaveFocus());
+  expect(screen.getByText("Envie o CNPJ")).toBeVisible();
+});
+
+test.each([
+  ["another account", () => answer(offered, "bia"), "Retomando o seu pedido"],
+  ["nobody", () => fetched.mockResolvedValue(new Response("null", { status: 401 })), "Você saiu da sua conta"],
+])("a start refused because %s is signed in goes through the session recovery", async (_case, arrange, heading) => {
+  arrange();
+  start.mockResolvedValue({ status: "other_session" });
+  show(offered);
+
+  await userEvent.click(screen.getByRole("button", { name: "Confirmar pelo WhatsApp" }));
+
+  expect(await screen.findByRole("heading", { name: heading })).toBeVisible();
+  expect(start).toHaveBeenCalledWith("cafe", "ana");
+  expect(screen.queryByRole("textbox")).toBeNull();
 });
 
 test("coming back without sending keeps waiting, and the page is taken once the site records it", async () => {
@@ -179,10 +204,8 @@ test("a page that someone else took says so and asks for no proof", async () => 
 });
 
 test("a second tap waits for the check in progress", async () => {
-  let respond!: (response: Response) => void;
-  fetched.mockReturnValue(new Promise<Response>((resolve) => {
-    respond = resolve;
-  }));
+  const { promise, resolve } = Promise.withResolvers<Response>();
+  fetched.mockReturnValue(promise);
   show(waiting);
   const check = screen.getByRole("button", { name: "Já enviei, verificar agora" });
 
@@ -191,7 +214,7 @@ test("a second tap waits for the check in progress", async () => {
   expect(fetched).toHaveBeenCalledTimes(1);
   expect(screen.getByText("Verificando…")).toBeVisible();
 
-  await act(async () => respond(new Response(JSON.stringify({ accountId: "ana", claim: waiting }))));
+  await act(async () => resolve(new Response(JSON.stringify({ accountId: "ana", claim: waiting }))));
   expect(screen.getByText("Ainda não recebemos uma mensagem que confirme o pedido.")).toBeVisible();
 });
 

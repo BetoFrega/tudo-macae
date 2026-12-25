@@ -12,5 +12,8 @@ export type BusinessClaimReviewState =
   | { status: "error"; message: string; fieldErrors: BusinessClaimFieldErrors };
 
 export type WhatsappClaimStart =
-  | { status: "started"; claim: NonNullable<OfferedWhatsappClaim> }
+  /** `null` when the site no longer offers the path. */
+  | { status: "answered"; claim: OfferedWhatsappClaim }
+  /** Nobody, or an account other than the page's, is signed in; nothing was opened. */
+  | { status: "other_session" }
   | { status: "error"; message: string };

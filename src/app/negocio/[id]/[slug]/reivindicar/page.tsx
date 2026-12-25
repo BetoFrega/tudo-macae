@@ -210,7 +210,7 @@ function ClaimRequest({ business, photosEnabled, accountId, emailVerified, owner
         initial={whatsapp}
         steps={steps}
         notice={claimNotice(claim, followed)}
-        reviewForm={pending ? undefined : <BusinessClaimForm businessId={business.id} operationId={crypto.randomUUID()} photosEnabled={photosEnabled} />}
+        reviewForm={pending ? undefined : <BusinessClaimForm businessId={business.id} accountId={accountId} operationId={crypto.randomUUID()} photosEnabled={photosEnabled} />}
       />
     );
   }
@@ -253,7 +253,7 @@ function ReviewedRequest({ businessId, photosEnabled, accountId, emailVerified, 
   return (
     <>
       {claimNotice(claim, followed)}
-      {claim?.status !== "pending" && <BusinessClaimForm businessId={businessId} operationId={crypto.randomUUID()} photosEnabled={photosEnabled} />}
+      {claim?.status !== "pending" && <BusinessClaimForm businessId={businessId} accountId={accountId} operationId={crypto.randomUUID()} photosEnabled={photosEnabled} />}
     </>
   );
 }

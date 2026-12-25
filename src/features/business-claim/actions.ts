@@ -31,6 +31,7 @@ function failure(error: unknown): ClaimFailure {
 export async function submitBusinessClaim(businessId: string, _previous: BusinessClaimFormState, form: FormData): Promise<BusinessClaimFormState> {
   const user = await getCurrentUser();
   if (!user) return { status: "error", message: "Entre na sua conta para pedir esta página.", fieldErrors: {} };
+  if (user.uid !== text(form, "accountId")) return { status: "error", message: "Outra conta entrou neste navegador. Recarregue a página para enviar o pedido por ela.", fieldErrors: {} };
   const withPhotos = text(form, "proof") === "photos";
   if (withPhotos && !await businessClaimPhotoVisible()) return { status: "error", message: unavailable, fieldErrors: {} };
   try {
@@ -47,12 +48,11 @@ export async function submitBusinessClaim(businessId: string, _previous: Busines
   return { status: "submitted" };
 }
 
-/** Opens the request that a message from the page's WhatsApp confirms; an open one is kept. */
-export async function startWhatsappClaim(businessId: string): Promise<WhatsappClaimStart> {
-  if (!await getCurrentUser()) return { status: "error", message: "Entre na sua conta para pedir esta página." };
+/** Opens the request that a message from the page's WhatsApp confirms; an open one is kept. `accountId` is the account the page was rendered for. */
+export async function startWhatsappClaim(businessId: string, accountId: string): Promise<WhatsappClaimStart> {
+  if ((await getCurrentUser())?.uid !== accountId) return { status: "other_session" };
   try {
-    const claim = await businessClaims.startWhatsapp(businessId);
-    return claim ? { status: "started", claim } : { status: "error", message: "A confirmação pelo WhatsApp não está disponível agora. Use outra prova." };
+    return { status: "answered", claim: await businessClaims.startWhatsapp(businessId) };
   }
   catch (error) {
     return { status: "error", message: error instanceof BusinessClaimError ? error.message : "Não foi possível começar agora. Tente novamente em alguns minutos." };

@@ -82,10 +82,11 @@ export function useWhatsappClaim({ businessId, accountId, initial }: { businessI
   }, [waiting, read]);
 
   const start = () => startTransition(async () => {
-    const result = await startWhatsappClaim(businessId);
+    const result = await startWhatsappClaim(businessId, accountId);
     setCheck(undefined);
     setStartError(result.status === "error" ? result.message : undefined);
-    if (result.status === "started") setClaim(result.claim);
+    if (result.status === "answered") setClaim(result.claim);
+    if (result.status === "other_session") resume();
   });
   return { claim, session, resume, check, checkNow, start, starting, startError };
 }

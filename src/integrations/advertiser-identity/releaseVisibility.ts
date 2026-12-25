@@ -16,25 +16,31 @@ export async function resolveReleaseVisibility(evaluate: () => Promise<unknown>,
   }
 }
 
-/** One decision per server render keeps every surface of a release consistent. */
-export function createReleaseVisibility({ flagKey, event, context, read }: { flagKey: string; event: string; context: string; read: (flagKey: string) => Promise<unknown> }) {
+interface Release { flagKey: string; event: string; context: string; read: (flagKey: string) => Promise<unknown> }
+
+/** Evaluates the flag outside a render, such as in the proxy, and reports a failure at most every 30 seconds. */
+export function createReleaseReader({ flagKey, event, context, read }: Release) {
   let nextFailureReportAt = 0;
+  return (correlationId: string | undefined) => resolveReleaseVisibility(() => read(flagKey), (error) => {
+    const now = Date.now();
+    if (now < nextFailureReportAt) return;
+    nextFailureReportAt = now + 30_000;
+    console.warn(JSON.stringify({
+      severity: "WARNING", event,
+      ...operationalContext(),
+      context,
+      ...(correlationId ? { correlationId } : {}),
+      flag: flagKey, outcome: "fallback",
+      failure: error instanceof ReleaseFlagUnavailable ? error.category : "unknown",
+    }));
+  });
+}
+
+/** One decision per server render keeps every surface of a release consistent. */
+export function createReleaseVisibility(release: Release) {
+  const readRelease = createReleaseReader(release);
   return cache(async () => {
     await connection();
-    const requestHeaders = await headers();
-    const correlationId = requestCorrelationId(requestHeaders.get(edgeRequestIdHeader));
-    return resolveReleaseVisibility(() => read(flagKey), (error) => {
-      const now = Date.now();
-      if (now < nextFailureReportAt) return;
-      nextFailureReportAt = now + 30_000;
-      console.warn(JSON.stringify({
-        severity: "WARNING", event,
-        ...operationalContext(),
-        context,
-        ...(correlationId ? { correlationId } : {}),
-        flag: flagKey, outcome: "fallback",
-        failure: error instanceof ReleaseFlagUnavailable ? error.category : "unknown",
-      }));
-    });
+    return readRelease(requestCorrelationId((await headers()).get(edgeRequestIdHeader)));
   });
 }

@@ -1,5 +1,6 @@
-import type { ActivityArea, AdvertiserProfileData } from "./model";
+import { isClaimableAdvertiserProfile, type ActivityArea, type AdvertiserProfileData } from "./model";
 import { activityAreaCivilDate } from "./lib/advertiserProfileRules";
+import { businessNameSimilarity } from "./lib/businessNameSimilarity";
 import { deterministicRotationScore } from "./lib/deterministicRotation";
 import {
   compareRotationKeys,
@@ -50,6 +51,8 @@ export function createBusinessReader(dependencies: {
     },
   };
 }
+
+const claimableByNameLimit = 3;
 
 type BusinessListInput = {
   namePrefix?: string;
@@ -195,6 +198,19 @@ export function createBusinessCatalog(dependencies: {
         }
       }
       return [...represented.values()];
+    },
+    /** Listed Businesses without an owner whose name suggests the typed one, the most alike first. */
+    async findClaimableByName(input: { name: string }): Promise<BusinessPublicData[]> {
+      const similar = (await dependencies.store.listAllCandidates({}))
+        .filter(isClaimableAdvertiserProfile)
+        .flatMap((profile) => {
+          const similarity = businessNameSimilarity(input.name, profile.title);
+          return similarity === null ? [] : [{ profile, similarity }];
+        })
+        .sort((left, right) => right.similarity - left.similarity);
+      const activityAreas = memoizedActivityAreas(dependencies.activityAreas);
+      const businesses = await Promise.all(similar.map(({ profile }) => toListedBusiness(profile, activityAreas)));
+      return businesses.filter(business => business !== null).slice(0, claimableByNameLimit);
     },
     async list(input: BusinessListInput): Promise<BusinessListPage> {
       const query = businessListQuery(input);

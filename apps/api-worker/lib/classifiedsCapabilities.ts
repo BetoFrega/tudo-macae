@@ -47,6 +47,7 @@ const businessList = z.object({
   namePrefix: z.string().max(100).optional(), categoryId: z.string().min(1).optional(), cursor: z.string().max(4096).optional(), limit: z.number().int().optional(),
   activityArea: z.object({ categoryId: z.string().min(1), subcategoryId: z.string().min(1) }).optional(),
 });
+const businessByName = z.object({ name: z.string().max(100) });
 const businessPreview = z.object({ categoryId: z.string(), civilDate: z.string() });
 const ownedIds = z.object({ ids: z.array(z.string().min(1).max(128)).max(100) });
 const fields = z.record(z.string(), z.unknown());
@@ -177,6 +178,10 @@ export function createClassifiedsCapabilities(dependencies: {
     "business.preview": (input) => {
       const query = businessPreview.parse(input);
       return snapshot(read => read.previewCategory(query));
+    },
+    "business.claimableByName": (input) => {
+      const query = businessByName.parse(input);
+      return snapshot(read => read.findClaimableByName(query));
     },
     "business.areas": () => snapshot(read => read.listRepresentedActivityAreas()),
     "business.assessOwned": async input => business.assessMany(await ownedProfiles(input)),

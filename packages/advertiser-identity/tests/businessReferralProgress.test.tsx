@@ -8,7 +8,7 @@ import { IdentityProvider, type IdentityIntegrations } from "../integration";
 function integrations(capture: IdentityIntegrations["capture"]): IdentityIntegrations {
   return {
     Link: props => <a {...props} />, Image: () => null, origin: "https://www.tudomacae.com.br",
-    capture, readBusinesses: async () => ({ items: [] }), readPublicOfferings: async () => null,
+    capture, readBusinesses: async () => ({ items: [] }), readClaimableBusinesses: async () => [], readPublicOfferings: async () => null,
   };
 }
 

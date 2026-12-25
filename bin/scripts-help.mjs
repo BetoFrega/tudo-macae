@@ -61,11 +61,6 @@ export const SCRIPT_MENU = [
     script: "test:mutation:component",
     purpose: "Mutação opt-in jsdom — escopo conforme skill kill-mutants",
   },
-  {
-    script: "test:mutation:integration",
-    purpose:
-      "Mutação opt-in da integração — escopo conforme skill kill-mutants",
-  },
   { script: "probe:edge", purpose: "Medir a borda" },
   {
     script: "probe:image-canary",

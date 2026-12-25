@@ -7,12 +7,11 @@
  * - Search: tests script one reply per query through `PUT /__replies`; any other
  *   query returns no chunks.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage } from "node:http";
-import { dirname } from "node:path";
-import { LOOPBACK, repositoryRoot } from "../../../bin/appPorts.ts";
+import { LOOPBACK } from "../../../bin/appPorts.ts";
+import { E2E_SITE_SEARCH_FAKE_PATH } from "../../../bin/e2eStack.ts";
 
-export const SITE_SEARCH_FAKE_ADDRESS_PATH = `${repositoryRoot}/tests/e2e/test-results/e2e-logs/site-search-fake.json`;
 export const SITE_SEARCH_FAKE_TOKEN = "phc_e2e_site_search";
 
 export interface SiteSearchFakeReply {
@@ -91,8 +90,7 @@ export async function startSiteSearchFake() {
   const address = server.address();
   if (address === null || typeof address === "string") throw new Error("Site search fake has no TCP address");
   const url = `http://${LOOPBACK}:${address.port}`;
-  mkdirSync(dirname(SITE_SEARCH_FAKE_ADDRESS_PATH), { recursive: true });
-  writeFileSync(SITE_SEARCH_FAKE_ADDRESS_PATH, JSON.stringify({ url }));
+  writeFileSync(E2E_SITE_SEARCH_FAKE_PATH, JSON.stringify({ url }));
   // Never keeps the stack alive on its own; the supervised children do.
   server.unref();
   return {

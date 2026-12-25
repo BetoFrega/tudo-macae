@@ -47,7 +47,8 @@ function readStored(businessId: string) {
 
 function readUnstored(businessId: string) {
   const pending = unstored.get(businessId);
-  return pending?.over === readStored(businessId) ? pending?.serialized : undefined;
+  // A draft with a photo is a long text, read again only when there is a copy to compare.
+  return pending && pending.over === readStored(businessId) ? pending.serialized : undefined;
 }
 
 function readSerialized(businessId: string) {

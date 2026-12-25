@@ -37,7 +37,7 @@ export function UserAdStatusConfirmation({ message, href, hidden }: { message: s
     >
       <p className="font-medium text-primary">{message}</p>
       {message === "Anúncio ativo." && !hidden && (
-        <Button asChild size="sm" variant="outline">
+        <Button asChild size="sm" variant="outline" wrap>
           <Link href={href}>Ver anúncio</Link>
         </Button>
       )}

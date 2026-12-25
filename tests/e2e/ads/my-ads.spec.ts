@@ -9,10 +9,10 @@ test.describe("My Ads", () => {
   }) => {
     await page.goto("/minha-conta/anuncios");
     await expect(
-      pageObject(page).getByText("Esta página faz parte da sua conta. Depois de entrar, você volta para ela.").filter({ visible: true }),
+      pageObject(page).getByText("Esta página faz parte da sua conta. Depois de entrar, você volta para ela."),
     ).toBeVisible();
     await expect(
-      pageObject(page).getByRole("button", { name: "Entrar ou criar conta" }).filter({ visible: true }),
+      pageObject(page).getByRole("button", { name: "Entrar ou criar conta" }),
     ).toBeVisible();
     /* eslint-disable local/no-positional-playwright-locators, local/no-raw-playwright-page-selectors -- Root and route metadata are non-visible and coexist; either robots directive proves this protected response is not indexable. */
     await expect(page.locator("meta[name=\"robots\"]").first()).toHaveAttribute("content", /noindex/);

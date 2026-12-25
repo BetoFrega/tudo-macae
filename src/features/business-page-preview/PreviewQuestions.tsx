@@ -29,13 +29,14 @@ function Question({ step, title, proceed, skip, waiting, children }: { step: Que
       }}
     >
       <div className="
-        flex min-h-8 items-center justify-between gap-3 text-sm
+        flex min-h-8 flex-wrap items-center justify-between gap-x-3 text-sm
         text-muted-foreground
       "
       >
         <p>{`Pergunta ${position + 1} de ${questionSteps.length}`}</p>
         {position > 0 && (
           <Button
+            wrap
             type="button"
             variant="ghost"
             className="min-h-8"

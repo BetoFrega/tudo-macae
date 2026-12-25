@@ -35,11 +35,12 @@ test("hides the invite the browser kept when the signed-in person owns that Busi
   await expect(readReferralInvite("trilhas-01")).resolves.toBeNull();
 });
 
-test("records a Classifieds failure under its own request id, unless the Worker already logged it", async () => {
-  mocks.read.mockRejectedValue(new ClassifiedsRequestError("unavailable", "request-1"));
-  await readReferralInvite("trilhas-01");
+test.each(["read", "profiles"] as const)("records a Classifieds failure under its own request id, unless the Worker already logged it (%s)", async (source) => {
+  mocks.user.mockResolvedValue({ uid: "owner" });
+  mocks[source].mockRejectedValue(new ClassifiedsRequestError("unavailable", "request-1"));
+  await expect(readReferralInvite("trilhas-01")).resolves.toBeNull();
   expect(JSON.parse(String(vi.mocked(console.error).mock.calls[0]?.[0]))).toMatchObject({ cause: "unavailable", correlationId: "request-1" });
-  mocks.read.mockRejectedValue(new ClassifiedsRequestError("unavailable", "request-2", true));
+  mocks[source].mockRejectedValue(new ClassifiedsRequestError("unavailable", "request-2", true));
   await expect(readReferralInvite("trilhas-01")).resolves.toBeNull();
   expect(console.error).toHaveBeenCalledTimes(1);
 });

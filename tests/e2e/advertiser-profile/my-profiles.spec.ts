@@ -20,9 +20,9 @@ test("Meus negócios reflows long content and keeps catalogue and edit actions k
   await page.goto("/minha-conta/perfis");
   const surface = pageObject(page);
   await expect(surface.getByRole("main")).toHaveCount(1);
-  const completeCard = surface.getByRole("article", { name: adProfileFixture.title, exact: true }).filter({ visible: true });
-  const incompleteCard = surface.getByRole("article", { name: longTitle, exact: true }).filter({ visible: true });
-  const createLink = surface.getByRole("link", { name: "Criar negócio", exact: true }).filter({ visible: true });
+  const completeCard = surface.getByRole("article", { name: adProfileFixture.title, exact: true });
+  const incompleteCard = surface.getByRole("article", { name: longTitle, exact: true });
+  const createLink = surface.getByRole("link", { name: "Criar negócio", exact: true });
   const completeLink = incompleteCard.getByRole("link", { name: `Completar cadastro: ${longTitle}`, exact: true });
   const publicLink = completeCard.getByRole("link", { name: `Ver negócio: ${adProfileFixture.title}`, exact: true });
   await expect(completeCard.getByText("Visível no catálogo", { exact: true })).toBeVisible();
@@ -67,8 +67,8 @@ test("Meus negócios empty state keeps the create action available on mobile", a
   await page.goto("/minha-conta/perfis");
   const surface = pageObject(page);
   await expect(surface.getByRole("main")).toHaveCount(1);
-  await expect(surface.getByText("Você ainda não tem nenhum cadastro. Crie seu negócio ou perfil pessoal para publicar anúncios.", { exact: true }).filter({ visible: true })).toBeVisible();
-  const createLink = surface.getByRole("link", { name: "Criar negócio", exact: true }).filter({ visible: true });
+  await expect(surface.getByText("Você ainda não tem nenhum cadastro. Crie seu negócio ou perfil pessoal para publicar anúncios.", { exact: true })).toBeVisible();
+  const createLink = surface.getByRole("link", { name: "Criar negócio", exact: true });
   await expect(createLink).toHaveAttribute("href", "/minha-conta/perfis/novo");
   await page.screenshot({ path: test.info().outputPath("profiles-empty-mobile.png"), fullPage: true });
   await waitForHydration(createLink);
@@ -78,18 +78,18 @@ test("Meus negócios empty state keeps the create action available on mobile", a
   await expect(page).toHaveURL(/\/minha-conta\/perfis\/novo$/);
   await expect(surface.getByRole("main")).toHaveCount(1);
   const title = `Perfil próprio ${makeRandomString()}`;
-  const form = surface.locator("form").filter({ visible: true });
+  const form = surface.locator("form");
   await form.getByLabel("Nome").fill(title);
   await form.getByRole("radio", { name: "Um negócio", exact: true }).check();
   await click(form.getByRole("button", { name: "Salvar cadastro", exact: true }));
   await expect(page).toHaveURL(/\/minha-conta\/perfis$/);
-  const card = surface.getByRole("article", { name: title, exact: true }).filter({ visible: true });
+  const card = surface.getByRole("article", { name: title, exact: true });
   await expect(card.getByRole("heading", { name: title, level: 2, exact: true })).toBeVisible();
   const completeLink = card.getByRole("link", { name: `Completar cadastro: ${title}`, exact: true });
   await completeLink.focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/minha-conta\/perfis\/[^/]+\/editar$/);
-  await expect(surface.getByLabel("Nome").filter({ visible: true })).toHaveValue(title);
+  await expect(surface.getByLabel("Nome")).toHaveValue(title);
 });
 
 // One journey: trashing and restoring change the same profile, ad and public pages in sequence.
@@ -100,7 +100,7 @@ test("Meus negócios moves a profile with its ads to the trash and restores both
   const businessPath = `/negocio/${adProfileFixture.id}/${slugify(title)}`;
   const adPath = `/anuncio/${adFixture.id}/${adFixture.slug}`;
   const surface = pageObject(page);
-  const notFound = surface.getByRole("heading", { name: "Página não encontrada", exact: true }).filter({ visible: true });
+  const notFound = surface.getByRole("heading", { name: "Página não encontrada", exact: true });
   await authentication.login(userCredentials);
   await page.goto("/minha-conta/perfis");
   // The trash lists the same title as a level-3 card; the active list's card has the level-2 heading.
@@ -126,7 +126,7 @@ test("Meus negócios moves a profile with its ads to the trash and restores both
     await expect(notFound).toBeVisible();
     await page.screenshot({ path: test.info().outputPath("03-negocio-fora-do-site.png") });
     await page.goto(adPath);
-    await expect(surface.getByRole("heading", { name: "Anúncio não encontrado", level: 1, exact: true }).filter({ visible: true })).toBeVisible();
+    await expect(surface.getByRole("heading", { name: "Anúncio não encontrado", level: 1, exact: true })).toBeVisible();
     await page.screenshot({ path: test.info().outputPath("04-anuncio-fora-do-site.png") });
   });
 
@@ -137,9 +137,9 @@ test("Meus negócios moves a profile with its ads to the trash and restores both
     await expect(trash).toHaveCount(0);
     await page.screenshot({ path: test.info().outputPath("05-restaurado.png"), fullPage: true });
     await page.goto(adPath);
-    await expect(surface.getByRole("heading", { name: adFixture.title, level: 1, exact: true }).filter({ visible: true })).toBeVisible();
+    await expect(surface.getByRole("heading", { name: adFixture.title, level: 1, exact: true })).toBeVisible();
     await page.goto(businessPath);
-    await expect(surface.getByRole("heading", { name: title, level: 1, exact: true }).filter({ visible: true })).toBeVisible();
+    await expect(surface.getByRole("heading", { name: title, level: 1, exact: true })).toBeVisible();
     await page.screenshot({ path: test.info().outputPath("06-negocio-de-volta.png") });
   });
 });

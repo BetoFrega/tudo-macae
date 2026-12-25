@@ -14,19 +14,13 @@ export async function adminDeleteClaimableAdvertiserProfile(
 ) {
   const user = await requireAdministrator();
 
-  let result;
-  try {
-    result = await deleteAdvertiserProfileAdministrationUseCase({
-      id: profileId,
-      expectedRevision,
-      idempotencyKey,
-      actorId: user.uid,
-      channel: "administration",
-    });
-  }
-  catch (error) {
-    throw error;
-  }
+  const result = await deleteAdvertiserProfileAdministrationUseCase({
+    id: profileId,
+    expectedRevision,
+    idempotencyKey,
+    actorId: user.uid,
+    channel: "administration",
+  });
   invalidateActivityAreaAdvertisers(result.effects.previousActivityAreas);
   revalidatePath("/admin/perfis");
   updateTag(`advertiser-profile-${profileId}`);

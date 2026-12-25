@@ -23,7 +23,7 @@ export class AdminProfilesPage extends BasePage {
   }
 
   get heading() {
-    return this.getByRole("heading", { name: "Perfis de Anunciantes", exact: true }).filter({ visible: true });
+    return this.getByRole("heading", { name: "Perfis de Anunciantes", exact: true });
   }
 
   get createClaimableLink() {
@@ -78,7 +78,7 @@ export class AdminProfilesPage extends BasePage {
       name: "Editar Perfil de Anunciante",
       exact: true,
       level: 2,
-    }).filter({ visible: true });
+    });
   }
 
   get titleInput() {

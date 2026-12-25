@@ -39,10 +39,11 @@ export default function PublicationJourney({ initial }: { initial?: PendingAdPub
   return (
     <div className="
       mx-auto max-w-3xl overflow-hidden rounded-xl border bg-background
+      wrap-anywhere
     "
     >
       <header className="
-        space-y-3 border-b p-5
+        space-y-3 border-b p-[min(1.25rem,20px)]
         sm:p-8
       "
       >
@@ -83,7 +84,7 @@ export default function PublicationJourney({ initial }: { initial?: PendingAdPub
           )
         : (
             <Form {...form}>
-              <fieldset disabled={busy || journey.recoveryUnavailable || isProcessingPhoto} aria-busy={busy || journey.recovering || isProcessingPhoto}>
+              <fieldset className="min-w-0" disabled={busy || journey.recoveryUnavailable || isProcessingPhoto} aria-busy={busy || journey.recovering || isProcessingPhoto}>
                 <PublicationAdStep
                   journey={journey}
                   isProcessingPhoto={isProcessingPhoto}
@@ -127,7 +128,7 @@ function PublicationAccountStep({ journey }: { journey: Journey }) {
     <>
       {journey.user && (
         <section className="
-          space-y-1 border-b p-5
+          space-y-1 border-b p-[min(1.25rem,20px)]
           sm:p-8
         "
         >
@@ -140,7 +141,7 @@ function PublicationAccountStep({ journey }: { journey: Journey }) {
       {journey.step === "auth" && (
         <JourneyBlock name="auth" title="Sua identificação" summary="Entre para salvar e continuar" open onOpen={journey.goTo}>
           <p className="text-sm text-muted-foreground">Entre ou crie sua conta. Seu anúncio continua preenchido.</p>
-          <Button type="button" onClick={journey.continueAd}>Entrar ou criar conta</Button>
+          <Button type="button" wrap onClick={journey.continueAd}>Entrar ou criar conta</Button>
         </JourneyBlock>
       )}
     </>
@@ -175,12 +176,14 @@ export function PublicationRecoveryLogin() {
   const router = useRouter();
   return (
     <section className="
-      mx-auto max-w-3xl space-y-5 rounded-xl border bg-background p-8
+      mx-auto max-w-3xl space-y-5 rounded-xl border bg-background
+      p-[min(1.25rem,20px)] wrap-anywhere
+      sm:p-8
     "
     >
       <h1 className="text-2xl font-bold">Continue a publicação</h1>
       <p>Entre na conta usada para salvar este anúncio.</p>
-      <Button onClick={() => openLoginModal(() => router.refresh())}>Entrar ou criar conta</Button>
+      <Button wrap onClick={() => openLoginModal(() => router.refresh())}>Entrar ou criar conta</Button>
     </section>
   );
 }

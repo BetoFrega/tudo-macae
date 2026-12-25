@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { businessPagePreviewPath, type BusinessCreationSurface } from "@tudomacae/advertiser-identity/discovery";
 import type { ActivityAreaCategory } from "@tudomacae/advertiser-identity/ui";
 import { Button } from "@tudomacae/react-primitives/button";
@@ -69,9 +70,11 @@ type PublicationFormProps = PublishNewPageProps & Pick<ReturnType<typeof usePubl
 function PublicationForm({ categories, draft, answersToPublish, publish }: PublicationFormProps) {
   const kept = keptContact(draft);
   const [area, setArea] = useState("");
-  const [typed, setTyped] = useState<PageDraftContact>({ number: draft.contacts?.[0]?.number ?? "", isWhatsapp: false });
+  const [typed, setTyped] = useState<PageDraftContact>();
   const [problem, setProblem] = useState<Problem>();
   const [publishing, setPublishing] = useState(false);
+  /** What was typed here, or the number to complete. A valid number the person removed in another tab must not come back. */
+  const contactOf = (answers: NewPageDraft): PageDraftContact => keptContact(answers) ?? typed ?? { number: answers.contacts?.[0]?.number ?? "", isWhatsapp: false };
 
   function missingAnswer(contact: PageDraftContact): Problem | undefined {
     if (!area) return "area";
@@ -81,9 +84,10 @@ function PublicationForm({ categories, draft, answersToPublish, publish }: Publi
   async function submit() {
     const answers = answersToPublish(draft);
     if (!answers) return;
-    const contact = keptContact(answers) ?? typed;
+    const contact = contactOf(answers);
     const missing = missingAnswer(contact);
-    setProblem(missing);
+    // The contact field may only appear now, because another tab removed the number.
+    flushSync(() => setProblem(missing));
     // The key press that submits also decides where the person goes on: the field to answer.
     if (missing) return document.getElementById(missing === "area" ? "tipo" : "contato")?.focus();
     setPublishing(true);
@@ -119,7 +123,7 @@ function PublicationForm({ categories, draft, answersToPublish, publish }: Publi
           setProblem(undefined);
         }}
       />
-      {!kept && <ContactFields contact={typed} refused={problem === "contact"} change={setTyped} />}
+      {!kept && <ContactFields contact={contactOf(draft)} refused={problem === "contact"} change={setTyped} />}
       {problem === "technical" && (
         <p role="alert" className="rounded-md border border-destructive p-3">Não conseguimos publicar agora. O que você escreveu continua guardado aqui. Tente de novo.</p>
       )}

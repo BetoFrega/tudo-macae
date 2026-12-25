@@ -16,6 +16,7 @@ import { usePendingAreaSelection } from "./usePendingAreaSelection";
 import { AdvertiserProfileSharedFields } from "./AdvertiserProfileSharedFields";
 import { AdvertiserProfileSubmitButton } from "./AdvertiserProfileSubmitButton";
 import {
+  createsBusiness,
   invalidFieldLabels,
   profileDefaultValues,
   profileFormData,
@@ -28,6 +29,8 @@ import {
 } from "./advertiserProfileFormValues";
 import { useProfilePhoto } from "./useProfilePhoto";
 import { IdentityTypeChoiceField, useIdentityTypeChoice } from "./IdentityTypeField";
+import { ExistingBusinessNotice } from "./ExistingBusinessNotice";
+import { useExistingBusinessCheck } from "./useExistingBusinessCheck";
 import { IdentityTypeClassification } from "./IdentityTypeClassification";
 
 interface AdvertiserProfileFormProps {
@@ -108,6 +111,11 @@ export default function AdvertiserProfileForm({
     control: form.control,
     name: "activityAreas",
   });
+  const existingBusiness = useExistingBusinessCheck({
+    control: form.control,
+    enabled: createsBusiness(profileId, creationSource, identityType.value),
+    source: creationSource === "catalog" ? entrySurface : "account",
+  });
 
   const finishSuccessfulSubmission = () => {
     router.push(
@@ -145,10 +153,11 @@ export default function AdvertiserProfileForm({
     setInvalidFields([]);
     setOperationError(null);
 
-    setLoading(true);
     const values = form.getValues();
     const contacts = submittedContacts(values.contacts);
     const formData = profileFormData(values, contacts, submissionTarget());
+    setLoading(true);
+    if (!await existingBusiness.confirm()) return setLoading(false);
 
     try {
       await persist(formData, contacts.length);
@@ -257,7 +266,8 @@ export default function AdvertiserProfileForm({
             {hasPendingPhotoUpload && (
               <p className="text-sm text-muted-foreground">Os dados já foram salvos. Conclua o envio da foto para voltar à edição.</p>
             )}
-            <fieldset className="space-y-6" disabled={hasPendingPhotoUpload}>
+            {/* Locked while saving: an edit made after the values were read would be lost, and a new name would go unchecked. */}
+            <fieldset className="min-w-0 space-y-6" disabled={loading || hasPendingPhotoUpload}>
               <IdentityTypeChoiceField choice={identityType} />
               <AdvertiserProfileSharedFields
                 categories={categories}
@@ -265,6 +275,7 @@ export default function AdvertiserProfileForm({
                 onProgrammaticChange={() => setInvalidFields([])}
                 {...pendingAreaSelection.fieldProps}
                 terminology={terminology}
+                titleNotice={!profileId && <ExistingBusinessNotice check={existingBusiness} categories={categories} />}
               />
             </fieldset>
             <AdvertiserProfileSubmitButton

@@ -9,7 +9,7 @@ export type { ClassifiedsCredential } from "./lib/transport";
 type ClassifiedsOperation = ClassifiedsReadOperation | ClassifiedsWriteOperation;
 
 // Aggregate taxonomy writes include multiple transactions and Business catalog reads scan every Profile page, unlike bounded CRUD.
-const aggregateOperations: readonly ClassifiedsOperation[] = ["categories.seed", "categories.delete", "subcategories.delete", "profiles.identity.preview", "profiles.identity.delete", "business.list", "business.sitemap", "business.preview", "business.areas"];
+const aggregateOperations: readonly ClassifiedsOperation[] = ["categories.seed", "categories.delete", "subcategories.delete", "profiles.identity.preview", "profiles.identity.delete", "business.list", "business.sitemap", "business.preview", "business.areas", "business.claimableByName"];
 
 const resultSchema = z.object({ result: z.object({ data: z.unknown() }) });
 

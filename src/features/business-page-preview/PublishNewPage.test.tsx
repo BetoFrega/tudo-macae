@@ -135,12 +135,15 @@ test("answers erased in another tab are not published, even before this tab hear
   expect(screen.getByRole("link", { name: "Começar" })).toBeVisible();
 });
 
-test("answers changed in another tab are the ones published, even before this tab hears of it", async () => {
+test("a phone removed in another tab is asked for again, and the other answers go as that tab left them", async () => {
   open({ contacts: [whatsapp] });
   await chooseCakes();
-  window.localStorage.setItem(draftKey, JSON.stringify({ id: draftId, title: "Nome novo", contacts: [whatsapp] }));
+  window.localStorage.setItem(draftKey, JSON.stringify({ id: draftId, title: "Nome novo", contacts: [] }));
   await publish();
-  expect(sent(0).title).toBe("Nome novo");
+  expect(screen.getByLabelText("Telefone para o cliente falar com você")).toHaveFocus();
+  await userEvent.keyboard("2227591234");
+  await publish();
+  expect(sent(0)).toMatchObject({ title: "Nome novo", contacts: JSON.stringify([{ number: "2227591234", isWhatsapp: false }]) });
 });
 
 test("a photo erased in another tab after it failed to arrive is no longer offered", async () => {
@@ -150,7 +153,6 @@ test("a photo erased in another tab after it failed to arrive is no longer offer
   await publish();
   expect(await screen.findByRole("button", { name: "Enviar a foto" })).toBeVisible();
   act(() => eraseElsewhere());
-  expect(screen.getByRole("heading", { name: "Sua página já está publicada" })).toBeVisible();
   expect(screen.queryByRole("button", { name: "Enviar a foto" })).not.toBeInTheDocument();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });

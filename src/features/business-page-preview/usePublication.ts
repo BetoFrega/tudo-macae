@@ -101,11 +101,11 @@ export function usePublication(surface: BusinessCreationSurface) {
     return published;
   }
 
-  /** The kept answers, which another tab may have changed after the form was shown. When they are gone, or already published, shows that instead. */
+  /** The kept answers, which another tab may have changed after the form was shown; the form then shows them too. None when they are gone or already published. */
   function answersToPublish(shown: NamedDraft) {
     const kept = namedDraft(keptOf(shown.id) ?? null);
-    if (kept && !kept.published) return kept;
     store.refresh();
+    return kept?.published ? undefined : kept;
   }
 
   async function publish(sent: NamedDraft, form: FormData) {

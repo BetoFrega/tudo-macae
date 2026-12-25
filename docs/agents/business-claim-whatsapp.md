@@ -35,6 +35,8 @@ settings first.
 
 `GET` on the webhook without a token answers 403 when configured and 404 when not. Each
 message that carries a request code logs `business_claim_whatsapp_message` with its outcome.
+While the flag is off, any accepted delivery with a text message logs that event with outcome
+`release_off` and changes nothing, so the settings can be proved before activation.
 A delivery that could not be judged logs `business_claim_whatsapp_delivery` with a `reason`:
 
 | Reason | Meaning |

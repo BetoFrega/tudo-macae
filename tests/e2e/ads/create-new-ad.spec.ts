@@ -40,14 +40,20 @@ test("Jornada: proprietário publica, edita e exclui anúncio sem foto", async (
       pageObject(page).getByText(adText).filter({ visible: true }),
     ).not.toBeVisible();
   });
-  await test.step("Abrir a confirmação de exclusão pelo teclado, com texto a 200%, e desistir", async () => {
+  await test.step("Abrir a confirmação de exclusão pelo teclado, com texto a 200%, e desistir das três formas", async () => {
     await page.goto("/minha-conta/anuncios");
     const dialog = pageObject(page).getByRole("dialog", { name: "Excluir Anúncio" });
-    await expectEnlargedTextFits(page, [320, 390], async (width) => {
-      await page.setViewportSize({ width, height: 480 });
-      await pageObject(page).getByRole("main").getByRole("button", { name: "Abrir menu" }).press("Enter");
+    const menuTrigger = pageObject(page).getByRole("main").getByRole("button", { name: "Abrir menu" });
+    const openDialog = async () => {
+      await menuTrigger.press("Enter");
       await pageObject(page).getByRole("menuitem", { name: "Excluir" }).press("Enter");
       await expect(dialog).toBeFocused();
+    };
+    await expectEnlargedTextFits(page, [320, 390], async (width) => {
+      await page.setViewportSize({ width, height: 480 });
+      await openDialog();
+      expect(await dialog.evaluate(element => element.scrollWidth - element.clientWidth), "dialog overflow").toBe(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), "page behind the dialog").toBeLessThanOrEqual(0);
       await expect(dialog.getByRole("heading", { name: "Excluir Anúncio" })).toBeInViewport({ ratio: 1 });
       for (const [key, name] of [["Shift+Tab", "Fechar"], ["Tab", "Cancelar"], ["Tab", "Excluir"]] as const) {
         await page.keyboard.press(key);
@@ -57,6 +63,13 @@ test("Jornada: proprietário publica, edita e exclui anúncio sem foto", async (
       }
       await page.keyboard.press("Escape");
       await expect(dialog).toBeHidden();
+      await expect(menuTrigger).toBeFocused();
+      for (const name of ["Cancelar", "Fechar"]) {
+        await openDialog();
+        await dialog.getByRole("button", { name, exact: true }).press("Enter");
+        await expect(dialog).toBeHidden();
+        await expect(menuTrigger).toBeFocused();
+      }
     });
     await page.goto(adUrl);
   });

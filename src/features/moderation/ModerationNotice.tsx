@@ -81,7 +81,7 @@ function ReviewRequest({ kind, id, title, review }: { kind: ModerationTargetKind
         tabIndex={-1}
         role="status"
         className="
-          font-medium
+          font-medium wrap-anywhere
           empty:hidden
         "
       >

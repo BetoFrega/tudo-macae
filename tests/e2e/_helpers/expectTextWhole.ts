@@ -20,7 +20,7 @@ export async function expectTextWhole(element: Locator) {
       for (let parent = node.parentElement; parent; parent = parent.parentElement) {
         if (getComputedStyle(parent).overflow !== "visible") boxes.push(parent.getBoundingClientRect());
       }
-      const inside = (line: DOMRect, box: DOMRect) => line.left >= box.left - 0.5 && line.right <= box.right + 0.5 && line.top >= box.top - 0.5 && line.bottom <= box.bottom + 0.5;
+      const inside = (line: DOMRect, box: DOMRect) => line.width > 0 && line.height > 0 && line.left >= box.left - 0.5 && line.right <= box.right + 0.5 && line.top >= box.top - 0.5 && line.bottom <= box.bottom + 0.5;
       const painted = node.parentElement!.checkVisibility({ opacityProperty: true, visibilityProperty: true });
       if (!painted || !lines.length || !lines.every(line => boxes.every(box => inside(line, box)))) cut.push(node.textContent);
     }

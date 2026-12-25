@@ -81,9 +81,11 @@ test("quem trabalha em Macaé entra no mural pelo espaço vazio e um morador enc
         await expectEnlargedTextFits(visit, [320, 390]);
       });
 
-      await test.step("o atalho de classificados chega à lista completa de categorias", async () => {
+      await test.step("o menu de classificados chega à lista completa de categorias", async () => {
         const categories = new StoreCategoriesPage(visit);
-        await visit.goto("/#classificados");
+        await visit.setViewportSize({ width: 1280, height: 800 });
+        await visit.goto("/negocios");
+        await categories.clickAllClassifieds();
         await categories.clickHomepageCategory(category.name);
         await expect(categories.getHeading(category.name)).toBeVisible();
       });

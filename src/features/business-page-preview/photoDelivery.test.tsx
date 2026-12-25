@@ -4,11 +4,11 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { PublishNewPage } from "./PublishNewPage";
 
-const mocks = vi.hoisted(() => ({ push: vi.fn(), create: vi.fn(), upload: vi.fn() }));
+const mocks = vi.hoisted(() => ({ push: vi.fn(), create: vi.fn(), upload: vi.fn(), read: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock("posthog-js", () => ({ default: { capture: vi.fn() } }));
 vi.mock("@/features/advertiser-profile/actions/createAdvertiserProfile", () => ({ createAdvertiserProfile: mocks.create }));
-vi.mock("@/features/advertiser-profile/actions/getAdvertiserProfile", () => ({ getAdvertiserProfile: vi.fn() }));
+vi.mock("@/features/advertiser-profile/actions/getAdvertiserProfile", () => ({ getAdvertiserProfile: mocks.read }));
 vi.mock("@/features/advertiser-profile/actions/uploadProfilePhoto", () => ({ uploadProfilePhoto: mocks.upload }));
 
 /** The exclusive locks of the browser, which jsdom lacks. */
@@ -70,16 +70,29 @@ test("while a tab sends the photo, another one offers neither to skip nor to sen
 test("when the photo does not arrive, the other tab can skip it, but not while it is sent again", async () => {
   const { publishing, other } = await publishWithSlowPhoto();
   await act(async () => answerUpload({ success: false, error: "Sem conexão." }));
-  const skip = await other.findByRole("button", { name: "Deixar sem foto" });
+  expect(await other.findByRole("button", { name: "Deixar sem foto" })).toBeEnabled();
 
   await userEvent.click(await publishing.findByRole("button", { name: "Enviar a foto" }));
-  await userEvent.click(skip);
   expect(await other.findByText("A sua foto está sendo enviada em outra aba.")).toBeVisible();
-  expect(window.localStorage.getItem(draftKey)).toContain("Bolos da Ana");
+  expect(other.queryByRole("button")).not.toBeInTheDocument();
+  expect(publishing.getByRole("button", { name: "Enviando a foto…" })).toBeDisabled();
 
   await act(async () => answerUpload({ success: false, error: "Sem conexão." }));
   await userEvent.click(await other.findByRole("button", { name: "Deixar sem foto" }));
   expect(window.localStorage.getItem(draftKey)).toBeNull();
   expect(mocks.push).toHaveBeenCalledWith("/minha-conta/perfis/profile/concluido");
   expect(screen.queryByRole("button", { name: "Enviar a foto" })).not.toBeInTheDocument();
+});
+
+test("another tab sends the photo again as the latest upload of the first one", async () => {
+  const { publishing, other } = await publishWithSlowPhoto();
+  mocks.read.mockResolvedValue({ id: "profile", revision: 2 });
+  await act(async () => answerUpload({ success: false, reason: "conflict", error: "O conteúdo mudou." }));
+  await act(async () => answerUpload({ success: false, error: "Sem conexão." }));
+  await publishing.findByRole("button", { name: "Enviar a foto" });
+
+  await userEvent.click(await other.findByRole("button", { name: "Enviar a foto" }));
+  const uploads = mocks.upload.mock.calls.map(([, revision, form]) => [revision, (form as FormData).get("uploadId")]);
+  expect(uploads.map(([revision]) => revision as number)).toEqual([1, 2, 2]);
+  expect(uploads[2]).toEqual(uploads[1]);
 });

@@ -115,11 +115,26 @@ test("the draft expires in a tab left open", async () => {
   expect(eraseLater).toHaveBeenCalledWith(expect.any(Function), 60_000);
 });
 
-test("a page already published only offers to send the photo that is left", () => {
+test("a page already published only offers to send the photo that is left, and stays when another tab sends it", async () => {
   window.localStorage.setItem("tudo-macae:page-draft:v1:novo", JSON.stringify({ id: "draft", title: "Bolos da Ana", photo: "data:image/jpeg;base64,", published: { profileId: "profile", revision: 1, uploadId: "upload" } }));
   open();
   expect(screen.getByRole("heading", { name: "Sua página já está publicada" })).toBeVisible();
   expect(screen.queryByText(/ainda não está publicada/u)).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Continuar" })).toBeVisible();
+
+  window.localStorage.clear();
+  act(() => void window.dispatchEvent(new StorageEvent("storage")));
+  expect(screen.getByRole("heading", { name: "Sua página já está publicada" })).toHaveFocus();
+  expect(screen.getByRole("link", { name: "Mudar texto, contato ou foto" })).toHaveAttribute("href", "/minha-conta/perfis/profile/editar");
+  expect(screen.queryByRole("button", { name: "Continuar" })).not.toBeInTheDocument();
+});
+
+test("erasing the photo left to send starts another page", async () => {
+  window.localStorage.setItem("tudo-macae:page-draft:v1:novo", JSON.stringify({ id: "draft", title: "Bolos da Ana", photo: "data:image/jpeg;base64,", published: { profileId: "profile", revision: 1, uploadId: "upload" } }));
+  open();
+  await press("Apagar o que escrevi");
+  await press("Apagar");
+  expect(await screen.findByLabelText("Qual é o nome do seu negócio, ou o seu?")).toHaveValue("");
 });
 
 test("erasing the answers returns to an empty first question, where a new name can be typed", async () => {

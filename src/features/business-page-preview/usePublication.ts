@@ -90,8 +90,9 @@ export function usePublication(surface: BusinessCreationSurface) {
     });
   }
 
-  async function sendPhoto(sent: NamedDraft, before: Published) {
-    const { published, result } = await deliverPhoto(sent, before);
+  async function sendPhoto(sent: NamedDraft, shown: Published) {
+    // Another tab may have moved on to a new revision and upload since this one showed the page.
+    const { published, result } = await deliverPhoto(sent, keptOf(sent.id)?.published ?? shown);
     if (result.outcome === "sent" || result.outcome === "nothing_to_send") return finish(sent, published);
     if (result.outcome === "refused") return settle(sent, published, published.withEarlierAnswers ? `${earlierAnswersNotice} ${result.reason}` : result.reason);
     setHeld({ draft: { ...sent, published }, photoNotice: result.reason, ...(published.withEarlierAnswers ? { notice: earlierAnswersNotice } : {}) });

@@ -10,8 +10,9 @@ import { useAuth } from "@/features/authentication/AuthContext";
 import { useLoginModal } from "@/features/authentication/LoginModalContext";
 import { DiscardDraft } from "@/features/business-claim/PageDraftForm";
 import { BeforePublishing } from "./BeforePublishing";
+import { CreatedPage } from "./CreatedPage";
 import { describePage } from "./FormingPage";
-import { isNamed, useNewPageDraft } from "./newPageDraft";
+import { isNamed, useNewPageDraft, type NewPageDraft } from "./newPageDraft";
 import { photoSentElsewhere, usePhotoDelivery } from "./photoDelivery";
 import { PreviewQuestions, stepFocusId } from "./PreviewQuestions";
 import { openStep, usePreviewStep, type PreviewStep } from "./previewStep";
@@ -42,7 +43,7 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
   const { openLoginModal } = useLoginModal();
   const store = useNewPageDraft();
   const step = usePreviewStep({ named: isNamed(store.answer.title), ready: store.draft?.ready ?? false });
-  const published = Boolean(store.draft?.published);
+  const publication = usePublicationToShow(store.draft);
   const container = useRef<HTMLDivElement>(null);
   const shownStep = useRef(step);
   const [announcement, setAnnouncement] = useState("");
@@ -56,7 +57,7 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
   }
 
   useEffect(() => {
-    if (step === "pagina" && !published) reportOnce("ready_viewed");
+    if (step === "pagina" && !publication) reportOnce("ready_viewed");
   });
 
   useEffect(() => {
@@ -111,8 +112,8 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
       onChange={() => setAnnouncement("")}
     >
       <p role="status" className="sr-only">{announcement}</p>
-      {published
-        ? <PhotoLeftToSend store={store} proceed={goPublish} />
+      {publication
+        ? <PublishedPage {...publication} store={store} proceed={goPublish} />
         : (
             <>
               {step === "pagina" && (
@@ -133,9 +134,33 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
   );
 }
 
+/** The page this draft became. It outlasts the draft, which another tab erases when the photo arrives, until this one erases it or is left. */
+function usePublicationToShow(draft: NewPageDraft | null) {
+  const profileId = draft?.published?.profileId;
+  const [shown, remember] = useState<string>();
+  const shownId = profileId ?? (draft ? undefined : shown);
+  return shownId ? { profileId: shownId, remember } : undefined;
+}
+
+type PreviewStore = ReturnType<typeof useNewPageDraft>;
+
+function PublishedPage({ profileId, remember, store, proceed }: { profileId: string; remember: (profileId?: string) => void; store: PreviewStore; proceed: () => void }) {
+  useEffect(() => {
+    remember(profileId);
+    // The router hides the page it leaves, and whoever comes back may be starting another one.
+    return () => remember(undefined);
+  }, [profileId, remember]);
+  if (!store.draft) return <CreatedPage id={profileId} />;
+  function discard() {
+    remember(undefined);
+    store.discard();
+  }
+  return <PhotoLeftToSend draftId={store.draft.id ?? ""} proceed={proceed} discard={discard} />;
+}
+
 /** The page exists and this browser still keeps the photo that did not reach it. */
-function PhotoLeftToSend({ store, proceed }: { store: ReturnType<typeof useNewPageDraft>; proceed: () => void }) {
-  const { state, act } = usePhotoDelivery(store.draft?.id ?? "");
+function PhotoLeftToSend({ draftId, proceed, discard }: { draftId: string; proceed: () => void; discard: () => void }) {
+  const { state, act } = usePhotoDelivery(draftId);
   return (
     <div className="space-y-4">
       <h1 className="text-3xl font-semibold tracking-tight">Sua página já está publicada</h1>
@@ -145,7 +170,7 @@ function PhotoLeftToSend({ store, proceed }: { store: ReturnType<typeof useNewPa
           <p>Falta enviar a sua foto, que continua guardada neste aparelho.</p>
           <div className="flex flex-wrap gap-3">
             <Button type="button" wrap className="min-h-11" onClick={proceed}>Continuar</Button>
-            <DiscardDraft description="A foto e as respostas saem deste aparelho. A página publicada não muda." discard={() => void act(store.discard)} />
+            <DiscardDraft description="A foto e as respostas saem deste aparelho. A página publicada não muda." discard={() => void act(discard)} />
           </div>
         </>
       )}

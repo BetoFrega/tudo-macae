@@ -39,10 +39,11 @@ export default function PublicationJourney({ initial }: { initial?: PendingAdPub
   return (
     <div className="
       mx-auto max-w-3xl overflow-hidden rounded-xl border bg-background
+      wrap-anywhere
     "
     >
       <header className="
-        space-y-3 border-b p-5
+        space-y-3 border-b p-[min(1.25rem,20px)]
         sm:p-8
       "
       >
@@ -83,7 +84,7 @@ export default function PublicationJourney({ initial }: { initial?: PendingAdPub
           )
         : (
             <Form {...form}>
-              <fieldset disabled={busy || journey.recoveryUnavailable || isProcessingPhoto} aria-busy={busy || journey.recovering || isProcessingPhoto}>
+              <fieldset className="min-w-0" disabled={busy || journey.recoveryUnavailable || isProcessingPhoto} aria-busy={busy || journey.recovering || isProcessingPhoto}>
                 <PublicationAdStep
                   journey={journey}
                   isProcessingPhoto={isProcessingPhoto}
@@ -127,7 +128,7 @@ function PublicationAccountStep({ journey }: { journey: Journey }) {
     <>
       {journey.user && (
         <section className="
-          space-y-1 border-b p-5
+          space-y-1 border-b p-[min(1.25rem,20px)]
           sm:p-8
         "
         >

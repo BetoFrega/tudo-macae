@@ -9,7 +9,7 @@ interface AdFormSectionProps {
 
 export function AdFormSection({ icon: Icon, title, description, children }: AdFormSectionProps) {
   return (
-    <fieldset className="space-y-5">
+    <fieldset className="min-w-0 space-y-5">
       <legend className="w-full">
         <span className="flex items-start gap-3">
           <span className="

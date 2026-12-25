@@ -5,7 +5,7 @@ import { Button } from "@tudomacae/react-primitives/button";
 export function PublicationSuccess({ published, title }: { published: { adId: string; slug: string }; title: string | undefined }) {
   return (
     <section className="
-      space-y-5 p-5
+      space-y-5 p-[min(1.25rem,20px)]
       sm:p-8
     "
     >

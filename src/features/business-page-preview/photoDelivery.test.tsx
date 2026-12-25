@@ -1,0 +1,85 @@
+// @vitest-environment jsdom
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { PublishNewPage } from "./PublishNewPage";
+
+const mocks = vi.hoisted(() => ({ push: vi.fn(), create: vi.fn(), upload: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
+vi.mock("posthog-js", () => ({ default: { capture: vi.fn() } }));
+vi.mock("@/features/advertiser-profile/actions/createAdvertiserProfile", () => ({ createAdvertiserProfile: mocks.create }));
+vi.mock("@/features/advertiser-profile/actions/getAdvertiserProfile", () => ({ getAdvertiserProfile: vi.fn() }));
+vi.mock("@/features/advertiser-profile/actions/uploadProfilePhoto", () => ({ uploadProfilePhoto: mocks.upload }));
+
+/** The exclusive locks of the browser, which jsdom lacks. */
+function browserLocks() {
+  const last = new Map<string, Promise<unknown>>();
+  return {
+    async request(name: string, ...rest: unknown[]) {
+      const callback = rest.pop() as (lock: object | null) => unknown;
+      const options = rest[0] as { ifAvailable?: boolean } | undefined;
+      const before = last.get(name);
+      if (before && options?.ifAvailable) return callback(null);
+      const turn = (async () => {
+        await before;
+        return callback({});
+      })();
+      last.set(name, turn);
+      await turn;
+      if (last.get(name) === turn) last.delete(name);
+      return turn;
+    },
+  };
+}
+
+const draftKey = "tudo-macae:page-draft:v1:novo";
+const categories = [{ id: "food", name: "Comida", isActive: true, subcategories: [{ id: "cakes", name: "Bolos", isActive: true }] }];
+let answerUpload: (result: unknown) => void;
+
+/** One tab publishes and its photo is on the way; the other, opened on the same draft, shows the page as published. */
+async function publishWithSlowPhoto() {
+  const draft = { id: "draft", title: "Bolos da Ana", contacts: [{ number: "22999998888", isWhatsapp: true }], photo: `data:image/jpeg;base64,${btoa("foto")}` };
+  window.localStorage.setItem(draftKey, JSON.stringify(draft));
+  const [publishing, other] = [1, 2].map(() => within(render(<PublishNewPage categories={categories} surface="home" />).container)) as [ReturnType<typeof within>, ReturnType<typeof within>];
+  await userEvent.selectOptions(publishing.getByRole("combobox"), "Bolos");
+  await userEvent.click(publishing.getByRole("button", { name: "Publicar minha página" }));
+  expect(await other.findByText("A sua foto está sendo enviada em outra aba.")).toBeVisible();
+  return { publishing, other };
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.stubGlobal("navigator", Object.assign(Object.create(navigator) as Navigator, { locks: browserLocks() }));
+  mocks.create.mockResolvedValue({ success: true, profileId: "profile", revision: 1 });
+  mocks.upload.mockImplementation(() => new Promise(resolve => answerUpload = resolve));
+});
+afterEach(() => vi.unstubAllGlobals());
+
+test("while a tab sends the photo, another one offers neither to skip nor to send it, and then shows the page", async () => {
+  const { publishing, other } = await publishWithSlowPhoto();
+  expect(publishing.getByRole("button")).toHaveTextContent("Publicando…");
+  expect(other.queryByRole("button")).not.toBeInTheDocument();
+
+  await act(async () => answerUpload({ success: true }));
+  expect(mocks.upload).toHaveBeenCalledOnce();
+  expect(other.getByRole("heading", { name: "Sua página já está publicada" })).toBeVisible();
+  expect(other.queryByRole("button")).not.toBeInTheDocument();
+  expect(other.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("when the photo does not arrive, the other tab can skip it, but not while it is sent again", async () => {
+  const { publishing, other } = await publishWithSlowPhoto();
+  await act(async () => answerUpload({ success: false, error: "Sem conexão." }));
+  const skip = await other.findByRole("button", { name: "Deixar sem foto" });
+
+  await userEvent.click(await publishing.findByRole("button", { name: "Enviar a foto" }));
+  await userEvent.click(skip);
+  expect(await other.findByText("A sua foto está sendo enviada em outra aba.")).toBeVisible();
+  expect(window.localStorage.getItem(draftKey)).toContain("Bolos da Ana");
+
+  await act(async () => answerUpload({ success: false, error: "Sem conexão." }));
+  await userEvent.click(await other.findByRole("button", { name: "Deixar sem foto" }));
+  expect(window.localStorage.getItem(draftKey)).toBeNull();
+  expect(mocks.push).toHaveBeenCalledWith("/minha-conta/perfis/profile/concluido");
+  expect(screen.queryByRole("button", { name: "Enviar a foto" })).not.toBeInTheDocument();
+});

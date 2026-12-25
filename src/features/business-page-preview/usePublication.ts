@@ -10,6 +10,7 @@ import { getAdvertiserProfile } from "@/features/advertiser-profile/actions/getA
 import { uploadProfilePhoto } from "@/features/advertiser-profile/actions/uploadProfilePhoto";
 import { notifyAccountReminderChanged } from "@/features/authentication/accountReminderEvents";
 import { isNamed, useNewPageDraft, type NewPageDraft } from "./newPageDraft";
+import { whenPhotoDeliveryIsFree } from "./photoDelivery";
 import { reportPublicationFailure } from "./reportPublicationFailure";
 
 /** A draft that can be published. */
@@ -29,16 +30,22 @@ function namedDraft(draft: NewPageDraft | null): NamedDraft | undefined {
   return draft?.id && draft.title && isNamed(draft.title) ? { ...draft, title: draft.title.trim(), id: draft.id } : undefined;
 }
 
+/** The draft being, or already, published. It holds the screen after the kept one is erased, here or by another tab that sent the photo. */
+function useHeldDraft(kept: NamedDraft | undefined) {
+  // `photoNotice` is about the photo still to send and goes away with it.
+  const [held, setHeld] = useState<{ draft: NamedDraft; notice?: string; photoNotice?: string }>();
+  if (kept?.published && held?.draft.id !== kept.id) setHeld({ draft: kept });
+  if (!held || (kept && kept.id !== held.draft.id)) return { draft: kept, notice: undefined, setHeld };
+  // The photo is always the kept one: a photo erased in another tab must be neither offered nor sent here.
+  const photo = kept?.photo;
+  return { draft: { ...held.draft, photo }, notice: photo ? held.photoNotice : held.notice, setHeld };
+}
+
 /** Publishes the kept draft once and then sends its photo. */
 export function usePublication(surface: BusinessCreationSurface) {
   const router = useRouter();
   const store = useNewPageDraft();
-  // The draft being, or already, published. It holds the screen after the kept one is erased.
-  // `photoNotice` is about the photo still to send and goes away with it.
-  const [held, setHeld] = useState<{ draft: NamedDraft; notice?: string; photoNotice?: string }>();
-  const holds = held && (!store.draft || store.draft.id === held.draft.id) ? held : undefined;
-  // The photo is always the kept one: a photo erased in another tab must be neither offered nor sent here.
-  const draft = holds ? { ...holds.draft, photo: store.draft?.photo } : namedDraft(store.draft);
+  const { draft, notice, setHeld } = useHeldDraft(namedDraft(store.draft));
 
   /** What the browser keeps of this draft. Another tab may have erased it and started the next one, which stays. */
   function keptOf(id: string) {
@@ -115,10 +122,11 @@ export function usePublication(surface: BusinessCreationSurface) {
       throw error;
     });
     notifyAccountReminderChanged();
-    await sendPhoto(sent, record(sent, page));
+    // Recording tells the other tabs that the page exists; by then they must also see that its photo is on the way.
+    await whenPhotoDeliveryIsFree(sent.id, () => sendPhoto(sent, record(sent, page)));
   }
 
-  return { draft, answersToPublish, notice: draft?.photo ? holds?.photoNotice : holds?.notice, publish, sendPhoto, finish };
+  return { draft, answersToPublish, notice, publish, sendPhoto, finish };
 }
 
 async function createPage(form: FormData): Promise<CreatedPage> {

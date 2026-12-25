@@ -13,6 +13,7 @@ import { CreatedPage } from "./CreatedPage";
 import type { NewPageDraft } from "./newPageDraft";
 import { phoneAnswer } from "./phoneAnswer";
 import { PhoneField } from "./PhoneField";
+import { photoSentElsewhere, usePhotoDelivery } from "./photoDelivery";
 import { reportPublicationFailure } from "./reportPublicationFailure";
 import { usePublication, type NamedDraft } from "./usePublication";
 
@@ -44,7 +45,23 @@ function KeptPage(props: PublishNewPageProps) {
   // Each draft starts its own form.
   if (!published) return <PublicationForm key={draft.id} {...props} draft={draft} answersToPublish={answersToPublish} publish={publish} />;
   if (!photo) return <CreatedPage id={published.profileId} notice={notice} />;
-  return <CreatedPage id={published.profileId} notice={notice ?? "Falta enviar a sua foto."} photo={{ send: () => sendPhoto(draft, published), skip: () => finish(draft, published) }} />;
+  return (
+    <PageWithoutPhoto
+      key={draft.id}
+      draftId={draft.id}
+      profileId={published.profileId}
+      notice={notice ?? "Falta enviar a sua foto."}
+      send={() => sendPhoto(draft, published)}
+      skip={() => finish(draft, published)}
+    />
+  );
+}
+
+function PageWithoutPhoto({ draftId, profileId, notice, send, skip }: { draftId: string; profileId: string; notice: string; send: () => Promise<void>; skip: () => void }) {
+  const delivery = usePhotoDelivery(draftId);
+  if (delivery.state === "checking") return <CreatedPage id={profileId} />;
+  if (delivery.state === "elsewhere") return <CreatedPage id={profileId} notice={photoSentElsewhere} />;
+  return <CreatedPage id={profileId} notice={notice} photo={{ send: () => delivery.act(send), skip: () => void delivery.act(skip) }} />;
 }
 
 function keptContact(draft: NewPageDraft) {

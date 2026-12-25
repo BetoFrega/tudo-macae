@@ -12,6 +12,7 @@ import { DiscardDraft } from "@/features/business-claim/PageDraftForm";
 import { BeforePublishing } from "./BeforePublishing";
 import { describePage } from "./FormingPage";
 import { isNamed, useNewPageDraft } from "./newPageDraft";
+import { photoSentElsewhere, usePhotoDelivery } from "./photoDelivery";
 import { PreviewQuestions, stepFocusId } from "./PreviewQuestions";
 import { openStep, usePreviewStep, type PreviewStep } from "./previewStep";
 import { ReadyPage } from "./ReadyPage";
@@ -111,7 +112,7 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
     >
       <p role="status" className="sr-only">{announcement}</p>
       {published
-        ? <PhotoLeftToSend proceed={goPublish} discard={store.discard} />
+        ? <PhotoLeftToSend store={store} proceed={goPublish} />
         : (
             <>
               {step === "pagina" && (
@@ -133,15 +134,21 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
 }
 
 /** The page exists and this browser still keeps the photo that did not reach it. */
-function PhotoLeftToSend({ proceed, discard }: { proceed: () => void; discard: () => void }) {
+function PhotoLeftToSend({ store, proceed }: { store: ReturnType<typeof useNewPageDraft>; proceed: () => void }) {
+  const { state, act } = usePhotoDelivery(store.draft?.id ?? "");
   return (
     <div className="space-y-4">
       <h1 className="text-3xl font-semibold tracking-tight">Sua página já está publicada</h1>
-      <p>Falta enviar a sua foto, que continua guardada neste aparelho.</p>
-      <div className="flex flex-wrap gap-3">
-        <Button type="button" wrap className="min-h-11" onClick={proceed}>Continuar</Button>
-        <DiscardDraft description="A foto e as respostas saem deste aparelho. A página publicada não muda." discard={discard} />
-      </div>
+      {state === "elsewhere" && <p role="status">{photoSentElsewhere}</p>}
+      {state === "idle" && (
+        <>
+          <p>Falta enviar a sua foto, que continua guardada neste aparelho.</p>
+          <div className="flex flex-wrap gap-3">
+            <Button type="button" wrap className="min-h-11" onClick={proceed}>Continuar</Button>
+            <DiscardDraft description="A foto e as respostas saem deste aparelho. A página publicada não muda." discard={() => void act(store.discard)} />
+          </div>
+        </>
+      )}
     </div>
   );
 }

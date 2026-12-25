@@ -19,10 +19,7 @@ export const E2E_SERVER_LOG_PATH = `${repositoryRoot}/.next/e2e-server.log`;
  */
 export const E2E_RUNTIME_DIRECTORY = `${repositoryRoot}/tests/e2e/.runtime`;
 
-/** How the tests reach the authentication fixture. */
 export const E2E_AUTHENTICATION_FIXTURE_PATH = `${E2E_RUNTIME_DIRECTORY}/authentication-fixture.json`;
-
-/** Where the fake site search listens. */
 export const E2E_SITE_SEARCH_FAKE_PATH = `${E2E_RUNTIME_DIRECTORY}/site-search-fake.json`;
 
 /** Sanitized detailed logs kept outside the agent's default console context. */

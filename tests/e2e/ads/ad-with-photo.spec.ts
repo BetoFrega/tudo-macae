@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { expect, test } from "../_helpers/fixtures/readonly-category-test";
 import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
@@ -16,6 +16,7 @@ const SMALL_PNG = makePng(48, 32);
  */
 test.describe("Anúncio com foto", () => {
   test("Anunciante cria um anúncio com foto, e a foto sobrevive à edição", async ({
+    browser,
     page,
     verifiedUserCredentials: userCredentials,
     authentication,
@@ -67,6 +68,12 @@ test.describe("Anúncio com foto", () => {
       await expect(pageObject(page).getByText("Este anúncio não possui fotos.").filter({ visible: true })).not.toBeVisible();
     });
 
+    await test.step("Cada tela baixa a menor versão que preenche o visor", async () => {
+      for (const visitorScreen of visitorScreens) {
+        await expectViewerPhoto(browser, page.url(), photoTitle, visitorScreen);
+      }
+    });
+
     const editedText = `Bicicleta revisada esta semana ${makeRandomString()}`;
 
     await test.step("Editar o anúncio, com a foto já lá", async () => {
@@ -111,6 +118,51 @@ test.describe("Anúncio com foto", () => {
     });
   });
 });
+
+interface VisitorScreen {
+  /** Viewport width in CSS pixels. */
+  width: number;
+  density: number;
+  /** The browser's default font size, which the page's grid follows. */
+  fontSize: number;
+  /** Width of the photo version the browser requests. */
+  photoWidth: number;
+}
+
+/** One screen per side of a grid step, a density step or a length that lands close to a photo version. */
+const visitorScreens: VisitorScreen[] = [
+  { width: 411, density: 2.625, fontSize: 16, photoWidth: 828 },
+  { width: 820, density: 1.25, fontSize: 16, photoWidth: 640 },
+  { width: 1023, density: 1.25, fontSize: 16, photoWidth: 640 },
+  { width: 1201, density: 2, fontSize: 16, photoWidth: 828 },
+  { width: 1920, density: 1.1, fontSize: 16, photoWidth: 640 },
+  { width: 2560, density: 1, fontSize: 23, photoWidth: 1080 },
+  { width: 3440, density: 1, fontSize: 30, photoWidth: 1200 },
+];
+
+/** Opens the ad on that screen and checks the version requested, which must cover the viewer it is drawn in. */
+async function expectViewerPhoto(browser: Browser, adUrl: string, photoTitle: string, visitorScreen: VisitorScreen) {
+  const { width, density, fontSize, photoWidth } = visitorScreen;
+  const context = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: density });
+  try {
+    const visitorPage = await context.newPage();
+    const devtools = await context.newCDPSession(visitorPage);
+    await devtools.send("Page.enable");
+    await devtools.send("Page.setFontSizes", { fontSizes: { standard: fontSize } });
+    await visitorPage.goto(adUrl);
+    const photo = pageObject(visitorPage).getByRole("img", { name: photoTitle }).filter({ visible: true });
+    await expect(photo).toHaveJSProperty("complete", true);
+    const shown = await photo.evaluate((image: HTMLImageElement) => ({
+      photoWidth: Number(new URL(image.currentSrc).searchParams.get("w")),
+      viewerWidth: image.getBoundingClientRect().width,
+    }));
+    expect(shown.photoWidth, JSON.stringify(visitorScreen)).toBe(photoWidth);
+    expect(shown.photoWidth, JSON.stringify(visitorScreen)).toBeGreaterThanOrEqual(shown.viewerWidth);
+  }
+  finally {
+    await context.close();
+  }
+}
 
 /** Keeps the browser's image conversion pending until the returned function runs. */
 async function holdPhotoConversion(page: Page) {

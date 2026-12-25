@@ -11,7 +11,7 @@ vi.mock("@tudomacae/media/imageProcessing", () => ({ processImage: async (file: 
 
 test("a refused claim keeps what was typed and focuses the invalid field with its message", async () => {
   submit.mockResolvedValueOnce({ status: "error", message: "Confira os campos do pedido.", fieldErrors: { cnpj: "Informe um CNPJ válido, com 14 dígitos." } });
-  render(<BusinessClaimForm businessId="business" operationId="op-1" />);
+  render(<BusinessClaimForm businessId="business" accountId="ana" operationId="op-1" />);
   const user = userEvent.setup();
 
   await user.type(screen.getByLabelText("Seu nome"), "Ana");
@@ -26,13 +26,13 @@ test("a refused claim keeps what was typed and focuses the invalid field with it
   expect(cnpj).toHaveValue("123");
   expect(screen.getByLabelText("Seu nome")).toHaveValue("Ana");
   const form = submit.mock.calls[0]![2] as FormData;
-  expect(Object.fromEntries(form)).toMatchObject({ operationId: "op-1", responsibleName: "Ana", cnpj: "123" });
+  expect(Object.fromEntries(form)).toMatchObject({ operationId: "op-1", accountId: "ana", responsibleName: "Ana", cnpj: "123" });
   expect(submit.mock.calls[0]![0]).toBe("business");
 });
 
 test("a sent request confirms that the team will review it", async () => {
   submit.mockResolvedValueOnce({ status: "submitted" });
-  render(<BusinessClaimForm businessId="business" operationId="op-1" />);
+  render(<BusinessClaimForm businessId="business" accountId="ana" operationId="op-1" />);
   const user = userEvent.setup();
 
   await user.click(screen.getByRole("button", { name: "Enviar pedido" }));
@@ -42,7 +42,7 @@ test("a sent request confirms that the team will review it", async () => {
 
 test("without a CNPJ, the claimant chooses photos and the form sends them instead", async () => {
   submit.mockResolvedValueOnce({ status: "submitted" });
-  render(<BusinessClaimForm businessId="business" operationId="op-1" photosEnabled />);
+  render(<BusinessClaimForm businessId="business" accountId="ana" operationId="op-1" photosEnabled />);
   const user = userEvent.setup();
 
   await user.type(screen.getByLabelText("Seu nome"), "Ana");
@@ -66,7 +66,7 @@ test("without a CNPJ, the claimant chooses photos and the form sends them instea
 });
 
 test("while photos are off, the form asks only for the CNPJ", () => {
-  render(<BusinessClaimForm businessId="business" operationId="op-1" />);
+  render(<BusinessClaimForm businessId="business" accountId="ana" operationId="op-1" />);
   expect(screen.getByLabelText("CNPJ do negócio")).toBeVisible();
   expect(screen.queryByLabelText("Não tenho CNPJ: vou enviar a foto de um documento")).toBeNull();
 });

@@ -1,13 +1,14 @@
 import { router } from "./trpcRouter";
 import { mcpMetadataPath } from "./mcp";
 import { syntheticJourneyBusinessPath, syntheticJourneyCleanupPath } from "./syntheticJourney";
+import { whatsappWebhookPath } from "./whatsappWebhook";
 import { mediaFailureRoute } from "./mediaHttp";
 import { blogFailureRoute } from "./blogHttp";
 import { blogPublicFailureRoute } from "./blogPublicHttp";
 import { isClassifiedsCanonicalRoute } from "./classifiedsCanonical";
 import { isClassifiedsPhotoRoute } from "./classifiedsPhotoHttp";
 
-const exactRoutes = new Set(["/api/mcp", mcpMetadataPath, syntheticJourneyBusinessPath, syntheticJourneyCleanupPath]);
+const exactRoutes = new Set(["/api/mcp", mcpMetadataPath, syntheticJourneyBusinessPath, syntheticJourneyCleanupPath, whatsappWebhookPath]);
 const procedures = new Set(Object.keys(router._def.procedures));
 
 function trpcRoute(pathname: string) {

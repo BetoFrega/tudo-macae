@@ -8,6 +8,8 @@ import { blogReadInput, blogWriteInput } from "@tudomacae/editorial-blog/protoco
 import { MediaIngestionError } from "@tudomacae/media/ingestionPolicy";
 import { classifiedsActor, classifiedsContext } from "./classifiedsHttp";
 import { authentication } from "./authentication";
+import type { MailDelivery } from "./afterResponse";
+import type { BusinessClaimMail } from "./businessClaimMail";
 import { verificationContinuationHeader } from "@tudomacae/authentication/email-verification";
 import { readBoundedBody, rejectRequest, requestBodyLimit, trustForwardedAddress } from "./apiRequestAdmission";
 import { isMediaRoute, mediaContext, serveMedia } from "./mediaHttp";
@@ -19,9 +21,10 @@ import { blogPublicContext } from "./blogPublicHttp";
 import { isEditorialImageRoute, serveEditorialImage } from "./editorialImageHttp";
 import type { WorkerDependencies } from "./workerDependencies";
 import { mcpMetadataPath, mcpReleased, serveMcp, serveMcpMetadata } from "./mcp";
+import { serveWhatsappWebhook, whatsappWebhookPath } from "./whatsappWebhook";
 import { serveSyntheticJourneyBusiness, serveSyntheticJourneyCleanup, syntheticJourneyBusinessPath, syntheticJourneyCleanupPath } from "./syntheticJourney";
 
-type RequestDependencies = WorkerDependencies & { verifyRuntimeIdentity(): Promise<boolean>; authenticationDatabase: D1Database };
+type RequestDependencies = WorkerDependencies & { verifyRuntimeIdentity(): Promise<boolean>; correlationId: string; authenticationDatabase: D1Database };
 type Authentication = ReturnType<typeof authentication>;
 
 const credentialPaths = new Set([
@@ -75,6 +78,13 @@ function reportProcedureFailure(dependencies: RequestDependencies, path: string 
   if (path && Object.hasOwn(reporters, path)) reporters[path]!();
 }
 
+function claimMailSender(env: Env, dependencies: RequestDependencies) {
+  return async (mail: BusinessClaimMail, delivery?: MailDelivery) => {
+    const message = { ...mail, from: env.EMAIL_FROM };
+    await (dependencies.sendMail ? dependencies.sendMail(message, env, delivery) : env.EMAIL.send(message));
+  };
+}
+
 function serveTrpc(request: Request, env: Env, dependencies: RequestDependencies, auth: Authentication) {
   return fetchRequestHandler({
     endpoint: "/api/trpc",
@@ -98,7 +108,7 @@ function serveTrpc(request: Request, env: Env, dependencies: RequestDependencies
         ...(dependencies.editorialImagePurge ? { purge: dependencies.editorialImagePurge(env) } : {}),
         context: { environment: env.WORKERS_ENVIRONMENT, release: env.CF_VERSION_METADATA?.id ?? "unknown" } }),
       classifieds: () => classifiedsContext({ request, env, accounts: dependencies.authenticationDatabase, persistence: dependencies.classifiedsPersistence?.(env), database: dependencies.classifiedsDatabase?.(env), photoUrl: dependencies.classifiedsPhotoUrl, offeringFlag: dependencies.classifiedsOfferingFlag?.(env), photos: dependencies.classifiedsPhotos?.(env), purgeCachedPhotos: dependencies.classifiedsCachedPhotoPurge?.(env), waitUntil: dependencies.waitUntil, recordOfferEvent: dependencies.offerEvents?.(env), canonicalCache: colocationCache(), searchChanges: dependencies.siteSearchChanges?.(env), session: () => auth.api.getSession({ headers: request.headers }),
-        sendMail: (mail, delivery) => dependencies.sendMail ? dependencies.sendMail({ ...mail, from: env.EMAIL_FROM }, env, delivery) : env.EMAIL.send({ ...mail, from: env.EMAIL_FROM }).then(() => undefined) }),
+        sendMail: claimMailSender(env, dependencies) }),
       sendMail: (mail, delivery) =>
         dependencies.sendMail
           ? dependencies.sendMail(mail, env, delivery)
@@ -155,12 +165,14 @@ async function withSignUpVerification(request: Request, env: Env, path: string, 
   );
 }
 
-const machinePaths = new Set(["/api/mcp", mcpMetadataPath, syntheticJourneyBusinessPath, syntheticJourneyCleanupPath]);
+const machinePaths = new Set(["/api/mcp", mcpMetadataPath, syntheticJourneyBusinessPath, syntheticJourneyCleanupPath, whatsappWebhookPath]);
 
-/** Routes answered to servers rather than browsers: the MCP connector and the production journey. */
+/** Routes answered to servers rather than browsers: the MCP connector, Meta's WhatsApp webhook and the production journey. */
 async function machineResponse(request: Request, env: Env, path: string, dependencies: RequestDependencies, auth: Authentication) {
   if (path === syntheticJourneyBusinessPath) return serveSyntheticJourneyBusiness(request, env, dependencies);
   if (path === syntheticJourneyCleanupPath) return serveSyntheticJourneyCleanup(request, env, dependencies);
+  if (path === whatsappWebhookPath)
+    return serveWhatsappWebhook(request, env, { correlationId: dependencies.correlationId, accounts: dependencies.authenticationDatabase, persistence: dependencies.classifiedsPersistence?.(env), recordOfferEvent: dependencies.offerEvents?.(env), sendMail: claimMailSender(env, dependencies) });
   if (!(await mcpReleased(env))) return new Response(null, { status: 404 });
   return path === mcpMetadataPath ? serveMcpMetadata(env) : serveMcp(request, env, dependencies, auth);
 }

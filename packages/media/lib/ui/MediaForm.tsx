@@ -200,6 +200,8 @@ export function MediaForm({
       <form
         onSubmit={(event) => {
           event.stopPropagation();
+          event.preventDefault();
+          if (isBusy) return;
           void form.handleSubmit(onSubmit)(event);
         }}
         className="space-y-4"
@@ -231,7 +233,13 @@ export function MediaForm({
           onUse={selectExistingMedia}
           onPrepareNew={prepareNewUpload}
         />
-        <Button type="submit" wrap disabled={isBusy}>
+        {/* `disabled` would drop the focus of the person who just pressed it. */}
+        <Button
+          type="submit"
+          wrap
+          aria-disabled={isBusy}
+          className="aria-disabled:opacity-50"
+        >
           {form.formState.isSubmitting ? "Cadastrando..." : submitLabel}
         </Button>
       </form>

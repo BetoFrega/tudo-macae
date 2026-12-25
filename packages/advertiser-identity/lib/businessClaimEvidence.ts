@@ -9,11 +9,16 @@ export interface BusinessClaimPhoto {
 
 /** Proof a claimant offers; a reviewer confirms it before any ownership changes. Photos serve claimants without a CNPJ. */
 export type BusinessClaimEvidence = { kind: "cnpj"; cnpj: string } | { kind: "photos"; photos: BusinessClaimPhoto[] };
+/** `whatsapp` is a message already received from the page's own number, so no reviewer ever sees it pending. */
+export type RecordedClaimEvidence = BusinessClaimEvidence | { kind: "whatsapp" };
 
 /** How the reviewer confirmed the claimant controls the Business. A call fits any evidence; the other two fit only their own kind. */
 export const businessClaimVerifications = ["published_contact_call", "cnpj_registry_match", "photo_evidence_match"] as const;
 export type BusinessClaimVerification = typeof businessClaimVerifications[number];
-const verificationEvidence: Partial<Record<BusinessClaimVerification, BusinessClaimEvidence["kind"]>> = {
+/** Every check a decision may record. No reviewer can choose the WhatsApp message: only a received one decides with it. */
+export const recordedClaimVerifications = [...businessClaimVerifications, "published_whatsapp_message"] as const;
+export type RecordedClaimVerification = typeof recordedClaimVerifications[number];
+const verificationEvidence: Partial<Record<RecordedClaimVerification, BusinessClaimEvidence["kind"]>> = {
   cnpj_registry_match: "cnpj", photo_evidence_match: "photos",
 };
 
@@ -67,7 +72,7 @@ export function businessClaimPhotosSchema(message: string) {
  * A check fits only its own kind of evidence; photos alone never settle a dispute, which needs a call.
  * A contest takes the page from its owner, so only a call to the phones published before the transfer settles it.
  */
-export function verificationFits(verification: BusinessClaimVerification, claim: { evidence: BusinessClaimEvidence }, context: { pendingClaims: number; contest: boolean }) {
+export function verificationFits(verification: RecordedClaimVerification, claim: { evidence: RecordedClaimEvidence }, context: { pendingClaims: number; contest: boolean }) {
   if (context.contest) return verification === "published_contact_call";
   const required = verificationEvidence[verification];
   if (required && required !== claim.evidence.kind) return false;
@@ -83,6 +88,6 @@ export async function storeBusinessClaimPhotos(store: BusinessClaimPhotoStore, b
   return { evidence, keys };
 }
 
-export function photosOf(claim: { evidence: BusinessClaimEvidence } | undefined): BusinessClaimPhoto[] {
+export function photosOf(claim: { evidence: RecordedClaimEvidence } | undefined): BusinessClaimPhoto[] {
   return claim?.evidence.kind === "photos" ? claim.evidence.photos : [];
 }

@@ -79,6 +79,10 @@ _Evitar_: Perfil reivindicável, Negócio excluído
 Decisão de um Administrador que define ou troca o titular de um Negócio para uma pessoa já cadastrada, ou deixa um Negócio sem titular. Distingue-se de uma reivindicação iniciada pela própria pessoa.
 _Evitar_: Reivindicação automática, edição do Negócio como substituto da titularidade
 
+**Confirmação pelo WhatsApp publicado / Published WhatsApp Confirmation**:
+Mensagem que a pessoa envia ao Tudo Macaé, do WhatsApp publicado no Perfil reivindicável, e que transfere a titularidade para a conta que fez o pedido, sem decisão de um Administrador. Qualquer conflito detectado leva o pedido à análise manual.
+_Evitar_: Código por WhatsApp, verificação do negócio, login pelo WhatsApp
+
 **Área de atuação / Activity Area**:
 Subcategoria na qual uma Identidade anunciante declara atuar, independentemente de possuir Anúncios. A declaração é intencional e não representa recomendação ou verificação da plataforma.
 _Evitar_: Especialidade, recomendação, destaque

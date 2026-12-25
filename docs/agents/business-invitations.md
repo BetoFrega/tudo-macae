@@ -72,7 +72,7 @@ invitation's unsubscribe token. The same runtime test file runs this statement.
 | `pending` | Waits for the next run; a provider failure returns it here until 3 attempts. |
 | `sending` | Claimed atomically before the provider call: an overlapping run loses the claim, and an interrupted run leaves it here and never resends. |
 | `sent` | Delivered to the provider at `sentAt`. |
-| `failed` | Three provider failures; `failureCode` keeps the last error name. |
+| `failed` | Three provider failures; `failureCode` keeps the last refusal's code, such as `E_DAILY_LIMIT_EXCEEDED`, or the error's name when the provider gives none. |
 | `skipped` | `not_claimable` (claimed or removed first) or `suppressed` (address unsubscribed). |
 
 `reminder` holds the same states for the reminder, beside the invitation's own.

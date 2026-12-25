@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { createBusinessReferralInvites, referralParameter } from "@tudomacae/advertiser-identity/businessReferral";
-import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
+import { classifiedsFailureReport } from "@tudomacae/classifieds-client/protocol";
 import { requestCorrelationId } from "@tudomacae/www-origin-routing/contract";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { businessReferralProgramVisible } from "@/integrations/advertiser-identity/businessReferralVisibility";
@@ -14,11 +14,10 @@ async function readOrNull<T>(read: () => Promise<T>): Promise<T | null> {
     return await read();
   }
   catch (error) {
-    if (!(error instanceof ClassifiedsRequestError && error.serverReportedFailure)) {
+    const { alreadyLogged, cause, correlationId } = classifiedsFailureReport(error, authenticationCorrelationId(error));
+    if (!alreadyLogged) {
       console.error(JSON.stringify({
-        event: "business.referral_invite.read_failed", ...publicImageRuntimeContext(), outcome: "failed",
-        cause: error instanceof ClassifiedsRequestError ? error.code : "unexpected",
-        correlationId: failureCorrelationId(error) ?? crypto.randomUUID(),
+        event: "business.referral_invite.read_failed", ...publicImageRuntimeContext(), outcome: "failed", cause, correlationId,
         route: "/negocios",
       }));
     }
@@ -26,8 +25,7 @@ async function readOrNull<T>(read: () => Promise<T>): Promise<T | null> {
   }
 }
 
-function failureCorrelationId(error: unknown) {
-  if (error instanceof ClassifiedsRequestError) return error.requestId;
+function authenticationCorrelationId(error: unknown) {
   if (!(error instanceof Error) || !("authenticationCorrelationId" in error)) return undefined;
   return requestCorrelationId(typeof error.authenticationCorrelationId === "string" ? error.authenticationCorrelationId : undefined);
 }

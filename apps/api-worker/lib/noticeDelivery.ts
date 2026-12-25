@@ -18,16 +18,17 @@ export const operationWarning = ({ correlationId, environment = "unknown", relea
 export function createNoticeDelivery<Notice>(dependencies: NoticeDeliveryDependencies, rules: {
   /** Names the warnings: `<event>_failed` and `<event>_failure_unrecorded`. */
   event: string;
-  recipients(notice: Notice): Promise<string[]>;
+  /** Resolves the addresses of every notice together, so a decision told to many people reads them once. The result rejects for a notice that reaches nobody, and one failed lookup must not stop the notices that do not need it. */
+  recipients(notices: readonly Notice[]): (notice: Notice) => Promise<string[]>;
   mails(notice: Notice, publicOrigin: string, recipients: readonly string[]): BusinessClaimMail[];
   /** Keeps the notices that missed a recipient where an administrator finds them. */
   record(failed: Notice[]): Promise<void>;
 }) {
   const warn = operationWarning(dependencies);
   /** Resolves with what went wrong, one error per undelivered message. */
-  async function deliver(notice: Notice, sendMail: NonNullable<NoticeDeliveryDependencies["sendMail"]>, publicOrigin: string): Promise<unknown[]> {
+  async function deliver(notice: Notice, recipients: ReturnType<typeof rules.recipients>, sendMail: NonNullable<NoticeDeliveryDependencies["sendMail"]>, publicOrigin: string): Promise<unknown[]> {
     try {
-      const mails = rules.mails(notice, publicOrigin, (await rules.recipients(notice)).filter(email => !isSyntheticJourneyEmail(email)));
+      const mails = rules.mails(notice, publicOrigin, (await recipients(notice)).filter(email => !isSyntheticJourneyEmail(email)));
       return (await Promise.allSettled(mails.map(mail => sendMail(mail, { afterResponse: dependencies.waitUntil !== undefined })))).flatMap(result => result.status === "rejected" ? [result.reason as unknown] : []);
     }
     catch (error) {
@@ -37,7 +38,8 @@ export function createNoticeDelivery<Notice>(dependencies: NoticeDeliveryDepende
   async function deliverAll(notices: Notice[]) {
     const { sendMail, publicOrigin } = dependencies;
     if (!sendMail || !publicOrigin) return;
-    const failures = await Promise.all(notices.map(notice => deliver(notice, sendMail, publicOrigin)));
+    const recipients = rules.recipients(notices);
+    const failures = await Promise.all(notices.map(notice => deliver(notice, recipients, sendMail, publicOrigin)));
     const errors = failures.flat();
     if (errors.length === 0) return;
     warn(`${rules.event}_failed`, { count: errors.length, causeCode: noticeCause(errors) });

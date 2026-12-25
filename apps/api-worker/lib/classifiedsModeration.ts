@@ -46,11 +46,16 @@ export function createModerationNotifier(dependencies: ModerationDependencies) {
   return createNoticeDelivery<ModerationNotice>(dependencies, {
     event: "moderation_notice",
     mails: moderationMails,
-    async recipients(notice) {
-      if (notice.audience === "administrators") return await dependencies.administratorEmails?.() ?? [];
-      const owner = (await dependencies.moderationAccounts?.find([notice.ownerId]))?.get(notice.ownerId);
-      if (!owner?.email) throw Object.assign(new Error("Owner has no reachable address"), { name: "OwnerUnreachable" });
-      return [owner.email];
+    recipients(notices) {
+      const owners = [...new Set(notices.flatMap(notice => notice.audience === "administrators" ? [] : [notice.ownerId]))];
+      const administrators = notices.some(({ audience }) => audience === "administrators") ? dependencies.administratorEmails?.() : undefined;
+      const found = owners.length > 0 ? dependencies.moderationAccounts?.find(owners) : undefined;
+      return async (notice) => {
+        if (notice.audience === "administrators") return await administrators ?? [];
+        const email = (await found)?.get(notice.ownerId)?.email;
+        if (!email) throw Object.assign(new Error("Owner has no reachable address"), { name: "OwnerUnreachable" });
+        return [email];
+      };
     },
     async record(notices) {
       const at = now();

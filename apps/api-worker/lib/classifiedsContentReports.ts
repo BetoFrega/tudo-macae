@@ -36,11 +36,16 @@ export function createClassifiedsContentReports(dependencies: Dependencies) {
   const notify = createNoticeDelivery<ContentReportNotice>(dependencies, {
     event: "content_report_notice",
     mails: contentReportMails,
-    async recipients(notice) {
-      if (notice.event === "urgent") return await dependencies.administratorEmails?.() ?? [];
-      const email = (await accounts([notice.accountId])).get(notice.accountId)?.email;
-      if (!email) throw Object.assign(new Error("Reporter has no reachable address"), { name: "ReporterUnreachable" });
-      return [email];
+    recipients(notices) {
+      const reporters = [...new Set(notices.flatMap(notice => notice.event === "urgent" ? [] : [notice.accountId]))];
+      const administrators = notices.some(({ event }) => event === "urgent") ? dependencies.administratorEmails?.() : undefined;
+      const found = reporters.length > 0 ? accounts(reporters) : undefined;
+      return async (notice) => {
+        if (notice.event === "urgent") return await administrators ?? [];
+        const email = (await found)?.get(notice.accountId)?.email;
+        if (!email) throw Object.assign(new Error("Reporter has no reachable address"), { name: "ReporterUnreachable" });
+        return [email];
+      };
     },
     /** The digest says that a notice is missing, never whose. */
     record: notices => recordNoticeFailures(persistence, notices.map(({ kind, title, event }) => ({ reported: { kind, title }, audience: event === "urgent" ? "administrators" : "reporter", at: now() })), () => crypto.randomUUID()),

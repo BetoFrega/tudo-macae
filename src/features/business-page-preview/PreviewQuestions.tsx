@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent, type ReactNode } from "react";
+import { businessNameMaxLength } from "@tudomacae/advertiser-identity/discovery";
 import { Button } from "@tudomacae/react-primitives/button";
 import { Input } from "@tudomacae/react-primitives/input";
 import { Textarea } from "@tudomacae/react-primitives/textarea";
@@ -9,7 +10,7 @@ import { FormingPage } from "./FormingPage";
 import { isNamed, type useNewPageDraft } from "./newPageDraft";
 import { phoneAnswer } from "./phoneAnswer";
 import { PhoneField } from "./PhoneField";
-import { openStep, questionSteps, settleStep, stepAfter, type QuestionStep } from "./previewStep";
+import { farthestQuestion, openStep, questionSteps, settleStep, stepAfter, type QuestionStep } from "./previewStep";
 
 /** The element that takes the focus when a step opens. */
 export const stepFocusId = "passo";
@@ -99,7 +100,7 @@ function NameQuestion({ store: { draft, change }, advance }: QuestionProps) {
       <Hint>Sem conta e sem publicar. Vale para quem trabalha em casa.</Hint>
       <Input
         id={stepFocusId}
-        maxLength={100}
+        maxLength={businessNameMaxLength}
         autoComplete="organization"
         placeholder="Ex.: Bolos da Ana"
         className="min-h-12 text-lg"
@@ -208,7 +209,7 @@ export function PreviewQuestions({ step, store, started }: { step: QuestionStep;
         advance={() => {
           if (step === "nome") started();
           const next = stepAfter(step, store.draft?.ready ?? false);
-          if (next === "pagina") store.change({ ready: true });
+          store.change(next === "pagina" ? { ready: true } : { reached: farthestQuestion(next, store.draft?.reached ?? "nome") });
           openStep(next);
         }}
       />

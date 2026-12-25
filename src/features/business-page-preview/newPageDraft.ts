@@ -1,14 +1,12 @@
 "use client";
 
 import { useEffect } from "react";
-import { settleStep } from "./previewStep";
+import type { DraftProgress } from "./previewStep";
 import { changePageDraft, discardPageDraft, erasePageDraftIfExpired, readPageDraft, usePageDraft, type PageDraft } from "@/features/business-claim/pageDraft";
 
 /** The answers about a page that does not exist yet. */
-export interface NewPageDraft extends PageDraft {
+export interface NewPageDraft extends PageDraft, DraftProgress {
   title?: string;
-  /** The person already saw the page ready, so each later change leads back to it. */
-  ready?: boolean;
   /** The page exists; the draft stays only until its photo arrives or the person gives up on it. An earlier attempt, whose answer was lost, may have created it with other answers. */
   published?: { profileId: string; revision: number; uploadId: string; withEarlierAnswers?: boolean };
 }
@@ -52,11 +50,10 @@ export function nameNewPage(typed: string) {
   else changePageDraft<WaitingPage>(waitingKey, { title: typed, expiresAt: Date.now() + lifetimeMs });
 }
 
-/** With no draft left, the name that was waiting starts the page. The address may still hold a step of the first page, which must not become a step of this one. */
+/** With no draft left, the name that was waiting starts the page. */
 function startWaitingPage() {
   const waiting = readPageDraft<WaitingPage>(waitingKey);
   if (!waiting || readPageDraft(draftKey)) return;
-  settleStep("nome");
   changePageDraft<NewPageDraft>(draftKey, { ...waiting, id: crypto.randomUUID() });
   discardPageDraft(waitingKey);
 }

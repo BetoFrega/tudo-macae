@@ -101,15 +101,25 @@ test.each([
   expect(kept()).toEqual({ id: expect.not.stringMatching("bakery") as string, title: "Ateliê", expiresAt: expect.any(Number) as number });
 });
 
-test.each(["#pagina", "#publicar"])("a page that starts by itself at %s of the first one asks for the name", async (address) => {
-  window.location.hash = address;
-  keep(bakeryWithPhotoLeft);
-  openAfterTyping("Ateliê");
-  vi.mocked(posthog.capture).mockClear();
-  await finishFirstPage();
-  expect(await screen.findByLabelText("Qual é o nome do seu negócio, ou o seu?")).toHaveValue("Ateliê");
-  expect(window.location.hash).toBe("#nome");
-  expect(posthog.capture).not.toHaveBeenCalled();
+/** The other tab already started the page with the name that waited, so this one reads the new draft without starting it. */
+const startWaitingPageElsewhere = () => act(async () => {
+  window.localStorage.removeItem("tudo-macae:page-draft:v1:novo-em-espera");
+  keep({ id: "studio", title: "Ateliê" });
+  window.dispatchEvent(new StorageEvent("storage", { key: draftKey }));
+});
+
+describe.each([["this tab", finishFirstPage], ["another tab", startWaitingPageElsewhere]])("a page that %s starts by itself", (_tab, start) => {
+  test.each(["#foto", "#pagina", "#publicar"])("asks for the name when the address still has %s of the first one", async (address) => {
+    window.location.hash = address;
+    keep(bakeryWithPhotoLeft);
+    openAfterTyping("Ateliê");
+    vi.mocked(posthog.capture).mockClear();
+    await start();
+    expect(await screen.findByLabelText("Qual é o nome do seu negócio, ou o seu?")).toHaveValue("Ateliê");
+    expect(posthog.capture).not.toHaveBeenCalled();
+    await press("Continuar");
+    expect(await screen.findByRole("heading", { name: "Qual é o seu WhatsApp?" })).toBeVisible();
+  });
 });
 
 test("while another tab sends the photo, no page can take the place of the first one", async () => {

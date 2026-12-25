@@ -47,7 +47,7 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
   const { afterSessionRead } = useAuth();
   const { openLoginModal } = useLoginModal();
   const store = useNewPageDraft();
-  const step = usePreviewStep({ named: isNamed(store.answer.title), ready: store.draft?.ready ?? false });
+  const step = usePreviewStep(isNamed(store.answer.title), store.draft);
   const publication = usePublicationToShow(store.draft);
   const choice = useWaitingPage(store);
   const undecided = choice.otherTitle;

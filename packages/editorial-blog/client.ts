@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { BlogError, type BlogPost, type BlogPostSummary, type SavePostInput } from "./blog";
 import { blogErrorReportedHeader, blogErrorSchema, type BlogErrorShape, type BlogReadOperation, type BlogWriteOperation } from "./protocol";
+import { articleReaderContentSchema } from "./publicProtocol";
 import { createServiceTransport, type ServiceConfiguration } from "@tudomacae/service-origin";
 
 /** The Worker could not answer, or answered outside the Blog protocol; never a domain decision. */
@@ -22,15 +23,8 @@ export class BlogInputError extends Error {
 
 const resultSchema = z.object({ result: z.object({ data: z.unknown() }) });
 const failureSchema = z.object({ error: z.object({ message: z.string(), data: z.object({ code: z.string().optional(), blog: blogErrorSchema.optional() }).passthrough() }) });
-const contentSchema = z.object({
-  corrections: z.array(z.object({ summary: z.string(), createdAt: z.number(), editorId: z.string().optional() })).optional(),
-  title: z.string(), body: z.string(), path: z.string(), editorName: z.string().optional(), assisted: z.boolean().optional(),
-  sources: z.array(z.object({ name: z.string(), url: z.string().optional(), reportedAt: z.number().nullable().optional(), accessedAt: z.number().optional() })),
-  media: z.array(z.object({ id: z.string(), digest: z.string().optional(), alt: z.string(), caption: z.string(), credit: z.string(), generated: z.boolean().optional() })),
-  leadMediaId: z.string().nullable().optional(), legacyHeaderMediaIds: z.array(z.string()).optional(),
-});
 const status = z.enum(["draft", "published"]);
-const postSchema = z.object({ id: z.string(), status, revision: z.number().int().nonnegative(), content: contentSchema, createdAt: z.number(), updatedAt: z.number(),
+const postSchema = z.object({ id: z.string(), status, revision: z.number().int().nonnegative(), content: articleReaderContentSchema, createdAt: z.number(), updatedAt: z.number(),
   publishedAt: z.number().optional(), scheduled: z.boolean().optional(), mediaIds: z.array(z.string()), createdBy: z.string().optional() });
 const summarySchema = z.object({ id: z.string(), title: z.string(), status, publishedAt: z.number().optional(), scheduled: z.boolean().optional() });
 const listSchema = z.object({ items: z.array(summarySchema), nextCursor: z.string().optional() });

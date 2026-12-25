@@ -6,7 +6,7 @@ import { GlobalErrorView } from "./global-error";
 
 const captureException = vi.hoisted(() => vi.fn());
 
-vi.mock("posthog-js", () => ({
+vi.mock("@/integrations/analytics/posthog", () => ({
   default: { captureException },
 }));
 

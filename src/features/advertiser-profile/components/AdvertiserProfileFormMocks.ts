@@ -24,7 +24,7 @@ vi.mock("@tudomacae/media/imageProcessing", () => ({
   processImage: vi.fn(),
   VALID_IMAGE_TYPES_ACCEPT: "image/*",
 }));
-vi.mock("posthog-js", () => ({ default: { capture: hoisted.capture } }));
+vi.mock("@/integrations/analytics/posthog", () => ({ default: { capture: hoisted.capture } }));
 vi.mock("@/features/authentication/accountReminderEvents", () => ({ notifyAccountReminderChanged: hoisted.reminder }));
 
 export const categories = [

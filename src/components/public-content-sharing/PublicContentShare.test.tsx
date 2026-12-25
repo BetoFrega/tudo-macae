@@ -6,7 +6,7 @@ import { PublicContentShare } from "./PublicContentShare";
 
 const mocks = vi.hoisted(() => ({ capture: vi.fn() }));
 
-vi.mock("posthog-js", () => ({ default: { capture: mocks.capture } }));
+vi.mock("@/integrations/analytics/posthog", () => ({ default: { capture: mocks.capture } }));
 
 afterEach(() => {
   cleanup();

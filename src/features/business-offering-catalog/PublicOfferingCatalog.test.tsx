@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import posthog from "posthog-js";
+import posthog from "@/integrations/analytics/posthog";
 import { PublicOfferingCatalog } from "./PublicOfferingCatalog";
-vi.mock("posthog-js", () => ({ default: { capture: vi.fn() } }));
+vi.mock("@/integrations/analytics/posthog", () => ({ default: { capture: vi.fn() } }));
 afterEach(() => {
   cleanup();
   vi.useRealTimers();

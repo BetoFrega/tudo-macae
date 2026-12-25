@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { unstable_isUnrecognizedActionError } from "next/navigation";
-import posthog from "posthog-js";
+import posthog from "@/integrations/analytics/posthog";
 import { Button } from "@tudomacae/react-primitives/button";
 
 type GlobalErrorProps = Readonly<{

@@ -64,11 +64,10 @@ test("a refused request keeps its draft to itself once someone wrote in the prev
   expect(readSentDraft("business", "overtaken")).toMatchObject({ description: "Cafés" });
 });
 
-test("a refusal leaves the preview empty after a later request emptied it", () => {
+test("a refusal leaves the preview empty after a later request, which had no draft", () => {
   const draft = preview();
   act(() => draft.current.change({ description: "Cafés" }));
   send("earlier");
-  act(() => draft.current.change({ description: "Bolos" }));
   send("later");
   render(<RefusedRequestDraft businessId="business" request="earlier" />);
 

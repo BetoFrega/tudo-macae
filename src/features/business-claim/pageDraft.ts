@@ -136,13 +136,16 @@ export function copyDraftToSend(businessId: string, request: string) {
   };
 }
 
-/** Once the request is open, its draft leaves the preview, which starts over for whoever writes next. What was written there since stays. */
+/**
+ * Once the request is open, its draft leaves the preview, which starts over for whoever writes next. What was written there since stays.
+ * Even without a draft, it ends the right of an earlier request to fill the preview again.
+ */
 export function clearSentPreview(businessId: string, request: string) {
+  if (!emptiedPreview(businessId, request)) forgetWhoEmptied(businessId);
   const sent = readSerialized(sentSlot(businessId, request));
   if (sent === null || sent !== readSerialized(businessId)) return;
   discardDraft(businessId);
   try {
-    window.localStorage.removeItem(emptiedByKey(businessId));
     window.localStorage.setItem(emptiedByKey(businessId), request);
   }
   catch { /* Without the name, a refusal leaves the draft with its request. */ }

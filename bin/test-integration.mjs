@@ -29,12 +29,7 @@ Object.assign(environment, fixture.env, {
   NEXT_PUBLIC_APP_ENV: "test",
 });
 
-// `--mutation` runs the integration Stryker tier under the same fixture; Stryker's
-// Vitest runners inherit this environment.
-const [mode, ...forwarded] = process.argv.slice(2);
-const command = mode === "--mutation"
-  ? ["node_modules/@stryker-mutator/core/bin/stryker.js", "run", "stryker.integration.config.mjs", ...forwarded]
-  : ["node_modules/vitest/vitest.mjs", "run", "--config", "vitest.integration.config.mts", ...process.argv.slice(2)];
+const command = ["node_modules/vitest/vitest.mjs", "run", "--config", "vitest.integration.config.mts", ...process.argv.slice(2)];
 const child = spawn(process.execPath, command, { stdio: "inherit", env: environment });
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => child.kill(signal));
 async function exit(code) {

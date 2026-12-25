@@ -92,7 +92,8 @@ Shared ports, environment, process groups, sanitized logs and LFS preparation st
 in `bin/`. PNG/server account helpers stay in `tests/_helpers` for unit/integration
 consumers; browser sessions stay in E2E. Introduce no helper package. Reports/traces
 live under `tests/e2e/{playwright-report,test-results}`; server logs use
-`.next/e2e-server.log`.
+`.next/e2e-server.log`. Files the running stack leaves for the tests live under
+`tests/e2e/.runtime`, because each Playwright run empties `test-results`.
 
 ## Composition exceptions
 

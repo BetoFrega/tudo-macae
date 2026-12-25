@@ -11,7 +11,7 @@ import { Textarea } from "@tudomacae/react-primitives/textarea";
 import { requestModerationReview } from "./actions";
 import { useModerationForm } from "./useModerationForm";
 
-const box = "space-y-3 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-3 text-sm/relaxed";
+const box = "space-y-3 rounded-md border border-destructive/40 bg-destructive/5 p-[min(0.75rem,12px)] text-sm/relaxed";
 
 function ReviewForm({ sending, onSend, onCancel }: { sending: boolean; onSend: (message: string) => void; onCancel: () => void }) {
   const [message, setMessage] = useState("");
@@ -53,8 +53,8 @@ function ReviewForm({ sending, onSend, onCancel }: { sending: boolean; onSend: (
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" className="min-h-11" disabled={sending}>{sending ? "Enviando…" : "Enviar pedido"}</Button>
-        <Button type="button" variant="ghost" className="min-h-11" disabled={sending} onClick={onCancel}>Cancelar</Button>
+        <Button type="submit" wrap className="min-h-11" disabled={sending}>{sending ? "Enviando…" : "Enviar pedido"}</Button>
+        <Button type="button" variant="ghost" wrap className="min-h-11" disabled={sending} onClick={onCancel}>Cancelar</Button>
       </div>
     </form>
   );
@@ -71,7 +71,7 @@ function ReviewRequest({ kind, id, title, review }: { kind: ModerationTargetKind
     <>
       {step === "open" && <ReviewForm sending={pending !== undefined} onSend={send} onCancel={() => setStep("cancelled")} />}
       {step !== "open" && !status && (
-        <Button type="button" variant="outline" className="min-h-11" autoFocus={step === "cancelled"} aria-label={`Pedir revisão: ${title}`} onClick={() => setStep("open")}>
+        <Button type="button" variant="outline" wrap className="min-h-11" autoFocus={step === "cancelled"} aria-label={`Pedir revisão: ${title}`} onClick={() => setStep("open")}>
           Pedir revisão
         </Button>
       )}
@@ -81,7 +81,7 @@ function ReviewRequest({ kind, id, title, review }: { kind: ModerationTargetKind
         tabIndex={-1}
         role="status"
         className="
-          font-medium
+          font-medium wrap-anywhere
           empty:hidden
         "
       >

@@ -32,8 +32,8 @@ function SelectTrigger({
       data-size={size}
       className={cn(
         `
-          flex w-fit items-center justify-between gap-2 rounded-md border
-          border-input bg-transparent px-3 py-2 text-sm whitespace-nowrap
+          flex w-fit min-w-0 items-center justify-between gap-2 rounded-md
+          border border-input bg-transparent px-3 py-2 text-sm whitespace-nowrap
           shadow-xs transition-[color,box-shadow] outline-none
           focus-visible:border-ring focus-visible:ring-[3px]
           focus-visible:ring-ring
@@ -76,9 +76,10 @@ function SelectContent({
         className={cn(
           `
             relative z-50 max-h-(--radix-select-content-available-height)
-            min-w-32 origin-(--radix-select-content-transform-origin)
-            overflow-x-hidden overflow-y-auto rounded-md border bg-popover
-            text-popover-foreground shadow-md
+            max-w-(--radix-select-content-available-width) min-w-32
+            origin-(--radix-select-content-transform-origin) overflow-x-hidden
+            overflow-y-auto rounded-md border bg-popover text-popover-foreground
+            shadow-md
             data-[side=bottom]:slide-in-from-top-2
             data-[side=left]:slide-in-from-right-2
             data-[side=right]:slide-in-from-left-2
@@ -108,7 +109,8 @@ function SelectContent({
             position === "popper"
             && `
               h-(--radix-select-trigger-height) w-full
-              min-w-(--radix-select-trigger-width) scroll-my-1
+              min-w-[min(var(--radix-select-trigger-width),var(--radix-select-content-available-width)-2px)]
+              scroll-my-1
             `,
           )}
         >
@@ -131,8 +133,10 @@ function SelectItem({
       className={cn(
         `
           relative flex w-full cursor-default items-center gap-2 rounded-sm
-          py-1.5 pr-8 pl-2 text-sm outline-hidden select-none
+          py-1.5 pr-8 pl-2 text-sm wrap-anywhere outline-hidden select-none
           focus:bg-accent focus:text-accent-foreground
+          focus-visible:ring-[3px] focus-visible:ring-primary
+          focus-visible:ring-inset
           data-disabled:pointer-events-none data-disabled:opacity-50
           [&_svg]:pointer-events-none [&_svg]:shrink-0
           [&_svg:not([class*='size-'])]:size-4

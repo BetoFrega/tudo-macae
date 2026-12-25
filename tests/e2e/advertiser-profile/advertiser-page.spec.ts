@@ -22,11 +22,10 @@ test.describe("Advertiser Profile Page", () => {
         new RegExp(`/negocio/${adProfileFixture.id}/${slugify(adProfileFixture.title)}$`),
       );
       await expect(
-        pageObject(page).getByRole("heading", { name: adProfileFixture.title }).filter({ visible: true }),
+        pageObject(page).getByRole("heading", { name: adProfileFixture.title }),
       ).toBeVisible();
       await expect(
-        pageObject(page).getByRole("heading", { name: adFixture.title })
-          .filter({ visible: true }),
+        pageObject(page).getByRole("heading", { name: adFixture.title }),
       ).toBeVisible();
     });
   });
@@ -50,7 +49,7 @@ test.describe("Advertiser Profile Page", () => {
     try {
       await authentication.login(userCredentials);
       await page.goto(`/negocio/${profileId}/${slugify(title)}`);
-      await expect(pageObject(page).getByRole("heading", { name: title }).filter({ visible: true })).toBeVisible();
+      await expect(pageObject(page).getByRole("heading", { name: title })).toBeVisible();
       await expect(pageObject(page).getByRole("heading", { name: /Anúncios deste negócio/u })).toHaveCount(0);
       await expect(pageObject(page).getByText("Sem anúncios publicados agora")).toBeVisible();
       await expect(pageObject(page).getByRole("link", {
@@ -58,7 +57,7 @@ test.describe("Advertiser Profile Page", () => {
         exact: true,
       })).toBeVisible();
 
-      await click(pageObject(page).getByRole("link", { name: "Voltar para Negócios" }).filter({ visible: true }));
+      await click(pageObject(page).getByRole("link", { name: "Voltar para Negócios" }));
       await expect(page).toHaveURL(/\/negocios$/u);
     }
     finally {
@@ -92,7 +91,7 @@ test.describe("Advertiser Profile Page", () => {
       await authentication.login(verifiedUserCredentials);
       await page.goto(`/anunciante/${profileId}`);
       await expect(page).toHaveURL(new RegExp(`/anunciante/${profileId}$`));
-      const profileTitle = pageObject(page).getByRole("heading", { name: title, exact: true }).filter({ visible: true });
+      const profileTitle = pageObject(page).getByRole("heading", { name: title, exact: true });
       await expect(profileTitle).toBeVisible();
 
       await test.step("o perfil e o anúncio refluem em 390 px com texto a 200 %", async () => {

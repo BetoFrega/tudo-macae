@@ -26,7 +26,7 @@ test("Jornada: login real, navegação da conta, logout e recuperação de senha
       const recovery = await plain.newPage();
       await recovery.goto(new URL("/minha-conta/acao?mode=resetPassword&token=disposable-proof&oobCode=disposable-proof", test.info().project.use.baseURL).href);
       const marker = "disposable-password-marker";
-      await pageObject(recovery).getByLabel("Nova senha", { exact: true }).filter({ visible: true }).fill(marker);
+      await pageObject(recovery).getByLabel("Nova senha", { exact: true }).fill(marker);
       let submission: { navigation: boolean; method: string; passwordInQuery: boolean; passwordInBody: boolean } | undefined;
       await recovery.route("**/minha-conta/acao**", async (route) => {
         const request = route.request();
@@ -38,7 +38,7 @@ test("Jornada: login real, navegação da conta, logout e recuperação de senha
         };
         await route.fulfill({ status: 200, contentType: "text/plain", body: "Disposable submission intercepted" });
       });
-      await click(pageObject(recovery).getByRole("button", { name: "Redefinir senha", exact: true }).filter({ visible: true }));
+      await click(pageObject(recovery).getByRole("button", { name: "Redefinir senha", exact: true }));
       await expect.poll(() => submission).toEqual({ navigation: true, method: "POST", passwordInQuery: false, passwordInBody: true });
     }
     finally { await plain.close(); }
@@ -97,8 +97,7 @@ test("Jornada: login real, navegação da conta, logout e recuperação de senha
     await loginPage.login(userCredentials.email, userCredentials.password);
     await expect(
       pageObject(page)
-        .getByRole("button", { name: "Minha conta" })
-        .filter({ visible: true }),
+        .getByRole("button", { name: "Minha conta" }),
     ).toBeVisible();
 
     await expect(page).toHaveURL(url => url.pathname === "/");
@@ -116,7 +115,7 @@ test("Jornada: login real, navegação da conta, logout e recuperação de senha
   });
 
   await test.step("A navegação por teclado começa em ação útil e retorna ao acionador", async () => {
-    const trigger = pageObject(page).getByRole("button", { name: "Minha conta", exact: true }).filter({ visible: true });
+    const trigger = pageObject(page).getByRole("button", { name: "Minha conta", exact: true });
     const firstLink = userSidebar.getByRole("link", { name: "Cadastre seu negócio ou serviço", exact: true });
     const secondLink = userSidebar.getByRole("link", { name: "Criar anúncio", exact: true });
 
@@ -165,7 +164,7 @@ test("Jornada: login real, navegação da conta, logout e recuperação de senha
   await test.step("Fazer logout com sucesso", async () => {
     await page.goto("/");
     const surface = pageObject(page);
-    await expect(surface.getByRole("button", { name: "Minha conta", exact: true }).filter({ visible: true })).toBeVisible();
+    await expect(surface.getByRole("button", { name: "Minha conta", exact: true })).toBeVisible();
     await click(surface.getByRole("contentinfo").getByRole("link", { name: "Blog", exact: true }).filter({ visible: true }));
     await context.addCookies([{
       name: `ph_${SITE_SEARCH_FAKE_TOKEN}_posthog`,
@@ -179,13 +178,11 @@ test("Jornada: login real, navegação da conta, logout e recuperação de senha
 
     await expect(
       pageObject(page)
-        .getByRole("button", { name: "Entrar" })
-        .filter({ visible: true }),
+        .getByRole("button", { name: "Entrar" }),
     ).toBeVisible();
     await expect(
       pageObject(page)
-        .getByRole("button", { name: "Minha conta" })
-        .filter({ visible: true }),
+        .getByRole("button", { name: "Minha conta" }),
     ).not.toBeVisible();
     // Only the browser proves the server's deletion matches the cookie's attributes.
     await expect.poll(async () => (await context.cookies()).some(cookie => cookie.name === "session")).toBe(false);
@@ -194,12 +191,10 @@ test("Jornada: login real, navegação da conta, logout e recuperação de senha
   await test.step("Recuperar a senha pelo link nativo e entrar na mesma conta", async () => {
     await click(
       pageObject(page)
-        .getByRole("button", { name: "Entrar", exact: true })
-        .filter({ visible: true }),
+        .getByRole("button", { name: "Entrar", exact: true }),
     );
     const dialog = pageObject(page)
-      .getByRole("dialog")
-      .filter({ visible: true });
+      .getByRole("dialog");
     await click(
       dialog.getByRole("button", { name: "Esqueceu a senha?", exact: true }),
     );
@@ -233,18 +228,16 @@ test("Jornada: login real, navegação da conta, logout e recuperação de senha
     await page.goto("/minha-conta/acao");
     await page.evaluate(url => window.location.assign(url), link);
     const password = makeTestPassword();
-    const newPassword = pageObject(page).getByLabel("Nova senha", { exact: true }).filter({ visible: true });
+    const newPassword = pageObject(page).getByLabel("Nova senha", { exact: true });
     await waitForHydration(newPassword);
     await newPassword.fill(password);
     await click(
       pageObject(page)
-        .getByRole("button", { name: "Redefinir senha", exact: true })
-        .filter({ visible: true }),
+        .getByRole("button", { name: "Redefinir senha", exact: true }),
     );
     await expect(
       pageObject(page)
-        .getByText("Você já pode entrar com sua nova senha.", { exact: true })
-        .filter({ visible: true }),
+        .getByText("Você já pode entrar com sua nova senha.", { exact: true }),
     ).toBeVisible();
     await page.goto("/");
     await loginPage.login(userCredentials.email, password);

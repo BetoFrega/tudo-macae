@@ -23,7 +23,7 @@ test("HTTP sign-in from the publish modal resumes the draft without a document n
   await createAdPage.selectCategory(categoryFixture.category.name);
   await createAdPage.selectSubcategory(categoryFixture.subcategory.name);
   await createAdPage.fillAdText(text);
-  await click(pageObject(page).getByRole("button", { name: "Continuar", exact: true }).filter({ visible: true }));
+  await click(pageObject(page).getByRole("button", { name: "Continuar", exact: true }));
   await expect(pageObject(page).getByRole("heading", { name: "Entre na sua conta" })).toBeVisible();
 
   await pageObject(page).getByRole("textbox", { name: "E-mail" }).fill(userCredentials.email);
@@ -41,7 +41,7 @@ test("HTTP sign-in from the publish modal resumes the draft without a document n
   await expect(pageObject(page).getByRole("dialog")).toHaveCount(0);
   await expect(page).toHaveURL(/publicar\?publication=/);
   await expect(pageObject(page).getByRole("status").filter({ hasText: "anúncio está salvo" })).toBeVisible();
-  await click(pageObject(page).getByRole("button", { name: /Seu anúncio/ }).filter({ visible: true }));
+  await click(pageObject(page).getByRole("button", { name: /Seu anúncio/ }));
   await expect(pageObject(page).getByRole("textbox", { name: /Título do anúncio/i })).toHaveValue(title);
   await expect(pageObject(page).getByRole("textbox", { name: /Texto do anúncio/i })).toHaveValue(text);
 

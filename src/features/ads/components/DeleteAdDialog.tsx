@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode, type RefObject } from "react";
 import { Button } from "@tudomacae/react-primitives/button";
 import {
   Dialog,
@@ -22,6 +22,8 @@ interface DeleteAdDialogProps {
   onDeleted: (byAdministrator: boolean) => void;
   /** A `DialogTrigger`, when one element always opens the dialog. */
   children?: ReactNode;
+  /** Gets the focus back on closing, when no `DialogTrigger` opens the dialog. */
+  openerRef?: RefObject<HTMLElement | null>;
 }
 
 function submitLabel(isDeleting: boolean, failed: boolean) {
@@ -31,10 +33,10 @@ function submitLabel(isDeleting: boolean, failed: boolean) {
 
 /**
  * Stays open until the deletion answers, so no answer is lost. A failed call keeps the reason typed so far, and each
- * attempt removes the previous message, because an unchanged alert is not announced again, except the request for a
- * reason, which describes the field still on screen.
+ * attempt removes the previous message, except the request for a reason, which describes the field still on screen:
+ * an unchanged alert is not announced again.
  */
-export function DeleteAdDialog({ adId, open, onOpenChange, onDeleted, children }: DeleteAdDialogProps) {
+export function DeleteAdDialog({ adId, open, onOpenChange, onDeleted, children, openerRef }: DeleteAdDialogProps) {
   const [isDeleting, setIsDeleting] = useState(false);
   const [refusal, setRefusal] = useState<{ reasonRequired: boolean; error: string }>();
   const [failed, setFailed] = useState(false);
@@ -73,9 +75,20 @@ export function DeleteAdDialog({ adId, open, onOpenChange, onDeleted, children }
   return (
     <Dialog open={open} onOpenChange={value => !isDeleting && changeOpen(value)}>
       {children}
-      <DialogContent>
+      <DialogContent
+        startAtTop
+        {...openerRef && {
+          onCloseAutoFocus: (event) => {
+            event.preventDefault();
+            openerRef.current?.focus();
+          },
+        }}
+        className="
+          max-h-[85vh] overflow-y-auto p-[min(1.5rem,24px)] wrap-anywhere
+        "
+      >
         <DialogHeader>
-          <DialogTitle>Excluir Anúncio</DialogTitle>
+          <DialogTitle className="max-sm:px-[min(1.5rem,24px)]">Excluir Anúncio</DialogTitle>
           <DialogDescription>
             Tem certeza que deseja excluir este anúncio? Esta ação não pode ser
             desfeita.
@@ -91,12 +104,13 @@ export function DeleteAdDialog({ adId, open, onOpenChange, onDeleted, children }
         {failed && <p role="alert" className="text-sm text-destructive">Não foi possível excluir o anúncio. Tente novamente.</p>}
         <DialogFooter>
           <DialogClose asChild>
-            <Button variant="outline" disabled={isDeleting}>
+            <Button variant="outline" wrap disabled={isDeleting}>
               Cancelar
             </Button>
           </DialogClose>
           <Button
             variant="destructive"
+            wrap
             onClick={handleDelete}
             disabled={isDeleting || (refusal?.reasonRequired === true && !reason.trim())}
           >

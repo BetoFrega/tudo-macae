@@ -1,5 +1,5 @@
 import { FileText } from "lucide-react";
-import { useWatch, type UseFormReturn } from "react-hook-form";
+import type { UseFormReturn } from "react-hook-form";
 import {
   FormControl,
   FormDescription,
@@ -18,6 +18,7 @@ import {
 } from "../../schemas/adFormSchema";
 import type { Category, Subcategory } from "@tudomacae/categories/model";
 import { AdFormCategorySelect } from "./AdFormCategorySelect";
+import { AdFormCharacterCount } from "./AdFormCharacterCount";
 import { AdFormSection } from "./AdFormSection";
 
 interface AdFormDetailsSectionProps {
@@ -28,10 +29,6 @@ interface AdFormDetailsSectionProps {
 }
 
 export function AdFormDetailsSection({ form, activeCategories, activeSubcategories, selectedCategoryId }: AdFormDetailsSectionProps) {
-  const titleValue = useWatch({ control: form.control, name: "title" });
-  const titleLength = titleValue?.length || 0;
-  const textValue = useWatch({ control: form.control, name: "text" });
-  const textLength = textValue?.length || 0;
   return (
     <AdFormSection
       icon={FileText}
@@ -43,9 +40,12 @@ export function AdFormDetailsSection({ form, activeCategories, activeSubcategori
         name="title"
         render={({ field }) => (
           <FormItem>
-            <div className="flex items-baseline justify-between gap-4">
+            <div className="
+              flex flex-wrap items-baseline justify-between gap-x-4
+            "
+            >
               <FormLabel>Título do Anúncio</FormLabel>
-              <AdFormCharacterCount current={titleLength} maximum={MAX_TITLE_LENGTH} />
+              <AdFormCharacterCount value={field.value} maximum={MAX_TITLE_LENGTH} />
             </div>
             <FormControl>
               <Input
@@ -75,9 +75,12 @@ export function AdFormDetailsSection({ form, activeCategories, activeSubcategori
         name="text"
         render={({ field }) => (
           <FormItem>
-            <div className="flex items-baseline justify-between gap-4">
+            <div className="
+              flex flex-wrap items-baseline justify-between gap-x-4
+            "
+            >
               <FormLabel>Texto do Anúncio</FormLabel>
-              <AdFormCharacterCount current={textLength} maximum={MAX_TEXT_LENGTH} />
+              <AdFormCharacterCount value={field.value} maximum={MAX_TEXT_LENGTH} />
             </div>
             <FormControl>
               <Textarea
@@ -97,15 +100,5 @@ export function AdFormDetailsSection({ form, activeCategories, activeSubcategori
         )}
       />
     </AdFormSection>
-  );
-}
-
-function AdFormCharacterCount({ current, maximum }: { current: number; maximum: number }) {
-  return (
-    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-      {current}
-      /
-      {maximum}
-    </span>
   );
 }

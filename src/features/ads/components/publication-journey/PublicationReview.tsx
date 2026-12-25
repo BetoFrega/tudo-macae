@@ -22,7 +22,7 @@ function EmailVerificationNotice({ publicationId }: { publicationId: string | un
   return (
     <div className="space-y-3" role="status">
       <p>Confirme seu e-mail antes de publicar. Seu anúncio está salvo.</p>
-      <Button asChild variant="outline"><Link href={`/minha-conta/verificar-email?publication=${publicationId ?? ""}`}>Verificar e-mail</Link></Button>
+      <Button asChild variant="outline" wrap><Link href={`/minha-conta/verificar-email?publication=${publicationId ?? ""}`}>Verificar e-mail</Link></Button>
     </div>
   );
 }
@@ -52,7 +52,7 @@ export function PublicationReview({ journey }: { journey: Journey }) {
         </div>
       </dl>
       {emailUnverified && <EmailVerificationNotice publicationId={journey.publicationId.current} />}
-      <Button type="button" disabled={emailUnverified} onClick={() => void journey.publish()}>{busy ? "Publicando..." : journey.locked ? "Concluir publicação" : "Publicar anúncio"}</Button>
+      <Button type="button" wrap disabled={emailUnverified} onClick={() => void journey.publish()}>{busy ? "Publicando..." : journey.locked ? "Concluir publicação" : "Publicar anúncio"}</Button>
     </>
   );
 }

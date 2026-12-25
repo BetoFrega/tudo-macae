@@ -80,12 +80,13 @@ export default function AdForm({ initialData, adId, savedHref }: AdFormProps) {
 
   return (
     <Card className="
-      mx-auto max-w-3xl gap-0 overflow-hidden bg-background py-0 shadow-md
+      mx-auto max-w-3xl gap-0 overflow-hidden bg-background py-0 wrap-anywhere
+      shadow-md
     "
     >
       <AdFormHeader isEditing={isEditing} />
       <CardContent className="
-        px-5 py-6
+        px-[min(1.25rem,20px)] py-6
         sm:p-8
       "
       >
@@ -178,8 +179,9 @@ function AdFormSubmitButton({ loading, isEditing }: { loading: boolean; isEditin
     <Button
       type="submit"
       size="lg"
+      wrap
       className="
-        w-full
+        min-h-10 w-full px-[min(1.5rem,24px)] py-2
         sm:w-auto sm:min-w-52
       "
       disabled={loading}

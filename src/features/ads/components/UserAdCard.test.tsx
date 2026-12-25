@@ -142,6 +142,19 @@ test("keeps the delete confirmation open and offers a retry after failure", asyn
   expect(mocks.refresh).toHaveBeenCalledOnce();
 });
 
+test("gives the focus back to the menu button when the owner gives up deleting", async () => {
+  const user = userEvent.setup();
+  renderPausedCard();
+  const menuTrigger = screen.getByRole("button", { name: "Abrir menu" });
+
+  await user.click(menuTrigger);
+  await user.click(screen.getByRole("menuitem", { name: "Excluir" }));
+  await user.keyboard("{Escape}");
+
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  await waitFor(() => expect(menuTrigger).toHaveFocus());
+});
+
 test("a hidden Ad shows why and links to no public page", () => {
   render(
     <UserAdCard

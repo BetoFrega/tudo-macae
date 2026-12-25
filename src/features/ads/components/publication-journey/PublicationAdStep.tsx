@@ -85,7 +85,7 @@ export function PublicationAdStep({ journey, isProcessingPhoto, photoProcessingM
         >
           {photoProcessingMessage}
         </p>
-        <Button ref={continueButton} type="submit">{continueLabel(isProcessingPhoto, busy)}</Button>
+        <Button ref={continueButton} type="submit" wrap>{continueLabel(isProcessingPhoto, busy)}</Button>
       </form>
     </JourneyBlock>
   );

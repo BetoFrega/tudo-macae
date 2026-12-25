@@ -77,3 +77,20 @@ test("a change the browser had no room for lasts only until another tab erases t
   expect(result.current.draft).toBeNull();
   expect(result.current.stored).toBe(true);
 });
+
+test("a draft the browser had no room for does not come back after another tab replaces it and erases the new one", () => {
+  const { result } = renderHook(() => usePageDraft("business"));
+  const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("Full", "QuotaExceededError");
+  });
+  act(() => result.current.change({ description: "Bolos" }));
+  full.mockRestore();
+  const other = JSON.stringify({ description: "Pães" });
+  window.localStorage.setItem(key, other);
+  act(() => void window.dispatchEvent(new StorageEvent("storage", { key, newValue: other })));
+  expect(result.current.draft).toEqual({ description: "Pães" });
+
+  window.localStorage.removeItem(key);
+  act(() => void window.dispatchEvent(new StorageEvent("storage", { key, newValue: null })));
+  expect(result.current.draft).toBeNull();
+});

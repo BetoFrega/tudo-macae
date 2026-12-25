@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { businessPagePreviewPath, type BusinessCreationSurface } from "@tudomacae/advertiser-identity/discovery";
 import type { ActivityAreaCategory } from "@tudomacae/advertiser-identity/ui";
@@ -15,6 +15,7 @@ import { phoneAnswer } from "./phoneAnswer";
 import { PhoneField } from "./PhoneField";
 import { photoSentElsewhere, usePhotoDelivery } from "./photoDelivery";
 import { reportPublicationFailure } from "./reportPublicationFailure";
+import { useLostFocus } from "./useLostFocus";
 import { usePublication, type NamedDraft } from "./usePublication";
 
 interface PublishNewPageProps {
@@ -28,15 +29,16 @@ const neverChanges = () => () => undefined;
 export function PublishNewPage(props: PublishNewPageProps) {
   // The server cannot see the draft, so it would answer that there is none.
   const inBrowser = useSyncExternalStore(neverChanges, () => true, () => false);
-  if (!inBrowser) return <Loading />;
-  return <KeptPage {...props} />;
+  const container = useRef<HTMLDivElement>(null);
+  const lostFocus = useLostFocus(container);
+  return <div ref={container} {...lostFocus}>{inBrowser ? <KeptPage {...props} /> : <Loading />}</div>;
 }
 
 function KeptPage(props: PublishNewPageProps) {
   const { draft, notice, answersToPublish, publish, sendPhoto, finish } = usePublication(props.surface);
   if (!draft) return (
     <div className="space-y-4">
-      <h1 className="text-3xl font-semibold tracking-tight">Vamos montar a sua página</h1>
+      <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight">Vamos montar a sua página</h1>
       <p>Não achamos o que você escreveu neste aparelho. Responda quatro perguntas rápidas e volte para publicar.</p>
       <Button asChild wrap className="min-h-11"><Link href={businessPagePreviewPath(props.surface)}>Começar</Link></Button>
     </div>

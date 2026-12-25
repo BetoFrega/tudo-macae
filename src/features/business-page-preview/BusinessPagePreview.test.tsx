@@ -161,3 +161,17 @@ test("erasing the answers returns to an empty first question, where a new name c
   await press("Continuar");
   expect(await screen.findByLabelText("Qual é o seu WhatsApp?")).toHaveFocus();
 });
+
+test.each([
+  ["another draft", { id: "other", title: "Padaria", ready: true }, "Esta é a sua página"],
+  ["the published page", { id: "draft", title: "Bolos da Ana", ready: true, photo: "data:image/jpeg;base64,", published: { profileId: "profile", revision: 1, uploadId: "upload" } }, "Sua página já está publicada"],
+])("when %s from another tab replaces the page under an open confirmation, the focus goes to the title", async (_change, replacement, title) => {
+  window.localStorage.setItem("tudo-macae:page-draft:v1:novo", JSON.stringify({ id: "draft", title: "Bolos da Ana", ready: true }));
+  open();
+  openStep("pagina");
+  await press("Apagar o que escrevi");
+  window.localStorage.setItem("tudo-macae:page-draft:v1:novo", JSON.stringify(replacement));
+  await act(async () => void window.dispatchEvent(new StorageEvent("storage")));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: title })).toHaveFocus();
+});

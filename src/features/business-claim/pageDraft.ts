@@ -21,7 +21,7 @@ export interface PageDraft {
   expiresAt?: number;
 }
 
-/** Drafts the browser refused to store. Each lasts until the document closes or another tab changes what was stored when it was refused. */
+/** Drafts the browser refused to store. Each lasts until the document closes or another tab changes what was stored when it was refused, even if that comes back. */
 const unstored = new Map<string, { serialized: string; over: string | null }>();
 const listeners = new Set<() => void>();
 // A change to the shape of `PageDraft` needs a new version here: stored drafts are read back unchecked.
@@ -34,6 +34,15 @@ function subscribe(listener: () => void) {
     listeners.delete(listener);
     window.removeEventListener("storage", listener);
   };
+}
+
+/** Reading compares only with what is stored now; a value that another tab changed and then restored is known only by this event. */
+function forgetReplaced({ key, newValue }: StorageEvent) {
+  for (const [businessId, { over }] of unstored) {
+    // A write from before the refusal can be announced after it.
+    if (key === null || (key === storageKey(businessId) && newValue !== over)) unstored.delete(businessId);
+  }
+  listeners.forEach(listener => listener());
 }
 
 function readStored(businessId: string) {
@@ -80,6 +89,7 @@ function savePageDraft(businessId: string, draft: PageDraft) {
   }
   catch {
     unstored.set(businessId, { serialized, over: readStored(businessId) });
+    window.addEventListener("storage", forgetReplaced);
   }
   listeners.forEach(listener => listener());
 }

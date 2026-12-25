@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import posthog from "posthog-js";
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { businessPagePreviewEvent } from "@tudomacae/advertiser-identity/businessAnalytics";
 import { businessPagePreviewPublicationPath, type BusinessCreationSurface } from "@tudomacae/advertiser-identity/discovery";
 import { Button } from "@tudomacae/react-primitives/button";
@@ -10,10 +10,11 @@ import { useAuth } from "@/features/authentication/AuthContext";
 import { useLoginModal } from "@/features/authentication/LoginModalContext";
 import { DiscardDraft } from "@/features/business-claim/PageDraftForm";
 import { BeforePublishing } from "./BeforePublishing";
-import { EditPublishedPage, PhotoActions, PublishedHeading } from "./CreatedPage";
+import { EditPublishedPage, PublishedHeading } from "./CreatedPage";
 import { describePage } from "./FormingPage";
 import { isNamed, useNewPageDraft, type NewPageDraft } from "./newPageDraft";
 import { photoSentElsewhere, usePhotoDelivery } from "./photoDelivery";
+import { useLostFocus } from "./useLostFocus";
 import { PreviewQuestions, stepFocusId } from "./PreviewQuestions";
 import { openStep, usePreviewStep, type PreviewStep } from "./previewStep";
 import { ReadyPage } from "./ReadyPage";
@@ -45,6 +46,7 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
   const step = usePreviewStep({ named: isNamed(store.answer.title), ready: store.draft?.ready ?? false });
   const publication = usePublicationToShow(store.draft);
   const container = useRef<HTMLDivElement>(null);
+  const lostFocus = useLostFocus(container);
   const shownStep = useRef(step);
   const [announcement, setAnnouncement] = useState("");
   const reported = useRef(new Set<string>());
@@ -103,6 +105,7 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
     // registration button and lets the header scroll away. With at least a screen of height, any step can scroll to the top and stay above a keyboard.
     <div
       ref={container}
+      {...lostFocus}
       data-registration-journey
       className="
         ph-no-capture min-h-svh scroll-mt-2
@@ -152,33 +155,32 @@ function PublishedPage({ profileId, remember, store, proceed }: { profileId: str
     // The router hides the page it leaves, and whoever comes back may be starting another one.
     return () => remember(undefined);
   }, [profileId, remember]);
-  const heading = useRef<HTMLHeadingElement>(null);
   function discard() {
     remember(undefined);
     store.discard();
   }
   return (
     <div className="space-y-4">
-      <PublishedHeading ref={heading} />
+      <PublishedHeading />
       {store.draft
-        ? <PhotoLeftToSend key={store.draft.id} draftId={store.draft.id ?? ""} heading={heading} proceed={proceed} discard={discard} />
+        ? <PhotoLeftToSend key={store.draft.id} draftId={store.draft.id ?? ""} proceed={proceed} discard={discard} />
         : <EditPublishedPage id={profileId} />}
     </div>
   );
 }
 
 /** The page exists and this browser still keeps the photo that did not reach it. */
-function PhotoLeftToSend({ draftId, heading, proceed, discard }: { draftId: string; heading: RefObject<HTMLHeadingElement | null>; proceed: () => void; discard: () => void }) {
+function PhotoLeftToSend({ draftId, proceed, discard }: { draftId: string; proceed: () => void; discard: () => void }) {
   const { state, act } = usePhotoDelivery(draftId);
   if (state === "elsewhere") return <p role="status">{photoSentElsewhere}</p>;
   if (state === "checking") return null;
   return (
     <>
       <p>Falta enviar a sua foto, que continua guardada neste aparelho.</p>
-      <PhotoActions heading={heading}>
+      <div className="flex flex-wrap gap-3">
         <Button type="button" wrap className="min-h-11" onClick={proceed}>Continuar</Button>
         <DiscardDraft description="A foto e as respostas saem deste aparelho. A página publicada não muda." discard={() => void act(discard)} />
-      </PhotoActions>
+      </div>
     </>
   );
 }

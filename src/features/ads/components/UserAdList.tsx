@@ -1,6 +1,8 @@
 import { listPublications } from "@/integrations/ads/publication";
 import { hasPublishableProfile } from "@tudomacae/ads/client";
 import { getUserAdvertiserProfiles } from "@/features/advertiser-profile/actions/getUserAdvertiserProfiles";
+import { isPublicCatalogCandidate } from "@tudomacae/advertiser-identity/business";
+import type { AdvertiserProfileData } from "@tudomacae/advertiser-identity/model";
 import Link from "next/link";
 import { unauthorized } from "next/navigation";
 import { Button } from "@tudomacae/react-primitives/button";
@@ -30,6 +32,14 @@ async function categoriesOrEmpty(): Promise<Category[]> {
     }
     return [];
   }
+}
+
+/**
+ * The notice follows the public catalog, as Favoritos does; a Business hidden by moderation keeps the link so its page
+ * gives the neutral refusal instead of saying why.
+ */
+function noticeBusinesses(profiles: AdvertiserProfileData[]) {
+  return profiles.filter(profile => profile.moderation !== undefined || isPublicCatalogCandidate(profile)).map(profile => profile.id);
 }
 
 export default async function UserAdList() {
@@ -75,6 +85,6 @@ export default async function UserAdList() {
         </div>
       )
     : (
-        <UserAdListClient ads={adsWithCategories} publications={publications.map(item => ({ ...item, profilePending: !hasPublishableProfile(profiles.find(profile => profile.id === item.advertiserProfileId)) }))} offerNotice={offerNotice} />
+        <UserAdListClient ads={adsWithCategories} publications={publications.map(item => ({ ...item, profilePending: !hasPublishableProfile(profiles.find(profile => profile.id === item.advertiserProfileId)) }))} offerNoticeBusinesses={offerNotice ? noticeBusinesses(profiles) : []} />
       );
 }

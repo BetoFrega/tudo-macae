@@ -27,7 +27,8 @@ interface UserAdListClientProps {
   ads: AdWithCategories[];
   publications: (PendingAdPublication & { profilePending: boolean })[];
   /** The points store's release: active Ads then offer the new-ad notice. */
-  offerNotice?: boolean;
+  /** Businesses whose active Ads offer the new-ad notice; empty while the points store is closed. */
+  offerNoticeBusinesses?: string[];
 }
 
 function FilterButton({ value, current, onSelect, children }: { value: FilterOption; current: FilterOption; onSelect: (value: FilterOption) => void; children: React.ReactNode }) {
@@ -44,7 +45,7 @@ function FilterButton({ value, current, onSelect, children }: { value: FilterOpt
   );
 }
 
-export function UserAdListClient({ ads, publications, offerNotice = false }: UserAdListClientProps) {
+export function UserAdListClient({ ads, publications, offerNoticeBusinesses = [] }: UserAdListClientProps) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const requestedFilter = filterFromUrl(searchParams.get("filter"));
@@ -186,7 +187,7 @@ export function UserAdListClient({ ads, publications, offerNotice = false }: Use
                   status={ad.status}
                   createdAt={ad.createdAt}
                   imageUrl={ad.images?.[0]?.url}
-                  action={offerNotice && Boolean(ad.advertiserProfileId) && ad.status === "active" && <OfferNoticeLink adId={ad.id} />}
+                  action={ad.status === "active" && offerNoticeBusinesses.includes(ad.advertiserProfileId) && <OfferNoticeLink adId={ad.id} />}
                   moderation={ad.moderation}
                   businessHidden={ad.businessHidden}
                 />

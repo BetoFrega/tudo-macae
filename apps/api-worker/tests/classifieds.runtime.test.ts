@@ -5,6 +5,7 @@ import "./classifiedsRuntimeFavoriteTests";
 import "./classifiedsRuntimePointsStoreTests";
 import "./classifiedsRuntimePointsStoreDrawTests";
 import "./classifiedsRuntimeBusinessTypeRequestTests";
+import "./classifiedsRuntimePointsStoreCatalogTests";
 import "./classifiedsRuntimeTaxonomyTests";
 import "./classifiedsRuntimeRoundTripTests";
 import "./classifiedsRuntimePersistenceTests";

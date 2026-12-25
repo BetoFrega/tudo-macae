@@ -1,6 +1,7 @@
 import type { AdvertiserProfileData } from "../model";
 import { AdvertiserProfileAccessError } from "./advertiserProfileRules";
 import type { BusinessReferralProgress } from "./businessReferrals";
+import { toBusiness, type ActiveActivityAreas } from "./businessCatalogRules";
 
 /** The points store's only item: one e-mail to the accounts that favorited the Business, about one of its Ads. */
 export const offerNoticePrice = 10;
@@ -149,6 +150,8 @@ export function createBusinessOfferNotices(dependencies: {
   afterResponse(delivery: Promise<OfferNoticeDelivery>, notice: { businessId: string; adId: string; idempotencyKey: string }): Promise<void>;
   /** A delivery that stopped before recording its end was released; it may have sent messages. */
   released(report: { businessId: string; spends: number }): void;
+  /** The catalog's active activity areas: a Business outside the public catalog cannot be announced. */
+  activityAreas: ActiveActivityAreas;
   now(): number;
 }) {
   const { store } = dependencies;
@@ -171,9 +174,14 @@ export function createBusinessOfferNotices(dependencies: {
   }
 
   /**
-   * Content hidden by moderation answers before any read of favorites, accounts or balance: the neutral
-   * sentence must not depend on those stores, and the zeros are never shown.
+   * Content hidden by moderation, or a Business the public catalog no longer shows, answers before any read of
+   * favorites, accounts or balance: the neutral sentence must not depend on those stores, and the zeros are never shown.
+   * Favorites follows the same catalog rule, so a notice never reaches someone whose list no longer shows the Business.
    */
+  async function announceable(ad: OfferNoticeAd, business: AdvertiserProfileData) {
+    return !ad.hidden && await toBusiness(business, dependencies.activityAreas) !== null;
+  }
+
   function unavailable(ad: OfferNoticeAd, business: AdvertiserProfileData): OfferNoticeQuote {
     return { businessId: business.id, businessTitle: business.title, adId: ad.id, adTitle: ad.title, price: offerNoticePrice, balance: 0, recipients: 0, refusal: "unavailable" };
   }
@@ -232,7 +240,7 @@ export function createBusinessOfferNotices(dependencies: {
   return {
     async quote(input: { adId: string; ownerId: string }): Promise<OfferNoticeQuote> {
       const { ad, business } = await owned(input);
-      return ad.hidden ? unavailable(ad, business) : (await assess(ad, business)).quote;
+      return await announceable(ad, business) ? (await assess(ad, business)).quote : unavailable(ad, business);
     },
 
     /**
@@ -242,7 +250,7 @@ export function createBusinessOfferNotices(dependencies: {
      */
     async send(input: { adId: string; ownerId: string; idempotencyKey: string }): Promise<OfferNoticeResult> {
       const { ad, business } = await owned(input);
-      if (ad.hidden) return { outcome: "refused", quote: unavailable(ad, business) };
+      if (!await announceable(ad, business)) return { outcome: "refused", quote: unavailable(ad, business) };
       const earlier = await earlierSpend(input.idempotencyKey, business.id);
       if (earlier && earlier.deliveredAt === undefined) {
         if (earlier.spentAt > dependencies.now() - offerNoticeDeliveryWindow) return { outcome: "pending" };

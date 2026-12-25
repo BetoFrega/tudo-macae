@@ -5,9 +5,9 @@ import { createClassifiedsBusinessReferrals } from "../lib/db/classifiedsBusines
 import { profileData } from "../lib/db/classifiedsSupport";
 import { ad, call, capability, category, classifiedsDatabase, now, ownerActor, profile } from "./classifiedsRuntimeHarness";
 
-const owner = { actor: ownerActor };
+export const owner = { actor: ownerActor };
 const fan = (uid: string) => ({ actor: { ...ownerActor, uid } });
-const accounts = [
+export const accounts = [
   { uid: "bia", email: "bia@example.test", emailVerified: true },
   { uid: "caio", email: "caio@example.test", emailVerified: false },
   { uid: "duda", email: "duda@example.test", emailVerified: true },
@@ -16,7 +16,7 @@ const accounts = [
 const day = 24 * 60 * 60 * 1000;
 
 /** "bolos" belongs to `owner`, arrived through "trilhas" and referred "paes", which published: 20 points. */
-async function seedStore() {
+export async function seedStore() {
   const subcategory = { kind: "subcategory", id: "subcategory", namespace: "category", body: { name: "Bolos", slug: "bolos", order: 1, isActive: true, categoryId: "category" } };
   const bolos = { ...profile("bolos"), body: { ...profile("bolos").body, title: "Bolos da Ana", referredBy: "trilhas" } };
   const paes = { ...profile("paes"), body: { ...profile("paes").body, userId: "other", referredBy: "bolos" } };
@@ -27,7 +27,7 @@ async function seedStore() {
   for (const uid of ["bia", "caio", "owner"]) await capability("offersConsent.change", { granted: true, source: "signup" }, fan(uid));
 }
 
-const quote = z.object({ recipients: z.number(), balance: z.number(), refusal: z.string().optional(), nextAvailableAt: z.number().optional() }).loose();
+export const quote = z.object({ recipients: z.number(), balance: z.number(), refusal: z.string().optional(), nextAvailableAt: z.number().optional() }).loose();
 
 test("a notice charges 10 points once per press, reaches only consenting confirmed favoriters other than the owner, and opens again after 7 days", async () => {
   await seedStore();

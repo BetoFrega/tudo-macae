@@ -1,11 +1,12 @@
 import { strict as assert } from "node:assert";
 import type { createBusinessOfferNotices } from "../businessOfferNotice";
 export async function run(module: { createBusinessOfferNotices: typeof createBusinessOfferNotices }) {
-  const business = { id: "business", title: "Negócio", userId: "owner", description: "", contacts: [], createdAt: 1, updatedAt: 1 };
+  const business = { id: "business", title: "Negócio", userId: "owner", description: "", contacts: [{ number: "22999990000", isWhatsapp: true }], activityAreas: [{ categoryId: "c", subcategoryId: "s" }], createdAt: 1, updatedAt: 1 };
   const ad = { id: "ad", title: "Anúncio", slug: "anuncio", businessId: "business", published: true, hidden: false };
   const sent: string[] = [];
   const notices = module.createBusinessOfferNotices({
     now: () => 1,
+    activityAreas: { isActive: async () => true },
     progress: { assess: async () => [{ businessId: "business", hasWhatsapp: true, hasPublishedAd: true, validReferrals: 1, points: 10, balance: 10 }] },
     deliver: async (message) => {
       sent.push(message.to);

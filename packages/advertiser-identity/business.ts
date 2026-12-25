@@ -29,6 +29,7 @@ import {
 
 export {
   BusinessCatalogCursorError,
+  isPublicCatalogCandidate,
   normalizeBusinessName,
 } from "./lib/businessCatalogRules";
 export type {

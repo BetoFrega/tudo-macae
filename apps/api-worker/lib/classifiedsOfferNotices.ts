@@ -8,6 +8,7 @@ import type { AdvertiserProfileData } from "@tudomacae/advertiser-identity/model
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import type { BusinessClaimMail } from "./businessClaimMail";
 import { offerNoticeMail } from "./businessOfferNoticeMail";
+import { activityAreaActive } from "./db/classifiedsSupport";
 import { afterResponse, type MailDelivery, type WaitUntil } from "./afterResponse";
 import type { ClassifiedsActor } from "./classifiedsCapabilities";
 import { createClassifiedsOfferNoticeStore, type ContactableAccounts } from "./db/classifiedsOfferNotices";
@@ -55,6 +56,7 @@ export function createClassifiedsOfferNotices(dependencies: {
     return createBusinessOfferNotices({
       store: createClassifiedsOfferNoticeStore({ persistence: dependencies.persistence, database: database(), accounts }),
       progress: dependencies.progress, now: dependencies.now,
+      activityAreas: { isActive: area => activityAreaActive(dependencies.persistence, area) },
       deliver: message => sendMail(offerNoticeMail(message, publicOrigin), { afterResponse: dependencies.waitUntil !== undefined }).then(
         () => "accepted" as const,
         (error: unknown) => (error instanceof MailDeliveryDeadline ? "uncertain" as const : Promise.reject(error)),

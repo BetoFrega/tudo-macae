@@ -198,13 +198,13 @@ export function createContentReports(dependencies: {
 }) {
   const { store, now } = dependencies;
 
-  /** Content that an administrator kept or restored after this account reported it must not leave again at its request, even before the reports are closed. */
-  async function hideRight(ref: Reference, own: StoredContentReport[], accountId: string): Promise<PreventiveHide | null> {
+  /** When this account first asked for the hide: Infinity if it never did, null if an administrator has since kept or restored the content, which must not leave again at its request, even before the reports are closed. */
+  async function firstHideRequest(ref: Reference, own: StoredContentReport[]): Promise<number | null> {
     const earlier = own.filter(report => report.category === "intimate");
-    if (earlier.length === 0) return { accountId };
+    if (earlier.length === 0) return Infinity;
     if (earlier.some(({ closed }) => closed && closed.outcome !== "removed")) return null;
-    const unlessRestoredSince = Math.min(...earlier.map(({ createdAt }) => createdAt));
-    return await store.restoredSince(ref, unlessRestoredSince) ? null : { accountId, unlessRestoredSince };
+    const since = Math.min(...earlier.map(({ createdAt }) => createdAt));
+    return await store.restoredSince(ref, since) ? null : since;
   }
 
   /** What this account's earlier reports of the content allow the next one to do. */
@@ -212,7 +212,7 @@ export function createContentReports(dependencies: {
     const own = accountId ? (await store.ofTarget(ref)).filter(report => report.reporter?.accountId === accountId) : [];
     // The first report may have hidden the content without its answer arriving, and the person then corrects what they wrote.
     const reportable: ReportedContentState[] = own.some(report => !report.closed) ? ["visible", "hidden"] : ["visible"];
-    return { hides: accountId !== undefined && category === "intimate" ? await hideRight(ref, own, accountId) : null, reportable };
+    return { requestedAt: accountId !== undefined && category === "intimate" ? await firstHideRequest(ref, own) : null, reportable };
   }
 
   async function admit(accountId: string | undefined) {
@@ -225,18 +225,20 @@ export function createContentReports(dependencies: {
     const ref = { kind, id };
     const accountId = reporter?.accountId;
     await admit(accountId);
-    const { hides, reportable } = await rights(ref, category, accountId);
-    let title = "";
+    const { requestedAt, reportable } = await rights(ref, category, accountId);
+    let created: ContentReport | undefined;
     const repeated = await store.submit(ref, submissionId, (target) => {
       if (!target || target.personal || !reportable.includes(reportedContentState(target))) throw new ModerationError("not-found");
-      title = target.title;
-      return { targetKind: kind, targetId: id, title, category, text, createdAt: now(), ...(reporter ? { reporter } : {}) };
+      return created = { targetKind: kind, targetId: id, title: target.title, category, text, createdAt: now(), ...(reporter ? { reporter } : {}) };
     });
     if (repeated && !isSameReport(repeated, value, accountId)) throw new ModerationError("changed");
-    const hide = hides && await dependencies.hide(ref, hides);
+    const { title, createdAt } = repeated ?? created!;
+    const hides = accountId !== undefined && requestedAt !== null;
+    // An administrator may restore the content between the report's commit and the hide's.
+    const hide = hides ? await dependencies.hide(ref, { accountId, unlessRestoredSince: Math.min(requestedAt, createdAt) }) : null;
     const hidden = hide === "decided" ? null : hide;
     // A repeat means that the first answer never arrived, and its notices may have been lost with it: a second e-mail costs less than none.
-    await dependencies.notify(receivedNotices({ ...ref, title: repeated?.title ?? title }, category, accountId, { hidden: hidden !== null, ...(hides && !hide ? { hideFailed: true } : {}) }));
+    await dependencies.notify(receivedNotices({ ...ref, title }, category, accountId, { hidden: hidden !== null, ...(hides && !hide ? { hideFailed: true } : {}) }));
     return { hidden };
   }
 

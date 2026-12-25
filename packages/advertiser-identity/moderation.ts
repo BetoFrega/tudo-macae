@@ -92,7 +92,7 @@ export interface PreventiveHide {
   /** Who reported; a decision to keep the content on the site answers every report of the account. */
   accountId: string;
   /** When the account first asked for the hide. */
-  unlessRestoredSince?: number;
+  unlessRestoredSince: number;
 }
 /** `moderation: null` shows the content again. */
 export interface ModerationChange { moderation: ModerationHide | null; audit: ModerationAudit }

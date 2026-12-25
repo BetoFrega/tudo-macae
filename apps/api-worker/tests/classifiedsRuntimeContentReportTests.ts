@@ -211,13 +211,16 @@ async function reportWhile(decide: () => Promise<unknown>, report: object) {
   return { ...await reader.write("reports.submitIdentified", report) as { hidden: unknown }, mails };
 }
 
-test("a restoration that lands while the same account reports again is not undone", async () => {
+test.each(["first", "second"])("a restoration that lands during an account's %s report is not undone", async (turn) => {
   await save(profile(), category("category"));
   const { reader, admin } = await compose();
   const intimate = () => ({ submissionId: crypto.randomUUID(), ...content, category: "intimate", name: "Ana", text: "Sou eu na foto" });
-  await reader.write("reports.submitIdentified", intimate());
-  const restore = () => admin.write("moderation.restore", { ...content, reason: "A imagem não é íntima" });
-  expect(await reportWhile(restore, { ...intimate(), text: "Sou eu, de novo" })).toMatchObject({ hidden: null });
+  if (turn === "second") await reader.write("reports.submitIdentified", intimate());
+  const restore = async () => {
+    if (turn === "first") await admin.write("moderation.hide", { ...content, rule: "adult", reason: "Cautela" });
+    await admin.write("moderation.restore", { ...content, reason: "Não íntima" });
+  };
+  expect(await reportWhile(restore, intimate())).toMatchObject({ hidden: null });
   expect((await admin.read("reports.open", null) as Queue)[0]).toMatchObject({ state: "visible" });
 });
 

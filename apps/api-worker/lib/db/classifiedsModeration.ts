@@ -112,7 +112,7 @@ export function createClassifiedsModerationStore(persistence: ClassifiedsPersist
 async function decidedAgainst(tx: Transaction, { kind, id }: { kind: ModerationTargetKind; id: string }, { accountId, unlessRestoredSince }: PreventiveHide) {
   const [kept, restored] = await Promise.all([
     tx.page({ kind: "audit", namespace: contentReportNamespace, auditedContent: { kind, id }, keptIntimateReportsOf: accountId, limit: 1 }),
-    unlessRestoredSince !== undefined && restoredSince(tx, { kind, id }, unlessRestoredSince),
+    restoredSince(tx, { kind, id }, unlessRestoredSince),
   ]);
   return kept.items.length > 0 || restored;
 }

@@ -17,17 +17,23 @@ function CreationIntegration({ children, surface, returnFocusTargetId, pagePrevi
   const { afterSessionRead } = useAuth();
   const { openLoginModal } = useLoginModal();
   const previewReleased = useRef(false);
+  const releasedAtClick = useRef(false);
   useEffect(() => {
     // React sends the page a thenable without `catch`; an interrupted page load rejects it.
     void Promise.resolve(pagePreview).catch(() => false).then(released => previewReleased.current = released === true);
   }, [pagePreview]);
+  /** The click decides where a visitor goes, even when the release answers before the session does. */
+  function actAfterSessionRead(action: (signedIn: boolean) => void) {
+    releasedAtClick.current = previewReleased.current;
+    afterSessionRead(action);
+  }
   function requestSignIn(continuation: () => void) {
-    if (previewReleased.current) router.push(businessPagePreviewPath(surface));
+    if (releasedAtClick.current) router.push(businessPagePreviewPath(surface));
     else openLoginModal(continuation, undefined, "create-business", returnFocusTargetId ? document.getElementById(returnFocusTargetId) : undefined);
   }
   return (
     <IdentityIntegration commands={{ creationCta: {
-      afterSessionRead,
+      afterSessionRead: actAfterSessionRead,
       navigate: path => router.push(path),
       requestSignIn,
     } }}

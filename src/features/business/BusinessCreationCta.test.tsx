@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import { AuthContext, type AuthContextType } from "@/features/authentication/AuthContext";
@@ -123,6 +123,17 @@ test.each([
 ])("with the page preview %s, a visitor is asked for the account", async (_state, answer) => {
   renderCta({}, promiseSentByReact(answer));
   await userEvent.click(screen.getByRole("button", { name: "Cadastre seu negócio ou serviço" }));
+  expect(mocks.openLoginModal).toHaveBeenCalledOnce();
+  expect(mocks.push).not.toHaveBeenCalled();
+});
+
+test("a release that answers after the click, while the session is still read, does not change where the visitor goes", async () => {
+  let release: (answer: boolean) => void = () => undefined;
+  let readSession: (signedIn: boolean) => void = () => undefined;
+  renderCta({ afterSessionRead: action => readSession = action }, new Promise(resolve => release = resolve));
+  await userEvent.click(screen.getByRole("button", { name: "Cadastre seu negócio ou serviço" }));
+  await act(async () => release(true));
+  act(() => readSession(false));
   expect(mocks.openLoginModal).toHaveBeenCalledOnce();
   expect(mocks.push).not.toHaveBeenCalled();
 });

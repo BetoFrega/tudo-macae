@@ -120,6 +120,70 @@ test("a page created by an attempt whose answer was lost still gets the photo", 
   expect(window.localStorage.getItem(draftKey)).toBeNull();
 });
 
+/** What this tab sees when another one erases the draft. */
+function eraseElsewhere(notify = true) {
+  window.localStorage.removeItem(draftKey);
+  if (notify) window.dispatchEvent(new StorageEvent("storage"));
+}
+
+test("a photo erased in another tab after it failed to arrive is no longer offered", async () => {
+  mocks.upload.mockResolvedValueOnce({ success: false, error: "Sem conexão." });
+  open({ contacts: [whatsapp], photo });
+  await chooseCakes();
+  await publish();
+  expect(await screen.findByRole("button", { name: "Enviar a foto" })).toBeVisible();
+  act(() => eraseElsewhere());
+  expect(screen.getByRole("heading", { name: "Sua página já está publicada" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Enviar a foto" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("a photo erased in another tab is not sent, even before this tab hears of it", async () => {
+  mocks.upload.mockResolvedValueOnce({ success: false, error: "Sem conexão." });
+  open({ contacts: [whatsapp], photo });
+  await chooseCakes();
+  await publish();
+  await screen.findByRole("button", { name: "Enviar a foto" });
+  eraseElsewhere(false);
+  await userEvent.click(screen.getByRole("button", { name: "Enviar a foto" }));
+  expect(mocks.upload).toHaveBeenCalledOnce();
+  expect(mocks.push).toHaveBeenCalledWith("/minha-conta/perfis/profile/concluido");
+});
+
+test.each([
+  ["the page is created", () => mocks.create.mockImplementationOnce(async () => {
+    eraseElsewhere();
+    return { success: true, profileId: "profile", revision: 1 };
+  }), 0],
+  ["the changed page is read", () => {
+    mocks.upload.mockResolvedValueOnce(conflict);
+    mocks.read.mockImplementationOnce(async () => {
+      eraseElsewhere();
+      return { id: "profile", revision: 2 };
+    });
+  }, 1],
+])("a photo erased in another tab while %s is not sent", async (_moment, arrange, uploads) => {
+  arrange();
+  open({ contacts: [whatsapp], photo });
+  await chooseCakes();
+  await publish();
+  expect(mocks.push).toHaveBeenCalledWith("/minha-conta/perfis/profile/concluido");
+  expect(mocks.upload).toHaveBeenCalledTimes(uploads);
+});
+
+test("a photo without an answer is reported with the upload's id and nothing the person wrote", async () => {
+  mocks.upload.mockRejectedValueOnce(new TypeError("offline"));
+  open({ contacts: [whatsapp], photo });
+  await chooseCakes();
+  await publish();
+  expect(await screen.findByRole("alert")).toHaveTextContent("A foto não foi enviada. Tente de novo.");
+  const uploadId = (mocks.upload.mock.calls[0]![2] as FormData).get("uploadId");
+  expect(mocks.capture).toHaveBeenCalledWith("business_page_preview_publication_failed", {
+    service: "browser", environment: expect.any(String) as string, release: expect.any(String) as string,
+    outcome: "failed", operation: "send_photo", operationId: uploadId, errorType: "TypeError", route: "/crie-sua-pagina/publicar",
+  });
+});
+
 const uploadedTo = () => mocks.upload.mock.calls.map(([, revision]) => revision as number);
 const conflict = { success: false, reason: "conflict", error: "O conteúdo mudou." };
 

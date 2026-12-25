@@ -10,6 +10,7 @@ import { getAdvertiserProfile } from "@/features/advertiser-profile/actions/getA
 import { uploadProfilePhoto } from "@/features/advertiser-profile/actions/uploadProfilePhoto";
 import { notifyAccountReminderChanged } from "@/features/authentication/accountReminderEvents";
 import { isNamed, useNewPageDraft, type NewPageDraft } from "./newPageDraft";
+import { reportPublicationFailure } from "./reportPublicationFailure";
 
 /** A draft that can be published. */
 export type NamedDraft = NewPageDraft & { title: string; id: string };
@@ -33,9 +34,11 @@ export function usePublication(surface: BusinessCreationSurface) {
   const router = useRouter();
   const store = useNewPageDraft();
   // The draft being, or already, published. It holds the screen after the kept one is erased.
-  const [held, setHeld] = useState<{ draft: NamedDraft; notice?: string }>();
+  // `photoNotice` is about the photo still to send and goes away with it.
+  const [held, setHeld] = useState<{ draft: NamedDraft; notice?: string; photoNotice?: string }>();
   const holds = held && (!store.draft || store.draft.id === held.draft.id) ? held : undefined;
-  const draft = holds?.draft ?? namedDraft(store.draft);
+  // The photo is always the kept one: a photo erased in another tab must be neither offered nor sent here.
+  const draft = holds ? { ...holds.draft, photo: store.draft?.photo } : namedDraft(store.draft);
 
   /** What the browser keeps of this draft. Another tab may have erased it and started the next one, which stays. */
   function keptOf(id: string) {
@@ -46,7 +49,7 @@ export function usePublication(surface: BusinessCreationSurface) {
   /** Erases the draft and leaves on screen the page that exists. */
   function settle(settled: NamedDraft, published: Published, notice?: string) {
     if (keptOf(settled.id)) store.discard();
-    setHeld({ draft: { ...settled, photo: undefined, published }, ...(notice ? { notice } : {}) });
+    setHeld({ draft: { ...settled, published }, ...(notice ? { notice } : {}) });
   }
 
   function finish(finished: NamedDraft, published: Published) {
@@ -56,29 +59,35 @@ export function usePublication(surface: BusinessCreationSurface) {
   }
 
   /** The person may have changed the page before sending the photo again. One that already has a photo keeps it. */
-  async function sendToChangedPage(sent: NamedDraft, published: Published, photo: string) {
+  async function sendToChangedPage(sent: NamedDraft, published: Published) {
     const page = await getAdvertiserProfile(published.profileId);
     if (!page) return { published, result: { outcome: "retry" as const, reason: photoNotSent } };
     if (page.photoURL) return { published, result: { outcome: "refused" as const, reason: "A sua página já tem uma foto. Para trocar, toque em “Mudar texto, contato ou foto”." } };
     const current = { ...published, revision: page.revision ?? 1, uploadId: crypto.randomUUID() };
     if (keptOf(sent.id)) store.change({ published: current });
-    return { published: current, result: await uploadKeptPhoto(current, photo) };
+    return { published: current, result: await sendKeptPhoto(sent, current) };
   }
 
-  async function deliverPhoto(sent: NamedDraft, published: Published, photo: string) {
-    const result = await uploadKeptPhoto(published, photo);
+  /** Reads the photo at each attempt, because another tab may have erased it since the last one. */
+  async function sendKeptPhoto(sent: NamedDraft, published: Published): Promise<PhotoDelivery> {
+    const photo = keptOf(sent.id)?.photo;
+    return photo ? uploadPhoto(published, photo) : { outcome: "nothing_to_send" };
+  }
+
+  async function deliverPhoto(sent: NamedDraft, published: Published) {
+    const result = await sendKeptPhoto(sent, published);
     if (result.outcome !== "page_changed") return { published, result };
-    return sendToChangedPage(sent, published, photo).catch((error: unknown) => {
-      console.error("New page read failed", { reason: error instanceof Error ? error.name : "unknown" });
+    return sendToChangedPage(sent, published).catch((error: unknown) => {
+      reportPublicationFailure(error, "read_page", sent.id);
       return { published, result };
     });
   }
 
-  async function sendPhoto(sent: NamedDraft, before: Published, photo: string) {
-    const { published, result } = await deliverPhoto(sent, before, photo);
-    if (result.outcome === "sent") return finish(sent, published);
+  async function sendPhoto(sent: NamedDraft, before: Published) {
+    const { published, result } = await deliverPhoto(sent, before);
+    if (result.outcome === "sent" || result.outcome === "nothing_to_send") return finish(sent, published);
     if (result.outcome === "refused") return settle(sent, published, published.withEarlierAnswers ? `${earlierAnswersNotice} ${result.reason}` : result.reason);
-    setHeld({ draft: { ...sent, published }, notice: result.reason });
+    setHeld({ draft: { ...sent, published }, photoNotice: result.reason, ...(published.withEarlierAnswers ? { notice: earlierAnswersNotice } : {}) });
   }
 
   /** The same publication answers in every tab that sent it; only the first one to record it reports it. */
@@ -88,7 +97,7 @@ export function usePublication(surface: BusinessCreationSurface) {
     if (!kept) return published;
     if (kept.published) return kept.published;
     store.change({ published });
-    reportPublished(page.profileId, { surface, hasPhoto: Boolean(created.photo) });
+    reportPublished(page.profileId, { surface, hasPhoto: Boolean(kept.photo) });
     return published;
   }
 
@@ -99,12 +108,10 @@ export function usePublication(surface: BusinessCreationSurface) {
       throw error;
     });
     notifyAccountReminderChanged();
-    const published = record(sent, page);
-    if (sent.photo) await sendPhoto(sent, published, sent.photo);
-    else finish(sent, published);
+    await sendPhoto(sent, record(sent, page));
   }
 
-  return { draft, notice: holds?.notice, publish, sendPhoto, finish };
+  return { draft, notice: draft?.photo ? holds?.photoNotice : holds?.notice, publish, sendPhoto, finish };
 }
 
 async function createPage(form: FormData): Promise<CreatedPage> {
@@ -121,10 +128,10 @@ function reportPublished(businessId: string, { surface, hasPhoto }: { surface: B
   posthog.capture(event.name, event.properties);
 }
 
-type PhotoDelivery = { outcome: "sent" } | { outcome: "retry" | "refused" | "page_changed"; reason: string };
+type PhotoDelivery = { outcome: "sent" } | { outcome: "nothing_to_send" } | { outcome: "retry" | "refused" | "page_changed"; reason: string };
 
 /** The upload id stays with the draft, so sending again after a lost answer does not send a second photo. */
-async function uploadKeptPhoto({ profileId, revision, uploadId }: Published, photo: string): Promise<PhotoDelivery> {
+async function uploadPhoto({ profileId, revision, uploadId }: Published, photo: string): Promise<PhotoDelivery> {
   const bytes = Uint8Array.from(atob(photo.slice(photo.indexOf(",") + 1)), character => character.charCodeAt(0));
   const form = new FormData();
   form.append("photo", new File([bytes], "foto.jpg", { type: "image/jpeg" }));
@@ -136,7 +143,7 @@ async function uploadKeptPhoto({ profileId, revision, uploadId }: Published, pho
     return { outcome: result.reason === "invalid_photo" ? "refused" : "retry", reason: `A foto não foi enviada: ${result.error}` };
   }
   catch (error) {
-    console.error("New page photo upload failed", { reason: error instanceof Error ? error.name : "unknown" });
+    reportPublicationFailure(error, "send_photo", uploadId);
     return { outcome: "retry", reason: photoNotSent };
   }
 }

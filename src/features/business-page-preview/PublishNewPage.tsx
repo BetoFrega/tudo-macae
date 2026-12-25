@@ -12,6 +12,7 @@ import { CreatedPage } from "./CreatedPage";
 import type { NewPageDraft } from "./newPageDraft";
 import { phoneAnswer } from "./phoneAnswer";
 import { PhoneField } from "./PhoneField";
+import { reportPublicationFailure } from "./reportPublicationFailure";
 import { usePublication, type NamedDraft } from "./usePublication";
 
 interface PublishNewPageProps {
@@ -42,7 +43,7 @@ function KeptPage(props: PublishNewPageProps) {
   // Each draft starts its own form.
   if (!published) return <PublicationForm key={draft.id} {...props} draft={draft} publish={publish} />;
   if (!photo) return <CreatedPage id={published.profileId} notice={notice} />;
-  return <CreatedPage id={published.profileId} notice={notice ?? "Falta enviar a sua foto."} photo={{ send: () => sendPhoto(draft, published, photo), skip: () => finish(draft, published) }} />;
+  return <CreatedPage id={published.profileId} notice={notice ?? "Falta enviar a sua foto."} photo={{ send: () => sendPhoto(draft, published), skip: () => finish(draft, published) }} />;
 }
 
 function keptContact(draft: NewPageDraft) {
@@ -86,7 +87,7 @@ function PublicationForm({ categories, draft, publish }: PublishNewPageProps & {
       await publish(draft, publicationData(draft, { area, contact }));
     }
     catch (error) {
-      console.error("New page publication failed", { reason: error instanceof Error ? error.name : "unknown" });
+      reportPublicationFailure(error, "create_page", draft.id);
       setProblem("technical");
     }
     finally {

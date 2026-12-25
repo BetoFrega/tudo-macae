@@ -2,6 +2,7 @@ import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { expect, test } from "../_helpers/fixtures/readonly-category-test";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
+import { expectSelectListFits } from "../_helpers/expectSelectListFits";
 import { click, waitForHydration } from "../_helpers/click";
 import { createProfileFixture, listProfileFixtures } from "../_helpers/advertiser-profile/profileFixtures";
 import { deleteProfileFixture } from "../../_helpers/auth/db/deleteFixtureDocuments";
@@ -82,16 +83,7 @@ test.describe("Edit Ad Permissions", () => {
     await expect(contactLink).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("single-profile-ad-contact-mobile.png"), fullPage: true });
     await expectEnlargedTextFits(page, [320, 390], async (width) => {
-      for (const name of ["Categoria", "Subcategoria"]) {
-        await click(pageObject(page).getByRole("combobox", { name, exact: true }));
-        const list = pageObject(page).getByRole("listbox");
-        await expect.poll(async () => {
-          const box = (await list.boundingBox())!;
-          return box.x >= 0 && box.x + box.width <= width;
-        }, `${name} list at ${width}px`).toBe(true);
-        await page.keyboard.press("Escape");
-        await expect(list).toBeHidden();
-      }
+      for (const name of ["Categoria", "Subcategoria"]) await expectSelectListFits(page, name, width);
     });
 
     const editedTitle = `Anúncio revisado ${makeRandomString()}`;

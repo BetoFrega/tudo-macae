@@ -226,6 +226,10 @@ For a focused diagnosis use `playwright.harness.config.ts` or
 `playwright.harness-app.config.ts`. For JSON timing evidence use a distinct
 `PLAYWRIGHT_JSON_OUTPUT_NAME` for each invocation so reports do not overwrite.
 
+Runs that overlap keep their own traces and attachments, in
+`tests/e2e/test-results/run-<pid>/`; a new run removes the directories of the runs
+that ended. The HTML report is shared: the last run to finish replaces it.
+
 ## E2E log budget
 
 The ordinary console shows lifecycle milestones, Playwright progress and actionable

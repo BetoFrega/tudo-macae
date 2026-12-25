@@ -13,6 +13,7 @@ import {
   spawnProcessGroup,
 } from "../../../bin/processGroup.ts";
 import { playwrightProcessEnvironment } from "./playwrightProcessEnvironment.ts";
+import { prepareRunOutput } from "./runOutput.ts";
 
 process.chdir(repositoryRoot);
 
@@ -84,10 +85,13 @@ function sink(writeConsole) {
 const stdout = sink(chunk => write(process.stdout, chunk));
 const stderr = sink(chunk => write(process.stderr, chunk));
 
+const resultsDirectory = "tests/e2e/test-results";
+mkdirSync(resultsDirectory, { recursive: true });
 const group = spawnProcessGroup(process.execPath, [
   createRequire(import.meta.url).resolve("@playwright/test/cli"),
   "test",
   "--config=tests/e2e/playwright.config.ts",
+  `--output=${prepareRunOutput(resultsDirectory)}`,
   ...runnerArguments,
 ], {
   env: playwrightProcessEnvironment(),

@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import { publicImageDeviceSizes } from "@tudomacae/public-image-delivery/contract";
 const mocks = vi.hoisted(() => ({ page: vi.fn() }));
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("@/packages/editorial/publicBlogProduction", () => ({ readPublicBlogPage: mocks.page }));
@@ -30,6 +31,40 @@ test("only the first image, on whichever card has one, loads eagerly and every c
   const html = renderToStaticMarkup(await BlogPage({ searchParams: Promise.resolve({}) }));
   expect(html).toContain("data-alt=\"first\" data-loading=\"eager\" data-sizes=\"(min-width: 1536px) 483px");
   expect(html).toContain("data-alt=\"second\" data-sizes=\"(min-width: 1536px) 483px");
-  // The browser takes the first entry that matches, so the dense phone's comes after every breakpoint and before the full width.
-  expect(html).toContain("(min-width: 640px) 290px, (min-resolution: 2.5dppx) calc((100vw - 2rem) * 0.69), calc(100vw - 2rem)\"");
+});
+
+interface Screen {
+  /** Viewport width in CSS pixels, after page zoom. */
+  viewport: number;
+  /** Device pixels per CSS pixel, after page zoom. */
+  density: number;
+  pointer: "coarse" | "fine";
+}
+
+/** The cover width a browser takes on that screen: the first `sizes` entry that matches, then the first wide enough candidate. */
+function coverWidth(sizes: string, { viewport, density, pointer }: Screen) {
+  const matches = ([, feature, value]: RegExpMatchArray) => ({
+    "min-width": viewport >= Number.parseFloat(value!),
+    "max-width": viewport <= Number.parseFloat(value!),
+    "min-resolution": density >= Number.parseFloat(value!),
+    "pointer": pointer === value,
+  })[feature!];
+  const entry = sizes.split(", ").find(size => Array.from(size.matchAll(/\(([a-z-]+): ([^)]+)\)/gu)).every(matches))!;
+  const card = viewport - 32;
+  const length = entry.endsWith("calc((100vw - 2rem) * 0.69)") ? card * 0.69 : entry.endsWith("calc(100vw - 2rem)") ? card : Number.parseFloat(entry.split(") ").at(-1)!);
+  return publicImageDeviceSizes.find(candidate => candidate >= length * density);
+}
+
+test.each<[string, Screen, number]>([
+  ["a 390 px phone at density 3", { viewport: 390, density: 3, pointer: "coarse" }, 750],
+  ["a 412 px phone at density 2.625", { viewport: 412, density: 2.625, pointer: "coarse" }, 750],
+  ["a 430 px phone at density 3", { viewport: 430, density: 3, pointer: "coarse" }, 828],
+  ["a phone at density 2", { viewport: 390, density: 2, pointer: "coarse" }, 750],
+  ["a density 2 desktop at 150% zoom", { viewport: 500, density: 3, pointer: "fine" }, 1920],
+  ["a density 2 desktop at 200% zoom", { viewport: 375, density: 4, pointer: "fine" }, 1920],
+  ["a density 2 tablet at 150% zoom", { viewport: 547, density: 3, pointer: "coarse" }, 1920],
+])("%s requests a cover as wide as its screen calls for", async (_, size, expected) => {
+  mocks.page.mockResolvedValue({ items: [{ id: "first", title: "first", slug: "first", lead: { id: "lead", alt: "first", caption: "", credit: "" } }] });
+  const html = renderToStaticMarkup(await BlogPage({ searchParams: Promise.resolve({}) }));
+  expect(coverWidth(/data-sizes="([^"]+)"/u.exec(html)![1]!, size)).toBe(expected);
 });

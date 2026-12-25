@@ -137,6 +137,7 @@ export function ModerationPanel({ kind, id, moderation, canHide, hasOwner, busin
             key={decision.value}
             type="button"
             variant={decision.variant}
+            wrap
             className="min-h-11"
             disabled={pending !== undefined}
             onClick={() => decide(decision)}

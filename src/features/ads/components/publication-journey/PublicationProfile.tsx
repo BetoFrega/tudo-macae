@@ -25,7 +25,7 @@ function ProfileSummary({ journey, onEdit }: { journey: Journey; onEdit: () => v
       <p className="text-sm">{journey.profile?.contacts?.map(c => c.number).join(" · ")}</p>
       <div className="flex flex-wrap gap-3">
         <Button type="button" onClick={() => journey.goTo("publication")}>Continuar</Button>
-        <Button type="button" variant="outline" onClick={onEdit}>
+        <Button type="button" variant="outline" wrap onClick={onEdit}>
           Editar perfil
         </Button>
       </div>
@@ -130,15 +130,15 @@ export function PublicationProfile({ journey }: { journey: Journey }) {
             Este número tem WhatsApp
           </label>
           {contacts.length > 1 && (
-            <Button type="button" variant="ghost" onClick={() => setContacts(contacts.filter((_, i) => i !== index))}>
+            <Button type="button" variant="ghost" wrap onClick={() => setContacts(contacts.filter((_, i) => i !== index))}>
               {`Remover telefone ${index + 1}`}
             </Button>
           )}
         </div>
       ))}
-      {contacts.length < 3 && <Button type="button" variant="outline" onClick={() => setContacts([...contacts, { number: "", isWhatsapp: false }])}>Adicionar telefone</Button>}
+      {contacts.length < 3 && <Button type="button" variant="outline" wrap onClick={() => setContacts([...contacts, { number: "", isWhatsapp: false }])}>Adicionar telefone</Button>}
       <ActivityAreaSuggestion suggestion={activityArea} />
-      <div><Button type="submit">{journey.busy ? "Salvando..." : profile ? "Salvar perfil" : "Criar perfil"}</Button></div>
+      <div><Button type="submit" wrap>{journey.busy ? "Salvando..." : profile ? "Salvar perfil" : "Criar perfil"}</Button></div>
     </form>
   );
 }

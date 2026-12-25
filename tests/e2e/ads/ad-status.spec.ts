@@ -37,8 +37,8 @@ test.describe("Ad Status Management", () => {
       });
       await page.waitForURL(/anuncio\/\w+\/[\w-]+$/);
 
-      await expect(pageObject(page).getByRole("heading", { name: adTitle }).filter({ visible: true })).toBeVisible();
-      await expect(pageObject(page).getByText(adText).filter({ visible: true })).toBeVisible();
+      await expect(pageObject(page).getByRole("heading", { name: adTitle })).toBeVisible();
+      await expect(pageObject(page).getByText(adText)).toBeVisible();
       await expect(pageObject(page).getByText("Este anúncio está pausado e pode não ter mais validade.")).toHaveCount(0);
       const sharing = pageObject(page).getByRole("region", {
         name: "Compartilhar conteúdo",
@@ -53,7 +53,7 @@ test.describe("Ad Status Management", () => {
       await verifyPublicContentShareReflow(
         page,
         sharing,
-        pageObject(page).getByRole("heading", { name: adTitle }).filter({ visible: true }),
+        pageObject(page).getByRole("heading", { name: adTitle }),
         testInfo,
         "ad",
         false,
@@ -74,8 +74,7 @@ test.describe("Ad Status Management", () => {
       await authentication.login(userCredentials);
     });
 
-    const visibleListingTitle = pageObject(page).getByRole("heading", { name: adFixture.title, level: 3 })
-      .filter({ visible: true });
+    const visibleListingTitle = pageObject(page).getByRole("heading", { name: adFixture.title, level: 3 });
 
     await test.step("Aquecer a listagem com o anúncio ativo", async () => {
       await storeCategoriesPage.gotoCategory(
@@ -93,11 +92,11 @@ test.describe("Ad Status Management", () => {
       await expect(pausedAdCard).toBeVisible();
 
       // Filter active only
-      await click(pageObject(page).getByRole("button", { name: /Ativos/ }).filter({ visible: true }));
+      await click(pageObject(page).getByRole("button", { name: /Ativos/ }));
       await expect(pausedAdCard).not.toBeVisible();
 
       // Filter paused only
-      await click(pageObject(page).getByRole("button", { name: /Pausados/ }).filter({ visible: true }));
+      await click(pageObject(page).getByRole("button", { name: /Pausados/ }));
       await expect(adCard).not.toBeVisible();
       await expect(pausedAdCard).toBeVisible();
     });
@@ -107,13 +106,13 @@ test.describe("Ad Status Management", () => {
       await page.goto("/minha-conta/anuncios");
 
       // Click "Todos" filter to ensure we're showing all ads
-      await click(pageObject(page).getByRole("button", { name: /Todos/ }).filter({ visible: true }));
+      await click(pageObject(page).getByRole("button", { name: /Todos/ }));
 
       const adCard = myAdsPage.card(adFixture.title);
       await expect(adCard).toBeVisible({ timeout: 10000 });
 
       await click(adCard.getByRole("button", { name: "Abrir menu" }));
-      await click(pageObject(page).getByRole("menuitem", { name: "Pausar" }).filter({ visible: true }));
+      await click(pageObject(page).getByRole("menuitem", { name: "Pausar" }));
 
       await expect(
         adCard.getByText("Pausado", { exact: true }),
@@ -135,7 +134,7 @@ test.describe("Ad Status Management", () => {
 
     await test.step("Verificar visibilidade pública - anúncio pausado não aparece", async () => {
       await page.goto("/");
-      await expect(pageObject(page).getByText(pausedAdFixture.title).filter({ visible: true })).not.toBeVisible();
+      await expect(pageObject(page).getByText(pausedAdFixture.title)).not.toBeVisible();
     });
 
     await test.step("Verificar aviso de pausado na página do anúncio", async () => {
@@ -143,11 +142,10 @@ test.describe("Ad Status Management", () => {
       await page.goto(adUrl);
 
       await expect(
-        pageObject(page).getByText("Este anúncio está pausado e pode não ter mais validade.")
-          .filter({ visible: true }),
+        pageObject(page).getByText("Este anúncio está pausado e pode não ter mais validade."),
       ).toBeVisible();
       await expect(
-        pageObject(page).getByText(pausedAdFixture.text).filter({ visible: true }),
+        pageObject(page).getByText(pausedAdFixture.text),
       ).toBeVisible();
       await expect(
         pageObject(page).getByRole("region", {
@@ -173,17 +171,17 @@ test.describe("Ad Status Management", () => {
     });
 
     await test.step("Verificar toggle de status visível e ativo", async () => {
-      await expect(pageObject(page).getByText("Anúncio Ativo").filter({ visible: true })).toBeVisible();
-      const statusSwitch = pageObject(page).getByRole("switch").filter({ visible: true });
+      await expect(pageObject(page).getByText("Anúncio Ativo")).toBeVisible();
+      const statusSwitch = pageObject(page).getByRole("switch");
       await expect(statusSwitch).toBeVisible();
       await expect(statusSwitch).toBeChecked();
     });
 
     await test.step("Desativar anúncio e salvar", async () => {
-      const statusSwitch = pageObject(page).getByRole("switch").filter({ visible: true });
+      const statusSwitch = pageObject(page).getByRole("switch");
       await click(statusSwitch);
       await expect(statusSwitch).not.toBeChecked();
-      await click(pageObject(page).getByRole("button", { name: "Salvar Alterações" }).filter({ visible: true }));
+      await click(pageObject(page).getByRole("button", { name: "Salvar Alterações" }));
       await page.waitForURL(`/anuncio/${adFixture.id}/${adFixture.slug}`);
     });
 

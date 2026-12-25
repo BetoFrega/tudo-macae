@@ -14,6 +14,39 @@ import {
 
 export const metadata: Metadata = { title: "Painel administrativo | Tudo Macaé" };
 
+const adminSections = [
+  {
+    title: "Categorias",
+    description: "Gerencie as categorias e subcategorias do sistema.",
+    href: "/admin/categorias",
+    linkText: "Gerenciar Categorias",
+  },
+  {
+    title: "Usuários",
+    description: "Visualize todos os usuários cadastrados no sistema.",
+    href: "/admin/usuarios",
+    linkText: "Ver Usuários",
+  },
+  {
+    title: "Anúncios",
+    description: "Visualize todos os anúncios da plataforma, incluindo pausados.",
+    href: "/admin/anuncios",
+    linkText: "Ver Anúncios",
+  },
+  {
+    title: "Perfis de Anunciantes",
+    description: "Visualize e edite todos os perfis de anunciantes do sistema.",
+    href: "/admin/perfis",
+    linkText: "Ver Perfis",
+  },
+  {
+    title: "Acervo de Mídia",
+    description: "Cadastre mídias e edite as que já estão no acervo.",
+    href: "/admin/midias",
+    linkText: "Ver Acervo",
+  },
+];
+
 export default function AdminPage() {
   return (
     <div className="space-y-6">
@@ -26,71 +59,19 @@ export default function AdminPage() {
         lg:grid-cols-3
       `}
       >
-        <Card>
-          <CardHeader>
-            <CardTitle>Categorias</CardTitle>
-            <CardDescription>
-              Gerencie as categorias e subcategorias do sistema.
-            </CardDescription>
-          </CardHeader>
-          <CardFooter>
-            <Button asChild wrap>
-              <Link href="/admin/categorias">Gerenciar Categorias</Link>
-            </Button>
-          </CardFooter>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Usuários</CardTitle>
-            <CardDescription>
-              Visualize todos os usuários cadastrados no sistema.
-            </CardDescription>
-          </CardHeader>
-          <CardFooter>
-            <Button asChild wrap>
-              <Link href="/admin/usuarios">Ver Usuários</Link>
-            </Button>
-          </CardFooter>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Anúncios</CardTitle>
-            <CardDescription>
-              Visualize todos os anúncios da plataforma, incluindo pausados.
-            </CardDescription>
-          </CardHeader>
-          <CardFooter>
-            <Button asChild wrap>
-              <Link href="/admin/anuncios">Ver Anúncios</Link>
-            </Button>
-          </CardFooter>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Perfis de Anunciantes</CardTitle>
-            <CardDescription>
-              Visualize e edite todos os perfis de anunciantes do sistema.
-            </CardDescription>
-          </CardHeader>
-          <CardFooter>
-            <Button asChild wrap>
-              <Link href="/admin/perfis">Ver Perfis</Link>
-            </Button>
-          </CardFooter>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Acervo de Mídia</CardTitle>
-            <CardDescription>
-              Cadastre mídias e edite as que já estão no acervo.
-            </CardDescription>
-          </CardHeader>
-          <CardFooter>
-            <Button asChild wrap>
-              <Link href="/admin/midias">Ver Acervo</Link>
-            </Button>
-          </CardFooter>
-        </Card>
+        {adminSections.map(section => (
+          <Card key={section.href}>
+            <CardHeader>
+              <CardTitle>{section.title}</CardTitle>
+              <CardDescription>{section.description}</CardDescription>
+            </CardHeader>
+            <CardFooter>
+              <Button asChild wrap>
+                <Link href={section.href}>{section.linkText}</Link>
+              </Button>
+            </CardFooter>
+          </Card>
+        ))}
       </div>
     </div>
   );

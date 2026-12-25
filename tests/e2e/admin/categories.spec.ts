@@ -35,11 +35,23 @@ test.describe("Admin Categories", () => {
       await expect(
         adminCategoriesPage.getCategoryHeading(categoryName),
       ).toBeVisible();
-      await expectEnlargedTextFits(adminCategoriesPage.page, [320, 390], async () => {
+      await expectEnlargedTextFits(adminCategoriesPage.page, [320, 390], async (width) => {
         await click(pageObject(adminCategoriesPage.page).getByRole("button", { name: "Recriar categorias iniciais" }));
         const dialog = pageObject(adminCategoriesPage.page).getByRole("dialog");
         await expect(dialog).toBeFocused();
-        expect(await dialog.evaluate(element => element.scrollTop)).toBe(0);
+        await expect.poll(() => dialog.evaluate(element => element.scrollWidth - element.clientWidth), `${width}px dialog`).toBeLessThanOrEqual(0);
+        await expect.poll(() => adminCategoriesPage.page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}px page with the dialog open`).toBeLessThanOrEqual(0);
+        for (const [key, names] of [
+          ["Shift+Tab", ["Fechar", "Recriar categorias", "Cancelar", "Fechar"]],
+          ["Tab", ["Cancelar", "Recriar categorias", "Fechar"]],
+        ] as const) {
+          for (const name of names) {
+            await adminCategoriesPage.page.keyboard.press(key);
+            const control = dialog.getByRole("button", { name });
+            await expect(control).toBeFocused();
+            await expect(control).toBeInViewport({ ratio: 1 });
+          }
+        }
         await adminCategoriesPage.page.keyboard.press("Escape");
         await expect(dialog).toBeHidden();
       });

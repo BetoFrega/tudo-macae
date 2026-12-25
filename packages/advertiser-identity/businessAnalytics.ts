@@ -73,6 +73,35 @@ export function businessActivityEvent(input: SourceInput & {
   } as const;
 }
 
+/** One event per search: neither the typed text nor each refinement is reported. */
+export function businessMuralSearchedEvent() {
+  return { name: "business_mural_searched", properties: { source_surface: "home" } } as const;
+}
+
+/** `subcategoryId` marks a nearby type chosen after a search without results. */
+export function businessMuralFilteredEvent(input: { categoryId?: string; subcategoryId?: string }) {
+  return {
+    name: "business_mural_filtered",
+    properties: {
+      source_surface: "home",
+      ...(input.categoryId ? { category_id: input.categoryId } : {}),
+      ...(input.subcategoryId ? { subcategory_id: input.subcategoryId } : {}),
+    },
+  } as const;
+}
+
+/** `outcome` never carries the typed name: only the listed page a person claims, by id. */
+export function businessExistingPageNoticeEvent(input: SourceInput & { matchCount: number; outcome: "shown" | "continued" } | SourceInput & { matchCount: number; outcome: "claimed"; businessId: string }) {
+  return {
+    name: `business_existing_page_notice_${input.outcome}`,
+    properties: {
+      source_surface: input.source,
+      match_count: input.matchCount,
+      ...(input.outcome === "claimed" ? { business_id: input.businessId } : {}),
+    },
+  } as const;
+}
+
 /** The steps of "Esta página é sua?": opened it, saw how the page can look, and went on to the claim. Never carries what the person wrote. */
 export function businessClaimPreviewEvent(input: SourceInput & { businessId: string; step: "opened" | "improved_viewed" } | SourceInput & { businessId: string; step: "claim_followed"; hasDraft: boolean }) {
   return {
@@ -82,6 +111,13 @@ export function businessClaimPreviewEvent(input: SourceInput & { businessId: str
       business_id: input.businessId,
       ...(input.step === "claim_followed" ? { has_draft: input.hasDraft } : {}),
     },
+  } as const;
+}
+
+export function businessExistingPageCheckFailedEvent(input: SourceInput & { failure: "timeout" | "request" }) {
+  return {
+    name: "business_existing_page_check_failed",
+    properties: { source_surface: input.source, failure: input.failure },
   } as const;
 }
 

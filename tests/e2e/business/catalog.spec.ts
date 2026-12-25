@@ -55,7 +55,7 @@ test("visitante encontra Negócios por categoria em páginas limitadas", async (
     const discoveryHeading = pageObject(page).getByRole("heading", {
       name: "Encontre em Macaé",
       exact: true,
-    }).filter({ visible: true });
+    });
     await expect(discoveryHeading).toHaveCount(1);
     const discovery = pageObject(page).locator("section").filter({ has: discoveryHeading });
     await expect(discovery.getByRole("navigation", {

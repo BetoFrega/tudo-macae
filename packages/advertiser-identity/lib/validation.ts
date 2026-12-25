@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { businessNameMaxLength } from "../businessCreation";
 
 export const activityAreaSchema = z.object({
   categoryId: z.string().min(1, "Categoria é obrigatória"),
@@ -48,7 +49,7 @@ export const advertiserProfileRecordSchema = z.object({
   title: z
     .string()
     .min(1, "O nome é obrigatório")
-    .max(100, "O nome deve ter menos de 100 caracteres"),
+    .max(businessNameMaxLength, "O nome deve ter menos de 100 caracteres"),
   description: z
     .string()
     .max(1000, "Descrição deve ter menos de 1000 caracteres")
@@ -97,10 +98,12 @@ export type ClassifyAdvertiserProfileInput = z.infer<
   typeof classifyAdvertiserProfileSchema
 >;
 
+export const minimumNameLength = 3;
+
 export const advertiserProfileFormSchema = z.object({
   title: z
     .string()
-    .min(3, "O nome deve ter pelo menos 3 caracteres")
+    .min(minimumNameLength, `O nome deve ter pelo menos ${minimumNameLength} caracteres`)
     .max(100, "O nome deve ter menos de 100 caracteres"),
   description: z
     .string()

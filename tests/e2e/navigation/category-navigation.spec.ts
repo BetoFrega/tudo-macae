@@ -1,4 +1,5 @@
 import { expect, test } from "../_helpers/fixtures";
+import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 
 test.describe("Category Navigation", () => {
@@ -45,6 +46,12 @@ test.describe("Category Navigation", () => {
         "href",
         "/publicar",
       );
+    });
+
+    await test.step("The way back from an invalid page of ads fits phones with enlarged text", async () => {
+      await page.goto(`/categoria/${category.id}/${category.slug}?adCursor=invalido`);
+      await expect(pageObject(page).getByRole("link", { name: "Primeira página de anúncios" })).toBeVisible();
+      await expectEnlargedTextFits(page, [320, 390]);
     });
 
     await test.step("Direct access to Subcategory SEO URL", async () => {

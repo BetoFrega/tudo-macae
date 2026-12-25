@@ -45,6 +45,10 @@ export function identityTypeCreationChoice(identityTypes: IdentityTypes, profile
   return { enabled: !profileId && creationSource !== "catalog", personalAvailable: identityTypes.personalAvailable };
 }
 
+export function createsBusiness(profileId: string | undefined, creationSource: CreationSource, chosenType: AdvertiserIdentityType | null) {
+  return !profileId && (creationSource === "catalog" || chosenType === "business");
+}
+
 export type ProfileTerminology = "business" | "profile";
 
 /** A form that already knows it describes a business says so; any other says "perfil". */

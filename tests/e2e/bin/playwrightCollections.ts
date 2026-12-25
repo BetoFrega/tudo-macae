@@ -13,4 +13,4 @@ export const harnessTests = [...standaloneHarnessTests, ...applicationHarnessTes
  * Journeys that skip themselves on the Next renderer. The full collection leaves them out there,
  * because Rulark does not count a Rule as Tested when one of its tests was skipped.
  */
-export const vinextOnlyTests = ["**/admin/moderation.spec.ts", "**/business/claim.spec.ts", "**/business/referral.spec.ts"];
+export const vinextOnlyTests = ["**/admin/moderation.spec.ts", "**/business/claim.spec.ts", "**/business/home-mural.spec.ts", "**/business/referral.spec.ts"];

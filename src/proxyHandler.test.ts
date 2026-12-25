@@ -4,7 +4,8 @@ import { createProxy } from "./proxyHandler";
 
 const canonicalLookup = vi.fn(() => Promise.resolve(async () => undefined));
 
-const proxy = createProxy({ canonicalLookup });
+const homeMuralReleased = vi.fn(() => Promise.resolve(false));
+const proxy = createProxy({ canonicalLookup, homeMuralReleased });
 
 function machineRequest(pathname: string) {
   return new NextRequest(`http://localhost${pathname}`, {
@@ -181,5 +182,22 @@ describe("article metadata request transport", () => {
     const response = await proxy(new NextRequest(`http://localhost${pathname}`, { method }));
     expect(response.headers.get("x-middleware-next")).toBe("1");
     expect(response.headers.has("x-middleware-override-headers")).toBe(false);
+  });
+});
+
+describe("Home release", () => {
+  const forwarded = async (pathname: string) => (await proxy(new NextRequest(`http://localhost${pathname}`, { headers: { "x-home-mural": "on" } })))
+    .headers.get("x-middleware-request-x-home-mural");
+
+  test("the proxy decides the home version, never the client", async () => {
+    expect(await forwarded("/")).toBe("off");
+    homeMuralReleased.mockResolvedValueOnce(true);
+    expect(await forwarded("/?busca=bolo")).toBe("on");
+  });
+
+  test("other pages do not wait for the flag", async () => {
+    homeMuralReleased.mockClear();
+    await forwarded("/negocios");
+    expect(homeMuralReleased).not.toHaveBeenCalled();
   });
 });

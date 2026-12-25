@@ -8,6 +8,7 @@ import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@tudom
 import type { usePublicationJourney } from "../../hooks/usePublicationJourney";
 import { MAX_TITLE_LENGTH, MAX_TEXT_LENGTH } from "../../schemas/adFormSchema";
 import { AdFormCategorySelect } from "../form/AdFormCategorySelect";
+import { AdFormCharacterCount } from "../form/AdFormCharacterCount";
 import { AdFormImageSection } from "../form/AdFormImageSection";
 import { JourneyBlock } from "./JourneyBlock";
 
@@ -29,13 +30,12 @@ export function PublicationAdStep({ journey, isProcessingPhoto, photoProcessingM
           name="title"
           render={({ field }) => (
             <FormItem>
-              <div className="flex items-center justify-between gap-4">
+              <div className="
+                flex flex-wrap items-center justify-between gap-x-4
+              "
+              >
                 <FormLabel>Título do anúncio</FormLabel>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {values.title?.length ?? 0}
-                  /
-                  {MAX_TITLE_LENGTH}
-                </span>
+                <AdFormCharacterCount value={field.value} maximum={MAX_TITLE_LENGTH} />
               </div>
               <FormControl><Input {...field} maxLength={MAX_TITLE_LENGTH} placeholder="Ex.: Honda Civic 2020 em ótimo estado" /></FormControl>
               <FormMessage />
@@ -48,13 +48,12 @@ export function PublicationAdStep({ journey, isProcessingPhoto, photoProcessingM
           name="text"
           render={({ field }) => (
             <FormItem>
-              <div className="flex items-center justify-between gap-4">
+              <div className="
+                flex flex-wrap items-center justify-between gap-x-4
+              "
+              >
                 <FormLabel>Texto do anúncio</FormLabel>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {values.text?.length ?? 0}
-                  /
-                  {MAX_TEXT_LENGTH}
-                </span>
+                <AdFormCharacterCount value={field.value} maximum={MAX_TEXT_LENGTH} />
               </div>
               <FormControl>
                 <Textarea
@@ -79,7 +78,7 @@ export function PublicationAdStep({ journey, isProcessingPhoto, photoProcessingM
         >
           {photoProcessingMessage}
         </p>
-        <Button ref={continueButton} type="submit">{continueLabel(isProcessingPhoto, busy)}</Button>
+        <Button ref={continueButton} type="submit" wrap>{continueLabel(isProcessingPhoto, busy)}</Button>
       </form>
     </JourneyBlock>
   );

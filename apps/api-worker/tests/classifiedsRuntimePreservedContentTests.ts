@@ -210,3 +210,24 @@ test("the copy holds only the offerings that the page shows, and only their chan
   await catalog(true, offering("shown", true, "Outra oferta"), offering("draft", false));
   expect(await changed()).toBe(true);
 });
+
+test("a report about an Anúncio keeps what its page shows, the advertiser included, and a new photo of theirs counts as a change", async () => {
+  const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase(), observe: () => undefined });
+  const database = await classifiedsDatabase();
+  const { visitor, admin } = await compose();
+  const target = { kind: "ad" as const, id: "ad" };
+  const shown = profile();
+  await save(shown, category("category"), { kind: "ad", id: "ad", body: { userId: "owner", advertiserProfileId: "profile", title: "Anúncio", text: "Texto", slug: "anuncio", categoryId: "category", subcategoryId: "subcategory", status: "active", publicationState: "published", createdAt: now, images: [{ id: "upload", path: "ads/upload.png", order: 0, pending: true }] } });
+  const submissionId = crypto.randomUUID();
+  await visitor.write("reports.submitAnonymous", { submissionId, ...target, category: "child_safety", text: "Foto do anunciante" });
+  const copy = (await persistence.read("audit", submissionId, "content_preserved"))!;
+  expect(copy.body).toMatchObject({ advertiser: { title: "Negócio", photoPath: "profile-photos/profile/photo.jpg" }, photos: ["profile-photos/profile/photo.jpg"] });
+  expect(copy.body.content).toMatchObject({ title: "Anúncio", images: [] });
+  expect(copy.body.advertiser).not.toHaveProperty("userId");
+  const changed = async () => (await admin.read("reports.open", null) as (Queue[number] & { changed?: true })[])[0]!.changed;
+  expect(await changed()).toBeUndefined();
+  await save({ ...shown, body: { ...shown.body, photoPath: "profile-photos/profile/other.jpg" } });
+  expect(await changed()).toBe(true);
+  await admin.write("reports.close", { ...target, state: "visible", reports: [submissionId], reason: "Nada encontrado" });
+  expect(await isPhotoPreserved(database, "profile-photos/profile/photo.jpg")).toBe(true);
+});

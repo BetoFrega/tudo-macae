@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { repositoryRoot } from "../../../../bin/appPorts";
+import { E2E_AUTHENTICATION_FIXTURE_PATH } from "../../../../bin/e2eStack";
 /** Captured at import so a test that stubs `fetch` still reaches the fixture and the API Worker. */
 export const networkFetch = globalThis.fetch;
 export async function workerFixture<T>(
@@ -8,8 +8,7 @@ export async function workerFixture<T>(
 ): Promise<T> {
   const configuration = JSON.parse(
     await readFile(
-      process.env.AUTHENTICATION_FIXTURE_CONFIGURATION
-      ?? `${repositoryRoot}/tests/e2e/test-results/authentication-runtime.json`,
+      process.env.AUTHENTICATION_FIXTURE_CONFIGURATION ?? E2E_AUTHENTICATION_FIXTURE_PATH,
       "utf8",
     ),
   );

@@ -12,13 +12,15 @@ const ad = { id: "bolo-de-pote", title: "Bolo de pote", slug: "bolo-de-pote", bu
 const novo = { ...ad, id: "brigadeiro", title: "Brigadeiro", slug: "brigadeiro", publishedAt: start + 7 * day };
 const consented = (userId: string, email = `${userId}@example.test`): OfferNoticeCandidate => ({ userId, email, emailVerified: true, consent: { granted: true, unsubscribeToken: `token-${userId}` } });
 
-function notices(options: { noOwnerAddress?: boolean; earned?: number; favoriters?: OfferNoticeCandidate[]; failing?: string[]; late?: string[]; stalled?: boolean; raced?: boolean; accountsDown?: boolean; business?: AdvertiserProfileData } = {}) {
+function notices(options: { noOwnerAddress?: boolean; earned?: number; favoriters?: OfferNoticeCandidate[]; failing?: string[]; late?: string[]; stalled?: boolean; raced?: boolean; accountsDown?: boolean; revokedWhileSpending?: string[]; redrawn?: boolean; business?: AdvertiserProfileData } = {}) {
+  let reads = 0;
   const spends = new Map<string, OfferNoticeSpend>();
   const sent: OfferNoticeMessage[] = [];
   // Like `waitUntil`: the press answers before delivery ends.
   const deliveries: Promise<OfferNoticeDelivery>[] = [];
   const released: { businessId: string; spends: number }[] = [];
   const pressed: { businessId: string; adId: string; idempotencyKey: string }[] = [];
+  const revoked = new Set<string>();
   let now = start;
   const earned = options.earned ?? 20;
   const spent = () => [...spends.values()].reduce((sum, spend) => sum + spend.points, 0);
@@ -45,12 +47,16 @@ function notices(options: { noOwnerAddress?: boolean; earned?: number; favoriter
       confirmedAddress: async userId => (options.noOwnerAddress ? undefined : `${userId}@example.test`),
       favoriters: async () => {
         if (options.accountsDown) throw new Error("account database unavailable");
-        return options.favoriters ?? [consented("bia"), consented("caio")];
+        const favoriters = options.favoriters ?? [consented("bia"), consented("caio")];
+        const drawn = options.redrawn && reads++ % 2 === 1 ? [...favoriters].reverse() : favoriters;
+        return drawn.map(candidate => (revoked.has(candidate.userId) ? { ...candidate, consent: { ...candidate.consent!, granted: false } } : candidate));
       },
       lastSpentAt: async () => Math.max(...[...spends.values()].map(spend => spend.spentAt)) || undefined,
       announced: async adId => [...spends.values()].some(spend => spend.adId === adId),
       findSpend: async id => spends.get(id) ?? null,
       spend: async (spend, guard) => {
+        // The revocation finishes while the spend is being written, after the quote read the consents.
+        for (const userId of options.revokedWhileSpending ?? []) revoked.add(userId);
         // Another press with the same key inserted and finished its spend first.
         if (options.raced && !spends.has(spend.id)) {
           spends.set(spend.id, { ...spend, deliveredAt: now });
@@ -170,6 +176,20 @@ describe("new-ad notice", () => {
     expect(await module.quote({ adId: novo.id, ownerId: "ana" })).toMatchObject({ balance: 10, refusal: "weekly-limit" });
   });
 
+  test("a consent revoked while the spend was written stops that message, and with nobody left the points and week return (#736)", async () => {
+    const one = notices({ revokedWhileSpending: ["bia"] });
+    expect(await one.module.send({ ...owner, idempotencyKey: "k" })).toMatchObject({ outcome: "sending", recipients: 2 });
+    expect(await one.delivered()).toEqual([expect.objectContaining({ accepted: 1 })]);
+    expect(one.sent.map(message => message.to)).toEqual(["caio@example.test", "ana@example.test"]);
+    expect([...one.spends.values()]).toEqual([expect.objectContaining({ recipients: 1 })]);
+
+    const everyone = notices({ revokedWhileSpending: ["bia", "caio"] });
+    await everyone.module.send({ ...owner, idempotencyKey: "k" });
+    expect(await everyone.delivered()).toEqual([expect.objectContaining({ accepted: 0, uncertain: 0, refusals: [] })]);
+    expect(everyone.sent).toEqual([]);
+    expect(everyone.spends.size).toBe(0);
+  });
+
   test("a delivery carries its Business, Ad and press, so a failure to record its end can be traced", async () => {
     const { module, pressed } = notices();
     await module.send({ ...owner, idempotencyKey: "k" });
@@ -208,13 +228,13 @@ describe("new-ad notice", () => {
     expect(stalled.released).toEqual([{ businessId: "bolos", spends: 1 }]);
   });
 
-  test("writes to at most 100 people in one notice, the limit the product owner chose to protect the mail quota (TDM-031 v1)", async () => {
+  test("writes to at most 100 people in one notice, the limit the product owner chose to protect the mail quota even when the draw changes while it is sent (TDM-031 v1, TDM-060 v1)", async () => {
     const favoriters = Array.from({ length: offerNoticeRecipientLimit + 1 }, (_, index) => consented(`fan-${index}`));
-    const { module, sent, delivered } = notices({ favoriters });
+    const { module, sent, delivered } = notices({ favoriters, redrawn: true });
     expect(await module.quote(owner)).toMatchObject({ recipients: 100 });
     expect(await module.send({ ...owner, idempotencyKey: "k" })).toMatchObject({ outcome: "sending", recipients: 100 });
     await delivered();
-    expect(sent.map(message => message.to)).toEqual([...favoriters.slice(0, 100).map(fan => fan.email), "ana@example.test"]);
+    expect(sent.filter(message => message.unsubscribeToken)).toHaveLength(offerNoticeRecipientLimit);
   });
 
   test("hides the notice of an Ad that is paused or owned by someone else", async () => {

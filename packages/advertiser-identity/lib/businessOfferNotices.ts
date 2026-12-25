@@ -133,10 +133,15 @@ export interface OfferNoticeDelivery {
   copyFailure?: unknown;
 }
 
-/** Only an account that agreed to offers, with a confirmed address, other than the owner, receives the notice, up to the recipient limit. */
+/** Only an account that agreed to offers, with a confirmed address, other than the owner, may receive the notice. */
+function eligibleOf(candidates: OfferNoticeCandidate[], ownerId: string | undefined) {
+  const eligible = candidates.filter(candidate => candidate.consent?.granted === true && candidate.emailVerified && Boolean(candidate.email) && candidate.userId !== ownerId);
+  return eligible.map(candidate => ({ to: candidate.email!, unsubscribeToken: candidate.consent!.unsubscribeToken }));
+}
+
+/** The eligible accounts of one notice, up to the recipient limit. */
 function recipientsOf(candidates: OfferNoticeCandidate[], ownerId: string | undefined) {
-  const recipients = candidates.filter(candidate => candidate.consent?.granted === true && candidate.emailVerified && Boolean(candidate.email) && candidate.userId !== ownerId).slice(0, offerNoticeRecipientLimit);
-  return recipients.map(candidate => ({ to: candidate.email!, unsubscribeToken: candidate.consent!.unsubscribeToken }));
+  return eligibleOf(candidates, ownerId).slice(0, offerNoticeRecipientLimit);
 }
 
 /** The Ad's own refusals come first: no favorite, balance or week makes an old or announced Ad new again. */
@@ -230,8 +235,14 @@ export function createBusinessOfferNotices(dependencies: {
     }
   }
 
-  /** Keeps the spend while any message may have left; only a notice the mail service refused entirely returns it. */
-  async function deliverAll(spend: OfferNoticeSpend, ad: OfferNoticeAd, business: AdvertiserProfileData, ownerId: string, recipients: ReturnType<typeof recipientsOf>): Promise<OfferNoticeDelivery> {
+  /**
+   * Keeps the spend while any message may have left; only a notice the mail service refused entirely, or one whose
+   * every recipient withdrew consent or the favorite since the quote, returns it. The consents are read again right
+   * before the mail service is called, so a revocation recorded while the spend was written stops its message (#736).
+   */
+  async function deliverAll(spend: OfferNoticeSpend, ad: OfferNoticeAd, business: AdvertiserProfileData, ownerId: string, quoted: ReturnType<typeof recipientsOf>): Promise<OfferNoticeDelivery> {
+    const eligible = new Set(eligibleOf(await store.favoriters(business.id), ownerId).map(recipient => recipient.unsubscribeToken));
+    const recipients = quoted.filter(recipient => eligible.has(recipient.unsubscribeToken));
     const content = { businessTitle: business.title, ad: { id: ad.id, title: ad.title, slug: ad.slug, photoPath: ad.photoPath } };
     const results = await Promise.allSettled(recipients.map(recipient => dependencies.deliver({ ...recipient, ...content })));
     const count = (value: "accepted" | "uncertain") => results.filter(result => result.status === "fulfilled" && result.value === value).length;

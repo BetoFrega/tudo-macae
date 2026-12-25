@@ -29,9 +29,10 @@ function endedRuns(directory: string) {
  *
  * The command line does not say whether tests will run on this output: `--list` and `--ui`
  * may run none, and `--output` or another configuration has its own. `close` reads that from
- * what Playwright left here, and only a run that executed tests replaces the ones that had
- * ended before it. Playwright keeps the list `--last-failed` reads in the output unless
- * `--last-failed-file` names another place, so a list found here is carried to the next run.
+ * what Playwright left here, and only a run that got as far as executing its selection, even
+ * an empty one under `--pass-with-no-tests`, replaces the ones that had ended before it.
+ * Playwright keeps the list `--last-failed` reads in the output unless `--last-failed-file`
+ * names another place, so a list found here is carried to the next run.
  */
 export function openRunOutput(directory: string, pid = process.pid) {
   const path = join(directory, `run-${pid}`);

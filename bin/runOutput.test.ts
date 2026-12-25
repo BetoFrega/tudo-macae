@@ -16,9 +16,14 @@ function resultsWithTwoRuns() {
   return { directory, ended, history: () => readFileSync(join(directory, ".last-run.json"), "utf8") };
 }
 
-/** What Playwright does to the output when it starts. */
-function empty(path: string) {
+/** What Playwright does to the output before the tests. */
+function start(path: string) {
   rmSync(path, { recursive: true });
+}
+
+/** What the first worker does to the output. */
+function runTests(path: string) {
+  mkdirSync(path);
 }
 
 test("a run that finishes keeps the one still running and replaces the one that had ended", () => {
@@ -26,14 +31,25 @@ test("a run that finishes keeps the one still running and replaces the one that 
   const output = openRunOutput(directory, 1);
 
   expect(readFileSync(join(output.path, ".last-run.json"), "utf8")).toBe("previous");
-  empty(output.path);
-  mkdirSync(output.path);
+  start(output.path);
+  runTests(output.path);
   writeFileSync(join(output.path, ".last-run.json"), "this run");
   expect(existsSync(join(directory, ended))).toBe(true);
   output.close();
 
   expect(readdirSync(directory).sort()).toEqual([".last-run.json", "e2e-logs", "run-1", running].sort());
   expect(history()).toBe("this run");
+});
+
+test("a run that keeps its list of failed tests elsewhere still replaces the one that had ended", () => {
+  const { directory, ended, history } = resultsWithTwoRuns();
+  const output = openRunOutput(directory, 1);
+  start(output.path);
+  runTests(output.path);
+  output.close();
+
+  expect(existsSync(join(directory, ended))).toBe(false);
+  expect(history()).toBe("previous");
 });
 
 test("a command that leaves the output untouched, such as --list or --output, changes nothing", () => {
@@ -46,10 +62,10 @@ test("a command that leaves the output untouched, such as --list or --output, ch
   expect(history()).toBe("previous");
 });
 
-test("opening the UI, which empties the output but finishes no run, keeps the traces of the run that ended", () => {
+test("opening the UI, which removes the output but runs no test, keeps the traces of the run that ended", () => {
   const { directory, ended, history } = resultsWithTwoRuns();
   const output = openRunOutput(directory, 1);
-  empty(output.path);
+  start(output.path);
   output.close();
 
   expect(existsSync(join(directory, ended))).toBe(true);

@@ -2,7 +2,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync
 import { join } from "node:path";
 
 const LAST_RUN = ".last-run.json";
-/** Disappears when Playwright empties the output, so what is there afterwards came from this run. */
+/** Disappears with the output, which Playwright removes at the start and recreates to run tests. */
 const UNUSED = ".unused";
 
 function processIsRunning(pid: number) {
@@ -29,9 +29,9 @@ function endedRuns(directory: string) {
  *
  * The command line does not say whether tests will run on this output: `--list` and `--ui`
  * may run none, and `--output` or another configuration has its own. `close` reads that from
- * what Playwright left here, and only a run that finished replaces the ones that had ended
- * before it. Playwright keeps the list `--last-failed` reads in the output, so it is carried
- * from one run to the next.
+ * what Playwright left here, and only a run that executed tests replaces the ones that had
+ * ended before it. Playwright keeps the list `--last-failed` reads in the output unless
+ * `--last-failed-file` names another place, so a list found here is carried to the next run.
  */
 export function openRunOutput(directory: string, pid = process.pid) {
   const path = join(directory, `run-${pid}`);
@@ -49,8 +49,8 @@ export function openRunOutput(directory: string, pid = process.pid) {
         rmSync(path, { recursive: true, force: true });
         return;
       }
-      if (!existsSync(join(path, LAST_RUN))) return;
-      copyFileSync(join(path, LAST_RUN), history);
+      if (!existsSync(path)) return;
+      if (existsSync(join(path, LAST_RUN))) copyFileSync(join(path, LAST_RUN), history);
       for (const entry of replaced) rmSync(join(directory, entry), { recursive: true, force: true });
     },
   };

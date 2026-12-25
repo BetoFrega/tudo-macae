@@ -211,7 +211,7 @@ matching browser.
 
 `pnpm run test:e2e` and `pnpm run test:e2e:full` give each run its own
 `tests/e2e/test-results/run-<pid>/`, so runs that overlap keep their traces and
-attachments. A run that finishes removes the directories of the runs that had ended
+attachments. A run that executes tests removes the directories of the runs that had ended
 before it started; listing tests or opening the UI removes none. With `--output`, or
 with a harness configuration, the run uses that output instead, and runs that share it
 still empty each other's. The HTML report is shared: the last run to finish replaces

@@ -8,8 +8,8 @@ export interface NewPageDraft extends PageDraft {
   title?: string;
   /** The person already saw the page ready, so each later change leads back to it. */
   ready?: boolean;
-  /** The page exists; the draft stays only until its photo arrives or the person gives up on it. */
-  published?: { profileId: string; revision: number; uploadId: string };
+  /** The page exists; the draft stays only until its photo arrives or the person gives up on it. An earlier attempt, whose answer was lost, may have created it with other answers. */
+  published?: { profileId: string; revision: number; uploadId: string; withEarlierAnswers?: boolean };
 }
 
 const nameMinLength = 3;

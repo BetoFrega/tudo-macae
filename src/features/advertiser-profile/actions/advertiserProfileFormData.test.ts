@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import {
+  AdvertiserProfileCreationPayloadConflict,
   AdvertiserProfileRevisionConflict,
   createAdvertiserProfileAdministrationUseCase,
   createAdvertiserProfileUseCase,
@@ -99,6 +100,12 @@ test("creation replay returns the persisted profile revision for photo upload", 
     revision: 3,
   });
   expect(verifyAdvertiserProfileOwnershipUseCase).toHaveBeenCalledWith({ id: "profile", userId: "admin" });
+});
+
+test("a creation already done with other answers returns the page's current revision", async () => {
+  vi.mocked(createAdvertiserProfileUseCase).mockRejectedValueOnce(new AdvertiserProfileCreationPayloadConflict("profile"));
+  vi.mocked(verifyAdvertiserProfileOwnershipUseCase).mockResolvedValueOnce({ id: "profile", userId: "admin", revision: 3 } as never);
+  await expect(createAdvertiserProfile(validForm())).resolves.toEqual({ success: false, outcome: "already_created", profileId: "profile", revision: 3 });
 });
 
 test.each(operations)("%s rejects malformed activity-area JSON", async (name) => {

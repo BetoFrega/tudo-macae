@@ -15,7 +15,7 @@ export interface ProfileCommands {
   navigation: Navigation;
   createAdvertiserProfile(form: FormData): Promise<
     { success: true; profileId: string; revision: number }
-    | { success: false; outcome: "already_created"; profileId: string }
+    | { success: false; outcome: "already_created"; profileId: string; revision: number }
     | { success: false; outcome: "personal_exists" }
   >;
   updateAdvertiserProfile(id: string, form: FormData): Promise<

@@ -53,13 +53,15 @@ export async function createAdvertiserProfile(formData: FormData) {
     return { success: true as const, profileId, revision: profile.revision ?? 1 };
   }
   catch (error) {
-    return creationFailure(error);
+    return creationFailure(error, user.uid);
   }
 }
 
-function creationFailure(error: unknown) {
+async function creationFailure(error: unknown, userId: string) {
   if (error instanceof AdvertiserProfileCreationPayloadConflict) {
-    return { success: false as const, outcome: "already_created" as const, profileId: error.profileId };
+    // The page may have changed since it was created, and the photo upload needs its current revision.
+    const profile = await verifyAdvertiserProfileOwnershipUseCase({ id: error.profileId, userId });
+    return { success: false as const, outcome: "already_created" as const, profileId: error.profileId, revision: profile.revision ?? 1 };
   }
   if (error instanceof AdvertiserIdentityTypeConflict) {
     return { success: false as const, outcome: "personal_exists" as const };

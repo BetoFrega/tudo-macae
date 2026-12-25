@@ -13,10 +13,26 @@ import { BeforePublishing } from "./BeforePublishing";
 import { describePage } from "./FormingPage";
 import { isNamed, useNewPageDraft } from "./newPageDraft";
 import { PreviewQuestions, stepFocusId } from "./PreviewQuestions";
-import { openStep, usePreviewStep } from "./previewStep";
+import { openStep, usePreviewStep, type PreviewStep } from "./previewStep";
 import { ReadyPage } from "./ReadyPage";
 
 const journeyMarker = "data-registration-journey";
+
+/**
+ * Where the step starts: its top or, when the page forming above it is too tall for the question to fit, the question.
+ * The router scrolls to the element that the address names, or to the top of the document when there is none, and may do it
+ * after this page scrolled. So the start of the step carries the name of the step.
+ */
+function markStepStart(container: HTMLElement, step: PreviewStep) {
+  const question = container.querySelector("form");
+  const height = window.visualViewport?.height ?? window.innerHeight;
+  const fits = !question || question.getBoundingClientRect().bottom - container.getBoundingClientRect().top <= height;
+  const start = fits ? container : question;
+  container.removeAttribute("id");
+  question?.removeAttribute("id");
+  start.id = step;
+  return start;
+}
 
 /** Four questions that form the page in this browser. Nothing leaves it before the person decides to publish. */
 export function BusinessPagePreview({ origin, surface }: { origin: string; surface: BusinessCreationSurface }) {
@@ -43,10 +59,12 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
   });
 
   useEffect(() => {
+    if (!container.current) return;
+    const start = markStepStart(container.current, step);
     if (shownStep.current === step) return;
     shownStep.current = step;
     // From the top of the step, "Continuar" stays above a phone's keyboard; focusing alone would scroll only as far as the field.
-    container.current?.scrollIntoView({ block: "start" });
+    start.scrollIntoView({ block: "start" });
     document.getElementById(stepFocusId)?.focus({ preventScroll: true });
     setAnnouncement(describePage(store.answer));
   }, [step, store.answer]);
@@ -56,7 +74,7 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
     function keepStepAboveKeyboard() {
       // Zooming also resizes the visual viewport, and then the person chooses what to look at.
       if (window.visualViewport?.scale !== 1) return;
-      if (container.current?.contains(document.activeElement) && document.activeElement?.matches("input, textarea")) container.current.scrollIntoView({ block: "start" });
+      if (container.current?.contains(document.activeElement) && document.activeElement?.matches("input, textarea")) markStepStart(container.current, shownStep.current).scrollIntoView({ block: "start" });
     }
     window.visualViewport?.addEventListener("resize", keepStepAboveKeyboard);
     return () => window.visualViewport?.removeEventListener("resize", keepStepAboveKeyboard);
@@ -83,10 +101,11 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
     // registration button and lets the header scroll away. With at least a screen of height, any step can scroll to the top and stay above a keyboard.
     <div
       ref={container}
-      // The router scrolls to the element that the address names, or to the top of the document when there is none.
-      id={step}
       data-registration-journey
-      className="ph-no-capture min-h-svh scroll-mt-2"
+      className="
+        ph-no-capture min-h-svh scroll-mt-2
+        [&_form]:scroll-mt-2
+      "
       // The announcement describes the page at the start of the step; an answer makes it out of date.
       onChange={() => setAnnouncement("")}
     >

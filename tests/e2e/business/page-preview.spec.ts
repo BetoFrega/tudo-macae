@@ -68,7 +68,7 @@ test("visitante monta a página em quatro perguntas, cria a conta e publica sem 
 
   const whatsapp = pageObject(page).getByLabel("Qual é o seu WhatsApp?");
   await expect(whatsapp).toBeFocused();
-  await expectEnlargedTextFits(page, [320, 390], () => expectWholeInFormingPage(page, title));
+  await expectEnlargedTextFits(page, [320, 390, 768, 1024], () => expectWholeInFormingPage(page, title));
   await whatsapp.fill("998887777");
   await page.keyboard.press("Enter");
   await capture(page, testInfo, "02-whatsapp-sem-ddd");
@@ -85,7 +85,7 @@ test("visitante monta a página em quatro perguntas, cria a conta e publica sem 
   await click(pageObject(page).getByRole("button", { name: "Continuar", exact: true }));
 
   await expect(pageObject(page).getByRole("heading", { name: "Quer pôr uma foto?" })).toBeFocused();
-  await expectEnlargedTextFits(page, [320, 390], () => expectWholeInFormingPage(page, offerText));
+  await expectEnlargedTextFits(page, [320, 390, 768, 1024], () => expectWholeInFormingPage(page, offerText));
   await capture(page, testInfo, "04-foto");
   await click(pageObject(page).getByRole("button", { name: "Pular", exact: true }));
 

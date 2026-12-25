@@ -201,7 +201,7 @@ export function PreviewQuestions({ step, store, started }: { step: QuestionStep;
   const Current = questions[step];
   return (
     <div className="space-y-2">
-      <FormingPage answers={store.answer} />
+      <FormingPage answers={store.answer} step={step} />
       <Current
         store={store}
         advance={() => {

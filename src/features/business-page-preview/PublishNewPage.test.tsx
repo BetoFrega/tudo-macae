@@ -77,7 +77,7 @@ test("a publication without an answer keeps the draft, and the next attempt cann
   expect(await screen.findByRole("alert")).toHaveTextContent("Não conseguimos publicar agora.");
   expect(window.localStorage.getItem(draftKey)).toContain("Bolos da Ana");
 
-  mocks.create.mockResolvedValueOnce({ success: false, outcome: "already_created", profileId: "profile" });
+  mocks.create.mockResolvedValueOnce({ success: false, outcome: "already_created", profileId: "profile", revision: 3 });
   await publish();
   expect(sent(1).operationId).toBe(sent(0).operationId);
   expect(await screen.findByRole("heading", { name: "Sua página já está publicada" })).toHaveFocus();
@@ -101,6 +101,21 @@ test("a photo that did not arrive can be sent again after a reload, as the same 
   const uploads = mocks.upload.mock.calls.map(([profileId, revision, form]) => [profileId, revision, (form as FormData).get("uploadId")]);
   expect(uploads[1]).toEqual(uploads[0]);
   expect(mocks.push).toHaveBeenCalledWith("/minha-conta/perfis/profile/concluido");
+  expect(window.localStorage.getItem(draftKey)).toBeNull();
+});
+
+test("a page created by an attempt whose answer was lost still gets the photo", async () => {
+  mocks.create.mockResolvedValueOnce({ success: false, outcome: "already_created", profileId: "profile", revision: 3 });
+  mocks.upload.mockResolvedValueOnce({ success: false, error: "Sem conexão." }).mockResolvedValueOnce({ success: true });
+  open({ contacts: [whatsapp], photo });
+  await chooseCakes();
+  await publish();
+  expect(await screen.findByRole("alert")).toHaveTextContent("A foto não foi enviada: Sem conexão.");
+  expect(window.localStorage.getItem(draftKey)).toContain(photo);
+
+  await userEvent.click(screen.getByRole("button", { name: "Enviar a foto" }));
+  expect(mocks.upload.mock.calls.map(([profileId, revision]) => [profileId, revision])).toEqual([["profile", 3], ["profile", 3]]);
+  expect(await screen.findByRole("alert")).toHaveTextContent("com as respostas daquela hora");
   expect(window.localStorage.getItem(draftKey)).toBeNull();
 });
 

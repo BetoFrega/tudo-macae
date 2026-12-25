@@ -2,6 +2,7 @@ import { UserRound } from "lucide-react";
 import { formatPhoneNumber } from "@tudomacae/advertiser-identity/phonePresentation";
 import { PublicImage } from "@/integrations/public-images/PublicImage";
 import type { useNewPageDraft } from "./newPageDraft";
+import type { QuestionStep } from "./previewStep";
 
 type Answers = ReturnType<typeof useNewPageDraft>["answer"];
 
@@ -15,13 +16,15 @@ export function describePage({ title, description, phone, photo }: Answers) {
   ].join(" ");
 }
 
-/** One line each, so the card stays short, until enlarged text would hide what the person wrote. */
-const lineClass = "truncate @max-[14rem]:wrap-anywhere @max-[14rem]:whitespace-normal";
+/** The answer in the field below stays on one line on a phone, so that typing does not push the field down. The others show whole. */
+function lineClass(typing: boolean) {
+  return typing ? "wrap-anywhere max-sm:truncate @max-[14rem]:whitespace-normal" : "wrap-anywhere";
+}
 
-function Line({ text, missing }: { text: string; missing: string }) {
+function Line({ text, missing, typing = false }: { text: string; missing: string; typing?: boolean }) {
   return (
     <p className={`
-      ${lineClass}
+      ${lineClass(typing)}
       text-sm
       ${text ? "" : "text-muted-foreground"}
     `}
@@ -31,8 +34,8 @@ function Line({ text, missing }: { text: string; missing: string }) {
   );
 }
 
-/** The page forming above the questions. Kept short so that the question and "Continuar" fit above a phone's keyboard. */
-export function FormingPage({ answers }: { answers: Answers }) {
+/** The page forming above the questions. */
+export function FormingPage({ answers, step }: { answers: Answers; step: QuestionStep }) {
   const { title, description, phone, photo } = answers;
   return (
     <section
@@ -64,7 +67,7 @@ export function FormingPage({ answers }: { answers: Answers }) {
             )}
         <div className="min-w-0 flex-[1_1_9rem]">
           <p className={`
-            ${lineClass}
+            ${lineClass(step === "nome")}
             font-bold
             ${title
       ? ""
@@ -73,7 +76,7 @@ export function FormingPage({ answers }: { answers: Answers }) {
           >
             {title || "Nome do seu negócio"}
           </p>
-          <Line text={description} missing="O que você vende ou faz" />
+          <Line text={description} missing="O que você vende ou faz" typing={step === "o-que-faz"} />
           <Line text={formatPhoneNumber(phone)} missing="Seu contato" />
         </div>
       </div>

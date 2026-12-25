@@ -1,6 +1,7 @@
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
 import { expect, test } from "../_helpers/fixtures/readonly-category-test";
+import { expectSelectListFits } from "../_helpers/expectSelectListFits";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 
 test("Jornada: proprietário publica, edita e exclui anúncio sem foto", async ({ page, verifiedUserCredentials: userCredentials, authentication, header, createAdPage, categoryFixture, adDetailsPage, editAdPage }) => {
@@ -11,6 +12,9 @@ test("Jornada: proprietário publica, edita e exclui anúncio sem foto", async (
   await createAdPage.fillTitle(adTitle);
   await createAdPage.selectCategory(categoryFixture.category.name);
   await createAdPage.selectSubcategory(categoryFixture.subcategory.name);
+  await expectEnlargedTextFits(page, [320, 390], async (width) => {
+    for (const name of ["Categoria", "Subcategoria"]) await expectSelectListFits(page, name, width);
+  });
 
   const adText = `This is a test ad description - ${makeRandomString()}`;
   await createAdPage.fillAdText(adText);

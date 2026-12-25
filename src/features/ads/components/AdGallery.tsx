@@ -7,10 +7,23 @@ import type { AdImage } from "@tudomacae/ads/types";
 import { PublicImage } from "@/integrations/public-images/PublicImage";
 
 /**
- * The width a 4:3 photo takes inside the 16:9 viewer: three quarters of it. `object-contain` never shows a narrower
- * photo wider than that, so the viewer's full width would download pixels that never reach the screen.
+ * `object-contain` shows a 4:3 photo at three quarters of the viewer and a taller one narrower still, so a dense
+ * screen requests it for part of the viewer. Each part times its lowest density still covers the viewer, so a wide
+ * photo that fills it never gets fewer image pixels than CSS pixels. 36rem is half a rem short, which
+ * the next candidate makes up.
+ *
+ * The breakpoints and the 58rem cap mirror the ad page's grid in `rem`, so they follow the reader's font size. At 58rem
+ * the viewer stops growing; 25rem there keeps the 828 px candidate on a density 2 screen, where 26rem would skip it.
  */
-const viewerPhotoSizes = "(min-width: 1024px) 440px, (min-width: 768px) 47vw, 70vw";
+const viewerPhotoSizes = [
+  "(min-width: 58rem) and (min-resolution: 1.5dppx) 25rem",
+  "(min-width: 58rem) and (min-resolution: 1.25dppx) 30rem",
+  "(min-width: 58rem) 36rem",
+  "(min-width: 48rem) and (min-resolution: 1.5dppx) 47vw",
+  "(min-width: 48rem) 63vw",
+  "(min-resolution: 1.5dppx) 70vw",
+  "100vw",
+].join(", ");
 
 interface AdGalleryProps {
   images: (AdImage & { url: string })[];

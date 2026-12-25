@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { Loading } from "@/components/ui/loading";
 import AdList from "@/features/ads/components/AdList";
 import { getCategories } from "@/features/categories/actions/getCategories";
+import { HomepageCategoryNav } from "@/features/navigation/HomepageCategoryNav";
 import { businessClaimPreviewVisible } from "@/integrations/advertiser-identity/businessClaimVisibility";
 import { getBusinessCatalogCategories } from "../getBusinessCatalogCategories";
 import { resolveCatalogSelection } from "../businessCatalogSelection";
@@ -62,7 +63,7 @@ export function HomeMural({ parameters }: { parameters: SearchParameters }) {
         </YourPlaceDraft>
       </div>
       <PageBenefits />
-      {/* The classifieds links of the menu end here. */}
+      {/* The classifieds links of the menu end here, and "Todas as categorias" promises the complete list. */}
       <section
         id="classificados"
         aria-labelledby="home-ads"
@@ -70,11 +71,18 @@ export function HomeMural({ parameters }: { parameters: SearchParameters }) {
       >
         <h2 id="home-ads" className="mb-5 text-xl font-semibold">Anúncios publicados</h2>
         <Suspense fallback={<Loading />}>
+          <div className="mb-7"><ClassifiedsCategories /></div>
+        </Suspense>
+        <Suspense fallback={<Loading />}>
           <AdList />
         </Suspense>
       </section>
     </main>
   );
+}
+
+async function ClassifiedsCategories() {
+  return <HomepageCategoryNav categories={await getCategories()} />;
 }
 
 async function Mural({ parameters }: { parameters: SearchParameters }) {

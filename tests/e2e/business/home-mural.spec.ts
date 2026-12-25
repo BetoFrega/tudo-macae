@@ -5,6 +5,7 @@ import { listProfileFixtures } from "../_helpers/advertiser-profile/profileFixtu
 import { click, waitForHydration } from "../_helpers/click";
 import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
 import { expect, test } from "../_helpers/fixtures";
+import { StoreCategoriesPage } from "../_helpers/categories/POMs/StoreCategoriesPage";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { setLocalFlag } from "../_helpers/flagship";
 
@@ -78,6 +79,13 @@ test("quem trabalha em Macaé entra no mural pelo espaço vazio e um morador enc
         await expect(field).toHaveValue("");
         await expect(plate).toBeVisible();
         await expectEnlargedTextFits(visit, [320, 390]);
+      });
+
+      await test.step("o atalho de classificados chega à lista completa de categorias", async () => {
+        const categories = new StoreCategoriesPage(visit);
+        await visit.goto("/#classificados");
+        await categories.clickHomepageCategory(category.name);
+        await expect(categories.getHeading(category.name)).toBeVisible();
       });
     }
     finally {

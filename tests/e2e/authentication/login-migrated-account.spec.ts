@@ -27,13 +27,11 @@ test("conta migrada preserva titularidade e papéis após recuperação", async 
     await click(
       await waitForHydration(
         pageObject(page)
-          .getByRole("button", { name: "Entrar", exact: true })
-          .filter({ visible: true }),
+          .getByRole("button", { name: "Entrar", exact: true }),
       ),
     );
     const dialog = pageObject(page)
-      .getByRole("dialog")
-      .filter({ visible: true });
+      .getByRole("dialog");
     await expect(dialog.getByText(/Atualizamos o acesso/)).toBeVisible();
     await click(
       dialog.getByRole("button", { name: "Esqueceu a senha?", exact: true }),
@@ -56,25 +54,22 @@ test("conta migrada preserva titularidade e papéis após recuperação", async 
     const link = await readDisposablePasswordResetLink(account.email);
     await page.goto("/minha-conta/acao");
     await page.evaluate(url => window.location.assign(url), link);
-    const newPassword = pageObject(page).getByLabel("Nova senha", { exact: true }).filter({ visible: true });
+    const newPassword = pageObject(page).getByLabel("Nova senha", { exact: true });
     await waitForHydration(newPassword);
     await newPassword.fill("abc123");
     await click(
       pageObject(page)
-        .getByRole("button", { name: "Redefinir senha", exact: true })
-        .filter({ visible: true }),
+        .getByRole("button", { name: "Redefinir senha", exact: true }),
     );
     await expect(
       pageObject(page)
-        .getByText("Você já pode entrar com sua nova senha.", { exact: true })
-        .filter({ visible: true }),
+        .getByText("Você já pode entrar com sua nova senha.", { exact: true }),
     ).toBeVisible();
     await page.goto("/");
     await loginPage.login(account.email, "abc123");
     await expect(
       pageObject(page)
-        .getByRole("button", { name: "Minha conta", exact: true })
-        .filter({ visible: true }),
+        .getByRole("button", { name: "Minha conta", exact: true }),
     ).toBeVisible();
     expect(
       await (await page.request.get("/api/autenticacao/sessao")).json(),

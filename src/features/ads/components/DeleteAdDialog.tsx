@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode, type RefObject } from "react";
 import { Button } from "@tudomacae/react-primitives/button";
 import {
   Dialog,
@@ -22,6 +22,8 @@ interface DeleteAdDialogProps {
   onDeleted: (byAdministrator: boolean) => void;
   /** A `DialogTrigger`, when one element always opens the dialog. */
   children?: ReactNode;
+  /** Gets the focus back on closing, when no `DialogTrigger` opens the dialog. */
+  openerRef?: RefObject<HTMLElement | null>;
 }
 
 function submitLabel(isDeleting: boolean, failed: boolean) {
@@ -34,7 +36,7 @@ function submitLabel(isDeleting: boolean, failed: boolean) {
  * attempt removes the previous message, except the request for a reason, which describes the field still on screen:
  * an unchanged alert is not announced again.
  */
-export function DeleteAdDialog({ adId, open, onOpenChange, onDeleted, children }: DeleteAdDialogProps) {
+export function DeleteAdDialog({ adId, open, onOpenChange, onDeleted, children, openerRef }: DeleteAdDialogProps) {
   const [isDeleting, setIsDeleting] = useState(false);
   const [refusal, setRefusal] = useState<{ reasonRequired: boolean; error: string }>();
   const [failed, setFailed] = useState(false);
@@ -75,6 +77,12 @@ export function DeleteAdDialog({ adId, open, onOpenChange, onDeleted, children }
       {children}
       <DialogContent
         startAtTop
+        {...openerRef && {
+          onCloseAutoFocus: (event) => {
+            event.preventDefault();
+            openerRef.current?.focus();
+          },
+        }}
         className="
           max-h-[85vh] overflow-y-auto p-[min(1.5rem,24px)] wrap-anywhere
         "

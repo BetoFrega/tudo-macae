@@ -234,7 +234,9 @@ test("administrador oculta um Negócio, o dono pede revisão e o administrador r
     await click(await waitForHydration(pageObject(page).getByRole("button", { name: `Pedir revisão: ${adProfileFixture.title}` })));
     await pageObject(page).getByLabel("Por que deve voltar para o site?").fill("Troquei o número, já corrigi no perfil.");
     await click(pageObject(page).getByRole("button", { name: "Enviar pedido" }));
-    await expect(pageObject(page).getByText(/Você pediu revisão em/u)).toBeVisible();
+    const reviewRequested = pageObject(page).getByText(/Você pediu revisão em/u);
+    await expect(reviewRequested).toBeVisible();
+    await expectEnlargedTextFits(page, [320, 390], () => expectTextWhole(reviewRequested));
     await capture(page, testInfo, "03-dono-pediu-revisao");
 
     await adminPage.goto(`/admin/perfis/${adProfileFixture.id}`);

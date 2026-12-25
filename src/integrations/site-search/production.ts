@@ -1,4 +1,4 @@
-import { createSiteSearch, type SiteSearchFilter, type SiteSearchRecord, type SiteSearchResponse } from "@tudomacae/site-search/search";
+import { createSiteSearch, type SiteSearchRecord, type SiteSearchResponse, type SiteSearchScope } from "@tudomacae/site-search/search";
 import { createSiteSearchWorkerProvider } from "@tudomacae/site-search/providers";
 import { operationalContext } from "@/lib/operationalContext";
 
@@ -15,7 +15,7 @@ function severityOf(outcome: SiteSearchRecord["outcome"]) {
 /** Records the outcome once, at the boundary that answers the visitor. */
 export function searchSite(
   query: string,
-  filter: SiteSearchFilter | undefined,
+  filter: SiteSearchScope | undefined,
   request: { correlationId?: string; route?: "/" | "/busca"; timeoutMs?: number },
 ): Promise<SiteSearchResponse> {
   return createSiteSearch({

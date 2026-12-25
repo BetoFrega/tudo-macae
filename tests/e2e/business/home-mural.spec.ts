@@ -55,13 +55,14 @@ test("quem trabalha em Macaé entra no mural pelo espaço vazio e um morador enc
       const plate = mural.getByRole("link", { name: businessName, exact: true });
       const status = mural.getByRole("status");
 
-      await test.step("a busca sem resultado leva a um tipo próximo e o foco vai para o resultado", async () => {
+      await test.step("a busca sem resultado e sem tipo próximo leva aos tipos com mais negócios e o foco vai para o resultado", async () => {
         await visit.goto(`/?categoria=${category.id}`);
         await expect(plate).toBeInViewport();
         await waitForHydration(field);
         await field.pressSequentially("chuveiro");
-        await expect(status).toHaveText("Nenhum negócio encontrado. Veja tipos próximos.");
+        await expect(status).toHaveText("Nenhum negócio encontrado. Veja outros tipos de negócio.");
         await expect(visit).toHaveURL(new RegExp(`busca=chuveiro&categoria=${category.id}$`, "u"));
+        await expect(mural.getByRole("heading", { name: "Tipos com mais negócios", exact: true })).toBeVisible();
         await click(mural.getByRole("link", { name: new RegExp(`${subcategory.name}.*${businessName}`, "u") }));
         await expect(mural.getByRole("heading", { name: `1 negócio em ${subcategory.name}` })).toBeFocused();
         await expect(field).toHaveValue("");

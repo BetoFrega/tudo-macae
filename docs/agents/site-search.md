@@ -104,6 +104,11 @@ A query (`apps/site-search/hybridSearch.ts`) fuses Vectorize top 50 and FTS5 bm2
 top 50 by reciprocal rank. Score ranking changes with the reference queries in
 `apps/site-search/relevance`.
 
+The home mural asks for `types: ["subcategory"]` alone to suggest the kind of business
+that solves a need. That search embeds the query with its own instruction, without the
+city, and with a higher similarity floor (`businessTypeSearch`); it logs
+`filter: "subcategory"` and never repeats unfiltered.
+
 Migrations in `apps/site-search/migrations` are applied by the operator
 (`pnpm --filter site-search-worker run migrate`); delivery refuses to start while
 one is pending.

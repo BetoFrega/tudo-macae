@@ -2,7 +2,8 @@
 export interface HybridSearchPorts {
   db: D1Database;
   vectors: Pick<VectorizeIndex, "query">;
-  embedQuery(query: string): Promise<number[]>;
+  /** `instruction` tells the model what the query asks for, in place of its general one. */
+  embedQuery(query: string, instruction?: string): Promise<number[]>;
 }
 
 export interface HybridSearchChunk {
@@ -21,6 +22,16 @@ const maximumTerms = 12;
 // gibberish ("xzqwvbnm", "asdfgh") peaks at 0.21–0.22, weak real queries ("pão francês",
 // "advogado trabalhista") at 0.33–0.36. Embedding queries as plain `text` shifts every score up.
 const minimumSimilarity = 0.27;
+/**
+ * A search among subcategories alone asks which kind of business solves the visitor's need.
+ * Saying so to the model separates what helps from what does not. Measured 2026-12-25 on the
+ * production index: "dor de dente", "cachorro doente" and "aula de inglês" score 0.40–0.43 with
+ * the right type; "vazamento na pia" and "encanador", which have none, peak at 0.28 and 0.36.
+ */
+const businessTypeSearch = {
+  instruction: "Dado o que uma pessoa precisa resolver, encontre o tipo de negócio que faz isso",
+  minimumSimilarity: 0.39,
+};
 // Title matches outrank body matches; description and text weigh the same.
 const bm25Weights = [5, 1, 1];
 
@@ -41,6 +52,14 @@ export function keywordQuery(query: string) {
   const distinctive = words.filter(word => !commonWords.has(word));
   const terms = (distinctive.length ? distinctive : words).slice(0, maximumTerms);
   return terms.length ? terms.map(term => `"${term}"*`).join(" OR ") : undefined;
+}
+
+/**
+ * Every type is offered in Macaé, so the city says nothing about the need and raises every score:
+ * "encanador em macaé" would match any type. A query with only the city keeps it.
+ */
+export function withoutCity(query: string) {
+  return query.normalize("NFC").replace(/(?<![\p{L}\p{N}])(?:(?:em|de|para)\s+)?maca[eé](?![\p{L}\p{N}])/giu, " ").replace(/\s+/gu, " ").trim() || query;
 }
 
 /** Fuses ranked id lists by reciprocal rank; ids ranked by both lists rise above ids ranked by one. */
@@ -68,11 +87,14 @@ async function keywordRanking(db: D1Database, query: string, types: string[] | u
 }
 
 async function vectorRanking(ports: HybridSearchPorts, query: string, types: string[] | undefined) {
-  const { matches } = await ports.vectors.query(await ports.embedQuery(query), {
+  const asksBusinessType = types?.length === 1 && types[0] === "subcategory";
+  const embedding = asksBusinessType ? ports.embedQuery(withoutCity(query), businessTypeSearch.instruction) : ports.embedQuery(query);
+  const floor = asksBusinessType ? businessTypeSearch.minimumSimilarity : minimumSimilarity;
+  const { matches } = await ports.vectors.query(await embedding, {
     topK: candidates, returnValues: false, returnMetadata: "none",
     ...(types ? { filter: { type: { $in: types } } } : {}),
   });
-  return matches.filter(match => match.score >= minimumSimilarity).map(match => match.id);
+  return matches.filter(match => match.score >= floor).map(match => match.id);
 }
 
 /**

@@ -52,8 +52,8 @@ const siteOrigin = "https://www.tudomacae.com.br";
 function searchOwnIndex(env: Env, searchRequest: SearchRequest) {
   const bindings = ownIndexBindings(env);
   if (!bindings) throw new Error("own index not bound");
-  return hybridSearch({ db: bindings.db, vectors: bindings.vectors, async embedQuery(query) {
-    const { data } = await bindings.ai.run(embeddingModel, { queries: [query] }) as { data: number[][] };
+  return hybridSearch({ db: bindings.db, vectors: bindings.vectors, async embedQuery(query, instruction) {
+    const { data } = await bindings.ai.run(embeddingModel, { queries: [query], ...(instruction ? { instruction } : {}) }) as { data: number[][] };
     return data[0]!;
   } }, searchRequest, siteOrigin);
 }

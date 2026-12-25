@@ -81,9 +81,11 @@ test("a filter counts every activity area and explains the plate with the matchi
 
 test("nearby types prefer answers outside the filter, then suggestions, then the largest", () => {
   const names = (...input: [Parameters<typeof findInMural>[1], ReturnType<typeof area>[]]) =>
-    nearbyBusinessTypes(entries, ...input).map(type => type.name);
+    nearbyBusinessTypes(entries, ...input).types.map(type => type.name);
   expect(names({ categoryId: "saude", search: "chuveiro" }, [area("dentistas")])).toEqual(["Eletricistas", "Dentistas"]);
   expect(names({ search: "aparelho" }, [area("dentistas"), area("sem-negocio")])).toEqual(["Dentistas"]);
   expect(names({ categoryId: "casa", search: "aparelho" }, [])).toEqual(["Eletricistas"]);
-  expect(nearbyBusinessTypes(entries, { search: "aparelho" }, [])[0]).toMatchObject({ name: "Dentistas", examples: ["Sorriso Macaé", "Clínica Vida"] });
+  expect(nearbyBusinessTypes(entries, { search: "aparelho" }, []).types[0]).toMatchObject({ name: "Dentistas", examples: ["Sorriso Macaé", "Clínica Vida"] });
+  const related = (...suggested: ReturnType<typeof area>[]) => nearbyBusinessTypes(entries, { search: "aparelho" }, suggested).related;
+  expect([related(area("dentistas")), related(area("sem-negocio")), related()]).toEqual([true, false, false]);
 });

@@ -118,13 +118,13 @@ const nearbyTypeLimit = 4;
 /**
  * Ways out of a selection without results, closest first: types of the Businesses that
  * answer the search outside the filter, then `suggested` ones. With neither, the types
- * with most Businesses in the category, or in the whole mural.
+ * with most Businesses in the category, or in the whole mural, and `related` is false.
  */
 export function nearbyBusinessTypes(
   entries: MuralEntry[],
   selection: MuralSelection,
   suggested: ActivityArea[],
-): NearbyBusinessType[] {
+): { related: boolean; types: NearbyBusinessType[] } {
   const present = new Map<string, NearbyBusinessType & { size: number }>();
   for (const entry of entries) {
     for (const type of entry.types) {
@@ -140,7 +140,8 @@ export function nearbyBusinessTypes(
   const bySize = [...present.values()].sort((left, right) => right.size - left.size);
   const inCategory = bySize.filter(type => type.categoryId === selection.categoryId);
   const fallback = inCategory.length > 0 ? inCategory : bySize;
-  return (close.length > 0 ? close : fallback)
+  const types = (close.length > 0 ? close : fallback)
     .slice(0, nearbyTypeLimit)
     .map(({ size: _size, ...type }) => type);
+  return { related: close.length > 0, types };
 }

@@ -7,10 +7,10 @@ import { searchSite } from "@/integrations/site-search/production";
 const suggestionTimeoutMs = 2_500;
 const subcategoryPath = /^\/categoria\/([^/]+)\/[^/]+\/([^/]+)\/[^/]+$/u;
 
-/** Subcategories the site search finds close in meaning; none when it fails, which it records itself. */
+/** Subcategories the site search finds able to solve what the visitor typed; none when it fails, which it records itself. */
 export async function suggestTypes(search: string): Promise<ActivityArea[]> {
   const correlationId = requestCorrelationId((await headers()).get(edgeRequestIdHeader));
-  const response = await searchSite(search, "navigation", {
+  const response = await searchSite(search, "subcategory", {
     ...(correlationId ? { correlationId } : {}), route: "/", timeoutMs: suggestionTimeoutMs,
   });
   if (response.outcome !== "results") return [];

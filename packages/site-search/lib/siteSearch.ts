@@ -26,6 +26,9 @@ export const siteSearchFilters = {
 
 export type SiteSearchFilter = keyof typeof siteSearchFilters;
 
+/** What one search covers: a visitor's filter, or the subcategories alone, to find the kind of business that solves a need. */
+export type SiteSearchScope = SiteSearchFilter | "subcategory";
+
 /** Custom metadata field the index extracts from each page's `<meta name>`. */
 export const siteSearchResultTypeField = "search_result_type";
 
@@ -78,7 +81,7 @@ export interface SiteSearchProvider {
 /** Bounded operational facts: never the query, a result or a URL. */
 export interface SiteSearchRecord {
   outcome: SiteSearchOutcome;
-  filter: SiteSearchFilter | "all";
+  filter: SiteSearchScope | "all";
   resultCount: number;
   durationMs: number;
   providerDurationMs?: number;
@@ -100,7 +103,8 @@ export function normalizeSiteSearchFilter(input: unknown): SiteSearchFilter | un
 
 const unfilteredTypes: readonly SiteSearchResultType[] = ["business", "ad", "category", "subcategory", "page"];
 
-function filterTypes(filter: SiteSearchFilter | undefined): readonly SiteSearchResultType[] {
+function filterTypes(filter: SiteSearchScope | undefined): readonly SiteSearchResultType[] {
+  if (filter === "subcategory") return [filter];
   if (filter === "articles") return [];
   return filter ? siteSearchFilters[filter] : unfilteredTypes;
 }
@@ -136,14 +140,14 @@ export function createSiteSearch(dependencies: {
   async function searchTypes(
     query: string,
     types: readonly SiteSearchResultType[],
-    filtered: boolean,
+    retriesUnfiltered: boolean,
   ): Promise<SiteSearchAnswer> {
     const reply = await askProvider(dependencies.provider, query, types);
     if (reply.status !== "ok") return reply;
     const results = presentSiteSearchChunks(reply.chunks, dependencies.siteOrigin, types);
     // Pages indexed before they declared their type never match the provider
     // filter; an empty filtered answer is repeated unfiltered and filtered here.
-    if (!filtered || results.length) {
+    if (!retriesUnfiltered || results.length) {
       return { status: "ok", results, providerDurationMs: reply.providerDurationMs };
     }
     const retry = await askProvider(dependencies.provider, query);
@@ -156,7 +160,7 @@ export function createSiteSearch(dependencies: {
   }
 
   return {
-    async search(query: string, filter?: SiteSearchFilter): Promise<SiteSearchResponse> {
+    async search(query: string, filter?: SiteSearchScope): Promise<SiteSearchResponse> {
       const recordedFilter = filter ?? "all";
       const types = filterTypes(filter);
       const startedAt = dependencies.now();
@@ -164,7 +168,8 @@ export function createSiteSearch(dependencies: {
         dependencies.record({ outcome: "empty", filter: recordedFilter, resultCount: 0, durationMs: dependencies.now() - startedAt });
         return { outcome: "empty" };
       }
-      const answer = await searchTypes(query, types, filter !== undefined);
+      // The unfiltered search has a lower bar for likeness, so its subcategories may not solve the need.
+      const answer = await searchTypes(query, types, filter !== undefined && filter !== "subcategory");
       const durationMs = dependencies.now() - startedAt;
 
       if (answer.status !== "ok") {

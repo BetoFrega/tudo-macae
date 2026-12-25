@@ -103,7 +103,7 @@ async function Mural({ parameters }: { parameters: SearchParameters }) {
           resultKey={muralHref(selection)}
           search={selection.search}
           heading={heading}
-          announcement={view.total > 0 ? heading : "Nenhum negócio encontrado. Veja tipos próximos."}
+          announcement={view.total > 0 ? heading : "Nenhum negócio encontrado. Veja outros tipos de negócio."}
         />
         {view.total > 0
           ? <MuralPlates view={view} selection={selection} size={size} />
@@ -207,11 +207,11 @@ function NoResults({ selection }: { selection: MuralSelection }) {
 }
 
 async function NearbyTypes({ selection }: { selection: MuralSelection }) {
-  const types = await readNearbyTypes(selection, selection.search ? await suggestTypes(selection.search) : []);
+  const { related, types } = await readNearbyTypes(selection, selection.search ? await suggestTypes(selection.search) : []);
   if (types.length === 0) return null;
   return (
     <>
-      <h3 className="mt-4 font-semibold">Tipos próximos</h3>
+      <h3 className="mt-4 font-semibold">{related ? "Tipos próximos" : "Tipos com mais negócios"}</h3>
       <ul className="
         mt-2 grid gap-3
         sm:grid-cols-2

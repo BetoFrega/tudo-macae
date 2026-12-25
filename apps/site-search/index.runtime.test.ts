@@ -47,6 +47,10 @@ test("embeds the query with the model's query instruction", async () => {
 
   await search(environment(run), { query: "padaria" });
   expect(run).toHaveBeenCalledWith("@cf/qwen/qwen3-embedding-0.6b", { queries: ["padaria"] });
+
+  vi.mocked(hybridSearch).mockImplementation(async ports => (await ports.embedQuery("padaria", "Encontre o tipo"), []));
+  await search(environment(run), { query: "padaria" });
+  expect(run).toHaveBeenLastCalledWith("@cf/qwen/qwen3-embedding-0.6b", { queries: ["padaria"], instruction: "Encontre o tipo" });
 });
 
 test("denies every public HTTP request before searching, logging at most once a minute", async () => {

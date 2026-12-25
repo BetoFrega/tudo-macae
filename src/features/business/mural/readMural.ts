@@ -8,7 +8,6 @@ import {
   type BusinessType,
   type MuralEntry,
   type MuralSelection,
-  type NearbyBusinessType,
 } from "@tudomacae/advertiser-identity/businessMural";
 import type { ActivityArea } from "@tudomacae/advertiser-identity/model";
 import { cacheLife, cacheTag } from "next/cache";
@@ -80,6 +79,6 @@ export async function readMural(selection: MuralSelection, parameters: SearchPar
     : cachedFirstPage(selection, day);
 }
 
-export async function readNearbyTypes(selection: MuralSelection, suggested: ActivityArea[]): Promise<NearbyBusinessType[]> {
+export async function readNearbyTypes(selection: MuralSelection, suggested: ActivityArea[]) {
   return nearbyBusinessTypes(await cachedEntries(activityAreaCivilDate(Date.now())), selection, suggested);
 }

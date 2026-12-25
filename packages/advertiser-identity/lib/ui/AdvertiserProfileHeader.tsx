@@ -45,7 +45,6 @@ export function AdvertiserProfileHeader({
             <AdvertiserContactList
               contacts={profile.contacts ?? []}
               sourcePath={sourcePath}
-              fitWithinParent
               analytics={{ source: "advertiser_profile", businessId: profile.id }}
             />
           </div>

@@ -142,7 +142,6 @@ export function BusinessCard({
           <AdvertiserContactList
             {...(business.contacts ? { contacts: business.contacts } : {})}
             sourcePath={href}
-            fitWithinParent
             analytics={{
               source,
               businessId: business.id,

@@ -36,6 +36,20 @@ describe("AdForm Component", () => {
     expect(triggerValue).toBeInTheDocument();
   });
 
+  it("counts the characters of the title and of the text separately", async () => {
+    const user = userEvent.setup();
+    renderAdForm();
+
+    await user.type(screen.getByLabelText("Título do Anúncio"), "Oferta");
+    await user.type(screen.getByLabelText("Texto do Anúncio"), "Detalhes");
+    expect(screen.getByText("6/140")).toBeVisible();
+    expect(screen.getByText("8/1000")).toBeVisible();
+
+    await user.clear(screen.getByLabelText("Título do Anúncio"));
+    expect(screen.getByText("0/140")).toBeVisible();
+    expect(screen.getByText("8/1000")).toBeVisible();
+  });
+
   it("shows validation errors when submitting empty form", async () => {
     const user = userEvent.setup();
     renderAdForm();

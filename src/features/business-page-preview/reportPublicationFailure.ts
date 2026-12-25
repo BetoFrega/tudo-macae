@@ -1,6 +1,6 @@
 "use client";
 
-import posthog from "posthog-js";
+import posthog from "@/integrations/analytics/posthog";
 import { operationalContext } from "@/lib/operationalContext";
 
 type PublicationOperation = "create_page" | "read_page" | "send_photo";

@@ -9,7 +9,7 @@ import { YourPlace, YourPlaceDraft } from "./YourPlace";
 
 const mocks = vi.hoisted(() => ({ push: vi.fn(), openLoginModal: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
-vi.mock("posthog-js", () => ({ default: { capture: vi.fn() } }));
+vi.mock("@/integrations/analytics/posthog", () => ({ default: { capture: vi.fn() } }));
 
 const draftKey = "tudo-macae:page-draft:v1:novo";
 const keptDraft = () => JSON.parse(window.localStorage.getItem(draftKey) ?? "null") as unknown;

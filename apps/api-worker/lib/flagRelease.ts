@@ -11,6 +11,24 @@ export async function flagReleased(flags: FlagshipBinding | undefined, flagKey: 
   return !details.errorCode && details.value === true;
 }
 
+/** Flagship gave no decision, which is not the same as a flag that is off. */
+export class FlagEvaluationError extends Error {
+  constructor(cause: unknown) {
+    super("The feature flag could not be evaluated", { cause });
+    this.name = "FlagEvaluationError";
+  }
+}
+
+/** For an operation that would lose something if a failed evaluation passed for a flag that is off; the caller retries. */
+export async function flagReleasedOrFailed(flags: FlagshipBinding | undefined, flagKey: string): Promise<boolean> {
+  if (!flags) throw new FlagEvaluationError("missing_binding");
+  const { value, errorCode } = await flags.getBooleanDetails(flagKey, false).catch((error: unknown) => {
+    throw new FlagEvaluationError(error);
+  });
+  if (errorCode) throw new FlagEvaluationError(errorCode);
+  return value === true;
+}
+
 type FlagEnvironment = { FLAGS?: FlagshipBinding; WORKERS_ENVIRONMENT?: string; CF_VERSION_METADATA?: { id: string } };
 
 /** For an operation that must continue when Flagship fails: the feature closes and the failure is reported. */
@@ -26,4 +44,10 @@ export async function flagReleasedOrClosed(env: FlagEnvironment, flagKey: string
     report(error instanceof Error ? error.name : "unknown");
     return false;
   }
+}
+
+/** One request decides the release once, so what a deletion records about its notice matches the notice it sends. */
+export function decidedOnce(read: (() => Promise<boolean>) | undefined) {
+  let decision: Promise<boolean> | undefined;
+  return read && (() => decision ??= read());
 }

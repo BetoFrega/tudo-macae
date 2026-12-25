@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import posthog from "posthog-js";
+import posthog from "@/integrations/analytics/posthog";
 import { Button } from "@tudomacae/react-primitives/button";
 
 const reportedClientErrors = new WeakSet<Error>();

@@ -1,9 +1,10 @@
 import z from "zod";
 import { isEditorialImageRoute } from "./editorialImageHttp";
+import { machinePaths } from "./machinePaths";
 import { isMediaRoute, mediaUploadBodyLimit } from "./mediaHttp";
 import { readBounded } from "./storage/boundedStream";
 import type { WorkerDependencies } from "./workerDependencies";
-import { syntheticJourneyBusinessPath, syntheticJourneyCleanupPath } from "./syntheticJourney";
+import { whatsappReceiver, whatsappWebhookBodyLimit, whatsappWebhookPath } from "./whatsappWebhook";
 
 /** OAuth clients call these from their own servers: no browser origin, no session cookie. */
 const machineAuthPaths = [
@@ -11,7 +12,6 @@ const machineAuthPaths = [
   "/api/auth/oauth2/token",
   "/api/auth/oauth2/revoke",
 ];
-const machineMutationPaths = new Set([...machineAuthPaths, "/api/mcp", syntheticJourneyBusinessPath, syntheticJourneyCleanupPath]);
 
 const servedAuthPaths = new Set([
   "/api/auth/sign-up/email",
@@ -35,18 +35,23 @@ function unsupportedProtocol(request: Request) {
 
 function isServedPath(path: string, photoRequest: boolean) {
   if (path.startsWith("/api/auth/")) return servedAuthPaths.has(path);
-  return photoRequest || path === "/api/mcp" || path === syntheticJourneyBusinessPath || path === syntheticJourneyCleanupPath || path === "/.well-known/oauth-protected-resource/api/mcp" || isMediaRoute(path) || isEditorialImageRoute(path) || path.startsWith("/api/trpc/");
+  return photoRequest || machinePaths.has(path) || isMediaRoute(path) || isEditorialImageRoute(path) || path.startsWith("/api/trpc/");
 }
 
 function isForeignOriginMutation(request: Request, env: Env, path: string) {
   return request.method !== "GET"
     && request.method !== "HEAD"
     && path.startsWith("/api/")
-    && !machineMutationPaths.has(path)
+    && !machineAuthPaths.includes(path)
+    && !machinePaths.has(path)
     && request.headers.get("origin") !== new URL(env.PUBLIC_APP_ORIGIN).origin;
 }
 
-/** Rejects before buffering: protocol, route allowlist, origin, then photo service composition. */
+/** A route this deployment has no service or settings for. */
+const isUncomposed = (env: Env, path: string, photoRequest: boolean, dependencies: WorkerDependencies) =>
+  (photoRequest && !dependencies.classifiedsPhotos) || (path === whatsappWebhookPath && !whatsappReceiver(env));
+
+/** Rejects before buffering: protocol, route allowlist, origin, then the services and settings a route needs. */
 export function rejectRequest(request: Request, env: Env, path: string, photoRequest: boolean, dependencies: WorkerDependencies) {
   if (unsupportedProtocol(request)) return new Response(null, { status: 409 });
   if (!isServedPath(path, photoRequest)) return new Response(null, { status: 404 });
@@ -55,8 +60,7 @@ export function rejectRequest(request: Request, env: Env, path: string, photoReq
       { error: "Forbidden origin" },
       { status: 403, headers: { "cache-control": "private, no-store" } },
     );
-  if (photoRequest && !dependencies.classifiedsPhotos) return new Response(null, { status: 404 });
-  return undefined;
+  return isUncomposed(env, path, photoRequest, dependencies) ? new Response(null, { status: 404 }) : undefined;
 }
 
 export function requestBodyLimit(path: string, photoRequest: boolean) {
@@ -65,6 +69,7 @@ export function requestBodyLimit(path: string, photoRequest: boolean) {
   if (path === "/api/trpc/blogWrite") return 2 * 1024 * 1024;
   // Up to 900 KB of claim photos, base64-encoded (4/3), plus the text fields.
   if (path === "/api/trpc/classifiedsClaimSubmit") return 1.5 * 1024 * 1024;
+  if (path === whatsappWebhookPath) return whatsappWebhookBodyLimit;
   return path.startsWith("/api/media/uploads/") ? mediaUploadBodyLimit : 65536;
 }
 

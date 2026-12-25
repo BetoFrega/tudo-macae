@@ -1,7 +1,7 @@
 "use client";
 
 import { IdentityAppLink as Link, IdentityPublicImage } from "@/integrations/advertiser-identity/rendering";
-import posthog from "posthog-js";
+import posthog from "@/integrations/analytics/posthog";
 import type { ReactNode } from "react";
 import { IdentityProvider, type IdentityIntegrations, type BusinessPage } from "@tudomacae/advertiser-identity/integration";
 import type { BusinessPublicData } from "@tudomacae/advertiser-identity/business";

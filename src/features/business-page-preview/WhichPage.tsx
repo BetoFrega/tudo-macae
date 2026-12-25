@@ -2,18 +2,18 @@
 
 import { useEffect, useRef } from "react";
 import { Button } from "@tudomacae/react-primitives/button";
-import type { useNewPageDraft } from "./newPageDraft";
+import { startPageLeftWaiting, type NewPageDraft, type useNewPageDraft } from "./newPageDraft";
 import { stepFocusId } from "./PreviewQuestions";
 
 type PreviewStore = ReturnType<typeof useNewPageDraft>;
 
 /** The name waits inside the draft in question. If another tab erases that draft, as it does when the photo arrives, the name starts the new page. */
-export function useNameThatOutlivesTheChoice({ draft, change }: PreviewStore) {
-  const waiting = useRef<string>(undefined);
+export function useNameThatOutlivesTheChoice({ draft }: PreviewStore) {
+  const shown = useRef<NewPageDraft>(null);
   useEffect(() => {
-    if (!draft && waiting.current) change({ title: waiting.current });
-    waiting.current = draft?.otherTitle;
-  });
+    if (!draft && shown.current) startPageLeftWaiting(shown.current);
+    shown.current = draft;
+  }, [draft]);
 }
 
 /** This browser keeps one draft, so a name typed for another business waits here until the person says which page to go on with. */

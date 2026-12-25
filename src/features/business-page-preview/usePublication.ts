@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import posthog from "posthog-js";
+import posthog from "@/integrations/analytics/posthog";
 import { useState } from "react";
 import { businessPagePreviewEvent } from "@tudomacae/advertiser-identity/businessAnalytics";
 import type { BusinessCreationSurface } from "@tudomacae/advertiser-identity/discovery";

@@ -47,6 +47,11 @@ export function nameNewPage(typed: string) {
   changePageDraft<NewPageDraft>(draftKey, named, stampOf);
 }
 
+/** Starts the page whose name waited in `gone`, a draft erased before the person decided. The name keeps its own 30 days. */
+export function startPageLeftWaiting({ otherTitle, expiresAt = 0 }: NewPageDraft) {
+  if (otherTitle && expiresAt > Date.now()) changePageDraft<NewPageDraft>(draftKey, { id: crypto.randomUUID(), title: otherTitle, expiresAt });
+}
+
 export function useNewPageDraft() {
   const store = usePageDraft<NewPageDraft>(draftKey, stampOf);
   useEffect(() => {

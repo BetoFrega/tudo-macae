@@ -133,16 +133,20 @@ describe("MediaForm", () => {
     expect(confirmations).toEqual(["absent", "true", "absent"]);
   });
 
-  test("disables another submission and file replacement while saving", async () => {
+  test("refuses another submission and file replacement while saving", async () => {
     const pending = Promise.withResolvers<CreateMediaResult>();
-    render(<MediaForm onSubmitAction={() => pending.promise} />);
+    const onSubmitAction = vi.fn(() => pending.promise);
+    render(<MediaForm onSubmitAction={onSubmitAction} />);
     await chooseFile();
     fillRequiredMetadata();
     await userEvent.click(screen.getByRole("button", { name: "Cadastrar mídia" }));
-    expect(await screen.findByRole("button", { name: "Cadastrando..." })).toBeDisabled();
+    const submit = await screen.findByRole("button", { name: "Cadastrando..." });
+    expect(submit).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(submit);
+    expect(onSubmitAction).toHaveBeenCalledOnce();
     expect(screen.getByLabelText("Arquivo")).toBeDisabled();
     pending.resolve({ success: true, mediaId: "new-media" });
-    expect(await screen.findByRole("button", { name: "Cadastrar mídia" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Cadastrar mídia" })).toHaveAttribute("aria-disabled", "false");
   });
 
   test("refuses to submit without alt before calling the action", async () => {

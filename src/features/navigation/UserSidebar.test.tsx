@@ -9,7 +9,7 @@ import UserSidebar from "./UserSidebar";
 
 const openLoginModal = vi.fn();
 const capture = vi.hoisted(() => vi.fn());
-vi.mock("posthog-js", () => ({ default: { capture } }));
+vi.mock("@/integrations/analytics/posthog", () => ({ default: { capture } }));
 
 function renderSidebar(auth: Partial<AuthContextType>) {
   return render(

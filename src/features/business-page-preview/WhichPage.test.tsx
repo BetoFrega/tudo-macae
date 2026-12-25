@@ -8,7 +8,7 @@ import { BusinessPagePreview } from "./BusinessPagePreview";
 import { nameNewPage, type NewPageDraft } from "./newPageDraft";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock("posthog-js", () => ({ default: { capture: vi.fn() } }));
+vi.mock("@/integrations/analytics/posthog", () => ({ default: { capture: vi.fn() } }));
 
 const draftKey = "tudo-macae:page-draft:v1:novo";
 const bakery: NewPageDraft = { id: "bakery", title: "Padaria", description: "Pães", ready: true };
@@ -75,10 +75,24 @@ test("a draft that another tab published asks again, now about its photo", async
 test("when the photo arrives from another tab, the new page starts with the typed name", async () => {
   keep(bakeryWithPhotoLeft);
   openAfterTyping("Ateliê");
+  const { expiresAt } = kept();
   window.localStorage.clear();
   await act(async () => void window.dispatchEvent(new StorageEvent("storage", { key: draftKey, newValue: null })));
   expect(await screen.findByLabelText("Qual é o nome do seu negócio, ou o seu?")).toHaveValue("Ateliê");
-  expect(kept().id).not.toBe("bakery");
+  expect(kept()).toEqual({ id: expect.not.stringMatching("bakery") as string, title: "Ateliê", expiresAt });
+});
+
+test("after 30 days without an answer, the typed name goes away with the draft", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    keep(bakery);
+    openAfterTyping("Ateliê");
+    vi.setSystemTime(Date.now() + 31 * 24 * 60 * 60 * 1000);
+    await act(async () => void window.dispatchEvent(new Event("focus")));
+    expect(screen.getByLabelText("Qual é o nome do seu negócio, ou o seu?")).toHaveValue("");
+    expect(kept()).toBeNull();
+  }
+  finally { vi.useRealTimers(); }
 });
 
 test.each([["Pa", "Continuar a página de Pa"], ["", "Continuar a página anterior"]])("a kept name cut to “%s” still asks before anything changes", (title, goOn) => {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import posthog from "posthog-js";
+import posthog from "@/integrations/analytics/posthog";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { AuthContext } from "@/features/authentication/AuthContext";
 import { authContextFixture } from "@/features/authentication/authContextFixture";
@@ -14,7 +14,7 @@ vi.mock("@tudomacae/media/imageProcessing", async original => ({
   ...await original<object>(),
   processImage: () => new Promise<File>(resolve => preparation.finish = resolve),
 }));
-vi.mock("posthog-js", () => ({ default: { capture: vi.fn() } }));
+vi.mock("@/integrations/analytics/posthog", () => ({ default: { capture: vi.fn() } }));
 
 const day = 24 * 60 * 60 * 1000;
 

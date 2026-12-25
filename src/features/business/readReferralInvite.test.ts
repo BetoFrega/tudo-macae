@@ -6,6 +6,7 @@ vi.mock("@/integrations/advertiser-identity/businessReferralVisibility", () => (
 vi.mock("@/packages/classifieds-api", () => ({ getBusinessUseCase: mocks.read, getUserAdvertiserProfilesUseCase: mocks.profiles }));
 vi.mock("@/features/authentication/actions/getCurrentUser", () => ({ getCurrentUser: mocks.user }));
 
+import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
 import { readReferralInvite } from "./readReferralInvite";
 
 beforeEach(() => {
@@ -32,6 +33,15 @@ test("hides the invite the browser kept when the signed-in person owns that Busi
   await expect(readReferralInvite("trilhas-01")).resolves.toEqual({ referrerTitle: "bolos-02", signedIn: true });
   mocks.profiles.mockImplementation(async (uid: string) => uid === "owner" ? [{ id: "bolos-02" }] : []);
   await expect(readReferralInvite("trilhas-01")).resolves.toBeNull();
+});
+
+test("records a Classifieds failure under its own request id, unless the Worker already logged it", async () => {
+  mocks.read.mockRejectedValue(new ClassifiedsRequestError("unavailable", "request-1"));
+  await readReferralInvite("trilhas-01");
+  expect(JSON.parse(String(vi.mocked(console.error).mock.calls[0]?.[0]))).toMatchObject({ cause: "unavailable", correlationId: "request-1" });
+  mocks.read.mockRejectedValue(new ClassifiedsRequestError("unavailable", "request-2", true));
+  await expect(readReferralInvite("trilhas-01")).resolves.toBeNull();
+  expect(console.error).toHaveBeenCalledTimes(1);
 });
 
 test("records a session failure under the correlation id of the authentication failure", async () => {

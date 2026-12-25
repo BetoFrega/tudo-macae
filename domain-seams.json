@@ -80,6 +80,7 @@
       "assessMany",
       "listAll",
       "listRepresentedActivityAreas",
+      "findClaimableByName",
       "list",
       "previewCategory",
       "read"

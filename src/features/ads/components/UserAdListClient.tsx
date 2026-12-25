@@ -48,6 +48,7 @@ function FilterButton({ value, current, onSelect, children }: { value: FilterOpt
     <Button
       variant={current === value ? "default" : "outline"}
       size="sm"
+      wrap
       aria-pressed={current === value}
       onClick={() => onSelect(value)}
     >
@@ -121,12 +122,13 @@ export function UserAdListClient({ ads, publications, offerNotice = false }: Use
       {error && <p role="alert">{error}</p>}
       {pending.map(item => (
         <section key={item.id} className="space-y-3 rounded-lg border p-5">
-          <h2 className="text-lg font-semibold">{item.title}</h2>
+          <h2 className="text-lg font-semibold wrap-anywhere">{item.title}</h2>
           <p>{item.deleting ? "A exclusão das fotos não foi concluída. Tente novamente." : item.profilePending ? "Complete o perfil para publicar seu anúncio." : "Seu anúncio está salvo. Conclua a publicação."}</p>
           <div className="flex flex-wrap gap-3">
-            {!item.deleting && <Button asChild><Link href={`/publicar?publication=${item.id}`}>Concluir publicação</Link></Button>}
+            {!item.deleting && <Button asChild wrap><Link href={`/publicar?publication=${item.id}`}>Concluir publicação</Link></Button>}
             <Button
               variant="outline"
+              wrap
               disabled={deleting === item.id}
               onClick={async () => {
                 if (!window.confirm("Excluir esta publicação pendente?")) return;

@@ -7,7 +7,7 @@ export const classifiedsReadOperations = [
   "categories.catalog", "categories.list", "subcategories.list", "subcategories.resolve",
   "profiles.public", "profiles.owned", "profiles.mine", "profiles.trashed", "profiles.forOwner", "profiles.all", "profiles.private", "profiles.area",
   "profiles.admin.list", "profiles.admin.get", "profiles.admin.duplicates",
-  "business.read", "business.list", "business.sitemap", "business.preview", "business.areas", "business.assessOwned", "business.referralProgress", "business.referralPartners", "profiles.identity.preview", "offerings.public", "offerings.management", "offerings.available", "claims.own", "claims.contestable", "claims.pending", "claims.photo",
+  "business.read", "business.list", "business.sitemap", "business.preview", "business.areas", "business.claimableByName", "business.assessOwned", "business.referralProgress", "business.referralPartners", "profiles.identity.preview", "offerings.public", "offerings.management", "offerings.available", "claims.own", "claims.contestable", "claims.pending", "claims.photo",
   "favorites.status", "favorites.mine", "offerNotices.quote", "offersConsent.mine", "moderation.history",
   "ads.read", "ads.page", "ads.sitemap", "ads.owned", "ads.all", "ads.forOwner", "ads.forProfile", "publications.read", "publications.mine",
 ] as const;
@@ -38,7 +38,8 @@ export class ClassifiedsRequestError extends Error {
 
 /**
  * What the web records about a failed Classifieds call. When `alreadyLogged`, the API Worker recorded the failure and
- * the web must not record it again. `correlationId` finds the failure in the logs: the failed request's own ID, or the given one.
+ * the web must not record it again. `correlationId` finds the failure in the logs: the failed request's own ID, the given
+ * one, or a new one that the caller must log.
  */
 export function classifiedsFailureReport(error: unknown, correlationId?: string) {
   const failure = error instanceof ClassifiedsRequestError ? error : undefined;

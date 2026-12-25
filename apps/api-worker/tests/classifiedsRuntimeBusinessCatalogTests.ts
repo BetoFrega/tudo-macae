@@ -46,6 +46,16 @@ test("business catalog lists eligible D1 profiles by normalized title, filters a
   expect((await capability("business.list", { cursor: "invalid" }, anonymous)).error).toBe("BusinessCatalogCursorError");
 });
 
+test("business catalog finds D1 pages without an owner by a similar name, without a session", async () => {
+  await catalogTaxonomy();
+  await seed(
+    business("claimable", "Sol Pizza", { userId: undefined, claimable: true, source: { url: "https://example.com", checkedAt: 1 } }),
+    business("owned", "Pizzaria Sol"),
+  );
+  expect(ids.parse((await capability("business.claimableByName", { name: "Pizzaria Sol" }, anonymous)).value)).toEqual(["claimable"]);
+  expect((await capability("business.claimableByName", { name: "x".repeat(101) }, anonymous)).error).toBe("ZodError");
+});
+
 test("business catalog continues past a page the byte window cut short", async () => {
   await catalogTaxonomy();
   // Transferred legacy bodies skip the 1000-character validation; three of these overflow one D1 page.

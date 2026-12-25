@@ -2,7 +2,7 @@
 
 import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
-import { authorizeCategoryManagement } from "./authorizeCategoryManagement";
+import { requireAdministrator } from "@/features/authentication/requireAdministrator";
 import { CategoryManagementError, updateManagedCategoryUseCase } from "@/packages/classifieds-api";
 import type { z } from "zod";
 import type { updateCategoryInputSchema } from "@tudomacae/categories/categoryManagement";
@@ -10,7 +10,7 @@ import type { updateCategoryInputSchema } from "@tudomacae/categories/categoryMa
 type UpdateCategoryInput = z.input<typeof updateCategoryInputSchema>;
 
 export async function updateCategory(params: UpdateCategoryInput) {
-  await authorizeCategoryManagement();
+  await requireAdministrator();
 
   try {
     await updateManagedCategoryUseCase(params);

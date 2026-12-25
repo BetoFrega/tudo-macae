@@ -32,6 +32,7 @@ export async function run(module: {
   assert.equal((await catalog.assessMany([business]))[0]?.business?.title, "Café Macaense");
   assert.deepEqual(await catalog.listAll(), []);
   assert.deepEqual(await catalog.listRepresentedActivityAreas(), []);
+  assert.deepEqual(await catalog.findClaimableByName({ name: "Café Macaense" }), []);
   assert.deepEqual(await catalog.list({ namePrefix: "cafe" }), { items: [] });
   assert.deepEqual(await catalog.previewCategory({
     categoryId: "food",

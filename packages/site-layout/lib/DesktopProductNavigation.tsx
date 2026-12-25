@@ -63,8 +63,7 @@ export function DesktopProductNavigation({
                   aria-label="Ver todas as categorias de classificados"
                   className="
                     group flex min-h-64 flex-col justify-between gap-8 bg-muted
-                    p-6 outline-none
-                    focus-visible:ring-3 focus-visible:ring-ring
+                    p-6
                   "
                 >
                   <LayoutGrid aria-hidden="true" className="size-6 text-primary" />
@@ -74,6 +73,8 @@ export function DesktopProductNavigation({
                     </span>
                     <span className="
                       mt-2 block text-sm/relaxed text-muted-foreground
+                      group-hover:text-accent-foreground
+                      group-focus:text-accent-foreground
                     "
                     >
                       Produtos, serviços, trabalho e outras oportunidades de Macaé.

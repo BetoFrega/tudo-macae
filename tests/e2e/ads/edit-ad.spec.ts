@@ -22,18 +22,6 @@ test.describe("Edit Ad Permissions", () => {
   }, testInfo) => {
     await authentication.login(userCredentials);
     await page.goto(`/anuncio/${adFixture.id}/editar`);
-    await expectEnlargedTextFits(page, [320, 390], async (width) => {
-      for (const name of ["Categoria", "Subcategoria"]) {
-        await click(pageObject(page).getByRole("combobox", { name, exact: true }));
-        const list = pageObject(page).getByRole("listbox");
-        await expect.poll(async () => {
-          const box = (await list.boundingBox())!;
-          return box.x >= 0 && box.x + box.width <= width;
-        }, `${name} list at ${width}px`).toBe(true);
-        await page.keyboard.press("Escape");
-        await expect(list).toBeHidden();
-      }
-    });
     const editedText = `Texto salvo antes da foto ${makeRandomString()}`;
     await editAdPage.fillAdText(editedText);
     await editAdPage.choosePhoto("rejected.png", "image/png", makePng(48, 32));
@@ -93,6 +81,18 @@ test.describe("Edit Ad Permissions", () => {
     const contactLink = pageObject(page).getByRole("link", { name: "Corrigir contato do anunciante" });
     await expect(contactLink).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("single-profile-ad-contact-mobile.png"), fullPage: true });
+    await expectEnlargedTextFits(page, [320, 390], async (width) => {
+      for (const name of ["Categoria", "Subcategoria"]) {
+        await click(pageObject(page).getByRole("combobox", { name, exact: true }));
+        const list = pageObject(page).getByRole("listbox");
+        await expect.poll(async () => {
+          const box = (await list.boundingBox())!;
+          return box.x >= 0 && box.x + box.width <= width;
+        }, `${name} list at ${width}px`).toBe(true);
+        await page.keyboard.press("Escape");
+        await expect(list).toBeHidden();
+      }
+    });
 
     const editedTitle = `Anúncio revisado ${makeRandomString()}`;
     const editedText = `Texto revisado ${makeRandomString()} com detalhes suficientes.`;

@@ -12,8 +12,9 @@ const highDensityPhones = [[411, 2.6], [392, 2.75], [384, 2.8], [360, 3]];
  * - tablets and laptops are less than twice as tall as wide, a shape that zoom keeps;
  * - a monitor turned to portrait has a mouse or is wider than 1,417 device pixels, the product of the two maximums.
  *
- * One case stays in: a touch monitor turned to portrait, 1,068 to 1,417 device pixels wide, in Firefox at about 260% to
- * 315%. Firefox then reports the size, density and pointer of a phone, so no media feature tells them apart.
+ * One case stays in: a touch monitor turned to portrait, 1,068 to 1,417 device pixels wide, in Firefox when system
+ * scale times page zoom gives a density of 2.6 to 3.15. The screen it reports is then a phone's, 360 to 450 px wide, so
+ * no media feature tells them apart.
  */
 const phoneScreen = "(pointer: coarse) and (max-device-aspect-ratio: 1/2) and (max-device-width: 450px) and (max-resolution: 3.15dppx)";
 

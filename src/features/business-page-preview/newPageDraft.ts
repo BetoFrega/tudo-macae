@@ -2,13 +2,11 @@
 
 import { useEffect } from "react";
 import { openStep } from "./previewStep";
-import { changePageDraft, erasePageDraftIfExpired, readPageDraft, usePageDraft, type PageDraft } from "@/features/business-claim/pageDraft";
+import { changePageDraft, discardPageDraft, erasePageDraftIfExpired, readPageDraft, usePageDraft, type PageDraft } from "@/features/business-claim/pageDraft";
 
 /** The answers about a page that does not exist yet. */
 export interface NewPageDraft extends PageDraft {
   title?: string;
-  /** A name typed outside the preview for what may be another business. The person decides which page to go on with. It lasts 30 days from when it was typed, whatever is saved about this page since. */
-  otherPage?: { title: string; expiresAt: number } | undefined;
   /** The person already saw the page ready, so each later change leads back to it. */
   ready?: boolean;
   /** The page exists; the draft stays only until its photo arrives or the person gives up on it. An earlier attempt, whose answer was lost, may have created it with other answers. */
@@ -28,6 +26,12 @@ function answersOf(draft: NewPageDraft | null) {
 }
 
 const draftKey = "novo";
+/**
+ * A name typed outside the preview for what may be another business waits here until the person decides which page to go on with.
+ * Apart from the draft, it neither goes away with it, in any tab, nor has its 30 days renewed by what is saved there.
+ */
+const waitingKey = "novo-em-espera";
+type WaitingPage = PageDraft & { title: string };
 const lifetimeMs = 30 * 24 * 60 * 60 * 1000;
 const expiryCheckMs = 60 * 1000;
 
@@ -43,21 +47,22 @@ export function nameNewPage(typed: string) {
   const kept = readPageDraft<NewPageDraft>(draftKey);
   const { title, description, phone, photo } = answersOf(kept);
   const free = !kept?.published && !description && !phone && !photo;
-  const otherPage = free || sameName(title, typed) ? undefined : { title: typed, expiresAt: Date.now() + lifetimeMs };
-  const named = free ? { title: typed, otherPage } : { otherPage };
-  changePageDraft<NewPageDraft>(draftKey, named, stampOf);
+  if (free) changePageDraft<NewPageDraft>(draftKey, { title: typed }, stampOf);
+  if (free || sameName(title, typed)) discardPageDraft(waitingKey);
+  else changePageDraft<WaitingPage>(waitingKey, { title: typed, expiresAt: Date.now() + lifetimeMs });
 }
 
-/** Starts the page whose name waited in `gone`, a draft erased before the person decided. */
-export function startPageLeftWaiting({ otherPage }: NewPageDraft) {
-  if (otherPage && otherPage.expiresAt > Date.now()) changePageDraft<NewPageDraft>(draftKey, { id: crypto.randomUUID(), ...otherPage });
+/** With no draft left, the name that was waiting starts the page. */
+function startWaitingPage() {
+  const waiting = readPageDraft<WaitingPage>(waitingKey);
+  if (!waiting || readPageDraft(draftKey)) return;
+  changePageDraft<NewPageDraft>(draftKey, { ...waiting, id: crypto.randomUUID() });
+  discardPageDraft(waitingKey);
 }
 
 function eraseIfExpired() {
   erasePageDraftIfExpired(draftKey);
-  const otherPage = readPageDraft<NewPageDraft>(draftKey)?.otherPage;
-  // Without the stamp: a name that goes away does not renew the draft.
-  if (otherPage && otherPage.expiresAt <= Date.now()) changePageDraft<NewPageDraft>(draftKey, { otherPage: undefined });
+  erasePageDraftIfExpired(waitingKey);
 }
 
 export function useNewPageDraft() {
@@ -74,20 +79,33 @@ export function useNewPageDraft() {
       window.removeEventListener("focus", eraseIfExpired);
     };
   }, []);
-  /** The person decided about the draft as it was shown. If another tab changed anything in it, such as publishing it, they decide again. */
-  function decide(decision: (kept: NewPageDraft) => void) {
-    const kept = store.latest();
-    if (kept && JSON.stringify(kept) === JSON.stringify(store.draft)) decision(kept);
+  return { ...store, answer: answersOf(store.draft) };
+}
+
+const same = (one: PageDraft | null, other: PageDraft | null) => JSON.stringify(one) === JSON.stringify(other);
+
+/** The choice between the kept draft and the page whose name waits; `otherTitle` is absent when there is nothing to choose. */
+export function useWaitingPage(store: ReturnType<typeof useNewPageDraft>) {
+  const waiting = usePageDraft<WaitingPage>(waitingKey);
+  useEffect(() => {
+    if (!store.draft && waiting.draft) startWaitingPage();
+  }, [store.draft, waiting.draft]);
+  /** The person decided about both pages as they were shown. If another tab changed anything in them, such as publishing the kept one, they decide again. */
+  function decide(decision: (waiting: WaitingPage) => void) {
+    const [kept, other] = [store.latest(), waiting.latest()];
+    if (kept && other && same(kept, store.draft) && same(other, waiting.draft)) decision(other);
     else store.refresh();
   }
   return {
-    ...store,
-    answer: answersOf(store.draft),
-    goOnWithKeptPage: () => decide(() => store.change({ otherPage: undefined })),
-    renameKeptPage: () => decide(({ otherPage, published }) => store.change({ otherPage: undefined, ...(otherPage && !published ? { title: otherPage.title } : {}) })),
-    startOtherPage: () => decide(({ otherPage }) => {
+    otherTitle: store.draft ? waiting.draft?.title : undefined,
+    goOnWithKeptPage: () => decide(() => waiting.discard()),
+    renameKeptPage: () => decide(({ title }) => {
+      store.change({ title });
+      waiting.discard();
+    }),
+    startOtherPage: () => decide(() => {
       store.discard();
-      store.change({ title: otherPage?.title ?? "" });
+      startWaitingPage();
       openStep("nome");
     }),
   };

@@ -12,13 +12,13 @@ import { DiscardDraft } from "@/features/business-claim/PageDraftForm";
 import { BeforePublishing } from "./BeforePublishing";
 import { EditPublishedPage, PublishedHeading } from "./CreatedPage";
 import { describePage } from "./FormingPage";
-import { isNamed, useNewPageDraft, type NewPageDraft } from "./newPageDraft";
+import { isNamed, useNewPageDraft, useWaitingPage, type NewPageDraft } from "./newPageDraft";
 import { photoSentElsewhere, usePhotoDelivery } from "./photoDelivery";
 import { useLostFocus } from "./useLostFocus";
 import { PreviewQuestions, stepFocusId } from "./PreviewQuestions";
 import { openStep, usePreviewStep, type PreviewStep } from "./previewStep";
 import { ReadyPage } from "./ReadyPage";
-import { useNameThatOutlivesTheChoice, WhichPage } from "./WhichPage";
+import { WhichPage } from "./WhichPage";
 
 type PreviewStore = ReturnType<typeof useNewPageDraft>;
 type ReportedStep = "started" | "ready_viewed" | "publish_followed";
@@ -49,8 +49,8 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
   const store = useNewPageDraft();
   const step = usePreviewStep({ named: isNamed(store.answer.title), ready: store.draft?.ready ?? false });
   const publication = usePublicationToShow(store.draft);
-  useNameThatOutlivesTheChoice(store);
-  const undecided = store.draft?.otherPage?.title;
+  const choice = useWaitingPage(store);
+  const undecided = choice.otherTitle;
   const container = useRef<HTMLDivElement>(null);
   const lostFocus = useLostFocus(container);
   const shownStep = useRef(step);
@@ -121,7 +121,7 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
       onChange={() => setAnnouncement("")}
     >
       <p role="status" className="sr-only">{announcement}</p>
-      {undecided && <WhichPage title={store.answer.title} otherTitle={undecided} published={!!publication} store={store} />}
+      {undecided && <WhichPage draftId={store.draft?.id ?? ""} title={store.answer.title} otherTitle={undecided} published={!!publication} choice={choice} />}
       {!undecided && publication && <PublishedPage {...publication} store={store} proceed={goPublish} />}
       {!undecided && !publication && (
         <DraftStep
@@ -193,7 +193,7 @@ function PhotoLeftToSend({ draftId, proceed, discard }: { draftId: string; proce
       <p>Falta enviar a sua foto, que continua guardada neste aparelho.</p>
       <div className="flex flex-wrap gap-3">
         <Button type="button" wrap className="min-h-11" onClick={proceed}>Continuar</Button>
-        <DiscardDraft description="A foto e as respostas saem deste aparelho. A página publicada não muda." discard={() => void act(discard)} />
+        <DiscardDraft description="A foto sai deste aparelho. A página publicada não muda." discard={() => void act(discard)} />
       </div>
     </>
   );

@@ -104,7 +104,8 @@ export function usePublication(surface: BusinessCreationSurface) {
     const kept = keptOf(created.id);
     if (!kept) return published;
     if (kept.published) return kept.published;
-    store.change({ published });
+    // Only the photo is left to send: the other answers leave this browser with the publication.
+    store.change({ published, description: undefined, contacts: undefined });
     reportPublished(page.profileId, { surface, hasPhoto: Boolean(kept.photo) });
     return published;
   }

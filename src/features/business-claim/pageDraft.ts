@@ -11,8 +11,8 @@ export interface PageDraftContact {
 export interface PageDraft {
   /** Tells this draft from one started after it was erased. Absent in a draft that only its page identifies. */
   id?: string;
-  description?: string;
-  contacts?: PageDraftContact[];
+  description?: string | undefined;
+  contacts?: PageDraftContact[] | undefined;
   /** JPEG data URL. */
   photo?: string | undefined;
   /** Changes with every choice or removal of the photo, in any tab, so a photo prepared for an earlier one is dropped. */
@@ -94,7 +94,7 @@ function savePageDraft(businessId: string, draft: PageDraft) {
   listeners.forEach(listener => listener());
 }
 
-function discardPageDraft(businessId: string) {
+export function discardPageDraft(businessId: string) {
   unstored.delete(businessId);
   try {
     window.localStorage.removeItem(storageKey(businessId));

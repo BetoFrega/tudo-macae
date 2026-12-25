@@ -2,6 +2,7 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { browserLocks } from "./browserLocksFixture";
 import { PublishNewPage } from "./PublishNewPage";
 
 const mocks = vi.hoisted(() => ({ push: vi.fn(), create: vi.fn(), upload: vi.fn(), read: vi.fn() }));
@@ -11,34 +12,13 @@ vi.mock("@/features/advertiser-profile/actions/createAdvertiserProfile", () => (
 vi.mock("@/features/advertiser-profile/actions/getAdvertiserProfile", () => ({ getAdvertiserProfile: mocks.read }));
 vi.mock("@/features/advertiser-profile/actions/uploadProfilePhoto", () => ({ uploadProfilePhoto: mocks.upload }));
 
-/** The exclusive locks of the browser, which jsdom lacks. */
-function browserLocks() {
-  const last = new Map<string, Promise<unknown>>();
-  return {
-    async request(name: string, ...rest: unknown[]) {
-      const callback = rest.pop() as (lock: object | null) => unknown;
-      const options = rest[0] as { ifAvailable?: boolean } | undefined;
-      const before = last.get(name);
-      if (before && options?.ifAvailable) return callback(null);
-      const turn = (async () => {
-        await before;
-        return callback({});
-      })();
-      last.set(name, turn);
-      await turn;
-      if (last.get(name) === turn) last.delete(name);
-      return turn;
-    },
-  };
-}
-
 const draftKey = "tudo-macae:page-draft:v1:novo";
 const categories = [{ id: "food", name: "Comida", isActive: true, subcategories: [{ id: "cakes", name: "Bolos", isActive: true }] }];
 let answerUpload: (result: unknown) => void;
 
 /** One tab publishes and its photo is on the way; the other, opened on the same draft, shows the page as published. */
 async function publishWithSlowPhoto() {
-  const draft = { id: "draft", title: "Bolos da Ana", contacts: [{ number: "22999998888", isWhatsapp: true }], photo: `data:image/jpeg;base64,${btoa("foto")}` };
+  const draft = { id: "draft", title: "Bolos da Ana", description: "Bolos caseiros", contacts: [{ number: "22999998888", isWhatsapp: true }], photo: `data:image/jpeg;base64,${btoa("foto")}` };
   window.localStorage.setItem(draftKey, JSON.stringify(draft));
   const [publishing, other] = [1, 2].map(() => within(render(<PublishNewPage categories={categories} surface="home" />).container)) as [ReturnType<typeof within>, ReturnType<typeof within>];
   await userEvent.selectOptions(publishing.getByRole("combobox"), "Bolos");
@@ -71,6 +51,8 @@ test("when the photo does not arrive, the other tab can skip it, but not while i
   const { publishing, other } = await publishWithSlowPhoto();
   await act(async () => answerUpload({ success: false, error: "Sem conexão." }));
   await other.findByRole("button", { name: "Deixar sem foto" });
+  const kept = JSON.parse(window.localStorage.getItem(draftKey)!) as object;
+  expect(Object.keys(kept).toSorted()).toEqual(["expiresAt", "id", "photo", "published", "title"]);
 
   await userEvent.click(await publishing.findByRole("button", { name: "Enviar a foto" }));
   expect(await other.findByText("A sua foto está sendo enviada em outra aba.")).toBeVisible();

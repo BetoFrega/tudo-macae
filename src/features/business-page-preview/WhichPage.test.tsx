@@ -6,6 +6,7 @@ import { changePageDraft } from "@/features/business-claim/pageDraft";
 import { AuthContext } from "@/features/authentication/AuthContext";
 import { authContextFixture } from "@/features/authentication/authContextFixture";
 import { BusinessPagePreview } from "./BusinessPagePreview";
+import { browserLocks } from "./browserLocksFixture";
 import { nameNewPage, type NewPageDraft } from "./newPageDraft";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -16,11 +17,20 @@ const bakery: NewPageDraft = { id: "bakery", title: "Padaria", description: "Pã
 const bakeryWithPhotoLeft: NewPageDraft = { ...bakery, photo: "data:image/jpeg;base64,", published: { profileId: "profile", revision: 1, uploadId: "upload" } };
 const keep = (draft: NewPageDraft) => window.localStorage.setItem(draftKey, JSON.stringify(draft));
 const kept = () => JSON.parse(window.localStorage.getItem(draftKey) ?? "null") as NewPageDraft;
+/** What another tab does when the first page's photo arrives. */
+const finishFirstPage = () => act(async () => {
+  window.localStorage.removeItem(draftKey);
+  window.dispatchEvent(new StorageEvent("storage", { key: draftKey, newValue: null }));
+});
 const press = (name: string) => userEvent.click(screen.getByRole("button", { name }));
+
+function open() {
+  render(<AuthContext.Provider value={authContextFixture({})}><BusinessPagePreview origin="https://www.test" surface="home" /></AuthContext.Provider>);
+}
 
 function openAfterTyping(name: string) {
   nameNewPage(name);
-  render(<AuthContext.Provider value={authContextFixture({})}><BusinessPagePreview origin="https://www.test" surface="home" /></AuthContext.Provider>);
+  open();
 }
 
 beforeEach(() => {
@@ -73,14 +83,38 @@ test("a draft that another tab published asks again, now about its photo", async
   expect(kept()).toMatchObject(bakeryWithPhotoLeft);
 });
 
-test("when the photo arrives from another tab, the new page starts with the typed name", async () => {
+test.each([
+  ["while the choice is open", async () => {
+    open();
+    await finishFirstPage();
+  }],
+  ["before the preview opens", async () => {
+    await finishFirstPage();
+    open();
+  }],
+])("when the photo arrives %s, the new page starts with the typed name", async (_moment, arrive) => {
   keep(bakeryWithPhotoLeft);
-  openAfterTyping("Ateliê");
-  const expiresAt = kept().otherPage?.expiresAt;
-  window.localStorage.clear();
-  await act(async () => void window.dispatchEvent(new StorageEvent("storage", { key: draftKey, newValue: null })));
+  nameNewPage("Ateliê");
+  await arrive();
   expect(await screen.findByLabelText("Qual é o nome do seu negócio, ou o seu?")).toHaveValue("Ateliê");
-  expect(kept()).toEqual({ id: expect.not.stringMatching("bakery") as string, title: "Ateliê", expiresAt });
+  expect(kept()).toEqual({ id: expect.not.stringMatching("bakery") as string, title: "Ateliê", expiresAt: expect.any(Number) as number });
+});
+
+test("while another tab sends the photo, no page can take the place of the first one", async () => {
+  const locks = browserLocks();
+  vi.stubGlobal("navigator", Object.assign(Object.create(navigator) as Navigator, { locks }));
+  try {
+    let finish = () => undefined as void;
+    void locks.request("tudo-macae:page-photo:bakery", () => new Promise<void>(resolve => finish = resolve));
+    keep(bakeryWithPhotoLeft);
+    openAfterTyping("Ateliê");
+    expect(await screen.findByText("A sua foto está sendo enviada em outra aba.")).toBeVisible();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    await act(async () => finish());
+    await press("Começar a página de Ateliê");
+    expect(await screen.findByLabelText("Qual é o nome do seu negócio, ou o seu?")).toHaveValue("Ateliê");
+  }
+  finally { vi.unstubAllGlobals(); }
 });
 
 describe("30 days after the other name was typed", () => {
@@ -102,7 +136,7 @@ describe("30 days after the other name was typed", () => {
   }
 
   test("the name goes away with an untouched draft", async () => {
-    keep(bakery);
+    keep({ ...bakery, expiresAt: Date.now() + 30 * day });
     openAfterTyping("Ateliê");
     vi.setSystemTime(Date.now() + 31 * day);
     await comeBack();
@@ -126,8 +160,7 @@ describe("30 days after the other name was typed", () => {
     openAfterTyping("Ateliê");
     const typedUntil = Date.now() + 30 * day;
     await act(async () => publishFirstPageOnDay29());
-    window.localStorage.clear();
-    await act(async () => void window.dispatchEvent(new StorageEvent("storage", { key: draftKey, newValue: null })));
+    await finishFirstPage();
     expect(nameField()).toHaveValue("Ateliê");
     expect(kept().expiresAt).toBeLessThanOrEqual(typedUntil);
     vi.setSystemTime(Date.now() + 2 * day);

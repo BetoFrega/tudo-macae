@@ -53,7 +53,7 @@ test("a message is stored once, announced once, answered in WhatsApp and followe
   const conversation = await admin.open(id);
   expect(conversation.messages.map(message => message.text)).toEqual(["Bom dia! Como anuncio?", "Minha loja"]);
   whatsappApi.answer = { status: 200, body: { messages: [{ id: "wamid.reply" }] } };
-  const reply = { conversationId: id, replyId: randomUUID(), text: "Oi, Ana! É grátis.", seenUntil: conversation.lastIncomingAt };
+  const reply = { conversationId: id, replyId: randomUUID(), text: "Oi, Ana! É grátis.", seenUntil: conversation.seenUntil };
   expect(await admin.write("replyToSupportConversation", reply)).toEqual({ status: 200, data: "sent" });
   expect(await admin.write("replyToSupportConversation", reply)).toEqual({ status: 200, data: "repeated" });
   expect(whatsappApi.requests).toEqual([{ url: "https://graph.facebook.com/v26.0/100000000000001/messages", authorization: "Bearer disposable-whatsapp-access-token",
@@ -69,22 +69,24 @@ test("a message is stored once, announced once, answered in WhatsApp and followe
 test("a failed delivery and a message the administrator had not seen keep the conversation waiting", async () => {
   const worker = await start();
   const admin = await account(worker, "admin@example.com", { admin: true });
-  await deliver(worker, { contacts: [ana], messages: [fromAna("Oi", { timestamp: seconds(60) })] });
+  const sameSecond = { timestamp: seconds(60) };
+  await deliver(worker, { contacts: [ana], messages: [fromAna("Oi", sameSecond)] });
   const [summary] = (await admin.list()).conversations;
   const seen = await admin.open(summary!.id);
-  await deliver(worker, { contacts: [ana], messages: [fromAna("Ainda aí?")] });
+  // WhatsApp dates messages to the second, so an unseen one can carry the same time.
+  await deliver(worker, { contacts: [ana], messages: [fromAna("Ainda aí?", sameSecond)] });
   const waiting = async () => (await admin.read("supportWaitingCount")).data;
 
-  await admin.write("settleSupportConversation", { conversationId: seen.id, seenUntil: seen.lastIncomingAt });
+  await admin.write("settleSupportConversation", { conversationId: seen.id, seenUntil: seen.seenUntil });
   expect(await waiting()).toBe(1);
-  const { lastIncomingAt } = await admin.open(seen.id);
-  await admin.write("settleSupportConversation", { conversationId: seen.id, seenUntil: lastIncomingAt });
+  const { seenUntil } = await admin.open(seen.id);
+  await admin.write("settleSupportConversation", { conversationId: seen.id, seenUntil });
   expect(await waiting()).toBe(0);
 
   // Meta never answered the send, so its report finds the reply by our own id.
   whatsappApi.answer = { status: 500, body: {} };
   const replyId = randomUUID();
-  expect((await admin.write("replyToSupportConversation", { conversationId: seen.id, replyId, text: "Oi!", seenUntil: lastIncomingAt })).data).toBe("unconfirmed");
+  expect((await admin.write("replyToSupportConversation", { conversationId: seen.id, replyId, text: "Oi!", seenUntil })).data).toBe("unconfirmed");
   emails.length = 0;
   await deliver(worker, { statuses: [{ id: "wamid.late", status: "sent", biz_opaque_callback_data: replyId }] });
   expect(await waiting()).toBe(0);
@@ -94,19 +96,19 @@ test("a failed delivery and a message the administrator had not seen keep the co
   expect(emails.map(mail => mail.to)).toEqual(["admin@example.com"]);
 
   whatsappApi.answer = { status: 400, body: { error: { code: 131047, message: "Re-engagement message" } } };
-  expect((await admin.write("replyToSupportConversation", { conversationId: seen.id, replyId: randomUUID(), text: "Oi!", seenUntil: lastIncomingAt })).data).toBe("window_closed");
+  expect((await admin.write("replyToSupportConversation", { conversationId: seen.id, replyId: randomUUID(), text: "Oi!", seenUntil })).data).toBe("window_closed");
 });
 
 test("a failure reported before Meta answers the send keeps the conversation waiting", async () => {
   const worker = await start();
   const admin = await account(worker, "admin@example.com", { admin: true });
   await deliver(worker, { contacts: [ana], messages: [fromAna("Oi")] });
-  const { id, lastIncomingAt } = await admin.open((await admin.list()).conversations[0]!.id);
+  const { id, lastIncomingAt, seenUntil } = await admin.open((await admin.list()).conversations[0]!.id);
   const replyId = randomUUID();
   whatsappApi.answer = { status: 200, body: { messages: [{ id: "wamid.reply" }] } };
   whatsappApi.beforeAnswer = () => deliver(worker, { statuses: [{ id: "wamid.reply", status: "failed", biz_opaque_callback_data: replyId }] });
 
-  await admin.write("replyToSupportConversation", { conversationId: id, replyId, text: "Oi!", seenUntil: lastIncomingAt });
+  await admin.write("replyToSupportConversation", { conversationId: id, replyId, text: "Oi!", seenUntil });
   expect(await admin.open(id)).toMatchObject({ waitingSince: lastIncomingAt, messages: [{}, { status: "failed" }] });
 });
 

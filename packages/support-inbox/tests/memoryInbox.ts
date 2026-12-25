@@ -10,7 +10,7 @@ export function inboxFor({ lastIncomingAt = now - hour, outcome = { status: "sen
     receive: vi.fn<SupportInboxStore["receive"]>(async () => waited ? undefined : "conversation"),
     list: vi.fn<SupportInboxStore["list"]>(async limit => Array.from({ length: limit }, (_, index) => ({ id: String(index), name: null, number: null, lastMessageAt: 0, waitingSince: null, last: { id: "m", at: 0, text: "Oi", direction: "incoming", kind: "text" } }))),
     read: vi.fn<SupportInboxStore["read"]>(async id => id === "conversation"
-      ? { conversation: { id, name: "Ana", number: "5522999990000", lastIncomingAt, lastMessageAt: lastIncomingAt, waitingSince: lastIncomingAt }, userId: "BR.1", messages: [] }
+      ? { conversation: { id, name: "Ana", number: "5522999990000", lastIncomingAt, seenUntil: 1, lastMessageAt: lastIncomingAt, waitingSince: lastIncomingAt }, userId: "BR.1", messages: [] }
       : null),
     countWaiting: vi.fn(async () => 1),
     startReply: vi.fn<SupportInboxStore["startReply"]>(async () => !stored),

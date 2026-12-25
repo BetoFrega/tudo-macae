@@ -13,7 +13,7 @@ vi.mock("@/features/support-inbox/actions", () => ({}));
 
 test("24 hours after the person's last message there is no way to answer", async () => {
   const at = Date.now() - replyWindowMs;
-  read.mockResolvedValue({ readAt: at + replyWindowMs, value: { id: "c", name: "Caio", number: null, lastIncomingAt: at, lastMessageAt: at, waitingSince: at, more: false, authors: {}, messages: [{ id: "m", at, text: "", direction: "incoming", kind: "audio" }] } });
+  read.mockResolvedValue({ readAt: at + replyWindowMs, value: { id: "c", name: "Caio", number: null, lastIncomingAt: at, seenUntil: 1, lastMessageAt: at, waitingSince: at, more: false, authors: {}, messages: [{ id: "m", at, text: "", direction: "incoming", kind: "audio" }] } });
 
   render(await SupportConversationPage({ params: Promise.resolve({ id: "c" }) }));
 

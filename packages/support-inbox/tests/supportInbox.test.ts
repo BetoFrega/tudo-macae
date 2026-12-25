@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { conversationKeptMs, replyWindowMs, statusesReplacedBy, supportReplySchema, type SendOutcome, type SupportReplyOutcome } from "../index";
 import { hour, inboxFor, now } from "./memoryInbox";
 
-const reply = { conversationId: "conversation", replyId: "7f1f3a52-3c3c-4f0e-9a53-0d8a4f4ad001", text: "Bom dia!", seenUntil: now - hour };
+const reply = { conversationId: "conversation", replyId: "7f1f3a52-3c3c-4f0e-9a53-0d8a4f4ad001", text: "Bom dia!", seenUntil: 1 };
 const message = { whatsappId: "wamid.1", contact: { number: "5522999990000" }, kind: "text" as const, text: "Oi", at: now - hour };
 
 test("administrators hear of a conversation only when it starts waiting", async () => {

@@ -53,6 +53,8 @@ export interface SupportConversationList { conversations: SupportConversationSum
 
 export interface SupportConversation extends Omit<SupportConversationSummary, "last"> {
   lastIncomingAt: number;
+  /** Where the latest received message stands in arrival order, which Meta's timestamps do not give. */
+  seenUntil: number;
   /** Oldest first. */
   messages: SupportMessage[];
   /** Older messages exist beyond the ones listed. */
@@ -73,13 +75,13 @@ export interface SupportInboxStore {
   list(limit: number): Promise<SupportConversationSummary[]>;
   read(id: string, limit: number): Promise<{ conversation: Omit<SupportConversation, "messages" | "more">; userId: string | null; messages: SupportMessage[] } | null>;
   countWaiting(): Promise<number>;
-  /** Stores the reply as `unconfirmed`; `false` when this id is already stored. `seenUntil` is the person's last message its author had on screen. */
+  /** Stores the reply as `unconfirmed`; `false` when this id is already stored. `seenUntil` is the conversation's when its author read it. */
   startReply(reply: { id: string; conversationId: string; text: string; authorId: string; at: number; seenUntil: number }, keptUntil: number): Promise<boolean>;
-  /** Records the answer to a send; a delivery report that arrived first keeps its status. Atomically, an accepted reply that no report calls failed ends the wait, unless the person wrote after its `seenUntil`. */
+  /** Records the answer to a send; a delivery report that arrived first keeps its status. Atomically, an accepted reply that no report calls failed ends the wait, unless a message arrived after its `seenUntil`. */
   finishReply(id: string, outcome: SendOutcome): Promise<void>;
   /** Applies the report, atomically, when the reply is still in one of `replaces`. Confirming an `unconfirmed` reply ends the wait as `finishReply` does. A failure makes the conversation wait again; resolves with it only when it was not waiting before. */
   report(report: DeliveryReport, replaces: readonly SupportReplyStatus[], at: number): Promise<string | undefined>;
-  /** Ends the wait unless the person wrote after `seenUntil`. */
+  /** Ends the wait unless a message arrived after `seenUntil`. */
   settle(conversationId: string, seenUntil: number): Promise<void>;
   delete(conversationId: string): Promise<void>;
 }
@@ -94,7 +96,7 @@ export const statusesReplacedBy = (status: DeliveryReport["status"]) => replaced
 
 export const seenConversationSchema = z.object({
   conversationId: z.string().min(1).max(64),
-  /** The person's last message on the administrator's screen, so an unseen one keeps waiting. */
+  /** The conversation's `seenUntil` on the administrator's screen, so an unseen message keeps waiting. */
   seenUntil: z.number().int().nonnegative(),
 });
 export const supportReplySchema = seenConversationSchema.extend({

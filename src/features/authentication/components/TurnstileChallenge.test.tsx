@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { TurnstileChallenge } from "./TurnstileChallenge";
 
 const capture = vi.hoisted(() => vi.fn());
-vi.mock("posthog-js", () => ({ default: { capture } }));
+vi.mock("@/integrations/analytics/posthog", () => ({ default: { capture } }));
 
 afterEach(() => {
   delete window.turnstile;

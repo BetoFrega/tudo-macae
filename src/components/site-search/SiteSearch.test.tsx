@@ -5,7 +5,7 @@ import { SiteSearchForm } from "./SiteSearchForm";
 import { SiteSearchResults } from "./SiteSearchResults";
 
 const capture = vi.hoisted(() => vi.fn());
-vi.mock("posthog-js", () => ({ default: { capture } }));
+vi.mock("@/integrations/analytics/posthog", () => ({ default: { capture } }));
 vi.mock("next/link", () => ({ default: (props: React.ComponentProps<"a">) => <a data-router="next" {...props} /> }));
 afterEach(() => {
   cleanup();

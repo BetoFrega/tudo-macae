@@ -4,7 +4,7 @@ import { openReportContinuation } from "@/features/content-report/reportPath";
 import { useMemo, type ReactNode } from "react";
 import Link from "next/link";
 import { redirect, useRouter } from "next/navigation";
-import posthog from "posthog-js";
+import posthog from "@/integrations/analytics/posthog";
 import {
   AuthProvider as SharedAuthProvider,
   AuthenticationUIProvider,

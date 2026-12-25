@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const { capture } = vi.hoisted(() => ({ capture: vi.fn() }));
-vi.mock("posthog-js", () => ({ default: { capture } }));
+vi.mock("@/integrations/analytics/posthog", () => ({ default: { capture } }));
 
 import { loginWithPasswordRequest } from "./passwordLoginRequest";
 

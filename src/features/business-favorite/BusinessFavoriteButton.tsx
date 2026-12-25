@@ -3,7 +3,7 @@
 import { Heart } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import posthog from "posthog-js";
+import posthog from "@/integrations/analytics/posthog";
 import { useState, useTransition } from "react";
 import { Button } from "@tudomacae/react-primitives/button";
 import { businessFavoriteEvent } from "@tudomacae/advertiser-identity/businessAnalytics";

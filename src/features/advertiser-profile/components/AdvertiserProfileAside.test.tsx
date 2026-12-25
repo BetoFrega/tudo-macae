@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { PublicAdvertiserProfileData } from "@tudomacae/advertiser-identity/model";
 
 const capture = vi.hoisted(() => vi.fn());
-vi.mock("posthog-js", () => ({ default: { capture } }));
+vi.mock("@/integrations/analytics/posthog", () => ({ default: { capture } }));
 
 const getPublicAdvertiserProfile = vi.fn();
 const getBusinessUseCase = vi.fn();

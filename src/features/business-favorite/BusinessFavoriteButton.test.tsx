@@ -7,7 +7,7 @@ import { BusinessFavoriteButton } from "./BusinessFavoriteButton";
 
 const mocks = vi.hoisted(() => ({ refresh: vi.fn(), openLoginModal: vi.fn(), capture: vi.fn(), setBusinessFavorite: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
-vi.mock("posthog-js", () => ({ default: { capture: mocks.capture } }));
+vi.mock("@/integrations/analytics/posthog", () => ({ default: { capture: mocks.capture } }));
 vi.mock("./actions", () => ({ setBusinessFavorite: mocks.setBusinessFavorite }));
 
 function renderButton(props: { signedIn: boolean; initialFavorited: boolean }) {

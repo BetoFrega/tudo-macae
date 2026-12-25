@@ -4,7 +4,7 @@ import { businessMuralFilteredEvent } from "@tudomacae/advertiser-identity/busin
 import type { NearbyBusinessType } from "@tudomacae/advertiser-identity/businessMural";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import posthog from "posthog-js";
+import posthog from "@/integrations/analytics/posthog";
 import { useEffect, useRef } from "react";
 import { takeChoiceAfter, waitForTypedSearch } from "./choiceAfterSearch";
 import { muralHref } from "./muralSelection";

@@ -6,6 +6,12 @@ import { useState } from "react";
 import type { AdImage } from "@tudomacae/ads/types";
 import { PublicImage } from "@/integrations/public-images/PublicImage";
 
+/**
+ * The width a 4:3 photo takes inside the 16:9 viewer: three quarters of it. `object-contain` never shows a narrower
+ * photo wider than that, so the viewer's full width would download pixels that never reach the screen.
+ */
+const viewerPhotoSizes = "(min-width: 1024px) 440px, (min-width: 768px) 47vw, 70vw";
+
 interface AdGalleryProps {
   images: (AdImage & { url: string })[];
   title: string;
@@ -43,7 +49,7 @@ export function AdGallery({ images, title }: AdGalleryProps) {
           fill
           loading="eager"
           className="object-contain"
-          sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+          sizes={viewerPhotoSizes}
         />
         {(selectedImage.title || selectedImage.description) && (
           <div className={`

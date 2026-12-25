@@ -18,7 +18,7 @@ const draftId = "11111111-1111-4111-8111-111111111111";
 const whatsapp = { number: "22999998888", isWhatsapp: true };
 
 function open(draft: Record<string, unknown>) {
-  window.localStorage.setItem(draftKey, JSON.stringify({ id: draftId, title: "Bolos da Ana", ...draft }));
+  window.localStorage.setItem(draftKey, JSON.stringify({ id: draftId, title: "Bolos da Ana", ready: true, ...draft }));
   return render(<PublishNewPage categories={categories} surface="home" />);
 }
 /** What another tab, or this one before the person came back, keeps. */
@@ -138,7 +138,7 @@ test("answers erased in another tab are not published, even before this tab hear
 test("a phone removed in another tab is asked for again, and the other answers go as that tab left them", async () => {
   open({ contacts: [whatsapp] });
   await chooseCakes();
-  window.localStorage.setItem(draftKey, JSON.stringify({ id: draftId, title: "Nome novo", contacts: [] }));
+  window.localStorage.setItem(draftKey, JSON.stringify({ id: draftId, title: "Nome novo", ready: true, contacts: [] }));
   await publish();
   expect(screen.getByLabelText("Telefone para o cliente falar com você")).toHaveFocus();
   await userEvent.keyboard("2227591234");
@@ -274,11 +274,11 @@ test("a tap repeated after the publication does not publish again", async () => 
 
 test("answers changed while the router kept the form hidden are the ones published, and a later draft gets its own page", async () => {
   const form = <PublishNewPage categories={categories} surface="home" />;
-  window.localStorage.setItem(draftKey, JSON.stringify({ id: draftId, title: "Nome antigo" }));
+  window.localStorage.setItem(draftKey, JSON.stringify({ id: draftId, title: "Nome antigo", ready: true }));
   const { rerender } = render(<Activity>{form}</Activity>);
   expect(screen.getByLabelText("Telefone para o cliente falar com você")).toBeVisible();
   rerender(<Activity mode="hidden">{form}</Activity>);
-  rewrite({ id: draftId, title: "Nome novo", contacts: [whatsapp] });
+  rewrite({ id: draftId, title: "Nome novo", ready: true, contacts: [whatsapp] });
   rerender(<Activity>{form}</Activity>);
   expect(screen.queryByLabelText("Telefone para o cliente falar com você")).not.toBeInTheDocument();
   await chooseCakes();
@@ -286,7 +286,7 @@ test("answers changed while the router kept the form hidden are the ones publish
   expect(sent(0)).toMatchObject({ title: "Nome novo", contacts: JSON.stringify([whatsapp]) });
 
   rerender(<Activity mode="hidden">{form}</Activity>);
-  rewrite({ id: "22222222-2222-4222-8222-222222222222", title: "Outro negócio", contacts: [whatsapp] });
+  rewrite({ id: "22222222-2222-4222-8222-222222222222", title: "Outro negócio", ready: true, contacts: [whatsapp] });
   rerender(<Activity>{form}</Activity>);
   await chooseCakes();
   await publish();

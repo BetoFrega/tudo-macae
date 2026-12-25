@@ -40,6 +40,11 @@ function stampOf(current: NewPageDraft | null) {
 
 const sameName = (one: string, other: string) => one.trim().toLocaleLowerCase("pt-BR") === other.trim().toLocaleLowerCase("pt-BR");
 
+/** Empty when nothing is kept. */
+export function keptDraftId() {
+  return readPageDraft(draftKey)?.id ?? "";
+}
+
 /** Takes a name typed outside the preview. It must not put on another business what this browser keeps about the first one. */
 export function nameNewPage(typed: string) {
   const kept = readPageDraft<NewPageDraft>(draftKey);

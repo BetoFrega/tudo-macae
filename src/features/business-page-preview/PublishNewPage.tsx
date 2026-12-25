@@ -10,7 +10,7 @@ import { Label } from "@tudomacae/react-primitives/label";
 import { Loading } from "@/components/ui/loading";
 import type { PageDraftContact } from "@/features/business-claim/pageDraft";
 import { CreatedPage } from "./CreatedPage";
-import type { NewPageDraft } from "./newPageDraft";
+import { keptDraftId, type NewPageDraft } from "./newPageDraft";
 import { phoneAnswer } from "./phoneAnswer";
 import { PhoneField } from "./PhoneField";
 import { photoSentElsewhere, usePhotoDelivery } from "./photoDelivery";
@@ -34,8 +34,36 @@ export function PublishNewPage(props: PublishNewPageProps) {
   return <div ref={container} {...lostFocus}>{inBrowser ? <KeptPage {...props} /> : <Loading />}</div>;
 }
 
+/** Remembers the draft kept when the person arrives, until they leave: the router hides the page it leaves, and whoever comes back comes from the preview of the current draft. */
+function useArrival(remember: (draftId: string | undefined) => void) {
+  useEffect(() => {
+    // A page shown again may still hold the draft it rendered before it was hidden.
+    remember(keptDraftId());
+    return () => remember(undefined);
+  }, [remember]);
+}
+
+/** Tells whether the draft is the one this page was opened for. Another tab may put a different one in its place, which the person has not seen here. */
+function useDraftOfThisVisit(id: string | undefined) {
+  const [opened, setOpened] = useState<string>();
+  useArrival(setOpened);
+  return opened === undefined || opened === id;
+}
+
+/** The person sees the page of a draft before publishing it. */
+function SeeBeforePublishing({ title, surface }: { title: string; surface: BusinessCreationSurface }) {
+  return (
+    <div className="space-y-4 wrap-anywhere">
+      <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight">{`Antes, veja a página de ${title}`}</h1>
+      <p>É o que está guardado agora neste aparelho. Confira a página e volte para publicar.</p>
+      <Button asChild wrap className="min-h-11"><Link href={businessPagePreviewPath(surface)}>Ver a página</Link></Button>
+    </div>
+  );
+}
+
 function KeptPage(props: PublishNewPageProps) {
   const { draft, notice, answersToPublish, publish, sendPhoto, finish } = usePublication(props.surface);
+  const ofThisVisit = useDraftOfThisVisit(draft?.id);
   if (!draft) return (
     <div className="space-y-4">
       <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight">Vamos montar a sua página</h1>
@@ -44,6 +72,7 @@ function KeptPage(props: PublishNewPageProps) {
     </div>
   );
   const { published, photo } = draft;
+  if (!published && !(ofThisVisit && draft.ready)) return <SeeBeforePublishing title={draft.title} surface={props.surface} />;
   // Each draft starts its own form.
   if (!published) return <PublicationForm key={draft.id} {...props} draft={draft} answersToPublish={answersToPublish} publish={publish} />;
   return (

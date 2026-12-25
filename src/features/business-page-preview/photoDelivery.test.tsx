@@ -18,7 +18,7 @@ let answerUpload: (result: unknown) => void;
 
 /** One tab publishes and its photo is on the way; the other, opened on the same draft, shows the page as published. */
 async function publishWithSlowPhoto() {
-  const draft = { id: "draft", title: "Bolos da Ana", description: "Bolos caseiros", contacts: [{ number: "22999998888", isWhatsapp: true }], photo: `data:image/jpeg;base64,${btoa("foto")}` };
+  const draft = { id: "draft", ready: true, title: "Bolos da Ana", description: "Bolos caseiros", contacts: [{ number: "22999998888", isWhatsapp: true }], photo: `data:image/jpeg;base64,${btoa("foto")}` };
   window.localStorage.setItem(draftKey, JSON.stringify(draft));
   const [publishing, other] = [1, 2].map(() => within(render(<PublishNewPage categories={categories} surface="home" />).container)) as [ReturnType<typeof within>, ReturnType<typeof within>];
   await userEvent.selectOptions(publishing.getByRole("combobox"), "Bolos");
@@ -52,7 +52,7 @@ test("when the photo does not arrive, the other tab can skip it, but not while i
   await act(async () => answerUpload({ success: false, error: "Sem conexão." }));
   await other.findByRole("button", { name: "Deixar sem foto" });
   const kept = JSON.parse(window.localStorage.getItem(draftKey)!) as object;
-  expect(Object.keys(kept).toSorted()).toEqual(["expiresAt", "id", "photo", "published", "title"]);
+  expect(Object.keys(kept).toSorted()).toEqual(["expiresAt", "id", "photo", "published", "ready", "title"]);
 
   await userEvent.click(await publishing.findByRole("button", { name: "Enviar a foto" }));
   expect(await other.findByText("A sua foto está sendo enviada em outra aba.")).toBeVisible();

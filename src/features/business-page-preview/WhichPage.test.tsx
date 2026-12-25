@@ -122,6 +122,17 @@ describe.each([["this tab", finishFirstPage], ["another tab", startWaitingPageEl
   });
 });
 
+test("when another tab finishes the new page, this one shows that page instead of the step it had for the first one", async () => {
+  window.location.hash = "#publicar";
+  keep(bakeryWithPhotoLeft);
+  openAfterTyping("Ateliê");
+  await startWaitingPageElsewhere();
+  keep({ id: "studio", title: "Ateliê", ready: true });
+  await act(async () => void window.dispatchEvent(new StorageEvent("storage", { key: draftKey })));
+  expect(await screen.findByRole("heading", { name: "Esta é a sua página" })).toBeVisible();
+  expect(window.location.hash).toBe("");
+});
+
 test("while another tab sends the photo, no page can take the place of the first one", async () => {
   const locks = browserLocks();
   vi.stubGlobal("navigator", Object.assign(Object.create(navigator) as Navigator, { locks }));

@@ -49,7 +49,8 @@ export default defineConfig({
     // Delivery sets this path on each E2E step and sends the reports to Rulark.
     ...(process.env.TEST_JSON_REPORT ? [["json", { outputFile: process.env.TEST_JSON_REPORT }] as const] : []),
   ],
-  outputDir: fileURLToPath(new URL("test-results", import.meta.url)),
+  // `bin/playwright.mjs` sets one output per run; see `bin/runOutput.ts`.
+  outputDir: process.env.E2E_OUTPUT_DIR ?? fileURLToPath(new URL("test-results", import.meta.url)),
   use: {
     baseURL: appUrl,
     trace: "retain-on-failure",

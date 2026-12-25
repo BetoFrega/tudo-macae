@@ -13,6 +13,7 @@ import {
   spawnProcessGroup,
 } from "../../../bin/processGroup.ts";
 import { playwrightProcessEnvironment } from "./playwrightProcessEnvironment.ts";
+import { openRunOutput } from "./runOutput.ts";
 
 process.chdir(repositoryRoot);
 
@@ -84,13 +85,14 @@ function sink(writeConsole) {
 const stdout = sink(chunk => write(process.stdout, chunk));
 const stderr = sink(chunk => write(process.stderr, chunk));
 
+const runOutput = openRunOutput(resolve("tests/e2e/test-results"));
 const group = spawnProcessGroup(process.execPath, [
   createRequire(import.meta.url).resolve("@playwright/test/cli"),
   "test",
   "--config=tests/e2e/playwright.config.ts",
   ...runnerArguments,
 ], {
-  env: playwrightProcessEnvironment(),
+  env: { ...playwrightProcessEnvironment(), E2E_OUTPUT_DIR: runOutput.path },
   stdio: ["inherit", "pipe", "pipe"],
 });
 const { child } = group;
@@ -124,6 +126,7 @@ try {
   await group.terminateAndWait();
   await forwarding.wait();
   await outputTermination;
+  runOutput.close();
 }
 catch (error) {
   cleanupFailed = true;

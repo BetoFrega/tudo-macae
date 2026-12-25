@@ -2,7 +2,7 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
-import { AuthContext } from "@/features/authentication/AuthContext";
+import { AuthContext, type AuthContextType } from "@/features/authentication/AuthContext";
 import { authContextFixture } from "@/features/authentication/authContextFixture";
 import { LoginModalContext } from "@/features/authentication/LoginModalContext";
 import { YourPlace, YourPlaceDraft } from "./YourPlace";
@@ -14,10 +14,10 @@ vi.mock("posthog-js", () => ({ default: { capture: vi.fn() } }));
 const draftKey = "tudo-macae:page-draft:v1:novo";
 const keptDraft = () => JSON.parse(window.localStorage.getItem(draftKey) ?? "null") as unknown;
 
-async function askForThePageOf(name: string, released: boolean) {
+async function askForThePageOf(name: string, released: boolean, afterSessionRead?: AuthContextType["afterSessionRead"]) {
   await act(async () => render(
     <LoginModalContext.Provider value={{ openLoginModal: mocks.openLoginModal, registerDefaultOnSuccess: () => () => undefined }}>
-      <AuthContext.Provider value={authContextFixture({})}>
+      <AuthContext.Provider value={authContextFixture(afterSessionRead ? { afterSessionRead } : {})}>
         <YourPlaceDraft><YourPlace pagePreview={Promise.resolve(released)} /></YourPlaceDraft>
       </AuthContext.Provider>
     </LoginModalContext.Provider>,
@@ -45,9 +45,10 @@ test("without the preview, the name goes to the registration that follows the ac
   expect(keptDraft()).toBeNull();
 });
 
-test("a page already published, which only waits for its photo, keeps its name", async () => {
-  const published = { id: "draft", title: "Padaria", photo: "data:image/jpeg;base64,", published: { profileId: "profile", revision: 1, uploadId: "upload" } };
-  window.localStorage.setItem(draftKey, JSON.stringify(published));
-  await askForThePageOf("Bolos da Ana", true);
-  expect(keptDraft()).toEqual(published);
+test("the preview gets the name as it was sent, even if the person edits the field before the session is read", async () => {
+  let answerSession: (signedIn: boolean) => void = () => undefined;
+  await askForThePageOf("Bolos da Ana", true, action => answerSession = action);
+  await userEvent.type(screen.getByRole("textbox", { name: "Nome do negócio, ou o seu" }), " e Bia");
+  act(() => answerSession(false));
+  expect(keptDraft()).toMatchObject({ title: "Bolos da Ana" });
 });

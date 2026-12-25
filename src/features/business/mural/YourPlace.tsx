@@ -38,10 +38,7 @@ function YourPlaceForm() {
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
-    const name = inputRef.current?.value.trim() ?? "";
-    // A name typed before the page was ready to listen is only in the field.
-    remember({ name });
-    startCreation(name);
+    startCreation(inputRef.current?.value.trim());
   }
 
   return (
@@ -84,9 +81,8 @@ function YourPlaceForm() {
 }
 
 export function YourPlace(release: PagePreviewRelease) {
-  const draft = use(DraftContext);
   return (
-    <CreationIntegration surface="home" {...release} beforePreview={() => draft && nameNewPage(draft.current.name)}>
+    <CreationIntegration surface="home" {...release} namePreview={nameNewPage}>
       <YourPlaceForm />
     </CreationIntegration>
   );

@@ -16,11 +16,11 @@ interface CreationIntegrationProps extends PagePreviewRelease {
   children: ReactNode;
   surface: BusinessCreationSurface;
   returnFocusTargetId?: string | undefined;
-  /** Runs right before the preview opens, to hand it what the person already wrote. */
-  beforePreview?: () => void;
+  /** Hands the typed name to the preview, right before it opens. */
+  namePreview?: (name: string) => void;
 }
 
-export function CreationIntegration({ children, surface, returnFocusTargetId, pagePreview, beforePreview }: CreationIntegrationProps) {
+export function CreationIntegration({ children, surface, returnFocusTargetId, pagePreview, namePreview }: CreationIntegrationProps) {
   const router = useRouter();
   const { afterSessionRead } = useAuth();
   const { openLoginModal } = useLoginModal();
@@ -43,9 +43,9 @@ export function CreationIntegration({ children, surface, returnFocusTargetId, pa
     releasedAtClick.current = previewReleased.current;
     afterSessionRead(action);
   }
-  function requestSignIn(continuation: () => void) {
+  function requestSignIn(continuation: () => void, name?: string) {
     if (releasedAtClick.current) {
-      beforePreview?.();
+      if (name) namePreview?.(name);
       router.push(businessPagePreviewPath(surface));
     }
     else openLoginModal(continuation, undefined, "create-business", returnFocusTargetId ? document.getElementById(returnFocusTargetId) : undefined);

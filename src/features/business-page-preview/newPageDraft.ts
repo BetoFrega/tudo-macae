@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect } from "react";
+import { openStep } from "./previewStep";
 import { changePageDraft, erasePageDraftIfExpired, readPageDraft, usePageDraft, type PageDraft } from "@/features/business-claim/pageDraft";
 
 /** The answers about a page that does not exist yet. */
 export interface NewPageDraft extends PageDraft {
   title?: string;
+  /** A name typed outside the preview for what may be another business. The person decides which page to go on with. */
+  otherTitle?: string | undefined;
   /** The person already saw the page ready, so each later change leads back to it. */
   ready?: boolean;
   /** The page exists; the draft stays only until its photo arrives or the person gives up on it. An earlier attempt, whose answer was lost, may have created it with other answers. */
@@ -33,9 +36,15 @@ function stampOf(current: NewPageDraft | null) {
   return { id: current?.id ?? crypto.randomUUID(), expiresAt: Date.now() + lifetimeMs };
 }
 
-/** Takes a name typed outside the preview. A page already published keeps its own: its draft only waits for the photo. */
-export function nameNewPage(title: string) {
-  if (!readPageDraft<NewPageDraft>(draftKey)?.published) changePageDraft<NewPageDraft>(draftKey, { title }, stampOf);
+const sameName = (one: string, other: string) => one.trim().toLocaleLowerCase("pt-BR") === other.trim().toLocaleLowerCase("pt-BR");
+
+/** Takes a name typed outside the preview. It must not put on another business what this browser keeps about the first one. */
+export function nameNewPage(typed: string) {
+  const kept = readPageDraft<NewPageDraft>(draftKey);
+  const { title, description, phone, photo } = answersOf(kept);
+  const free = !kept?.published && (!isNamed(title) || (!description && !phone && !photo));
+  const named = free ? { title: typed, otherTitle: undefined } : { otherTitle: sameName(title, typed) ? undefined : typed };
+  changePageDraft<NewPageDraft>(draftKey, named, stampOf);
 }
 
 export function useNewPageDraft() {
@@ -53,5 +62,21 @@ export function useNewPageDraft() {
       window.removeEventListener("focus", eraseIfExpired);
     };
   }, []);
-  return { ...store, answer: answersOf(store.draft) };
+  /** Another tab may have changed the draft that the person decided about. */
+  function decide(decision: (kept: NewPageDraft) => void) {
+    const kept = store.latest();
+    if (kept && kept.id === store.draft?.id && kept.otherTitle === store.draft?.otherTitle) decision(kept);
+    else store.refresh();
+  }
+  return {
+    ...store,
+    answer: answersOf(store.draft),
+    goOnWithKeptPage: () => decide(() => store.change({ otherTitle: undefined })),
+    renameKeptPage: () => decide(({ otherTitle, published }) => store.change({ otherTitle: undefined, ...(otherTitle && !published ? { title: otherTitle } : {}) })),
+    startOtherPage: () => decide(({ otherTitle = "" }) => {
+      store.discard();
+      store.change({ title: otherTitle });
+      openStep("nome");
+    }),
+  };
 }

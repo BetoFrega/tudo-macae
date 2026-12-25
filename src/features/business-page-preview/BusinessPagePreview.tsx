@@ -18,6 +18,10 @@ import { useLostFocus } from "./useLostFocus";
 import { PreviewQuestions, stepFocusId } from "./PreviewQuestions";
 import { openStep, usePreviewStep, type PreviewStep } from "./previewStep";
 import { ReadyPage } from "./ReadyPage";
+import { WhichPage } from "./WhichPage";
+
+type PreviewStore = ReturnType<typeof useNewPageDraft>;
+type ReportedStep = "started" | "ready_viewed" | "publish_followed";
 
 const journeyMarker = "data-registration-journey";
 
@@ -45,13 +49,14 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
   const store = useNewPageDraft();
   const step = usePreviewStep({ named: isNamed(store.answer.title), ready: store.draft?.ready ?? false });
   const publication = usePublicationToShow(store.draft);
+  const undecided = store.draft?.otherTitle;
   const container = useRef<HTMLDivElement>(null);
   const lostFocus = useLostFocus(container);
   const shownStep = useRef(step);
   const [announcement, setAnnouncement] = useState("");
   const reported = useRef(new Set<string>());
 
-  function reportOnce(reportedStep: "started" | "ready_viewed" | "publish_followed") {
+  function reportOnce(reportedStep: ReportedStep) {
     if (reported.current.has(reportedStep)) return;
     reported.current.add(reportedStep);
     const event = businessPagePreviewEvent({ source: surface, step: reportedStep });
@@ -59,7 +64,7 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
   }
 
   useEffect(() => {
-    if (step === "pagina" && !publication) reportOnce("ready_viewed");
+    if (step === "pagina" && !publication && !undecided) reportOnce("ready_viewed");
   });
 
   useEffect(() => {
@@ -115,27 +120,37 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
       onChange={() => setAnnouncement("")}
     >
       <p role="status" className="sr-only">{announcement}</p>
-      {publication
-        ? <PublishedPage {...publication} store={store} proceed={goPublish} />
-        : (
-            <>
-              {step === "pagina" && (
-                // A confirmation to erase left open must not outlive its draft.
-                <ReadyPage
-                  key={store.draft?.id}
-                  store={store}
-                  origin={origin}
-                  publish={() => {
-                    reportOnce("publish_followed");
-                    openStep("publicar");
-                  }}
-                />
-              )}
-              {step === "publicar" && <BeforePublishing preparingPhoto={store.preparingPhoto} proceed={goPublish} />}
-              {step !== "pagina" && step !== "publicar" && <PreviewQuestions key={step} step={step} store={store} started={() => reportOnce("started")} />}
-            </>
-          )}
+      {undecided && <WhichPage title={store.answer.title} otherTitle={undecided} published={!!publication} store={store} />}
+      {!undecided && publication && <PublishedPage {...publication} store={store} proceed={goPublish} />}
+      {!undecided && !publication && (
+        <DraftStep
+          step={step}
+          store={store}
+          origin={origin}
+          report={reportOnce}
+          proceed={goPublish}
+        />
+      )}
     </div>
+  );
+}
+
+interface DraftStepProps { step: PreviewStep; store: PreviewStore; origin: string; report: (step: ReportedStep) => void; proceed: () => void }
+
+function DraftStep({ step, store, origin, report, proceed }: DraftStepProps) {
+  if (step === "publicar") return <BeforePublishing preparingPhoto={store.preparingPhoto} proceed={proceed} />;
+  if (step !== "pagina") return <PreviewQuestions key={step} step={step} store={store} started={() => report("started")} />;
+  // A confirmation to erase left open must not outlive its draft.
+  return (
+    <ReadyPage
+      key={store.draft?.id}
+      store={store}
+      origin={origin}
+      publish={() => {
+        report("publish_followed");
+        openStep("publicar");
+      }}
+    />
   );
 }
 
@@ -146,8 +161,6 @@ function usePublicationToShow(draft: NewPageDraft | null) {
   const shownId = profileId ?? (draft ? undefined : shown);
   return shownId ? { profileId: shownId, remember } : undefined;
 }
-
-type PreviewStore = ReturnType<typeof useNewPageDraft>;
 
 function PublishedPage({ profileId, remember, store, proceed }: { profileId: string; remember: (profileId?: string) => void; store: PreviewStore; proceed: () => void }) {
   useEffect(() => {

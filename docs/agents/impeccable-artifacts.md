@@ -45,12 +45,14 @@ styling, content hierarchy, responsive behavior or user-facing interaction state
    its route, state, viewport and captured commit. Local paths, mockups and
    test-pass summaries do not substitute for evidence of the implemented interface.
    A PR written in a cloud agent session, which cannot attach images and whose
-   outbound links to images may be altered, links instead to a private Claude
-   artifact holding the captures under the visual-evidence section. That link
-   meets this requirement; the same labels go on each capture in the artifact, and
-   the PR body lists the captured screens. When an automated review cannot open the
-   artifact, the link and that list are enough to approve: the PR author answers for
-   the captures. The review of code and tests does not change.
+   outbound links to images may be altered, links instead to a Claude artifact
+   holding the captures, private or public, under the visual-evidence section. That
+   link meets this requirement; the same labels go on each capture in the artifact,
+   and the PR body lists the captured screens. A public artifact shows only test data
+   or what the site already shows publicly. An automated review that can open the
+   artifact checks the captures. When it cannot, the link and the list are enough to
+   approve, and the PR author answers for the captures. The review of code and tests
+   does not change.
 3. Read back the PR body and open its media, or the linked artifact, to verify that
    every capture renders. Refresh affected captures after subsequent interface changes.
    Delivery is complete only when the body contains, or links to, evidence matching the

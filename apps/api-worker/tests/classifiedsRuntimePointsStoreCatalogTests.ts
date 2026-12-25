@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
-import { capability, classifiedsDatabase, now } from "./classifiedsRuntimeHarness";
+import { createClassifiedsCapabilities, createClassifiedsPersistence } from "../classifieds";
+import { ad, call, capability, category, classifiedsDatabase, now, ownerActor, profile } from "./classifiedsRuntimeHarness";
+import { accounts, owner, quote, seedStore } from "./classifiedsRuntimePointsStoreTests";
 
 const day = 24 * 60 * 60 * 1000;
-import { accounts, owner, quote, seedStore } from "./classifiedsRuntimePointsStoreTests";
 
 test("a Business that leaves the public catalog after being favorited cannot spend points on a notice in D1", async () => {
   await seedStore();
@@ -27,4 +28,31 @@ test("a notice announces only an Ad published in the last 7 days, and each Ad on
   await database.prepare("UPDATE classifieds_records SET body = json_set(body, '$.publishedAt', ?) WHERE kind = 'ad' AND id = 'brigadeiro'").bind(now - 8 * day).run();
   expect(quote.parse((await capability("offerNotices.quote", { adId: "brigadeiro" }, { ...owner, accounts })).value)).toMatchObject({ refusal: "not-new" });
   expect(await database.prepare("SELECT count(*) AS spends FROM classifieds_point_spends").first()).toEqual({ spends: 1 });
+});
+
+test("an activation followed by a pause before the referral is assessed still credits the referrer for good, in D1 (#737)", async () => {
+  const subcategory = { kind: "subcategory", id: "subcategory", namespace: "category", body: { name: "Pães", slug: "paes", order: 1, isActive: true, categoryId: "category" } };
+  const pao = (status: string) => ({ ...ad("pao", "paes"), body: { ...ad("pao", "paes").body, title: "Pão", slug: "pao", images: [{ id: "photo", path: "ad-images/pao/photo.jpg", order: 0 }], text: "Feito no dia.", categoryId: "category", subcategoryId: "subcategory", status, publicationState: "published" } });
+  const paes = { ...profile("paes"), body: { ...profile("paes").body, referredBy: "trilhas", contacts: [{ number: "22999999999", isWhatsapp: true }] } };
+  const seeded = await call({ action: "importRecords", records: [category("category"), subcategory, { ...profile("trilhas"), body: { ...profile("trilhas").body, userId: "other" } }, paes, pao("paused")] });
+  expect(seeded.error, seeded.message).toBeUndefined();
+  const database = await classifiedsDatabase();
+  const persistence = createClassifiedsPersistence({ database });
+  // The owner pauses the Ad again after the activation committed and before the referral reads the Ads.
+  let paused = false;
+  const held = new Proxy(persistence, { get(target, key, receiver) {
+    if (key !== "page") return Reflect.get(target, key, receiver);
+    return async (...args: Parameters<typeof persistence.page>) => {
+      if (args[0].referredProfilesOf && !paused) {
+        paused = true;
+        const pause = await call({ action: "transaction", records: [pao("paused")] });
+        expect(pause.error, pause.message).toBeUndefined();
+      }
+      return target.page(...args);
+    };
+  } });
+  const titular = createClassifiedsCapabilities({ persistence: held, database, actor: ownerActor, correlationId: crypto.randomUUID(), now: () => now, offeringFlag: async () => "enabled" as const, pointsStoreReleased: async () => true });
+  await titular.write("ads.status", { id: "pao", status: "active" });
+  expect(paused).toBe(true);
+  expect((await database.prepare("SELECT referrer_id, referred_id FROM classifieds_referral_credits").all()).results).toEqual([{ referrer_id: "trilhas", referred_id: "paes" }]);
 });

@@ -33,6 +33,7 @@ import { createClassifiedsBusinessCatalogStore, readBusinessCatalogSnapshot } fr
 import { createClassifiedsBusinessReferrals } from "./db/classifiedsBusinessReferrals";
 import { createClassifiedsFavorites } from "./classifiedsFavorites";
 import { createClassifiedsOfferNotices } from "./classifiedsOfferNotices";
+import { createReferralCrediting } from "./classifiedsReferralCredits";
 import type { ClassifiedsCapabilityDependencies } from "./classifiedsCapabilityDependencies";
 import { createClassifiedsBusinessTypeRequests } from "./classifiedsBusinessTypeRequests";
 
@@ -125,18 +126,13 @@ export function createClassifiedsCapabilities(dependencies: ClassifiedsCapabilit
     });
   }
   const isAdOperation = (operation: string) => operation.startsWith("ads.") || operation.startsWith("publications.");
-  /**
-   * With the points store on, a change by a referred owner credits its referrer at once, so the credit
-   * does not wait for the referrer to open its progress. A crediting failure never fails the change.
-   */
-  async function creditReferrersAfter<T>(result: T): Promise<T> {
-    if (await dependencies.pointsStoreReleased?.().catch(() => false) !== true) return result;
-    await profiles.listForUser(authenticated().uid).then(referralProgress.creditReferrers).catch(error => console.warn(JSON.stringify({
+  const referralCredits = createReferralCrediting({
+    persistence, released: dependencies.pointsStoreReleased, owned: () => profiles.listForUser(authenticated().uid), progress: referralProgress,
+    failed: error => console.warn(JSON.stringify({
       severity: "WARNING", event: "business_referral_credit_failed", service: "api-worker", environment: dependencies.environment ?? "qualification",
       release: dependencies.release ?? "unknown", outcome: "failed", correlationId: dependencies.correlationId, error: error instanceof Error ? error.name : "unknown",
-    })));
-    return result;
-  }
+    })),
+  });
   const isPointsStoreOperation = (operation: string) => operation.startsWith("offerNotices.") || operation.startsWith("offersConsent.");
   const readHandlers: Partial<Record<ClassifiedsReadOperation, (input: unknown) => unknown>> = {
     "offerNotices.quote": input => offerNotices.read("offerNotices.quote", input, authenticated),
@@ -202,7 +198,7 @@ export function createClassifiedsCapabilities(dependencies: ClassifiedsCapabilit
     },
     "profiles.update": async (input) => {
       authenticated();
-      return creditReferrersAfter(await profiles.update(fields.parse(input) as Parameters<typeof profiles.update>[0]));
+      return referralCredits.after(await profiles.update(fields.parse(input) as Parameters<typeof profiles.update>[0]));
     },
     "profiles.classify": (input) => {
       authenticated();
@@ -211,7 +207,7 @@ export function createClassifiedsCapabilities(dependencies: ClassifiedsCapabilit
     "profiles.identity.delete": input => notifyingIdentityDeletion({ persistence, moderationReleased, notify: notifyModeration, remove: identityDeletion.delete }, adminInput(input)),
     ...identityTrash.writes,
     // A restore can make a referred Business valid again, like an edit or an Ad write.
-    "profiles.restore": async input => creditReferrersAfter(await identityTrash.writes["profiles.restore"](input)),
+    "profiles.restore": async input => referralCredits.after(await identityTrash.writes["profiles.restore"](input)),
     ...administration.writes,
     "categories.create": (input) => {
       administrator();
@@ -257,7 +253,7 @@ export function createClassifiedsCapabilities(dependencies: ClassifiedsCapabilit
         return { unsubscribed: await unsubscribeFromBusinessInvitations(persistence, unsubscribeInput.parse(input).token, now()) };
       if (isPointsStoreOperation(operation)) return offerNotices.write(operation, input, authenticated);
       authenticated();
-      if (isAdOperation(operation)) return creditReferrersAfter(await ads.write(operation, input));
+      if (isAdOperation(operation)) return referralCredits.aroundAdWrite(operation, input, () => ads.write(operation, input));
       if (operation.startsWith("offerings.")) return offerings.write(operation, input, authenticated());
       if (operation.startsWith("claims.")) return businessClaims.write(operation, input, authenticated());
       if (operation.startsWith("favorites.")) return favorites.write(operation, input, authenticated());

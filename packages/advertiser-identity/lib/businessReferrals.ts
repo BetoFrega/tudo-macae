@@ -89,11 +89,11 @@ export function createBusinessReferralProgress(dependencies: { store: BusinessRe
    * its WhatsApp when the Ads were read. Reading the two in parallel, or crediting without the version,
    * could credit a referral that was never valid.
    */
-  async function validNow(referrerId: string, referred: ReferredBusiness[]) {
+  async function validNow(referrerId: string, referred: ReferredBusiness[], publishedByWrite: ReadonlySet<string> = new Set()) {
     const withWhatsapp = referred.filter(({ profile }) => hasWhatsappContact(profile));
     if (!withWhatsapp.length) return [];
     const withPublishedAd = await store.referredWithPublishedAd(referrerId);
-    return withWhatsapp.filter(({ profile }) => withPublishedAd.has(profile.id)).map(({ profile, version }) => ({ id: profile.id, version }));
+    return withWhatsapp.filter(({ profile }) => withPublishedAd.has(profile.id) || publishedByWrite.has(profile.id)).map(({ profile, version }) => ({ id: profile.id, version }));
   }
   return {
     /**
@@ -124,16 +124,28 @@ export function createBusinessReferralProgress(dependencies: { store: BusinessRe
       }));
     },
 
+    /** The referred Profiles among these as stored now, with their versions, to read before a write that may make them valid. */
+    async referredBefore(profiles: AdvertiserProfileData[]): Promise<ReferredBusiness[]> {
+      const stored = await Promise.all(profiles.filter(profile => profile.referredBy).map(profile => store.referredBusiness(profile.id)));
+      return stored.filter((business): business is ReferredBusiness => business !== null);
+    },
+
     /**
      * Credits the referrer of each given Profile that is valid now. Runs after the referred owner
      * changes an Ad or a Profile, so a referral counts even if the referrer never opens its progress
      * before the referred Business pauses again.
+     *
+     * `written` carries what the write itself proved, so a pause right after it cannot hide the moment
+     * the referral became valid (#737): `publicAdOf` names Profiles whose Ad the write left public, and
+     * `before` holds the Profiles read before the write. credit() skips a Profile whose version changed
+     * since that read, so an unchanged one had its WhatsApp when the write committed.
      */
-    async creditReferrers(referred: AdvertiserProfileData[]): Promise<void> {
+    async creditReferrers(referred: AdvertiserProfileData[], written?: { before: ReferredBusiness[]; publicAdOf: ReadonlySet<string> }): Promise<void> {
       await Promise.all(referred.filter(profile => profile.referredBy).map(async ({ id, referredBy }) => {
-        const stored = await store.referredBusiness(id);
+        const before = written?.before.find(business => business.profile.id === id);
+        const stored = before ?? await store.referredBusiness(id);
         if (!stored || stored.profile.referredBy !== referredBy) return;
-        const valid = await validNow(referredBy!, [stored]);
+        const valid = await validNow(referredBy!, [stored], before ? written!.publicAdOf : undefined);
         if (valid.length) await store.credit({ referrerId: referredBy!, referred: valid, creditedAt: dependencies.now() });
       }));
     },

@@ -102,7 +102,7 @@ pnpm run test:unit packages/editorial-blog/tests/publicMediaContent.test.ts pack
 pnpm run test:worker apps/api-worker/tests/editorialBlogMediaCleanup.runtime.test.ts
 ```
 
-These check withdrawal, shared use, republication and failed-purge recovery.
+These check withdrawal, replacement, shared use, republication and failed-purge recovery.
 
 ## Qualification before delivery
 

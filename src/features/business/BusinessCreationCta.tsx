@@ -12,7 +12,7 @@ interface PagePreviewRelease {
   pagePreview?: Promise<boolean>;
 }
 
-function CreationIntegration({ children, surface, returnFocusTargetId, pagePreview }: PagePreviewRelease & { children: ReactNode; surface: BusinessCreationSurface; returnFocusTargetId?: string | undefined }) {
+export function CreationIntegration({ children, surface, returnFocusTargetId, pagePreview }: PagePreviewRelease & { children: ReactNode; surface: BusinessCreationSurface; returnFocusTargetId?: string | undefined }) {
   const router = useRouter();
   const { afterSessionRead } = useAuth();
   const { openLoginModal } = useLoginModal();

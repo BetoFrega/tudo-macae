@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { businessNameMaxLength } from "../businessCreation";
 
 export const activityAreaSchema = z.object({
   categoryId: z.string().min(1, "Categoria é obrigatória"),
@@ -48,7 +49,7 @@ export const advertiserProfileRecordSchema = z.object({
   title: z
     .string()
     .min(1, "O nome é obrigatório")
-    .max(100, "O nome deve ter menos de 100 caracteres"),
+    .max(businessNameMaxLength, "O nome deve ter menos de 100 caracteres"),
   description: z
     .string()
     .max(1000, "Descrição deve ter menos de 1000 caracteres")

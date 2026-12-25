@@ -1,5 +1,6 @@
 import { ArrowUpRight } from "lucide-react";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Loading } from "@/components/ui/loading";
@@ -8,15 +9,25 @@ import { getCategories } from "@/features/categories/actions/getCategories";
 import { businessPagePreviewVisible } from "@/integrations/advertiser-identity/businessPagePreviewVisibility";
 import { BusinessCreationButton } from "@/features/business/BusinessCreationCta";
 import { SiteSearchForm } from "@/components/site-search/SiteSearchForm";
+import { HomeMural } from "@/features/business/mural/HomeMural";
+import { homeMuralHeader } from "@/integrations/advertiser-identity/homeMuralVisibility";
 import { HomepageCategoryNav } from "@/features/navigation/HomepageCategoryNav";
 
 import { siteSearchResultTypeMeta } from "@tudomacae/site-search/search";
 
 export const metadata: Metadata = {
   other: siteSearchResultTypeMeta("page"),
+  // The mural's searches and filters are views of this page.
+  alternates: { canonical: "/" },
 };
 
-export default function Home() {
+export default async function Home({ searchParams }: PageProps<"/">) {
+  const released = (await headers()).get(homeMuralHeader) === "on";
+  if (released) return <HomeMural parameters={await searchParams} />;
+  return <CategoryHome />;
+}
+
+function CategoryHome() {
   return (
     <main className="
       container mx-auto px-4 py-8

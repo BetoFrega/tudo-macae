@@ -16,14 +16,14 @@ function severityOf(outcome: SiteSearchRecord["outcome"]) {
 export function searchSite(
   query: string,
   filter: SiteSearchFilter | undefined,
-  request: { correlationId?: string },
+  request: { correlationId?: string; route?: "/" | "/busca"; timeoutMs?: number },
 ): Promise<SiteSearchResponse> {
   return createSiteSearch({
     siteOrigin: indexedSiteOrigin,
     provider: createSiteSearchWorkerProvider({
       origin: process.env.SITE_SEARCH_URL,
       fetch: (...args) => fetch(...args),
-      timeoutMs: providerTimeoutMs,
+      timeoutMs: request.timeoutMs ?? providerTimeoutMs,
       correlationId: () => request.correlationId,
     }),
     now: () => performance.now(),
@@ -33,7 +33,7 @@ export function searchSite(
         severity,
         event: "site_search",
         ...operationalContext(),
-        route: "/busca",
+        route: request.route ?? "/busca",
         outcome: record.outcome,
         filter: record.filter,
         resultCount: record.resultCount,

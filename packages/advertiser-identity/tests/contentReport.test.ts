@@ -66,7 +66,7 @@ test("the decision tells each identified person what the content is now and star
   expect(state.audits).toEqual([]);
   await reports.close(admin, close([first, second], "hidden"));
   const day = 24 * 60 * 60 * 1000;
-  expect(state.reports.map(report => [report.closed!.outcome, (report.expiresAt! - report.closed!.at) / day])).toEqual([["hidden", 180], ["hidden", 184]]);
+  expect(state.reports.map(report => [report.closed!.outcome, (report.expiresAt! - report.closed!.at) / day])).toEqual([["hidden", 180], ["hidden", 180]]);
   expect(state.notices).toEqual([{ ...ad, title: "Bicicleta", event: "decided", accountId: "reader", outcome: "hidden", reason: "Conferimos" }]);
   expect(state.audits).toMatchObject([{ operation: "close_reports", actorId: "admin", reason: "Conferimos" }]);
   await expect(reports.close(admin, close([first], "hidden"))).rejects.toMatchObject({ code: "changed" });

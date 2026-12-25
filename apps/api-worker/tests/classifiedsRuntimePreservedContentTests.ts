@@ -46,6 +46,11 @@ test("content reported for child abuse outlives its owner's deletion, for as lon
   await admin.write("reports.close", { ...content, state: "hidden", reports: repeated, reason: "Comunicado" });
   await as({ ...reader, uid: "owner" }).write("ads.delete", { id: "ad" });
   expect(await persistence.read("ad", "ad")).toBeNull();
+  const storedReports = async () => (await persistence.page({ kind: "audit", namespace: "content_report" })).items.length;
+  await persistence.expireAudits(now + 180 * day - 1);
+  expect(await storedReports()).toBeGreaterThan(0);
+  await persistence.expireAudits(now + 180 * day);
+  expect(await storedReports()).toBe(0);
   await persistence.expireAudits(now + 184 * day - 1);
   expect(await isPhotoPreserved(database, "ads/photo.png")).toBe(true);
   await persistence.expireAudits(now + 184 * day);

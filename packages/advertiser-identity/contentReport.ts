@@ -29,10 +29,10 @@ export const reportCategorySchema = z.enum(Object.keys(reportCategories) as [Rep
 export const reportTextLimit = 1000;
 /** Refused submissions tell the person to wait; the network limit is all that holds back anonymous abuse. */
 export const reportLimits = { account: { window: 24 * 60 * 60, max: 10 }, network: { window: 60 * 60, max: 5 } };
-/** Privacy Policy, section 6. */
+/** Privacy Policy, section 6: every report, whatever its category. */
 const reportRetentionMs = 180 * day;
-/** Law 15.211/2025, article 27: six months, whichever months they are. */
-const childSafetyRetentionMs = 184 * day;
+/** Law 15.211/2025, article 27, for the copy of the content: six months, whichever months they are. */
+const preservedCopyRetentionMs = 184 * day;
 
 export const reportsPerDecision = 100;
 
@@ -155,10 +155,10 @@ const isSameReport = (stored: StoredContentReport, { kind, id, category, text }:
   !stored.closed && stored.targetKind === kind && stored.targetId === id && stored.category === category && stored.text === text && stored.reporter?.accountId === accountId;
 
 const closed = (report: StoredContentReport, at: number, outcome: ReportOutcome): StoredContentReport =>
-  ({ ...report, closed: { at, outcome }, expiresAt: at + (reportCategories[report.category].preserves ? childSafetyRetentionMs : reportRetentionMs) });
+  ({ ...report, closed: { at, outcome }, expiresAt: at + reportRetentionMs });
 
 /** How long the copy of reported content outlives its decision. Only content found fit for the site and unchanged since the report keeps none: otherwise the administrator judged something else. */
-export const preservedUntil = ({ closed, expiresAt }: ContentReport, changed: boolean) => (closed?.outcome === "kept" && !changed ? undefined : expiresAt);
+export const preservedUntil = (closed: NonNullable<ContentReport["closed"]>, changed: boolean) => (closed.outcome === "kept" && !changed ? undefined : closed.at + preservedCopyRetentionMs);
 
 /**
  * The administrator's decision on content a report hid: its reason and rule replace the precaution, and the owner hears

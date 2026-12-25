@@ -35,7 +35,7 @@ async function settleCopies(tx: Transaction, ref: { kind: ModerationTargetKind }
   const copies = await preservedContentChanges(tx, ref.kind, content, preserving(closed));
   for (const report of closed) {
     const found = copies.get(report.id);
-    if (found) settlePreservedContent(tx, found.copy, preservedUntil(report, found.changed));
+    if (found && report.closed) settlePreservedContent(tx, found.copy, preservedUntil(report.closed, found.changed));
   }
 }
 

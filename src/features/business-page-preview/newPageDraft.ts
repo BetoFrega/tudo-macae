@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { openStep } from "./previewStep";
+import { settleStep } from "./previewStep";
 import { changePageDraft, discardPageDraft, erasePageDraftIfExpired, readPageDraft, usePageDraft, type PageDraft } from "@/features/business-claim/pageDraft";
 
 /** The answers about a page that does not exist yet. */
@@ -52,10 +52,11 @@ export function nameNewPage(typed: string) {
   else changePageDraft<WaitingPage>(waitingKey, { title: typed, expiresAt: Date.now() + lifetimeMs });
 }
 
-/** With no draft left, the name that was waiting starts the page. */
+/** With no draft left, the name that was waiting starts the page. The address may still hold a step of the first page, which must not become a step of this one. */
 function startWaitingPage() {
   const waiting = readPageDraft<WaitingPage>(waitingKey);
   if (!waiting || readPageDraft(draftKey)) return;
+  settleStep("nome");
   changePageDraft<NewPageDraft>(draftKey, { ...waiting, id: crypto.randomUUID() });
   discardPageDraft(waitingKey);
 }
@@ -106,7 +107,6 @@ export function useWaitingPage(store: ReturnType<typeof useNewPageDraft>) {
     startOtherPage: () => decide(() => {
       store.discard();
       startWaitingPage();
-      openStep("nome");
     }),
   };
 }

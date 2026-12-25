@@ -3,6 +3,7 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { changePageDraft } from "@/features/business-claim/pageDraft";
+import posthog from "@/integrations/analytics/posthog";
 import { AuthContext } from "@/features/authentication/AuthContext";
 import { authContextFixture } from "@/features/authentication/authContextFixture";
 import { BusinessPagePreview } from "./BusinessPagePreview";
@@ -98,6 +99,17 @@ test.each([
   await arrive();
   expect(await screen.findByLabelText("Qual é o nome do seu negócio, ou o seu?")).toHaveValue("Ateliê");
   expect(kept()).toEqual({ id: expect.not.stringMatching("bakery") as string, title: "Ateliê", expiresAt: expect.any(Number) as number });
+});
+
+test.each(["#pagina", "#publicar"])("a page that starts by itself at %s of the first one asks for the name", async (address) => {
+  window.location.hash = address;
+  keep(bakeryWithPhotoLeft);
+  openAfterTyping("Ateliê");
+  vi.mocked(posthog.capture).mockClear();
+  await finishFirstPage();
+  expect(await screen.findByLabelText("Qual é o nome do seu negócio, ou o seu?")).toHaveValue("Ateliê");
+  expect(window.location.hash).toBe("#nome");
+  expect(posthog.capture).not.toHaveBeenCalled();
 });
 
 test("while another tab sends the photo, no page can take the place of the first one", async () => {

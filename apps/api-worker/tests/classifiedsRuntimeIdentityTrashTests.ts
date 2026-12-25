@@ -173,3 +173,18 @@ test("an interrupted restore keeps the ads hidden and the hourly maintenance bri
   expect(restored.filter(body => body?.status !== "active" || body.trashRestoreStatus !== undefined)).toEqual([]);
   expect(await createClassifiedsIdentityTrashRegistry(persistence).due(now + identityTrashRetentionMs, 10)).toEqual([]);
 });
+
+test("restoring a referred Business that has a published Ad credits its referrer at once while the points store is open", async () => {
+  const referrer = { ...profile("trilhas"), body: { ...profile("trilhas").body, userId: "guide" } };
+  const referred = { ...profile("profile"), body: { ...profile("profile").body, referredBy: "trilhas" } };
+  const published = { ...listedAd("live"), body: { ...listedAd("live").body, publicationState: "published" } };
+  await save(category("category"), subcategory, referrer, referred, published);
+  const database = await classifiedsDatabase();
+  const persistence = createClassifiedsPersistence({ database });
+  const titular = createClassifiedsCapabilities({ persistence, database, actor: owner, correlationId: crypto.randomUUID(), now: () => now, offeringFlag: async () => "enabled" as const, pointsStoreReleased: async () => true });
+  await titular.write("profiles.trash", { id: "profile" });
+  const credits = async () => (await database.prepare("SELECT count(*) AS credits FROM classifieds_referral_credits WHERE referrer_id = 'trilhas'").first())?.credits;
+  expect(await credits()).toBe(0);
+  await titular.write("profiles.restore", { id: "profile" });
+  expect(await credits()).toBe(1);
+});

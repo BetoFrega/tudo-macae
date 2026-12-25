@@ -221,6 +221,8 @@ export function createClassifiedsCapabilities(dependencies: ClassifiedsCapabilit
     },
     "profiles.identity.delete": input => notifyingIdentityDeletion({ persistence, moderationReleased, notify: notifyModeration, remove: identityDeletion.delete }, adminInput(input)),
     ...identityTrash.writes,
+    // A restore can make a referred Business valid again, like an edit or an Ad write.
+    "profiles.restore": async input => creditReferrersAfter(await identityTrash.writes["profiles.restore"](input)),
     "profiles.admin.create": input => administration.create(adminInput(input)),
     "profiles.admin.update": input => administration.update(adminInput(input)),
     "profiles.admin.delete": input => administration.delete(adminInput(input)),

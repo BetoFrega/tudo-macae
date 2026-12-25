@@ -3,6 +3,7 @@ import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { activeVersion } from "./deploy-workers-production.mjs";
+import { runDirectly } from "./runDirectly.mjs";
 
 export const apiWorker = "tudo-macae-api-production";
 
@@ -83,7 +84,7 @@ export function deployApiWorker({ command = wrangler, deploy = runDeploy, wait =
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === new URL(import.meta.url).pathname) {
+if (runDirectly(import.meta)) {
   try {
     deployApiWorker();
   }

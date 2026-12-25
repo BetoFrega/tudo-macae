@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
+import { runDirectly } from "./runDirectly.mjs";
 import { webAssetPrefix, webAssetManifestPath, webAssetPathPattern } from "@tudomacae/www-origin-routing/webAssets";
 export { webAssetManifestPath } from "@tudomacae/www-origin-routing/webAssets";
 
@@ -123,7 +123,7 @@ export async function retainWebAssets({ clientDirectory, releaseSha, previousOri
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (runDirectly(import.meta)) {
   if (process.env.CLOUDFLARE_ENV !== "production" || !process.argv.includes("--bootstrap")) {
     throw new Error("Direct web asset preparation requires the first production bootstrap");
   }

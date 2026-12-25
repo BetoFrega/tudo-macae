@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import ts from "typescript";
 import { retainWebAssets, webAssetManifestPath, webAssetsDirectory } from "./retain-web-assets.mjs";
+import { runDirectly } from "./runDirectly.mjs";
 import { gateWebRelease } from "./web-worker-page-gate.mjs";
 import { cloudflareCli } from "./wrangler-failure.mjs";
 
@@ -284,7 +285,7 @@ export async function deployWorkers(overrides) {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === new URL(import.meta.url).pathname) {
+if (runDirectly(import.meta)) {
   deployWorkers().catch((error) => {
     console.error(error.message);
     process.exitCode = 1;

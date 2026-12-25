@@ -1,7 +1,7 @@
 // Fonte única do "qual script para quê": `pnpm run help` e o `check:harness`
 // leem daqui. Importar não imprime nada — só a invocação
 // direta imprime.
-import { realpathSync } from "node:fs";
+import { runDirectly } from "./runDirectly.mjs";
 
 /** O que uma pessoa ou um agente roda. Um script por propósito, sem sinônimo. */
 export const SCRIPT_MENU = [
@@ -130,15 +130,4 @@ export function renderScriptMenu() {
   ].join("\n");
 }
 
-function invokedDirectly() {
-  const entry = process.argv[1];
-  if (!entry) return false;
-  try {
-    return realpathSync(entry) === import.meta.filename;
-  }
-  catch {
-    return false;
-  }
-}
-
-if (invokedDirectly()) console.log(renderScriptMenu());
+if (runDirectly(import.meta)) console.log(renderScriptMenu());

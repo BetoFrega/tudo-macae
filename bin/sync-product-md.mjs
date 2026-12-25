@@ -2,7 +2,8 @@
 // no Notion, a única fonte do conteúdo. O arquivo gerado fica fora do Git.
 // Requer `NOTION_TOKEN` de uma integração com acesso à página; o valor nunca é
 // impresso.
-import { realpathSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
+import { runDirectly } from "./runDirectly.mjs";
 
 export const PRODUCT_PAGE_ID = "3ff84301-eab3-814e-9740-df573046a187";
 export const PRODUCT_SCHEMA_MARKER = "<!-- impeccable:product-schema 1 -->";
@@ -67,18 +68,7 @@ async function fetchBlocks(pageId, token) {
   return blocks;
 }
 
-function invokedDirectly() {
-  const entry = process.argv[1];
-  if (!entry) return false;
-  try {
-    return realpathSync(entry) === import.meta.filename;
-  }
-  catch {
-    return false;
-  }
-}
-
-if (invokedDirectly()) {
+if (runDirectly(import.meta)) {
   const token = process.env.NOTION_TOKEN;
   if (!token) {
     console.error("Defina NOTION_TOKEN com uma integração do Notion que leia a página Visão de produto.");

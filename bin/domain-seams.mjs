@@ -5,11 +5,11 @@ import { execFile, execFileSync } from "node:child_process";
 import { availableParallelism } from "node:os";
 import { promisify } from "node:util";
 import ts from "typescript";
+import { runDirectly } from "./runDirectly.mjs";
 
 const registryPath = "domain-seams.json";
 const retiredRegistryPath = "domain-seams.retired.json";
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-
 const approvedLibraries = new Set(["zod", "remark-parse", "unified"]);
 
 function isInfrastructurePath(local) {
@@ -297,4 +297,4 @@ function domainSeamProblem(item, root) {
   if (!item.factory) return new Error(`Missing construction factory: ${item.id}`);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await checkDomainSeams();
+if (runDirectly(import.meta)) await checkDomainSeams();

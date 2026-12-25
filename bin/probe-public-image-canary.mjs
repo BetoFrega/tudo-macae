@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { runDirectly } from "./runDirectly.mjs";
 
 const manifestUrl = new URL("../config/public-image-canary.json", import.meta.url);
 
@@ -98,4 +99,4 @@ async function main() {
   if (!report.passed) process.exitCode = 1;
 }
 
-if (process.argv[1] && import.meta.filename === process.argv[1]) await main();
+if (runDirectly(import.meta)) await main();

@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { runDirectly } from "./runDirectly.mjs";
 
 const manifestUrl = new URL("../config/public-image-canary.json", import.meta.url);
 const variants = [
@@ -86,7 +87,7 @@ export async function probePublicImageRevocation({
   return { phase, executionId, passed: results.every(result => result.passed), results };
 }
 
-if (process.argv[1] && import.meta.filename === process.argv[1]) {
+if (runDirectly(import.meta)) {
   const report = await probePublicImageRevocation({
     phase: process.env.PUBLIC_IMAGE_REVOCATION_PHASE,
     sampleKey: process.env.PUBLIC_IMAGE_REVOCATION_SAMPLE_KEY,

@@ -4,10 +4,8 @@
  */
 export type ProductRoleClaimName = "admin" | "editor";
 
-export type ClaimName = ProductRoleClaimName;
-
 /** Which claims to grant (`true`) or revoke (`false`). */
-export type ClaimPatch = Partial<Record<ClaimName, boolean>>;
+export type ClaimPatch = Partial<Record<ProductRoleClaimName, boolean>>;
 
 /**
  * The persisted claim bag stays open so product role changes preserve attributes

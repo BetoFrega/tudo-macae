@@ -9,7 +9,7 @@ export function AdPagination({ path, nextCursor, currentCursor }: {
   if (!nextCursor && !currentCursor) return null;
   return (
     <nav aria-label="Páginas de anúncios" className="mt-6 flex flex-wrap gap-4">
-      {currentCursor && <Button asChild variant="outline"><Link href={`${path}#anuncios`}>Primeira página de anúncios</Link></Button>}
+      {currentCursor && <Button asChild variant="outline" wrap><Link href={`${path}#anuncios`}>Primeira página de anúncios</Link></Button>}
       {nextCursor && <Button asChild><Link href={`${path}?adCursor=${encodeURIComponent(nextCursor)}#anuncios`}>Mais anúncios</Link></Button>}
     </nav>
   );

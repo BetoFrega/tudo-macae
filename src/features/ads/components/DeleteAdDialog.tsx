@@ -73,9 +73,14 @@ export function DeleteAdDialog({ adId, open, onOpenChange, onDeleted, children }
   return (
     <Dialog open={open} onOpenChange={value => !isDeleting && changeOpen(value)}>
       {children}
-      <DialogContent>
+      <DialogContent
+        startAtTop
+        className="
+          max-h-[85vh] overflow-y-auto p-[min(1.5rem,24px)] wrap-anywhere
+        "
+      >
         <DialogHeader>
-          <DialogTitle>Excluir Anúncio</DialogTitle>
+          <DialogTitle className="max-sm:px-[min(1.5rem,24px)]">Excluir Anúncio</DialogTitle>
           <DialogDescription>
             Tem certeza que deseja excluir este anúncio? Esta ação não pode ser
             desfeita.
@@ -91,12 +96,13 @@ export function DeleteAdDialog({ adId, open, onOpenChange, onDeleted, children }
         {failed && <p role="alert" className="text-sm text-destructive">Não foi possível excluir o anúncio. Tente novamente.</p>}
         <DialogFooter>
           <DialogClose asChild>
-            <Button variant="outline" disabled={isDeleting}>
+            <Button variant="outline" wrap disabled={isDeleting}>
               Cancelar
             </Button>
           </DialogClose>
           <Button
             variant="destructive"
+            wrap
             onClick={handleDelete}
             disabled={isDeleting || (refusal?.reasonRequired === true && !reason.trim())}
           >

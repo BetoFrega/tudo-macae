@@ -22,8 +22,8 @@ interface CoverCase {
   name: string;
   /** CSS pixels, after page zoom. */
   viewport: number;
-  /** CSS pixels; page zoom leaves it alone. */
-  screen: number;
+  /** CSS pixels. Page zoom leaves it alone in Chromium and divides it in Firefox. */
+  screen: { width: number; height: number };
   /** Device pixels per CSS pixel, after page zoom. */
   density: number;
   touch: boolean;
@@ -31,19 +31,20 @@ interface CoverCase {
 }
 
 const cases: CoverCase[] = [
-  { name: "celular de 390 px, densidade 3", viewport: 390, screen: 390, density: 3, touch: true, expected: 750 },
-  { name: "celular de 412 px, densidade 2,625", viewport: 412, screen: 412, density: 2.625, touch: true, expected: 750 },
-  { name: "celular de 430 px, densidade 3", viewport: 430, screen: 430, density: 3, touch: true, expected: 828 },
-  { name: "janela com toque de 720 px, zoom de 150%", viewport: 480, screen: 1440, density: 3, touch: true, expected: 1920 },
-  { name: "janela com mouse de 750 px, zoom de 200%", viewport: 375, screen: 1440, density: 4, touch: false, expected: 1920 },
-  { name: "desktop de 1024 px, densidade 1", viewport: 1024, screen: 1024, density: 1, touch: false, expected: 384 },
+  { name: "celular de 390 px, densidade 3", viewport: 390, screen: { width: 390, height: 844 }, density: 3, touch: true, expected: 750 },
+  { name: "celular de 412 px, densidade 2,625", viewport: 412, screen: { width: 412, height: 915 }, density: 2.625, touch: true, expected: 750 },
+  { name: "celular de 430 px, densidade 3", viewport: 430, screen: { width: 430, height: 932 }, density: 3, touch: true, expected: 828 },
+  { name: "janela com toque de 720 px, zoom de 150%", viewport: 480, screen: { width: 1440, height: 900 }, density: 3, touch: true, expected: 1920 },
+  { name: "tablet de 800 px no Firefox, zoom de 200%", viewport: 400, screen: { width: 400, height: 640 }, density: 4, touch: true, expected: 1920 },
+  { name: "janela com mouse de 750 px, zoom de 200%", viewport: 375, screen: { width: 1440, height: 900 }, density: 4, touch: false, expected: 1920 },
+  { name: "desktop de 1024 px, densidade 1", viewport: 1024, screen: { width: 1024, height: 768 }, density: 1, touch: false, expected: 384 },
 ];
 
 for (const { name, viewport, screen, density, touch, expected } of cases) {
   test(`capa do blog: ${name} pede ${expected} px`, async ({ browser }) => {
     const context = await browser.newContext({
       viewport: { width: viewport, height: 800 },
-      screen: { width: screen, height: 900 },
+      screen,
       deviceScaleFactor: density,
       hasTouch: touch,
       isMobile: touch,

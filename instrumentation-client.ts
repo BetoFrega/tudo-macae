@@ -16,9 +16,14 @@ const AUTOMATIC_PATHNAME_PROPERTIES = [
   "$prev_pageview_pathname",
 ] as const;
 
-/** Typed searches: the business catalog name filter, the administrative lists and the site search query. */
+/** Typed searches (the business catalog name filter, the administrative lists and the site search query) and the draft being published. */
 function privateSearchParameters(url: URL) {
-  return ["nome", "busca", ...(/^\/busca\/?$/u.test(url.pathname) ? ["q"] : [])];
+  return ["nome", "busca", "rascunho", ...(/^\/busca\/?$/u.test(url.pathname) ? ["q"] : [])];
+}
+
+/** The page preview names the draft after the step, as in `#pagina:<id>`. */
+function withoutDraft({ pathname, hash }: URL) {
+  return /^\/crie-sua-pagina\/?$/u.test(pathname) ? hash.replace(/:.*$/u, "") : hash;
 }
 
 function sanitizePrivateUrl(value: unknown): unknown {
@@ -32,8 +37,10 @@ function sanitizePrivateUrl(value: unknown): unknown {
       return url.toString();
     }
     const privateParameters = privateSearchParameters(url).filter(name => url.searchParams.has(name));
-    if (!privateParameters.length) return value;
+    const hash = withoutDraft(url);
+    if (!privateParameters.length && hash === url.hash) return value;
     for (const name of privateParameters) url.searchParams.delete(name);
+    url.hash = hash;
     return url.toString();
   }
   catch {

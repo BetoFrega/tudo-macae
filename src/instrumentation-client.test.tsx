@@ -58,6 +58,22 @@ test("removes raw business searches from automatic URL properties", async () => 
   }));
 });
 
+test("removes the id of the page draft from automatic URL properties", async () => {
+  await import("../instrumentation-client");
+  const beforeSend = init.mock.calls[0]?.[1]?.before_send;
+  const preview = "https://www.tudomacae.com.br/crie-sua-pagina?entrada=home#pagina";
+  const publication = "https://www.tudomacae.com.br/crie-sua-pagina/publicar?entrada=home";
+
+  expect(beforeSend?.({
+    event: "$pageview",
+    properties: { $current_url: `${publication}&rascunho=draft-id`, $referrer: `${preview}:draft-id`, $session_entry_url: `${preview}:draft-id` },
+    $set_once: { $initial_current_url: `${preview}:draft-id`, $initial_referrer: `${publication}&rascunho=draft-id` },
+  })).toMatchObject({
+    properties: { $current_url: publication, $referrer: preview, $session_entry_url: preview },
+    $set_once: { $initial_current_url: preview, $initial_referrer: publication },
+  });
+});
+
 test("removes site searches from automatic URL properties", async () => {
   await import("../instrumentation-client");
   const beforeSend = init.mock.calls[0]?.[1]?.before_send;

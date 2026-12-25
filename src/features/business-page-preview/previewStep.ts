@@ -10,9 +10,9 @@ export type PreviewStep = QuestionStep | "pagina" | "publicar";
 export interface DraftProgress {
   id?: string;
   /** The last question the person got to. */
-  reached?: QuestionStep;
+  reached?: QuestionStep | undefined;
   /** The person already saw the page ready, so each later change leads back to it. */
-  ready?: boolean;
+  ready?: boolean | undefined;
 }
 
 const steps: readonly PreviewStep[] = [...questionSteps, "pagina", "publicar"];

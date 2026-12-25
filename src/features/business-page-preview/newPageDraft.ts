@@ -40,14 +40,20 @@ function stampOf(current: NewPageDraft | null) {
 
 const sameName = (one: string, other: string) => one.trim().toLocaleLowerCase("pt-BR") === other.trim().toLocaleLowerCase("pt-BR");
 
+/** The browser keeps nothing about the business but its name. */
+function onlyNamed(kept: NewPageDraft | null) {
+  const { description, phone, photo } = answersOf(kept);
+  return !kept?.published && !description && !phone && !photo;
+}
+
 /** Takes a name typed outside the preview. It must not put on another business what this browser keeps about the first one. */
 export function nameNewPage(typed: string) {
   const kept = readPageDraft<NewPageDraft>(draftKey);
-  const { title, description, phone, photo } = answersOf(kept);
-  const free = !kept?.published && !description && !phone && !photo;
-  if (free) changePageDraft<NewPageDraft>(draftKey, { title: typed }, stampOf);
-  if (free || sameName(title, typed)) discardPageDraft(waitingKey);
-  else changePageDraft<WaitingPage>(waitingKey, { title: typed, expiresAt: Date.now() + lifetimeMs });
+  const same = sameName(kept?.title ?? "", typed);
+  if (!same && !onlyNamed(kept)) return changePageDraft<WaitingPage>(waitingKey, { title: typed, expiresAt: Date.now() + lifetimeMs });
+  // Another business gets its own id and starts over: a step or a publication already opened for the first one must not take it.
+  if (!same) changePageDraft<NewPageDraft>(draftKey, { title: typed, reached: undefined, ready: undefined }, () => stampOf(null));
+  discardPageDraft(waitingKey);
 }
 
 /** With no draft left, the name that was waiting starts the page. */

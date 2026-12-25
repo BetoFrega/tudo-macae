@@ -6,7 +6,7 @@ import { AuthContext } from "@/features/authentication/AuthContext";
 import { authContextFixture } from "@/features/authentication/authContextFixture";
 import { LoginModalContext } from "@/features/authentication/LoginModalContext";
 import { BusinessPagePreview } from "./BusinessPagePreview";
-import type { NewPageDraft } from "./newPageDraft";
+import { nameNewPage, type NewPageDraft } from "./newPageDraft";
 import { PublishNewPage } from "./PublishNewPage";
 
 const push = vi.hoisted(() => vi.fn<(path: string) => void>());
@@ -52,6 +52,19 @@ test.each([
   render(publicationOf(chosen));
   expect(seeFirst()).toBeVisible();
   expect(publish()).not.toBeInTheDocument();
+});
+
+test("another name typed in the mural does not take the step nor the publication of the first page", async () => {
+  keep({ ...bakery, contacts: [], description: "" });
+  window.location.hash = "#publicar:bakery";
+  render(<AuthContext.Provider value={authContextFixture({})}><BusinessPagePreview origin="https://www.test" surface="home" /></AuthContext.Provider>);
+  render(publicationOf("bakery"));
+  expect(screen.getByRole("heading", { name: "Falta pouco para publicar" })).toBeVisible();
+  act(() => nameNewPage(" padaria "));
+  expect(publish()).toBeVisible();
+  act(() => nameNewPage("Ateliê"));
+  expect(screen.getByLabelText("Qual é o nome do seu negócio, ou o seu?")).toHaveValue("Ateliê");
+  expect(seeFirst()).toBeVisible();
 });
 
 test("the account opened for one page leads to its publication, even if another tab changes the page meanwhile", async () => {

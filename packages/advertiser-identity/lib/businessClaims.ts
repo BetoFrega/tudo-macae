@@ -100,6 +100,11 @@ function ownView(claim: BusinessClaim | undefined): OwnBusinessClaim | null {
   };
 }
 
+/** What the claimant hears after submitting. `opened` tells the submission that opened the request, repeated or not, from another that met it already under review. */
+function submissionView(claim: BusinessClaim, operationId: string) {
+  return { ...ownView(claim)!, opened: claim.operationId === operationId };
+}
+
 /** Only an explicit `true` opens a release; an absent or failing decision keeps it closed. */
 async function released(decision: (() => Promise<boolean>) | undefined) {
   return await decision?.().catch(() => false) === true;
@@ -139,8 +144,8 @@ export function createBusinessClaims(dependencies: {
       const { ledger, business } = await dependencies.store.read(input.businessId);
       return { contestable: Boolean(owningClaim(ledger, business)) };
     },
-    async submit(input: { businessId: string; actor: BusinessClaimActor; responsibleName: unknown; cnpj?: unknown; photos?: unknown; note?: unknown }) {
-      assertIdentifiers(input.businessId, input.actor.id);
+    async submit(input: { businessId: string; operationId: string; actor: BusinessClaimActor; responsibleName: unknown; cnpj?: unknown; photos?: unknown; note?: unknown }) {
+      assertIdentifiers(input.businessId, input.operationId, input.actor.id);
       const value = parseSubmission(input);
       if (input.actor.emailVerified !== true || !input.actor.email) throw new BusinessClaimError("unverified_email");
       const claimantEmail = input.actor.email;
@@ -150,7 +155,7 @@ export function createBusinessClaims(dependencies: {
       if (value.photos) {
         // A claimant already under review keeps that request, so their new photos are never stored.
         const current = latestOf((await dependencies.store.read(input.businessId)).ledger, input.actor.id);
-        if (current?.status === "pending") return ownView(current)!;
+        if (current?.status === "pending") return submissionView(current, input.operationId);
         if (!dependencies.photos) throw new BusinessClaimError("unavailable");
         ({ evidence, keys: stored } = await storeBusinessClaimPhotos(dependencies.photos, input.businessId, claimId, value.photos, dependencies.newId));
       }
@@ -158,7 +163,7 @@ export function createBusinessClaims(dependencies: {
       let notices: BusinessClaimNotice[] = [];
       const contestsOpen = await released(dependencies.contestsReleased);
       const claim: BusinessClaim = {
-        id: claimId, claimantId: input.actor.id, claimantEmail, status: "pending",
+        id: claimId, claimantId: input.actor.id, operationId: input.operationId, claimantEmail, status: "pending",
         responsibleName: value.responsibleName, evidence,
         ...(value.note ? { note: value.note } : {}), submittedAt: dependencies.now(),
       };
@@ -169,7 +174,7 @@ export function createBusinessClaims(dependencies: {
           return admitted.change;
         });
         await notifyAll(notices);
-        return ownView(latestOf(ledger, input.actor.id))!;
+        return submissionView(latestOf(ledger, input.actor.id)!, input.operationId);
       }
       finally {
         // Photos no committed claim references are removed now; the bucket's expiry rule catches a failed removal.

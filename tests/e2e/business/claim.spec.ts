@@ -13,7 +13,7 @@ import { makeRandomString } from "../../_helpers/makeRandomString";
 import { readDisposableSignUpLink } from "../../_helpers/auth/helpers/verificationAccounts";
 import { showAdministratorMail } from "../_helpers/business/administratorMail";
 import { capture } from "./captureJourney";
-import { draftDescription, draftPhoto, findOwnPage, openImprovedPage, publishDraft } from "./claimPreviewSteps";
+import { draftDescription, draftPhoto, fillRequest, findOwnPage, openImprovedPage, openRequestElsewhere, publishDraft } from "./claimPreviewSteps";
 
 test.skip(e2eRenderer() !== "vinext", "The claim photo and contest flags are read only through the web Worker's Flagship binding.");
 // The sign-up journey follows a native verification link, which must not become a trace or video artifact.
@@ -104,7 +104,7 @@ test("dono pede a página, administrador aprova e o dono passa a administrar o N
 });
 
 test("visitante acha a página, experimenta como ela pode ficar, cria a conta no pedido, confirma o e-mail pelo link e volta ao pedido para enviá-lo", async ({
-  page, unregisteredCredentials, registrationPage, categoryFixture,
+  browser, page, unregisteredCredentials, registrationPage, categoryFixture,
 }, testInfo) => {
   const title = `Hotel Reivindicado ${makeRandomString()}`;
   const { id } = await createClaimableProfileFixture({
@@ -140,14 +140,14 @@ test("visitante acha a página, experimenta como ela pode ficar, cria a conta no
     await click(pageObject(page).getByRole("link", { name: "Continuar o pedido" }).filter({ visible: true }));
 
     await expect(pageObject(page).getByRole("heading", { name: `Assumir a página de ${title}`, level: 1 })).toBeVisible();
-    await waitForHydration(pageObject(page).getByLabel("Seu nome"));
-    await pageObject(page).getByLabel("Seu nome").fill("Carla Dias");
-    await pageObject(page).getByLabel("Pelo CNPJ do negócio").check();
-    await pageObject(page).getByLabel("CNPJ do negócio", { exact: true }).fill("11.222.333/0001-81");
+    const sendElsewhere = await openRequestElsewhere(browser, page, businessCanonicalPath({ id, title }));
+    await fillRequest(page, "Carla Dias");
     await capture(page, testInfo, "21-pedido-pronto-para-enviar");
     await click(pageObject(page).getByRole("button", { name: "Enviar pedido" }));
     await expect(pageObject(page).getByRole("status").filter({ hasText: "Seu pedido está em análise" })).toBeVisible();
     await capture(page, testInfo, "22-pedido-enviado");
+    await expect(pageObject(page).getByText("continua guardado neste aparelho")).toBeVisible();
+    await sendElsewhere();
 
     await page.goto(businessCanonicalPath({ id, title }));
     await click(pageObject(page).getByRole("link", { name: "Assumir esta página", exact: true }));

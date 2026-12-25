@@ -33,13 +33,14 @@ export async function submitBusinessClaim(businessId: string, _previous: Busines
   if (!user) return { status: "error", message: "Entre na sua conta para pedir esta página.", fieldErrors: {} };
   const withPhotos = text(form, "proof") === "photos";
   if (withPhotos && !await businessClaimPhotoVisible()) return { status: "error", message: unavailable, fieldErrors: {} };
-  let request: number;
+  let request: number | null;
   try {
-    ({ submittedAt: request } = await businessClaims.submit({
+    const sent = await businessClaims.submit({
       businessId, operationId: text(form, "operationId"),
       responsibleName: text(form, "responsibleName"), note: text(form, "note"),
       ...(withPhotos ? { photos: await photos(form) } : { cnpj: text(form, "cnpj") }),
-    }));
+    });
+    request = sent.opened ? sent.submittedAt : null;
   }
   catch (error) {
     return failure(error);

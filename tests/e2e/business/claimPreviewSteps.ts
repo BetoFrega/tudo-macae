@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Browser, type Page } from "@playwright/test";
 import { repositoryRoot } from "../../../bin/appPorts";
 import { click, waitForHydration } from "../_helpers/click";
 import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
@@ -28,6 +28,32 @@ export async function draftDescription(page: Page, description: string) {
 export async function draftPhoto(page: Page, title: string) {
   await pageObject(page).getByLabel("Foto", { exact: true }).setInputFiles(join(repositoryRoot, "tests/e2e/fixtures/profile-photo-gradient-256.png"));
   await expect(pageObject(page).getByRole("img", { name: `Foto de ${title}` })).toBeVisible();
+}
+
+export async function fillRequest(page: Page, name: string) {
+  await waitForHydration(pageObject(page).getByLabel("Seu nome"));
+  await pageObject(page).getByLabel("Seu nome").fill(name);
+  await pageObject(page).getByLabel("Pelo CNPJ do negócio").check();
+  await pageObject(page).getByLabel("CNPJ do negócio", { exact: true }).fill("11.222.333/0001-81");
+}
+
+/** Opens the request form of the same account in a second browser that keeps another draft. Returns how to send it: it meets the request already under review, and its draft stays out of it. */
+export async function openRequestElsewhere(browser: Browser, page: Page, publicPath: string) {
+  const elsewhere = await browser.newContext({ storageState: await page.context().storageState() });
+  const other = await elsewhere.newPage();
+  await other.goto(publicPath);
+  await click(pageObject(other).getByRole("link", { name: "Assumir esta página", exact: true }));
+  await draftDescription(other, "Outro texto, de outro navegador.");
+  await click(pageObject(other).getByRole("link", { name: "É minha, quero assumir", exact: true }));
+  await fillRequest(other, "Carla Dias");
+  return async () => {
+    await click(pageObject(other).getByRole("button", { name: "Enviar pedido" }));
+    await expect(pageObject(other).getByRole("status").filter({ hasText: "Seu pedido está em análise" })).toBeVisible();
+    const drafts = await other.evaluate(() => Object.entries(window.localStorage).filter(([key]) => key.includes("page-draft")).map(([, value]) => JSON.parse(value) as unknown));
+    expect(drafts).toEqual([expect.not.objectContaining({ request: expect.anything() })]);
+    await expect(pageObject(other).getByText("continua guardado neste aparelho")).toHaveCount(0);
+    await elsewhere.close();
+  };
 }
 
 /** From the welcome of the approved claim to the saved page. */

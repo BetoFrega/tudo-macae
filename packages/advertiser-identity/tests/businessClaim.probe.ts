@@ -19,7 +19,7 @@ export async function run(module: {
   });
   const owner = { id: "owner", admin: false, email: "owner@example.test", emailVerified: true };
   const admin = { id: "admin", admin: true };
-  await claims.submit({ businessId: "business", actor: owner, responsibleName: "Ana", cnpj: "11222333000181" });
+  await claims.submit({ businessId: "business", operationId: "submit", actor: owner, responsibleName: "Ana", cnpj: "11222333000181" });
   await claims.readOwn({ businessId: "business", actor: owner });
   await claims.listPending({ actor: admin });
   await claims.review({ businessId: "business", claimId: "claim", expectedRevision: 1, operationId: "operation", actor: admin, outcome: "approved", verification: "published_contact_call" });

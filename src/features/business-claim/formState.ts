@@ -2,7 +2,8 @@ import type { BusinessClaimFieldErrors } from "@tudomacae/advertiser-identity/bu
 
 export type BusinessClaimFormState =
   | { status: "idle" }
-  | { status: "submitted"; request: number }
+  /** `request` is null when this form met a request another submission had opened, whose draft is not the one kept here. */
+  | { status: "submitted"; request: number | null }
   | { status: "error"; message: string; fieldErrors: BusinessClaimFieldErrors };
 
 export type BusinessClaimReviewState =

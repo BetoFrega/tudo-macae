@@ -85,6 +85,14 @@ export function businessClaimPreviewEvent(input: SourceInput & { businessId: str
   } as const;
 }
 
+/** The page of an approved request opened without the draft kept in this browser, because the check of whose draft it is did not answer. */
+export function businessClaimDraftCheckFailedEvent(input: { businessId: string; reason: "timeout" | "request" }) {
+  return {
+    name: "business_claim_draft_check_failed",
+    properties: { business_id: input.businessId, reason: input.reason },
+  } as const;
+}
+
 export function businessReferralInviteSharedEvent(input: { businessId: string; source: "completion" | "account" }) {
   return {
     name: "business_referral_invite_shared",

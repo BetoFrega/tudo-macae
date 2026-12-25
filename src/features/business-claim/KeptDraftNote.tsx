@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { usePageDraft } from "./pageDraft";
 
 /** After the request is sent, tells whoever sent it with a draft in this browser where to publish it. */
-export function KeptDraftNote({ businessId, request }: { businessId: string; request: number }) {
+export function KeptDraftNote({ businessId, request }: { businessId: string; request: number | null }) {
   const { draft, stored } = usePageDraft(businessId);
   if (draft?.request !== request || !stored) return null;
   return (

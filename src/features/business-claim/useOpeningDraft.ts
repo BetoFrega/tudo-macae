@@ -1,4 +1,6 @@
+import posthog from "posthog-js";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { businessClaimDraftCheckFailedEvent } from "@tudomacae/advertiser-identity/businessAnalytics";
 import type { PageDraft } from "./pageDraft";
 
 export const unconfirmedDraftMessage = "Não conseguimos abrir agora o que você escreveu antes do pedido. Continua guardado neste aparelho; recarregue a página para tentar de novo.";
@@ -29,8 +31,10 @@ export function useOpeningDraft(businessId: string, kept: PageDraft | null) {
       (request) => {
         if (current) setDraft(request === kept?.request ? kept : null);
       },
-      () => {
+      (error: unknown) => {
         if (!current) return;
+        const failed = businessClaimDraftCheckFailedEvent({ businessId, reason: error instanceof DOMException && error.name === "TimeoutError" ? "timeout" : "request" });
+        posthog.capture(failed.name, failed.properties);
         setUnconfirmed(true);
         setDraft(null);
       },

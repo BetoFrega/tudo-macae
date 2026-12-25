@@ -14,8 +14,9 @@ test.each([
 
 test("an owner's claim waits for review and repeating it keeps the same request", async () => {
   const f = fixture();
-  expect(await f.submit()).toEqual({ status: "pending", submittedAt: 1_000 });
-  await f.submit();
+  expect(await f.submit()).toEqual({ status: "pending", submittedAt: 1_000, opened: true });
+  expect(await f.submit()).toMatchObject({ opened: true });
+  expect(await f.submit(owner, "another-form")).toEqual({ status: "pending", submittedAt: 1_000, opened: false });
 
   expect(f.ledger().claims).toHaveLength(1);
   expect(f.notices).toEqual([{ businessId: "business", businessTitle: "Café com Arte", audience: "administrators", claimId: "claim-1", outcome: "claim_opened" }]);
@@ -26,7 +27,7 @@ test("an owner's claim waits for review and repeating it keeps the same request"
 
 test("an invalid claim names each field to fix", async () => {
   const f = fixture();
-  const error = await f.claims.submit({ businessId: "business", actor: owner, responsibleName: " ", cnpj: "123", note: "x".repeat(501) }).catch(caught => caught);
+  const error = await f.claims.submit({ businessId: "business", operationId: "submit", actor: owner, responsibleName: " ", cnpj: "123", note: "x".repeat(501) }).catch(caught => caught);
 
   expect(error).toBeInstanceOf(BusinessClaimError);
   expect(error).toMatchObject({ outcome: "validation" });
@@ -116,7 +117,7 @@ test("only an account with a confirmed e-mail can ask for a Business", async () 
 
 test("a claimant without a CNPJ sends photos that only an administrator can open", async () => {
   const f = fixture();
-  expect(await f.submitPhotos([jpeg(), png()])).toEqual({ status: "pending", submittedAt: 1_000 });
+  expect(await f.submitPhotos([jpeg(), png()])).toEqual({ status: "pending", submittedAt: 1_000, opened: true });
 
   const claim = f.ledger().claims[0]!;
   expect(claim.evidence).toEqual({ kind: "photos", photos: [{ id: expect.any(String), mimeType: "image/jpeg" }, { id: expect.any(String), mimeType: "image/png" }] });
@@ -141,14 +142,15 @@ test.each([
 
 test("a claim carries a CNPJ or photos, not both", async () => {
   const f = fixture();
-  await expect(f.claims.submit({ businessId: "business", actor: owner, responsibleName: "Ana", cnpj: validCnpj, photos: [jpeg()] })).rejects.toMatchObject({ outcome: "validation" });
+  await expect(f.claims.submit({ businessId: "business", operationId: "submit", actor: owner, responsibleName: "Ana", cnpj: validCnpj, photos: [jpeg()] })).rejects.toMatchObject({ outcome: "validation" });
   expect(f.objects.size).toBe(0);
 });
 
 test("photos are not stored when the claim is not created", async () => {
   const f = fixture();
   await f.submitPhotos([jpeg()]);
-  await f.submitPhotos([jpeg(), jpeg()]);
+  expect(await f.submitPhotos([jpeg()])).toMatchObject({ opened: true });
+  expect(await f.submitPhotos([jpeg(), jpeg()], owner, "another-form")).toMatchObject({ opened: false });
   expect(f.objects.size).toBe(1);
 
   f.setBusiness({ title: "Café com Arte", claimable: false, phones: [] });

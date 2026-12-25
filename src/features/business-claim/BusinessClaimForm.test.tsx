@@ -42,6 +42,19 @@ test("a sent request confirms that the team will review it and takes the draft o
   expect(screen.getByText(/continua guardado neste aparelho/u)).toBeVisible();
 });
 
+test("a form that met a request opened by another one leaves the draft of this browser untied", async () => {
+  submit.mockResolvedValueOnce({ status: "submitted", request: null });
+  const kept = JSON.stringify({ description: "Bolos" });
+  window.localStorage.setItem("tudo-macae:page-draft:v1:business", kept);
+  render(<BusinessClaimForm businessId="business" operationId="op-2" />);
+
+  await userEvent.click(screen.getByRole("button", { name: "Enviar pedido" }));
+
+  expect(await screen.findByRole("status")).toHaveTextContent("Pedido enviado.");
+  expect(screen.queryByText(/continua guardado neste aparelho/u)).toBeNull();
+  expect(window.localStorage.getItem("tudo-macae:page-draft:v1:business")).toBe(kept);
+});
+
 test("without a CNPJ, the claimant chooses photos and the form sends them instead", async () => {
   submit.mockResolvedValueOnce({ status: "submitted", request: 7 });
   render(<BusinessClaimForm businessId="business" operationId="op-1" photosEnabled />);

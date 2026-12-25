@@ -120,14 +120,19 @@ test("a draft of another request stays out of the form and in the browser", asyn
   expect(window.localStorage).toHaveLength(1);
 });
 
-test("without an answer about the request, the form opens with the page and says the draft is kept", async () => {
-  vi.stubGlobal("fetch", vi.fn(async () => {
+test.each([
+  ["timeout", async () => {
     throw new DOMException("late", "TimeoutError");
-  }));
+  }],
+  ["request", async () => new Response(null, { status: 503 })],
+])("without an answer about the request (%s), the form opens with the page, says the draft is kept and records why", async (reason, fetch) => {
+  mocks.capture.mockClear();
+  vi.stubGlobal("fetch", vi.fn(fetch));
   await open();
 
   expect(description()).toHaveValue("Texto de hoje");
   expect(screen.getByText(/Continua guardado neste aparelho/u)).toBeVisible();
+  expect(mocks.capture.mock.calls).toEqual([["business_claim_draft_check_failed", { business_id: "business", reason }]]);
   expect(window.localStorage).toHaveLength(1);
 });
 

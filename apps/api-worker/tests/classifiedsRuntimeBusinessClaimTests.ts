@@ -25,8 +25,9 @@ test("a reviewed claim moves the claimable Business to its owner once, with audi
   const admin = createClassifiedsCapabilities({ ...dependencies, actor: adminActor });
   const submission = { businessId: "business", responsibleName: "Ana", cnpj: "11.222.333/0001-81", operationId: "submit" };
 
-  expect(await owner.write("claims.submit", submission)).toEqual({ status: "pending", submittedAt: now });
-  expect(await owner.write("claims.submit", submission)).toEqual({ status: "pending", submittedAt: now });
+  expect(await owner.write("claims.submit", submission)).toEqual({ status: "pending", submittedAt: now, opened: true });
+  expect(await owner.write("claims.submit", submission)).toEqual({ status: "pending", submittedAt: now, opened: true });
+  expect(await owner.write("claims.submit", { ...submission, operationId: "another-browser" })).toEqual({ status: "pending", submittedAt: now, opened: false });
   // Each new request reaches every administrator once; a repeated submission is not a new request.
   expect(mails.map(mail => [mail.to, mail.subject])).toEqual([
     ["a@tudomacae.test", "Novo pedido para assumir Negócio"],
@@ -84,7 +85,7 @@ test("a claim with photos waits for its own release, keeps the bytes out of D1 a
 
   await expect(owner.write("claims.submit", submission)).rejects.toMatchObject({ outcome: "unavailable" });
   photosReleased = true;
-  expect(await owner.write("claims.submit", submission)).toEqual({ status: "pending", submittedAt: now });
+  expect(await owner.write("claims.submit", submission)).toEqual({ status: "pending", submittedAt: now, opened: true });
 
   const pending = (await admin.read("claims.pending", {}) as { businessId: string; claims: { id: string; evidence: { kind: string; photos: { id: string }[] } }[] }[])
     .find(entry => entry.businessId === "photo-business")!;
@@ -132,7 +133,7 @@ test("a contest of a transferred Business notifies its owner and moves it only a
   await expect(rival.write("claims.submit", contest)).rejects.toMatchObject({ outcome: "not_claimable" });
   contestsReleased = true;
   mails.length = 0;
-  expect(await rival.write("claims.submit", contest)).toEqual({ status: "pending", submittedAt: now });
+  expect(await rival.write("claims.submit", contest)).toEqual({ status: "pending", submittedAt: now, opened: true });
   expect(mails.map(mail => [mail.to, mail.subject])).toEqual([
     ["owner@example.test", "Alguém pediu para assumir Negócio no Tudo Macaé"],
     ["a@tudomacae.test", "Nova contestação de Negócio"],
@@ -172,7 +173,7 @@ test("a request is kept when the administrators cannot be looked up, and the fai
     const owner = createClassifiedsCapabilities({ persistence, correlationId: "unannounced", now: () => now, newId: () => "unannounced-claim",
       sendMail: async () => undefined, publicOrigin: "https://tudomacae.test", administratorEmails: async () => { throw new Error("D1 unavailable"); },
       actor: { ...ownerActor, email: "owner@example.test" } });
-    expect(await owner.write("claims.submit", { businessId: "unannounced-business", responsibleName: "Ana", cnpj: "11.222.333/0001-81", operationId: "unannounced" })).toEqual({ status: "pending", submittedAt: now });
+    expect(await owner.write("claims.submit", { businessId: "unannounced-business", responsibleName: "Ana", cnpj: "11.222.333/0001-81", operationId: "unannounced" })).toEqual({ status: "pending", submittedAt: now, opened: true });
   }
   finally {
     console.warn = warn;

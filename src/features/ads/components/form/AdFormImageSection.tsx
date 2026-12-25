@@ -32,7 +32,7 @@ export function AdFormImageSection({ maxOutputSize, showSaveStatus = false, onPr
   } = useAdImages(maxOutputSize, onProcessingChange, captureCurrentPublication);
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
         <Label>Fotos do Anúncio</Label>
         <span
           data-testid="photo-counter"
@@ -93,7 +93,7 @@ export function AdFormImageSection({ maxOutputSize, showSaveStatus = false, onPr
                   </p>
                 )}
                 <div className="grid gap-2">
-                  <Label htmlFor={`title-${index}`}>
+                  <Label htmlFor={`title-${index}`} className="flex-wrap">
                     Título da imagem
                     <span className="font-normal text-muted-foreground">
                       (opcional)
@@ -108,7 +108,7 @@ export function AdFormImageSection({ maxOutputSize, showSaveStatus = false, onPr
                   />
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor={`desc-${index}`}>
+                  <Label htmlFor={`desc-${index}`} className="flex-wrap">
                     Descrição
                     <span className="font-normal text-muted-foreground">
                       (opcional)
@@ -154,7 +154,8 @@ export function AdFormImageSection({ maxOutputSize, showSaveStatus = false, onPr
               className="
                 group flex min-h-36 cursor-pointer flex-col items-center
                 justify-center gap-3 rounded-xl border-2 border-dashed
-                bg-secondary/30 p-6 text-center transition-colors
+                bg-secondary/30 p-[min(1.5rem,24px)] text-center
+                transition-colors
                 focus-within:border-ring focus-within:ring-[3px]
                 focus-within:ring-ring
                 hover:border-primary/40 hover:bg-primary/5

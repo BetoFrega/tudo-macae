@@ -11,7 +11,7 @@ import { Textarea } from "@tudomacae/react-primitives/textarea";
 import { requestModerationReview } from "./actions";
 import { useModerationForm } from "./useModerationForm";
 
-const box = "space-y-3 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-3 text-sm/relaxed";
+const box = "space-y-3 rounded-md border border-destructive/40 bg-destructive/5 p-[min(0.75rem,12px)] text-sm/relaxed";
 
 function ReviewForm({ sending, onSend, onCancel }: { sending: boolean; onSend: (message: string) => void; onCancel: () => void }) {
   const [message, setMessage] = useState("");

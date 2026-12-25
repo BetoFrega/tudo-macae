@@ -178,3 +178,11 @@ test("the confirmation the reviewer names must fit the evidence, and photos neve
   expect(await f.claims.review({ ...review, expectedRevision: 3, claimId: photoClaim!.id, verification: "photo_evidence_match" })).toEqual({ revision: 4, status: "approved" });
   expect(f.audits.at(-1)).toMatchObject({ claimantId: "owner", verification: "photo_evidence_match" });
 });
+
+test("a reviewer cannot record a WhatsApp message as their own check", async () => {
+  const f = fixture();
+  await f.submit();
+
+  await expect(f.claims.review({ businessId: "business", claimId: f.ledger().claims[0]!.id, expectedRevision: 1, operationId: "op", actor: admin, outcome: "approved", verification: "published_whatsapp_message" }))
+    .rejects.toMatchObject({ outcome: "validation" });
+});

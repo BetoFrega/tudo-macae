@@ -95,7 +95,7 @@ export interface IdentityManifest {
   activeReservations: number;
 }
 export interface PersistenceMetrics {
-  operation: "read" | "page" | "commit" | "manifest" | "deleteIdentity" | "expireAudits";
+  operation: "read" | "page" | "commit" | "manifest" | "deleteIdentity" | "expireAudits" | "expireOperations";
   statements: number;
   rowsRead: number;
   rowsWritten: number;
@@ -113,6 +113,11 @@ export interface ClassifiedsPersistence {
   importReceipt(record: ReceiptRecord): Promise<"imported" | "unchanged">;
   /** Remove at most one command-sized batch of expired audits; preserve receipts. */
   expireAudits(now: number): Promise<number>;
+  /**
+   * Remove the `limit` oldest operations of a namespace whose body has `startedAt` at or before `startedBefore`.
+   * `oldest` is the earliest `startedAt` that still awaits removal, or `null` when none does.
+   */
+  expireOperations(input: { namespace: string; startedBefore: number; limit: number }): Promise<{ expired: number; oldest: number | null }>;
   read(kind: RecordKind, id: string, namespace?: string): Promise<StoredRecord | null>;
   /** Pin all pages to the first page's version; restart if it changes. */
   page(query: RecordQuery, expectedVersion?: number): Promise<RecordPage>;

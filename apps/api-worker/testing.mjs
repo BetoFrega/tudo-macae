@@ -107,6 +107,11 @@ export async function startAuthenticationFixture({
               EMAIL_FROM: { type: "json", value: "conta@tudomacae.com.br" },
               // Fixture sign-ups carry no Turnstile token; any other value enforces it.
               TURNSTILE_ENFORCEMENT: { type: "json", value: "off" },
+              // The disposable WhatsApp receiver; tests sign their own webhook deliveries with this secret.
+              WHATSAPP_APP_SECRET: { type: "json", value: "disposable-whatsapp-app-secret" },
+              WHATSAPP_VERIFY_TOKEN: { type: "json", value: "disposable-whatsapp-verify-token" },
+              WHATSAPP_PHONE_NUMBER_ID: { type: "json", value: "100000000000001" },
+              WHATSAPP_RECEIVER_NUMBER: { type: "json", value: "552231880088" },
             },
             manifest: {
               mainModule: bundle,

@@ -79,7 +79,17 @@ export function createClassifiedsContentReports(dependencies: Dependencies) {
     return work;
   }
   return {
-    read: (operation: ClassifiedsReadOperation) => operation === "reports.open" ? reports.listOpen() : reports.countOpen(),
+    /** Reads for an administrator; `authorize` throws for anyone else. */
+    reads: (authorize: () => unknown): Partial<Record<ClassifiedsReadOperation, () => unknown>> => ({
+      "reports.open": () => {
+        authorize();
+        return reports.listOpen();
+      },
+      "reports.count": () => {
+        authorize();
+        return reports.countOpen();
+      },
+    }),
     submitAnonymous: (input: unknown) => outliveRequest(reports.submitAnonymous(input)),
     async write(operation: ClassifiedsWriteOperation, input: unknown, actor: ClassifiedsActor) {
       if (operation === "reports.submitIdentified") return outliveRequest(reports.submitIdentified(actor, input));

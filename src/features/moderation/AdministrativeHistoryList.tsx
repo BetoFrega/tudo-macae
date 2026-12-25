@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { AdministrativeHistoryEntry, AdministrativeOperation, HistoryAccount } from "@tudomacae/advertiser-identity/administrativeHistory";
+import { whatsappConfirmationActorId } from "@tudomacae/advertiser-identity/businessClaimWhatsapp";
 import { moderationRules } from "@tudomacae/advertiser-identity/moderation";
 import { formatSaoPauloDateTime } from "@tudomacae/civil-time";
 
@@ -16,6 +17,7 @@ const operations: Record<Exclude<AdministrativeOperation, "roles_changed">, stri
 };
 const systemActors: Partial<Record<string, string>> = {
   "identity-trash-purge": "Sistema, ao fim do prazo da lixeira",
+  [whatsappConfirmationActorId]: "Sistema, por uma mensagem do WhatsApp publicado na página",
   "content-report": "Sistema, após denúncia identificada de imagem íntima",
 };
 /** A review request goes to the administrators, and closing reports concerns the owner only when it confirms a hide, which names its rule. */

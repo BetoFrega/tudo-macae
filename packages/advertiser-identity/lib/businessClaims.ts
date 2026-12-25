@@ -5,15 +5,15 @@ import {
 } from "./businessClaimEvidence";
 import { BusinessClaimError, fieldMessages, type BusinessClaimField, type BusinessClaimFieldErrors } from "./businessClaimErrors";
 import {
-  admitClaim, contestOf, decideClaim, latestOf, owningClaim,
-  type BusinessClaim, type BusinessClaimChange, type BusinessClaimContest, type BusinessClaimLedger, type BusinessClaimNotice, type ClaimedBusiness,
+  admitClaim, contestOf, decideClaim, isReviewable, latestOf, owningClaim,
+  type BusinessClaim, type BusinessClaimChange, type BusinessClaimContest, type BusinessClaimLedger, type BusinessClaimNotice, type ClaimedBusiness, type ReviewableClaim,
 } from "./businessClaimLedger";
 
 export interface PendingBusinessClaims {
   businessId: string;
   title: string;
   revision: number;
-  claims: BusinessClaim[];
+  claims: ReviewableClaim[];
   /** The phones the page publishes now, for the confirmation call. Empty in a contest: the owner may have changed them. */
   phones: string[];
   /** Present when the pending claims contest the current owner; approving one then needs a call to `publishedPhones`. */
@@ -81,7 +81,7 @@ function parseDecision(input: { outcome?: unknown; verification?: unknown; reaso
   return result.data;
 }
 
-function assertIdentifiers(...values: unknown[]) {
+export function assertIdentifiers(...values: unknown[]) {
   if (values.some(value => !identifier.safeParse(value).success)) throw new BusinessClaimError("validation");
 }
 
@@ -113,6 +113,8 @@ export function createBusinessClaims(dependencies: {
   contestsReleased?: () => Promise<boolean>;
   now: () => number;
   newId: () => string;
+  /** Called after a new claim for a claimable Business commits; contests and repeated submissions do not call it. */
+  opened?: (event: { businessId: string; claimantId: string }) => void;
   /** Called after an approval commits, with the account that now owns the Business. */
   claimed?: (event: { businessId: string; ownerId: string }) => void;
   /** Delivery failures must not undo the committed review; the caller reports them. */
@@ -120,6 +122,9 @@ export function createBusinessClaims(dependencies: {
 }) {
   async function notifyAll(notices: BusinessClaimNotice[]) {
     if (notices.length > 0) await dependencies.notify?.(notices);
+  }
+  function reportOpened(notices: BusinessClaimNotice[], event: { businessId: string; claimantId: string }) {
+    if (notices.some(notice => notice.outcome === "claim_opened")) dependencies.opened?.(event);
   }
   return {
     async readOwn(input: { businessId: string; actor: BusinessClaimActor }) {
@@ -168,6 +173,7 @@ export function createBusinessClaims(dependencies: {
           ({ created, notices } = admitted);
           return admitted.change;
         });
+        reportOpened(notices, { businessId: input.businessId, claimantId: input.actor.id });
         await notifyAll(notices);
         return ownView(latestOf(ledger, input.actor.id))!;
       }
@@ -192,7 +198,7 @@ export function createBusinessClaims(dependencies: {
         const contest = contestOf(ledger, business);
         return {
           businessId, title: business?.title ?? "", revision: ledger.revision,
-          claims: ledger.claims.filter(claim => claim.status === "pending"),
+          claims: ledger.claims.filter(isReviewable),
           phones: contest ? [] : business?.phones ?? [], ...(contest ? { contest } : {}),
         };
       });

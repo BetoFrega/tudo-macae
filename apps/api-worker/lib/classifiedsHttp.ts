@@ -1,6 +1,7 @@
 import { getIP } from "better-auth/api";
 import type { MailDelivery } from "./afterResponse";
 import { businessClaimContestsReleased, businessClaimPhotosReleased } from "./businessClaimRelease";
+import { releasedWhatsappReceiver } from "./whatsappWebhook";
 import { businessReferralProgramReleased } from "./businessReferralRelease";
 import { reportLimits } from "@tudomacae/advertiser-identity/contentReport";
 import { contentReportsReleased } from "./contentReportsRelease";
@@ -153,6 +154,7 @@ export function classifiedsCapabilitiesFor(actor: ClassifiedsActor | undefined, 
     ...(env.BUSINESS_CLAIM_PHOTOS as R2Bucket | undefined ? { claimPhotos: createR2BusinessClaimPhotoStore(env.BUSINESS_CLAIM_PHOTOS) } : {}),
     claimPhotosReleased: () => businessClaimPhotosReleased(env.FLAGS),
     claimContestsReleased: () => businessClaimContestsReleased(env.FLAGS),
+    whatsappReceiver: () => releasedWhatsappReceiver(env),
     ...(dependencies.purgeCachedPhotos ? { purgeCachedPhotos: dependencies.purgeCachedPhotos } : {}),
     ...(dependencies.waitUntil ? { waitUntil: dependencies.waitUntil } : {}),
     moderationReleased: () => contentModerationReleased(env, request.headers.get("x-request-id")),

@@ -124,8 +124,8 @@ function PhotosField({ error, describe }: { error: string | undefined; describe:
   );
 }
 
-/** `operationId` is fixed per rendered form, so a repeated send replays the same claim. Photos appear only while their release is on. */
-export function BusinessClaimForm({ businessId, operationId, photosEnabled = false }: { businessId: string; operationId: string; photosEnabled?: boolean }) {
+/** `operationId` is fixed per rendered form, so a repeated send replays the same claim. `accountId` is the account the form was rendered for; the send is refused for any other. Photos appear only while their release is on. */
+export function BusinessClaimForm({ businessId, accountId, operationId, photosEnabled = false }: { businessId: string; accountId: string; operationId: string; photosEnabled?: boolean }) {
   const { state, action, submitCnpj, submitPhotos, errors, busy } = useClaimSubmission(businessId);
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
@@ -149,6 +149,7 @@ export function BusinessClaimForm({ businessId, operationId, photosEnabled = fal
       noValidate
     >
       <input type="hidden" name="operationId" value={operationId} />
+      <input type="hidden" name="accountId" value={accountId} />
       {state.status === "error" && (
         <p
           role="alert"

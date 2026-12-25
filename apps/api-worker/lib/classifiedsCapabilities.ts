@@ -6,6 +6,7 @@ import { createClassifiedsIdentityDeletionStore } from "./db/classifiedsIdentity
 import { createClassifiedsIdentityTrashOperations } from "./db/classifiedsIdentityTrash";
 import { createClassifiedsOfferings } from "./classifiedsOfferings";
 import { createClassifiedsBusinessClaims } from "./classifiedsBusinessClaims";
+import { createClassifiedsWhatsappClaims } from "./classifiedsWhatsappClaims";
 import { createClassifiedsBusinessInvitationStore } from "./db/classifiedsBusinessInvitations";
 import type { BusinessClaimMail } from "./businessClaimMail";
 import { createBusinessClaimNotifier } from "./businessClaimNotifier";
@@ -72,6 +73,8 @@ export function createClassifiedsCapabilities(dependencies: {
   claimPhotosReleased?: () => Promise<boolean>;
   /** The `business-claim-contest` release decision; absent keeps contests closed. */
   claimContestsReleased?: () => Promise<boolean>;
+  /** Our number, while claims confirmed by WhatsApp are released; absent keeps them closed. */
+  whatsappReceiver?: () => Promise<string | undefined>;
   /** The `content-moderation` release decision; absent keeps new hides and deletion notices closed. */
   moderationReleased?: () => Promise<boolean>;
 } & ContentReportGates) {
@@ -113,7 +116,8 @@ export function createClassifiedsCapabilities(dependencies: {
   // The claim event belongs to the claimant who now owns the Business, never to the reviewing administrator.
   const businessClaims = createClassifiedsBusinessClaims({ persistence, now, newId,
     photos: dependencies.claimPhotos, photosReleased: dependencies.claimPhotosReleased, contestsReleased: dependencies.claimContestsReleased,
-    claimed: ({ businessId, ownerId }) => dependencies.recordOfferEvent?.({ name: "business_claimed", actorId: ownerId, identityId: businessId, identityType: "business" }),
+    claimed: ({ businessId, ownerId }) => dependencies.recordOfferEvent?.({ name: "business_claimed", actorId: ownerId, identityId: businessId, identityType: "business", method: "review" }),
+    whatsapp: createClassifiedsWhatsappClaims({ persistence, now, newId, recordOfferEvent, receiver: dependencies.whatsappReceiver }),
     notify: createBusinessClaimNotifier({ persistence, actorEmail: actor?.email, now, sendMail: dependencies.sendMail, publicOrigin: dependencies.publicOrigin, administratorEmails: dependencies.administratorEmails,
       warn: (event, details) => console.warn(JSON.stringify({ severity: "WARNING", event, service: "api-worker", environment: dependencies.environment ?? "unknown", release: dependencies.release ?? "unknown", correlationId: dependencies.correlationId, outcome: "failed", ...details })) }) });
   const subcategories = createSubcategoryLifecycle({ subcategories: taxonomy.subcategories, activityAreas: { removeAll: profiles.removeActivityArea } });
@@ -178,6 +182,7 @@ export function createClassifiedsCapabilities(dependencies: {
     },
     "profiles.mine": () => profiles.listForUser(authenticated().uid),
     ...identityTrash.reads,
+    ...contentReports.reads(administrator),
     "profiles.forOwner": (input) => {
       authenticated();
       const { userId } = z.object({ userId: z.string().min(1).max(128) }).parse(input);
@@ -257,13 +262,9 @@ export function createClassifiedsCapabilities(dependencies: {
       if (operation === "offerings.management") authenticated();
       return offerings.read(operation, input, actor);
     }
-    if (operation === "claims.contestable") return businessClaims.readPublic(input);
+    if (operation === "claims.contestable" || operation === "claims.whatsapp.offered") return businessClaims.readPublic(operation, input);
     if (operation.startsWith("claims.")) return businessClaims.read(operation, input, authenticated());
     if (operation.startsWith("favorites.")) return favorites.read(operation, input, authenticated());
-    if (operation.startsWith("reports.")) {
-      administrator();
-      return contentReports.read(operation);
-    }
     if (operation.startsWith("moderation.")) {
       administrator();
       return moderation.read(operation, input);

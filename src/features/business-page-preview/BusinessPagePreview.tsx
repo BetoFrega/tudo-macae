@@ -50,7 +50,7 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
   const step = usePreviewStep({ named: isNamed(store.answer.title), ready: store.draft?.ready ?? false });
   const publication = usePublicationToShow(store.draft);
   useNameThatOutlivesTheChoice(store);
-  const undecided = store.draft?.otherTitle;
+  const undecided = store.draft?.otherPage?.title;
   const container = useRef<HTMLDivElement>(null);
   const lostFocus = useLostFocus(container);
   const shownStep = useRef(step);

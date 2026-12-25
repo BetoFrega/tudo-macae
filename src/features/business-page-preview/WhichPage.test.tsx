@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { changePageDraft } from "@/features/business-claim/pageDraft";
 import { AuthContext } from "@/features/authentication/AuthContext";
 import { authContextFixture } from "@/features/authentication/authContextFixture";
 import { BusinessPagePreview } from "./BusinessPagePreview";
@@ -75,24 +76,65 @@ test("a draft that another tab published asks again, now about its photo", async
 test("when the photo arrives from another tab, the new page starts with the typed name", async () => {
   keep(bakeryWithPhotoLeft);
   openAfterTyping("Ateliê");
-  const { expiresAt } = kept();
+  const expiresAt = kept().otherPage?.expiresAt;
   window.localStorage.clear();
   await act(async () => void window.dispatchEvent(new StorageEvent("storage", { key: draftKey, newValue: null })));
   expect(await screen.findByLabelText("Qual é o nome do seu negócio, ou o seu?")).toHaveValue("Ateliê");
   expect(kept()).toEqual({ id: expect.not.stringMatching("bakery") as string, title: "Ateliê", expiresAt });
 });
 
-test("after 30 days without an answer, the typed name goes away with the draft", async () => {
-  vi.useFakeTimers({ toFake: ["Date"] });
-  try {
+describe("30 days after the other name was typed", () => {
+  const day = 24 * 60 * 60 * 1000;
+  const nameField = () => screen.getByLabelText("Qual é o nome do seu negócio, ou o seu?");
+  const comeBack = () => act(async () => void window.dispatchEvent(new Event("focus")));
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** The first page's publication, recorded on day 29, gives its draft 30 more days. */
+  function publishFirstPageOnDay29() {
+    vi.setSystemTime(Date.now() + 29 * day);
+    changePageDraft<NewPageDraft>("novo", { ...bakeryWithPhotoLeft, expiresAt: Date.now() + 30 * day });
+  }
+
+  test("the name goes away with an untouched draft", async () => {
     keep(bakery);
     openAfterTyping("Ateliê");
-    vi.setSystemTime(Date.now() + 31 * 24 * 60 * 60 * 1000);
-    await act(async () => void window.dispatchEvent(new Event("focus")));
-    expect(screen.getByLabelText("Qual é o nome do seu negócio, ou o seu?")).toHaveValue("");
+    vi.setSystemTime(Date.now() + 31 * day);
+    await comeBack();
+    expect(nameField()).toHaveValue("");
     expect(kept()).toBeNull();
-  }
-  finally { vi.useRealTimers(); }
+  });
+
+  test("the name goes away alone when the first page was published meanwhile", async () => {
+    keep(bakery);
+    openAfterTyping("Ateliê");
+    await act(async () => publishFirstPageOnDay29());
+    const { expiresAt } = kept();
+    vi.setSystemTime(Date.now() + 2 * day);
+    await comeBack();
+    expect(screen.getByRole("heading", { name: "Sua página já está publicada" })).toBeVisible();
+    expect(kept()).toEqual({ ...bakeryWithPhotoLeft, expiresAt });
+  });
+
+  test("a page started from the name, after the first one's photo arrived, keeps the name's own 30 days", async () => {
+    keep(bakery);
+    openAfterTyping("Ateliê");
+    const typedUntil = Date.now() + 30 * day;
+    await act(async () => publishFirstPageOnDay29());
+    window.localStorage.clear();
+    await act(async () => void window.dispatchEvent(new StorageEvent("storage", { key: draftKey, newValue: null })));
+    expect(nameField()).toHaveValue("Ateliê");
+    expect(kept().expiresAt).toBeLessThanOrEqual(typedUntil);
+    vi.setSystemTime(Date.now() + 2 * day);
+    await comeBack();
+    expect(nameField()).toHaveValue("");
+    expect(kept()).toBeNull();
+  });
 });
 
 test.each([["Pa", "Continuar a página de Pa"], ["", "Continuar a página anterior"]])("a kept name cut to “%s” still asks before anything changes", (title, goOn) => {

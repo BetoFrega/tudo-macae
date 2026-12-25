@@ -14,7 +14,7 @@ import {
 } from "@tudomacae/site-layout/navigation";
 import { ContextualNavigation } from "./NavigationIntegration";
 import { SiteBrand } from "./SiteBrand";
-import UserSidebar, { PreferencesLink } from "./UserSidebar";
+import UserSidebar, { ConsentedPreferencesLink, PreferencesLink } from "./UserSidebar";
 import { businessPointsStoreVisible } from "@/integrations/advertiser-identity/businessPointsStoreVisibility";
 import { SiteHeaderFrame } from "@tudomacae/site-layout/frame";
 import { businessPagePreviewVisible } from "@/integrations/advertiser-identity/businessPagePreviewVisibility";
@@ -25,9 +25,9 @@ const getNavigationData = cache(async () => {
   return { categories: await getCategories() };
 });
 
-/** Preferências appears only while the points store's release is open; only this link waits for the flag, never the menu. */
+/** Preferências appears while the points store's release is open, or for an account that consented; only this link waits for the flag, never the menu. */
 async function LivePreferencesLink() {
-  return await businessPointsStoreVisible() ? <PreferencesLink /> : null;
+  return await businessPointsStoreVisible() ? <PreferencesLink /> : <ConsentedPreferencesLink />;
 }
 
 async function LiveDesktopProductNavigation() {

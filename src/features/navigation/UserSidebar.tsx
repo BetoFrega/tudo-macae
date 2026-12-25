@@ -223,3 +223,24 @@ export function PreferencesLink() {
     </SheetClose>
   );
 }
+
+/**
+ * With the points store closed, Preferências stays in the menu for an account that consented, so it can still revoke.
+ * It renders only inside the signed-in menu, so visitors never make this read; a failed read leaves the link out.
+ */
+export function ConsentedPreferencesLink() {
+  const [granted, setGranted] = useState(false);
+  useEffect(() => {
+    let current = true;
+    fetch("/api/autenticacao/ofertas/consentimento", { cache: "no-store" })
+      .then(response => (response.ok ? response.json() as Promise<{ granted: boolean }> : { granted: false }))
+      .then(({ granted }) => {
+        if (current) setGranted(granted);
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, []);
+  return granted ? <PreferencesLink /> : null;
+}

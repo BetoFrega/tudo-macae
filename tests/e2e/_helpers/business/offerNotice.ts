@@ -180,11 +180,23 @@ export async function readOwnerCopy(page: Page, email: string, subject: string, 
   await page.screenshot({ path: screenshotPath, fullPage: true });
 }
 
-/** With the store closed, Preferências stays open only so an account that consented can still revoke. */
+/** With the store closed, Preferências stays open, and in the account menu, only so an account that consented can still revoke. */
 export async function preferencesWithStoreClosed(page: Page, granted: boolean) {
   setLocalFlag("business-points-store", "off");
   try {
-    await page.goto("/minha-conta/preferencias");
+    await page.goto("/");
+    const answered = page.waitForResponse(response => new URL(response.url()).pathname === "/api/autenticacao/ofertas/consentimento");
+    await click(await waitForHydration(page.getByRole("button", { name: "Minha conta", exact: true })));
+    await answered;
+    const link = page.getByRole("link", { name: "Preferências", exact: true });
+    if (granted) {
+      await click(link);
+      await expect(page).toHaveURL(/\/minha-conta\/preferencias$/u);
+    }
+    else {
+      await expect(link).toHaveCount(0);
+      await page.goto("/minha-conta/preferencias");
+    }
     if (granted) {
       const offers = pageObject(page).getByRole("switch", { name: "Receber ofertas e promoções por e-mail" });
       await expect(offers).toHaveAttribute("aria-checked", "true");

@@ -59,3 +59,21 @@ test("a photo that cannot be opened says nothing after another tab removed the p
   expect(first.result.current.photoError).toBeUndefined();
   expect(first.result.current.preparingPhoto).toBe(false);
 });
+
+test("a change the browser had no room for lasts only until another tab erases the draft", () => {
+  window.localStorage.setItem(key, JSON.stringify({ id: "first", photo: "data:image/jpeg;base64,antiga" }));
+  const { result } = renderHook(() => usePageDraft("business"));
+  const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("Full", "QuotaExceededError");
+  });
+  act(() => result.current.change({ description: "Bolos" }));
+  full.mockRestore();
+  expect(result.current.draft).toMatchObject({ photo: "data:image/jpeg;base64,antiga", description: "Bolos" });
+  expect(result.current.stored).toBe(false);
+
+  window.localStorage.removeItem(key);
+  expect(result.current.latest()).toBeNull();
+  act(() => void window.dispatchEvent(new StorageEvent("storage")));
+  expect(result.current.draft).toBeNull();
+  expect(result.current.stored).toBe(true);
+});

@@ -11,8 +11,8 @@ const mocks = vi.hoisted(() => ({ push: vi.fn(), openLoginModal: vi.fn(), captur
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock("posthog-js", () => ({ default: { capture: mocks.capture } }));
 
-function renderCta(auth: Partial<AuthContextType> = {}, pagePreview?: Promise<boolean>) {
-  return render(
+function cta(auth: Partial<AuthContextType> = {}, pagePreview?: Promise<boolean>) {
+  return (
     <LoginModalContext.Provider value={{
       openLoginModal: mocks.openLoginModal,
       registerDefaultOnSuccess: () => () => undefined,
@@ -21,9 +21,10 @@ function renderCta(auth: Partial<AuthContextType> = {}, pagePreview?: Promise<bo
       <AuthContext.Provider value={authContextFixture(auth)}>
         <BusinessCreationCta {...(pagePreview ? { pagePreview } : {})} />
       </AuthContext.Provider>
-    </LoginModalContext.Provider>,
+    </LoginModalContext.Provider>
   );
 }
+const renderCta = (...props: Parameters<typeof cta>) => render(cta(...props));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -134,6 +135,22 @@ test("a release that answers after the click, while the session is still read, d
   await userEvent.click(screen.getByRole("button", { name: "Cadastre seu negócio ou serviço" }));
   await act(async () => release(true));
   act(() => readSession(false));
+  expect(mocks.openLoginModal).toHaveBeenCalledOnce();
+  expect(mocks.push).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["is still loading", async () => undefined],
+  ["said no before the earlier one said yes", async (answerNew: (answer: boolean) => void) => answerNew(false)],
+])("only the latest release counts: when it %s, a visitor is asked for the account", async (_state, settle) => {
+  let answerOld: (answer: boolean) => void = () => undefined;
+  let answerNew: (answer: boolean) => void = () => undefined;
+  const { rerender } = renderCta({}, promiseSentByReact(true));
+  await act(async () => rerender(cta({}, new Promise(resolve => answerOld = resolve))));
+  await act(async () => rerender(cta({}, new Promise(resolve => answerNew = resolve))));
+  await act(async () => settle(answerNew));
+  await act(async () => answerOld(true));
+  await userEvent.click(screen.getByRole("button", { name: "Cadastre seu negócio ou serviço" }));
   expect(mocks.openLoginModal).toHaveBeenCalledOnce();
   expect(mocks.push).not.toHaveBeenCalled();
 });

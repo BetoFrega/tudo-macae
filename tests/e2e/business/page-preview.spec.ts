@@ -45,6 +45,22 @@ async function expectWholeInFormingPage(page: Page, text: string) {
   await expect.poll(() => line.evaluate(({ scrollWidth, clientWidth, scrollHeight, clientHeight }) => [scrollWidth - clientWidth, scrollHeight - clientHeight])).toEqual([0, 0]);
 }
 
+/** The dialog floats over the page, so the width of the page says nothing about it. */
+async function expectAccountFormReachable(page: Page) {
+  const dialog = pageObject(page).getByRole("dialog");
+  await expect.poll(() => dialog.evaluate((panel) => {
+    const { left, right, top, bottom } = panel.getBoundingClientRect();
+    const outside = [...panel.querySelectorAll("a, button, h2, input, label, p")].filter((element) => {
+      const box = element.getBoundingClientRect();
+      return box.left < left || box.right > right;
+    });
+    return { outside: outside.map(element => element.textContent), sideways: panel.scrollWidth - panel.clientWidth, beyondScreen: top < 0 || bottom > innerHeight };
+  })).toEqual({ outside: [], sideways: 0, beyondScreen: false });
+  const lastControl = dialog.getByRole("button", { name: "Já tem conta? Fazer login" });
+  await lastControl.scrollIntoViewIfNeeded();
+  await expect(lastControl).toBeInViewport({ ratio: 1 });
+}
+
 test.beforeAll(() => setLocalFlag("business-page-preview", "on"));
 test.afterAll(() => setLocalFlag("business-page-preview", "off"));
 
@@ -121,6 +137,7 @@ test("visitante monta a página em quatro perguntas, cria a conta e publica sem 
   await click(pageObject(page).getByRole("button", { name: "Criar a conta ou entrar" }));
   await expect(pageObject(page).getByRole("dialog").getByText("Crie uma conta para cadastrar seu negócio.")).toBeVisible();
   await capture(page, testInfo, "10-criar-conta");
+  await expectEnlargedTextFits(page, [320, 390], () => expectAccountFormReachable(page));
   await registrationPage.register(unregisteredCredentials.email, unregisteredCredentials.password);
   const type = pageObject(page).getByLabel("Que tipo de negócio é o seu?");
   await waitForHydration(type);

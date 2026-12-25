@@ -78,7 +78,7 @@ export function usePublication(surface: BusinessCreationSurface) {
     const result = await sendKeptPhoto(sent, published);
     if (result.outcome !== "page_changed") return { published, result };
     return sendToChangedPage(sent, published).catch((error: unknown) => {
-      reportPublicationFailure(error, "read_page", sent.id);
+      reportPublicationFailure(error, "read_page", { operationId: sent.id, profileId: published.profileId });
       return { published, result };
     });
   }
@@ -101,6 +101,13 @@ export function usePublication(surface: BusinessCreationSurface) {
     return published;
   }
 
+  /** The kept answers, which another tab may have changed after the form was shown. When they are gone, or already published, shows that instead. */
+  function answersToPublish(shown: NamedDraft) {
+    const kept = namedDraft(keptOf(shown.id) ?? null);
+    if (kept && !kept.published) return kept;
+    store.refresh();
+  }
+
   async function publish(sent: NamedDraft, form: FormData) {
     setHeld({ draft: sent });
     const page = await createPage(form).catch((error: unknown) => {
@@ -111,7 +118,7 @@ export function usePublication(surface: BusinessCreationSurface) {
     await sendPhoto(sent, record(sent, page));
   }
 
-  return { draft, notice: draft?.photo ? holds?.photoNotice : holds?.notice, publish, sendPhoto, finish };
+  return { draft, answersToPublish, notice: draft?.photo ? holds?.photoNotice : holds?.notice, publish, sendPhoto, finish };
 }
 
 async function createPage(form: FormData): Promise<CreatedPage> {
@@ -143,7 +150,7 @@ async function uploadPhoto({ profileId, revision, uploadId }: Published, photo: 
     return { outcome: result.reason === "invalid_photo" ? "refused" : "retry", reason: `A foto não foi enviada: ${result.error}` };
   }
   catch (error) {
-    reportPublicationFailure(error, "send_photo", uploadId);
+    reportPublicationFailure(error, "send_photo", { operationId: uploadId, profileId });
     return { outcome: "retry", reason: photoNotSent };
   }
 }

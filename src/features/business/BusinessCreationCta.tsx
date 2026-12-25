@@ -19,8 +19,16 @@ function CreationIntegration({ children, surface, returnFocusTargetId, pagePrevi
   const previewReleased = useRef(false);
   const releasedAtClick = useRef(false);
   useEffect(() => {
+    let replaced = false;
     // React sends the page a thenable without `catch`; an interrupted page load rejects it.
-    void Promise.resolve(pagePreview).catch(() => false).then(released => previewReleased.current = released === true);
+    void Promise.resolve(pagePreview).catch(() => false).then((released) => {
+      if (!replaced) previewReleased.current = released === true;
+    });
+    return () => {
+      // Each render of the page brings its own answer, and an earlier one may be out of date.
+      replaced = true;
+      previewReleased.current = false;
+    };
   }, [pagePreview]);
   /** The click decides where a visitor goes, even when the release answers before the session does. */
   function actAfterSessionRead(action: (signedIn: boolean) => void) {

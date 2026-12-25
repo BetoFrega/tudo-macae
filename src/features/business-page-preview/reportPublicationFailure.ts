@@ -5,14 +5,14 @@ import { operationalContext } from "@/lib/operationalContext";
 
 type PublicationOperation = "create_page" | "read_page" | "send_photo";
 
-/** `operationId` is the id the server received: the publication's, or the upload's when a photo is sent. */
-export function reportPublicationFailure(error: unknown, operation: PublicationOperation, operationId: string) {
+/** `operationId` is the publication's, or the upload's when a photo is sent. `profileId` is the page's, once it exists: the only id its read receives. */
+export function reportPublicationFailure(error: unknown, operation: PublicationOperation, ids: { operationId: string; profileId?: string }) {
   const failure = {
     ...operationalContext(),
     service: "browser",
     outcome: "failed",
     operation,
-    operationId,
+    ...ids,
     errorType: error instanceof Error ? error.name : "unknown",
     route: "/crie-sua-pagina/publicar",
   };

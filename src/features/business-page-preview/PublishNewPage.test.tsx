@@ -126,6 +126,23 @@ function eraseElsewhere(notify = true) {
   if (notify) window.dispatchEvent(new StorageEvent("storage"));
 }
 
+test("answers erased in another tab are not published, even before this tab hears of it", async () => {
+  open({ contacts: [whatsapp] });
+  await chooseCakes();
+  eraseElsewhere(false);
+  await publish();
+  expect(mocks.create).not.toHaveBeenCalled();
+  expect(screen.getByRole("link", { name: "Começar" })).toBeVisible();
+});
+
+test("answers changed in another tab are the ones published, even before this tab hears of it", async () => {
+  open({ contacts: [whatsapp] });
+  await chooseCakes();
+  window.localStorage.setItem(draftKey, JSON.stringify({ id: draftId, title: "Nome novo", contacts: [whatsapp] }));
+  await publish();
+  expect(sent(0).title).toBe("Nome novo");
+});
+
 test("a photo erased in another tab after it failed to arrive is no longer offered", async () => {
   mocks.upload.mockResolvedValueOnce({ success: false, error: "Sem conexão." });
   open({ contacts: [whatsapp], photo });
@@ -180,7 +197,7 @@ test("a photo without an answer is reported with the upload's id and nothing the
   const uploadId = (mocks.upload.mock.calls[0]![2] as FormData).get("uploadId");
   expect(mocks.capture).toHaveBeenCalledWith("business_page_preview_publication_failed", {
     service: "browser", environment: expect.any(String) as string, release: expect.any(String) as string,
-    outcome: "failed", operation: "send_photo", operationId: uploadId, errorType: "TypeError", route: "/crie-sua-pagina/publicar",
+    outcome: "failed", operation: "send_photo", operationId: uploadId, profileId: "profile", errorType: "TypeError", route: "/crie-sua-pagina/publicar",
   });
 });
 
@@ -206,15 +223,6 @@ test.each([
   open({ contacts: [whatsapp], photo });
   await chooseCakes();
   await publish();
-  expect(await screen.findByRole("alert")).toHaveTextContent("A sua página já tem uma foto.");
-  expect(uploadedTo()).toEqual([1]);
-});
-
-test("a photo saved on the page meanwhile is not replaced", async () => {
-  mocks.upload.mockResolvedValueOnce(conflict);
-  mocks.read.mockResolvedValue({ id: "profile", revision: 2, photoURL: "/outra.jpg" });
-  open({ contacts: [whatsapp], photo, published: { profileId: "profile", revision: 1, uploadId: "first" } });
-  await userEvent.click(screen.getByRole("button", { name: "Enviar a foto" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("A sua página já tem uma foto.");
   expect(uploadedTo()).toEqual([1]);
   expect(window.localStorage.getItem(draftKey)).toBeNull();

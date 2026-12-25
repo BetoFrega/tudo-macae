@@ -31,7 +31,7 @@ export function PublishNewPage(props: PublishNewPageProps) {
 }
 
 function KeptPage(props: PublishNewPageProps) {
-  const { draft, notice, publish, sendPhoto, finish } = usePublication(props.surface);
+  const { draft, notice, answersToPublish, publish, sendPhoto, finish } = usePublication(props.surface);
   if (!draft) return (
     <div className="space-y-4">
       <h1 className="text-3xl font-semibold tracking-tight">Vamos montar a sua página</h1>
@@ -41,7 +41,7 @@ function KeptPage(props: PublishNewPageProps) {
   );
   const { published, photo } = draft;
   // Each draft starts its own form.
-  if (!published) return <PublicationForm key={draft.id} {...props} draft={draft} publish={publish} />;
+  if (!published) return <PublicationForm key={draft.id} {...props} draft={draft} answersToPublish={answersToPublish} publish={publish} />;
   if (!photo) return <CreatedPage id={published.profileId} notice={notice} />;
   return <CreatedPage id={published.profileId} notice={notice ?? "Falta enviar a sua foto."} photo={{ send: () => sendPhoto(draft, published), skip: () => finish(draft, published) }} />;
 }
@@ -64,30 +64,34 @@ function publicationData(draft: NamedDraft, { area, contact }: { area: string; c
   return form;
 }
 
-function PublicationForm({ categories, draft, publish }: PublishNewPageProps & { draft: NamedDraft; publish: (draft: NamedDraft, form: FormData) => Promise<void> }) {
+type PublicationFormProps = PublishNewPageProps & Pick<ReturnType<typeof usePublication>, "answersToPublish" | "publish"> & { draft: NamedDraft };
+
+function PublicationForm({ categories, draft, answersToPublish, publish }: PublicationFormProps) {
   const kept = keptContact(draft);
   const [area, setArea] = useState("");
   const [typed, setTyped] = useState<PageDraftContact>({ number: draft.contacts?.[0]?.number ?? "", isWhatsapp: false });
   const [problem, setProblem] = useState<Problem>();
   const [publishing, setPublishing] = useState(false);
-  const contact = kept ?? typed;
 
-  function missingAnswer(): Problem | undefined {
+  function missingAnswer(contact: PageDraftContact): Problem | undefined {
     if (!area) return "area";
     return phoneAnswer(contact.number).outcome === "valid" ? undefined : "contact";
   }
 
   async function submit() {
-    const missing = missingAnswer();
+    const answers = answersToPublish(draft);
+    if (!answers) return;
+    const contact = keptContact(answers) ?? typed;
+    const missing = missingAnswer(contact);
     setProblem(missing);
     // The key press that submits also decides where the person goes on: the field to answer.
     if (missing) return document.getElementById(missing === "area" ? "tipo" : "contato")?.focus();
     setPublishing(true);
     try {
-      await publish(draft, publicationData(draft, { area, contact }));
+      await publish(answers, publicationData(answers, { area, contact }));
     }
     catch (error) {
-      reportPublicationFailure(error, "create_page", draft.id);
+      reportPublicationFailure(error, "create_page", { operationId: draft.id });
       setProblem("technical");
     }
     finally {

@@ -21,8 +21,8 @@ export interface PageDraft {
   expiresAt?: number;
 }
 
-/** Drafts the browser refused to store; they last until the document closes. */
-const unstored = new Map<string, string>();
+/** Drafts the browser refused to store. Each lasts until the document closes or another tab changes what was stored when it was refused. */
+const unstored = new Map<string, { serialized: string; over: string | null }>();
 const listeners = new Set<() => void>();
 // A change to the shape of `PageDraft` needs a new version here: stored drafts are read back unchecked.
 const storageKey = (businessId: string) => `tudo-macae:page-draft:v1:${businessId}`;
@@ -36,15 +36,22 @@ function subscribe(listener: () => void) {
   };
 }
 
-function readSerialized(businessId: string) {
-  const pending = unstored.get(businessId);
-  if (pending !== undefined) return pending;
+function readStored(businessId: string) {
   try {
     return window.localStorage.getItem(storageKey(businessId));
   }
   catch {
     return null;
   }
+}
+
+function readUnstored(businessId: string) {
+  const pending = unstored.get(businessId);
+  return pending?.over === readStored(businessId) ? pending?.serialized : undefined;
+}
+
+function readSerialized(businessId: string) {
+  return readUnstored(businessId) ?? readStored(businessId);
 }
 
 /** Unreadable or expired text counts as no draft; the error stays here because its message quotes what the person wrote. */
@@ -71,7 +78,7 @@ function savePageDraft(businessId: string, draft: PageDraft) {
     unstored.delete(businessId);
   }
   catch {
-    unstored.set(businessId, serialized);
+    unstored.set(businessId, { serialized, over: readStored(businessId) });
   }
   listeners.forEach(listener => listener());
 }
@@ -94,7 +101,7 @@ export function erasePageDraftIfExpired(businessId: string) {
 /** The draft lives only in this browser. `stamp` adds to every save. `stored` is false while the browser refuses to keep it past this document. */
 export function usePageDraft<Draft extends PageDraft = PageDraft>(businessId: string, stamp?: (current: Draft | null) => Partial<Draft>) {
   const serialized = useSyncExternalStore(subscribe, () => readSerialized(businessId), () => null);
-  const stored = useSyncExternalStore(subscribe, () => !unstored.has(businessId), () => true);
+  const stored = useSyncExternalStore(subscribe, () => readUnstored(businessId) === undefined, () => true);
   const draft = useMemo(() => parseDraft<Draft>(serialized), [serialized]);
   const photoChoice = useRef(0);
   const [preparingPhoto, setPreparingPhoto] = useState(false);
@@ -114,6 +121,8 @@ export function usePageDraft<Draft extends PageDraft = PageDraft>(businessId: st
   return {
     draft,
     latest,
+    /** Shows what `latest` reads, for a change this tab was not told about yet. */
+    refresh: () => listeners.forEach(listener => listener()),
     stored,
     preparingPhoto,
     photoError,

@@ -4,14 +4,17 @@ import Link from "next/link";
 import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPresentation";
 import { Button } from "@tudomacae/react-primitives/button";
 import { usePageDraft } from "./pageDraft";
+import { unconfirmedDraftMessage, useOpeningDraft } from "./useOpeningDraft";
 
 /** The next steps of a new owner. A draft kept in this browser for the approved request comes first and takes the main button. */
-export function ClaimedBusinessSteps({ business, approvedRequest }: { business: { id: string; title: string }; approvedRequest: number | null }) {
+export function ClaimedBusinessSteps({ business }: { business: { id: string; title: string } }) {
   const { draft: kept } = usePageDraft(business.id);
-  const draft = kept?.request !== undefined && kept.request === approvedRequest;
+  const { draft, checking, unconfirmed } = useOpeningDraft(business.id, kept);
   const editPath = `/minha-conta/perfis/${business.id}/editar`;
   return (
     <>
+      {checking && <p role="status" className="mt-6">Procurando o que você escreveu antes do pedido…</p>}
+      {unconfirmed && <p role="status" className="mt-6">{unconfirmedDraftMessage}</p>}
       {draft && (
         <section
           aria-label="O que você escreveu"

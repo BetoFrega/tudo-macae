@@ -1,16 +1,14 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
 import ClaimedBusinessPage from "./page";
 
-const own = vi.hoisted(() => ({ value: { owner: true, claim: { status: "approved", submittedAt: 7 } } as { owner: boolean; claim: { status: string; submittedAt: number } | null } }));
 const owned = vi.hoisted(() => ({ value: { id: "business", title: "Café com Arte" } as { id: string; title: string } | null }));
 vi.mock("next/server", async importOriginal => ({ ...await importOriginal<typeof import("next/server")>(), connection: async () => {} }));
 vi.mock("next/navigation", async importOriginal => ({ ...await importOriginal<typeof import("next/navigation")>(), notFound: () => {
   throw new Error("NEXT_NOT_FOUND");
 } }));
 vi.mock("@/features/advertiser-profile/actions/getAdvertiserProfile", () => ({ getAdvertiserProfile: async () => owned.value }));
-vi.mock("@/packages/classifieds-api/businessClaims", () => ({ businessClaims: { readOwn: async () => own.value } }));
 
 const page = () => ClaimedBusinessPage({ params: Promise.resolve({ businessId: "business" }), searchParams: Promise.resolve({}) });
 
@@ -23,27 +21,38 @@ test("the new owner is invited to publish the first Ad and check the Business", 
   expect(screen.getByRole("link", { name: "Ver a página pública" })).toHaveAttribute("href", "/negocio/business/cafe-com-arte");
 });
 
-test("a draft kept in this browser comes before the other steps and takes the main button", async () => {
-  window.localStorage.setItem("tudo-macae:page-draft:v1:business", JSON.stringify({ request: 7, description: "Cafés" }));
-  render(await page());
+const keepDraft = () => window.localStorage.setItem("tudo-macae:page-draft:v1:business", JSON.stringify({ request: 7, description: "Cafés" }));
 
-  expect(screen.getByText("O que você escreveu antes do pedido está guardado. Ainda não está na página.")).toBeVisible();
-  expect(screen.getAllByRole("link")[0]).toHaveAccessibleName("Revisar e publicar o que escrevi");
+afterEach(() => {
   window.localStorage.clear();
+  vi.unstubAllGlobals();
 });
 
-test.each([
-  ["without a claim", null],
-  ["with a rejected claim", { status: "rejected", submittedAt: 7 }],
-  ["approved by another request", { status: "approved", submittedAt: 8 }],
-])("an owner %s is not offered the draft of this browser", async (_, claim) => {
-  own.value = { owner: true, claim };
-  window.localStorage.setItem("tudo-macae:page-draft:v1:business", JSON.stringify({ request: 7, description: "Cafés" }));
+test("a draft kept in this browser for the approved request comes first and takes the main button", async () => {
+  keepDraft();
+  vi.stubGlobal("fetch", async () => Response.json({ request: 7 }));
   render(await page());
 
-  expect(screen.getByRole("link", { name: "Conferir as informações" })).toBeVisible();
+  expect(await screen.findByText("O que você escreveu antes do pedido está guardado. Ainda não está na página.")).toBeVisible();
+  expect(screen.getAllByRole("link")[0]).toHaveAccessibleName("Revisar e publicar o que escrevi");
+});
+
+test("the next steps do not wait for the answer about the draft", async () => {
+  keepDraft();
+  vi.stubGlobal("fetch", () => new Promise(() => {}));
+  render(await page());
+
+  expect(screen.getByRole("link", { name: "Publicar o primeiro anúncio" })).toBeVisible();
   expect(screen.queryByRole("link", { name: "Revisar e publicar o que escrevi" })).not.toBeInTheDocument();
-  window.localStorage.clear();
+});
+
+test("a draft of another request is not offered", async () => {
+  keepDraft();
+  vi.stubGlobal("fetch", async () => Response.json({ request: null }));
+  render(await page());
+
+  await waitFor(() => expect(screen.queryByText(/^Procurando/u)).not.toBeInTheDocument());
+  expect(screen.queryByRole("link", { name: "Revisar e publicar o que escrevi" })).not.toBeInTheDocument();
 });
 
 test("someone who does not own the Business cannot open its welcome", async () => {

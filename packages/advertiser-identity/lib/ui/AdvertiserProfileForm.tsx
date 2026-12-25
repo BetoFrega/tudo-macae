@@ -85,6 +85,7 @@ export default function AdvertiserProfileForm({
     hasPendingPhotoUpload,
     photoFile,
     photoPreview,
+    preparingPhoto,
     removePhoto,
     retryPhotoUpload,
     setPhotoFile,
@@ -282,6 +283,7 @@ export default function AdvertiserProfileForm({
             </fieldset>
             <AdvertiserProfileSubmitButton
               loading={loading}
+              preparingPhoto={preparingPhoto}
               uploadingPhoto={uploadingPhoto}
               hasPendingPhotoUpload={hasPendingPhotoUpload}
               hasPhotoFile={Boolean(photoFile)}

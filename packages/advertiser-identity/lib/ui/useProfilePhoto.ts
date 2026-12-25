@@ -20,6 +20,14 @@ interface PhotoUploadTarget {
   revision: number;
 }
 
+function previewOf(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => reader.error ? reject(reader.error) : resolve(reader.result as string);
+    reader.readAsDataURL(file);
+  });
+}
+
 /** `chosen` is a photo picked before this form opened: it waits for the save like one picked here. */
 export function useProfilePhoto(initialPhotoUrl?: string, chosen?: ChosenPhoto, onUpload?: (step: PhotoUploadStep) => void) {
   const uploadProfilePhoto = usePhotoUpload();
@@ -29,6 +37,9 @@ export function useProfilePhoto(initialPhotoUrl?: string, chosen?: ChosenPhoto, 
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [pendingPhotoUpload, setPendingPhotoUpload] = useState<PhotoUploadTarget | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
+  // Every choice or removal starts a new turn, so a photo still in preparation does not replace a later decision.
+  const choice = useRef(0);
   const uploadIntent = useRef<{ file: File; id: string } | null>(null);
 
   const handlePhotoChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -36,24 +47,35 @@ export function useProfilePhoto(initialPhotoUrl?: string, chosen?: ChosenPhoto, 
     if (!file) return;
     const validation = validateImageFile(file);
     setUploadError(null);
+    choice.current += 1;
+    setPreparingPhoto(false);
     if (!validation.isValid) {
       setUploadError(validation.error || "Arquivo inválido");
       return;
     }
+    const turn = choice.current;
+    setPreparingPhoto(true);
     try {
       const processedFile = await processImage(file, undefined, "image/jpeg");
+      const preview = await previewOf(processedFile);
+      if (turn !== choice.current) return;
+      // Together, so an upload never pairs one photo with the preview of another.
       setPhotoFile(processedFile);
-      const reader = new FileReader();
-      reader.onloadend = () => setPhotoPreview(reader.result as string);
-      reader.readAsDataURL(processedFile);
+      setPhotoPreview(preview);
     }
     catch (error) {
       console.error("Error processing image:", error);
+      if (turn !== choice.current) return;
       setUploadError(error instanceof Error ? error.message : "Erro ao processar a imagem. Tente novamente.");
+    }
+    finally {
+      if (turn === choice.current) setPreparingPhoto(false);
     }
   };
 
   const removePhoto = () => {
+    choice.current += 1;
+    setPreparingPhoto(false);
     setPhotoFile(null);
     setPhotoPreview(initialPhotoUrl ?? null);
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -121,6 +143,7 @@ export function useProfilePhoto(initialPhotoUrl?: string, chosen?: ChosenPhoto, 
     handlePhotoChange,
     photoFile,
     photoPreview,
+    preparingPhoto,
     removePhoto,
     hasPendingPhotoUpload: pendingPhotoUpload !== null,
     retryPhotoUpload,

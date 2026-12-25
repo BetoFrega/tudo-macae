@@ -1,10 +1,17 @@
 import { isPublicAdProfileId } from "@tudomacae/ads/publicDiscovery";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
-import { approvedOwnRequest, reportDraftRecoveryFailure } from "@/integrations/advertiser-identity/approvedOwnRequest";
+import { operationalContext } from "@/lib/operationalContext";
+import { businessClaims } from "@/packages/classifieds-api/businessClaims";
 
 const headers = { "Cache-Control": "private, no-store", "Vary": "Cookie" };
 
-/** Lets the edit form check that a draft kept in the browser belongs to the request that gave this account the page. */
+/** When this account sent the request that gave it the Business; null when it does not own the page or received it another way. */
+async function approvedOwnRequest(businessId: string) {
+  const { owner, claim } = await businessClaims.readOwn(businessId);
+  return owner && claim?.status === "approved" ? claim.submittedAt : null;
+}
+
+/** Lets a browser that keeps a draft check that it belongs to the request that gave this account the page. */
 export async function GET(_request: Request, { params }: { params: Promise<{ businessId: string }> }) {
   const { businessId } = await params;
   if (!isPublicAdProfileId(businessId)) return Response.json({ request: null }, { status: 404, headers });
@@ -13,7 +20,15 @@ export async function GET(_request: Request, { params }: { params: Promise<{ bus
     return Response.json({ request: await approvedOwnRequest(businessId) }, { headers });
   }
   catch (error) {
-    reportDraftRecoveryFailure("/api/negocios/[businessId]/pedido-aprovado", businessId, error);
+    console.error(JSON.stringify({
+      severity: "ERROR",
+      event: "business_claim_draft_recovery",
+      ...operationalContext(),
+      route: "/api/negocios/[businessId]/pedido-aprovado",
+      outcome: "omitted",
+      businessId,
+      failure: error instanceof Error ? error.name : "unknown",
+    }));
     return Response.json({ request: null }, { status: 503, headers });
   }
 }

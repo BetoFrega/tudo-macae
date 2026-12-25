@@ -10,6 +10,7 @@ import { Textarea } from "@tudomacae/react-primitives/textarea";
 import { submitBusinessClaim } from "./actions";
 import type { BusinessClaimFormState } from "./formState";
 import { KeptDraftNote } from "./KeptDraftNote";
+import { tieDraftToRequest } from "./pageDraft";
 
 const initial: BusinessClaimFormState = { status: "idle" };
 const maxPhotos = 3;
@@ -37,7 +38,12 @@ async function withSmallerPhotos(form: FormData, files: File[]) {
  * A photo claim first checks the count and shrinks the photos in the browser.
  */
 function useClaimSubmission(businessId: string) {
-  const [state, action, pending] = useActionState(submitBusinessClaim.bind(null, businessId), initial);
+  const [state, action, pending] = useActionState(async (previous: BusinessClaimFormState, form: FormData) => {
+    const next = await submitBusinessClaim(businessId, previous, form);
+    // Here, because the page refreshed by the request replaces this form before it could run an effect.
+    if (next.status === "submitted") tieDraftToRequest(businessId, next.request);
+    return next;
+  }, initial);
   const [photoError, setPhotoError] = useState<string>();
   const [preparing, setPreparing] = useState(false);
   function submitCnpj(event: FormEvent<HTMLFormElement>) {

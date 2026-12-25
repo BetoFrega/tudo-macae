@@ -30,14 +30,16 @@ test("a refused claim keeps what was typed and focuses the invalid field with it
   expect(submit.mock.calls[0]![0]).toBe("business");
 });
 
-test("a sent request confirms that the team will review it", async () => {
+test("a sent request confirms that the team will review it and takes the draft of this browser with it", async () => {
   submit.mockResolvedValueOnce({ status: "submitted", request: 7 });
+  window.localStorage.setItem("tudo-macae:page-draft:v1:business", JSON.stringify({ description: "Cafés" }));
   render(<BusinessClaimForm businessId="business" operationId="op-1" />);
   const user = userEvent.setup();
 
   await user.click(screen.getByRole("button", { name: "Enviar pedido" }));
 
   expect(await screen.findByRole("status")).toHaveTextContent("Pedido enviado. Vamos conferir as informações e avisar no e-mail da sua conta.");
+  expect(screen.getByText(/continua guardado neste aparelho/u)).toBeVisible();
 });
 
 test("without a CNPJ, the claimant chooses photos and the form sends them instead", async () => {

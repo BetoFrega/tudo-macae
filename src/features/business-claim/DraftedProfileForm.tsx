@@ -1,15 +1,14 @@
 "use client";
 
 import posthog from "posthog-js";
-import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type RefObject } from "react";
+import { useRef, useState, type ComponentProps, type RefObject } from "react";
 import { businessClaimPreviewEvent } from "@tudomacae/advertiser-identity/businessAnalytics";
 import AdvertiserProfileForm from "@/features/advertiser-profile/components/AdvertiserProfileForm";
 import { DiscardDraft } from "./PageDraftForm";
 import { usePageDraft, type PageDraft } from "./pageDraft";
+import { unconfirmedDraftMessage, useOpeningDraft } from "./useOpeningDraft";
 
 type ProfileFormProps = ComponentProps<typeof AdvertiserProfileForm>;
-const subscribeToNothing = () => () => {};
-
 type EditedProfile = NonNullable<ProfileFormProps["initialData"]>;
 
 function chosenPhoto(preview: string) {
@@ -21,46 +20,9 @@ function withDraft(profile: EditedProfile, { description, contacts }: PageDraft)
   return { ...profile, ...(description !== undefined ? { description } : {}), ...(contacts ? { contacts } : {}) };
 }
 
-/** The request that gave this account the page, or null. Past the limit the form opens without the draft, so a slow answer does not hold the edit. */
-async function readApprovedRequest(businessId: string) {
-  const response = await fetch(`/api/negocios/${encodeURIComponent(businessId)}/pedido-aprovado`, { signal: AbortSignal.timeout(3_000) });
-  if (!response.ok) throw new Error("approved_request_unavailable");
-  return (await response.json() as { request: number | null }).request;
-}
-
-/**
- * The draft the form opens with: undefined until decided, null for none. Only a browser that keeps a draft tied to a request asks the server about it.
- * The choice is made once: another tab may write, publish or erase the stored draft, and swapping forms would drop what is typed here.
- */
-function useOpeningDraft(businessId: string, kept: PageDraft | null) {
-  const hydrated = useSyncExternalStore(subscribeToNothing, () => true, () => false);
-  const [draft, setDraft] = useState<PageDraft | null>();
-  const [unconfirmed, setUnconfirmed] = useState(false);
-  const checking = hydrated && draft === undefined && kept?.request !== undefined;
-  if (hydrated && draft === undefined && !checking) setDraft(null);
-  useEffect(() => {
-    if (!checking) return;
-    let current = true;
-    readApprovedRequest(businessId).then(
-      (request) => {
-        if (current) setDraft(request === kept?.request ? kept : null);
-      },
-      () => {
-        if (!current) return;
-        setUnconfirmed(true);
-        setDraft(null);
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [businessId, checking, kept]);
-  return { draft, checking, unconfirmed, forget: () => setDraft(null) };
-}
-
 function OpeningNotice({ erased, unconfirmed, status }: { erased: boolean; unconfirmed: boolean; status: RefObject<HTMLParagraphElement | null> }) {
   if (erased) return <p ref={status} role="status" tabIndex={-1}>Apagamos o que você escreveu antes do pedido. O formulário mostra o que está na página hoje.</p>;
-  if (unconfirmed) return <p role="status">Não conseguimos abrir agora o que você escreveu antes do pedido. Continua guardado neste aparelho; recarregue a página para tentar de novo.</p>;
+  if (unconfirmed) return <p role="status">{unconfirmedDraftMessage}</p>;
   return null;
 }
 

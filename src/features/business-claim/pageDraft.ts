@@ -93,6 +93,12 @@ function discardPageDraft(businessId: string) {
   listeners.forEach(listener => listener());
 }
 
+/** Called when a request is sent from this browser. A draft already tied to a request stays with it. */
+export function tieDraftToRequest(businessId: string, request: number) {
+  const draft = parseDraft(readSerialized(businessId));
+  if (draft && draft.request === undefined) savePageDraft(businessId, { ...draft, request });
+}
+
 /** The draft lives only in this browser. Without `page`, a change keeps emptied fields as written: only the page tells an emptied field from an unchanged one. `stored` is false while the browser refuses to keep it past this document. */
 export function usePageDraft(businessId: string, page?: PageValues) {
   const serialized = useSyncExternalStore(subscribe, () => readSerialized(businessId), () => null);

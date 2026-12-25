@@ -3,13 +3,9 @@
 import { useEffect } from "react";
 import { usePageDraft } from "./pageDraft";
 
-/** After the request is sent, ties the draft of this browser to it and tells whoever wrote it where to publish it. A draft tied to another request stays out. */
+/** After the request is sent, tells whoever sent it with a draft in this browser where to publish it. */
 export function KeptDraftNote({ businessId, request }: { businessId: string; request: number }) {
-  const { draft, stored, change } = usePageDraft(businessId);
-  const untied = draft !== null && draft.request === undefined;
-  useEffect(() => {
-    if (untied) change({ request });
-  });
+  const { draft, stored } = usePageDraft(businessId);
   if (draft?.request !== request || !stored) return null;
   return (
     <span className="mt-3 block">

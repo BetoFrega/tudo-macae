@@ -19,7 +19,7 @@ test("explains business creation and updates and removes an explicitly supplied 
   const { rerender, unmount } = render(view(login));
   expect(screen.getByText("Entre para cadastrar seu negócio.")).toBeVisible();
   await install.mock.calls[0]![0]("ana@example.com", "Password123!");
-  expect(login).toHaveBeenCalledWith({ method: "email-password", action: "login", data: { email: "ana@example.com", password: "Password123!" } });
+  expect(login).toHaveBeenCalledWith({ action: "login", email: "ana@example.com", password: "Password123!" });
   const nextLogin = vi.fn(async () => ({ success: true }));
   rerender(view(nextLogin));
   expect(cleanup).toHaveBeenCalledOnce();

@@ -24,14 +24,10 @@ export interface AuthContextType {
   getSessionRefreshOperationId: () => string | undefined;
   logout: () => Promise<void>;
   login: (input: {
-    method: "email-password";
     action: "login" | "register";
-
-    data: {
-      email: string;
-      password: string;
-      challengeToken?: string | undefined;
-    };
+    email: string;
+    password: string;
+    challengeToken?: string | undefined;
   }) => Promise<{
     success: boolean;
     error?: string;

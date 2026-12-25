@@ -51,13 +51,13 @@ test("login waits for a challenge token, sends it once and requires a fresh one 
   await user.click(screen.getByRole("button", { name: "Verificar" }));
   expect(screen.getByRole("status")).toHaveTextContent("");
   await user.click(screen.getByRole("button", { name: "Entrar" }));
-  expect(login).toHaveBeenCalledWith(expect.objectContaining({ data: { email: "ana@example.com", password: "safe-fixture-password", challengeToken: "login-token-1" } }));
+  expect(login).toHaveBeenCalledWith({ action: "login", email: "ana@example.com", password: "safe-fixture-password", challengeToken: "login-token-1" });
   expect(await screen.findByRole("alert")).toHaveTextContent("Confirme que você não é um robô");
   expect(screen.getByRole("button", { name: "Entrar" })).toBeDisabled();
 
   await user.click(screen.getByRole("button", { name: "Verificar" }));
   await user.click(screen.getByRole("button", { name: "Entrar" }));
-  expect(login).toHaveBeenLastCalledWith(expect.objectContaining({ data: expect.objectContaining({ challengeToken: "login-token-2" }) }));
+  expect(login).toHaveBeenLastCalledWith(expect.objectContaining({ challengeToken: "login-token-2" }));
 });
 
 test("registration sends the signup challenge token", async () => {
@@ -69,7 +69,7 @@ test("registration sends the signup challenge token", async () => {
   expect(screen.getByRole("button", { name: "Criar conta" })).toBeDisabled();
   await user.click(screen.getByRole("button", { name: "Verificar" }));
   await user.click(screen.getByRole("button", { name: "Criar conta" }));
-  expect(login).toHaveBeenCalledWith(expect.objectContaining({ action: "register", data: expect.objectContaining({ challengeToken: "signup-token-1" }) }));
+  expect(login).toHaveBeenCalledWith(expect.objectContaining({ action: "register", challengeToken: "signup-token-1" }));
 });
 
 test("password recovery sends its own action token and renews the widget after each request", async () => {
@@ -92,7 +92,7 @@ test("a challenge that cannot load leaves the decision to the server and sends n
   await user.type(screen.getByLabelText("Senha"), "safe-fixture-password");
   await user.click(screen.getByRole("button", { name: "Falhar" }));
   await user.click(screen.getByRole("button", { name: "Entrar" }));
-  expect(login).toHaveBeenCalledWith(expect.objectContaining({ data: { email: "ana@example.com", password: "safe-fixture-password", challengeToken: undefined } }));
+  expect(login).toHaveBeenCalledWith({ action: "login", email: "ana@example.com", password: "safe-fixture-password", challengeToken: undefined });
 });
 
 test("a token after an automatic retry clears the failure, so its expiry blocks submit again", async () => {

@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { activeVersion, assertRouteSafeConfig, deployedVersion, deployWorkers, probeWorkerContracts, routeSnapshot, taggedVersion, workers } from "./deploy-workers-production.mjs";
 import { wranglerFailureMessage } from "./wrangler-failure.mjs";
 
@@ -197,32 +197,50 @@ test("reuses a tagged route-free Terms bootstrap on its first CI delivery", asyn
   }
 });
 
-test("post-deploy probes require a live Article sitemap and both identity guards", async () => {
+describe("post-deploy probes", () => {
   const articleSitemap = "<urlset><url><loc>https://www.tudomacae.com.br/noticia/id/slug</loc></url></urlset>";
-  const assetManifest = Response.json({ schema: 1, assets: [{ path: `/_terms-workers/${"a".repeat(40)}/_next/static/app.js`, sha256: "b".repeat(64) }] }, { headers: { "x-www-origin": "terms-workers" } });
-  const request = async (url: string | URL | Request) => String(url).endsWith("/assets-v1.json")
-    ? assetManifest.clone()
-    : String(url).endsWith("/sitemap.xml")
-      ? new Response(articleSitemap, { status: 200, headers: { "x-www-origin": "terms-workers" } })
-      : new Response(null, { status: 401 });
-  await expect(probeWorkerContracts(request)).resolves.toBeUndefined();
-  await expect(probeWorkerContracts(async (url: string | URL | Request) => String(url).endsWith("/assets-v1.json")
-    ? assetManifest.clone()
-    : String(url).endsWith("/sitemap.xml")
-      ? new Response("<urlset></urlset>", { status: 200, headers: { "x-www-origin": "terms-workers" } })
-      : new Response(null, { status: 401 }))).rejects.toThrow(/Article URL/);
-  await expect(probeWorkerContracts(async (url: string | URL | Request) => String(url).endsWith("/assets-v1.json")
-    ? assetManifest.clone()
-    : String(url).endsWith("/sitemap.xml")
-      ? new Response(articleSitemap, { status: 200, headers: { "x-www-origin": "terms-workers" } })
-      : new Response(null, { status: 502 }))).rejects.toThrow(/authentication probe/);
-  await expect(probeWorkerContracts(async () => new Response(null, { status: 404 })))
-    .rejects.toThrow(/web asset manifest/);
-  await expect(probeWorkerContracts(async (url: string | URL | Request) => String(url).endsWith("/assets-v1.json")
-    ? assetManifest.clone()
-    : String(url).endsWith("/sitemap.xml")
-      ? new Response(articleSitemap, { status: 200, headers: { "x-www-origin": "cloud-run" } })
-      : new Response(null, { status: 401 }))).rejects.toThrow(/sitemap probe failed/);
+  const assetPath = `/_terms-workers/${"a".repeat(40)}/_next/static/app.js`;
+  const served = { "x-www-origin": "terms-workers" };
+  type Answers = { sitemap?: () => Response; guard?: number; absentPhoto?: () => number };
+  /** Production answering every probe, except for what a test replaces. */
+  const production = ({ sitemap = () => new Response(articleSitemap, { headers: served }), guard = 401, absentPhoto = () => 404 }: Answers = {}) =>
+    async (input: string | URL | Request) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith("/assets-v1.json")) {
+        return Response.json({ schema: 1, assets: [{ path: assetPath, sha256: "b".repeat(64) }] }, { headers: served });
+      }
+      if (url.pathname === "/sitemap.xml") return sitemap();
+      if (url.hostname !== "images.tudomacae.com.br") return new Response(null, { status: guard });
+      const absent = url.pathname.endsWith("/640/ad-images%2Fprobe%2Fimage.webp") && !url.search;
+      return new Response(null, { status: absent ? absentPhoto() : 400 });
+    };
+
+  test("accept a live Article sitemap, both identity guards and public images", async () => {
+    await expect(probeWorkerContracts(production())).resolves.toBeUndefined();
+  });
+
+  test.each([
+    ["a sitemap without Articles", production({ sitemap: () => new Response("<urlset></urlset>", { headers: served }) }), /Article URL/],
+    ["a sitemap from another origin", production({ sitemap: () => new Response(articleSitemap, { headers: { "x-www-origin": "cloud-run" } }) }), /sitemap probe failed/],
+    ["an open machine Worker", production({ guard: 502 }), /authentication probe/],
+    ["a missing asset manifest", async () => new Response(null, { status: 404 }), /web asset manifest/],
+  ])("refuse %s", async (_case, request, message) => {
+    await expect(probeWorkerContracts(request)).rejects.toThrow(message);
+  });
+
+  test("wait for the new image Worker to reach the edge", async () => {
+    const answers = [503, 503];
+    const wait = vi.fn(async () => {});
+    await probeWorkerContracts(production({ absentPhoto: () => answers.shift() ?? 404 }), wait);
+    expect(wait).toHaveBeenCalledTimes(2);
+  });
+
+  test("refuse an image Worker that never reads the API Worker", async () => {
+    const wait = vi.fn(async () => {});
+    await expect(probeWorkerContracts(production({ absentPhoto: () => 503 }), wait))
+      .rejects.toThrow("Public image probe failed: origin.absentPhoto status=503");
+    expect(wait).toHaveBeenCalledTimes(5);
+  });
 });
 
 test("a failed Wrangler command reports the provider's explanation without the bindings table", () => {

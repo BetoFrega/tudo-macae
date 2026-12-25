@@ -43,7 +43,6 @@ it.skipIf(inWorkers)("gives every test file to exactly one suite a pull-request 
     "pnpm run test:unit --shard=${{ matrix.shard }}/2": files(unit),
     "pnpm test --tier=integration": files(integration),
     "pnpm run test:worker": files(worker),
-    "node --test apps/public-images/deploy.test.mjs": ["apps/public-images/deploy.test.mjs"],
   };
   const tracked = globSync("**/*.{test,spec}.{ts,tsx,js,mjs}", {
     exclude: [...configDefaults.exclude, "tests/e2e/**", "**/.*/**"],

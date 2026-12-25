@@ -1,7 +1,16 @@
 import { describe, expect, test, vi } from "vitest";
-import { probePublicImageCanary } from "./probe-public-image-canary.mjs";
+import { probePublicImageCanary, probePublicImageRoute } from "./probe-public-image-canary.mjs";
 
 describe("public image canary probe", () => {
+  test("requires the absent photo's 404 to come from the API Worker", async () => {
+    const answering = (absentPhoto: number) => async (url: string | URL | Request) =>
+      new Response(null, { status: /\/640\/ad-images[^?]*$/u.test(String(url)) ? absentPhoto : 400 });
+
+    expect((await probePublicImageRoute(answering(404))).filter(check => !check.passed)).toEqual([]);
+    expect((await probePublicImageRoute(answering(503))).filter(check => !check.passed))
+      .toEqual([{ id: "origin.absentPhoto", passed: false, detail: "status=503" }]);
+  });
+
   test("requires a live sample after checking the closed route", async () => {
     const fetchImplementation = vi.fn(async () => new Response("denied", {
       status: 400,
@@ -15,10 +24,10 @@ describe("public image canary probe", () => {
       passed: false,
       detail: expect.stringContaining("required"),
     }));
-    expect(fetchImplementation).toHaveBeenCalledTimes(3);
+    expect(fetchImplementation).toHaveBeenCalledTimes(4);
     expect(fetchImplementation).toHaveBeenCalledWith(
       expect.stringContaining("origin=https%3A%2F%2Fattacker.example"),
-      { redirect: "manual" },
+      expect.objectContaining({ redirect: "manual" }),
     );
   });
 
@@ -27,6 +36,7 @@ describe("public image canary probe", () => {
       .mockResolvedValueOnce(new Response("denied", { status: 400 }))
       .mockResolvedValueOnce(new Response("denied", { status: 400 }))
       .mockResolvedValueOnce(new Response("denied", { status: 400 }))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
       .mockResolvedValueOnce(new Response("image", {
         headers: {
           "content-type": "image/webp",
@@ -55,6 +65,7 @@ describe("public image canary probe", () => {
       .mockResolvedValueOnce(new Response("denied", { status: 400 }))
       .mockResolvedValueOnce(new Response("denied", { status: 400 }))
       .mockResolvedValueOnce(new Response("denied", { status: 400 }))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
       .mockResolvedValueOnce(new Response("image", {
         headers: {
           "content-type": "image/webp",
@@ -86,6 +97,7 @@ describe("public image canary probe", () => {
       .mockResolvedValueOnce(new Response("denied", { status: 400 }))
       .mockResolvedValueOnce(new Response("denied", { status: 400 }))
       .mockResolvedValueOnce(new Response("denied", { status: 400 }))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
       .mockResolvedValueOnce(new Response("image", {
         status,
         headers: {

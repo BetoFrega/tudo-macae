@@ -3,8 +3,9 @@ import { expect, type Locator } from "@playwright/test";
 /** Every line of the text is painted: inside the element, each ancestor that clips it, and the screen. */
 export async function expectTextWhole(element: Locator) {
   await expect(element).toBeVisible();
-  await element.scrollIntoViewIfNeeded();
   await expect.poll(() => element.evaluate((root) => {
+    // A tall element can stay partly below the screen, which is not a cut: center it.
+    root.scrollIntoView({ block: "center", behavior: "instant" });
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     const cut: string[] = [];
     let measured = false;

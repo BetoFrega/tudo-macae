@@ -47,3 +47,11 @@ test.each([
   await expect(adminDeleteClaimableAdvertiserProfile("profile", 1, "operation")).rejects.toThrow(message);
   expect(deleteAdvertiserProfileAdministrationUseCase).not.toHaveBeenCalled();
 });
+
+test("passes on a failed deletion and keeps the caches", async () => {
+  const failure = new Error("deletion failed");
+  vi.mocked(deleteAdvertiserProfileAdministrationUseCase).mockRejectedValue(failure);
+  await expect(adminDeleteClaimableAdvertiserProfile("profile", 1, "operation")).rejects.toBe(failure);
+  expect(updateTag).not.toHaveBeenCalled();
+  expect(revalidatePath).not.toHaveBeenCalled();
+});

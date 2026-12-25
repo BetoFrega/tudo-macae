@@ -261,7 +261,7 @@ O cabeçalho é fixo, branco e levemente elevado; em telas com menos de 30rem de
 
 ### Page Loading
 
-Enquanto uma página inteira carrega, `PageLoading` reserva a altura da tela, para o rodapé ficar abaixo dela, e mostra "Carregando..." no topo desse espaço, logo abaixo do cabeçalho, onde continua visível com texto a 200%. A reserva vale só durante a espera: conteúdo mais curto que a tela traz o rodapé para cima quando chega. Para uma parte da página, use `Loading`, que não reserva altura. Verifique com `cat src/components/ui/loading.tsx`.
+Enquanto uma página inteira carrega, `PageLoading` reserva a altura da tela, para o rodapé ficar abaixo dela, e mostra "Carregando..." no topo desse espaço, logo abaixo do cabeçalho e dos avisos globais. Com texto a 200%, ele continua visível enquanto os dois deixam espaço na tela; numa tela estreita, o lembrete de verificar o e-mail pode empurrá-lo para baixo dela. A reserva vale só durante a espera: conteúdo mais curto que a tela traz o rodapé para cima quando chega. Para uma parte da página, use `Loading`, que não reserva altura. Verifique com `cat src/components/ui/loading.tsx`.
 
 ### Homepage Category Disclosure
 

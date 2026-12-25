@@ -10,7 +10,7 @@
       "homepageClassifieds": "Native category disclosures use two columns, three from 640px and four from 1024px. Desktop recent ads occupy eight of twelve columns with two cards per row; publishing occupies four columns alongside. Below 1024px, publishing precedes ads.",
       "businessDirectoryRows": "Avatar beside identity at every width; contacts beneath content until a third column appears at 1280px. Long text wraps without horizontal scrolling. Contact links have a minimum height of 44px; identity, activity and contact links retain visible focus.",
       "generalAdGrid": "One column, two from 768px, three from 1024px; homepage desktop ads retain two.",
-      "pageLoading": "A page-wide loading state reserves the viewport height, keeping the footer below the screen, with the notice at the top of that space so it stays visible at 200% text. The reservation ends with the wait: content shorter than the screen brings the footer up on arrival.",
+      "pageLoading": "A page-wide loading state reserves the viewport height, keeping the footer below the screen, with the notice at the top of that space, so at 200% text it stays visible while the header and the page-wide banners leave room for it. The reservation ends with the wait: content shorter than the screen brings the footer up on arrival.",
       "siteHeader": "The shared header keeps brand and actions together when they fit. Its main row and action group wrap within available width when narrow screens or enlarged text require reflow, preserving control labels and avoiding horizontal scrolling."
     },
     "colorMeta": {

@@ -38,3 +38,11 @@ test("a draft of a refused request goes with the next one", () => {
   expect(screen.getByText(/continua guardado neste aparelho/u)).toBeVisible();
   expect(result.current.draft).toMatchObject({ description: "Cafés", request: 7 });
 });
+
+test("a request keeps the description and phones the person removed", () => {
+  const { result } = renderHook(() => usePageDraft("business", { description: "Texto de hoje", contacts: [{ number: "2227591234", isWhatsapp: false }] }));
+  act(() => result.current.change({ description: "", contacts: [] }));
+  render(<KeptDraftNote businessId="business" request={7} />);
+
+  expect(result.current.draft).toEqual({ description: "", contacts: [], request: 7 });
+});

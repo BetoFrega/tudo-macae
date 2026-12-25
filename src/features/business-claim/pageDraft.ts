@@ -93,8 +93,8 @@ function discardPageDraft(businessId: string) {
   listeners.forEach(listener => listener());
 }
 
-/** The draft lives only in this browser. `stored` is false while the browser refuses to keep it past this document. */
-export function usePageDraft(businessId: string, page: PageValues = {}) {
+/** The draft lives only in this browser. Without `page`, a change keeps emptied fields as written: only the page tells an emptied field from an unchanged one. `stored` is false while the browser refuses to keep it past this document. */
+export function usePageDraft(businessId: string, page?: PageValues) {
   const serialized = useSyncExternalStore(subscribe, () => readSerialized(businessId), () => null);
   const stored = useSyncExternalStore(subscribe, () => !unstored.has(businessId), () => true);
   const draft = useMemo(() => parseDraft(serialized), [serialized]);
@@ -102,7 +102,10 @@ export function usePageDraft(businessId: string, page: PageValues = {}) {
   const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState<string>();
   // Reads the latest draft: a photo finishes processing after later typing.
-  const change = (fields: PageDraft) => savePageDraft(businessId, withoutPageValues({ ...parseDraft(readSerialized(businessId)), ...fields }, page));
+  const change = (fields: PageDraft) => {
+    const changed = { ...parseDraft(readSerialized(businessId)), ...fields };
+    savePageDraft(businessId, page ? withoutPageValues(changed, page) : changed);
+  };
   // Every choice, removal or erasure starts a new turn, so neither a photo still in preparation nor an earlier error survives it.
   function startPhotoChoice() {
     photoChoice.current += 1;

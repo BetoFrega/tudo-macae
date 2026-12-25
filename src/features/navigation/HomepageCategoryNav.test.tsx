@@ -32,3 +32,9 @@ test("does not render a navigation region when no category is active", () => {
   render(<HomepageCategoryNav categories={[{ ...category, isActive: false }]} />);
   expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
 });
+
+test("lists the active categories beyond the six of the header menu", () => {
+  const categories = Array.from({ length: 7 }, (_, index) => ({ ...category, id: `category-${index}`, name: `Categoria ${index + 1}` }));
+  render(<HomepageCategoryNav categories={categories} />);
+  expect(screen.getByText("Categoria 7")).toBeVisible();
+});

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { businessCreationSurface } from "@tudomacae/advertiser-identity/discovery";
+import { businessCreationName, businessCreationSurface } from "@tudomacae/advertiser-identity/discovery";
 import { Suspense } from "react";
 import AdvertiserProfileForm from "@/features/advertiser-profile/components/AdvertiserProfileForm";
 import { getCategoriesLive } from "@/features/categories/actions/getCategories";
@@ -10,7 +10,7 @@ import { identityTypeChoices } from "@/features/advertiser-profile/identityTypeC
 export const metadata: Metadata = { title: "Criar negócio ou perfil | Tudo Macaé" };
 
 interface CreateAdvertiserProfilePageProps {
-  searchParams: Promise<{ origem?: string | string[]; entrada?: string | string[] }>;
+  searchParams: Promise<{ origem?: string | string[]; entrada?: string | string[]; nome?: string | string[] }>;
 }
 
 export default function CreateAdvertiserProfilePage({ searchParams }: CreateAdvertiserProfilePageProps) {
@@ -24,11 +24,13 @@ export default function CreateAdvertiserProfilePage({ searchParams }: CreateAdve
 async function CreateAdvertiserProfile({ searchParams }: CreateAdvertiserProfilePageProps) {
   await connection();
   const [categories, params, identityTypes] = await Promise.all([getCategoriesLive(), searchParams, identityTypeChoices()]);
+  const title = businessCreationName(params.nome);
   return (
     <main className="container mx-auto py-10">
       <AdvertiserProfileForm
         categories={categories}
         identityTypes={identityTypes}
+        {...(title ? { initialData: { title } } : {})}
         {...(params.origem === "catalogo" ? { creationSource: "catalog" as const, entrySurface: businessCreationSurface(params.entrada) } : {})}
       />
     </main>

@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { harnessTests } from "./bin/playwrightCollections";
 import { defineConfig, devices } from "@playwright/test";
+import { e2eRenderer } from "../../bin/e2eStack";
 import { appUrl as localAppUrl, repositoryRoot } from "../../bin/appPorts";
 import { reusePlaywrightServer } from "./bin/playwrightProcessEnvironment";
 
@@ -41,7 +42,8 @@ export default defineConfig({
   // 4 vCPU, the full collection takes 3.5 min of tests at 4 workers against 7.4 min at 1.
   // CI stays at 1 until runs at 4 on the GitHub runner pass: deploy runs 46993529348,
   // 47059045864 and 47108444973 each failed a different journey there.
-  workers: process.env.CI ? 1 : 4,
+  // The vinext renderer also stays at 1: `setLocalFlag` changes a flag for every worker.
+  workers: process.env.CI || e2eRenderer() === "vinext" ? 1 : 4,
   reporter: [
     ["html", { open: "never", outputFolder: fileURLToPath(new URL("playwright-report", import.meta.url)) }],
     // Delivery sets this path on each E2E step and sends the reports to Rulark.

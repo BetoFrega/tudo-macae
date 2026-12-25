@@ -5,6 +5,7 @@
   "exports": {
     "./administration": "./administration.ts",
     "./business": "./business.ts",
+    "./businessMural": "./businessMural.ts",
     "./businessPresentation": "./businessPresentation.ts",
     "./client": "./client.ts",
     "./deletionCleanup": "./deletionCleanup.ts",

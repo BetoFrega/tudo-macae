@@ -7,8 +7,8 @@ import { installUserSession, signInVerified } from "../_helpers/auth/helpers/aut
 import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
 import { expectTextWhole } from "../_helpers/expectTextWhole";
 import { expectSelectListFits } from "../_helpers/expectSelectListFits";
+import { makeRandomString } from "../../_helpers/makeRandomString";
 import { showAdministratorMail } from "../_helpers/business/administratorMail";
-import { setLocalFlag } from "../_helpers/flagship";
 import { click, waitForHydration } from "../_helpers/click";
 import { deleteAdFixture } from "../../_helpers/auth/db/deleteFixtureDocuments";
 import { workerFixture } from "../../_helpers/auth/helpers/workerFixture";
@@ -63,17 +63,8 @@ async function openReport(page: Page, path: string) {
 test.use({ trace: "off", video: "off" });
 // One word wider than a phone at 200% text.
 test.use({ adProfileName: "SupermercadoEPanificadoraDoLitoralNorte" });
-// Only the vinext renderer evaluates Flagship flags; see `setLocalFlag`.
+// Only the vinext renderer evaluates Flagship flags; `global-setup.ts` turns on the two that these journeys need.
 test.skip(process.env.E2E_RENDERER !== "vinext", "A moderação e a denúncia dependem de flags.");
-// Every worker shares the local flag store, so the journeys that switch `content-moderation` stay in this file, which one worker runs in order.
-test.beforeAll(() => {
-  setLocalFlag("content-reports", "on");
-  setLocalFlag("content-moderation", "on");
-});
-test.afterAll(() => {
-  setLocalFlag("content-reports", "off");
-  setLocalFlag("content-moderation", "off");
-});
 
 test("um visitante denuncia sem se identificar, uma pessoa identificada tira o Negócio do ar e o administrador decide", async ({
   browser, page, userCredentials, adminUserCredentials, adProfileFixture, adFixture,
@@ -158,7 +149,7 @@ test("um visitante denuncia sem se identificar, uma pessoa identificada tira o N
 test("uma pessoa confirma o e-mail, volta à denúncia que estava preenchendo e o administrador mantém o anúncio", async ({
   browser, page, userCredentials, adminUserCredentials, adProfileFixture, categoryFixture,
 }, testInfo) => {
-  const title = "Bicicleta".repeat(12);
+  const title = `${"Bicicleta".repeat(11)}${makeRandomString()}`;
   const ad = await createAdFixture(userCredentials, categoryFixture, adProfileFixture, { title, text: "Bicicleta usada em bom estado." }, true);
   const admin = await browser.newContext();
   try {

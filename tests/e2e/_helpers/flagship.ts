@@ -13,5 +13,5 @@ export function setLocalFlag(flag: string, state: "on" | "off") {
   catch {
     // Absent from a fresh local store.
   }
-  execFileSync("pnpm", [...base, "create", flagshipApp, flag, "--default", state, ...scope], { cwd: repositoryRoot, stdio: "ignore" });
+  execFileSync("pnpm", [...base, "create", flagshipApp, flag, "--default", state, ...scope], { cwd: repositoryRoot, stdio: ["ignore", "ignore", "pipe"] });
 }

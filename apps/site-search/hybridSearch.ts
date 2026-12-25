@@ -24,12 +24,21 @@ const minimumSimilarity = 0.27;
 // Title matches outrank body matches; description and text weigh the same.
 const bm25Weights = [5, 1, 1];
 
+// Nearly every page has these words, so one of them alone would make any page a match.
+const commonWords = new Set([
+  "a", "as", "ao", "aos", "à", "às", "com", "da", "das", "de", "do", "dos", "e", "em", "macae", "macaé",
+  "na", "nas", "no", "nos", "o", "os", "ou", "para", "por", "um", "uma",
+]);
+
 /**
  * An FTS5 query that matches any word of the visitor's text, each as a prefix so "padar" finds
- * "Padaria". Words are quoted, so FTS5 operators typed by the visitor stay literal.
+ * "Padaria". Common words count only when the visitor typed nothing else. Words are quoted, so
+ * FTS5 operators typed by the visitor stay literal.
  */
 export function keywordQuery(query: string) {
-  const terms = [...new Set(query.toLocaleLowerCase("pt-BR").match(/[\p{L}\p{N}]+/gu) ?? [])].slice(0, maximumTerms);
+  const words = [...new Set(query.toLocaleLowerCase("pt-BR").match(/[\p{L}\p{N}]+/gu) ?? [])];
+  const distinctive = words.filter(word => !commonWords.has(word));
+  const terms = (distinctive.length ? distinctive : words).slice(0, maximumTerms);
   return terms.length ? terms.map(term => `"${term}"*`).join(" OR ") : undefined;
 }
 

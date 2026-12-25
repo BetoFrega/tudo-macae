@@ -135,6 +135,11 @@ test("keyword queries match any typed word as a prefix and keep FTS5 syntax lite
   expect(keywordQuery("?!")).toBeUndefined();
 });
 
+test("common words match pages only when the visitor typed nothing else", () => {
+  expect(keywordQuery("Encanador em Macaé")).toBe("\"encanador\"*");
+  expect(keywordQuery("Macaé")).toBe("\"macaé\"*");
+});
+
 test("reciprocal rank fusion lifts pages both retrievers rank and breaks ties by the first ranking", () => {
   expect(fuseRankings([["a", "b", "c"], ["c", "d"]])).toEqual(["c", "a", "b", "d"]);
 });

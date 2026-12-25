@@ -5,6 +5,7 @@ import {
   FormDescription,
   FormField,
   FormItem,
+  FormLabel,
   FormMessage,
 } from "@tudomacae/react-primitives/form";
 import { Input } from "@tudomacae/react-primitives/input";
@@ -17,7 +18,7 @@ import {
 } from "../../schemas/adFormSchema";
 import type { Category, Subcategory } from "@tudomacae/categories/model";
 import { AdFormCategorySelect } from "./AdFormCategorySelect";
-import { AdFormCountedLabel } from "./AdFormCountedLabel";
+import { AdFormCharacterCount } from "./AdFormCharacterCount";
 import { AdFormSection } from "./AdFormSection";
 
 interface AdFormDetailsSectionProps {
@@ -39,7 +40,13 @@ export function AdFormDetailsSection({ form, activeCategories, activeSubcategori
         name="title"
         render={({ field }) => (
           <FormItem>
-            <AdFormCountedLabel label="Título do Anúncio" value={field.value} maximum={MAX_TITLE_LENGTH} />
+            <div className="
+              flex flex-wrap items-baseline justify-between gap-x-4
+            "
+            >
+              <FormLabel>Título do Anúncio</FormLabel>
+              <AdFormCharacterCount value={field.value} maximum={MAX_TITLE_LENGTH} />
+            </div>
             <FormControl>
               <Input
                 placeholder="Ex.: Honda Civic 2020 em ótimo estado"
@@ -68,7 +75,13 @@ export function AdFormDetailsSection({ form, activeCategories, activeSubcategori
         name="text"
         render={({ field }) => (
           <FormItem>
-            <AdFormCountedLabel label="Texto do Anúncio" value={field.value} maximum={MAX_TEXT_LENGTH} />
+            <div className="
+              flex flex-wrap items-baseline justify-between gap-x-4
+            "
+            >
+              <FormLabel>Texto do Anúncio</FormLabel>
+              <AdFormCharacterCount value={field.value} maximum={MAX_TEXT_LENGTH} />
+            </div>
             <FormControl>
               <Textarea
                 placeholder="Descreva os detalhes importantes, o estado do item e as condições da oferta."

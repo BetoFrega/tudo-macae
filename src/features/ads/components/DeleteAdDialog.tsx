@@ -31,8 +31,8 @@ function submitLabel(isDeleting: boolean, failed: boolean) {
 
 /**
  * Stays open until the deletion answers, so no answer is lost. A failed call keeps the reason typed so far, and each
- * attempt removes the previous message, because an unchanged alert is not announced again, except the request for a
- * reason, which describes the field still on screen.
+ * attempt removes the previous message, except the request for a reason, which describes the field still on screen:
+ * an unchanged alert is not announced again.
  */
 export function DeleteAdDialog({ adId, open, onOpenChange, onDeleted, children }: DeleteAdDialogProps) {
   const [isDeleting, setIsDeleting] = useState(false);

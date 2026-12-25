@@ -41,9 +41,15 @@ interface UserAdCardProps {
 function Summary({ title, text }: { title: string; text: string }) {
   return (
     <>
-      <h3 className="mb-2 line-clamp-2 text-lg font-semibold transition-colors">{title}</h3>
+      <h3 className="
+        mb-2 line-clamp-2 text-lg font-semibold wrap-anywhere transition-colors
+      "
+      >
+        {title}
+      </h3>
       <p className="
-        line-clamp-3 leading-relaxed whitespace-pre-wrap text-muted-foreground
+        line-clamp-3 leading-relaxed wrap-anywhere whitespace-pre-wrap
+        text-muted-foreground
       "
       >
         {text}
@@ -147,12 +153,19 @@ export function UserAdCard({
           />
         )}
         <CardHeader className="pb-2">
-          <div className="flex items-start justify-between">
-            <div className="space-x-2">
-              <Badge variant="secondary">{category}</Badge>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="
+              flex min-w-0 grow basis-32 flex-wrap items-center gap-x-2 gap-y-1
+              wrap-anywhere
+            "
+            >
+              <Badge variant="secondary" className="shrink whitespace-normal">{category}</Badge>
               <span className="text-xs font-medium">{subcategory}</span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="
+              ml-auto flex flex-wrap items-center justify-end gap-2
+            "
+            >
               <UserAdStatusBadge status={status} hidden={hidden} />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>

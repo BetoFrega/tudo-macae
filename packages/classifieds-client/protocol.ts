@@ -37,7 +37,8 @@ export class ClassifiedsRequestError extends Error {
 
 /**
  * What the web records about a failed Classifieds call. When `alreadyLogged`, the API Worker recorded the failure and
- * the web must not record it again. `correlationId` finds the failure in the logs: the failed request's own ID, or the given one.
+ * the web must not record it again. `correlationId` finds the failure in the logs: the failed request's own ID, the given
+ * one, or a new one that the caller must log.
  */
 export function classifiedsFailureReport(error: unknown, correlationId?: string) {
   const failure = error instanceof ClassifiedsRequestError ? error : undefined;

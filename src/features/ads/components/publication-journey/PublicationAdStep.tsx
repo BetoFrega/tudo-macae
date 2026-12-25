@@ -4,10 +4,11 @@ import type { RefObject } from "react";
 import { Button } from "@tudomacae/react-primitives/button";
 import { Input } from "@tudomacae/react-primitives/input";
 import { Textarea } from "@tudomacae/react-primitives/textarea";
-import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@tudomacae/react-primitives/form";
+import { FormField, FormItem, FormControl, FormMessage } from "@tudomacae/react-primitives/form";
 import type { usePublicationJourney } from "../../hooks/usePublicationJourney";
 import { MAX_TITLE_LENGTH, MAX_TEXT_LENGTH } from "../../schemas/adFormSchema";
 import { AdFormCategorySelect } from "../form/AdFormCategorySelect";
+import { AdFormCountedLabel } from "../form/AdFormCountedLabel";
 import { AdFormImageSection } from "../form/AdFormImageSection";
 import { JourneyBlock } from "./JourneyBlock";
 
@@ -29,17 +30,7 @@ export function PublicationAdStep({ journey, isProcessingPhoto, photoProcessingM
           name="title"
           render={({ field }) => (
             <FormItem>
-              <div className="
-                flex flex-wrap items-center justify-between gap-x-4
-              "
-              >
-                <FormLabel>Título do anúncio</FormLabel>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {values.title?.length ?? 0}
-                  /
-                  {MAX_TITLE_LENGTH}
-                </span>
-              </div>
+              <AdFormCountedLabel label="Título do anúncio" value={field.value} maximum={MAX_TITLE_LENGTH} />
               <FormControl><Input {...field} maxLength={MAX_TITLE_LENGTH} placeholder="Ex.: Honda Civic 2020 em ótimo estado" /></FormControl>
               <FormMessage />
             </FormItem>
@@ -51,17 +42,7 @@ export function PublicationAdStep({ journey, isProcessingPhoto, photoProcessingM
           name="text"
           render={({ field }) => (
             <FormItem>
-              <div className="
-                flex flex-wrap items-center justify-between gap-x-4
-              "
-              >
-                <FormLabel>Texto do anúncio</FormLabel>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {values.text?.length ?? 0}
-                  /
-                  {MAX_TEXT_LENGTH}
-                </span>
-              </div>
+              <AdFormCountedLabel label="Texto do anúncio" value={field.value} maximum={MAX_TEXT_LENGTH} />
               <FormControl>
                 <Textarea
                   {...field}

@@ -1,11 +1,10 @@
 import { FileText } from "lucide-react";
-import { useWatch, type UseFormReturn } from "react-hook-form";
+import type { UseFormReturn } from "react-hook-form";
 import {
   FormControl,
   FormDescription,
   FormField,
   FormItem,
-  FormLabel,
   FormMessage,
 } from "@tudomacae/react-primitives/form";
 import { Input } from "@tudomacae/react-primitives/input";
@@ -18,6 +17,7 @@ import {
 } from "../../schemas/adFormSchema";
 import type { Category, Subcategory } from "@tudomacae/categories/model";
 import { AdFormCategorySelect } from "./AdFormCategorySelect";
+import { AdFormCountedLabel } from "./AdFormCountedLabel";
 import { AdFormSection } from "./AdFormSection";
 
 interface AdFormDetailsSectionProps {
@@ -28,10 +28,6 @@ interface AdFormDetailsSectionProps {
 }
 
 export function AdFormDetailsSection({ form, activeCategories, activeSubcategories, selectedCategoryId }: AdFormDetailsSectionProps) {
-  const titleValue = useWatch({ control: form.control, name: "title" });
-  const titleLength = titleValue?.length || 0;
-  const textValue = useWatch({ control: form.control, name: "text" });
-  const textLength = textValue?.length || 0;
   return (
     <AdFormSection
       icon={FileText}
@@ -43,13 +39,7 @@ export function AdFormDetailsSection({ form, activeCategories, activeSubcategori
         name="title"
         render={({ field }) => (
           <FormItem>
-            <div className="
-              flex flex-wrap items-baseline justify-between gap-x-4
-            "
-            >
-              <FormLabel>Título do Anúncio</FormLabel>
-              <AdFormCharacterCount current={titleLength} maximum={MAX_TITLE_LENGTH} />
-            </div>
+            <AdFormCountedLabel label="Título do Anúncio" value={field.value} maximum={MAX_TITLE_LENGTH} />
             <FormControl>
               <Input
                 placeholder="Ex.: Honda Civic 2020 em ótimo estado"
@@ -78,13 +68,7 @@ export function AdFormDetailsSection({ form, activeCategories, activeSubcategori
         name="text"
         render={({ field }) => (
           <FormItem>
-            <div className="
-              flex flex-wrap items-baseline justify-between gap-x-4
-            "
-            >
-              <FormLabel>Texto do Anúncio</FormLabel>
-              <AdFormCharacterCount current={textLength} maximum={MAX_TEXT_LENGTH} />
-            </div>
+            <AdFormCountedLabel label="Texto do Anúncio" value={field.value} maximum={MAX_TEXT_LENGTH} />
             <FormControl>
               <Textarea
                 placeholder="Descreva os detalhes importantes, o estado do item e as condições da oferta."
@@ -103,15 +87,5 @@ export function AdFormDetailsSection({ form, activeCategories, activeSubcategori
         )}
       />
     </AdFormSection>
-  );
-}
-
-function AdFormCharacterCount({ current, maximum }: { current: number; maximum: number }) {
-  return (
-    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-      {current}
-      /
-      {maximum}
-    </span>
   );
 }

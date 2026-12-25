@@ -63,8 +63,7 @@ export function DesktopProductNavigation({
                   aria-label="Ver todas as categorias de classificados"
                   className="
                     group flex min-h-64 flex-col justify-between gap-8 bg-muted
-                    p-6 outline-none
-                    focus-visible:ring-3 focus-visible:ring-ring
+                    p-6
                   "
                 >
                   <LayoutGrid aria-hidden="true" className="size-6 text-primary" />

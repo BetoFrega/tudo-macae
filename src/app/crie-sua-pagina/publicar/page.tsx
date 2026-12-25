@@ -25,8 +25,9 @@ export default function PublishNewPagePage({ searchParams }: PageProps<"/crie-su
 async function Publication({ searchParams }: Pick<PageProps<"/crie-sua-pagina/publicar">, "searchParams">) {
   await connection();
   if (!await businessPagePreviewVisible()) notFound();
-  const surface = businessCreationSurface((await searchParams).entrada);
+  const { entrada, rascunho } = await searchParams;
+  const surface = businessCreationSurface(entrada);
   // The draft stays in the browser, so whoever lost the session goes on from the page they made.
   if (!await getCurrentUser()) redirect(businessPagePreviewPath(surface));
-  return <PublishNewPage categories={await getCategoriesLive()} surface={surface} />;
+  return <PublishNewPage categories={await getCategoriesLive()} surface={surface} chosenDraftId={typeof rascunho === "string" ? rascunho : undefined} />;
 }

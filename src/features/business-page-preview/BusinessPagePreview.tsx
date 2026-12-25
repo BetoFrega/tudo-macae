@@ -28,7 +28,7 @@ const journeyMarker = "data-registration-journey";
 /**
  * Where the step starts: its top or, when the page forming above it is too tall for the question to fit, the question.
  * The router scrolls to the element that the address names, or to the top of the document when there is none, and may do it
- * after this page scrolled. So the start of the step carries the name of the step.
+ * after this page scrolled. So the start of the step carries the name in the address.
  */
 function markStepStart(container: HTMLElement, step: PreviewStep) {
   const question = container.querySelector("form");
@@ -37,7 +37,7 @@ function markStepStart(container: HTMLElement, step: PreviewStep) {
   const start = fits ? container : question;
   container.removeAttribute("id");
   question?.removeAttribute("id");
-  start.id = step;
+  start.id = window.location.hash.slice(1) || step;
   return start;
 }
 
@@ -98,9 +98,11 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
     return () => element?.removeAttribute(journeyMarker);
   }, []);
 
+  /** The account form may take long enough for another tab to change the draft, so the address says which one the person chose to publish. */
   function goPublish() {
+    const publicationPath = businessPagePreviewPublicationPath(surface, store.draft?.id ?? "");
     afterSessionRead((signedIn) => {
-      const publish = () => router.push(businessPagePreviewPublicationPath(surface));
+      const publish = () => router.push(publicationPath);
       if (signedIn) publish();
       else openLoginModal(publish, undefined, "create-business");
     });
@@ -139,7 +141,7 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
 interface DraftStepProps { step: PreviewStep; store: PreviewStore; origin: string; report: (step: ReportedStep) => void; proceed: () => void }
 
 function DraftStep({ step, store, origin, report, proceed }: DraftStepProps) {
-  if (step === "publicar") return <BeforePublishing preparingPhoto={store.preparingPhoto} proceed={proceed} />;
+  if (step === "publicar") return <BeforePublishing draftId={store.draft?.id} preparingPhoto={store.preparingPhoto} proceed={proceed} />;
   if (step !== "pagina") return <PreviewQuestions key={step} step={step} store={store} started={() => report("started")} />;
   // A confirmation to erase left open must not outlive its draft.
   return (
@@ -149,7 +151,7 @@ function DraftStep({ step, store, origin, report, proceed }: DraftStepProps) {
       origin={origin}
       publish={() => {
         report("publish_followed");
-        openStep("publicar");
+        openStep("publicar", store.draft?.id);
       }}
     />
   );

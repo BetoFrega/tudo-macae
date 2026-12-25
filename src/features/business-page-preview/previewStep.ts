@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 export const questionSteps = ["nome", "whatsapp", "o-que-faz", "foto"] as const;
 export type QuestionStep = typeof questionSteps[number];
@@ -15,51 +15,36 @@ export interface DraftProgress {
   ready?: boolean;
 }
 
-const steps: readonly string[] = [...questionSteps, "pagina", "publicar"];
-
-const listeners = new Set<() => void>();
+const steps: readonly PreviewStep[] = [...questionSteps, "pagina", "publicar"];
 
 function subscribe(listener: () => void) {
-  listeners.add(listener);
   window.addEventListener("hashchange", listener);
-  return () => {
-    listeners.delete(listener);
-    window.removeEventListener("hashchange", listener);
-  };
+  return () => window.removeEventListener("hashchange", listener);
 }
 
-/** The address holds a step of the draft it was opened for. When another draft takes its place, in this tab or in another, that step goes away. */
-function useStepOfThisDraft(id: string | undefined) {
-  const owner = useRef(id);
-  useLayoutEffect(() => {
-    if (!id || owner.current === id) return;
-    if (owner.current) {
-      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
-      // Replacing the address announces nothing.
-      listeners.forEach(listener => listener());
-    }
-    owner.current = id;
-  }, [id]);
-}
+/** Each address names the draft its step belongs to: a reload or the browser's Back may bring one from a draft that another took the place of. */
+const stepAddress = (step: PreviewStep, draftId = "") => `#${step}:${draftId}`;
 
-/** The step lives in the address, so the browser's Back returns to the question before. A step this draft did not reach may come from an earlier draft, before a reload, so it does not open. */
+/** The step lives in the address, so the browser's Back returns to the question before. It opens only for the draft it names, and only if that draft reached it. */
 export function usePreviewStep(named: boolean, progress: DraftProgress | null): PreviewStep {
-  const hash = useSyncExternalStore(subscribe, () => window.location.hash.slice(1), () => "");
-  useStepOfThisDraft(progress?.id);
+  const hash = useSyncExternalStore(subscribe, () => window.location.hash, () => "");
   if (!named) return "nome";
-  const { ready = false, reached = "nome" } = progress ?? {};
-  if (steps.includes(hash) && (ready || steps.indexOf(hash) <= steps.indexOf(reached))) return hash as PreviewStep;
+  const { id, ready = false, reached = "nome" } = progress ?? {};
+  const step = steps.find(candidate => stepAddress(candidate, id) === hash);
+  if (step && (ready || steps.indexOf(step) <= steps.indexOf(reached))) return step;
   return ready ? "pagina" : "nome";
 }
 
-export function openStep(step: PreviewStep) {
-  window.location.hash = step;
+/** `draftId` is the draft on screen. The browser may already keep another one, which this step must not open. */
+export function openStep(step: PreviewStep, draftId: string | undefined) {
+  window.location.hash = stepAddress(step, draftId);
 }
 
 /** Gives the address the step on screen. Without it, a name that becomes long enough would jump to the step the address still holds. */
-export function settleStep(step: PreviewStep) {
+export function settleStep(step: PreviewStep, draftId: string | undefined) {
+  const address = stepAddress(step, draftId);
   // Replacing the location instead would make the router scroll to the top while the person types.
-  if (window.location.hash !== `#${step}`) window.history.replaceState(window.history.state, "", `#${step}`);
+  if (window.location.hash !== address) window.history.replaceState(window.history.state, "", address);
 }
 
 /** Going back does not take away the questions already reached. */

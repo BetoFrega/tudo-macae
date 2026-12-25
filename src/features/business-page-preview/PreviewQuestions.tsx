@@ -18,7 +18,7 @@ export const stepFocusId = "passo";
 type PageDraftStore = ReturnType<typeof useNewPageDraft>;
 type QuestionProps = { store: PageDraftStore; advance: () => void };
 
-function Question({ step, title, proceed, skip, waiting, children }: { step: QuestionStep; title: ReactNode; proceed: () => void; skip?: (() => void) | undefined; waiting?: boolean; children: ReactNode }) {
+function Question({ draftId, step, title, proceed, skip, waiting, children }: { draftId: string | undefined; step: QuestionStep; title: ReactNode; proceed: () => void; skip?: (() => void) | undefined; waiting?: boolean; children: ReactNode }) {
   const position = questionSteps.indexOf(step);
   return (
     <form
@@ -41,7 +41,7 @@ function Question({ step, title, proceed, skip, waiting, children }: { step: Que
             type="button"
             variant="ghost"
             className="min-h-8"
-            onClick={() => openStep(questionSteps[position - 1]!)}
+            onClick={() => openStep(questionSteps[position - 1]!, draftId)}
           >
             Voltar
           </Button>
@@ -93,6 +93,7 @@ function NameQuestion({ store: { draft, change }, advance }: QuestionProps) {
   const error = refused && !named;
   return (
     <Question
+      draftId={draft?.id}
       step="nome"
       title={<LabelTitle>Qual é o nome do seu negócio, ou o seu?</LabelTitle>}
       proceed={() => named ? advance() : setRefused(true)}
@@ -108,7 +109,7 @@ function NameQuestion({ store: { draft, change }, advance }: QuestionProps) {
         aria-invalid={error || undefined}
         aria-describedby={error ? "passo-erro passo-dica" : "passo-dica"}
         onChange={(event) => {
-          settleStep("nome");
+          settleStep("nome", draft?.id);
           change({ title: event.target.value });
         }}
       />
@@ -125,10 +126,11 @@ function NameQuestion({ store: { draft, change }, advance }: QuestionProps) {
   );
 }
 
-function PhoneQuestion({ store: { answer, change }, advance }: QuestionProps) {
+function PhoneQuestion({ store: { draft, answer, change }, advance }: QuestionProps) {
   const [refused, setRefused] = useState(false);
   return (
     <Question
+      draftId={draft?.id}
       step="whatsapp"
       title={<LabelTitle>Qual é o seu WhatsApp?</LabelTitle>}
       proceed={() => !answer.phone || phoneAnswer(answer.phone).outcome === "valid" ? advance() : setRefused(true)}
@@ -152,6 +154,7 @@ function PhoneQuestion({ store: { answer, change }, advance }: QuestionProps) {
 function OfferQuestion({ store: { draft, change }, advance }: QuestionProps) {
   return (
     <Question
+      draftId={draft?.id}
       step="o-que-faz"
       title={<LabelTitle>O que você vende ou faz?</LabelTitle>}
       proceed={advance}
@@ -184,6 +187,7 @@ function photoStatus({ preparingPhoto, answer }: PageDraftStore) {
 function PhotoQuestion({ store, advance }: QuestionProps) {
   return (
     <Question
+      draftId={store.draft?.id}
       step="foto"
       title={<h1 id={stepFocusId} tabIndex={-1} className={titleClass}>Quer pôr uma foto?</h1>}
       proceed={advance}
@@ -210,7 +214,7 @@ export function PreviewQuestions({ step, store, started }: { step: QuestionStep;
           if (step === "nome") started();
           const next = stepAfter(step, store.draft?.ready ?? false);
           store.change(next === "pagina" ? { ready: true } : { reached: farthestQuestion(next, store.draft?.reached ?? "nome") });
-          openStep(next);
+          openStep(next, store.draft?.id);
         }}
       />
       {!store.stored && <p role="status" className="text-sm">Este navegador não deixou guardar. Se você sair desta página, o que escreveu se perde.</p>}

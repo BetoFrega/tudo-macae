@@ -10,7 +10,7 @@ import { Label } from "@tudomacae/react-primitives/label";
 import { Loading } from "@/components/ui/loading";
 import type { PageDraftContact } from "@/features/business-claim/pageDraft";
 import { CreatedPage } from "./CreatedPage";
-import { keptDraftId, type NewPageDraft } from "./newPageDraft";
+import type { NewPageDraft } from "./newPageDraft";
 import { phoneAnswer } from "./phoneAnswer";
 import { PhoneField } from "./PhoneField";
 import { photoSentElsewhere, usePhotoDelivery } from "./photoDelivery";
@@ -21,6 +21,8 @@ import { usePublication, type NamedDraft } from "./usePublication";
 interface PublishNewPageProps {
   categories: ActivityAreaCategory[];
   surface: BusinessCreationSurface;
+  /** The draft the person chose to publish. Another tab may have put a different one in its place. */
+  chosenDraftId: string | undefined;
 }
 
 const neverChanges = () => () => undefined;
@@ -32,22 +34,6 @@ export function PublishNewPage(props: PublishNewPageProps) {
   const container = useRef<HTMLDivElement>(null);
   const lostFocus = useLostFocus(container);
   return <div ref={container} {...lostFocus}>{inBrowser ? <KeptPage {...props} /> : <Loading />}</div>;
-}
-
-/** Remembers the draft kept when the person arrives, until they leave: the router hides the page it leaves, and whoever comes back comes from the preview of the current draft. */
-function useArrival(remember: (draftId: string | undefined) => void) {
-  useEffect(() => {
-    // A page shown again may still hold the draft it rendered before it was hidden.
-    remember(keptDraftId());
-    return () => remember(undefined);
-  }, [remember]);
-}
-
-/** Tells whether the draft is the one this page was opened for. Another tab may put a different one in its place, which the person has not seen here. */
-function useDraftOfThisVisit(id: string | undefined) {
-  const [opened, setOpened] = useState<string>();
-  useArrival(setOpened);
-  return opened === undefined || opened === id;
 }
 
 /** The person sees the page of a draft before publishing it. */
@@ -63,7 +49,6 @@ function SeeBeforePublishing({ title, surface }: { title: string; surface: Busin
 
 function KeptPage(props: PublishNewPageProps) {
   const { draft, notice, answersToPublish, publish, sendPhoto, finish } = usePublication(props.surface);
-  const ofThisVisit = useDraftOfThisVisit(draft?.id);
   if (!draft) return (
     <div className="space-y-4">
       <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight">Vamos montar a sua página</h1>
@@ -72,9 +57,9 @@ function KeptPage(props: PublishNewPageProps) {
     </div>
   );
   const { published, photo } = draft;
-  if (!published && !(ofThisVisit && draft.ready)) return <SeeBeforePublishing title={draft.title} surface={props.surface} />;
+  if (!published && !(draft.id === props.chosenDraftId && draft.ready)) return <SeeBeforePublishing title={draft.title} surface={props.surface} />;
   // Each draft starts its own form.
-  if (!published) return <PublicationForm key={draft.id} {...props} draft={draft} answersToPublish={answersToPublish} publish={publish} />;
+  if (!published) return <PublicationForm key={draft.id} categories={props.categories} draft={draft} answersToPublish={answersToPublish} publish={publish} />;
   return (
     <PublishedPage
       key={draft.id}
@@ -113,7 +98,7 @@ function publicationData(draft: NamedDraft, { area, contact }: { area: string; c
   return form;
 }
 
-type PublicationFormProps = PublishNewPageProps & Pick<ReturnType<typeof usePublication>, "answersToPublish" | "publish"> & { draft: NamedDraft };
+type PublicationFormProps = Pick<PublishNewPageProps, "categories"> & Pick<ReturnType<typeof usePublication>, "answersToPublish" | "publish"> & { draft: NamedDraft };
 
 function PublicationForm({ categories, draft, answersToPublish, publish }: PublicationFormProps) {
   const kept = keptContact(draft);

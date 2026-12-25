@@ -19,7 +19,7 @@ const whatsapp = { number: "22999998888", isWhatsapp: true };
 
 function open(draft: Record<string, unknown>) {
   window.localStorage.setItem(draftKey, JSON.stringify({ id: draftId, title: "Bolos da Ana", ready: true, ...draft }));
-  return render(<PublishNewPage categories={categories} surface="home" />);
+  return render(<PublishNewPage categories={categories} surface="home" chosenDraftId={draftId} />);
 }
 /** What another tab, or this one before the person came back, keeps. */
 function rewrite(draft: Record<string, unknown>) {
@@ -96,7 +96,7 @@ test("a photo that did not arrive can be sent again after a reload, as the same 
   expect(mocks.push).not.toHaveBeenCalled();
   first.unmount();
 
-  render(<PublishNewPage categories={categories} surface="home" />);
+  render(<PublishNewPage categories={categories} surface="home" chosenDraftId={draftId} />);
   await userEvent.click(screen.getByRole("button", { name: "Enviar a foto" }));
   expect(mocks.create).toHaveBeenCalledOnce();
   const uploads = mocks.upload.mock.calls.map(([profileId, revision, form]) => [profileId, revision, (form as FormData).get("uploadId")]);
@@ -244,7 +244,7 @@ test("two tabs that publish the same draft send one operation and count one publ
   const answers: ((result: unknown) => void)[] = [];
   mocks.create.mockImplementation(() => new Promise(resolve => answers.push(resolve)));
   open({ contacts: [whatsapp] });
-  render(<PublishNewPage categories={categories} surface="home" />);
+  render(<PublishNewPage categories={categories} surface="home" chosenDraftId={draftId} />);
   for (const type of screen.getAllByRole("combobox")) await userEvent.selectOptions(type, "Bolos");
   for (const button of screen.getAllByRole("button", { name: "Publicar minha página" })) await userEvent.click(button);
   await act(async () => answers.forEach(answer => answer({ success: true, profileId: "profile", revision: 1 })));
@@ -258,7 +258,7 @@ test("a publication that ends after another draft began leaves that draft in the
   open({ contacts: [whatsapp] });
   await chooseCakes();
   await publish();
-  act(() => rewrite({ id: "22222222-2222-4222-8222-222222222222", title: "Outro negócio" }));
+  act(() => rewrite({ id: "later", title: "Outro negócio" }));
   await act(async () => answer({ success: true, profileId: "profile", revision: 1 }));
   expect(window.localStorage.getItem(draftKey)).toContain("Outro negócio");
 });
@@ -273,21 +273,21 @@ test("a tap repeated after the publication does not publish again", async () => 
 });
 
 test("answers changed while the router kept the form hidden are the ones published, and a later draft gets its own page", async () => {
-  const form = <PublishNewPage categories={categories} surface="home" />;
+  const formOf = (chosen: string) => <PublishNewPage categories={categories} surface="home" chosenDraftId={chosen} />;
   window.localStorage.setItem(draftKey, JSON.stringify({ id: draftId, title: "Nome antigo", ready: true }));
-  const { rerender } = render(<Activity>{form}</Activity>);
+  const { rerender } = render(<Activity>{formOf(draftId)}</Activity>);
   expect(screen.getByLabelText("Telefone para o cliente falar com você")).toBeVisible();
-  rerender(<Activity mode="hidden">{form}</Activity>);
+  rerender(<Activity mode="hidden">{formOf(draftId)}</Activity>);
   rewrite({ id: draftId, title: "Nome novo", ready: true, contacts: [whatsapp] });
-  rerender(<Activity>{form}</Activity>);
+  rerender(<Activity>{formOf(draftId)}</Activity>);
   expect(screen.queryByLabelText("Telefone para o cliente falar com você")).not.toBeInTheDocument();
   await chooseCakes();
   await publish();
   expect(sent(0)).toMatchObject({ title: "Nome novo", contacts: JSON.stringify([whatsapp]) });
 
-  rerender(<Activity mode="hidden">{form}</Activity>);
-  rewrite({ id: "22222222-2222-4222-8222-222222222222", title: "Outro negócio", ready: true, contacts: [whatsapp] });
-  rerender(<Activity>{form}</Activity>);
+  rerender(<Activity mode="hidden">{formOf(draftId)}</Activity>);
+  rewrite({ id: "later", title: "Outro negócio", ready: true, contacts: [whatsapp] });
+  rerender(<Activity>{formOf("later")}</Activity>);
   await chooseCakes();
   await publish();
   expect(sent(1).title).toBe("Outro negócio");
@@ -295,6 +295,6 @@ test("answers changed while the router kept the form hidden are the ones publish
 });
 
 test("without a draft in this browser, offers to start", () => {
-  render(<PublishNewPage categories={categories} surface="home" />);
+  render(<PublishNewPage categories={categories} surface="home" chosenDraftId={draftId} />);
   expect(screen.getByRole("link", { name: "Começar" })).toHaveAttribute("href", "/crie-sua-pagina?entrada=home");
 });

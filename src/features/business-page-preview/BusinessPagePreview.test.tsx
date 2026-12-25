@@ -96,7 +96,8 @@ test("a photo in preparation holds the way to the publication", async () => {
   await userEvent.upload(await screen.findByLabelText("Foto"), new File(["x"], "x.png", { type: "image/png" }));
   expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Pular" })).toBeDisabled();
-  act(() => openStep("publicar"));
+  const { id } = JSON.parse(window.localStorage.getItem("tudo-macae:page-draft:v1:novo")!) as { id: string };
+  act(() => openStep("publicar", id));
   expect(await screen.findByRole("button", { name: "Preparando a foto…" })).toBeDisabled();
 
   preparation.finish(new File(["x"], "x.jpg", { type: "image/jpeg" }));
@@ -168,7 +169,7 @@ test.each([
 ])("when %s from another tab replaces the page under an open confirmation, the focus goes to the title", async (_change, replacement, title) => {
   window.localStorage.setItem("tudo-macae:page-draft:v1:novo", JSON.stringify({ id: "draft", title: "Bolos da Ana", ready: true }));
   open();
-  openStep("pagina");
+  openStep("pagina", "draft");
   await press("Apagar o que escrevi");
   window.localStorage.setItem("tudo-macae:page-draft:v1:novo", JSON.stringify(replacement));
   await act(async () => void window.dispatchEvent(new StorageEvent("storage")));

@@ -38,7 +38,7 @@ function shortcuts({ phone, description, photo }: PageDraftStore["answer"]): { s
 
 export function ReadyPage({ store, origin, publish }: { store: PageDraftStore; origin: string; publish: () => void }) {
   const [tab, setTab] = useState<typeof tabs[number]["id"]>("page");
-  const { answer, stored, discard } = store;
+  const { draft, answer, stored, discard } = store;
   const business = mockedBusiness(store);
   return (
     <div className="space-y-5">
@@ -76,7 +76,7 @@ export function ReadyPage({ store, origin, publish }: { store: PageDraftStore; o
                 wrap
                 variant="outline"
                 className="mt-3 min-h-11"
-                onClick={() => openStep("foto")}
+                onClick={() => openStep("foto", draft?.id)}
               >
                 Pôr minha foto
               </Button>
@@ -103,7 +103,7 @@ export function ReadyPage({ store, origin, publish }: { store: PageDraftStore; o
               variant="outline"
               wrap
               className="min-h-11"
-              onClick={() => openStep(step)}
+              onClick={() => openStep(step, draft?.id)}
             >
               {label}
             </Button>

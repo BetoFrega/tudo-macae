@@ -20,7 +20,7 @@ let answerUpload: (result: unknown) => void;
 async function publishWithSlowPhoto() {
   const draft = { id: "draft", ready: true, title: "Bolos da Ana", description: "Bolos caseiros", contacts: [{ number: "22999998888", isWhatsapp: true }], photo: `data:image/jpeg;base64,${btoa("foto")}` };
   window.localStorage.setItem(draftKey, JSON.stringify(draft));
-  const [publishing, other] = [1, 2].map(() => within(render(<PublishNewPage categories={categories} surface="home" />).container)) as [ReturnType<typeof within>, ReturnType<typeof within>];
+  const [publishing, other] = [1, 2].map(() => within(render(<PublishNewPage categories={categories} surface="home" chosenDraftId="draft" />).container)) as [ReturnType<typeof within>, ReturnType<typeof within>];
   await userEvent.selectOptions(publishing.getByRole("combobox"), "Bolos");
   await userEvent.click(publishing.getByRole("button", { name: "Publicar minha página" }));
   expect(await other.findByText("A sua foto está sendo enviada em outra aba.")).toBeVisible();

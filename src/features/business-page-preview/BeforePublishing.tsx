@@ -7,7 +7,7 @@ import { stepFocusId } from "./PreviewQuestions";
 import { openStep } from "./previewStep";
 
 /** What is left between the preview and the published page, said before the account form opens. */
-export function BeforePublishing({ preparingPhoto, proceed }: { preparingPhoto: boolean; proceed: () => void }) {
+export function BeforePublishing({ draftId, preparingPhoto, proceed }: { draftId: string | undefined; preparingPhoto: boolean; proceed: () => void }) {
   const { user } = useAuth();
   const nextLabel = user ? "Continuar" : "Criar a conta ou entrar";
   return (
@@ -54,7 +54,7 @@ export function BeforePublishing({ preparingPhoto, proceed }: { preparingPhoto: 
           size="lg"
           variant="outline"
           className="min-h-12 flex-[1_1_8rem]"
-          onClick={() => openStep("pagina")}
+          onClick={() => openStep("pagina", draftId)}
         >
           Voltar à página
         </Button>

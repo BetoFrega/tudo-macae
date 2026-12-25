@@ -109,7 +109,7 @@ const startWaitingPageElsewhere = () => act(async () => {
 });
 
 describe.each([["this tab", finishFirstPage], ["another tab", startWaitingPageElsewhere]])("a page that %s starts by itself", (_tab, start) => {
-  test.each(["#foto", "#pagina", "#publicar"])("asks for the name when the address still has %s of the first one", async (address) => {
+  test.each(["#foto:bakery", "#pagina:bakery", "#publicar:bakery"])("asks for the name when the address still has %s of the first one", async (address) => {
     window.location.hash = address;
     keep(bakeryWithPhotoLeft);
     openAfterTyping("Ateliê");
@@ -123,14 +123,23 @@ describe.each([["this tab", finishFirstPage], ["another tab", startWaitingPageEl
 });
 
 test("when another tab finishes the new page, this one shows that page instead of the step it had for the first one", async () => {
-  window.location.hash = "#publicar";
+  window.location.hash = "#publicar:bakery";
   keep(bakeryWithPhotoLeft);
   openAfterTyping("Ateliê");
   await startWaitingPageElsewhere();
   keep({ id: "studio", title: "Ateliê", ready: true });
   await act(async () => void window.dispatchEvent(new StorageEvent("storage", { key: draftKey })));
   expect(await screen.findByRole("heading", { name: "Esta é a sua página" })).toBeVisible();
-  expect(window.location.hash).toBe("");
+});
+
+test.each([
+  ["another draft", "#publicar:bakery", "Esta é a sua página"],
+  ["the same draft", "#publicar:studio", "Falta pouco para publicar"],
+])("a step restored with the address of %s", (_case, address, title) => {
+  window.location.hash = address;
+  keep({ id: "studio", title: "Ateliê", ready: true });
+  open();
+  expect(screen.getByRole("heading", { name: title })).toBeVisible();
 });
 
 test("while another tab sends the photo, no page can take the place of the first one", async () => {

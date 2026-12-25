@@ -24,7 +24,7 @@ export function businessPagePreviewPath(surface: BusinessCreationSurface) {
   return `/crie-sua-pagina?entrada=${surface}`;
 }
 
-/** Where a signed-in person publishes the page from the preview. */
-export function businessPagePreviewPublicationPath(surface: BusinessCreationSurface) {
-  return `/crie-sua-pagina/publicar?entrada=${surface}`;
+/** Where a signed-in person publishes the draft chosen in the preview. */
+export function businessPagePreviewPublicationPath(surface: BusinessCreationSurface, draftId: string) {
+  return `/crie-sua-pagina/publicar?entrada=${surface}&rascunho=${encodeURIComponent(draftId)}`;
 }

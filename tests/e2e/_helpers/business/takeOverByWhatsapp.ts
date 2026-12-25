@@ -4,22 +4,11 @@ import { deleteProfileFixture } from "../../../_helpers/auth/db/deleteFixtureDoc
 import { makeRandomString } from "../../../_helpers/makeRandomString";
 import { createClaimableProfileFixture } from "../advertiser-profile/profileFixtures";
 import { click, waitForHydration } from "../click";
+import { expectEnlargedTextFits } from "../expectEnlargedTextFits";
 import { pageObject } from "../fixtures/POMs/pageObject";
 import { deliverWhatsappMessage } from "./whatsappDelivery";
 
 type Credentials = { email: string; password: string };
-
-/** With text at 200%, nothing passes the edge of a narrow screen. */
-async function expectReflow(page: Page) {
-  const viewport = page.viewportSize()!;
-  await page.evaluate(() => void (document.documentElement.style.fontSize = "200%"));
-  for (const width of [320, 390]) {
-    await page.setViewportSize({ width, height: viewport.height });
-    await expect.poll(() => page.evaluate(() => [...document.querySelectorAll("main *")].filter(element => element.getBoundingClientRect().right > innerWidth).map(element => element.outerHTML.slice(0, 80)))).toEqual([]);
-  }
-  await page.evaluate(() => void (document.documentElement.style.fontSize = ""));
-  await page.setViewportSize(viewport);
-}
 
 /** The session ends while the other proof is half filled; signing in again brings the same request and what was typed. */
 async function signInAgain(page: Page, credentials: Credentials) {
@@ -27,7 +16,7 @@ async function signInAgain(page: Page, credentials: Credentials) {
   await page.context().clearCookies();
   await expect(view.getByRole("heading", { name: "Você saiu da sua conta" })).toBeFocused({ timeout: 15_000 });
   await expect(view.getByLabel("Seu nome")).toBeHidden();
-  await expectReflow(page);
+  await expectEnlargedTextFits(page, [320, 390]);
 
   await click(view.getByRole("button", { name: "Entrar na conta" }));
   const dialog = view.getByRole("dialog");
@@ -63,8 +52,10 @@ async function confirmFromWhatsapp(page: Page, { id, title, whatsapp }: { id: st
   await page.goto(`${publicPath}/reivindicar`);
   const confirm = view.getByRole("button", { name: "Confirmar pelo WhatsApp" });
   await waitForHydration(confirm);
+  await expectEnlargedTextFits(page, [320, 390]);
   await click(confirm);
   await expect(view.getByRole("heading", { name: "Envie a mensagem para confirmar" })).toBeFocused();
+  await expectEnlargedTextFits(page, [320, 390]);
   const conversation = view.getByRole("link", { name: "Abrir a conversa no WhatsApp" });
   const message = new URL(await conversation.getAttribute("href") ?? "").searchParams.get("text") ?? "";
 
@@ -85,11 +76,16 @@ async function confirmFromWhatsapp(page: Page, { id, title, whatsapp }: { id: st
   await click(view.getByRole("button", { name: "Enviar pedido" }));
   const underReview = view.getByText("Seu pedido está em análise");
   await expect(underReview).toBeVisible();
+  await expectEnlargedTextFits(page, [320, 390]);
 
   await deliverWhatsappMessage({ from: whatsapp, text: message });
   await expect(view.getByRole("heading", { name: "Página assumida" })).toBeFocused({ timeout: 15_000 });
   await expect(underReview).toHaveCount(0);
-  await expectReflow(page);
+  await expectEnlargedTextFits(page, [320, 390]);
+  // A reload finds the page already taken.
+  await page.reload();
+  await expect(view.getByRole("heading", { name: "Página assumida", level: 1 })).toBeVisible();
+  await expectEnlargedTextFits(page, [320, 390]);
   await click(view.getByRole("link", { name: "Editar a página" }));
   await expect(page).toHaveURL(new RegExp(`/minha-conta/perfis/${id}/editar`, "u"));
 

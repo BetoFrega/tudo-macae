@@ -8,8 +8,8 @@ export function ClaimedBusiness({ business, Heading }: { business: { id: string;
       <Heading
         tabIndex={-1}
         className={Heading === "h1"
-          ? `mt-6 text-3xl font-semibold tracking-tight`
-          : `text-xl font-semibold`}
+          ? `mt-6 text-3xl font-semibold tracking-tight wrap-anywhere`
+          : `text-xl font-semibold wrap-anywhere`}
       >
         Página assumida
       </Heading>

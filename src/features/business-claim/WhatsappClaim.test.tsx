@@ -72,10 +72,11 @@ test("a refused start explains why and keeps the other proof", async () => {
 });
 
 test.each([
-  ["a page that closed", { ...offered, claimable: false, numbers: [] }, "Esta página não pode mais ser assumida por aqui", false],
-  ["a path that closed", null, "A confirmação pelo WhatsApp não está disponível agora", true],
-])("%s before the start leaves only what still works", async (_case, claim, title, reviewed) => {
-  start.mockResolvedValue({ status: "answered", claim });
+  ["a page that closed", { status: "closed", owner: false }, "Esta página não pode mais ser assumida por aqui", false],
+  ["a page this account already took", { status: "closed", owner: true }, "Página assumida", false],
+  ["a path that closed", { status: "answered", claim: null }, "A confirmação pelo WhatsApp não está disponível agora", true],
+])("%s before the start leaves only what still works", async (_case, result, title, reviewed) => {
+  start.mockResolvedValue(result);
   show(offered);
   await userEvent.click(screen.getByRole("button", { name: "Confirmar pelo WhatsApp" }));
   await waitFor(() => expect(screen.getByRole("heading", { name: title })).toHaveFocus());
@@ -89,7 +90,6 @@ test.each([
   arrange();
   start.mockResolvedValue({ status: "other_session" });
   show(offered);
-
   await userEvent.click(screen.getByRole("button", { name: "Confirmar pelo WhatsApp" }));
 
   expect(await screen.findByRole("heading", { name: heading })).toBeVisible();

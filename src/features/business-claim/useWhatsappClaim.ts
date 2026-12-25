@@ -86,6 +86,7 @@ export function useWhatsappClaim({ businessId, accountId, initial }: { businessI
     setCheck(undefined);
     setStartError(result.status === "error" ? result.message : undefined);
     if (result.status === "answered") setClaim(result.claim);
+    if (result.status === "closed") setClaim({ ...initial, owner: result.owner, claimable: false, numbers: [], request: null });
     if (result.status === "other_session") resume();
   });
   return { claim, session, resume, check, checkNow, start, starting, startError };

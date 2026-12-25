@@ -48,24 +48,14 @@ export async function submitBusinessClaim(businessId: string, _previous: Busines
   return { status: "submitted" };
 }
 
-/** A page that stopped accepting requests answers with its current state, so the screen drops what no longer works. */
-async function startOrRead(businessId: string) {
-  try {
-    return await businessClaims.startWhatsapp(businessId);
-  }
-  catch (error) {
-    if (error instanceof BusinessClaimError && (error.outcome === "not_claimable" || error.outcome === "owner")) return businessClaims.readWhatsapp(businessId);
-    throw error;
-  }
-}
-
 /** Opens the request that a message from the page's WhatsApp confirms; an open one is kept. `accountId` is the account the page was rendered for. */
 export async function startWhatsappClaim(businessId: string, accountId: string): Promise<WhatsappClaimStart> {
   if ((await getCurrentUser())?.uid !== accountId) return { status: "other_session" };
   try {
-    return { status: "answered", claim: await startOrRead(businessId) };
+    return { status: "answered", claim: await businessClaims.startWhatsapp(businessId) };
   }
   catch (error) {
+    if (error instanceof BusinessClaimError && (error.outcome === "not_claimable" || error.outcome === "owner")) return { status: "closed", owner: error.outcome === "owner" };
     return { status: "error", message: error instanceof BusinessClaimError ? error.message : "Não foi possível começar agora. Tente novamente em alguns minutos." };
   }
 }

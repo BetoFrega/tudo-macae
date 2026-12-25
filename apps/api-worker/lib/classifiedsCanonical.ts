@@ -9,6 +9,7 @@ import type { ClassifiedsWriteOperation } from "@tudomacae/classifieds-client/pr
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import { z } from "zod";
 import { createClassifiedsCapabilities } from "./classifiedsCapabilities";
+import { movedPagesOf } from "./movedPages";
 
 export const isClassifiedsCanonicalRoute = (path: string) => path.startsWith(canonicalLookupPrefix);
 
@@ -113,18 +114,10 @@ async function removedTargets(capabilities: Capabilities, operation: Classifieds
   return [{ kind: "profile", id: preview?.profileId ?? id }, ...(preview?.ads ?? []).map(ad => ({ kind: "ad" as const, id: ad.id }))];
 }
 
-/** Hiding and restoring do the same for the target and, for a Negócio, for its ads. */
-function moderatedTargets(operation: ClassifiedsWriteOperation, result: unknown): CanonicalTarget[] {
-  if (operation !== "moderation.hide" && operation !== "moderation.restore") return [];
-  const changed = z.object({ kind: z.enum(["business", "ad"]), id: z.string(), ads: z.array(z.string()) }).safeParse(result).data;
-  return changed ? [...(changed.kind === "business" ? [{ kind: "profile" as const, id: changed.id }] : []), ...changed.ads.map(id => ({ kind: "ad" as const, id }))] : [];
-}
-
-/** Trash and restore flip whether the profile and its ads exist publicly; either stored answer is stale. */
-function trashedTargets(operation: ClassifiedsWriteOperation, result: unknown): CanonicalTarget[] {
-  if (operation !== "profiles.trash" && operation !== "profiles.restore") return [];
-  const changed = z.object({ profileId: z.string(), ads: z.array(z.string()) }).safeParse(result).data;
-  return changed ? [{ kind: "profile", id: changed.profileId }, ...changed.ads.map(id => ({ kind: "ad" as const, id }))] : [];
+/** Trashing, hiding and restoring flip whether the profile and its ads exist publicly; either stored answer is stale. */
+function movedTargets(operation: ClassifiedsWriteOperation, result: unknown): CanonicalTarget[] {
+  const moved = movedPagesOf(operation)?.safeParse(result).data;
+  return moved ? [...(moved.profileId ? [{ kind: "profile" as const, id: moved.profileId }] : []), ...moved.ads.map(id => ({ kind: "ad" as const, id }))] : [];
 }
 
 /**
@@ -140,7 +133,7 @@ export function purgingCanonicalAnswers(capabilities: Capabilities, request: Req
     async write(operation, input) {
       const removed = await removedTargets(capabilities, operation, input);
       const result = await capabilities.write(operation, input);
-      const targets = [...removed, ...trashedTargets(operation, result), ...moderatedTargets(operation, result)];
+      const targets = [...removed, ...movedTargets(operation, result)];
       const purges = await Promise.allSettled(targets.map(target => cache.delete(new Request(new URL(canonicalLookupPath(target), request.url), { method: "GET" }))));
       const failed = purges.filter(purge => purge.status === "rejected").length;
       // The write already succeeded; a rejected purge only leaves that answer to expire.

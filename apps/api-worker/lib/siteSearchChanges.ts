@@ -9,6 +9,7 @@ import { z } from "zod";
 import { createClassifiedsCapabilities } from "./classifiedsCapabilities";
 import { createClassifiedsAdStores } from "./db/classifiedsAds";
 import { eventOrigin } from "./eventOrigin";
+import { movedPagesOf } from "./movedPages";
 
 // The writer's request id follows the change, so a write can be traced to its index update.
 const correlationId = z.string().min(1).max(128).optional();
@@ -43,8 +44,6 @@ const rebuildOperations = new Set<ClassifiedsWriteOperation>(["profiles.identity
   "categories.create", "categories.update", "categories.delete", "categories.seed",
   "subcategories.create", "subcategories.update", "subcategories.delete",
 ]);
-const trashResult = z.object({ profileId: z.string(), ads: z.array(z.string()) });
-const moderationResult = z.object({ kind: z.enum(["business", "ad"]), id: z.string(), ads: z.array(z.string()) });
 const queueBatch = 100;
 
 /** Ids a write names: in its input, or in its result when the write creates the entity. */
@@ -55,21 +54,11 @@ function namedIds(input: unknown, result: unknown) {
   return [...new Set(candidates.flatMap(value => (typeof value === "string" && value.trim() ? [value.trim()] : [])))];
 }
 
-function businessWithAds(id: string, ads: string[]): SiteSearchChange[] {
-  return [{ kind: "business", id }, ...ads.map(ad => ({ kind: "ad" as const, id: ad }))];
-}
-
 /** The search pages a committed write may have changed; reading each one's current state decides what happens to it. */
 export function searchChangesOf(operation: ClassifiedsWriteOperation, input: unknown, result: unknown): SiteSearchChange[] {
   if (rebuildOperations.has(operation)) return [{ kind: "all" }];
-  if (operation === "profiles.trash" || operation === "profiles.restore") {
-    const { profileId, ads } = trashResult.parse(result);
-    return businessWithAds(profileId, ads);
-  }
-  if (operation === "moderation.hide" || operation === "moderation.restore") {
-    const target = moderationResult.parse(result);
-    return target.kind === "ad" ? [{ kind: "ad", id: target.id }] : businessWithAds(target.id, target.ads);
-  }
+  const moved = movedPagesOf(operation)?.parse(result);
+  if (moved) return [...(moved.profileId ? [{ kind: "business" as const, id: moved.profileId }] : []), ...moved.ads.map(id => ({ kind: "ad" as const, id }))];
   const kind = businessOperations.has(operation) ? "business" : adOperations.has(operation) ? "ad" : undefined;
   return kind ? namedIds(input, result).map(id => ({ kind, id })) : [];
 }

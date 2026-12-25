@@ -79,21 +79,31 @@ async function adTarget(record: StoredRecord, tx: Transaction): Promise<Moderati
 }
 
 export function createClassifiedsModerationStore(persistence: ClassifiedsPersistence): ModerationStore {
+  /**
+   * The first page makes the commit fail when an ad of the Negócio changes. The others are pinned to its version
+   * outside the transaction, whose read limits would otherwise keep a Negócio with many ads from being hidden.
+   */
+  async function adsOf(tx: Transaction, profileId: string) {
+    const query = { kind: "ad" as const, profileId };
+    const first = await tx.page(query);
+    const rest = first.next ? (await allRecords(persistence, { ...query, after: first.next }, first.version)).items : [];
+    return [...first.items, ...rest].map(record => record.id);
+  }
   return {
-    async change({ kind, id }, decide) {
+    async change({ kind, id }, movesPages, decide) {
       const committed = await persistence.transact(null, async (tx) => {
-        const record = await tx.read(kind === "ad" ? "ad" : "profile", id);
+        const [record, ads] = await Promise.all([
+          tx.read(kind === "ad" ? "ad" : "profile", id),
+          !movesPages ? [] : kind === "ad" ? [id] : adsOf(tx, id),
+        ]);
         const target = record && (kind === "ad" ? await adTarget(record, tx) : businessTarget(record));
-        const change = decide(target);
+        const change = decide(target, ads);
         if (!record || !change) return null;
         const { moderation: _previous, ...body } = record.body;
         tx.put({ ...record, body: asBody(jsonValue({ ...body, ...(change.moderation ? { moderation: change.moderation } : {}) })) });
         return await recordModerationAudit(tx, change.audit);
       });
       return committed.value;
-    },
-    async adsOf(businessId) {
-      return (await allRecords(persistence, { kind: "ad", profileId: businessId })).items.map(record => record.id);
     },
   };
 }

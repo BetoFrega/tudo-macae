@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { createClassifiedsCapabilities, createClassifiedsPersistence } from "../classifieds";
 import { consumeSiteSearchChanges, publishingSearchChanges, searchChangesOf, type SiteSearchChange, type SiteSearchIndexWriter } from "../lib/siteSearchChanges";
-import { ad, adminActor, category, classifiedsDatabase, call, profile } from "./classifiedsRuntimeHarness";
+import { ad, adminActor, category, classifiedsDatabase, call, profile, save } from "./classifiedsRuntimeHarness";
 
 const subcategory = (id: string, categoryId: string, isActive = true) => ({ kind: "subcategory", id, namespace: categoryId, body: { name: id, slug: id, order: 1, isActive, categoryId } });
 const env = { WORKERS_ENVIRONMENT: "test" } as unknown as Env;
@@ -118,6 +118,31 @@ test.each([
   expect(index.remove).toHaveBeenLastCalledWith(["ad:paused"], expect.any(String));
   expect(index.retain).not.toHaveBeenCalled();
   vi.restoreAllMocks();
+});
+
+test("an Ad published while its Business is being hidden leaves the index with the others, past one page of Ads", async () => {
+  await seedCatalog();
+  const earlier = Array.from({ length: 30 }, (_, index) => `earlier-${index}`);
+  for (let start = 0; start < earlier.length; start += 10) await seed(...earlier.slice(start, start + 10).map(id => ad(id, "bakery")));
+  const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
+  let raced = false;
+  // The audit is read after the Ads and before the commit.
+  const racing: typeof persistence = { ...persistence, transact: (intent, decide) => persistence.transact(intent, tx => decide({ ...tx, read: async (kind, id, namespace) => {
+    if (kind === "audit" && !raced) {
+      raced = true;
+      await save(ad("late", "bakery"));
+    }
+    return tx.read(kind, id, namespace);
+  } })) };
+  const admin = createClassifiedsCapabilities({ persistence: racing, correlationId: "race", actor: adminActor, moderationReleased: async () => true });
+  const queue = fakeQueue();
+  await publishingSearchChanges(admin, queue, undefined, vi.fn()).write("moderation.hide", { kind: "business", id: "bakery", rule: "misleading", reason: "Golpe" });
+  expect(raced).toBe(true);
+  const { index, consume } = await consumer();
+  vi.spyOn(console, "info").mockImplementationOnce(() => {});
+  await consume(batchOf(...queue.sent).batch);
+  expect(index.upsert).not.toHaveBeenCalled();
+  expect(index.remove.mock.lastCall![0].toSorted()).toEqual(["business:bakery", "ad:listed", "ad:paused", "ad:late", ...earlier.map(id => `ad:${id}`)].toSorted());
 });
 
 test("the consumer indexes a page's full public content and removes pages no longer public", async () => {

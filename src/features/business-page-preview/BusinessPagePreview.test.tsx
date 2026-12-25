@@ -120,10 +120,10 @@ test("a page already published only offers to send the photo that is left, and s
   open();
   expect(screen.getByRole("heading", { name: "Sua página já está publicada" })).toBeVisible();
   expect(screen.queryByText(/ainda não está publicada/u)).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Continuar" })).toBeVisible();
+  screen.getByRole("button", { name: "Continuar" }).focus();
 
   window.localStorage.clear();
-  act(() => void window.dispatchEvent(new StorageEvent("storage")));
+  await act(async () => void window.dispatchEvent(new StorageEvent("storage")));
   expect(screen.getByRole("heading", { name: "Sua página já está publicada" })).toHaveFocus();
   expect(screen.getByRole("link", { name: "Mudar texto, contato ou foto" })).toHaveAttribute("href", "/minha-conta/perfis/profile/editar");
   expect(screen.queryByRole("button", { name: "Continuar" })).not.toBeInTheDocument();
@@ -135,6 +135,16 @@ test("erasing the photo left to send starts another page", async () => {
   await press("Apagar o que escrevi");
   await press("Apagar");
   expect(await screen.findByLabelText("Qual é o nome do seu negócio, ou o seu?")).toHaveValue("");
+});
+
+test("confirming to erase one draft keeps the one another tab started in its place", async () => {
+  window.localStorage.setItem("tudo-macae:page-draft:v1:novo", JSON.stringify({ id: "draft", title: "Bolos da Ana", photo: "data:image/jpeg;base64,", published: { profileId: "profile", revision: 1, uploadId: "upload" } }));
+  open();
+  await press("Apagar o que escrevi");
+  window.localStorage.setItem("tudo-macae:page-draft:v1:novo", JSON.stringify({ id: "other", title: "Padaria" }));
+  await press("Apagar");
+  expect(await screen.findByLabelText("Qual é o nome do seu negócio, ou o seu?")).toHaveValue("Padaria");
+  expect(window.localStorage.getItem("tudo-macae:page-draft:v1:novo")).toContain("Padaria");
 });
 
 test("erasing the answers returns to an empty first question, where a new name can be typed", async () => {

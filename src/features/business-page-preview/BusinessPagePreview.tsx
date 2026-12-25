@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import posthog from "posthog-js";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { businessPagePreviewEvent } from "@tudomacae/advertiser-identity/businessAnalytics";
 import { businessPagePreviewPublicationPath, type BusinessCreationSurface } from "@tudomacae/advertiser-identity/discovery";
 import { Button } from "@tudomacae/react-primitives/button";
@@ -10,7 +10,7 @@ import { useAuth } from "@/features/authentication/AuthContext";
 import { useLoginModal } from "@/features/authentication/LoginModalContext";
 import { DiscardDraft } from "@/features/business-claim/PageDraftForm";
 import { BeforePublishing } from "./BeforePublishing";
-import { CreatedPage } from "./CreatedPage";
+import { EditPublishedPage, PhotoActions, PublishedHeading } from "./CreatedPage";
 import { describePage } from "./FormingPage";
 import { isNamed, useNewPageDraft, type NewPageDraft } from "./newPageDraft";
 import { photoSentElsewhere, usePhotoDelivery } from "./photoDelivery";
@@ -117,7 +117,9 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
         : (
             <>
               {step === "pagina" && (
+                // A confirmation to erase left open must not outlive its draft.
                 <ReadyPage
+                  key={store.draft?.id}
                   store={store}
                   origin={origin}
                   publish={() => {
@@ -150,30 +152,33 @@ function PublishedPage({ profileId, remember, store, proceed }: { profileId: str
     // The router hides the page it leaves, and whoever comes back may be starting another one.
     return () => remember(undefined);
   }, [profileId, remember]);
-  if (!store.draft) return <CreatedPage id={profileId} />;
+  const heading = useRef<HTMLHeadingElement>(null);
   function discard() {
     remember(undefined);
     store.discard();
   }
-  return <PhotoLeftToSend draftId={store.draft.id ?? ""} proceed={proceed} discard={discard} />;
+  return (
+    <div className="space-y-4">
+      <PublishedHeading ref={heading} />
+      {store.draft
+        ? <PhotoLeftToSend key={store.draft.id} draftId={store.draft.id ?? ""} heading={heading} proceed={proceed} discard={discard} />
+        : <EditPublishedPage id={profileId} />}
+    </div>
+  );
 }
 
 /** The page exists and this browser still keeps the photo that did not reach it. */
-function PhotoLeftToSend({ draftId, proceed, discard }: { draftId: string; proceed: () => void; discard: () => void }) {
+function PhotoLeftToSend({ draftId, heading, proceed, discard }: { draftId: string; heading: RefObject<HTMLHeadingElement | null>; proceed: () => void; discard: () => void }) {
   const { state, act } = usePhotoDelivery(draftId);
+  if (state === "elsewhere") return <p role="status">{photoSentElsewhere}</p>;
+  if (state === "checking") return null;
   return (
-    <div className="space-y-4">
-      <h1 className="text-3xl font-semibold tracking-tight">Sua página já está publicada</h1>
-      {state === "elsewhere" && <p role="status">{photoSentElsewhere}</p>}
-      {state === "idle" && (
-        <>
-          <p>Falta enviar a sua foto, que continua guardada neste aparelho.</p>
-          <div className="flex flex-wrap gap-3">
-            <Button type="button" wrap className="min-h-11" onClick={proceed}>Continuar</Button>
-            <DiscardDraft description="A foto e as respostas saem deste aparelho. A página publicada não muda." discard={() => void act(discard)} />
-          </div>
-        </>
-      )}
-    </div>
+    <>
+      <p>Falta enviar a sua foto, que continua guardada neste aparelho.</p>
+      <PhotoActions heading={heading}>
+        <Button type="button" wrap className="min-h-11" onClick={proceed}>Continuar</Button>
+        <DiscardDraft description="A foto e as respostas saem deste aparelho. A página publicada não muda." discard={() => void act(discard)} />
+      </PhotoActions>
+    </>
   );
 }

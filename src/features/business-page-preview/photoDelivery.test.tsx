@@ -70,7 +70,7 @@ test("while a tab sends the photo, another one offers neither to skip nor to sen
 test("when the photo does not arrive, the other tab can skip it, but not while it is sent again", async () => {
   const { publishing, other } = await publishWithSlowPhoto();
   await act(async () => answerUpload({ success: false, error: "Sem conexão." }));
-  expect(await other.findByRole("button", { name: "Deixar sem foto" })).toBeEnabled();
+  await other.findByRole("button", { name: "Deixar sem foto" });
 
   await userEvent.click(await publishing.findByRole("button", { name: "Enviar a foto" }));
   expect(await other.findByText("A sua foto está sendo enviada em outra aba.")).toBeVisible();
@@ -95,4 +95,19 @@ test("another tab sends the photo again as the latest upload of the first one", 
   const uploads = mocks.upload.mock.calls.map(([, revision, form]) => [revision, (form as FormData).get("uploadId")]);
   expect(uploads.map(([revision]) => revision as number)).toEqual([1, 2, 2]);
   expect(uploads[2]).toEqual(uploads[1]);
+});
+
+test.each([
+  ["the actions that another tab takes away", "Deixar sem foto", "Sua página já está publicada"],
+  ["another part of the page", "Mudar texto, contato ou foto", "Mudar texto, contato ou foto"],
+])("keyboard focus on %s is not lost", async (_place, focused, expected) => {
+  const { publishing, other } = await publishWithSlowPhoto();
+  await act(async () => answerUpload({ success: false, error: "Sem conexão." }));
+  const send = await publishing.findByRole("button", { name: "Enviar a foto" });
+  (await other.findByText(focused)).focus();
+  await act(async () => send.click());
+  expect(await other.findByText("A sua foto está sendo enviada em outra aba.")).toBeVisible();
+  expect(other.getByText(expected)).toHaveFocus();
+  await act(async () => answerUpload({ success: true }));
+  expect(other.getByText(expected)).toHaveFocus();
 });

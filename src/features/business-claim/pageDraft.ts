@@ -119,11 +119,12 @@ export function usePageDraft<Draft extends PageDraft = PageDraft>(businessId: st
     setPreparingPhoto(false);
     setPhotoError(undefined);
   }
+  /** Shows what `latest` reads, for a change this tab was not told about yet. */
+  const refresh = () => listeners.forEach(listener => listener());
   return {
     draft,
     latest,
-    /** Shows what `latest` reads, for a change this tab was not told about yet. */
-    refresh: () => listeners.forEach(listener => listener()),
+    refresh,
     stored,
     preparingPhoto,
     photoError,
@@ -159,9 +160,12 @@ export function usePageDraft<Draft extends PageDraft = PageDraft>(businessId: st
       startPhotoChoice();
       change({ photo: undefined, photoChoice: crypto.randomUUID() } as Partial<Draft>);
     },
+    /** Erases the draft on screen. One that another tab started in its place stays, and is shown. */
     discard() {
       startPhotoChoice();
-      discardPageDraft(businessId);
+      const kept = latest();
+      if (draft && kept && kept.id !== draft.id) refresh();
+      else discardPageDraft(businessId);
     },
   };
 }

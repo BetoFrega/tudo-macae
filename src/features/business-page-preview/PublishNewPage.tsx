@@ -44,24 +44,24 @@ function KeptPage(props: PublishNewPageProps) {
   const { published, photo } = draft;
   // Each draft starts its own form.
   if (!published) return <PublicationForm key={draft.id} {...props} draft={draft} answersToPublish={answersToPublish} publish={publish} />;
-  if (!photo) return <CreatedPage id={published.profileId} notice={notice} />;
   return (
-    <PageWithoutPhoto
+    <PublishedPage
       key={draft.id}
       draftId={draft.id}
       profileId={published.profileId}
-      notice={notice ?? "Falta enviar a sua foto."}
-      send={() => sendPhoto(draft, published)}
-      skip={() => finish(draft, published)}
+      notice={notice}
+      photo={photo ? { send: () => sendPhoto(draft, published), skip: () => finish(draft, published) } : undefined}
     />
   );
 }
 
-function PageWithoutPhoto({ draftId, profileId, notice, send, skip }: { draftId: string; profileId: string; notice: string; send: () => Promise<void>; skip: () => void }) {
+/** Stays the same element until another draft starts, so a change made by another tab does not move the focus. */
+function PublishedPage({ draftId, profileId, notice, photo }: { draftId: string; profileId: string; notice: string | undefined; photo: { send: () => Promise<void>; skip: () => void } | undefined }) {
   const delivery = usePhotoDelivery(draftId);
+  if (!photo) return <CreatedPage id={profileId} notice={notice} />;
   if (delivery.state === "checking") return <CreatedPage id={profileId} />;
   if (delivery.state === "elsewhere") return <CreatedPage id={profileId} notice={photoSentElsewhere} />;
-  return <CreatedPage id={profileId} notice={notice} photo={{ send: () => delivery.act(send), skip: () => void delivery.act(skip) }} />;
+  return <CreatedPage id={profileId} notice={notice ?? "Falta enviar a sua foto."} photo={{ send: () => delivery.act(photo.send), skip: () => void delivery.act(photo.skip) }} />;
 }
 
 function keptContact(draft: NewPageDraft) {

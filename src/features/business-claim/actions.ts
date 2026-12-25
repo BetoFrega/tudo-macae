@@ -24,7 +24,7 @@ type ClaimFailure = Extract<BusinessClaimFormState, { status: "error" }>;
 
 function failure(error: unknown): ClaimFailure {
   if (error instanceof BusinessClaimError) return { status: "error", message: error.message, fieldErrors: error.fieldErrors };
-  return { status: "error", message: unavailable, fieldErrors: {} };
+  return { status: "error", message: unavailable, fieldErrors: {}, uncertain: true };
 }
 
 /** The account comes from the session; the Worker records its verified e-mail with the claim. */

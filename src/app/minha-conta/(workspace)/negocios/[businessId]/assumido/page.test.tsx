@@ -46,7 +46,7 @@ test("the next steps do not wait for the answer about the draft", async () => {
   expect(screen.queryByRole("link", { name: "Revisar e publicar o que escrevi" })).not.toBeInTheDocument();
 });
 
-test("the draft arrives without taking the focus from the link in use", async () => {
+test("the draft is announced where the search was, without taking the focus from the link in use", async () => {
   keepDraft();
   let answer = (_: Response) => {};
   vi.stubGlobal("fetch", () => new Promise<Response>((resolve) => {
@@ -55,10 +55,14 @@ test("the draft arrives without taking the focus from the link in use", async ()
   render(await page());
   const link = screen.getByRole("link", { name: "Conferir as informações" });
   act(() => link.focus());
+  const status = screen.getByRole("status");
+  expect(status).toHaveTextContent("Procurando o que você escreveu antes do pedido…");
   await act(async () => answer(Response.json({ request: 7 })));
 
   expect(await screen.findByRole("link", { name: "Revisar e publicar o que escrevi" })).toBeVisible();
   expect(link).toHaveFocus();
+  expect(status).toBeInTheDocument();
+  expect(status).toHaveTextContent("O que você escreveu antes do pedido está guardado. Ainda não está na página.");
 });
 
 test("a draft of another request is not offered", async () => {

@@ -37,12 +37,13 @@ async function withSmallerPhotos(form: FormData, files: File[]) {
  * Sends from the submit event because React empties a form submitted through its `action`, and a refused claim must keep what was typed.
  * A photo claim first checks the count and shrinks the photos in the browser.
  */
-function useClaimSubmission(businessId: string) {
+function useClaimSubmission(businessId: string, operationId: string) {
   const [state, action, pending] = useActionState(async (previous: BusinessClaimFormState, form: FormData) => {
-    const keepDraftWith = takeDraftToSend(businessId);
+    const draft = takeDraftToSend(businessId, operationId);
     const next = await submitBusinessClaim(businessId, previous, form);
     // Here, because the page refreshed by the request replaces this form before it could run an effect.
-    if (next.status === "submitted" && next.request !== null) keepDraftWith(next.request);
+    if (next.status === "submitted" && next.request !== null) draft.keepWith(next.request);
+    if (next.status === "error" && !next.uncertain) draft.refused();
     return next;
   }, initial);
   const [photoError, setPhotoError] = useState<string>();
@@ -134,7 +135,7 @@ function PhotosField({ error, describe }: { error: string | undefined; describe:
 
 /** `operationId` is fixed per rendered form, so a repeated send replays the same claim. Photos appear only while their release is on. */
 export function BusinessClaimForm({ businessId, operationId, photosEnabled = false }: { businessId: string; operationId: string; photosEnabled?: boolean }) {
-  const { state, action, submitCnpj, submitPhotos, errors, busy } = useClaimSubmission(businessId);
+  const { state, action, submitCnpj, submitPhotos, errors, busy } = useClaimSubmission(businessId, operationId);
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (state.status === "error") formRef.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();

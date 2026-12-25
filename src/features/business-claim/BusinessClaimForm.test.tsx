@@ -55,6 +55,25 @@ test("a form that met a request opened by another one leaves the draft of this b
   expect(window.localStorage.getItem("tudo-macae:page-draft:v1:business")).toBe(kept);
 });
 
+test.each([
+  ["lost, the repeated send takes the draft of the first one", { uncertain: true }, "Cafés"],
+  ["a refusal, the next send takes the draft of its own moment", {}, "Bolos"],
+])("when the first answer is %s", async (_, answer, sent) => {
+  const operationId = `op-${sent}`;
+  submit.mockResolvedValueOnce({ status: "error", message: "Não foi possível enviar agora.", fieldErrors: {}, ...answer }).mockResolvedValueOnce({ status: "submitted", request: 9 });
+  window.localStorage.clear();
+  window.localStorage.setItem("tudo-macae:page-draft:v1:business", JSON.stringify({ description: "Cafés" }));
+  render(<BusinessClaimForm businessId="business" operationId={operationId} />);
+  await userEvent.click(screen.getByRole("button", { name: "Enviar pedido" }));
+  await screen.findByRole("alert");
+  window.localStorage.setItem("tudo-macae:page-draft:v1:business", JSON.stringify({ description: "Bolos" }));
+  await userEvent.click(screen.getByRole("button", { name: "Enviar pedido" }));
+
+  await screen.findByRole("status");
+  expect(window.localStorage.getItem("tudo-macae:page-draft:v1:business:9")).toBe(JSON.stringify({ description: sent }));
+  expect(window.localStorage).toHaveLength(sent === "Cafés" ? 2 : 1);
+});
+
 test("without a CNPJ, the claimant chooses photos and the form sends them instead", async () => {
   submit.mockResolvedValueOnce({ status: "submitted", request: 7 });
   render(<BusinessClaimForm businessId="business" operationId="op-1" photosEnabled />);

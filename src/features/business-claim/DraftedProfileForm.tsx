@@ -9,6 +9,7 @@ import { discardSentDraft, saveSentDraft, type PageDraft } from "./pageDraft";
 import { unconfirmedDraftMessage, useOpeningDraft } from "./useOpeningDraft";
 
 type ProfileFormProps = ComponentProps<typeof AdvertiserProfileForm>;
+type OwnedProfileFormProps = ProfileFormProps & { profileId: string; initialData: EditedProfile };
 type EditedProfile = NonNullable<ProfileFormProps["initialData"]>;
 
 function chosenPhoto(preview: string) {
@@ -22,19 +23,38 @@ function withDraft(profile: EditedProfile, { description, contacts }: PageDraft)
 
 function OpeningNotice({ erased, unconfirmed, status }: { erased: boolean; unconfirmed: boolean; status: RefObject<HTMLParagraphElement | null> }) {
   if (erased) return <p ref={status} role="status" tabIndex={-1}>Apagamos o que você escreveu antes do pedido. O formulário mostra o que está na página hoje.</p>;
-  if (unconfirmed) return <p role="status">{unconfirmedDraftMessage}</p>;
+  if (unconfirmed) return <p>{unconfirmedDraftMessage}</p>;
   return null;
 }
 
+/** Stays on the screen through every answer, so screen readers announce with what the form opened. */
+function OpeningStatus({ checking, draft, unconfirmed }: ReturnType<typeof useOpeningDraft>) {
+  return (
+    <p role="status" className={checking ? "mx-auto max-w-lg" : "sr-only"}>
+      {checking && "Abrindo o que você escreveu antes do pedido…"}
+      {draft && "O formulário abriu com o que você escreveu."}
+      {unconfirmed && "O formulário abriu com o que está na página, sem o que você escreveu."}
+    </p>
+  );
+}
+
 /** The owner's edit form, filled with the draft this browser kept for the approved request. Only saving the form publishes the draft: the text leaves the browser once saved, the photo once uploaded. */
-export function DraftedProfileForm({ profileId, initialData, ...form }: ProfileFormProps & { profileId: string; initialData: EditedProfile }) {
-  const { draft, checking, unconfirmed, forget } = useOpeningDraft(profileId);
+export function DraftedProfileForm(props: OwnedProfileFormProps) {
+  const opening = useOpeningDraft(props.profileId);
+  return (
+    <>
+      <OpeningStatus {...opening} />
+      {!opening.checking && <OpenedProfileForm {...props} opening={opening} />}
+    </>
+  );
+}
+
+function OpenedProfileForm({ profileId, initialData, opening: { draft, unconfirmed, forget }, ...form }: OwnedProfileFormProps & { opening: ReturnType<typeof useOpeningDraft> }) {
   const [saved, setSaved] = useState(false);
   const [erased, setErased] = useState(false);
   const published = useRef(false);
   const status = useRef<HTMLParagraphElement>(null);
   const photo = draft?.photo ? chosenPhoto(draft.photo) : undefined;
-  if (checking) return <p role="status" className="mx-auto max-w-lg">Abrindo o que você escreveu antes do pedido…</p>;
   if (!draft) {
     return (
       <AdvertiserProfileForm key="page" {...form} profileId={profileId} initialData={initialData}>

@@ -11,14 +11,22 @@ export function ClaimedBusinessSteps({ business }: { business: { id: string; tit
   const editPath = `/minha-conta/perfis/${business.id}/editar`;
   return (
     <>
-      {checking && <p role="status" className="mt-6">Procurando o que você escreveu antes do pedido…</p>}
-      {unconfirmed && <p role="status" className="mt-6">{unconfirmedDraftMessage}</p>}
-      {draft && (
-        <section
-          aria-label="O que você escreveu"
-          className="mt-6 rounded-lg border border-border p-4"
+      <section {...(draft ? { "aria-label": "O que você escreveu", "className": "mt-6 rounded-lg border border-border p-4" } : {})}>
+        {/* The same region through every answer: screen readers announce a change in it, not a region that arrives with its text. */}
+        <p
+          role="status"
+          className={draft
+            ? "text-lg/8"
+            : `
+              mt-6
+              empty:mt-0
+            `}
         >
-          <p className="text-lg/8">O que você escreveu antes do pedido está guardado. Ainda não está na página.</p>
+          {checking && "Procurando o que você escreveu antes do pedido…"}
+          {unconfirmed && unconfirmedDraftMessage}
+          {draft && "O que você escreveu antes do pedido está guardado. Ainda não está na página."}
+        </p>
+        {draft && (
           <Button
             asChild
             wrap
@@ -29,8 +37,8 @@ export function ClaimedBusinessSteps({ business }: { business: { id: string; tit
           >
             <Link href={editPath}>Revisar e publicar o que escrevi</Link>
           </Button>
-        </section>
-      )}
+        )}
+      </section>
       <p className="mt-4 text-lg/8 text-muted-foreground">
         A página continua no catálogo com as informações de antes. Confira se estão certas e publique um anúncio para aparecer também nos Classificados.
       </p>

@@ -115,9 +115,14 @@ test.each([
 
 test("with drafts of two requests, the form opens with the one of the approved request", async () => {
   window.localStorage.setItem("tudo-macae:page-draft:v1:business:8", JSON.stringify({ description: "De outra pessoa" }));
-  await open();
+  const opened = open();
+  const status = screen.getByRole("status");
+  expect(status).toHaveTextContent("Abrindo o que você escreveu antes do pedido…");
+  await opened;
 
   expect(description()).toHaveValue("Cafés e bolos");
+  expect(status).toBeInTheDocument();
+  expect(status).toHaveTextContent("O formulário abriu com o que você escreveu.");
 });
 
 test("a draft of another request stays out of the form and in the browser", async () => {

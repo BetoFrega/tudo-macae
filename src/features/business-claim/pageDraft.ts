@@ -108,22 +108,34 @@ function discardDraft(slot: string) {
 
 /**
  * Moves `serialized`, read from `from`, unless `to` already holds a draft. What was written in `from` since then stays there.
- * A stored draft leaves `from` only once `to` is stored too, so a browser without room for the second copy loses nothing.
+ * The draft leaves `from` only once `to` is stored, so a browser without room for the second copy loses nothing.
  */
 function moveDraft(from: string, to: string, serialized: string | null) {
   if (serialized === null || readSerialized(to) !== null) return;
-  if (!store(to, serialized)) {
-    if (!unstored.has(from)) return;
-    unstored.set(to, serialized);
-  }
+  if (!store(to, serialized)) return;
   if (readSerialized(from) === serialized) discardDraft(from);
   listeners.forEach(listener => listener());
 }
 
-/** Called when a request starts to be sent. Returns how to keep the draft of that moment with the request once it is confirmed: that draft leaves the preview, which starts over for whoever writes next. */
-export function takeDraftToSend(businessId: string) {
-  const serialized = readSerialized(businessId);
-  return (request: number) => moveDraft(businessId, sentSlot(businessId, request), serialized);
+/** The draft each submission left with, while its answer is unknown: the first send may have opened the request, so a repeated one brings the same draft. */
+const unanswered = new Map<string, string | null>();
+
+/** Called when a request starts to be sent, with the submission it repeats or starts. */
+export function takeDraftToSend(businessId: string, operationId: string) {
+  const repeated = unanswered.has(operationId);
+  const serialized = repeated ? unanswered.get(operationId) ?? null : readSerialized(businessId);
+  unanswered.set(operationId, serialized);
+  return {
+    /** The draft leaves the preview, which starts over for whoever writes next. */
+    keepWith(request: number) {
+      unanswered.delete(operationId);
+      moveDraft(businessId, sentSlot(businessId, request), serialized);
+    },
+    /** This send opened no request; an earlier one without an answer still may have. */
+    refused() {
+      if (!repeated) unanswered.delete(operationId);
+    },
+  };
 }
 
 /** Gives the draft of a refused request back to the preview, so it can go with the next one. */

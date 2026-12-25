@@ -4,7 +4,8 @@ export type BusinessClaimFormState =
   | { status: "idle" }
   /** `request` is null when this form met a request another submission had opened, whose draft is not the one kept here. */
   | { status: "submitted"; request: number | null }
-  | { status: "error"; message: string; fieldErrors: BusinessClaimFieldErrors };
+  /** `uncertain` when the answer was lost and the request may have been opened. */
+  | { status: "error"; message: string; fieldErrors: BusinessClaimFieldErrors; uncertain?: true };
 
 export type BusinessClaimReviewState =
   | { status: "idle" }

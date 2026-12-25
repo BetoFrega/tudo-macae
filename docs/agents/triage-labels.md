@@ -53,9 +53,9 @@ manager completes the body and restores `ready-for-agent`.
 A requirement nobody asked for delays the delivery and spends Beto Frega's time. Every
 acceptance criterion or activation condition that demands a manual step, a person's
 check or a specific tool or device links its origin: a repository guide, a decision by
-Beto Frega or a law. This covers the product manager's issues and the
-conditions product engineering adds while building, in pull requests, follow-up issues
-and flag checklists.
+Beto Frega or a law. This covers the product manager's issues and the conditions
+product engineering adds while building, in pull requests, follow-up issues and flag
+checklists.
 
 Before starting an issue, and before adding a condition, compare each one with the
 guides for its subject and with his recorded decisions. A requirement that contradicts
@@ -68,8 +68,10 @@ them, or a manual step without an origin, does not hold the delivery:
 
 A verified defect can still hold activation: link its issue.
 
-A criterion that describes behavior, such as "works with a screen reader", is met by
-the automated checks in [Accessibility](../../ACCESSIBILITY.md#verification-matrix).
+Verify an accessibility criterion, such as "works with a screen reader", through the
+[verification matrix](../../ACCESSIBILITY.md#verification-matrix). Automated checks are
+the default evidence; record what they covered and the gaps. A missing manual
+inspection alone does not hold the delivery.
 
 ### Origin check
 

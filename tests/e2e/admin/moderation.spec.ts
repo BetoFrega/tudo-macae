@@ -1,9 +1,11 @@
 import type { Page, TestInfo } from "@playwright/test";
 import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPresentation";
+import { moderationRules } from "@tudomacae/advertiser-identity/moderation";
 import { expect, test } from "../_helpers/fixtures";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { installUserSession, signInVerified } from "../_helpers/auth/helpers/authentication";
 import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
+import { expectTextWhole } from "../_helpers/expectTextWhole";
 import { expectSelectListFits } from "../_helpers/expectSelectListFits";
 import { showAdministratorMail } from "../_helpers/business/administratorMail";
 import { setLocalFlag } from "../_helpers/flagship";
@@ -14,20 +16,29 @@ async function capture(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
 }
 
-/** Chosen by keyboard, the longest rule is whole inside its field, which gets the focus back. */
+/** Goes from the first rule to the longest by keyboard; the field then shows it whole and has the focus. */
 async function expectLongestRuleFits(page: Page) {
-  const longest = "Oferta que não é real ou não é de interesse de Macaé e região";
+  const rules = Object.values(moderationRules);
+  const longest = rules.reduce((longer, rule) => rule.length > longer.length ? rule : longer);
   const field = pageObject(page).getByRole("combobox", { name: "Regra" });
-  await field.press("Enter");
-  await pageObject(page).getByRole("option", { name: longest }).press("Enter");
+  const option = (name: string) => pageObject(page).getByRole("option", { name, exact: true });
+  await field.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Home");
+  await expect(option(rules[0]!)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(field).toHaveText(rules[0]!);
+  await expect(field).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(option(rules[0]!)).toBeFocused();
+  for (const rule of rules.slice(1, rules.indexOf(longest) + 1)) {
+    await page.keyboard.press("ArrowDown");
+    await expect(option(rule)).toBeFocused();
+  }
+  await page.keyboard.press("Enter");
   await expect(field).toBeFocused();
   await expect(field).toHaveText(longest);
-  await expect.poll(() => field.locator("[data-slot=select-value]").evaluate((value) => {
-    const box = value.getBoundingClientRect();
-    const text = document.createRange();
-    text.selectNodeContents(value);
-    return [...text.getClientRects()].every(line => line.left >= box.left && line.right <= box.right && line.top >= box.top && line.bottom <= box.bottom);
-  }), "whole rule inside the field").toBe(true);
+  await expectTextWhole(field);
 }
 
 async function decide(page: Page, reason: string, decision: string, confirmation: string) {
@@ -59,7 +70,8 @@ test("administrador oculta um Negócio, o dono pede revisão e o administrador r
     await installUserSession(adminPage, adminUserCredentials);
     await adminPage.goto(`/admin/anuncios/${adFixture.id}`);
     await expect(pageObject(adminPage).getByRole("button", { name: "Ocultar anúncio" })).toBeVisible();
-    await expectEnlargedTextFits(adminPage, [320, 390]);
+    const profileLink = pageObject(adminPage).getByRole("link", { name: adProfileFixture.title, exact: true });
+    await expectEnlargedTextFits(adminPage, [320, 390], () => expectTextWhole(profileLink));
 
     await adminPage.goto(`/admin/perfis/${adProfileFixture.id}`);
     const rule = await waitForHydration(pageObject(adminPage).getByRole("combobox", { name: "Regra" }));

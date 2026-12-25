@@ -142,7 +142,7 @@ async function CachedContent({ adId }: { adId: string }) {
           md:col-span-2
         `}
         >
-          <h1 className="text-3xl font-bold">{ad.title}</h1>
+          <h1 className="text-3xl font-bold wrap-anywhere">{ad.title}</h1>
           <div className="flex flex-wrap items-center gap-2">
             <CategoryBadge category={category} />
             <SubcategoryBadge category={category} subcategory={subcategory} />
@@ -202,7 +202,8 @@ async function CachedContent({ adId }: { adId: string }) {
 
           <div className="prose max-w-none prose-slate">
             <p className={`
-              leading-relaxed whitespace-pre-wrap text-muted-foreground
+              leading-relaxed wrap-anywhere whitespace-pre-wrap
+              text-muted-foreground
             `}
             >
               {presentAdText(ad.text)}
@@ -240,7 +241,8 @@ function CategoryBadge({ category }: Pick<AdTaxonomyProps, "category">) {
         >
           <Badge
             className={`
-              cursor-pointer transition-colors
+              max-w-full cursor-pointer wrap-anywhere whitespace-normal
+              transition-colors
               hover:bg-primary/80
             `}
           >
@@ -249,7 +251,7 @@ function CategoryBadge({ category }: Pick<AdTaxonomyProps, "category">) {
         </Link>
       )
     : (
-        <Badge>
+        <Badge className="max-w-full wrap-anywhere whitespace-normal">
           {category?.name || "Sem categoria"}
         </Badge>
       );
@@ -265,7 +267,8 @@ function SubcategoryBadge({ category, subcategory }: AdTaxonomyProps) {
           <Badge
             variant="outline"
             className={`
-              cursor-pointer transition-colors
+              max-w-full cursor-pointer wrap-anywhere whitespace-normal
+              transition-colors
               hover:bg-accent hover:text-accent-foreground
             `}
           >
@@ -274,7 +277,10 @@ function SubcategoryBadge({ category, subcategory }: AdTaxonomyProps) {
         </Link>
       )
     : (
-        <Badge variant="outline">
+        <Badge
+          variant="outline"
+          className="max-w-full wrap-anywhere whitespace-normal"
+        >
           {subcategory?.name || "Sem subcategoria"}
         </Badge>
       );

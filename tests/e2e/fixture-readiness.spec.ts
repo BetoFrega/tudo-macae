@@ -21,5 +21,5 @@ test("Salvar subcategoria espera o formulário fechar após confirmação do ser
   const sidebar = new UserSidebar(page);
   const categories = new AdminCategoriesPage(page, sidebar, new AdminDashboardPage(page, sidebar));
   await categories.saveSubcategory();
-  expect(await pageObject(page).locator("body").filter({ visible: true }).getAttribute("data-saved")).toBe("yes");
+  expect(await pageObject(page).locator("body").getAttribute("data-saved")).toBe("yes");
 });

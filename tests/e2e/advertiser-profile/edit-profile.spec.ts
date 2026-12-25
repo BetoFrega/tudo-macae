@@ -61,8 +61,8 @@ test.describe("Edit Advertiser Profile", () => {
     await page.locator("input[type=\"file\"]").setInputFiles({ name: "profile.png", mimeType: "image/png", buffer: makePng(48, 32) });
     await profilePage.save();
     await expect(page).toHaveURL(/\/minha-conta\/perfis$/);
-    await expect(pageObject(page).getByRole("heading", { name: newTitle, exact: true }).filter({ visible: true })).toBeVisible();
-    await expect(pageObject(page).getByText(newDescription, { exact: true }).filter({ visible: true })).toBeVisible();
+    await expect(pageObject(page).getByRole("heading", { name: newTitle, exact: true })).toBeVisible();
+    await expect(pageObject(page).getByText(newDescription, { exact: true })).toBeVisible();
     const businessCard = pageObject(page).getByRole("article", { name: newTitle });
     const photo = businessCard.getByRole("img", { name: newTitle, exact: true });
     await expect(photo).toBeVisible();
@@ -126,7 +126,7 @@ test.describe("Edit Advertiser Profile", () => {
       const emptyAds = pageObject(visitor).getByRole("region", {
         name: `Quer anunciar em ${categoryFixture.subcategory.name}?`,
         exact: true,
-      }).filter({ visible: true });
+      });
       await expect(emptyAds).toBeVisible();
       expect((await businesses.boundingBox())!.y).toBeLessThan((await emptyAds.boundingBox())!.y);
       const card = categories.businessCard(categoryFixture.subcategory.name, adProfileFixture.title);
@@ -192,7 +192,7 @@ test.describe("Edit Advertiser Profile", () => {
     await expect(storeCategoriesPage.businessHeading(categoryFixture.subcategory.name)).toBeVisible();
     await expect(storeCategoriesPage.businessCards(categoryFixture.subcategory.name)).toHaveCount(6);
     await expect(businesses.getByRole("heading", { name: new RegExp(`^${title}`) })).not.toHaveCount(0);
-    const adCard = pageObject(page).locator("[data-slot=\"card\"]").filter({ visible: true }).filter({ has: pageObject(page).getByRole("heading", { name: adFixture.title, exact: true }).filter({ visible: true }) });
+    const adCard = pageObject(page).locator("[data-slot=\"card\"]").filter({ has: pageObject(page).getByRole("heading", { name: adFixture.title, exact: true }) });
     await expect(adCard).toBeVisible();
     expect((await businesses.boundingBox())!.y).toBeGreaterThanOrEqual((await adCard.boundingBox())!.y + (await adCard.boundingBox())!.height);
   });

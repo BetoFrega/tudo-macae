@@ -76,3 +76,9 @@ export function createOfferEvents(dependencies: {
     dependencies.waitUntil(delivery);
   };
 }
+
+/** Marks the events of admin and editor accounts, which PostHog's internal-user filter excludes. */
+export function actorOfferEvents(actor: { admin: boolean; editor: boolean } | undefined, record: ((event: OfferEvent) => void) | undefined) {
+  const internal = actor?.admin === true || actor?.editor === true ? { internalActor: true } : {};
+  return (event: OfferEvent) => record?.({ ...event, ...internal });
+}

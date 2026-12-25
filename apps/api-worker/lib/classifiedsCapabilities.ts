@@ -18,7 +18,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createClassifiedsAds } from "./classifiedsAds";
 import { decidedOnce } from "./flagRelease";
-import type { OfferEvent } from "./offerEvents";
+import { actorOfferEvents, type OfferEvent } from "./offerEvents";
 import type { ClassifiedsPhotos } from "./classifiedsPhotoHttp";
 import supportedIcons from "./supportedIcons.json";
 import { slugify } from "@tudomacae/text-normalization/slugify";
@@ -49,16 +49,11 @@ const businessList = z.object({
   namePrefix: z.string().max(100).optional(), categoryId: z.string().min(1).optional(), cursor: z.string().max(4096).optional(), limit: z.number().int().optional(),
   activityArea: z.object({ categoryId: z.string().min(1), subcategoryId: z.string().min(1) }).optional(),
 });
+const businessByName = z.object({ name: z.string().max(100) });
 const businessPreview = z.object({ categoryId: z.string(), civilDate: z.string() });
 const ownedIds = z.object({ ids: z.array(z.string().min(1).max(128)).max(100) });
 const fields = z.record(z.string(), z.unknown());
 const icons = new Set(supportedIcons);
-
-/** Marks the events of admin and editor accounts, which PostHog's internal-user filter excludes. */
-function actorOfferEvents(actor: ClassifiedsActor | undefined, record: ((event: OfferEvent) => void) | undefined) {
-  const internal = actor?.admin === true || actor?.editor === true ? { internalActor: true } : {};
-  return (event: OfferEvent) => record?.({ ...event, ...internal });
-}
 
 /** Only verified actors enter this composition: HTTP authentication builds them, and `syntheticJourney.ts` holds the one fixed actor. */
 export function createClassifiedsCapabilities(dependencies: {
@@ -176,6 +171,10 @@ export function createClassifiedsCapabilities(dependencies: {
     "business.preview": (input) => {
       const query = businessPreview.parse(input);
       return snapshot(read => read.previewCategory(query));
+    },
+    "business.claimableByName": (input) => {
+      const query = businessByName.parse(input);
+      return snapshot(read => read.findClaimableByName(query));
     },
     "business.areas": () => snapshot(read => read.listRepresentedActivityAreas()),
     "business.assessOwned": async input => business.assessMany(await ownedProfiles(input)),

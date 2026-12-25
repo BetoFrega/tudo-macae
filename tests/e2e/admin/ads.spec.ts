@@ -5,7 +5,7 @@ import { click, waitForHydration } from "../_helpers/click";
 
 async function deleteWithReason(page: Page) {
   const visible = pageObject(page);
-  await click(await waitForHydration(visible.getByRole("button", { name: "Excluir", exact: true }).filter({ visible: true })));
+  await click(await waitForHydration(visible.getByRole("button", { name: "Excluir", exact: true })));
   const dialog = visible.getByRole("dialog");
   await click(dialog.getByRole("button", { name: "Excluir", exact: true }));
   await dialog.getByLabel("Motivo", { exact: true }).fill("Oferta repetida.");

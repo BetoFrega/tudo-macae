@@ -22,7 +22,7 @@ test.describe("User Registration", () => {
       );
 
       await expect(
-        pageObject(page).getByRole("button", { name: "Minha Conta" }).filter({ visible: true }),
+        pageObject(page).getByRole("button", { name: "Minha Conta" }),
       ).toBeVisible();
       await expect(page).toHaveURL(/\/minha-conta\/perfis\/novo\?origem=catalogo&entrada=home$/u);
       await expect(pageObject(page).getByRole("heading", { name: "Criar negócio", exact: true })).toBeVisible();
@@ -31,9 +31,9 @@ test.describe("User Registration", () => {
     await test.step("Verificar que cadastro não cria perfil de anunciante automaticamente", async () => {
       await page.goto("/minha-conta/perfis");
       await expect(
-        pageObject(page).getByText("Você ainda não tem nenhum cadastro. Crie seu negócio ou perfil pessoal para publicar anúncios.", { exact: true }).filter({ visible: true }),
+        pageObject(page).getByText("Você ainda não tem nenhum cadastro. Crie seu negócio ou perfil pessoal para publicar anúncios.", { exact: true }),
       ).toBeVisible();
-      await expect(pageObject(page).getByRole("link", { name: "Criar negócio", exact: true }).filter({ visible: true })).toHaveAttribute("href", "/minha-conta/perfis/novo");
+      await expect(pageObject(page).getByRole("link", { name: "Criar negócio", exact: true })).toHaveAttribute("href", "/minha-conta/perfis/novo");
     });
   });
 });

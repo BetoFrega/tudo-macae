@@ -23,11 +23,11 @@ export function AdFormVisibilitySection({ form }: { form: UseFormReturn<AdFormSc
         name="status"
         render={({ field }) => (
           <FormItem className="
-            flex flex-row items-center justify-between gap-6 rounded-lg
-            bg-secondary/70 p-4
+            flex flex-row flex-wrap items-center justify-between gap-x-6 gap-y-3
+            rounded-lg bg-secondary/70 p-[min(1rem,16px)]
           "
           >
-            <div className="space-y-1">
+            <div className="flex-1 basis-32 space-y-1">
               <FormLabel className="text-base">Anúncio Ativo</FormLabel>
               <FormDescription>
                 Desative para pausar a exibição sem apagar o anúncio.

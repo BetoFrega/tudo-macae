@@ -31,7 +31,7 @@ export function CategoryBusinessPreview({
         <div>
           <h2
             id="category-businesses-title"
-            className="text-2xl font-semibold tracking-tight"
+            className="text-2xl font-semibold tracking-tight wrap-anywhere"
           >
             Negócios de
             {" "}
@@ -45,15 +45,15 @@ export function CategoryBusinessPreview({
           <Link
             href={`/negocios?categoria=${encodeURIComponent(category.id)}&origem=category`}
             className="
-              inline-flex min-h-11 items-center gap-2 font-semibold text-primary
-              underline-offset-4
+              inline-flex min-h-11 items-center gap-2 font-semibold
+              wrap-anywhere text-primary underline-offset-4
               hover:underline
             "
           >
             Ver todos os negócios de
             {" "}
             {category.name}
-            <ArrowRight aria-hidden="true" className="size-4" />
+            <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
           </Link>
         )}
       </div>

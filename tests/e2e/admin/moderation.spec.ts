@@ -14,6 +14,22 @@ async function capture(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
 }
 
+/** Chosen by keyboard, the longest rule is whole inside its field, which gets the focus back. */
+async function expectLongestRuleFits(page: Page) {
+  const longest = "Oferta que não é real ou não é de interesse de Macaé e região";
+  const field = pageObject(page).getByRole("combobox", { name: "Regra" });
+  await field.press("Enter");
+  await pageObject(page).getByRole("option", { name: longest }).press("Enter");
+  await expect(field).toBeFocused();
+  await expect(field).toHaveText(longest);
+  await expect.poll(() => field.locator("[data-slot=select-value]").evaluate((value) => {
+    const box = value.getBoundingClientRect();
+    const text = document.createRange();
+    text.selectNodeContents(value);
+    return [...text.getClientRects()].every(line => line.left >= box.left && line.right <= box.right && line.top >= box.top && line.bottom <= box.bottom);
+  }), "whole rule inside the field").toBe(true);
+}
+
 async function decide(page: Page, reason: string, decision: string, confirmation: string) {
   const panel = pageObject(page).getByRole("region", { name: "Visibilidade no site" });
   const field = await waitForHydration(panel.getByLabel("Motivo", { exact: true }));
@@ -24,6 +40,8 @@ async function decide(page: Page, reason: string, decision: string, confirmation
 
 // Only the vinext renderer evaluates Flagship flags; see `setLocalFlag`.
 test.skip(process.env.E2E_RENDERER !== "vinext", "A moderação depende da flag content-moderation.");
+// One word wider than a phone at 200% text.
+test.use({ adProfileName: "SupermercadoEPanificadoraDoLitoralNorte" });
 test.beforeAll(() => setLocalFlag("content-moderation", "on"));
 test.afterAll(() => setLocalFlag("content-moderation", "off"));
 
@@ -45,7 +63,10 @@ test("administrador oculta um Negócio, o dono pede revisão e o administrador r
 
     await adminPage.goto(`/admin/perfis/${adProfileFixture.id}`);
     const rule = await waitForHydration(pageObject(adminPage).getByRole("combobox", { name: "Regra" }));
-    await expectEnlargedTextFits(adminPage, [320, 390], width => expectSelectListFits(adminPage, "Regra", width));
+    await expectEnlargedTextFits(adminPage, [320, 390], async (width) => {
+      await expectSelectListFits(adminPage, "Regra", width);
+      await expectLongestRuleFits(adminPage);
+    });
     await click(rule);
     await click(pageObject(adminPage).getByRole("option", { name: "Informações falsas ou enganosas" }));
     await decide(adminPage, "O telefone publicado é de outra empresa.", "Ocultar negócio", "O negócio foi ocultado.");

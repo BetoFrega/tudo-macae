@@ -9,16 +9,19 @@ import type { CategorySubcategoryFixture } from "../categories/categories-test-u
 export type AdProfileFixture = AdvertiserProfileData;
 
 export const adProfileTest = test.extend<{
+  /** Starts the profile's title; a random suffix keeps it unique. */
+  adProfileName: string;
   // fixtures
   adProfileFixture: AdProfileFixture;
   userCredentials: UserCredentials;
   categoryFixture: CategorySubcategoryFixture;
 }>({
+  adProfileName: ["Test Ad Profile -", { option: true }],
   // fixtures
-  adProfileFixture: async ({ userCredentials, categoryFixture }, use) => {
+  adProfileFixture: async ({ adProfileName, userCredentials, categoryFixture }, use) => {
     const randomStr = makeRandomString();
     const profileId = await createProfileFixture(userCredentials, {
-      title: `Test Ad Profile - ${randomStr}`,
+      title: `${adProfileName} ${randomStr}`,
       description: `This is the "${randomStr}" test advertiser profile.`,
       contacts: [{
         number: "22999999999",

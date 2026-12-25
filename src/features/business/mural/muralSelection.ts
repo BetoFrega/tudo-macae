@@ -33,7 +33,7 @@ export function readMuralSelection(parameters: SearchParameters, categories: Cat
 export function readMuralSize(parameters: SearchParameters): number {
   const requested = Number(single(parameters.mostrar));
   if (!Number.isFinite(requested) || requested <= firstPage) return firstPage;
-  return firstPage + Math.ceil((Math.min(requested, 5_000) - firstPage) / step) * step;
+  return firstPage + Math.ceil((requested - firstPage) / step) * step;
 }
 
 export const nextMuralSize = (size: number) => size + step;

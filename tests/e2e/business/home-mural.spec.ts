@@ -11,7 +11,6 @@ import { setLocalFlag } from "../_helpers/flagship";
 test.skip(e2eRenderer() !== "vinext", "The home-mural flag is read only through the web Worker's Flagship binding.");
 test.use({ viewport: { width: 390, height: 844 } });
 
-// The flag changes `/` for every worker: do not run this file in parallel with cases that read the category home.
 test.beforeAll(() => setLocalFlag("home-mural", "on"));
 test.afterAll(() => setLocalFlag("home-mural", "off"));
 

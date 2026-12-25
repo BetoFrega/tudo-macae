@@ -103,9 +103,10 @@ assume an empty store, assert global-list counts or totals, or assert global abs
 the test created and deleted that exact entity. Locate the entity your fixture
 created instead.
 
-The suite runs several workers (`workers` in `tests/e2e/playwright.config.ts`)
-against one API Worker fixture and one Next.js server. Two shared limits follow
-from that:
+The suite runs several workers on the Next renderer (`workers` in
+`tests/e2e/playwright.config.ts`) against one API Worker fixture and one
+Next.js server. The vinext renderer uses one worker, because `setLocalFlag`
+changes a flag for every case. Two shared limits follow from the shared server:
 
 - Every sign-in from the browser reaches the API Worker from loopback, and its
   network limit admits 100 attempts until 10 s pass without one. Fixtures that

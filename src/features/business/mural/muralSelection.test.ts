@@ -16,5 +16,5 @@ test("the address restores the search, the type and the number of plates", () =>
 
 test("an edited address falls back to the mural and to whole pages", () => {
   expect(readMuralSelection(parametersOf("/?categoria=outra&subcategoria=dentistas"), categories)).toEqual({});
-  expect(["x", "-1", "10", "11", "35", "99999999"].map(mostrar => readMuralSize({ mostrar }))).toEqual([10, 10, 10, 34, 58, 5002]);
+  expect(["x", "-1", "10", "11", "35", "5003"].map(mostrar => readMuralSize({ mostrar }))).toEqual([10, 10, 10, 34, 58, 5026]);
 });

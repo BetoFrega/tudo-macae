@@ -1,4 +1,5 @@
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
+import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
 import { expect, test } from "../_helpers/fixtures/readonly-category-test";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 
@@ -34,6 +35,26 @@ test("Jornada: proprietário publica, edita e exclui anúncio sem foto", async (
     await expect(
       pageObject(page).getByText(adText).filter({ visible: true }),
     ).not.toBeVisible();
+  });
+  await test.step("Abrir a confirmação de exclusão pelo teclado, com texto a 200%, e desistir", async () => {
+    await page.goto("/minha-conta/anuncios");
+    const dialog = pageObject(page).getByRole("dialog", { name: "Excluir Anúncio" });
+    await expectEnlargedTextFits(page, [320, 390], async (width) => {
+      await page.setViewportSize({ width, height: 480 });
+      await pageObject(page).getByRole("main").getByRole("button", { name: "Abrir menu" }).press("Enter");
+      await pageObject(page).getByRole("menuitem", { name: "Excluir" }).press("Enter");
+      await expect(dialog).toBeFocused();
+      await expect(dialog.getByRole("heading", { name: "Excluir Anúncio" })).toBeInViewport({ ratio: 1 });
+      for (const [key, name] of [["Shift+Tab", "Fechar"], ["Tab", "Cancelar"], ["Tab", "Excluir"]] as const) {
+        await page.keyboard.press(key);
+        const control = dialog.getByRole("button", { name, exact: true });
+        await expect(control).toBeFocused();
+        await expect(control).toBeInViewport({ ratio: 1 });
+      }
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+    });
+    await page.goto(adUrl);
   });
   await test.step("Excluir e verificar lista e detalhe removidos", async () => {
     await adDetailsPage.clickDelete();

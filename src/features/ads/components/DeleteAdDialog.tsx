@@ -73,9 +73,11 @@ export function DeleteAdDialog({ adId, open, onOpenChange, onDeleted, children }
   return (
     <Dialog open={open} onOpenChange={value => !isDeleting && changeOpen(value)}>
       {children}
-      <DialogContent className="
-        max-h-[85vh] overflow-y-auto p-[min(1.5rem,24px)] wrap-anywhere
-      "
+      <DialogContent
+        startAtTop
+        className="
+          max-h-[85vh] overflow-y-auto p-[min(1.5rem,24px)] wrap-anywhere
+        "
       >
         <DialogHeader>
           <DialogTitle className="max-sm:px-[min(1.5rem,24px)]">Excluir Anúncio</DialogTitle>

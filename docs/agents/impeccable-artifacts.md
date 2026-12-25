@@ -41,14 +41,17 @@ styling, content hierarchy, responsive behavior or user-facing interaction state
 2. Upload the captures as GitHub attachments and embed the images directly in the
    PR body under a visual-evidence section. Use `gh pr create` or `gh pr edit` with
    `--body-file` and `--attach` when the installed command supports it; otherwise
-   attach the images through the GitHub web editor for the PR body. The result must
-   render the images in the description itself. Label each with its route,
-   state, viewport and captured commit. Local paths, mockups and test-pass summaries
-   do not substitute for evidence of the implemented interface.
-3. Read back the PR body and open its media to verify that reviewers can view every
-   capture. Refresh affected captures after subsequent interface changes. Delivery
-   is complete only when the body contains accessible evidence matching the final
-   interface; if capture or publication is blocked, report the blocker and keep this
+   attach the images through the GitHub web editor for the PR body. Label each with
+   its route, state, viewport and captured commit. Local paths, mockups and
+   test-pass summaries do not substitute for evidence of the implemented interface.
+   A PR written in a cloud agent session, which cannot attach images and whose
+   outbound links to images may be altered, links instead to a private Claude
+   artifact holding the captures under the visual-evidence section. That link
+   meets this requirement; the same labels go on each capture in the artifact.
+3. Read back the PR body and open its media, or the linked artifact, to verify that
+   reviewers can view every capture. Refresh affected captures after subsequent interface changes. Delivery
+   is complete only when the body contains, or links to, accessible evidence matching
+   the final interface; if capture or publication is blocked, report the blocker and keep this
    requirement pending.
 
 For a PR without relevant interface changes, no visual evidence is required. Apply

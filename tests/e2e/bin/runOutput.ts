@@ -1,12 +1,9 @@
-import { mkdirSync, readdirSync, rmSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { repositoryRoot } from "../../../bin/appPorts.ts";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
-/** The configurations whose `outputDir` is the shared `tests/e2e/test-results`. */
-const sharedOutputConfigs = ["playwright.config.ts", "playwright.full.config.ts"]
-  .map(config => resolve(repositoryRoot, "tests/e2e", config));
-
-const commandsWithoutRun = new Set(["--list", "--help", "-h", "--version", "-V"]);
+const LAST_RUN = ".last-run.json";
+/** Disappears when Playwright empties the output, so what is there afterwards came from this run. */
+const UNUSED = ".unused";
 
 function processIsRunning(pid: number) {
   try {
@@ -19,33 +16,42 @@ function processIsRunning(pid: number) {
   }
 }
 
-function removeEndedRuns(directory: string) {
-  for (const entry of readdirSync(directory)) {
+function endedRuns(directory: string) {
+  return readdirSync(directory).filter((entry) => {
     const owner = /^run-(\d+)$/.exec(entry)?.[1];
-    if (owner && !processIsRunning(Number(owner))) rmSync(join(directory, entry), { recursive: true, force: true });
-  }
+    return owner !== undefined && !processIsRunning(Number(owner));
+  });
 }
 
 /**
- * Gives a run its own output inside `directory`. Playwright empties the output at the start
- * and writes traces there until the end, so runs that overlap cannot share one.
+ * Opens an output of its own for a run, inside `directory`. Playwright empties the output at
+ * the start and writes traces there until the end, so runs that overlap cannot share one.
  *
- * A run that names its output, or a configuration that has another one, keeps Playwright's
- * own output and list of failed tests. Commands that run no test remove nothing.
+ * The command line does not say whether tests will run on this output: `--list` and `--ui`
+ * may run none, and `--output` or another configuration has its own. `close` reads that from
+ * what Playwright left here, and only a run that finished replaces the ones that had ended
+ * before it. Playwright keeps the list `--last-failed` reads in the output, so it is carried
+ * from one run to the next.
  */
-export function runOutputArguments(
-  directory: string,
-  runnerArguments: readonly string[],
-  selected: { config?: string | undefined; output?: string | undefined },
-  { env = process.env, pid = process.pid }: { env?: Record<string, string | undefined>; pid?: number } = {},
-) {
-  if (selected.output !== undefined) return [];
-  if (selected.config !== undefined && !sharedOutputConfigs.includes(resolve(selected.config))) return [];
-  mkdirSync(directory, { recursive: true });
-  if (!runnerArguments.some(argument => commandsWithoutRun.has(argument))) removeEndedRuns(directory);
-  return [
-    `--output=${join(directory, `run-${pid}`)}`,
-    // `--last-failed` reads it by default from the output directory, which is new on every run.
-    ...env.PLAYWRIGHT_LAST_RUN_OUTPUT_FILE ? [] : [`--last-failed-file=${join(directory, ".last-run.json")}`],
-  ];
+export function openRunOutput(directory: string, pid = process.pid) {
+  const path = join(directory, `run-${pid}`);
+  const history = join(directory, LAST_RUN);
+  rmSync(path, { recursive: true, force: true });
+  mkdirSync(path, { recursive: true });
+  writeFileSync(join(path, UNUSED), "");
+  if (existsSync(history)) copyFileSync(history, join(path, LAST_RUN));
+  const replaced = endedRuns(directory);
+
+  return {
+    path,
+    close() {
+      if (existsSync(join(path, UNUSED))) {
+        rmSync(path, { recursive: true, force: true });
+        return;
+      }
+      if (!existsSync(join(path, LAST_RUN))) return;
+      copyFileSync(join(path, LAST_RUN), history);
+      for (const entry of replaced) rmSync(join(directory, entry), { recursive: true, force: true });
+    },
+  };
 }

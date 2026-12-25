@@ -13,17 +13,15 @@ import {
   spawnProcessGroup,
 } from "../../../bin/processGroup.ts";
 import { playwrightProcessEnvironment } from "./playwrightProcessEnvironment.ts";
-import { runOutputArguments } from "./runOutput.ts";
+import { openRunOutput } from "./runOutput.ts";
 
 process.chdir(repositoryRoot);
 
 let selectedConfig;
 let selectedReporter;
-let selectedOutput;
 const runnerArguments = playwrightArguments(process.argv.slice(2), (option, value) => {
   if (option === "--config" || option === "-c") selectedConfig = resolve(value);
   if (option === "--reporter") selectedReporter = value;
-  if (option === "--output") selectedOutput = value;
 });
 const humanReporters = new Set(["list", "line", "dot", "html"]);
 const humanConfigs = new Set(["", ".full", ".harness", ".harness-app"].map(
@@ -87,14 +85,14 @@ function sink(writeConsole) {
 const stdout = sink(chunk => write(process.stdout, chunk));
 const stderr = sink(chunk => write(process.stderr, chunk));
 
+const runOutput = openRunOutput(resolve("tests/e2e/test-results"));
 const group = spawnProcessGroup(process.execPath, [
   createRequire(import.meta.url).resolve("@playwright/test/cli"),
   "test",
   "--config=tests/e2e/playwright.config.ts",
-  ...runOutputArguments("tests/e2e/test-results", runnerArguments, { config: selectedConfig, output: selectedOutput }),
   ...runnerArguments,
 ], {
-  env: playwrightProcessEnvironment(),
+  env: { ...playwrightProcessEnvironment(), E2E_OUTPUT_DIR: runOutput.path },
   stdio: ["inherit", "pipe", "pipe"],
 });
 const { child } = group;
@@ -128,6 +126,7 @@ try {
   await group.terminateAndWait();
   await forwarding.wait();
   await outputTermination;
+  runOutput.close();
 }
 catch (error) {
   cleanupFailed = true;

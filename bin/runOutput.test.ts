@@ -1,9 +1,9 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, onTestFinished, test } from "vitest";
-import { runOutputArguments } from "../tests/e2e/bin/runOutput";
+import { openRunOutput } from "../tests/e2e/bin/runOutput";
 
 const running = `run-${process.pid}`;
 
@@ -12,42 +12,46 @@ function resultsWithTwoRuns() {
   onTestFinished(() => rmSync(directory, { recursive: true, force: true }));
   const ended = `run-${spawnSync(process.execPath, ["--version"]).pid}`;
   for (const name of [running, ended, "e2e-logs"]) mkdirSync(join(directory, name));
-  return { directory, ended };
+  writeFileSync(join(directory, ".last-run.json"), "previous");
+  return { directory, ended, history: () => readFileSync(join(directory, ".last-run.json"), "utf8") };
 }
 
-const run = (directory: string, args: string[], selected = {}, env = {}) =>
-  runOutputArguments(directory, args, selected, { env, pid: 1 });
+/** What Playwright does to the output when it starts. */
+function empty(path: string) {
+  rmSync(path, { recursive: true });
+}
 
-test("a new run gets its own output, keeps the one in use and removes the one that ended", () => {
-  const { directory } = resultsWithTwoRuns();
+test("a run that finishes keeps the one still running and replaces the one that had ended", () => {
+  const { directory, ended, history } = resultsWithTwoRuns();
+  const output = openRunOutput(directory, 1);
 
-  expect(run(directory, [])).toEqual([
-    `--output=${join(directory, "run-1")}`,
-    `--last-failed-file=${join(directory, ".last-run.json")}`,
-  ]);
-  expect(readdirSync(directory).sort()).toEqual(["e2e-logs", running].sort());
+  expect(readFileSync(join(output.path, ".last-run.json"), "utf8")).toBe("previous");
+  empty(output.path);
+  mkdirSync(output.path);
+  writeFileSync(join(output.path, ".last-run.json"), "this run");
+  expect(existsSync(join(directory, ended))).toBe(true);
+  output.close();
+
+  expect(readdirSync(directory).sort()).toEqual([".last-run.json", "e2e-logs", "run-1", running].sort());
+  expect(history()).toBe("this run");
 });
 
-test("listing the tests between two runs keeps the traces of the run that ended", () => {
-  const { directory, ended } = resultsWithTwoRuns();
+test("a command that leaves the output untouched, such as --list or --output, changes nothing", () => {
+  const { directory, history } = resultsWithTwoRuns();
+  const before = readdirSync(directory);
 
-  run(directory, ["tests/e2e/ads", "--list"]);
-  expect(readdirSync(directory)).toContain(ended);
+  openRunOutput(directory, 1).close();
+
+  expect(readdirSync(directory)).toEqual(before);
+  expect(history()).toBe("previous");
 });
 
-test.each([
-  { output: "/tmp/a" },
-  { config: "tests/e2e/playwright.harness.config.ts" },
-])("a run with an output of its own keeps it, with its list of failed tests: %o", (selected) => {
-  const { directory, ended } = resultsWithTwoRuns();
+test("opening the UI, which empties the output but finishes no run, keeps the traces of the run that ended", () => {
+  const { directory, ended, history } = resultsWithTwoRuns();
+  const output = openRunOutput(directory, 1);
+  empty(output.path);
+  output.close();
 
-  expect(run(directory, ["--last-failed"], selected)).toEqual([]);
-  expect(readdirSync(directory)).toContain(ended);
-});
-
-test("a list of failed tests chosen in the environment stays in use", () => {
-  const { directory } = resultsWithTwoRuns();
-
-  expect(run(directory, [], { config: "tests/e2e/playwright.full.config.ts" }, { PLAYWRIGHT_LAST_RUN_OUTPUT_FILE: "/tmp/a.json" }))
-    .toEqual([`--output=${join(directory, "run-1")}`]);
+  expect(existsSync(join(directory, ended))).toBe(true);
+  expect(history()).toBe("previous");
 });

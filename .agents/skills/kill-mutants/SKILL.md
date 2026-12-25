@@ -27,7 +27,7 @@ an explicit human request for a broad investigation.
    changed production file with runtime behaviour. Exclude text, type-only code,
    generated output, mechanical edits, static markup and trivial glue; record why
    each exclusion has no observable rule to test. Exclude `src/packages/demo-seed/`
-   too: only the integration suite covers it, and no mutation tier runs that suite.
+   too: it is development tooling, outside every mutation tier.
    Classify the remaining files by the project's ordinary test tiers.
 
    Record the resolved review base SHA. Enumerate committed and pending changes with

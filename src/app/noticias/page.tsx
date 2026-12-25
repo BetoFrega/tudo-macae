@@ -10,7 +10,10 @@ import { createOpenGraph } from "@/lib/socialMetadata";
 
 const title = "Blog | Tudo Macaé";
 // Follows the list's grid columns below; from 640px the container has a fixed width per breakpoint.
-const cardImageSizes = "(min-width: 1536px) 483px, (min-width: 1280px) 398px, (min-width: 1024px) 313px, (min-width: 768px) 354px, (min-width: 640px) 290px, calc(100vw - 2rem)";
+// A phone with 2.5 or more device pixels per CSS pixel asks for 69% of the card, about two image pixels per CSS pixel: at
+// density 3, a 390 px phone takes the 750 px cover and a 430 px phone the 828 px one. A plain `vw` length here would drop
+// the 384 px cover from the srcset, which density 1 desktops use.
+const cardImageSizes = "(min-width: 1536px) 483px, (min-width: 1280px) 398px, (min-width: 1024px) 313px, (min-width: 768px) 354px, (min-width: 640px) 290px, (min-resolution: 2.5dppx) calc((100vw - 2rem) * 0.69), calc(100vw - 2rem)";
 const description = "Registros e publicações do Tudo Macaé.";
 
 export const metadata: Metadata = {

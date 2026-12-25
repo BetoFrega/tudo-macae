@@ -30,4 +30,6 @@ test("only the first image, on whichever card has one, loads eagerly and every c
   const html = renderToStaticMarkup(await BlogPage({ searchParams: Promise.resolve({}) }));
   expect(html).toContain("data-alt=\"first\" data-loading=\"eager\" data-sizes=\"(min-width: 1536px) 483px");
   expect(html).toContain("data-alt=\"second\" data-sizes=\"(min-width: 1536px) 483px");
+  // The browser takes the first entry that matches, so the dense phone's comes after every breakpoint and before the full width.
+  expect(html).toContain("(min-width: 640px) 290px, (min-resolution: 2.5dppx) calc((100vw - 2rem) * 0.69), calc(100vw - 2rem)\"");
 });

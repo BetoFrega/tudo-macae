@@ -194,7 +194,8 @@ test("a receipt that fails reaches the administrators through the daily digest",
   expect(mails).toEqual([]);
   const { noticeFailures } = await createClassifiedsAdministratorDigestStore(persistence).readSince(now - 1);
   expect(noticeFailures).toEqual([{ reported: { kind: "business", title: "Negócio" }, audience: "reporter", at: now }]);
-  const { text } = administratorDigestMail("admin@example.com", { businesses: [], ads: [], noticeFailures, openReports: [] }, "https://tudomacae.test");
+  const { text } = administratorDigestMail("admin@example.com", { businesses: [], ads: [], noticeFailures: [...noticeFailures, { reported: { kind: "ad", title: "Bicicleta" }, audience: "administrators", at: now }], openReports: [] }, "https://tudomacae.test");
+  expect(text).toContain("O aviso de uma denúncia urgente sobre Bicicleta não chegou a algum administrador.\n  https://tudomacae.test/admin/denuncias");
   expect(text).toContain("Um aviso sobre a denúncia de Negócio não chegou a quem denunciou.");
 });
 

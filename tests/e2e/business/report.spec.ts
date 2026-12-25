@@ -2,12 +2,14 @@ import type { Page, TestInfo } from "@playwright/test";
 import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPresentation";
 import { expect, test } from "../_helpers/fixtures";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
+import { deleteAdFixture } from "../../_helpers/auth/db/deleteFixtureDocuments";
 import { workerFixture } from "../../_helpers/auth/helpers/workerFixture";
 import { readDisposableSignUpLink } from "../../_helpers/auth/helpers/verificationAccounts";
 import { installUserSession, signInVerified } from "../_helpers/auth/helpers/authentication";
 import { showAdministratorMail } from "../_helpers/business/administratorMail";
 import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
 import { setLocalFlag } from "../_helpers/flagship";
+import { createAdFixture } from "../_helpers/ads/createAdFixture";
 import { click, waitForHydration } from "../_helpers/click";
 
 async function capture(page: Page, testInfo: TestInfo, name: string) {
@@ -101,22 +103,52 @@ test("um visitante denuncia sem se identificar, uma pessoa identificada tira o N
   }
 });
 
-test("uma pessoa confirma o e-mail e volta à denúncia que estava preenchendo", async ({ page, userCredentials, adFixture }, testInfo) => {
-  // The ad fixture confirms the address of its owner.
-  await workerFixture("/verify", { email: userCredentials.email, emailVerified: false });
-  await installUserSession(page, userCredentials);
-  await openReport(page, `/anuncio/${adFixture.id}/${adFixture.slug}`);
-  await (await waitForHydration(pageObject(page).getByRole("radio", { name: /Com meu nome e e-mail/u }))).check();
-  await click(pageObject(page).getByRole("link", { name: "Confirmar e-mail" }));
-  await click(pageObject(page).getByRole("button", { name: "Enviar e-mail" }).filter({ visible: true }));
-  await expect(pageObject(page).getByRole("status").filter({ visible: true }).filter({ hasText: /E-mail enviado|Link disponível no console/ })).toBeVisible();
-  const link = await readDisposableSignUpLink(userCredentials.email);
-  // Evaluate keeps the credential out of Playwright navigation step titles.
-  await page.evaluate(url => window.location.assign(url), link);
-  await expect(pageObject(page).getByText("Agora você já pode enviar a denúncia com identificação.")).toBeVisible();
-  await expectEnlargedTextFits(page, [320, 390], width => capture(page, testInfo, `10-email-confirmado-ampliado-${width}`));
-  await click(pageObject(page).getByRole("link", { name: "Continuar a denúncia" }).filter({ visible: true }));
-  await expect(pageObject(page).getByText("Seu e-mail está confirmado. Você já pode enviar a denúncia com identificação.")).toBeVisible();
-  await click(pageObject(page).getByRole("link", { name: "Continuar a denúncia" }).filter({ visible: true }));
-  await expect(pageObject(page).getByLabel("Seu nome")).toBeVisible();
+test("uma pessoa confirma o e-mail, volta à denúncia que estava preenchendo e o administrador mantém o anúncio", async ({
+  browser, page, userCredentials, adminUserCredentials, adProfileFixture, categoryFixture,
+}, testInfo) => {
+  const title = "Bicicleta".repeat(12);
+  const ad = await createAdFixture(userCredentials, categoryFixture, adProfileFixture, { title, text: "Bicicleta usada em bom estado." }, true);
+  const admin = await browser.newContext();
+  try {
+    // The ad fixture confirms the address of its owner.
+    await workerFixture("/verify", { email: userCredentials.email, emailVerified: false });
+    await installUserSession(page, userCredentials);
+    await openReport(page, `/anuncio/${ad.id}/${ad.slug}`);
+    await (await waitForHydration(pageObject(page).getByRole("radio", { name: "Propaganda repetida" }))).check();
+    await pageObject(page).getByRole("radio", { name: /Com meu nome e e-mail/u }).check();
+    await expectEnlargedTextFits(page, [320, 390]);
+    await click(pageObject(page).getByRole("link", { name: "Confirmar e-mail" }));
+    await waitForHydration(pageObject(page).getByRole("button", { name: "Enviar e-mail" }).filter({ visible: true }));
+    await expectEnlargedTextFits(page, [320, 390]);
+    await click(pageObject(page).getByRole("button", { name: "Enviar e-mail" }).filter({ visible: true }));
+    await expect(pageObject(page).getByRole("status").filter({ visible: true }).filter({ hasText: /E-mail enviado|Link disponível no console/ })).toBeVisible();
+    const link = await readDisposableSignUpLink(userCredentials.email);
+    // Evaluate keeps the credential out of Playwright navigation step titles.
+    await page.evaluate(url => window.location.assign(url), link);
+    await expect(pageObject(page).getByText("Agora você já pode enviar a denúncia com identificação.")).toBeVisible();
+    await expectEnlargedTextFits(page, [320, 390], width => capture(page, testInfo, `10-email-confirmado-ampliado-${width}`));
+    await click(pageObject(page).getByRole("link", { name: "Continuar a denúncia" }).filter({ visible: true }));
+    await expect(pageObject(page).getByText("Seu e-mail está confirmado. Você já pode enviar a denúncia com identificação.")).toBeVisible();
+    await expectEnlargedTextFits(page, [320, 390], width => capture(page, testInfo, `11-conta-confirmada-ampliada-${width}`));
+    await click(pageObject(page).getByRole("link", { name: "Continuar a denúncia" }).filter({ visible: true }));
+    await (await waitForHydration(pageObject(page).getByLabel("Seu nome"))).fill("Ana Souza");
+    await expect(pageObject(page).getByRole("radio", { name: "Propaganda repetida" })).toBeChecked();
+    await pageObject(page).getByLabel("O que está errado?").fill("Anúncio repetido.");
+    await click(pageObject(page).getByRole("button", { name: "Enviar denúncia" }));
+    await expect(pageObject(page).getByText("Enviamos uma confirmação para o seu e-mail.")).toBeVisible();
+
+    const adminPage = await admin.newPage();
+    await installUserSession(adminPage, adminUserCredentials);
+    await adminPage.goto("/admin/denuncias");
+    const report = pageObject(adminPage).getByRole("main").getByRole("listitem").filter({ hasText: title });
+    await (await waitForHydration(report.getByLabel("Motivo", { exact: true }))).fill("O anúncio aparece uma vez só.");
+    await click(report.getByRole("button", { name: /^Encerrar e manter no site/u }));
+    await expect(report).toHaveCount(0);
+    await expect(pageObject(adminPage).getByText(`Denúncias sobre “${title}” encerradas.`)).toBeFocused();
+    await expectEnlargedTextFits(adminPage, [320, 390], width => capture(adminPage, testInfo, `12-decisao-titulo-longo-${width}`));
+  }
+  finally {
+    await admin.close();
+    await deleteAdFixture(ad.id);
+  }
 });

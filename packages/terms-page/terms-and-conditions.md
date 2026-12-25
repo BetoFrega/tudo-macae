@@ -47,9 +47,9 @@ O que você põe no perfil e no Anúncio fica público. Se você publicar um tel
 
 ## 5. Conteúdo que viola estes Termos
 
-**Como avisar.** Use a opção “Denunciar” na página do Anúncio ou do Negócio. Você pode enviar um aviso anônimo ou uma notificação identificada de conteúdo criminoso ou ilícito. Só a notificação identificada recebe resposta com a decisão. Avisos falsos ou repetidos para prejudicar alguém podem ser limitados. Para avisar sobre um perfil de Pessoa, use os contatos da Política de Privacidade.
+**Como avisar.** Se a página do Anúncio ou do Negócio mostrar a opção “Denunciar”, use essa opção. Se ela não aparecer, use os contatos da Política de Privacidade. Pela opção “Denunciar”, você pode enviar um aviso anônimo ou uma notificação identificada de conteúdo criminoso ou ilícito. Só a notificação identificada recebe resposta com a decisão. Avisos falsos ou repetidos para prejudicar alguém podem ser limitados. Para avisar sobre um perfil de Pessoa, use os contatos da Política de Privacidade.
 
-**Conteúdo íntimo e violência contra a mulher.** Há um espaço próprio e urgente para esses casos. A Central de Atendimento à Mulher atende pelo Ligue 180.
+**Conteúdo íntimo e violência contra a mulher.** A opção “Denunciar” tem um motivo próprio e urgente para esses casos. Se ela não aparecer, use os contatos da Política de Privacidade. A Central de Atendimento à Mulher atende pelo Ligue 180.
 
 **Como decidimos.** A administração analisa o conteúdo e o contexto. Ela pode manter o conteúdo, ocultá-lo ou, em casos graves, excluí-lo. Ocultar um Negócio também oculta os seus Anúncios.
 

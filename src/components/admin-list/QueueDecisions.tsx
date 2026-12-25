@@ -22,7 +22,10 @@ export function QueueDecisions({ children }: { children: React.ReactNode }) {
         <p
           ref={confirmation}
           tabIndex={-1}
-          className="rounded-lg border border-border bg-muted p-4 font-medium"
+          className="
+            rounded-lg border border-border bg-muted p-4 font-medium
+            wrap-anywhere
+          "
         >
           {decision.message}
         </p>

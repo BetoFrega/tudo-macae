@@ -41,7 +41,7 @@ function SignedOutPanel({ consulting, onLogin }: { consulting: boolean; onLogin:
   return (
     <>
       <p>{consulting ? "Consultando sua conta..." : "Entre na sua conta para consultar ou enviar a verificação de e-mail."}</p>
-      <Button onClick={onLogin}>Entrar na minha conta</Button>
+      <Button wrap onClick={onLogin}>Entrar na minha conta</Button>
     </>
   );
 }
@@ -52,7 +52,7 @@ function VerifiedPanel({ state, content }: { state: EmailVerificationValue; cont
   return (
     <>
       <p>{content.verifiedMessage}</p>
-      <Button asChild>
+      <Button asChild wrap className="min-h-11">
         <Link href={destination}>
           {content.destinationLabel(destination)}
         </Link>
@@ -112,7 +112,7 @@ function CorrectEmailForm({ email, password, disabled, onSubmit }: {
           <Label htmlFor="correct-password">Senha atual</Label>
           <Input id="correct-password" type="password" autoComplete="current-password" required value={password.value} onChange={e => password.onChange(e.target.value)} />
         </div>
-        <Button type="submit" disabled={disabled}>Enviar para o novo e-mail</Button>
+        <Button type="submit" wrap disabled={disabled}>Enviar para o novo e-mail</Button>
       </form>
     </details>
   );
@@ -143,8 +143,8 @@ function UnverifiedPanel({ state, userEmail, content, busy, remaining, email, pa
         sm:flex-row sm:flex-wrap
       "
       >
-        <Button disabled={busy || remaining > 0} onClick={onSend}>{sendButtonLabel(busy, remaining, state?.nextSendAt)}</Button>
-        <Button variant="outline" disabled={busy} onClick={onCheck}>Já confirmei</Button>
+        <Button wrap disabled={busy || remaining > 0} onClick={onSend}>{sendButtonLabel(busy, remaining, state?.nextSendAt)}</Button>
+        <Button variant="outline" wrap disabled={busy} onClick={onCheck}>Já confirmei</Button>
       </div>
       <p className="text-sm text-muted-foreground">Não encontrou a mensagem? Confira o spam ou solicite um novo envio.</p>
       <CorrectEmailForm email={email} password={password} disabled={busy || remaining > 0} onSubmit={onCorrect} />
@@ -234,7 +234,8 @@ export function EmailVerificationScreen({ operations, content }: { operations: E
   return (
     <section
       className="
-        mx-auto max-w-xl space-y-6 rounded-xl border bg-background p-6
+        mx-auto max-w-xl space-y-6 rounded-xl border bg-background
+        p-[min(1.5rem,24px)] wrap-anywhere
         sm:p-8
       "
       aria-labelledby="verification-title"

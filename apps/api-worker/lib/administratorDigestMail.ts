@@ -26,19 +26,20 @@ const undeliveredReport: Record<ReportNoticeFailure["audience"], (title: string)
   reporter: title => `Um aviso sobre a denúncia de ${title} não chegou a quem denunciou.`,
 };
 const claims = { text: "Ver os pedidos", path: "/admin/reivindicacoes" };
+const reports = { text: "Ver as denúncias", path: "/admin/denuncias" };
 const history = { text: "Ver o histórico", path: "/admin/historico" };
 
 function failureLine(failure: NoticeFailure): Line {
   const named = ({ kind, title }: { kind: "business" | "ad"; title: string }) => oneLine(title, kind === "ad" ? "um anúncio" : "um negócio");
   if ("moderated" in failure) return { text: undeliveredModeration[failure.audience](named(failure.moderated)), path: history.path };
-  if ("reported" in failure) return { text: undeliveredReport[failure.audience](named(failure.reported)), path: history.path };
+  if ("reported" in failure) return { text: undeliveredReport[failure.audience](named(failure.reported)), path: failure.audience === "administrators" ? reports.path : history.path };
   return { text: undelivered[failure.audience](oneLine(failure.businessTitle, "um negócio")), path: `/admin/perfis/${encodeURIComponent(failure.businessId)}` };
 }
 
 function sectionsOf({ businesses, ads, noticeFailures, openReports }: AdministratorDigest): Section[] {
   return [
-    { heading: counted(openReports.length, "denúncia esperando decisão", "denúncias esperando decisão"), list: { text: "Ver as denúncias", path: "/admin/denuncias" },
-      lines: openReports.map(({ title, category }) => ({ text: `${oneLine(title, "Sem título")}: ${reportCategories[category].label}`, path: "/admin/denuncias" })) },
+    { heading: counted(openReports.length, "denúncia esperando decisão", "denúncias esperando decisão"), list: reports,
+      lines: openReports.map(({ title, category }) => ({ text: `${oneLine(title, "Sem título")}: ${reportCategories[category].label}`, path: reports.path })) },
     { heading: counted(businesses.length, "Negócio novo", "Negócios novos"), list: { text: "Ver todos os perfis", path: "/admin/perfis" },
       lines: businesses.map(({ id, title, claimable }) => ({ text: `${oneLine(title, "Negócio sem nome")}${claimable ? " (reivindicável)" : ""}`, path: `/admin/perfis/${encodeURIComponent(id)}` })) },
     { heading: counted(ads.length, "Anúncio novo", "Anúncios novos"), list: { text: "Ver todos os anúncios", path: "/admin/anuncios" },

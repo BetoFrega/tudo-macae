@@ -34,7 +34,7 @@ test("content reported for child abuse outlives its owner's deletion, for as lon
   const founded = await report(content, "child_safety");
   const [copy, ...others] = await copies();
   expect(others).toEqual([]);
-  expect(copy).toMatchObject({ id: founded, body: { targetId: "profile", content: { title: "Negócio" }, catalog: { enabled: true, items } } });
+  expect(copy).toMatchObject({ id: founded, body: { targetId: "profile", content: { title: "Negócio" }, catalog: { items: items.map(({ visible: _visible, ...item }) => item) } } });
   const texts = copy!.body.ads as unknown[];
   expect(texts[0]).toMatchObject({ id: "ad", body: { title: "Anúncio", userId: "owner" } });
   expect(texts.length).toBeLessThan(30);
@@ -184,4 +184,29 @@ test("an ad hidden as a precaution takes no public ad out of the copy, and its r
   expect(await changed()).toBeUndefined();
   await admin.write("reports.close", { ...content, state: "visible", reports: [submissionId], reason: "Nada encontrado" });
   expect(await isPhotoPreserved(database, "ads/0.png")).toBe(false);
+});
+
+test("the copy holds only the offerings that the page shows, and only their changes count", async () => {
+  const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase(), observe: () => undefined });
+  const { visitor, admin } = await compose();
+  const offering = (id: string, visible: boolean, name = id) => ({ id, name, description: "", visible, price: { mode: "on_request" } });
+  const catalog = (enabled: boolean, ...items: object[]) => save({ kind: "catalog", id: "profile", body: { enabled, revision: 1, items } });
+  const report = async () => {
+    const submissionId = crypto.randomUUID();
+    await visitor.write("reports.submitAnonymous", { submissionId, ...content, category: "child_safety", text: "Foto de criança" });
+    return (await persistence.read("audit", submissionId, "content_preserved"))!;
+  };
+  const changed = async () => (await admin.read("reports.open", null) as (Queue[number] & { changed?: true })[])[0]!.changed;
+  await save(profile(), category("category"));
+  await catalog(false, offering("shown", true));
+  const disabled = await report();
+  expect(disabled.body).not.toHaveProperty("catalog");
+  await admin.write("reports.close", { ...content, state: "visible", reports: [disabled.id], reason: "Nada encontrado" });
+
+  await catalog(true, offering("shown", true), offering("draft", false));
+  expect((await report()).body.catalog).toEqual({ items: [{ id: "shown", name: "shown", description: "", price: { mode: "on_request" } }] });
+  await catalog(true, offering("shown", true), offering("draft", false, "Outro rascunho"));
+  expect(await changed()).toBeUndefined();
+  await catalog(true, offering("shown", true, "Outra oferta"), offering("draft", false));
+  expect(await changed()).toBe(true);
 });

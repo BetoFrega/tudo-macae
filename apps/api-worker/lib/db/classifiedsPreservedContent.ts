@@ -1,5 +1,6 @@
 import { PUBLIC_AD_PAGE_SIZE } from "@tudomacae/ads/publicDiscovery";
 import type { ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
+import { offeringCatalogStateSchema, publicOfferings } from "@tudomacae/advertiser-identity/offeringCatalog";
 import type { StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import { asBody, byteLength, persistenceLimits, stableJson } from "@tudomacae/classifieds-persistence/records";
 import { allRecords, jsonValue } from "./classifiedsSupport";
@@ -15,10 +16,11 @@ const photosOf = ({ body }: StoredRecord) => [
 /** Below the record limit, so an owner with very long texts cannot make the report itself fail. */
 const copyBytes = persistenceLimits.recordBytes - 100_000;
 
-/** What the public reads of an offering; the `source` addresses alone could fill a record. */
+/** A catalog that cannot be read is not on the page either, and must not make the report fail. */
 function publicCatalog(record: StoredRecord | null) {
-  if (!Array.isArray(record?.body.items)) return {};
-  return { catalog: { enabled: record.body.enabled ?? null, items: record.body.items.map(item => (item !== null && typeof item === "object" && !Array.isArray(item) ? { ...item, source: undefined } : item)) } };
+  const { data } = offeringCatalogStateSchema.safeParse(record?.body);
+  const items = data ? publicOfferings(data) : [];
+  return items.length > 0 ? { catalog: { items } } : {};
 }
 
 type Reader = Pick<Transaction, "read" | "page">;

@@ -37,12 +37,14 @@ const businessOperations = new Set<ClassifiedsWriteOperation>([
 const adOperations = new Set<ClassifiedsWriteOperation>([
   "ads.create", "ads.update", "ads.status", "ads.delete", "publications.publish", "publications.delete", "publications.photos",
 ]);
-// Renaming or retiring a Category changes every page labelled with it. Identity deletion, trash and
-// restore change a Business with all its Ads; rebuilding finds them all without listing them first.
-const taxonomyOperations = new Set<ClassifiedsWriteOperation>(["profiles.identity.delete", "profiles.trash", "profiles.restore",
+// Renaming or retiring a Category changes every page labelled with it. Identity deletion
+// leaves no Ads to list; a rebuild drops every page without an entity.
+const rebuildOperations = new Set<ClassifiedsWriteOperation>(["profiles.identity.delete",
   "categories.create", "categories.update", "categories.delete", "categories.seed",
   "subcategories.create", "subcategories.update", "subcategories.delete",
 ]);
+const trashResult = z.object({ profileId: z.string(), ads: z.array(z.string()) });
+const moderationResult = z.object({ kind: z.enum(["business", "ad"]), id: z.string(), ads: z.array(z.string()) });
 const queueBatch = 100;
 
 /** Ids a write names: in its input, or in its result when the write creates the entity. */
@@ -53,13 +55,20 @@ function namedIds(input: unknown, result: unknown) {
   return [...new Set(candidates.flatMap(value => (typeof value === "string" && value.trim() ? [value.trim()] : [])))];
 }
 
+function businessWithAds(id: string, ads: string[]): SiteSearchChange[] {
+  return [{ kind: "business", id }, ...ads.map(ad => ({ kind: "ad" as const, id: ad }))];
+}
+
 /** The search pages a committed write may have changed; reading each one's current state decides what happens to it. */
 export function searchChangesOf(operation: ClassifiedsWriteOperation, input: unknown, result: unknown): SiteSearchChange[] {
-  if (taxonomyOperations.has(operation)) return [{ kind: "all" }];
+  if (rebuildOperations.has(operation)) return [{ kind: "all" }];
+  if (operation === "profiles.trash" || operation === "profiles.restore") {
+    const { profileId, ads } = trashResult.parse(result);
+    return businessWithAds(profileId, ads);
+  }
   if (operation === "moderation.hide" || operation === "moderation.restore") {
-    const target = z.object({ kind: z.enum(["business", "ad"]), id: z.string() }).parse(result);
-    // A Negócio takes all its Ads with it, as in the trash.
-    return target.kind === "ad" ? [{ kind: "ad", id: target.id }] : [{ kind: "all" }];
+    const target = moderationResult.parse(result);
+    return target.kind === "ad" ? [{ kind: "ad", id: target.id }] : businessWithAds(target.id, target.ads);
   }
   const kind = businessOperations.has(operation) ? "business" : adOperations.has(operation) ? "ad" : undefined;
   return kind ? namedIds(input, result).map(id => ({ kind, id })) : [];

@@ -120,7 +120,7 @@ function moderatedTargets(operation: ClassifiedsWriteOperation, result: unknown)
   return changed ? [...(changed.kind === "business" ? [{ kind: "profile" as const, id: changed.id }] : []), ...changed.ads.map(id => ({ kind: "ad" as const, id }))] : [];
 }
 
-/** Trash and restore flip whether the profile and the ads they changed exist publicly; either stored answer is stale. */
+/** Trash and restore flip whether the profile and its ads exist publicly; either stored answer is stale. */
 function trashedTargets(operation: ClassifiedsWriteOperation, result: unknown): CanonicalTarget[] {
   if (operation !== "profiles.trash" && operation !== "profiles.restore") return [];
   const changed = z.object({ profileId: z.string(), ads: z.array(z.string()) }).safeParse(result).data;

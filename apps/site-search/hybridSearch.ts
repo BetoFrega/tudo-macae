@@ -36,7 +36,8 @@ const commonWords = new Set([
  * FTS5 operators typed by the visitor stay literal.
  */
 export function keywordQuery(query: string) {
-  const words = [...new Set(query.toLocaleLowerCase("pt-BR").match(/[\p{L}\p{N}]+/gu) ?? [])];
+  // A decomposed accent is not a letter, so it would split "às" into "a" and "s".
+  const words = [...new Set(query.normalize("NFC").toLocaleLowerCase("pt-BR").match(/[\p{L}\p{N}]+/gu) ?? [])];
   const distinctive = words.filter(word => !commonWords.has(word));
   const terms = (distinctive.length ? distinctive : words).slice(0, maximumTerms);
   return terms.length ? terms.map(term => `"${term}"*`).join(" OR ") : undefined;

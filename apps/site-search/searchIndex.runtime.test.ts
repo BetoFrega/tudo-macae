@@ -129,15 +129,15 @@ async function vectorId(documentId: string) {
   return (await db.prepare("SELECT vector_id FROM search_documents WHERE id = ?").bind(documentId).first<{ vector_id: string }>())!.vector_id;
 }
 
-test("keyword queries match any typed word as a prefix and keep FTS5 syntax literal", () => {
+test("keyword queries match any distinctive word as a prefix and keep FTS5 syntax literal", () => {
   expect(keywordQuery("Padar  Clóvis padar")).toBe("\"padar\"* OR \"clóvis\"*");
   expect(keywordQuery("NEAR(\"x\" OR) -*")).toBe("\"near\"* OR \"x\"* OR \"or\"*");
   expect(keywordQuery("?!")).toBeUndefined();
-});
-
-test("common words match pages only when the visitor typed nothing else", () => {
-  expect(keywordQuery("Encanador em Macaé")).toBe("\"encanador\"*");
-  expect(keywordQuery("Macaé")).toBe("\"macaé\"*");
+  // Common words count only when the visitor typed nothing else, however the accents are encoded.
+  for (const form of ["NFC", "NFD"]) {
+    expect(keywordQuery("Farmácia às 22 em Macaé".normalize(form))).toBe("\"farmácia\"* OR \"22\"*");
+    expect(keywordQuery("Às".normalize(form))).toBe("\"às\"*");
+  }
 });
 
 test("reciprocal rank fusion lifts pages both retrievers rank and breaks ties by the first ranking", () => {

@@ -12,6 +12,7 @@ import type { MailDelivery } from "./afterResponse";
 import type { BusinessClaimMail } from "./businessClaimMail";
 import { verificationContinuationHeader } from "@tudomacae/authentication/email-verification";
 import { readBoundedBody, rejectRequest, requestBodyLimit, trustForwardedAddress } from "./apiRequestAdmission";
+import { machinePaths } from "./machinePaths";
 import { isMediaRoute, mediaContext, serveMedia } from "./mediaHttp";
 import { blogContext } from "./blogHttp";
 import { colocationCache, isClassifiedsCanonicalRoute, serveClassifiedsCanonical } from "./classifiedsCanonical";
@@ -165,9 +166,6 @@ async function withSignUpVerification(request: Request, env: Env, path: string, 
   );
 }
 
-const machinePaths = new Set(["/api/mcp", mcpMetadataPath, syntheticJourneyBusinessPath, syntheticJourneyCleanupPath, whatsappWebhookPath]);
-
-/** Routes answered to servers rather than browsers: the MCP connector, Meta's WhatsApp webhook and the production journey. */
 async function machineResponse(request: Request, env: Env, path: string, dependencies: RequestDependencies, auth: Authentication) {
   if (path === syntheticJourneyBusinessPath) return serveSyntheticJourneyBusiness(request, env, dependencies);
   if (path === syntheticJourneyCleanupPath) return serveSyntheticJourneyCleanup(request, env, dependencies);

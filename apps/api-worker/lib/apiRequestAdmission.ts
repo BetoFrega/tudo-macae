@@ -1,9 +1,9 @@
 import z from "zod";
 import { isEditorialImageRoute } from "./editorialImageHttp";
+import { machinePaths } from "./machinePaths";
 import { isMediaRoute, mediaUploadBodyLimit } from "./mediaHttp";
 import { readBounded } from "./storage/boundedStream";
 import type { WorkerDependencies } from "./workerDependencies";
-import { syntheticJourneyBusinessPath, syntheticJourneyCleanupPath } from "./syntheticJourney";
 import { whatsappReceiver, whatsappWebhookBodyLimit, whatsappWebhookPath } from "./whatsappWebhook";
 
 /** OAuth clients call these from their own servers: no browser origin, no session cookie. */
@@ -12,7 +12,6 @@ const machineAuthPaths = [
   "/api/auth/oauth2/token",
   "/api/auth/oauth2/revoke",
 ];
-const machineMutationPaths = new Set([...machineAuthPaths, "/api/mcp", syntheticJourneyBusinessPath, syntheticJourneyCleanupPath, whatsappWebhookPath]);
 
 const servedAuthPaths = new Set([
   "/api/auth/sign-up/email",
@@ -36,14 +35,15 @@ function unsupportedProtocol(request: Request) {
 
 function isServedPath(path: string, photoRequest: boolean) {
   if (path.startsWith("/api/auth/")) return servedAuthPaths.has(path);
-  return photoRequest || path === "/api/mcp" || path === syntheticJourneyBusinessPath || path === syntheticJourneyCleanupPath || path === whatsappWebhookPath || path === "/.well-known/oauth-protected-resource/api/mcp" || isMediaRoute(path) || isEditorialImageRoute(path) || path.startsWith("/api/trpc/");
+  return photoRequest || machinePaths.has(path) || isMediaRoute(path) || isEditorialImageRoute(path) || path.startsWith("/api/trpc/");
 }
 
 function isForeignOriginMutation(request: Request, env: Env, path: string) {
   return request.method !== "GET"
     && request.method !== "HEAD"
     && path.startsWith("/api/")
-    && !machineMutationPaths.has(path)
+    && !machineAuthPaths.includes(path)
+    && !machinePaths.has(path)
     && request.headers.get("origin") !== new URL(env.PUBLIC_APP_ORIGIN).origin;
 }
 

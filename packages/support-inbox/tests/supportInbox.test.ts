@@ -30,7 +30,8 @@ test.each<[SendOutcome, SupportReplyOutcome]>([
   const { inbox, store } = inboxFor({ outcome });
 
   expect(await inbox.reply(reply, "admin")).toBe(answer);
-  expect(store.finishReply).toHaveBeenCalledWith(reply.replyId, outcome, reply.seenUntil);
+  expect(store.finishReply).toHaveBeenCalledWith(reply.replyId, outcome);
+  expect(store.startReply.mock.calls[0]![0].seenUntil).toBe(reply.seenUntil);
 });
 
 test("nothing is sent after 24 hours, to an unknown conversation or for a repeated reply", async () => {

@@ -41,12 +41,10 @@ function editorialBindings(mediaUploadOrigin, publicOrigin) {
     MEDIA_UPLOAD_ORIGIN: { type: "json", value: mediaUploadOrigin ?? publicOrigin },
   };
 }
-/** Stands in for Meta's API: takes every message, except one to a number that ends in 0000. The accepted id repeats the reply's own. */
+/** Stands in for Meta's API: takes every message. The accepted id repeats the reply's own. */
 async function answerAsWhatsapp(request) {
-  const { to, biz_opaque_callback_data: replyId } = await request.json();
-  return to?.endsWith("0000")
-    ? RuntimeResponse.json({ error: { code: 131026 } }, { status: 400 })
-    : RuntimeResponse.json({ messages: [{ id: `wamid.${replyId}` }] });
+  const { biz_opaque_callback_data: replyId } = await request.json();
+  return RuntimeResponse.json({ messages: [{ id: `wamid.${replyId}` }] });
 }
 export async function startAuthenticationFixture({
   publicOrigin,

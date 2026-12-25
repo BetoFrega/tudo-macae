@@ -73,11 +73,11 @@ export interface SupportInboxStore {
   list(limit: number): Promise<SupportConversationSummary[]>;
   read(id: string, limit: number): Promise<{ conversation: Omit<SupportConversation, "messages" | "more">; userId: string | null; messages: SupportMessage[] } | null>;
   countWaiting(): Promise<number>;
-  /** Stores the reply as `unconfirmed`; `false` when this id is already stored. */
-  startReply(reply: { id: string; conversationId: string; text: string; authorId: string; at: number }, keptUntil: number): Promise<boolean>;
-  /** Records the answer to a send; a delivery report that arrived first keeps its status. Atomically, an accepted reply that no report calls failed ends the wait, unless the person wrote after `seenUntil`. */
-  finishReply(id: string, outcome: SendOutcome, seenUntil: number): Promise<void>;
-  /** Applies the report, atomically, when the reply is still in one of `replaces`. A failure makes the conversation wait again; resolves with it only when it was not waiting before. */
+  /** Stores the reply as `unconfirmed`; `false` when this id is already stored. `seenUntil` is the person's last message its author had on screen. */
+  startReply(reply: { id: string; conversationId: string; text: string; authorId: string; at: number; seenUntil: number }, keptUntil: number): Promise<boolean>;
+  /** Records the answer to a send; a delivery report that arrived first keeps its status. Atomically, an accepted reply that no report calls failed ends the wait, unless the person wrote after its `seenUntil`. */
+  finishReply(id: string, outcome: SendOutcome): Promise<void>;
+  /** Applies the report, atomically, when the reply is still in one of `replaces`. Confirming an `unconfirmed` reply ends the wait as `finishReply` does. A failure makes the conversation wait again; resolves with it only when it was not waiting before. */
   report(report: DeliveryReport, replaces: readonly SupportReplyStatus[], at: number): Promise<string | undefined>;
   /** Ends the wait unless the person wrote after `seenUntil`. */
   settle(conversationId: string, seenUntil: number): Promise<void>;
@@ -141,9 +141,9 @@ export function createSupportInbox({ store, send, notify, now }: {
       if (!found) return "not_found";
       const at = now();
       if (at - found.conversation.lastIncomingAt >= replyWindowMs) return "window_closed";
-      if (!await store.startReply({ id: replyId, conversationId, text, authorId, at }, at + conversationKeptMs)) return "repeated";
+      if (!await store.startReply({ id: replyId, conversationId, text, authorId, at, seenUntil }, at + conversationKeptMs)) return "repeated";
       const outcome = await send({ to: { number: found.conversation.number ?? undefined, userId: found.userId ?? undefined }, text, replyId });
-      await store.finishReply(replyId, outcome, seenUntil);
+      await store.finishReply(replyId, outcome);
       return outcome.status === "failed" && outcome.windowClosed ? "window_closed" : outcome.status;
     },
     settle: (conversationId: string, seenUntil: number) => store.settle(conversationId, seenUntil),

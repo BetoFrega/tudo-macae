@@ -27,7 +27,9 @@ export function createSupportInboxStore(database: D1Database, newId: () => strin
         database.prepare(`INSERT INTO support_message (id,conversationId,whatsappId,kind,text,at) SELECT ?3,${contactConversation},?4,?5,?6,?7
           WHERE NOT EXISTS (SELECT 1 FROM support_message WHERE whatsappId=?4)`).bind(userId, number, newId(), whatsappId, kind, text, at),
         // changes() still counts the message's INSERT here, so a redelivered message moves nothing.
-        database.prepare(`UPDATE support_conversation SET userId=COALESCE(?1,userId), number=COALESCE(?2,number), name=COALESCE(?3,name), lastIncomingAt=MAX(lastIncomingAt,?4),
+        // A delayed message never brings back an older address or name: a reply would reach whoever holds the old number.
+        database.prepare(`UPDATE support_conversation SET userId=COALESCE(userId,?1), number=CASE WHEN ?4>=lastIncomingAt THEN COALESCE(?2,number) ELSE COALESCE(number,?2) END,
+          name=CASE WHEN ?4>=lastIncomingAt THEN COALESCE(?3,name) ELSE COALESCE(name,?3) END, lastIncomingAt=MAX(lastIncomingAt,?4),
           lastMessageAt=MAX(lastMessageAt,?4), waitingSince=COALESCE(waitingSince,?4), expiresAt=MAX(expiresAt,?5) WHERE changes()=1 AND id=${contactConversation}`).bind(userId, number, name ?? null, at, keptUntil),
         database.prepare("SELECT conversationId AS id FROM support_message WHERE whatsappId=?").bind(whatsappId),
       ]);
@@ -55,22 +57,25 @@ export function createSupportInboxStore(database: D1Database, newId: () => strin
     async countWaiting() {
       return (await database.prepare("SELECT COUNT(*) AS total FROM support_conversation WHERE waitingSince IS NOT NULL").first<{ total: number }>())!.total;
     },
-    async startReply({ id, conversationId, text, authorId, at }, keptUntil) {
+    async startReply({ id, conversationId, text, authorId, at, seenUntil }, keptUntil) {
       const [stored] = await database.batch([
-        database.prepare("INSERT INTO support_message (id,conversationId,kind,text,authorId,status,at) VALUES (?,?,'text',?,?,'unconfirmed',?) ON CONFLICT(id) DO NOTHING").bind(id, conversationId, text, authorId, at),
+        database.prepare("INSERT INTO support_message (id,conversationId,kind,text,authorId,status,at,seenUntil) VALUES (?,?,'text',?,?,'unconfirmed',?,?) ON CONFLICT(id) DO NOTHING").bind(id, conversationId, text, authorId, at, seenUntil),
         database.prepare("UPDATE support_conversation SET lastMessageAt=MAX(lastMessageAt,?), expiresAt=MAX(expiresAt,?) WHERE changes()=1 AND id=?").bind(at, keptUntil, conversationId),
       ]);
       return stored!.meta.changes === 1;
     },
-    async finishReply(id, outcome, seenUntil) {
+    async finishReply(id, outcome) {
       await database.batch([
         database.prepare("UPDATE support_message SET whatsappId=COALESCE(?,whatsappId), status=CASE status WHEN 'unconfirmed' THEN ? ELSE status END WHERE id=?")
           .bind(outcome.status === "sent" ? outcome.whatsappId : null, outcome.status, id),
-        database.prepare("UPDATE support_conversation SET waitingSince=NULL WHERE lastIncomingAt<=? AND id=(SELECT conversationId FROM support_message WHERE id=? AND status IN ('sent','delivered'))").bind(seenUntil, id),
+        database.prepare("UPDATE support_conversation SET waitingSince=NULL WHERE id=(SELECT conversationId FROM support_message WHERE id=?1 AND status IN ('sent','delivered')) AND lastIncomingAt<=(SELECT seenUntil FROM support_message WHERE id=?1)").bind(id),
       ]);
     },
     async report({ whatsappId, replyId, status }, replaces, at) {
-      const [, reopened] = await database.batch<{ id: string }>([
+      const [, , reopened] = await database.batch<{ id: string }>([
+        // Before the report is applied: only the first confirmation of a send ends the wait.
+        database.prepare(`UPDATE support_conversation SET waitingSince=NULL WHERE ?1 IN ('sent','delivered') AND EXISTS (SELECT 1 FROM support_message m
+          WHERE (m.whatsappId=?2 OR m.id=?3) AND m.status='unconfirmed' AND m.conversationId=support_conversation.id AND support_conversation.lastIncomingAt<=m.seenUntil)`).bind(status, whatsappId, replyId ?? null),
         database.prepare(`UPDATE support_message SET status=?, whatsappId=COALESCE(whatsappId,?)
           WHERE status IN (SELECT value FROM json_each(?)) AND (whatsappId=? OR id=?)`).bind(status, whatsappId, JSON.stringify(replaces), whatsappId, replyId ?? null),
         // changes() still counts the report's UPDATE here, so a repeated report reopens nothing.

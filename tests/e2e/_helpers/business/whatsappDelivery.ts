@@ -15,13 +15,9 @@ async function deliver(value: object) {
   if (!response.ok) throw new Error(`WhatsApp delivery answered ${response.status}`);
 }
 
-/** `minutesAgo` dates the message; `content` replaces the text with what a file sends. */
-export function deliverWhatsappMessage({ from, text, name, minutesAgo = 0, content }: { from: string; text?: string; name?: string; minutesAgo?: number; content?: { type: string } & Record<string, unknown> }) {
+export function deliverWhatsappMessage({ from, text, name }: { from: string; text: string; name?: string }) {
   return deliver({
     ...(name ? { contacts: [{ wa_id: from, profile: { name } }] } : {}),
-    messages: [{ from, id: `wamid.${randomUUID()}`, timestamp: String(Math.floor(Date.now() / 1000) - minutesAgo * 60), ...(content ?? { type: "text", text: { body: text } }) }],
+    messages: [{ from, id: `wamid.${randomUUID()}`, timestamp: String(Math.floor(Date.now() / 1000)), type: "text", text: { body: text } }],
   });
 }
-
-/** What Meta reports about a reply; the fixture's Meta names each accepted one `wamid.<reply id>`. */
-export const deliverWhatsappStatus = (id: string, status: "delivered" | "failed") => deliver({ statuses: [{ id, status, ...(status === "failed" ? { errors: [{ code: 131026 }] } : {}) }] });

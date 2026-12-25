@@ -86,6 +86,8 @@ test("a failed delivery and a message the administrator had not seen keep the co
   const replyId = randomUUID();
   expect((await admin.write("replyToSupportConversation", { conversationId: seen.id, replyId, text: "Oi!", seenUntil: lastIncomingAt })).data).toBe("unconfirmed");
   emails.length = 0;
+  await deliver(worker, { statuses: [{ id: "wamid.late", status: "sent", biz_opaque_callback_data: replyId }] });
+  expect(await waiting()).toBe(0);
   await deliver(worker, { statuses: [{ id: "wamid.late", status: "failed", biz_opaque_callback_data: replyId, errors: [{ code: 131026 }] }] });
   expect((await admin.open(seen.id)).messages.at(-1)).toMatchObject({ status: "failed" });
   expect(await waiting()).toBe(1);
@@ -106,6 +108,15 @@ test("a failure reported before Meta answers the send keeps the conversation wai
 
   await admin.write("replyToSupportConversation", { conversationId: id, replyId, text: "Oi!", seenUntil: lastIncomingAt });
   expect(await admin.open(id)).toMatchObject({ waitingSince: lastIncomingAt, messages: [{}, { status: "failed" }] });
+});
+
+test("a delayed message keeps the newer number and name", async () => {
+  const worker = await start();
+  const admin = await account(worker, "admin@example.com", { admin: true });
+  await deliver(worker, { contacts: [{ ...ana, wa_id: "5522988887777" }], messages: [fromAna("número novo", { from: "5522988887777" })] });
+  await deliver(worker, { contacts: [{ ...ana, profile: { name: "Ana antiga" } }], messages: [fromAna("atrasada", { timestamp: seconds(600) })] });
+
+  expect((await admin.list()).conversations).toMatchObject([{ number: "5522988887777", name: "Ana" }]);
 });
 
 test("people known by number, by WhatsApp's id or by both keep one conversation each, and a number that changed hands starts another", async () => {

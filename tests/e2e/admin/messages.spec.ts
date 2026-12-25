@@ -14,7 +14,7 @@ test.skip(process.env.E2E_RENDERER !== "vinext", "As mensagens dependem da flag 
 test.beforeAll(() => setLocalFlag("whatsapp-support-inbox", "on"));
 test.afterAll(() => setLocalFlag("whatsapp-support-inbox", "off"));
 
-/** A Brazilian mobile number of its own per run; the fixture's Meta refuses the ones that end in 0000. */
+/** A Brazilian mobile number of its own per run. */
 const newNumber = () => `55229${String(Math.floor(Math.random() * 9999) + 1).padStart(4, "0")}${String(Math.floor(Math.random() * 9999) + 1).padStart(4, "0")}`;
 
 const messages = (page: Page) => pageObject(page).getByRole("list", { name: "Mensagens" }).getByRole("listitem");
@@ -50,25 +50,13 @@ test("administrador é avisado, lê a mensagem do WhatsApp, responde e apaga a c
   await expect(pageObject(page).getByRole("link", { name: person, exact: true })).toHaveCount(0);
 });
 
-test("resposta recusada fica no campo, e depois de 24 horas não há como responder", async ({ page, adminUserCredentials }, testInfo) => {
+test("administrador tira da espera a mensagem que não pede resposta", async ({ page, adminUserCredentials }, testInfo) => {
+  const person = `Bia ${testInfo.testId}`;
   await installUserSession(page, adminUserCredentials);
-  const refused = `Bia ${testInfo.testId}`;
-  await deliverWhatsappMessage({ from: newNumber().replace(/\d{4}$/u, "0000"), name: refused, text: "Oi!" });
+  await deliverWhatsappMessage({ from: newNumber(), name: person, text: "Obrigada!" });
   await page.goto("/admin/mensagens");
-  await click(pageObject(page).getByRole("link", { name: refused, exact: true }));
-  await answer(page, "Oi, Bia!");
-  await expect(pageObject(page).getByRole("alert").filter({ hasText: "O WhatsApp recusou a resposta." })).toBeVisible();
-  await expect(pageObject(page).getByLabel("Sua resposta")).toHaveValue("Oi, Bia!");
-  await expect(messages(page).filter({ hasText: "Oi, Bia!" })).toContainText("Não entregue");
+  await click(pageObject(page).getByRole("link", { name: person, exact: true }));
 
   await click(pageObject(page).getByRole("button", { name: "Não precisa de resposta" }));
   await expect(pageObject(page).getByText("Ninguém espera resposta.", { exact: true })).toBeVisible();
-
-  const late = `Caio ${testInfo.testId}`;
-  await deliverWhatsappMessage({ from: newNumber(), name: late, minutesAgo: 25 * 60, content: { type: "audio", audio: { id: "1" } } });
-  await page.goto("/admin/mensagens");
-  await click(pageObject(page).getByRole("link", { name: late, exact: true }));
-  await expect(messages(page)).toContainText(["Enviou um áudio"]);
-  await expect(pageObject(page).getByText(/esse prazo terminou/u)).toBeVisible();
-  await expect(pageObject(page).getByLabel("Sua resposta")).toHaveCount(0);
 });

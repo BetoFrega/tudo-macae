@@ -1,0 +1,66 @@
+import { expect, test } from "@playwright/test";
+import { getImageProps } from "next/image.js";
+import { cardImageSizes } from "@/app/noticias/cardImageSizes";
+import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
+
+/**
+ * Only a browser resolves `sizes` against the screen, the density and the pointer. The E2E stack serves covers without
+ * width variants, so this renders the blog card's own `sizes` with Next's candidates on a blank page.
+ */
+const origin = "http://covers.test";
+
+const { props: cover } = getImageProps({
+  src: `${origin}/cover`,
+  alt: "Capa",
+  width: 600,
+  height: 400,
+  sizes: cardImageSizes,
+  loader: ({ src, width }) => `${src}/${width}`,
+});
+
+interface CoverCase {
+  name: string;
+  /** CSS pixels, after page zoom. */
+  viewport: number;
+  /** CSS pixels; page zoom leaves it alone. */
+  screen: number;
+  /** Device pixels per CSS pixel, after page zoom. */
+  density: number;
+  touch: boolean;
+  expected: number;
+}
+
+const cases: CoverCase[] = [
+  { name: "celular de 390 px, densidade 3", viewport: 390, screen: 390, density: 3, touch: true, expected: 750 },
+  { name: "celular de 412 px, densidade 2,625", viewport: 412, screen: 412, density: 2.625, touch: true, expected: 750 },
+  { name: "celular de 430 px, densidade 3", viewport: 430, screen: 430, density: 3, touch: true, expected: 828 },
+  { name: "janela com toque de 720 px, zoom de 150%", viewport: 480, screen: 1440, density: 3, touch: true, expected: 1920 },
+  { name: "janela com mouse de 750 px, zoom de 200%", viewport: 375, screen: 1440, density: 4, touch: false, expected: 1920 },
+  { name: "desktop de 1024 px, densidade 1", viewport: 1024, screen: 1024, density: 1, touch: false, expected: 384 },
+];
+
+for (const { name, viewport, screen, density, touch, expected } of cases) {
+  test(`capa do blog: ${name} pede ${expected} px`, async ({ browser }) => {
+    const context = await browser.newContext({
+      viewport: { width: viewport, height: 800 },
+      screen: { width: screen, height: 900 },
+      deviceScaleFactor: density,
+      hasTouch: touch,
+      isMobile: touch,
+    });
+    try {
+      const page = await context.newPage();
+      await page.route(`${origin}/**`, route => route.fulfill(new URL(route.request().url()).pathname === "/"
+        ? {
+            contentType: "text/html",
+            body: `<meta name="viewport" content="width=device-width"><img alt="${cover.alt}" src="${cover.src}" srcset="${cover.srcSet}" sizes="${cover.sizes}">`,
+          }
+        : { contentType: "image/svg+xml", body: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"3\" height=\"2\"/>" }));
+      await page.goto(`${origin}/`);
+      await expect(pageObject(page).getByRole("img", { name: "Capa" })).toHaveJSProperty("currentSrc", `${origin}/cover/${expected}`);
+    }
+    finally {
+      await context.close();
+    }
+  });
+}

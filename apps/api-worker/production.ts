@@ -16,10 +16,6 @@ import { createSupplySnapshotExport } from "@tudomacae/advertiser-identity/suppl
 import { createClassifiedsSupplySnapshotStore } from "./lib/db/classifiedsSupplySnapshot";
 import { createR2SupplySnapshotDestination } from "./lib/storage/classifiedsSupplySnapshots";
 import { readAdministratorEmails, readInternalAccountIds } from "./lib/db/identityAccounts";
-import { createBusinessInvitations } from "@tudomacae/advertiser-identity/businessInvitation";
-import { createClassifiedsBusinessInvitationStore } from "./lib/db/classifiedsBusinessInvitations";
-import { businessInvitationMail, businessInvitationReminderMail } from "./lib/businessInvitationMail";
-import { noticeCause } from "./lib/noticeCause";
 import { createAdministratorDigest } from "@tudomacae/advertiser-identity/administratorDigest";
 import { createClassifiedsAdministratorDigestStore } from "./lib/db/classifiedsAdministratorDigest";
 import { administratorDigestMail } from "./lib/administratorDigestMail";
@@ -71,13 +67,6 @@ export function createProductionClassifiedsDependencies(env: Env & { PUBLIC_IMAG
     // Deployments without SITE_SEARCH_SERVICE drop both bindings, so the declared types overstate their presence.
     siteSearchIndex: () => env.SEARCH_INDEX as unknown as SiteSearchIndexWriter | undefined,
     siteSearchChanges: () => env.SEARCH_CHANGES as SiteSearchChangeQueue | undefined,
-    classifiedsBusinessInvitations: () => createBusinessInvitations({
-      store: createClassifiedsBusinessInvitationStore(persistence()),
-      send: (message, stage) => env.EMAIL.send({ ...(stage === "reminder" ? businessInvitationReminderMail : businessInvitationMail)(message, env.PUBLIC_APP_ORIGIN), from: env.EMAIL_FROM }).then(() => undefined),
-      failureCode: error => noticeCause([error]),
-      now: Date.now,
-      newToken: () => crypto.randomUUID(),
-    }),
     administratorDigest: () => createAdministratorDigest({
       store: createClassifiedsAdministratorDigestStore(persistence()),
       administratorEmails: () => readAdministratorEmails(env.AUTHENTICATION_DB),

@@ -27,8 +27,8 @@ export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
 
   try {
-    const { registerPosthogTracing } = await import("./posthogTracing");
-    await registerPosthogTracing();
+    const { registerRequestTraceContext } = await import("./requestTraceContext");
+    registerRequestTraceContext();
   }
   catch {
     console.error(JSON.stringify({ severity: "ERROR", event: "next.tracing.setup-failed" }));

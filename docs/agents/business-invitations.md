@@ -1,85 +1,30 @@
 ---
-trigger: when_loading_sending_or_stopping_business_invitation_emails
+trigger: when_changing_the_invitation_unsubscribe_or_its_records
 ---
 
 # Business invitations
 
-The API Worker e-mails the owner of a claimable Business an invitation to take over its
-page. The rule lives in `packages/advertiser-identity/lib/businessInvitations.ts`, the
-D1 records in `apps/api-worker/lib/db/classifiedsBusinessInvitations.ts`, and the texts of
-the invitation and its single reminder in `apps/api-worker/lib/businessInvitationMail.ts`.
-Beto approves every change to either text before the next send.
+No code sends Business invitations. The invitations and reminders already delivered
+by e-mail link to `/convites/descadastrar/<token>`, so that link and the records it
+reads must keep working.
 
-## Release
+The page changes nothing until the recipient presses its button, because mail scanners
+open links. The button calls `invitations.unsubscribe`, which needs no session:
+`apps/api-worker/lib/db/classifiedsBusinessInvitations.ts` resolves the address and
+suppresses it.
 
-The hourly maintenance sends up to `businessInvitationsPerRun` invitations only while
-the Flagship boolean `business-invitation-email` (app `tudo-macae`) is on. Turn it off to
-stop sending at once.
+## Records
 
-Each run logs `classifieds.business_invitations.send` with `sent`, `retrying`,
-`failed` and `skipped` counts and no address.
+All live in production D1 (`tudo-macae-classifieds-production`), table
+`classifieds_records`, kind `operation`. Do not delete them.
 
-Queued reminders go out under the same limit, in their own task
-`classifieds.business_invitations.remind`, only while
-`business-claim-photo` (the reminder offers photo proof) and
-`business-invitation-reminder-email` are on. Create that flag off; turn it off once the
-queued reminders went out.
+| Namespace | Id | Holds |
+| --- | --- | --- |
+| `business_invitations` | Business id | The invited address and what was sent to it, with `reminder` for the single reminder. |
+| `business_invitation_tokens` | Unsubscribe token | The Business id whose invitation carried it. |
+| `email_suppressions` | SHA-256 of the lowercase address | An unsubscribe. |
 
-## Loading recipients
+Any new unsolicited e-mail to a Business owner must skip the addresses in
+`email_suppressions`.
 
-Addresses are personal data: they never enter the repository, a ticket or a log. An
-operator with Cloudflare access inserts them straight into production D1
-(`tudo-macae-classifieds-production`), one row per Business id:
-
-```sql
-INSERT INTO classifieds_records (kind, namespace, id, body, version)
-VALUES ('operation', 'business_invitations', ?1,
-  json_object('email', ?2, 'status', 'pending', 'createdAt', ?3, 'attempts', 0),
-  lower(hex(randomblob(16))))
-ON CONFLICT(kind, namespace, id) DO NOTHING;
-```
-
-`?1` is the Business id, `?2` the address and `?3` the epoch milliseconds of the load.
-`DO NOTHING` keeps a reload from resetting an invitation that already went out.
-`apps/api-worker/tests/classifiedsRuntimeBusinessInvitationTests.ts` runs this statement,
-so a schema change that breaks it fails there.
-
-## Queueing the reminder
-
-An invitation gets at most one reminder, and its text says the invitation went out days
-before. Queue it only for an invitation sent at least 3 days earlier and whose last
-provider event is `delivered` in the Cloudflare GraphQL dataset
-`viewer.accounts.emailSendingAdaptive` (fields `to`, `status`, `isLastEvent`); the run
-itself skips addresses in `email_suppressions`.
-The operator marks each chosen Business id in production D1:
-
-```sql
-UPDATE classifieds_records
-SET body = json_set(body, '$.reminder', json_object('status', 'pending', 'attempts', 0)),
-  version = lower(hex(randomblob(16)))
-WHERE kind = 'operation' AND namespace = 'business_invitations' AND id = ?1
-  AND json_extract(body, '$.status') = 'sent' AND json_extract(body, '$.sentAt') <= ?2
-  AND json_extract(body, '$.reminder') IS NULL;
-```
-
-`?2` is the epoch milliseconds of 3 days before the queueing. The `reminder IS NULL` guard keeps a rerun from resending. The reminder reuses the
-invitation's unsubscribe token. The same runtime test file runs this statement.
-
-## States
-
-| Status | Meaning |
-| --- | --- |
-| `pending` | Waits for the next run; a provider failure returns it here until 3 attempts. |
-| `sending` | Claimed atomically before the provider call: an overlapping run loses the claim, and an interrupted run leaves it here and never resends. |
-| `sent` | Delivered to the provider at `sentAt`. |
-| `failed` | Three provider failures; `failureCode` keeps the last refusal's code, such as `E_DAILY_LIMIT_EXCEEDED`, or, without one, the error's name (`send_failed` for a plain `Error`). |
-| `skipped` | `not_claimable` (claimed or removed first) or `suppressed` (address unsubscribed). |
-
-`reminder` holds the same states for the reminder, beside the invitation's own.
-
-## Unsubscribe
-
-Each sent invitation links to `/convites/descadastrar/<token>`. The page changes nothing
-until the recipient presses its button, because mail scanners open links. The button
-calls `invitations.unsubscribe`, which needs no session and stores a SHA-256 digest of
-the address in `email_suppressions`; every later invitation to that address is skipped.
+Addresses are personal data: they never enter the repository, a ticket or a log.

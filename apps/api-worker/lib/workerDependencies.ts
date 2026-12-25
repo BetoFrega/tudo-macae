@@ -10,7 +10,6 @@ import type { EditorialImagePurge } from "@tudomacae/public-image-delivery/edito
 import type { OfferEvent } from "./offerEvents";
 import type { createSupplySnapshotExport } from "@tudomacae/advertiser-identity/supplySnapshot";
 import type { SiteSearchChangeQueue, SiteSearchIndexWriter } from "./siteSearchChanges";
-import type { createBusinessInvitations } from "@tudomacae/advertiser-identity/businessInvitation";
 import type { createAdministratorDigest } from "@tudomacae/advertiser-identity/administratorDigest";
 import type { createBusinessClaimReminders } from "@tudomacae/advertiser-identity/businessClaim";
 import type { D1RequestUsage } from "./d1RequestUsage";
@@ -47,8 +46,6 @@ export type WorkerDependencies = {
   siteSearchIndex?: (env: Env) => SiteSearchIndexWriter | undefined;
   /** Receives the search pages each committed Classifieds write may change; absent, writes leave the index untouched. */
   siteSearchChanges?: (env: Env) => SiteSearchChangeQueue | undefined;
-  /** Absent never sends Business invitations; present, they still wait for the `business-invitation-email` flag. */
-  classifiedsBusinessInvitations?: (env: Env) => ReturnType<typeof createBusinessInvitations>;
   /** The daily e-mail to administrators; absent never sends it. */
   administratorDigest?: (env: Env) => ReturnType<typeof createAdministratorDigest>;
   /** Absent never reminds administrators of undecided Business requests; `now` dates the ages the message shows. */

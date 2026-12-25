@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
-const { seedDemoData, seedDemoImages, registerPosthogTracing } = vi.hoisted(() => ({
-  registerPosthogTracing: vi.fn(),
+const { seedDemoData, seedDemoImages, registerRequestTraceContext } = vi.hoisted(() => ({
+  registerRequestTraceContext: vi.fn(),
   seedDemoData: vi.fn(),
   seedDemoImages: vi.fn(),
 }));
 
 vi.mock("@/packages/demo-seed", () => ({ seedDemoData, seedDemoImages }));
-vi.mock("./posthogTracing", () => ({ registerPosthogTracing }));
+vi.mock("./requestTraceContext", () => ({ registerRequestTraceContext }));
 
 import { register } from "./instrumentation";
 
@@ -17,18 +17,20 @@ beforeEach(() => {
 });
 
 describe("register", () => {
-  test("registers tracing only in the Node runtime", async () => {
+  test("registers the trace context only in the Node runtime", async () => {
     seedDemoData.mockResolvedValue({ seeded: false });
     seedDemoImages.mockResolvedValue(undefined);
     await register();
-    expect(registerPosthogTracing).toHaveBeenCalledOnce();
+    expect(registerRequestTraceContext).toHaveBeenCalledOnce();
     vi.stubEnv("NEXT_RUNTIME", "edge");
     await register();
-    expect(registerPosthogTracing).toHaveBeenCalledOnce();
+    expect(registerRequestTraceContext).toHaveBeenCalledOnce();
   });
 
   test("continues startup with a safe diagnostic if tracing setup fails", async () => {
-    registerPosthogTracing.mockRejectedValueOnce(new Error("private error"));
+    registerRequestTraceContext.mockImplementationOnce(() => {
+      throw new Error("private error");
+    });
     seedDemoData.mockResolvedValue({ seeded: false });
     seedDemoImages.mockResolvedValue(undefined);
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -49,7 +51,7 @@ describe("register", () => {
 
     expect(seedDemoData).not.toHaveBeenCalled();
     expect(seedDemoImages).not.toHaveBeenCalled();
-    expect(registerPosthogTracing).not.toHaveBeenCalled();
+    expect(registerRequestTraceContext).not.toHaveBeenCalled();
   });
 
   test("waits for content, then starts images without delaying server readiness", async () => {

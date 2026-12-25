@@ -18,7 +18,7 @@ vi.mock("@/features/authentication/actions/getCurrentUser", () => ({
 
 vi.mock("@/components/ui/area-navigation", () => ({ AreaNavigation: ({ items }: { items: { href: string }[] }) => items.map(({ href }) => href).join(" ") }));
 const released = vi.hoisted(() => ({ value: false, messages: false }));
-vi.mock("@/integrations/support-inbox/visibility", () => ({ supportInboxVisible: async () => released.messages }));
+vi.mock("@/features/support-inbox/supportInbox", () => ({ supportInboxAvailable: async () => released.messages }));
 vi.mock("@/integrations/advertiser-identity/contentModerationVisibility", () => ({ contentModerationVisible: async () => released.value }));
 
 vi.mock("next/navigation", () => ({

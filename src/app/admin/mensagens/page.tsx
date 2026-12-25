@@ -11,9 +11,12 @@ export const metadata: Metadata = { title: "Mensagens do WhatsApp | Tudo Macaé"
 export default async function SupportConversationsPage({ searchParams }: { searchParams: Promise<{ apagada?: string | string[] }> }) {
   await connection();
   if (!await supportInboxVisible()) notFound();
-  const [{ apagada }, { value: { conversations, more }, readAt }] = await Promise.all([searchParams, supportInbox.list()]);
+  const [{ apagada }, { value, readAt }] = await Promise.all([searchParams, supportInbox.list()]);
+  if (!value) notFound();
+  const { conversations, more } = value;
   return (
-    <div className="space-y-6">
+    // Analytics must not capture the names, numbers and messages shown here.
+    <div className="ph-no-capture space-y-6">
       <div>
         <h2 className="text-2xl font-semibold">Mensagens do WhatsApp</h2>
         <p className="mt-2 max-w-prose text-muted-foreground">

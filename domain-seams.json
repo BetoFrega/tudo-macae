@@ -281,11 +281,7 @@
     "id": "business-claim-whatsapp",
     "entry": "packages/advertiser-identity/businessClaimWhatsapp.ts",
     "factory": "createWhatsappBusinessClaims",
-    "operations": [
-      "readOwn",
-      "start",
-      "receive"
-    ],
+    "operations": ["readOwn", "start", "receive"],
     "probe": "packages/advertiser-identity/tests/businessClaimWhatsapp.probe.ts",
     "remainingOperations": []
   },

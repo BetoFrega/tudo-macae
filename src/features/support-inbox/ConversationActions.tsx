@@ -36,7 +36,8 @@ function DeleteDialog({ conversationId, person }: { conversationId: string; pers
           Apagar conversa
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      {/* It renders outside the page's own `ph-no-capture`. */}
+      <DialogContent className="ph-no-capture">
         <DialogHeader>
           <DialogTitle>Apagar esta conversa?</DialogTitle>
           <DialogDescription className="wrap-anywhere">

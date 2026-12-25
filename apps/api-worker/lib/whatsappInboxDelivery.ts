@@ -45,12 +45,12 @@ export function readInboxDelivery(payload: unknown, phoneNumberId: string): Inbo
   const values = (payloadSchema.safeParse(payload).data?.entry ?? []).flatMap(entry => entry.changes).filter(change => change.field === "messages")
     .map(change => valueSchema.safeParse(change.value).data).filter(value => value?.metadata.phone_number_id === phoneNumberId);
   const received = values.flatMap(value => value!.messages.filter(message => !isIgnored(message)).map(message => readMessage(message, value!.contacts)));
-  const reports = values.flatMap(value => value!.statuses).flatMap((value) => {
-    const { data } = statusSchema.safeParse(value);
+  const statuses = values.flatMap(value => value!.statuses).map(value => statusSchema.safeParse(value).data);
+  const reports = statuses.flatMap((data) => {
     const status = data && reportedStatuses[data.status];
     const code = data?.errors?.[0]?.code;
     return status ? [{ whatsappId: data.id, replyId: data.biz_opaque_callback_data, status, ...(code === undefined ? {} : { code }) }] : [];
   });
   const messages = received.filter(message => message !== undefined);
-  return { messages, reports, unrecognized: messages.length < received.length };
+  return { messages, reports, unrecognized: messages.length < received.length || statuses.includes(undefined) };
 }

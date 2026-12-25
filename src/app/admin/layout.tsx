@@ -6,7 +6,7 @@ import { Loading } from "@/components/ui/loading";
 import { PendingClaimCount } from "@/features/business-claim/PendingClaimCount";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { WaitingConversationCount } from "@/features/support-inbox/WaitingConversationCount";
-import { supportInboxVisible } from "@/integrations/support-inbox/visibility";
+import { supportInboxAvailable } from "@/features/support-inbox/supportInbox";
 import { contentModerationVisible } from "@/integrations/advertiser-identity/contentModerationVisibility";
 
 const adminNavigationItems = [
@@ -44,7 +44,7 @@ export async function AdminLayoutContent({ children }: { children: React.ReactNo
   const user = await getCurrentUser();
   if (!user) return unauthorized();
   if (!user.isAdmin) return forbidden();
-  const [history, messages] = await Promise.all([contentModerationVisible(), supportInboxVisible()]);
+  const [history, messages] = await Promise.all([contentModerationVisible(), supportInboxAvailable()]);
   const items = [...(messages ? [messagesNavigationItem] : []), ...adminNavigationItems, ...(history ? [historyNavigationItem] : [])];
 
   return (

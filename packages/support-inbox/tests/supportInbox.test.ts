@@ -21,17 +21,16 @@ test("a message dated in the future counts from now, for the window and for how 
   expect(store.receive).toHaveBeenCalledWith({ ...message, at: now }, now + conversationKeptMs);
 });
 
-test.each<[SendOutcome, SupportReplyOutcome, boolean]>([
-  [{ status: "sent", whatsappId: "wamid.reply" }, "sent", true],
-  [{ status: "unconfirmed" }, "unconfirmed", false],
-  [{ status: "failed", windowClosed: false }, "failed", false],
-  [{ status: "failed", windowClosed: true }, "window_closed", false],
-])("a send that ends as %o answers %s, and only an accepted one ends the wait", async (outcome, answer, settled) => {
+test.each<[SendOutcome, SupportReplyOutcome]>([
+  [{ status: "sent", whatsappId: "wamid.reply" }, "sent"],
+  [{ status: "unconfirmed" }, "unconfirmed"],
+  [{ status: "failed", windowClosed: false }, "failed"],
+  [{ status: "failed", windowClosed: true }, "window_closed"],
+])("a send that ends as %o answers %s", async (outcome, answer) => {
   const { inbox, store } = inboxFor({ outcome });
 
   expect(await inbox.reply(reply, "admin")).toBe(answer);
-  expect(store.finishReply).toHaveBeenCalledWith(reply.replyId, outcome);
-  expect(store.settle.mock.calls).toEqual(settled ? [["conversation", reply.seenUntil]] : []);
+  expect(store.finishReply).toHaveBeenCalledWith(reply.replyId, outcome, reply.seenUntil);
 });
 
 test("nothing is sent after 24 hours, to an unknown conversation or for a repeated reply", async () => {

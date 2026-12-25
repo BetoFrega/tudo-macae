@@ -95,6 +95,19 @@ test("a failed delivery and a message the administrator had not seen keep the co
   expect((await admin.write("replyToSupportConversation", { conversationId: seen.id, replyId: randomUUID(), text: "Oi!", seenUntil: lastIncomingAt })).data).toBe("window_closed");
 });
 
+test("a failure reported before Meta answers the send keeps the conversation waiting", async () => {
+  const worker = await start();
+  const admin = await account(worker, "admin@example.com", { admin: true });
+  await deliver(worker, { contacts: [ana], messages: [fromAna("Oi")] });
+  const { id, lastIncomingAt } = await admin.open((await admin.list()).conversations[0]!.id);
+  const replyId = randomUUID();
+  whatsappApi.answer = { status: 200, body: { messages: [{ id: "wamid.reply" }] } };
+  whatsappApi.beforeAnswer = () => deliver(worker, { statuses: [{ id: "wamid.reply", status: "failed", biz_opaque_callback_data: replyId }] });
+
+  await admin.write("replyToSupportConversation", { conversationId: id, replyId, text: "Oi!", seenUntil: lastIncomingAt });
+  expect(await admin.open(id)).toMatchObject({ waitingSince: lastIncomingAt, messages: [{}, { status: "failed" }] });
+});
+
 test("people known by number, by WhatsApp's id or by both keep one conversation each, and a number that changed hands starts another", async () => {
   const worker = await start();
   const admin = await account(worker, "admin@example.com", { admin: true });

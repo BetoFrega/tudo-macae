@@ -104,10 +104,13 @@ async function administrator(ctx: {
     throw new TRPCError({ code: "FORBIDDEN" });
   return account.uid;
 }
-/** The conversations, for an administrator. Every procedure rechecks the role, because the web Worker is not the authority. */
+/** The conversations, for an administrator; no inbox while it is not released or a setting is missing, and the reads then answer `null`. Every procedure rechecks the role, because the web Worker is not the authority. */
 async function administeredInbox(ctx: Parameters<typeof administrator>[0] & { supportInbox(): ReturnType<typeof releasedSupportInbox> }) {
   const uid = await administrator(ctx);
-  const inbox = await ctx.supportInbox();
+  return { uid, inbox: await ctx.supportInbox() };
+}
+async function changeableInbox(ctx: Parameters<typeof administeredInbox>[0]) {
+  const { uid, inbox } = await administeredInbox(ctx);
   if (!inbox) throw new TRPCError({ code: "NOT_FOUND" });
   return { uid, inbox };
 }
@@ -174,24 +177,24 @@ export const router = t.router({
       if (recorded && administratorChanged) await afterResponse(ctx.waitUntil, announceAdministratorChange(ctx, actor, input.uid, input.patch.admin === true));
       return { success: true };
     }),
-  supportConversations: t.procedure.query(async ({ ctx }) => (await administeredInbox(ctx)).inbox.list()),
-  supportWaitingCount: t.procedure.query(async ({ ctx }) => (await administeredInbox(ctx)).inbox.countWaiting()),
+  supportConversations: t.procedure.query(async ({ ctx }) => (await administeredInbox(ctx)).inbox?.list() ?? null),
+  supportWaitingCount: t.procedure.query(async ({ ctx }) => (await administeredInbox(ctx)).inbox?.countWaiting() ?? null),
   supportConversation: t.procedure.input(z.object({ conversationId: supportConversationId })).query(async ({ ctx, input }) => {
-    const conversation = await (await administeredInbox(ctx)).inbox.read(input.conversationId);
+    const conversation = await (await administeredInbox(ctx)).inbox?.read(input.conversationId);
     if (!conversation) return null;
     const authors = await readAccountNames(ctx.authenticationDatabase, [...new Set(conversation.messages.flatMap(message => message.direction === "outgoing" ? [message.authorId] : []))]);
     return { ...conversation, authors: Object.fromEntries([...authors].map(([uid, account]) => [uid, account.name ?? account.email])) };
   }),
   replyToSupportConversation: t.procedure.input(supportReplySchema).mutation(async ({ ctx, input }) => {
-    const { uid, inbox } = await administeredInbox(ctx);
+    const { uid, inbox } = await changeableInbox(ctx);
     return inbox.reply(input, uid);
   }),
   settleSupportConversation: t.procedure.input(seenConversationSchema).mutation(async ({ ctx, input }) => {
-    await (await administeredInbox(ctx)).inbox.settle(input.conversationId, input.seenUntil);
+    await (await changeableInbox(ctx)).inbox.settle(input.conversationId, input.seenUntil);
     return { success: true };
   }),
   deleteSupportConversation: t.procedure.input(z.object({ conversationId: supportConversationId })).mutation(async ({ ctx, input }) => {
-    await (await administeredInbox(ctx)).inbox.delete(input.conversationId);
+    await (await changeableInbox(ctx)).inbox.delete(input.conversationId);
     return { success: true };
   }),
   listUsers: t.procedure

@@ -49,7 +49,8 @@ export function ReplyForm({ conversationId, seenUntil, deadline }: { conversatio
     setMessage(described);
     setPending(false);
     field.current?.focus();
-    if (result.status !== "invalid") router.refresh();
+    // A refresh would replace the form, and with it the reason and the typed text.
+    if (!["invalid", "window_closed", "not_found"].includes(result.status)) router.refresh();
   }
 
   return (
@@ -67,6 +68,7 @@ export function ReplyForm({ conversationId, seenUntil, deadline }: { conversatio
         id={id}
         value={text}
         rows={4}
+        readOnly={pending}
         onChange={event => setText(event.target.value)}
         aria-invalid={message.error ? true : undefined}
         aria-describedby={message.error ? `${id}-hint ${id}-error` : `${id}-hint`}

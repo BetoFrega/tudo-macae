@@ -24,7 +24,8 @@ export default async function SupportConversationPage({ params }: { params: Prom
   const person = personName(conversation);
   const deadline = lastIncomingAt + replyWindowMs;
   return (
-    <div className="space-y-6">
+    // Analytics must not capture the name, number and messages shown here.
+    <div className="ph-no-capture space-y-6">
       <Button asChild variant="outline" wrap className="min-h-11"><Link href="/admin/mensagens">Todas as mensagens</Link></Button>
       <div className="space-y-1">
         <h2 className="text-2xl font-semibold wrap-anywhere">{person}</h2>

@@ -21,7 +21,7 @@ confirming a claim is never kept; storing anything else needs a new revision fir
 1. Confirm that Privacy Policy revision 1.3.0 or later is live.
 2. A person stores a Meta system-user token that can send messages with
    `wrangler secret put WHATSAPP_ACCESS_TOKEN` on the API Worker; no agent reads it. Without it
-   the inbox stores nothing, even with the flag on.
+   the inbox stores nothing and the panel hides it, even with the flag on.
 3. After authorization, turn the flag on. The web and API Workers read the same flag.
 4. Write to our number from another phone, answer in `/admin/mensagens`, and wait for
    "Entregue".
@@ -41,8 +41,8 @@ nothing.
 
 | Event | Meaning |
 | --- | --- |
-| `support_inbox_delivery` | Counts of messages stored and of reply reports applied. With `reason: unrecognized_payload`, Meta's format differs from the one the webhook reads |
-| `support_inbox_reply_failed` | `stage: send` is Meta's answer to our request, `stage: delivery` a later report. `code` is [Meta's error code](https://developers.facebook.com/documentation/business-messaging/whatsapp/support/error-codes) |
+| `support_inbox_delivery` | Counts of messages and reply reports received, repeated ones included. With `reason: unrecognized_payload`, Meta's format differs from the one the webhook reads |
+| `support_inbox_reply_failed` | `stage: send` is Meta's answer to our request, `stage: delivery` a later report, logged again when Meta repeats it. `code` is [Meta's error code](https://developers.facebook.com/documentation/business-messaging/whatsapp/support/error-codes) |
 | `support_inbox_notice_failed` | Administrators got no e-mail; the conversation still waits in the panel |
 
 A webhook failure logs `business_claim_whatsapp_delivery` with `failed`, whichever part failed,

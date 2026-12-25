@@ -130,6 +130,8 @@ test("the support inbox reads its own release and stores nothing while it is off
   const stored = await deliverWhatsapp(env(inboxOnly(true), "token"), payload);
   expect(stored).toMatchObject({ status: 503, reasons: [["business_claim_whatsapp_delivery", "failed"]] });
   expect(stored.log).not.toMatch(/Bom dia|5522999999999/u);
+  const malformed = whatsappPayload({ metadata: { phone_number_id: "1" }, statuses: [{ status: "failed" }] });
+  expect((await deliverWhatsapp(env(inboxOnly(true), "token"), malformed)).log).toContain("unrecognized_payload");
 });
 
 test("a webhook failure is reported once, never as an authentication failure", async () => {

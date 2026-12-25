@@ -42,3 +42,12 @@ test("a refused reply keeps the text and the next try is a new reply", async () 
   await submit();
   await waitFor(() => expect(new Set(replyIds()).size).toBe(2));
 });
+
+test.each(["window_closed", "not_found"])("the reason and the text stay on screen after %s", async (status) => {
+  replyToConversation.mockResolvedValue({ status });
+  const { field } = await send("Bom dia!");
+
+  expect(await screen.findByRole("alert")).not.toBeEmptyDOMElement();
+  expect(field()).toBe("Bom dia!");
+  expect(refresh).not.toHaveBeenCalled();
+});

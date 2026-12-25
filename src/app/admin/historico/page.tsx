@@ -23,7 +23,7 @@ export default async function AdministrativeHistoryPage({ searchParams }: { sear
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-semibold">Histórico</h2>
+        <h2 className="text-2xl font-semibold wrap-anywhere">Histórico</h2>
         <p className="mt-2 max-w-prose text-muted-foreground">
           Ocultações, exclusões, pedidos de negócios decididos e mudanças de papel. Decisões sobre conteúdo ficam guardadas por dois anos, pedidos de revisão por 180 dias e o restante por um ano.
         </p>

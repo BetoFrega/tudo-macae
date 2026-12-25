@@ -21,7 +21,7 @@ async function Confirmation({ searchParams }: ReportSentPageProps) {
       sm:py-12
     "
     >
-      <h1 className="text-3xl font-semibold tracking-tight">Denúncia enviada</h1>
+      <h1 className="text-3xl font-semibold tracking-tight wrap-anywhere">Denúncia enviada</h1>
       <p className="mt-4 text-lg/8 text-muted-foreground">
         {identified
           ? "Enviamos uma confirmação para o seu e-mail. A decisão chega no mesmo endereço."

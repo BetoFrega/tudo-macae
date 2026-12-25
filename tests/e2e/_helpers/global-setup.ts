@@ -3,15 +3,11 @@ import { E2E_RENDERER_PATH, e2eRenderer, reusedRendererMismatch } from "../../..
 import { prepareTestLfsAssets } from "../../../bin/testLfsAssets";
 import { appUrl as localAppUrl } from "../../../bin/appPorts";
 import { extractStaticAssetUrls, firstBrokenAsset } from "../../../bin/staticAssetsCheck";
-import { setLocalFlag } from "./flagship";
-
-/** On for the whole vinext run: workers share the flag store, so a spec that switched one would change it under the others. */
-const runFlags = ["content-moderation", "content-reports"];
 
 /**
- * Preflight checks and release flags, once per run, after `webServer` is up and before any test.
+ * Preflight checks that run once, after `webServer` is up and before any test.
  *
- * The checks guard against an environment problem that would otherwise surface
+ * Both guard against an environment problem that would otherwise surface
  * as a pile of confusing test failures pointing at application code that is
  * fine.
  */
@@ -19,11 +15,6 @@ export default async function globalSetup() {
   await prepareTestLfsAssets();
   assertServedRenderer();
   await assertServedBuildIsOnDisk();
-  if (e2eRenderer() !== "vinext") return;
-  for (const flag of runFlags) setLocalFlag(flag, "on");
-  return () => {
-    for (const flag of runFlags) setLocalFlag(flag, "off");
-  };
 }
 
 /** A reused server built by the other renderer would pass every assertion that branches on `E2E_RENDERER`. */

@@ -63,7 +63,7 @@ async function openReport(page: Page, path: string) {
 test.use({ trace: "off", video: "off" });
 // One word wider than a phone at 200% text.
 test.use({ adProfileName: "SupermercadoEPanificadoraDoLitoralNorte" });
-// Only the vinext renderer evaluates Flagship flags; `global-setup.ts` turns on the two that these journeys need.
+// Only the vinext renderer evaluates Flagship flags; `e2e-stack.mjs` keeps on the two that these journeys need.
 test.skip(process.env.E2E_RENDERER !== "vinext", "A moderação e a denúncia dependem de flags.");
 
 test("um visitante denuncia sem se identificar, uma pessoa identificada tira o Negócio do ar e o administrador decide", async ({
@@ -109,6 +109,7 @@ test("um visitante denuncia sem se identificar, uma pessoa identificada tira o N
     await expectEnlargedTextFits(page, [320, 390]);
     await click(pageObject(page).getByRole("button", { name: "Enviar denúncia" }));
     await expect(pageObject(page).getByText("Enviamos uma confirmação para o seu e-mail.")).toBeVisible();
+    await expectEnlargedTextFits(page, [320, 390]);
     expect((await page.goto(businessPath))!.status()).toBe(404);
 
     const adminPage = await admin.newPage();
@@ -140,6 +141,7 @@ test("um visitante denuncia sem se identificar, uma pessoa identificada tira o N
     await adminPage.goto("/admin/historico");
     await expect(pageObject(adminPage).getByRole("listitem").filter({ hasText: adProfileFixture.title })).toContainText([/^Decidiu denúncias sobre/u, /^Ocultou .*Sistema, após denúncia identificada de imagem íntima/u]);
     await capture(adminPage, testInfo, "09-historico");
+    await expectEnlargedTextFits(adminPage, [320, 390]);
   }
   finally {
     await admin.close();

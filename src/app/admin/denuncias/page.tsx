@@ -10,7 +10,7 @@ export default async function AdminReportsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-semibold">Denúncias</h2>
+        <h2 className="text-2xl font-semibold wrap-anywhere">Denúncias</h2>
         <p className="mt-2 max-w-prose text-muted-foreground">
           Para tirar um conteúdo do site, abra e oculte. Depois volte aqui e registre a decisão. Quem se identificou recebe a decisão e o motivo por e-mail.
         </p>

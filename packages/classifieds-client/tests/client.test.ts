@@ -35,7 +35,7 @@ test.each<ClassifiedsWriteOperation>(["categories.seed", "categories.delete", "s
   }
 });
 
-test.each<ClassifiedsReadOperation>(["business.list", "business.sitemap", "business.preview", "business.areas"])("%s scans the Business catalog beyond the CRUD deadline", async (operation) => {
+test.each<ClassifiedsReadOperation>(["business.list", "business.sitemap", "business.preview", "business.areas", "business.claimableByName"])("%s scans the Business catalog beyond the CRUD deadline", async (operation) => {
   vi.useFakeTimers();
   vi.spyOn(AbortSignal, "timeout").mockImplementation((milliseconds) => {
     const controller = new AbortController();

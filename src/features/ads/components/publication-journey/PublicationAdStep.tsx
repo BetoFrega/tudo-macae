@@ -29,7 +29,10 @@ export function PublicationAdStep({ journey, isProcessingPhoto, photoProcessingM
           name="title"
           render={({ field }) => (
             <FormItem>
-              <div className="flex items-center justify-between gap-4">
+              <div className="
+                flex flex-wrap items-center justify-between gap-x-4
+              "
+              >
                 <FormLabel>Título do anúncio</FormLabel>
                 <span className="text-xs text-muted-foreground tabular-nums">
                   {values.title?.length ?? 0}
@@ -48,7 +51,10 @@ export function PublicationAdStep({ journey, isProcessingPhoto, photoProcessingM
           name="text"
           render={({ field }) => (
             <FormItem>
-              <div className="flex items-center justify-between gap-4">
+              <div className="
+                flex flex-wrap items-center justify-between gap-x-4
+              "
+              >
                 <FormLabel>Texto do anúncio</FormLabel>
                 <span className="text-xs text-muted-foreground tabular-nums">
                   {values.text?.length ?? 0}
@@ -79,7 +85,7 @@ export function PublicationAdStep({ journey, isProcessingPhoto, photoProcessingM
         >
           {photoProcessingMessage}
         </p>
-        <Button ref={continueButton} type="submit">{continueLabel(isProcessingPhoto, busy)}</Button>
+        <Button ref={continueButton} type="submit" wrap>{continueLabel(isProcessingPhoto, busy)}</Button>
       </form>
     </JourneyBlock>
   );

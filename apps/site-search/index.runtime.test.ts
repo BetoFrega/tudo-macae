@@ -15,14 +15,16 @@ function environment(run: Ai["run"] = vi.fn().mockResolvedValue({ data: [[1, 0]]
   } satisfies Env;
 }
 
-async function search(env: Env, body: unknown) {
+async function post(path: string, env: Env, body: unknown) {
   let clock = 0;
-  return createSiteSearchWorker({ now: () => (clock += 15) }).fetch(new Request("https://search.test/search", {
+  return createSiteSearchWorker({ now: () => (clock += 15) }).fetch(new Request(`https://search.test${path}`, {
     method: "POST",
     headers: { "x-request-id": "trace-1" },
     body: JSON.stringify(body),
   }), env);
 }
+
+const search = (env: Env, body: unknown) => post("/search", env, body);
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -47,20 +49,6 @@ test("embeds the query with the model's query instruction", async () => {
 
   await search(environment(run), { query: "padaria" });
   expect(run).toHaveBeenCalledWith("@cf/qwen/qwen3-embedding-0.6b", { queries: ["padaria"] });
-});
-
-test("a search among subcategories alone asks the decision model about the need, without embedding it", async () => {
-  vi.spyOn(console, "log").mockImplementation(() => {});
-  const run = vi.fn().mockResolvedValue({ answers: { type: { probabilities: { t0: 0.9, none: 0.1 } } } });
-  const row = { path: "/categoria/health/saude/dentists/dentistas", title: "Dentistas | Saúde", description: "", text: "Dentistas" };
-  const env = { ...environment(run), SEARCH_DB: { prepare: () => ({ all: async () => ({ results: [row] }) }) } as unknown as D1Database };
-
-  const response = await search(env, { query: "dor de dente", types: ["subcategory"] });
-  await expect(response.json()).resolves.toMatchObject({ chunks: [{ key: page(row.path) }] });
-  expect(run.mock.calls).toEqual([["@cf/cloudflare/clef-flash", { model: "clef-flash", state: "dor de dente", questions: { type: {
-    type: "choice", instructions: expect.stringContaining("tipo de negócio"), criteria: { t0: "Dentistas | Saúde", none: expect.any(String) },
-  } } }]]);
-  expect(hybridSearch).not.toHaveBeenCalled();
 });
 
 test("denies every public HTTP request before searching, logging at most once a minute", async () => {
@@ -139,4 +127,53 @@ test.each([{ types: "ad" }, { types: ["ad", "admin"] }, { types: [] }])("rejects
   vi.spyOn(console, "log").mockImplementation(() => {});
   expect((await search(environment(), { query: "forno", ...extra })).status).toBe(400);
   expect(hybridSearch).not.toHaveBeenCalled();
+});
+
+const types = [{ id: "saude:dentistas", name: "Dentistas | Saúde" }, { id: "comercio:pets", name: "Pet shops | Comércio" }];
+const decision = (probabilities: Record<string, number>) => vi.fn().mockResolvedValue({ answers: { type: { probabilities } } });
+
+test.each([
+  [{ t0: 0.51, t1: 0.3, none: 0.19 }, "saude:dentistas"],
+  [{ t0: 0.1, t1: 0.86, none: 0.04 }, "comercio:pets"],
+  [{ t0: 0.5, t1: 0.3, none: 0.2 }, null],
+  [{ t0: 0.1, t1: 0.1, none: 0.8 }, null],
+])("chooses among the offered types the one likelier than all the others together: %j", async (probabilities, type) => {
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  const run = decision(probabilities);
+  const response = await post("/business-type", environment(run), { need: " dor de dente ", types });
+
+  expect(response.status).toBe(200);
+  await expect(response.json()).resolves.toEqual({ type, durationMs: 15 });
+  expect(run).toHaveBeenCalledExactlyOnceWith("@cf/cloudflare/clef-flash", expect.objectContaining({
+    state: "dor de dente",
+    questions: { type: expect.objectContaining({
+      criteria: { t0: "Dentistas | Saúde", t1: "Pet shops | Comércio", none: "Nenhum destes tipos atende" },
+    }) },
+  }));
+  expect(JSON.parse(String(log.mock.calls[0]?.[0]))).toMatchObject({ route: "/business-type", outcome: type ? "results" : "empty", correlationId: "trace-1" });
+  expect(JSON.stringify(log.mock.calls)).not.toMatch(/dente|dentista|pets/iu);
+});
+
+test.each([
+  { need: "", types },
+  { need: "x".repeat(201), types },
+  { need: "dor" },
+  { need: "dor", types: [] },
+  { need: "dor", types: [null] },
+  { need: "dor", types: [{ id: "a" }] },
+  { need: "dor", types: [{ id: "a", name: "x".repeat(201) }] },
+  { need: "dor", types: Array.from({ length: 255 }, (_, index) => ({ id: String(index), name: "Tipo" })) },
+])("rejects an invalid choice of type before calling the model", async (body) => {
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  const run = decision({});
+  expect((await post("/business-type", environment(run), body)).status).toBe(400);
+  expect(run).not.toHaveBeenCalled();
+});
+
+test("a failed choice of type answers like a failed search", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const failing = (message: string) => environment(vi.fn().mockRejectedValue(new Error(message)));
+  expect((await post("/business-type", failing("Daily neurons quota exceeded"), { need: "dor", types })).status).toBe(429);
+  expect((await post("/business-type", failing("model unavailable"), { need: "dor", types })).status).toBe(502);
+  expect((await post("/unknown", environment(), { need: "dor", types })).status).toBe(404);
 });

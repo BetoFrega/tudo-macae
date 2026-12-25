@@ -4,6 +4,7 @@ import {
   arrangeBusinessMural,
   findInMural,
   muralType,
+  muralTypes,
   nearbyBusinessTypes,
   toMuralEntries,
 } from "../businessMural";
@@ -79,13 +80,35 @@ test("a filter counts every activity area and explains the plate with the matchi
   expect(muralType(entries[1]!, {})?.name).toBe("Clínicas");
 });
 
-test("nearby types prefer answers outside the filter, then suggestions, then the largest", () => {
-  const names = (...input: [Parameters<typeof findInMural>[1], ReturnType<typeof area>[]]) =>
-    nearbyBusinessTypes(entries, ...input).types.map(type => type.name);
-  expect(names({ categoryId: "saude", search: "chuveiro" }, [area("dentistas")])).toEqual(["Eletricistas", "Dentistas"]);
-  expect(names({ search: "aparelho" }, [area("dentistas"), area("sem-negocio")])).toEqual(["Dentistas"]);
-  expect(names({ categoryId: "casa", search: "aparelho" }, [])).toEqual(["Eletricistas"]);
-  expect(nearbyBusinessTypes(entries, { search: "aparelho" }, []).types[0]).toMatchObject({ name: "Dentistas", examples: ["Sorriso Macaé", "Clínica Vida"] });
-  const related = (...suggested: ReturnType<typeof area>[]) => nearbyBusinessTypes(entries, { search: "aparelho" }, suggested).related;
+test("nearby types prefer answers outside the filter, then the suggestion, then the largest", () => {
+  const names = (selection: Parameters<typeof findInMural>[1], suggested?: ReturnType<typeof area>) =>
+    nearbyBusinessTypes(entries, selection, suggested).types.map(type => type.name);
+  expect(names({ categoryId: "saude", search: "chuveiro" }, area("dentistas"))).toEqual(["Eletricistas", "Dentistas"]);
+  expect(names({ search: "aparelho" }, area("dentistas"))).toEqual(["Dentistas"]);
+  expect(names({ categoryId: "casa", search: "aparelho" })).toEqual(["Eletricistas"]);
+  expect(nearbyBusinessTypes(entries, { search: "aparelho" }).types[0]).toMatchObject({ name: "Dentistas", examples: ["Sorriso Macaé", "Clínica Vida"] });
+  const related = (suggested?: ReturnType<typeof area>) => nearbyBusinessTypes(entries, { search: "aparelho" }, suggested).related;
   expect([related(area("dentistas")), related(area("sem-negocio")), related()]).toEqual([true, false, false]);
+});
+
+test("a Business found outside the filter offers only a type that answers the search", () => {
+  const mixed = toMuralEntries([
+    business("lapis", ["clinicas", "dentistas"], true, { title: "Lápis e Sorriso", description: "Tratamos dor de dente em Macaé." }),
+    business("luz", [], true, { description: "Atende em Macaé.", activityAreas: [area("eletricistas", "casa")] }),
+  ], categories);
+  const nearby = (search: string, suggested?: ReturnType<typeof area>) => {
+    const { related, types } = nearbyBusinessTypes(mixed, { categoryId: "casa", subcategoryId: "outra", search }, suggested);
+    return related ? types.map(type => type.name) : "none";
+  };
+  expect(nearby("em Macaé")).toBe("none");
+  expect(nearby("dor de dente")).toBe("none");
+  expect(nearby("dor de dente", area("dentistas"))).toEqual(["Dentistas"]);
+  expect(nearby("dentista")).toEqual(["Dentistas"]);
+});
+
+test("the types of the mural are the ones with a Business, whatever the day's order", () => {
+  const names = (list: typeof entries) => muralTypes(list).map(type => type.name);
+  expect(names(entries)).toEqual(["Clínicas", "Dentistas", "Eletricistas"]);
+  expect(names(entries.toReversed())).toEqual(names(entries));
+  expect(names(entries.slice(0, 1))).toEqual(["Dentistas"]);
 });

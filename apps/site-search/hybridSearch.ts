@@ -1,10 +1,14 @@
-import { pageChunk, type SearchChunk } from "./searchChunk";
-
 /** What a hybrid query reads; tests supply D1 from Miniflare and fakes for the rest. */
 export interface HybridSearchPorts {
   db: D1Database;
   vectors: Pick<VectorizeIndex, "query">;
   embedQuery(query: string): Promise<number[]>;
+}
+
+export interface HybridSearchChunk {
+  key: string;
+  title: string;
+  text: string;
 }
 
 /** Candidates each retriever contributes before fusion, and the most chunks one search returns. */
@@ -72,9 +76,10 @@ async function vectorRanking(ports: HybridSearchPorts, query: string, types: str
 }
 
 /**
- * Ranks the site's own index for one query.
+ * Ranks the site's own index for one query. Chunks carry the page URL as `key` and the meta
+ * description as YAML front matter, the shape `presentSiteSearchChunks` reads.
  */
-export async function hybridSearch(ports: HybridSearchPorts, request: { query: string; types?: string[] }, origin: string): Promise<SearchChunk[]> {
+export async function hybridSearch(ports: HybridSearchPorts, request: { query: string; types?: string[] }, origin: string): Promise<HybridSearchChunk[]> {
   const [keyword, vector] = await Promise.all([
     keywordRanking(ports.db, request.query, request.types),
     vectorRanking(ports, request.query, request.types),
@@ -88,6 +93,8 @@ export async function hybridSearch(ports: HybridSearchPorts, request: { query: s
   // A vector whose row a concurrent removal already deleted has no page to present.
   return ranked.flatMap((id) => {
     const row = rows.get(id);
-    return row ? [pageChunk(row, origin)] : [];
+    if (!row) return [];
+    const frontMatter = row.description ? `---\ndescription: ${row.description.replace(/\s+/gu, " ")}\n---\n` : "";
+    return [{ key: new URL(row.path, origin).href, title: row.title, text: `${frontMatter}${row.text}` }];
   });
 }

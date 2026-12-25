@@ -4,7 +4,6 @@ import {
   normalizeSiteSearchFilter,
   siteSearchFilterParameter,
   type SiteSearchProvider,
-  type SiteSearchRecord,
 } from "../search";
 import { origin, searchWith } from "./siteSearchFixture";
 
@@ -83,16 +82,6 @@ describe("site search", () => {
     const response = await site.search("forno", "ads");
     expect(response.outcome === "results" && response.results.map(result => result.path)).toEqual(["/anuncio/a1/forno"]);
     expect(search.mock.calls).toEqual([["forno", ["ad"]], ["forno"]]);
-  });
-
-  test("a search for the kind of business asks for subcategories once, without the looser unfiltered retry", async () => {
-    const search = vi.fn<SiteSearchProvider["search"]>().mockResolvedValue({ status: "ok", chunks: [] });
-    const records: SiteSearchRecord[] = [];
-    const site = createSiteSearch({ siteOrigin: origin, provider: { search }, now: () => 0, record: record => void records.push(record) });
-
-    await expect(site.search("vazamento na pia", "subcategory")).resolves.toEqual({ outcome: "empty" });
-    expect(search.mock.calls).toEqual([["vazamento na pia", ["subcategory"]]]);
-    expect(records).toMatchObject([{ filter: "subcategory", outcome: "empty" }]);
   });
 
   test("does not retry a failed filtered search", async () => {

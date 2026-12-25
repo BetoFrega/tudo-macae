@@ -1,8 +1,7 @@
-import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { Miniflare } from "miniflare";
 import { readFile } from "node:fs/promises";
 import type { SiteSearchDocument } from "@tudomacae/site-search/documents";
-import { searchBusinessTypes, type BusinessTypePorts } from "./businessTypes";
 import { fuseRankings, hybridSearch, keywordQuery } from "./hybridSearch";
 import { parseSearchDocuments, removeSearchDocuments, retainSearchDocuments, upsertSearchDocuments, type SearchIndexPorts } from "./searchIndex";
 
@@ -181,25 +180,4 @@ test("vector neighbours below the similarity floor are not results, so an unrela
     (await hybridSearch(scored(matches), { query: "xzqwvbnm" }, "https://www.tudomacae.com.br")).map(chunk => chunk.key);
   expect(await keys([{ id: near, score: 0.27 }, { id: far, score: 0.26 }])).toEqual(["https://www.tudomacae.com.br/negocio/b1/padaria-clovis"]);
   expect(await keys([{ id: far, score: 0.22 }])).toEqual([]);
-});
-
-test("a need gets the one type likelier than all other answers together, and nothing otherwise", async () => {
-  const type = (id: string, title: string): SiteSearchDocument =>
-    ({ id: `subcategory:${id}`, type: "subcategory", path: `/categoria/c/categoria/${id}/tipo`, title, description: `${title}.`, text: title });
-  const decide = vi.fn<BusinessTypePorts["decide"]>();
-  const found = async (probabilities: Record<string, number>) => {
-    decide.mockResolvedValueOnce(probabilities);
-    return (await searchBusinessTypes({ db, decide }, "dor de dente", "https://www.tudomacae.com.br")).map(chunk => chunk.key);
-  };
-
-  await upsertSearchDocuments(ports(), [bakery, category]);
-  expect(await found({})).toEqual([]);
-  expect(decide).not.toHaveBeenCalled();
-  decide.mockReset();
-
-  await upsertSearchDocuments(ports(), [type("pets", "Pet shops"), type("dentists", "Dentistas"), bakery, category]);
-  expect(await found({ t0: 0.51, t1: 0.3, none: 0.19 })).toEqual(["https://www.tudomacae.com.br/categoria/c/categoria/dentists/tipo"]);
-  expect(await found({ t0: 0.5, t1: 0.3, none: 0.2 })).toEqual([]);
-  expect(await found({ t0: 0.05, t1: 0.05, none: 0.9 })).toEqual([]);
-  expect(decide).toHaveBeenCalledWith("dor de dente", { t0: "Dentistas", t1: "Pet shops", none: expect.any(String) });
 });

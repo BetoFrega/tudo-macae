@@ -18,7 +18,6 @@ import { MuralResultHeading, NearbyTypeLink } from "./MuralResultHeading";
 import { MuralSearch } from "./MuralSearch";
 import { longerMuralHref, muralHref, readMuralSelection, readMuralSize, requestedSelection, type SearchParameters } from "./muralSelection";
 import { readMural, readNearbyTypes, type MuralPlate, type MuralView } from "./readMural";
-import { suggestTypes } from "./suggestTypes";
 import { YourPlace, YourPlaceDraft } from "./YourPlace";
 
 const titleId = "home-title";
@@ -207,7 +206,7 @@ function NoResults({ selection }: { selection: MuralSelection }) {
 }
 
 async function NearbyTypes({ selection }: { selection: MuralSelection }) {
-  const { related, types } = await readNearbyTypes(selection, selection.search ? await suggestTypes(selection.search) : []);
+  const { related, types } = await readNearbyTypes(selection);
   if (types.length === 0) return null;
   return (
     <>

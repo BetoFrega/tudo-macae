@@ -1,4 +1,4 @@
-import type { SiteSearchChunk, SiteSearchProvider, SiteSearchProviderReply } from "./siteSearch";
+import type { SiteSearchChunk, SiteSearchFailure, SiteSearchProvider, SiteSearchProviderReply } from "./siteSearch";
 
 type Fetch = typeof globalThis.fetch;
 
@@ -45,62 +45,90 @@ function providerDuration(durationMs: unknown) {
     : {};
 }
 
-async function replyFromResponse(response: Response): Promise<SiteSearchProviderReply> {
-  if (response.status === 429) return { status: "quota" };
-  if (response.status === 503) return { status: "unavailable" };
-  if (!response.ok) return { status: "provider-error" };
+interface WorkerDependencies {
+  origin: string | undefined;
+  fetch: Fetch;
+  timeoutMs: number;
+  correlationId?(): string | undefined;
+}
+
+const failureByStatus: Record<number, SiteSearchFailure> = { 429: "quota", 503: "unavailable" };
+
+type Payload = Record<string, unknown> & { durationMs?: unknown };
+
+/** One call to the search Worker: its JSON answer, or why there is none. */
+async function callWorker(
+  dependencies: WorkerDependencies,
+  path: string,
+  body: object,
+  signal: AbortSignal,
+): Promise<{ status: "ok"; payload: Payload } | { status: SiteSearchFailure }> {
+  const target = endpoint(dependencies.origin, path);
+  if (!target) return { status: "unavailable" };
+  if (signal.aborted) return { status: "timeout" };
+  let response: Response;
   try {
-    const payload = await response.json() as { chunks?: unknown; durationMs?: unknown };
-    if (!Array.isArray(payload.chunks)) return { status: "provider-error" };
-    return {
-      status: "ok",
-      chunks: payload.chunks.filter(isChunk).map(({ key, title, text }) => ({
-        key,
-        text,
-        ...(title === undefined ? {} : { title }),
-      })),
-      ...providerDuration(payload.durationMs),
-    };
+    response = await dependencies.fetch(target, {
+      method: "POST",
+      headers: requestHeaders(dependencies.correlationId?.()),
+      body: JSON.stringify(body),
+      cache: "no-store",
+      redirect,
+      signal,
+    });
+  }
+  catch (error) {
+    return { status: isTimeout(error) ? "timeout" : "unavailable" };
+  }
+  if (!response.ok) return { status: failureByStatus[response.status] ?? "provider-error" };
+  try {
+    return { status: "ok", payload: await response.json() as Payload };
   }
   catch (error) {
     return { status: isTimeout(error) ? "timeout" : "provider-error" };
   }
 }
 
-export function createSiteSearchWorkerProvider(dependencies: {
-  origin: string | undefined;
-  fetch: Fetch;
-  timeoutMs: number;
-  correlationId?(): string | undefined;
-}): SiteSearchProvider {
+export function createSiteSearchWorkerProvider(dependencies: WorkerDependencies): SiteSearchProvider {
   // One instance serves one visitor search: its deadline starts at the first call
   // and also bounds the unfiltered retry of a filtered search.
   let deadline: AbortSignal | undefined;
   return {
     async search(query, types): Promise<SiteSearchProviderReply> {
-      const target = endpoint(dependencies.origin, "/search");
-      if (!target) return { status: "unavailable" };
-      const headers = requestHeaders(dependencies.correlationId?.());
-
-      // The deadline covers every Worker call.
       deadline ??= AbortSignal.timeout(dependencies.timeoutMs);
-      if (deadline.aborted) return { status: "timeout" };
-      const signal = deadline;
-      let response: Response;
-      try {
-        response = await dependencies.fetch(target, {
-          method: "POST",
-          headers,
-          body: JSON.stringify(types ? { query, types } : { query }),
-          cache: "no-store",
-          redirect,
-          signal,
-        });
-      }
-      catch (error) {
-        return { status: isTimeout(error) ? "timeout" : "unavailable" };
-      }
-      return replyFromResponse(response);
+      const reply = await callWorker(dependencies, "/search", types ? { query, types } : { query }, deadline);
+      if (reply.status !== "ok") return reply;
+      const { chunks, durationMs } = reply.payload;
+      if (!Array.isArray(chunks)) return { status: "provider-error" };
+      return {
+        status: "ok",
+        chunks: chunks.filter(isChunk).map(({ key, title, text }) => ({
+          key,
+          text,
+          ...(title === undefined ? {} : { title }),
+        })),
+        ...providerDuration(durationMs),
+      };
     },
   };
+}
+
+export type BusinessTypeReply =
+  | { status: "ok"; type?: string; providerDurationMs?: number }
+  | { status: SiteSearchFailure };
+
+/**
+ * Asks which of `types` solves the need a visitor typed; none is an ordinary answer. It has its
+ * own route because a Worker that lacks it answers 404, never a search result taken for a choice.
+ */
+export async function askBusinessType(
+  dependencies: WorkerDependencies,
+  need: string,
+  types: ReadonlyArray<{ id: string; name: string }>,
+): Promise<BusinessTypeReply> {
+  const reply = await callWorker(dependencies, "/business-type", { need, types }, AbortSignal.timeout(dependencies.timeoutMs));
+  if (reply.status !== "ok") return reply;
+  const { type, durationMs } = reply.payload;
+  if (type !== null && !types.some(option => option.id === type)) return { status: "provider-error" };
+  return { status: "ok", ...(type === null ? {} : { type: type as string }), ...providerDuration(durationMs) };
 }

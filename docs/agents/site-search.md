@@ -25,10 +25,9 @@ The table above maps result types and labels; it does not supersede the accepted
 filter decision or certify that its presentation has been deployed.
 
 Only documents built from public pages enter the index
-(`packages/site-search/lib/searchDocuments.ts`), each with its result type. A `/busca`
-search with `tipo` asks the index for those types; when that answer has no presentable
-page, the app repeats the search unfiltered and filters itself. The home mural's search
-for a type of business never repeats ([Own index](#own-index)). There is no ranking beyond the index's
+(`packages/site-search/lib/searchDocuments.ts`), each with its result type. A filtered
+search asks the index for those types; when that answer has no presentable page, the app
+repeats the search unfiltered and filters itself. There is no ranking beyond the index's
 own, and a result may briefly point to a page withdrawn after the last index write.
 
 ## Release flag
@@ -105,14 +104,14 @@ A query (`apps/site-search/hybridSearch.ts`) fuses Vectorize top 50 and FTS5 bm2
 top 50 by reciprocal rank. Score ranking changes with the reference queries in
 `apps/site-search/relevance`.
 
-The home mural asks for `types: ["subcategory"]` alone to learn which type of business
-solves a need. The Worker answers that search without ranking
-(`apps/site-search/businessTypes.ts`): it gives the decision model
-`@cf/cloudflare/clef-flash` every Subcategory in the index as an option and returns the
-one with more than half of the probability, or nothing. On 2026-12-25, over 122 queries
-on the production taxonomy, 60 passed that bar, none with an unrelated type; a call took
-264 ms at the median and about 1,530 input tokens. Repeat the measurement when the
-question, the model or the taxonomy changes.
+When a search in the home mural finds nothing, the app asks `POST /business-type` which
+type of business solves the need, offering only the types with a Business in the mural.
+The Worker (`apps/site-search/businessTypes.ts`) puts the question to the decision model
+`@cf/cloudflare/clef-flash` and returns the type with more than half of the probability,
+or none. Any failure, including the 404 of a Worker that lacks the route, leaves the
+mural with its popular types. When the question, the model or the taxonomy changes, run
+`apps/site-search/relevance/scoreBusinessTypes.ts`, whose header says how, against the
+needs in `businessTypes.json`; an unrelated type fails it.
 
 Migrations in `apps/site-search/migrations` are applied by the operator
 (`pnpm --filter site-search-worker run migrate`); delivery refuses to start while
@@ -120,7 +119,8 @@ one is pending.
 
 ## Telemetry
 
-- Server: one `site_search` log per answered search with `outcome`, `filter`, `resultCount`,
+- Server: one `site_search` log per answered search or choice of business type
+  (`filter: "business-type"`) with `outcome`, `filter`, `resultCount`,
   `durationMs` (app → Worker round trip), `providerDurationMs` (Worker index query),
   `service`, `environment`, `release` and `correlationId` (the Cloudflare ray). Failures are
   `ERROR` (`WARNING` for `quota`); `empty` is `INFO`.

@@ -85,8 +85,7 @@ test("quem trabalha em Macaé entra no mural pelo espaço vazio e um morador enc
 
       await test.step("a busca que um tipo resolve oferece esse tipo como próximo", async () => {
         const need = `dor${makeRandomString()}`;
-        const path = `/categoria/${category.id}/categoria/${subcategory.id}/subcategoria`;
-        await scriptReply(need, { status: 200, body: { chunks: [{ key: `https://www.tudomacae.com.br${path}`, title: subcategory.name, text: "" }] } });
+        await scriptReply(need, { status: 200, body: { type: `${category.id}:${subcategory.id}` } });
         await visit.goto(`/?busca=${need}`);
         await expect(mural.getByRole("heading", { name: "Tipos próximos", exact: true })).toBeVisible();
         await waitForHydration(field);

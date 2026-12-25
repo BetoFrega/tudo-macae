@@ -82,20 +82,21 @@ export function muralLine(entry: MuralEntry): string {
 const ignoredWords = new Set(["a", "o", "e", "de", "da", "do", "das", "dos", "em", "no", "na", "nos", "nas", "por", "um", "uma", "para", "com", "macae"]);
 const singular = (word: string) => word.length > 3 ? word.replace(/s$/u, "") : word;
 
+const relevantTerms = (search: string) => normalizedWords(search).filter(word => !ignoredWords.has(word)).map(singular);
+
 function searchTerms(search: string): string[] {
-  const words = normalizedWords(search);
-  const relevant = words.filter(word => !ignoredWords.has(word));
-  return (relevant.length > 0 ? relevant : words).map(singular);
+  const relevant = relevantTerms(search);
+  return relevant.length > 0 ? relevant : normalizedWords(search).map(singular);
 }
 
-function answersSearch(entry: MuralEntry, terms: string[]): boolean {
-  const words = normalizedWords([
-    entry.title,
-    entry.description,
-    ...entry.types.flatMap(type => [type.name, type.categoryName]),
-  ].join(" "));
+function hasTerms(texts: string[], terms: string[]): boolean {
+  const words = normalizedWords(texts.join(" "));
   return terms.every(term => words.some(word => word.startsWith(term)));
 }
+
+const typeTexts = (type: BusinessType) => [type.name, type.categoryName];
+const answersSearch = (entry: MuralEntry, terms: string[]) =>
+  hasTerms([entry.title, entry.description, ...entry.types.flatMap(typeTexts)], terms);
 
 const hasType = (type: BusinessType, { categoryId, subcategoryId }: MuralSelection) =>
   (!categoryId || type.categoryId === categoryId) && (!subcategoryId || type.subcategoryId === subcategoryId);
@@ -115,16 +116,7 @@ export function muralType(entry: MuralEntry, selection: MuralSelection): Busines
 
 const nearbyTypeLimit = 4;
 
-/**
- * Ways out of a selection without results, closest first: types of the Businesses that
- * answer the search outside the filter, then `suggested` ones. With neither, the types
- * with most Businesses in the category, or in the whole mural, and `related` is false.
- */
-export function nearbyBusinessTypes(
-  entries: MuralEntry[],
-  selection: MuralSelection,
-  suggested: ActivityArea[],
-): { related: boolean; types: NearbyBusinessType[] } {
+function presentTypes(entries: MuralEntry[]) {
   const present = new Map<string, NearbyBusinessType & { size: number }>();
   for (const entry of entries) {
     for (const type of entry.types) {
@@ -134,8 +126,39 @@ export function nearbyBusinessTypes(
       present.set(typeKey(type), known);
     }
   }
-  const answers = selection.search ? findInMural(entries, { search: selection.search }) : [];
-  const related = new Set([...answers.flatMap(entry => entry.types.slice(0, 1)), ...suggested].map(typeKey));
+  return present;
+}
+
+/** Every type with a Business in the mural, in an order that does not follow the day's draw. */
+export function muralTypes(entries: MuralEntry[]): BusinessType[] {
+  return [...presentTypes(entries).values()]
+    .map(({ categoryId, subcategoryId, name, categoryName }) => ({ categoryId, subcategoryId, name, categoryName }))
+    .sort((left, right) => left.name.localeCompare(right.name, "pt-BR") || typeKey(left).localeCompare(typeKey(right)));
+}
+
+/**
+ * The types of a Business that explain why its text answers the search: the ones the terms
+ * name, or its only type. With several and none named, the text does not say which one it is.
+ */
+function answeringTypes(entry: MuralEntry, terms: string[]): BusinessType[] {
+  const named = entry.types.filter(type => hasTerms(typeTexts(type), terms));
+  return named.length > 0 || entry.types.length > 1 ? named : entry.types;
+}
+
+/**
+ * Ways out of a selection without results, closest first: types that answer the search
+ * outside the filter, then the `suggested` one. With neither, the types with most
+ * Businesses in the category, or in the whole mural, and `related` is false.
+ */
+export function nearbyBusinessTypes(
+  entries: MuralEntry[],
+  selection: MuralSelection,
+  suggested?: ActivityArea,
+): { related: boolean; types: NearbyBusinessType[] } {
+  const present = presentTypes(entries);
+  const terms = relevantTerms(selection.search ?? "");
+  const answers = terms.length > 0 ? entries.filter(entry => answersSearch(entry, terms)) : [];
+  const related = new Set([...answers.flatMap(entry => answeringTypes(entry, terms)), ...(suggested ? [suggested] : [])].map(typeKey));
   const close = [...related].flatMap(key => present.get(key) ?? []);
   const bySize = [...present.values()].sort((left, right) => right.size - left.size);
   const inCategory = bySize.filter(type => type.categoryId === selection.categoryId);

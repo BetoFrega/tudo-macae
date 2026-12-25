@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { createSiteSearchWorkerProvider } from "../providers";
+import { askBusinessType, createSiteSearchWorkerProvider } from "../providers";
 
 function workerWith(fetch: typeof globalThis.fetch, origin = "https://search.example.workers.dev") {
   return createSiteSearchWorkerProvider({
@@ -95,5 +95,29 @@ describe("site search Worker provider", () => {
     await expect(provider.search("padaria", ["ad"])).resolves.toEqual({ status: "timeout" });
     await expect(provider.search("padaria")).resolves.toEqual({ status: "timeout" });
     expect(fetch).toHaveBeenCalledOnce();
+  });
+});
+
+describe("business type choice", () => {
+  const types = [{ id: "saude:dentistas", name: "Dentistas | Saúde" }];
+  const ask = (response: Response) => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(response);
+    return { fetch, reply: askBusinessType({ origin: "https://search.example.workers.dev", fetch, timeoutMs: 50 }, "dor de dente", types) };
+  };
+
+  test("reads the chosen type, or none", async () => {
+    const { fetch, reply } = ask(Response.json({ type: "saude:dentistas", durationMs: 31 }));
+    await expect(reply).resolves.toEqual({ status: "ok", type: "saude:dentistas", providerDurationMs: 31 });
+    expect(String(fetch.mock.calls[0]?.[0])).toBe("https://search.example.workers.dev/business-type");
+    expect(fetch.mock.calls[0]?.[1]).toMatchObject({ body: JSON.stringify({ need: "dor de dente", types }) });
+    await expect(ask(Response.json({ type: null })).reply).resolves.toEqual({ status: "ok" });
+  });
+
+  test.each([
+    ["an older Worker without the route", Response.json({ error: "not_found" }, { status: 404 })],
+    ["a search answer", Response.json({ chunks: [{ key: "https://www.tudomacae.com.br/categoria/a", text: "" }] })],
+    ["a type that was not offered", Response.json({ type: "comercio:papelaria" })],
+  ])("takes no type from %s", async (_name, response) => {
+    await expect(ask(response).reply).resolves.toEqual({ status: "provider-error" });
   });
 });

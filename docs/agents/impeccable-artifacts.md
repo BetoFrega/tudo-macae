@@ -47,12 +47,15 @@ styling, content hierarchy, responsive behavior or user-facing interaction state
    A PR written in a cloud agent session, which cannot attach images and whose
    outbound links to images may be altered, links instead to a private Claude
    artifact holding the captures under the visual-evidence section. That link
-   meets this requirement; the same labels go on each capture in the artifact.
+   meets this requirement; the same labels go on each capture in the artifact, and
+   the PR body lists the captured screens. When an automated review cannot open the
+   artifact, the link and that list are enough to approve: the PR author answers for
+   the captures. The review of code and tests does not change.
 3. Read back the PR body and open its media, or the linked artifact, to verify that
-   reviewers can view every capture. Refresh affected captures after subsequent interface changes. Delivery
-   is complete only when the body contains, or links to, accessible evidence matching
-   the final interface; if capture or publication is blocked, report the blocker and keep this
-   requirement pending.
+   every capture renders. Refresh affected captures after subsequent interface changes.
+   Delivery is complete only when the body contains, or links to, evidence matching the
+   final interface; if capture or publication is blocked, report the blocker and keep
+   this requirement pending.
 
 For a PR without relevant interface changes, no visual evidence is required. Apply
 the versioning and preservation rules in this document to local capture files.

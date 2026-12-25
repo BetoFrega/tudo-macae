@@ -2,10 +2,11 @@ import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { expect } from "./fixtures";
 import { pageObject } from "./fixtures/POMs/pageObject";
-import { SITE_SEARCH_FAKE_ADDRESS_PATH, type SiteSearchFakeReply } from "../bin/siteSearchFake";
+import { E2E_SITE_SEARCH_FAKE_PATH } from "../../../bin/e2eStack";
+import type { SiteSearchFakeReply } from "../bin/siteSearchFake";
 
 async function fakeUrl() {
-  return (JSON.parse(await readFile(SITE_SEARCH_FAKE_ADDRESS_PATH, "utf8")) as { url: string }).url;
+  return (JSON.parse(await readFile(E2E_SITE_SEARCH_FAKE_PATH, "utf8")) as { url: string }).url;
 }
 
 /** The fake serves every worker and keeps each reply, so `query` must be unique to the test. */

@@ -12,6 +12,19 @@ export const TEST_APP_ENV = "test";
 /** Output from the app server child, captured for browser-level assertions. */
 export const E2E_SERVER_LOG_PATH = `${repositoryRoot}/.next/e2e-server.log`;
 
+/**
+ * Addresses the running stack leaves for the tests. Every Playwright run empties its
+ * `outputDir` (`tests/e2e/test-results`) when it starts, so a file kept there would
+ * disappear from under the stack a second run reuses.
+ */
+export const E2E_RUNTIME_DIRECTORY = `${repositoryRoot}/tests/e2e/.runtime`;
+
+/** How the tests reach the authentication fixture. */
+export const E2E_AUTHENTICATION_FIXTURE_PATH = `${E2E_RUNTIME_DIRECTORY}/authentication-fixture.json`;
+
+/** Where the fake site search listens. */
+export const E2E_SITE_SEARCH_FAKE_PATH = `${E2E_RUNTIME_DIRECTORY}/site-search-fake.json`;
+
 /** Sanitized detailed logs kept outside the agent's default console context. */
 export const E2E_BUILD_LOG_PATH = `${repositoryRoot}/tests/e2e/test-results/e2e-logs/build.log`;
 

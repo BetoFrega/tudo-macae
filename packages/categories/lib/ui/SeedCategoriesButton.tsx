@@ -45,18 +45,7 @@ export function SeedCategoriesButton() {
       </DialogTrigger>
       <DialogContent
         className="max-h-[85vh] overflow-y-auto wrap-anywhere"
-        onOpenAutoFocus={(event) => {
-          // With enlarged text the first button is below the visible part, so focus starts on the dialog.
-          event.preventDefault();
-          (event.currentTarget as HTMLElement).focus();
-        }}
-        onKeyDown={(event) => {
-          // Radix wraps Shift+Tab only from the first control, and focus starts on the dialog, before it.
-          if (event.key !== "Tab" || !event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
-          if (event.target !== event.currentTarget) return;
-          event.preventDefault();
-          [...event.currentTarget.querySelectorAll<HTMLElement>("button:enabled")].at(-1)?.focus();
-        }}
+        startAtTop
       >
         <DialogHeader>
           <DialogTitle>Recriar as categorias iniciais?</DialogTitle>

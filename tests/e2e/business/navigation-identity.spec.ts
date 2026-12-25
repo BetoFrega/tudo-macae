@@ -1,15 +1,17 @@
 import { expect, test } from "../_helpers/fixtures";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { makeRandomString } from "../../_helpers/makeRandomString";
+import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
 import { createClaimableProfileFixture } from "../_helpers/advertiser-profile/profileFixtures";
 import { deleteProfileFixture } from "../../_helpers/auth/db/deleteFixtureDocuments";
 import { slugify } from "@tudomacae/text-normalization/slugify";
 
 test("visitante abre um Negócio da listagem pelo teclado e o foco chega ao título", async ({ page, categoryFixture }, testInfo) => {
   const title = `Navegação ${makeRandomString()}`;
+  const email = "contato@negociolocaldemacae.com.br";
   const { id } = await createClaimableProfileFixture({
     title,
-    description: "Informações públicas de um negócio local.",
+    description: `Informações públicas de um negócio local. Fale com ${email}.`,
     contacts: [{ number: "22999999999", isWhatsapp: true }],
     activityAreas: [{ categoryId: categoryFixture.category.id, subcategoryId: categoryFixture.subcategory.id }],
     sourceUrl: "https://example.com/navigation-test",
@@ -111,6 +113,24 @@ test("visitante abre um Negócio da listagem pelo teclado e o foco chega ao tít
         });
         throw error;
       }
+    });
+    await test.step("o cartão da subcategoria mostra o e-mail inteiro com texto a 200% no celular", async () => {
+      const { category, subcategory } = categoryFixture;
+      await page.goto(`/categoria/${category.id}/${category.slug}/${subcategory.id}/${subcategory.slug}`);
+      const businesses = pageObject(page).getByRole("region", { name: `Negócios da subcategoria ${subcategory.name}` });
+      const description = businesses.getByText(email);
+      await expectEnlargedTextFits(page, [320, 390], async (width) => {
+        expect(await description.evaluate((paragraph, address) => {
+          const text = paragraph.firstChild!;
+          const start = text.textContent!.indexOf(address);
+          const range = document.createRange();
+          range.setStart(text, start);
+          range.setEnd(text, start + address.length);
+          const box = paragraph.getBoundingClientRect();
+          // Text cut by the paragraph still has its own boxes, outside the painted area.
+          return [...range.getClientRects()].every(line => line.left >= box.left && line.right <= box.right + 1 && line.top >= box.top && line.bottom <= box.bottom + 1);
+        }, email), `${width}px card`).toBe(true);
+      });
     });
   }
   finally {

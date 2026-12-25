@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import posthog from "posthog-js";
+import posthog from "@/integrations/analytics/posthog";
 import { beforeEach, expect, test, vi } from "vitest";
 import { BusinessClaimPreview } from "./BusinessClaimPreview";
 
-vi.mock("posthog-js", () => ({ default: { capture: vi.fn() } }));
+vi.mock("@/integrations/analytics/posthog", () => ({ default: { capture: vi.fn() } }));
 const preparation = vi.hoisted(() => ({ finish: undefined as undefined | (() => void), held: false }));
 vi.mock("@tudomacae/media/imageProcessing", async importOriginal => ({
   ...await importOriginal<typeof import("@tudomacae/media/imageProcessing")>(),

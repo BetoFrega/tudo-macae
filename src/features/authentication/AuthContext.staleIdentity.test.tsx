@@ -13,7 +13,7 @@ const { analytics, readBrowserSession, refresh } = vi.hoisted(() => {
   };
 });
 
-vi.mock("posthog-js", () => ({ default: {
+vi.mock("@/integrations/analytics/posthog", () => ({ default: {
   identify: vi.fn(),
   capture: vi.fn(),
   // PostHog's reset rotates the persisted identity to a new anonymous one.
@@ -36,7 +36,7 @@ beforeEach(() => {
 });
 
 test("a stale identified analytics identity without a session keeps the anonymous entry and rotates once", async () => {
-  const posthog = (await import("posthog-js")).default;
+  const posthog = (await import("@/integrations/analytics/posthog")).default;
   render(<AuthProvider><UserSidebar /></AuthProvider>);
 
   await waitFor(() => expect(screen.getByRole("button", { name: "Entrar" })).toBeEnabled());

@@ -1,6 +1,10 @@
 import { expect, test } from "../_helpers/fixtures";
 import { click, waitForHydration } from "../_helpers/click";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
+import { signInVerified } from "../_helpers/auth/helpers/authentication";
+import { createClaimableProfileFixture } from "../_helpers/advertiser-profile/profileFixtures";
+import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
+import { deleteProfileFixture } from "../../_helpers/auth/db/deleteFixtureDocuments";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 
 // The CTA opens on account creation; the login view keeps the password-recovery notice that migrated accounts need.
@@ -162,20 +166,65 @@ test("pessoa autenticada cria cadastro parcial e recebe caminhos para completar 
   await expect(page).toHaveURL(/\/minha-conta\/perfis\/[^/]+\/editar$/u);
 });
 
-test("negócio sem contato fica salvo como cadastro parcial", async ({
+test("dono vê a página que já existe, recusa e salva um cadastro parcial, ou segue para assumi-la", async ({
   page,
-  userCredentials,
-  authentication,
-}) => {
-  await authentication.login(userCredentials);
-  await page.goto("/minha-conta/perfis/novo?origem=catalogo");
-  const name = `Negócio parcial ${makeRandomString()}`;
-  await expect(pageObject(page).getByRole("textbox", { name: "Número de contato 1" })).toHaveValue("");
-  await expect(pageObject(page).getByText(/Sem contato, o cadastro fica salvo/)).toBeVisible();
-  await waitForHydration(pageObject(page).getByRole("textbox", { name: "Nome do negócio" }));
-  await pageObject(page).getByRole("textbox", { name: "Nome do negócio" }).fill(name);
-  await click(pageObject(page).getByRole("button", { name: "Criar negócio", exact: true }));
+  verifiedUserCredentials,
+  categoryFixture,
+}, testInfo) => {
+  const name = makeRandomString();
+  const existing = `${name} Pizza`;
+  const { id } = await createClaimableProfileFixture({
+    title: existing,
+    description: "Pizzaria no centro de Macaé.",
+    contacts: [{ number: "22999990000", isWhatsapp: true }],
+    activityAreas: [{ categoryId: categoryFixture.category.id, subcategoryId: categoryFixture.subcategory.id }],
+    sourceUrl: "https://example.com/pizza",
+  });
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signInVerified(page, verifiedUserCredentials);
+    const title = pageObject(page).getByRole("textbox", { name: "Nome do negócio" });
+    const warning = pageObject(page).getByRole("region", { name: "Este negócio já tem página aqui?" });
 
-  await expect(page).toHaveURL(/\/minha-conta\/perfis\/[^/]+\/concluido$/u);
-  await expect(pageObject(page).getByRole("heading", { name: `Negócio salvo: ${name}`, exact: true })).toBeVisible();
+    await page.goto("/minha-conta/perfis/novo?origem=catalogo");
+    await waitForHydration(title);
+    await title.fill(`Pizzaria ${name}`);
+    await expect(warning.getByText("WhatsApp (22) 99999-0000")).toBeVisible();
+    const answerFirst = warning.getByText("Antes de criar, diga se a página que já existe é a sua.");
+    await expectEnlargedTextFits(page, [320, 390], async (width) => {
+      await title.focus();
+      await page.keyboard.press("Enter");
+      await expect(warning).toBeFocused();
+      // The sticky header grows with the text and must not cover why creation stopped.
+      await expect.poll(async () => {
+        const [message, header] = [await answerFirst.boundingBox(), await pageObject(page).getByRole("banner").boundingBox()];
+        return message!.y >= header!.y + header!.height && message!.y + message!.height <= 844;
+      }, `${width}px reason in view`).toBe(true);
+      await page.screenshot({ path: testInfo.outputPath(`existing-business-200-${width}.png`) });
+    });
+    await title.focus();
+    await page.keyboard.press("Enter");
+    await expect(warning).toBeFocused();
+    await expect(answerFirst).toBeInViewport();
+    await page.keyboard.press("Tab");
+    await expect(warning.getByRole("button", { name: `É o meu, quero assumir: ${existing}` })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await expect(warning).toHaveCount(0);
+    await expect(pageObject(page).getByRole("button", { name: "Criar negócio", exact: true })).toBeFocused();
+    await expect(pageObject(page).getByText(/Sem contato, o cadastro fica salvo/)).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/minha-conta\/perfis\/[^/]+\/concluido$/u);
+    await expect(pageObject(page).getByRole("heading", { name: `Negócio salvo: Pizzaria ${name}`, exact: true })).toBeVisible();
+
+    await page.goto("/minha-conta/perfis/novo?origem=catalogo");
+    await waitForHydration(title);
+    await title.fill(`Pizzaria ${name}`);
+    await click(warning.getByRole("button", { name: `É o meu, quero assumir: ${existing}` }));
+    await expect(page).toHaveURL(new RegExp(`/negocio/${id}/[^/]+/reivindicar$`, "u"));
+    await expect(pageObject(page).getByRole("heading", { name: `Assumir a página de ${existing}`, level: 1 })).toBeVisible();
+  }
+  finally {
+    await deleteProfileFixture(id);
+  }
 });

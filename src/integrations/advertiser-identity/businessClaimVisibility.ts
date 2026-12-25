@@ -17,6 +17,14 @@ export const businessClaimPhotoVisible = createReleaseVisibility({
   read: readFlagshipFlag,
 });
 
+/** Exposes taking a page with a message from its published WhatsApp, and following an open request from the public page. Off, unavailable or unknown keeps only the reviewed request. */
+export const businessClaimWhatsappVisible = createReleaseVisibility({
+  flagKey: "business-claim-whatsapp",
+  event: "business_claim_whatsapp_visibility_flag",
+  context: "business-claim-whatsapp",
+  read: readFlagshipFlag,
+});
+
 /** Exposes "Esta página é sua?", where an owner compares the page before the claim. Off, unavailable or unknown keeps "Assumir esta página" on the claim itself. */
 export const businessClaimPreviewVisible = createReleaseVisibility({
   flagKey: "business-claim-preview",

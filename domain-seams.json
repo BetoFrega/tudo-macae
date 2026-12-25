@@ -80,6 +80,7 @@
       "assessMany",
       "listAll",
       "listRepresentedActivityAreas",
+      "findClaimableByName",
       "list",
       "previewCategory",
       "read"
@@ -274,6 +275,14 @@
       "review"
     ],
     "probe": "packages/advertiser-identity/tests/businessClaim.probe.ts",
+    "remainingOperations": []
+  },
+  {
+    "id": "business-claim-whatsapp",
+    "entry": "packages/advertiser-identity/businessClaimWhatsapp.ts",
+    "factory": "createWhatsappBusinessClaims",
+    "operations": ["readOwn", "start", "receive"],
+    "probe": "packages/advertiser-identity/tests/businessClaimWhatsapp.probe.ts",
     "remainingOperations": []
   },
   {

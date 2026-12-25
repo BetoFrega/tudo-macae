@@ -9,7 +9,7 @@ import { BusinessCreationCta } from "./BusinessCreationCta";
 
 const mocks = vi.hoisted(() => ({ push: vi.fn(), openLoginModal: vi.fn(), capture: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
-vi.mock("posthog-js", () => ({ default: { capture: mocks.capture } }));
+vi.mock("@/integrations/analytics/posthog", () => ({ default: { capture: mocks.capture } }));
 
 function renderCta(auth: Partial<AuthContextType> = {}) {
   return render(

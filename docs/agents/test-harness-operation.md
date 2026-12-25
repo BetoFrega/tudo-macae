@@ -207,6 +207,17 @@ E2E_CHROMIUM_EXECUTABLE=/opt/pw-browsers/chromium pnpm run test:e2e
 Leave this escape hatch unset locally and in CI when Playwright supplies its
 matching browser.
 
+### Output of overlapping runs
+
+`pnpm run test:e2e` and `pnpm run test:e2e:full` give each run its own
+`tests/e2e/test-results/run-<pid>/`, so runs that overlap keep their traces and
+attachments. A run that executes tests, or that selects none under
+`--pass-with-no-tests`, removes the directories of the runs that had ended before it
+started; listing tests or opening the UI removes none. With `--output`, or
+with a harness configuration, the run uses that output instead, and runs that share it
+still empty each other's. The HTML report is shared: the last run to finish replaces
+it.
+
 ## Harness self-tests
 
 When changing Playwright configuration, fixtures, page objects or diagnostics, run

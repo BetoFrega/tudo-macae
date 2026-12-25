@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import posthog from "posthog-js";
+import posthog from "@/integrations/analytics/posthog";
 import type { ReactNode } from "react";
 import { SiteSearchProvider, type SiteSearchCapture, type SiteSearchLink } from "@tudomacae/site-search/ui";
 

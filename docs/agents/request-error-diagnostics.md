@@ -24,7 +24,7 @@ observed HTTP failure. This does not observe requests made outside those browser
 contexts or failures that occur only after their teardown.
 
 Playwright attaches `http-failures.json` to the failing local/manual test. Inspect
-the attachments in `tests/e2e/test-results/` or the HTML report in
+the attachments in `tests/e2e/test-results/run-<pid>/` or the HTML report in
 `tests/e2e/playwright-report/`; production logs are a separate source.
 
 To investigate a failure, start with the test location and timestamp from that

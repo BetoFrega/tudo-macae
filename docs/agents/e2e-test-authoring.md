@@ -65,9 +65,16 @@ When a literal names the complete label, status or control, pass
 `{ exact: true }`; keep substring matching only when containment is the
 behaviour under test.
 
-Server components can render more than once. Select the active copy with
-`filter({ visible: true })` when only one rendering is user-visible. Use
-`first()`, `last()` or `nth()` only when position is part of the interface
+Server components can render more than once. The searches of `BasePage`, which
+`pageObject(page)` and the page objects call, select the visible copy. A search
+chained on their result does not: it can match a hidden descendant of a visible
+container. Filter that descendant when a hidden copy can match:
+
+```ts
+pageObject(page).getByRole("banner").getByRole("link", { name: "Blog" }).filter({ visible: true });
+```
+
+Use `first()`, `last()` or `nth()` only when position is part of the interface
 contract, not to silence an unexplained strict-mode failure. Put locators reused
 across journeys in their page object.
 
@@ -103,9 +110,10 @@ assume an empty store, assert global-list counts or totals, or assert global abs
 the test created and deleted that exact entity. Locate the entity your fixture
 created instead.
 
-The suite runs several workers (`workers` in `tests/e2e/playwright.config.ts`)
-against one API Worker fixture and one Next.js server. Two shared limits follow
-from that:
+The suite runs several workers on the Next renderer (`workers` in
+`tests/e2e/playwright.config.ts`) against one API Worker fixture and one
+Next.js server. The vinext renderer uses one worker, because `setLocalFlag`
+changes a flag for every case. Two shared limits follow from the shared server:
 
 - Every sign-in from the browser reaches the API Worker from loopback, and its
   network limit admits 100 attempts until 10 s pass without one. Fixtures that

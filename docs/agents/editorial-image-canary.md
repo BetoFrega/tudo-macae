@@ -95,10 +95,14 @@ pointer for locating the pending intent. Follow the existing
 Newsroom action for this image class. Editorial republication must remain possible;
 the advertiser permanent revocation-receipt procedure does not apply.
 
-Verify the canonical mutation and recovery adapter through the public module:
-`pnpm run test:integration src/packages/editorial/tests/publicMediaContent.integration.test.ts`.
-This checks grant removal/restoration, shared use, replacement and failed-purge recovery
-under the integration tier in [Test Harness Operation](test-harness-operation.md).
+Verify the public reading rule and the cleanup decisions, then the cleanup through the API Worker:
+
+```bash
+pnpm run test:unit packages/editorial-blog/tests/publicMediaContent.test.ts packages/editorial-blog/tests/mediaCleanup.test.ts
+pnpm run test:worker apps/api-worker/tests/editorialBlogMediaCleanup.runtime.test.ts
+```
+
+These check withdrawal, replacement, shared use, republication and failed-purge recovery.
 
 ## Qualification before delivery
 

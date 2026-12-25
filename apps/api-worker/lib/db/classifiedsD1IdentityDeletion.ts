@@ -107,5 +107,15 @@ export function createD1IdentityDeletion(
     ) RETURNING id`, now, persistenceLimits.commands)], "expireAudits");
     return results[0]!.results.length;
   }
-  return { manifest, deleteIdentity, expireAudits };
+  async function expireOperations({ namespace, startedBefore, limit }: { namespace: string; startedBefore: number; limit: number }) {
+    const due = "kind = 'operation' AND namespace = ? AND json_extract(body, '$.startedAt') <= ?";
+    const [removed, left] = await batch([
+      sql(`DELETE FROM classifieds_records WHERE rowid IN (
+        SELECT rowid FROM classifieds_records WHERE ${due} ORDER BY json_extract(body, '$.startedAt'), rowid LIMIT ?
+      ) RETURNING id`, namespace, startedBefore, limit),
+      sql(`SELECT min(json_extract(body, '$.startedAt')) oldest FROM classifieds_records WHERE ${due}`, namespace, startedBefore),
+    ], "expireOperations");
+    return { expired: removed!.results.length, oldest: (left!.results[0] as { oldest: number | null }).oldest };
+  }
+  return { manifest, deleteIdentity, expireAudits, expireOperations };
 }

@@ -1,15 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 const { resolveSession, deleteCookie } = vi.hoisted(() => ({ resolveSession: vi.fn(), deleteCookie: vi.fn() }));
-vi.mock("@/integrations/authentication/session", () => ({
-  resolveSession,
-  createSessionSynchronizer: (dependencies: { resolve: typeof resolveSession; clearInvalidCookies: () => Promise<void> }) => ({
-    async synchronize(cookie: string | undefined) {
-      const session = await dependencies.resolve(cookie);
-      if (session.status === "invalid") await dependencies.clearInvalidCookies();
-      return session.status === "valid" ? session.user : null;
-    },
-  }),
-}));
+vi.mock("@/integrations/authentication/session", () => ({ resolveSession }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: "session-cookie" }), delete: deleteCookie }) }));
 import { GET, POST } from "./route";
 

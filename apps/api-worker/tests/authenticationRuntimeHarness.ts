@@ -130,6 +130,11 @@ export async function start(activate = true, humanChallenge = false) {
             TURNSTILE_ENFORCEMENT: { type: "json", value: challengeEnforcement(humanChallenge) },
             TURNSTILE_SECRET: { type: "json", value: "disposable-turnstile-secret" },
             SYNTHETIC_JOURNEY_TOKEN: { type: "json", value: "disposable-synthetic-journey-token" },
+            // The disposable WhatsApp receiver; tests sign their own webhook deliveries with this secret.
+            WHATSAPP_APP_SECRET: { type: "json", value: "disposable-whatsapp-app-secret" },
+            WHATSAPP_VERIFY_TOKEN: { type: "json", value: "disposable-whatsapp-verify-token" },
+            WHATSAPP_PHONE_NUMBER_ID: { type: "json", value: "100000000000001" },
+            WHATSAPP_RECEIVER_NUMBER: { type: "json", value: "552231880088" },
           },
           manifest: {
             mainModule: bundle,

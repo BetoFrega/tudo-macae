@@ -2,6 +2,7 @@ import { classifiedsFailureCause } from "../diagnostics";
 import type { BusinessInvitationStage } from "@tudomacae/advertiser-identity/businessInvitation";
 import type { WorkerDependencies } from "./workerDependencies";
 import { businessInvitationRemindersReleased, businessInvitationsReleased } from "./businessClaimRelease";
+import { purgeWhatsappClaimRequests } from "./db/classifiedsWhatsappClaims";
 import { purgeTrashedIdentities } from "./identityTrashPurge";
 import { eventOrigin } from "./eventOrigin";
 
@@ -99,10 +100,21 @@ function purgeTrash(dependencies: WorkerDependencies, env: Env, operationId: str
   });
 }
 
+/** Deletes WhatsApp claim requests that confirmed nothing before the Privacy Policy's 30 days, whether or not their release is on. */
+function purgeWhatsappClaims(dependencies: WorkerDependencies, env: Env, operationId: string, now: number) {
+  const persistence = dependencies.classifiedsPersistence;
+  if (!persistence) return;
+  return runTask(env, "classifieds.business_claim_whatsapp.purge", operationId, async () => {
+    const { purged, oldestPendingHours } = await purgeWhatsappClaimRequests(persistence(env), now);
+    if (oldestPendingHours !== undefined) console.warn(JSON.stringify({ severity: "WARNING", ...maintenanceEvent(env, "classifieds.business_claim_whatsapp.purge_pending", operationId), outcome: "incomplete", oldestPendingHours }));
+    return purged ? { purged } : undefined;
+  });
+}
+
 /** One hourly trigger runs every task under one operation id; a failure in one never skips the others. */
 export async function runClassifiedsMaintenance(dependencies: WorkerDependencies, env: Env, now: number) {
   const operationId = crypto.randomUUID();
-  const failure = (await Promise.allSettled([sweepPhotos(dependencies, env, operationId), expireAudits(dependencies, env, operationId, now), exportSupplySnapshot(dependencies, env, operationId, now), sendBusinessInvitationStage(dependencies, env, operationId, "invitation"), sendBusinessInvitationStage(dependencies, env, operationId, "reminder"), sendBusinessClaimReminders(dependencies, env, operationId, now), sendAdministratorDigest(dependencies, env, operationId, now), purgeTrash(dependencies, env, operationId, now)]))
+  const failure = (await Promise.allSettled([sweepPhotos(dependencies, env, operationId), expireAudits(dependencies, env, operationId, now), exportSupplySnapshot(dependencies, env, operationId, now), sendBusinessInvitationStage(dependencies, env, operationId, "invitation"), sendBusinessInvitationStage(dependencies, env, operationId, "reminder"), sendBusinessClaimReminders(dependencies, env, operationId, now), sendAdministratorDigest(dependencies, env, operationId, now), purgeTrash(dependencies, env, operationId, now), purgeWhatsappClaims(dependencies, env, operationId, now)]))
     .find(result => result.status === "rejected");
   if (failure) throw failure.reason;
 }

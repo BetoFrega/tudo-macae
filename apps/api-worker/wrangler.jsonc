@@ -29,6 +29,10 @@
     "PUBLIC_IMAGE_ORIGIN": "https://images.tudomacae.com.br",
     // Empty sends no product events; qualification shares production's PostHog project.
     "POSTHOG_PROJECT_TOKEN": "",
+    // Meta's id and the number, with country code, that receive claim confirmations. Empty, or without the
+    // WHATSAPP_APP_SECRET and WHATSAPP_VERIFY_TOKEN secrets, the webhook answers 404 and the path is not offered.
+    "WHATSAPP_PHONE_NUMBER_ID": "",
+    "WHATSAPP_RECEIVER_NUMBER": "",
   },
   "env": {
     "production": {

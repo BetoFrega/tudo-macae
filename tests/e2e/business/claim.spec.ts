@@ -1,6 +1,4 @@
-import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import type { Page, TestInfo } from "@playwright/test";
 import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPresentation";
 import { repositoryRoot } from "../../../bin/appPorts";
 import { e2eRenderer } from "../../../bin/e2eStack";
@@ -13,6 +11,8 @@ import { createClaimableProfileFixture } from "../_helpers/advertiser-profile/pr
 import { deleteProfileFixture } from "../../_helpers/auth/db/deleteFixtureDocuments";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 import { readDisposableSignUpLink } from "../../_helpers/auth/helpers/verificationAccounts";
+import { takeOverByWhatsapp } from "../_helpers/business/takeOverByWhatsapp";
+import { captureJourney as capture } from "../_helpers/business/captureJourney";
 import { showAdministratorMail } from "../_helpers/business/administratorMail";
 import { draftDescription, findOwnPage, openImprovedPage } from "./claimPreviewSteps";
 
@@ -20,24 +20,9 @@ test.skip(e2eRenderer() !== "vinext", "The claim photo and contest flags are rea
 // The sign-up journey follows a native verification link, which must not become a trace or video artifact.
 test.use({ trace: "off", video: "off" });
 
-async function capture(page: Page, testInfo: TestInfo, name: string) {
-  const directory = testInfo.outputPath("journey");
-  mkdirSync(directory, { recursive: true });
-  const path = `${directory}/${name}.png`;
-  // A full-page capture of a scrolled page paints the sticky header mid-image.
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.screenshot({ path, fullPage: true });
-  await testInfo.attach(name, { path, contentType: "image/png" });
-}
-
-test.beforeAll(() => {
-  setLocalFlag("business-claim-photo", "on");
-  setLocalFlag("business-claim-contest", "on");
-});
-test.afterAll(() => {
-  setLocalFlag("business-claim-photo", "off");
-  setLocalFlag("business-claim-contest", "off");
-});
+const reviewFlags = ["business-claim-photo", "business-claim-contest"];
+test.beforeAll(() => reviewFlags.forEach(flag => setLocalFlag(flag, "on")));
+test.afterAll(() => reviewFlags.forEach(flag => setLocalFlag(flag, "off")));
 
 test("dono pede a página, administrador aprova e o dono passa a administrar o Negócio", async ({
   browser, page, verifiedUserCredentials, adminUserCredentials, categoryFixture,
@@ -296,4 +281,15 @@ test("outra pessoa contesta um Negócio já assumido e o administrador transfere
     await contender.close();
     await deleteProfileFixture(id);
   }
+});
+
+// The flag replaces the first screen of the request, so it is on only for this journey and never in a parallel file.
+test.describe("com a confirmação pelo WhatsApp", () => {
+  test.beforeAll(() => setLocalFlag("business-claim-whatsapp", "on"));
+  test.afterAll(() => setLocalFlag("business-claim-whatsapp", "off"));
+
+  test("dono confirma pelo WhatsApp publicado, vê a página assumida e chega à edição", async ({ page, verifiedUserCredentials, categoryFixture }) => {
+    await signInVerified(page, verifiedUserCredentials);
+    await takeOverByWhatsapp(page, { categoryId: categoryFixture.category.id, subcategoryId: categoryFixture.subcategory.id }, verifiedUserCredentials);
+  });
 });

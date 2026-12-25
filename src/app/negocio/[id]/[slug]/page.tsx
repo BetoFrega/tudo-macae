@@ -12,11 +12,12 @@ import { ArrowLeft, ArrowRight, UserRound } from "lucide-react";
 import { IdentityAppLink, IdentityPublicImage } from "@/integrations/advertiser-identity/rendering";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
-import { BusinessAdministrationStatus, BusinessClaimInvite, BusinessReferralPartners, IdentityAvatar } from "@tudomacae/advertiser-identity/presentation";
+import { BusinessReferralPartners, IdentityAvatar } from "@tudomacae/advertiser-identity/presentation";
 import { AdGrid } from "@/features/ads/components/AdGrid";
 import { listAdsByProfilePage } from "@/features/ads/actions/listAdsByProfile";
 import { AdvertiserContactList } from "@/features/advertiser-profile/components/AdvertiserContactList";
 import { BusinessNavigationFocusHeading } from "@/features/business/BusinessNavigationFocus";
+import { BusinessClaimNotice } from "@/features/business-claim/BusinessClaimNotice";
 import { BusinessContestLink } from "@/features/business-claim/BusinessContestLink";
 import { BusinessFavorite } from "@/features/business-favorite/BusinessFavorite";
 import { releasedClaimEntryPath } from "@/features/business-claim/releasedClaimEntryPath";
@@ -168,10 +169,7 @@ export async function BusinessContent({ params, searchParams }: BusinessPageProp
                   : {}),
               }}
             />
-            <div className="mt-4">
-              <BusinessAdministrationStatus isClaimable={business.isClaimable === true} />
-            </div>
-            {business.isClaimable === true && <BusinessClaimInvite href={claimEntryPath(business)} Link={IdentityAppLink} />}
+            <BusinessClaimNotice business={business} entryPath={claimEntryPath(business)} />
           </div>
         </header>
 

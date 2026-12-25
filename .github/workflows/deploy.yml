@@ -76,13 +76,14 @@ jobs:
         run: pnpm run test:e2e:full --max-failures=1
       # The full collection above runs on the Next renderer; production serves the vinext one. This step
       # runs one journey per capability a vinext shim or binding can break: Flagship flags (claim,
-      # referral and moderation, which skip themselves on Next), sign-in, image upload with an Ad write, client
+      # referral, home mural and moderation, which skip themselves on Next), sign-in, image upload with an Ad write, client
       # navigation, search and session-dependent buttons.
       - name: Check the essential E2E journeys on the vinext renderer
         run: >-
           pnpm run test:e2e
           tests/e2e/business/claim.spec.ts
           tests/e2e/business/referral.spec.ts
+          tests/e2e/business/home-mural.spec.ts
           tests/e2e/admin/moderation.spec.ts
           tests/e2e/authentication/login.spec.ts
           tests/e2e/ads/ad-with-photo.spec.ts
@@ -195,6 +196,9 @@ jobs:
           PDM_EXPORTS_BUCKET: ${{ vars.PDM_EXPORTS_BUCKET }}
           # Empty deploys with photo claims unavailable; set it once the private bucket and its 180-day expiry rule exist.
           BUSINESS_CLAIM_PHOTOS_BUCKET: ${{ vars.BUSINESS_CLAIM_PHOTOS_BUCKET }}
+          # Empty deploys without the WhatsApp confirmation of business claims; its two secrets live on the Worker.
+          WHATSAPP_PHONE_NUMBER_ID: ${{ vars.WHATSAPP_PHONE_NUMBER_ID }}
+          WHATSAPP_RECEIVER_NUMBER: ${{ vars.WHATSAPP_RECEIVER_NUMBER }}
           # Empty enforces Turnstile; set the variable to off only while the serving Next sends no token.
           TURNSTILE_ENFORCEMENT: ${{ vars.TURNSTILE_ENFORCEMENT }}
         run: node bin/deploy-api-worker-production.mjs

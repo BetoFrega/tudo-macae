@@ -55,6 +55,10 @@ export const glossaryCoverageGeneral = [
     glossaryTerm: "Mudança administrativa de titularidade",
     excludedBecause: "The compound maps to AdministrativeOwnershipChange; its individual words describe broader changes and authority rather than one global identifier.",
   },
+  {
+    glossaryTerm: "Confirmação pelo WhatsApp publicado",
+    excludedBecause: "The compound maps to PublishedWhatsappConfirmation; Confirmação and publicado are general words used by other flows.",
+  },
   { glossaryTerm: "Categoria", enforcedBy: [["categoria", "Category"]] },
   { glossaryTerm: "Categoria ativa", enforcedBy: [["categoria", "Category"]] },
   { glossaryTerm: "Subcategoria", enforcedBy: [["subcategoria", "Subcategory"]] },

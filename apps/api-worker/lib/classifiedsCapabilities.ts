@@ -6,6 +6,7 @@ import { createClassifiedsIdentityDeletionStore } from "./db/classifiedsIdentity
 import { createClassifiedsIdentityTrashOperations } from "./db/classifiedsIdentityTrash";
 import { createClassifiedsOfferings } from "./classifiedsOfferings";
 import { createClassifiedsBusinessClaims } from "./classifiedsBusinessClaims";
+import { createClassifiedsWhatsappClaims } from "./classifiedsWhatsappClaims";
 import { createClassifiedsBusinessInvitationStore } from "./db/classifiedsBusinessInvitations";
 import type { BusinessClaimMail } from "./businessClaimMail";
 import { createBusinessClaimNotifier } from "./businessClaimNotifier";
@@ -16,7 +17,8 @@ import type { CatalogFlagDecision } from "@tudomacae/advertiser-identity/offerin
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createClassifiedsAds } from "./classifiedsAds";
-import type { OfferEvent } from "./offerEvents";
+import { decidedOnce } from "./flagRelease";
+import { actorOfferEvents, type OfferEvent } from "./offerEvents";
 import type { ClassifiedsPhotos } from "./classifiedsPhotoHttp";
 import supportedIcons from "./supportedIcons.json";
 import { slugify } from "@tudomacae/text-normalization/slugify";
@@ -47,22 +49,11 @@ const businessList = z.object({
   namePrefix: z.string().max(100).optional(), categoryId: z.string().min(1).optional(), cursor: z.string().max(4096).optional(), limit: z.number().int().optional(),
   activityArea: z.object({ categoryId: z.string().min(1), subcategoryId: z.string().min(1) }).optional(),
 });
+const businessByName = z.object({ name: z.string().max(100) });
 const businessPreview = z.object({ categoryId: z.string(), civilDate: z.string() });
 const ownedIds = z.object({ ids: z.array(z.string().min(1).max(128)).max(100) });
 const fields = z.record(z.string(), z.unknown());
 const icons = new Set(supportedIcons);
-
-/** Marks the events of admin and editor accounts, which PostHog's internal-user filter excludes. */
-function actorOfferEvents(actor: ClassifiedsActor | undefined, record: ((event: OfferEvent) => void) | undefined) {
-  const internal = actor?.admin === true || actor?.editor === true ? { internalActor: true } : {};
-  return (event: OfferEvent) => record?.({ ...event, ...internal });
-}
-
-/** One request decides the release once, so what a deletion records about its notice matches the notice it sends. */
-function decidedOnce(read: (() => Promise<boolean>) | undefined) {
-  let decision: Promise<boolean> | undefined;
-  return read && (() => decision ??= read());
-}
 
 /** Only verified actors enter this composition: HTTP authentication builds them, and `syntheticJourney.ts` holds the one fixed actor. */
 export function createClassifiedsCapabilities(dependencies: {
@@ -88,6 +79,8 @@ export function createClassifiedsCapabilities(dependencies: {
   claimPhotosReleased?: () => Promise<boolean>;
   /** The `business-claim-contest` release decision; absent keeps contests closed. */
   claimContestsReleased?: () => Promise<boolean>;
+  /** Our number, while claims confirmed by WhatsApp are released; absent keeps them closed. */
+  whatsappReceiver?: () => Promise<string | undefined>;
   /** The `content-moderation` release decision; absent keeps new hides and deletion notices closed. */
   moderationReleased?: () => Promise<boolean>;
 }) {
@@ -129,7 +122,8 @@ export function createClassifiedsCapabilities(dependencies: {
   // The claim event belongs to the claimant who now owns the Business, never to the reviewing administrator.
   const businessClaims = createClassifiedsBusinessClaims({ persistence, now, newId,
     photos: dependencies.claimPhotos, photosReleased: dependencies.claimPhotosReleased, contestsReleased: dependencies.claimContestsReleased,
-    claimed: ({ businessId, ownerId }) => dependencies.recordOfferEvent?.({ name: "business_claimed", actorId: ownerId, identityId: businessId, identityType: "business" }),
+    claimed: ({ businessId, ownerId }) => dependencies.recordOfferEvent?.({ name: "business_claimed", actorId: ownerId, identityId: businessId, identityType: "business", method: "review" }),
+    whatsapp: createClassifiedsWhatsappClaims({ persistence, now, newId, recordOfferEvent, receiver: dependencies.whatsappReceiver }),
     notify: createBusinessClaimNotifier({ persistence, actorEmail: actor?.email, now, sendMail: dependencies.sendMail, publicOrigin: dependencies.publicOrigin, administratorEmails: dependencies.administratorEmails,
       warn: (event, details) => console.warn(JSON.stringify({ severity: "WARNING", event, service: "api-worker", environment: dependencies.environment ?? "unknown", release: dependencies.release ?? "unknown", correlationId: dependencies.correlationId, outcome: "failed", ...details })) }) });
   const subcategories = createSubcategoryLifecycle({ subcategories: taxonomy.subcategories, activityAreas: { removeAll: profiles.removeActivityArea } });
@@ -177,6 +171,10 @@ export function createClassifiedsCapabilities(dependencies: {
     "business.preview": (input) => {
       const query = businessPreview.parse(input);
       return snapshot(read => read.previewCategory(query));
+    },
+    "business.claimableByName": (input) => {
+      const query = businessByName.parse(input);
+      return snapshot(read => read.findClaimableByName(query));
     },
     "business.areas": () => snapshot(read => read.listRepresentedActivityAreas()),
     "business.assessOwned": async input => business.assessMany(await ownedProfiles(input)),
@@ -262,7 +260,7 @@ export function createClassifiedsCapabilities(dependencies: {
       if (operation === "offerings.management") authenticated();
       return offerings.read(operation, input, actor);
     }
-    if (operation === "claims.contestable") return businessClaims.readPublic(input);
+    if (operation === "claims.contestable" || operation === "claims.whatsapp.offered") return businessClaims.readPublic(operation, input);
     if (operation.startsWith("claims.")) return businessClaims.read(operation, input, authenticated());
     if (operation.startsWith("favorites.")) return favorites.read(operation, input, authenticated());
     if (operation.startsWith("moderation.")) {

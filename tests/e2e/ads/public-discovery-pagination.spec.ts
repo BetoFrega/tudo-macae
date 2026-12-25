@@ -45,8 +45,8 @@ test("public category, subcategory and profile links reach ads beyond the first 
           `/negocio/${adProfileFixture.id}/${slugify(adProfileFixture.title)}`,
         ]) {
           await page.goto(path);
-          await expect(pageObject(page).getByRole("heading", { name: adFixture.title, exact: true }).filter({ visible: true })).toBeVisible();
-          await expect(pageObject(page).getByRole("link", { name: "Mais anúncios", exact: true }).filter({ visible: true })).toHaveCount(0);
+          await expect(pageObject(page).getByRole("heading", { name: adFixture.title, exact: true })).toBeVisible();
+          await expect(pageObject(page).getByRole("link", { name: "Mais anúncios", exact: true })).toHaveCount(0);
         }
       }
     }
@@ -57,7 +57,7 @@ test("public category, subcategory and profile links reach ads beyond the first 
       `/negocio/${adProfileFixture.id}/${slugify(adProfileFixture.title)}`,
     ]) {
       await page.goto(path);
-      const navigation = pageObject(page).getByRole("navigation", { name: "Páginas de anúncios", exact: true }).filter({ visible: true });
+      const navigation = pageObject(page).getByRole("navigation", { name: "Páginas de anúncios", exact: true });
       await expect(navigation.getByRole("link", { name: "Mais anúncios", exact: true })).toBeVisible();
       const more = navigation.getByRole("link", { name: "Mais anúncios", exact: true });
       await waitForHydration(more);
@@ -70,7 +70,7 @@ test("public category, subcategory and profile links reach ads beyond the first 
       await page.keyboard.press("Tab");
       // The first link is the first ad card: keyboard reading resumes in the requested content.
       await expect(new AdDiscoveryPage(page).firstAdLink).toBeFocused();
-      await expect(pageObject(page).getByRole("heading", { name: adFixture.title, exact: true }).filter({ visible: true })).toBeVisible();
+      await expect(pageObject(page).getByRole("heading", { name: adFixture.title, exact: true })).toBeVisible();
       await expect(navigation.getByRole("link", { name: "Primeira página de anúncios", exact: true })).toBeVisible();
     }
     const robots = await request.get("/robots.txt");
@@ -99,7 +99,7 @@ test("generated long profiles remain discoverable", async ({ page, verifiedUserC
     expect(profileId).toHaveLength(212);
     await publishPublicationFixture(verifiedUserCredentials, publicationId);
     await page.goto(`/anunciante/${profileId}`);
-    await expect(pageObject(page).getByRole("heading", { name: title, exact: true }).filter({ visible: true })).toBeVisible();
+    await expect(pageObject(page).getByRole("heading", { name: title, exact: true })).toBeVisible();
   }
   finally {
     await deleteAdFixture(publicationId);

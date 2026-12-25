@@ -1,13 +1,9 @@
 import { router } from "./trpcRouter";
-import { mcpMetadataPath } from "./mcp";
-import { syntheticJourneyBusinessPath, syntheticJourneyCleanupPath } from "./syntheticJourney";
-import { mediaFailureRoute } from "./mediaHttp";
-import { blogFailureRoute } from "./blogHttp";
-import { blogPublicFailureRoute } from "./blogPublicHttp";
+import { machinePaths } from "./machinePaths";
+import { editorialFailure } from "./requestFailures";
 import { isClassifiedsCanonicalRoute } from "./classifiedsCanonical";
 import { isClassifiedsPhotoRoute } from "./classifiedsPhotoHttp";
 
-const exactRoutes = new Set(["/api/mcp", mcpMetadataPath, syntheticJourneyBusinessPath, syntheticJourneyCleanupPath]);
 const procedures = new Set(Object.keys(router._def.procedures));
 
 function trpcRoute(pathname: string) {
@@ -17,12 +13,12 @@ function trpcRoute(pathname: string) {
 
 /** First match wins; each template is bounded, so it may be a telemetry dimension. */
 const templates: [(pathname: string) => boolean, (pathname: string) => string | undefined][] = [
-  [pathname => exactRoutes.has(pathname), pathname => pathname],
+  [pathname => machinePaths.has(pathname), pathname => pathname],
   [pathname => pathname.startsWith("/api/trpc/"), trpcRoute],
   [pathname => pathname.startsWith("/api/auth/"), () => "/api/auth/:operation"],
   [isClassifiedsCanonicalRoute, () => "/api/classifieds/canonical/:target"],
   [isClassifiedsPhotoRoute, () => "/api/classifieds/photos/:operation"],
-  [() => true, pathname => mediaFailureRoute(pathname) ?? blogFailureRoute(pathname) ?? blogPublicFailureRoute(pathname)],
+  [() => true, pathname => editorialFailure(pathname)?.route],
 ];
 
 /** The request's route template; raw paths never leave this function. */

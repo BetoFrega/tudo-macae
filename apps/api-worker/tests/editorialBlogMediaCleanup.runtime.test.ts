@@ -53,3 +53,15 @@ test("a purge past the cleanup budget answers unconfirmed and keeps the intent",
   expect(offline).toMatchObject({ synchronization: "unconfirmed", purged: [[key]] });
   expect(await pending()).toEqual([key]);
 });
+
+test("replacing the image of a published post grants the new one and purges the old one", async () => {
+  const replacementDigest = "b".repeat(64);
+  const replacement = { ...lead, id: "replacement", body: { ...lead.body, digest: replacementDigest, storagePath: `media-staged/sha256-${replacementDigest}.webp` } };
+  await ok("import", [lead, replacement]);
+  await ok("save", { ...post, publish: true }, purge("purge"));
+
+  const edited = await ok("save", { ...post, leadMediaId: "replacement", id: "new-post", expectedRevision: 1 }, purge("purge", now + 1));
+  expect(edited).toMatchObject({ synchronization: "confirmed", purged: [[key]] });
+  expect(await pending()).toEqual([]);
+  expect(await ok("grants", "new-post")).toEqual([expect.objectContaining({ mediaId: "replacement", digest: replacementDigest })]);
+});

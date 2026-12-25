@@ -185,50 +185,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   });
 
-  const loginClient: AuthContextType["login"] = async (input: {
-    method: "email-password";
-    action: "login" | "register";
-    data: {
-      email: string;
-      password: string;
-      challengeToken?: string | undefined;
-    };
-  }) => runSessionOperation(async () => {
-    if (input.method === "email-password") {
-      const { email, password, challengeToken } = input.data;
-      const credentials = { email, password, ...(challengeToken === undefined ? {} : { challengeToken }) };
-      const result = input.action === "register"
-        ? await register(credentials)
-        : await loginWithPasswordRequest(credentials);
-      if (result.success) {
-        setVerificationError(verificationErrorOf(result));
-        let currentUser: SessionUser | null;
-        const operationId = crypto.randomUUID();
-        try {
-          currentUser = await readBrowserSessionAfterMutation(operationId);
-        }
-        catch (error) {
-          reportSessionFailure(error, operationId, confirmationTrigger(input.action));
-          return { success: false, error: "Não foi possível confirmar a sessão. Atualize a página e tente novamente." };
-        }
-        if (currentUser) {
-          identifyUser(currentUser, posthog);
-          identifiedUserId.current = currentUser.uid;
-          posthog.capture("user_authenticated", {
-            authentication_action: input.action,
-          });
-          setUser(authUserOf(currentUser));
-          setRoles(rolesOf(currentUser));
-          startTransition(() => router.refresh());
-          return { success: true };
-        }
-        return { success: false, error: "Erro ao obter dados do usuário." };
-      }
-      return { success: false, ...(result.error === undefined ? {} : { error: result.error }) };
+  const loginClient: AuthContextType["login"] = async ({ action, email, password, challengeToken }) => runSessionOperation(async () => {
+    const credentials = { email, password, ...(challengeToken === undefined ? {} : { challengeToken }) };
+    const result = action === "register"
+      ? await register(credentials)
+      : await loginWithPasswordRequest(credentials);
+    if (!result.success) return { success: false, ...(result.error === undefined ? {} : { error: result.error }) };
+
+    setVerificationError(verificationErrorOf(result));
+    let currentUser: SessionUser | null;
+    const operationId = crypto.randomUUID();
+    try {
+      currentUser = await readBrowserSessionAfterMutation(operationId);
     }
-    else {
-      return { success: false, error: "Método de autenticação não suportado." };
+    catch (error) {
+      reportSessionFailure(error, operationId, confirmationTrigger(action));
+      return { success: false, error: "Não foi possível confirmar a sessão. Atualize a página e tente novamente." };
     }
+    if (!currentUser) return { success: false, error: "Erro ao obter dados do usuário." };
+
+    identifyUser(currentUser, posthog);
+    identifiedUserId.current = currentUser.uid;
+    posthog.capture("user_authenticated", {
+      authentication_action: action,
+    });
+    setUser(authUserOf(currentUser));
+    setRoles(rolesOf(currentUser));
+    startTransition(() => router.refresh());
+    return { success: true };
   });
 
   return (

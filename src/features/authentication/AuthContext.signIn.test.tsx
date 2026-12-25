@@ -128,14 +128,6 @@ describe("AuthProvider", () => {
     expect(capture).not.toHaveBeenCalled();
     log.mockRestore();
   });
-
-  test("refuses an unsupported authentication method", async () => {
-    render(<AuthProvider><SignInProbe method={"unsupported" as never} /></AuthProvider>);
-    await userEvent.click(await screen.findByRole("button", { name: "Entrar" }));
-
-    expect(await screen.findByText("resultado:Método de autenticação não suportado."))
-      .toBeInTheDocument();
-  });
 });
 
 test("finishes an earlier refresh before minting new login cookies", async () => {

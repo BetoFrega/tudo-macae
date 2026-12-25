@@ -10,6 +10,11 @@ const ownHides = { none: withoutOwnHide, precaution: "json_type(body, '$.moderat
 export const publiclyVisibleAd = `${withoutOwnHide} AND (profile_id IS NULL OR profile_id NOT IN (
   SELECT id FROM classifieds_records INDEXED BY classifieds_hidden_profile WHERE kind = 'profile' AND json_type(body, '$.moderation') IS NOT NULL
 ))`;
+/** Reads by path into the stored body, so an image that is not an object is skipped instead of failing the page. */
+export const adPhotoColumns = `kind, namespace, id, version, source_version, json_object('createdAt', json_extract(body, '$.createdAt'), 'images', json((
+  SELECT json_group_array(json_object('path', json_extract(body, image.fullkey || '.path'))) FROM json_each(body, '$.images') image
+  WHERE json_type(body, image.fullkey || '.path') = 'text' AND json_type(body, image.fullkey || '.pending') IS NOT 'true'
+))) AS body`;
 /** An audit without `createdAt` has no place in the order. Identity deletions predate audit namespaces, so they are told apart by their operation. The production journey deletes its own test data every day. */
 const administrativeHistory = `json_type(body, '$.createdAt') IS NOT NULL AND (namespace IN ('content_moderation', 'business_claim_review')
   OR (namespace = 'advertiser_profile_administrative_activity' AND json_extract(body, '$.operation') = 'delete')
@@ -26,6 +31,10 @@ function addVisibilityFilters(filter: Filter, query: RecordQuery) {
   }
   if (query.publiclyVisible) filter.where.push(publiclyVisibleAd);
   if (query.ownHide) filter.where.push(ownHides[query.ownHide]);
+}
+
+function assertPhotosOnly({ photosOnly, kind, advertiserOwnerId }: RecordQuery) {
+  if (photosOnly && (kind !== "ad" || advertiserOwnerId !== undefined)) throw new TypeError("Consulta de fotos inválida.");
 }
 
 function addHistoryFilter(filter: Filter, query: RecordQuery) {
@@ -53,6 +62,7 @@ function addAuditFilters(filter: Filter, { kind, namespace, auditedContent, open
 }
 
 export function addModerationFilters(filter: Filter, query: RecordQuery) {
+  assertPhotosOnly(query);
   addVisibilityFilters(filter, query);
   addHistoryFilter(filter, query);
   addAuditFilters(filter, query);

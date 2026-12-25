@@ -33,6 +33,8 @@ export interface RecordQuery {
   publiclyVisible?: true;
   /** Ads by their own hide, whether or not their Negócio is hidden: those without one, or those that a report hid as a precaution. */
   ownHide?: "none" | "precaution";
+  /** Ads with a body of only `createdAt` and the `path` of each uploaded photo, so that no text takes the room of a photo. */
+  photosOnly?: true;
   /** Audits of moderation, claim reviews and deletions; every other audit stays out. */
   administrativeHistory?: true;
   /** Moderation decisions or content reports about one Negócio or Anúncio. */

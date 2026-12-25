@@ -6,7 +6,7 @@ import type { ClassifiedsPersistence, RecordQuery, StoredRecord, Transaction } f
 import { asBody, persistenceLimits } from "@tudomacae/classifieds-persistence/records";
 import { readBusinessCatalogSnapshot } from "./classifiedsBusinessCatalog";
 import { contentReportNamespace, readModerationTarget, recordModerationAudit, restoredSince } from "./classifiedsModeration";
-import { preserveContent, preservedContentChanges, settlePreservedContent } from "./classifiedsPreservedContent";
+import { preserveContent, preservedContentChanges, settlePreservedContent, type OfferingRelease } from "./classifiedsPreservedContent";
 import { allRecords, jsonValue, parseStored } from "./classifiedsSupport";
 
 /** An audit, so the hourly expiry deletes a closed report once its `expiresAt` passes. */
@@ -32,15 +32,15 @@ async function reportsAbout(ref: { kind: ModerationTargetKind; id: string }, ids
 const closeLimit = persistenceLimits.commands - 2;
 const preserving = (reports: StoredContentReport[]) => reports.filter(report => reportCategories[report.category].preserves).map(report => report.id);
 
-async function settleCopies(tx: Transaction, ref: { kind: ModerationTargetKind }, content: StoredRecord | null, closed: StoredContentReport[]) {
-  const copies = await preservedContentChanges(tx, ref.kind, content, preserving(closed));
+async function settleCopies(tx: Transaction, ref: { kind: ModerationTargetKind }, content: StoredRecord | null, release: OfferingRelease, closed: StoredContentReport[]) {
+  const copies = await preservedContentChanges(tx, ref.kind, content, release, preserving(closed));
   for (const report of closed) {
     const found = copies.get(report.id);
     if (found && report.closed) settlePreservedContent(tx, found.copy, preservedUntil(report.closed, found.changed));
   }
 }
 
-export function createClassifiedsContentReportStore(persistence: ClassifiedsPersistence): ContentReportStore {
+export function createClassifiedsContentReportStore(persistence: ClassifiedsPersistence, release: OfferingRelease): ContentReportStore {
   return {
     async closeBatches(ref, ids) {
       const copied = new Set(preserving(await reports(persistence, { auditedContent: ref })));
@@ -58,7 +58,7 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
         if (stored) return stored.body;
         const content = await readModerationTarget(ref, tx);
         const report = create(content?.target ?? null);
-        if (content && reportCategories[report.category].preserves) await preserveContent(tx, id, ref.kind, content.record, report.createdAt);
+        if (content && reportCategories[report.category].preserves) await preserveContent(tx, id, ref.kind, content.record, release, report.createdAt);
         tx.put({ kind: "audit", namespace, id, body: asBody(jsonValue(report)) });
         return null;
       });
@@ -72,7 +72,7 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
       return (await Promise.all([...groups.values()].map(async (group) => {
         const ref = { kind: group[0]!.targetKind, id: group[0]!.targetId };
         const content = await readModerationTarget(ref, persistence);
-        const copies = await readBusinessCatalogSnapshot(() => preservedContentChanges(persistence, ref.kind, content?.record ?? null, preserving(group)));
+        const copies = await readBusinessCatalogSnapshot(() => preservedContentChanges(persistence, ref.kind, content?.record ?? null, release, preserving(group)));
         const changed = [...copies.values()].some(copy => copy.changed);
         return group.map(report => ({ report, ...reportedContent(content?.target ?? null), ...(changed ? { changed: true as const } : {}) }));
       }))).flat();
@@ -83,7 +83,7 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
         const records = await reportsAbout(ref, ids, tx);
         const change = decide(content?.target ?? null, records.map(reportOf));
         for (const { id, ...body } of change.reports) tx.put({ ...records.find(record => record.id === id)!, body: asBody(jsonValue(body)) });
-        await settleCopies(tx, ref, content?.record ?? null, change.reports);
+        await settleCopies(tx, ref, content?.record ?? null, release, change.reports);
         if (content && change.moderation) tx.put({ ...content.record, body: asBody(jsonValue({ ...content.record.body, moderation: change.moderation })) });
         return change.audit ? await recordModerationAudit(tx, change.audit) : null;
       })).value;

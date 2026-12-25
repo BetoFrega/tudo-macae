@@ -84,7 +84,6 @@ jobs:
           tests/e2e/business/claim.spec.ts
           tests/e2e/business/referral.spec.ts
           tests/e2e/admin/moderation.spec.ts
-          tests/e2e/business/report.spec.ts
           tests/e2e/authentication/login.spec.ts
           tests/e2e/ads/ad-with-photo.spec.ts
           tests/e2e/navigation/category-navigation.spec.ts

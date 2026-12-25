@@ -7,6 +7,7 @@ import type { ModerationAccounts } from "./classifiedsModeration";
 import { contentReportMails } from "./contentReportMail";
 import { recordNoticeFailures } from "./db/classifiedsAdministratorDigest";
 import { createClassifiedsContentReportStore } from "./db/classifiedsContentReports";
+import type { OfferingRelease } from "./db/classifiedsPreservedContent";
 import { createNoticeDelivery, operationWarning, type NoticeDeliveryDependencies } from "./noticeDelivery";
 
 /** Named in the history when an identified report of an intimate image hides content; no account carries it. */
@@ -21,7 +22,7 @@ export interface ContentReportGates {
   admitReport?: (accountId?: string) => Promise<boolean>;
 }
 type Dependencies = ContentReportGates & NoticeDeliveryDependencies & {
-  persistence: ClassifiedsPersistence; now(): number;
+  persistence: ClassifiedsPersistence; now(): number; offeringFlag?: OfferingRelease | undefined;
   administratorEmails?: (() => Promise<string[]>) | undefined; moderationAccounts?: ModerationAccounts | undefined;
   /** Shared with `hide`, so a report is only admitted by the decision that also lets it hide. */
   moderationReleased?: (() => Promise<boolean>) | undefined;
@@ -51,7 +52,7 @@ export function createClassifiedsContentReports(dependencies: Dependencies) {
     record: notices => recordNoticeFailures(persistence, notices.map(({ kind, title, event }) => ({ reported: { kind, title }, audience: event === "urgent" ? "administrators" : "reporter", at: now() })), () => crypto.randomUUID()),
   });
   const reports = createContentReports({
-    store: createClassifiedsContentReportStore(persistence), now, accounts, notify, notifyOwner: dependencies.notifyOwner,
+    store: createClassifiedsContentReportStore(persistence, async id => await dependencies.offeringFlag?.(id) ?? "unavailable"), now, accounts, notify, notifyOwner: dependencies.notifyOwner,
     // An identified intimate report promises that the content leaves the site, so reports stay closed while hiding is.
     async released() {
       const [reports, moderation] = await Promise.all([dependencies.reportsReleased?.(), dependencies.moderationReleased?.()]);

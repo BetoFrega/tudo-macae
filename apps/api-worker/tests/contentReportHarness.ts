@@ -6,7 +6,7 @@ export const accounts = new Map([["owner", { email: "dono@example.com" }], ["rea
 export const content = { kind: "business" as const, id: "profile" };
 export const day = 24 * 60 * 60 * 1000;
 
-export async function compose(gates: { persistence?: ReturnType<typeof createClassifiedsPersistence>; moderationReleased?: () => Promise<boolean>; reportsReleased?: () => Promise<boolean>; admitReport?: () => Promise<boolean>; waitUntil?: (work: Promise<unknown>) => void } = { reportsReleased: async () => true, admitReport: async () => true }) {
+export async function compose(gates: { persistence?: ReturnType<typeof createClassifiedsPersistence>; moderationReleased?: () => Promise<boolean>; reportsReleased?: () => Promise<boolean>; admitReport?: () => Promise<boolean>; waitUntil?: (work: Promise<unknown>) => void; offeringFlag?: () => Promise<"enabled" | "disabled" | "unavailable"> } = { reportsReleased: async () => true, admitReport: async () => true }) {
   const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase(), observe: () => undefined });
   const mails: { to: string; subject: string; text: string }[] = [];
   const lookups: string[][] = [];

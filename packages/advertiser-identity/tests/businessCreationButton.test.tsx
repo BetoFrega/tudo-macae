@@ -11,7 +11,7 @@ function setup(signedIn: boolean, afterSessionRead = (action: (signedIn: boolean
   const capture = vi.fn();
   const integrations: IdentityIntegrations = {
     Link: props => <a {...props} />, Image: () => null, origin: "https://example.test",
-    capture, readBusinesses: async () => ({ items: [] }), readPublicOfferings: async () => null,
+    capture, readBusinesses: async () => ({ items: [] }), readClaimableBusinesses: async () => [], readPublicOfferings: async () => null,
     creationCta: { afterSessionRead, navigate, requestSignIn },
   };
   render(<IdentityProvider integrations={integrations}><BusinessCreationButton sourceSurface="home" /></IdentityProvider>);

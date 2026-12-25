@@ -35,6 +35,14 @@ async function expectContinueAboveKeyboard(page: Page, type = async () => {}) {
   await page.setViewportSize(phone);
 }
 
+const offerText = "Bolos caseiros por encomenda para festas, com entrega no Centro e nos Cavaleiros de terça a sábado.";
+
+/** The card cuts what does not fit, which leaves the page width unchanged. */
+async function expectWholeInFormingPage(page: Page, text: string) {
+  const line = pageObject(page).getByRole("region", { name: "Prévia da sua página" }).getByText(text, { exact: true });
+  await expect.poll(() => line.evaluate(({ scrollWidth, clientWidth, scrollHeight, clientHeight }) => [scrollWidth - clientWidth, scrollHeight - clientHeight])).toEqual([0, 0]);
+}
+
 test.beforeAll(() => setLocalFlag("business-page-preview", "on"));
 test.afterAll(() => setLocalFlag("business-page-preview", "off"));
 
@@ -60,11 +68,7 @@ test("visitante monta a página em quatro perguntas, cria a conta e publica sem 
 
   const whatsapp = pageObject(page).getByLabel("Qual é o seu WhatsApp?");
   await expect(whatsapp).toBeFocused();
-  await expectEnlargedTextFits(page, [320, 390], async () => {
-    // The card cuts what does not fit, which leaves the page width unchanged.
-    const formingName = pageObject(page).getByRole("region", { name: "Prévia da sua página" }).getByText(title, { exact: true });
-    await expect.poll(() => formingName.evaluate(name => name.scrollWidth - name.clientWidth)).toBe(0);
-  });
+  await expectEnlargedTextFits(page, [320, 390], () => expectWholeInFormingPage(page, title));
   await whatsapp.fill("998887777");
   await page.keyboard.press("Enter");
   await capture(page, testInfo, "02-whatsapp-sem-ddd");
@@ -75,12 +79,13 @@ test("visitante monta a página em quatro perguntas, cria a conta e publica sem 
 
   const offer = pageObject(page).getByLabel("O que você vende ou faz?");
   await expect(offer).toBeFocused();
-  await offer.fill("Bolos caseiros por encomenda.");
+  await offer.fill(offerText);
   await expectContinueAboveKeyboard(page);
   await capture(page, testInfo, "03-o-que-faz");
   await click(pageObject(page).getByRole("button", { name: "Continuar", exact: true }));
 
   await expect(pageObject(page).getByRole("heading", { name: "Quer pôr uma foto?" })).toBeFocused();
+  await expectEnlargedTextFits(page, [320, 390], () => expectWholeInFormingPage(page, offerText));
   await capture(page, testInfo, "04-foto");
   await click(pageObject(page).getByRole("button", { name: "Pular", exact: true }));
 
@@ -128,7 +133,7 @@ test("visitante monta a página em quatro perguntas, cria a conta e publica sem 
   await expectEnlargedTextFits(page, [320, 390]);
   await click(pageObject(page).getByRole("link", { name: "Ver negócio", exact: true }));
   await expect(pageObject(page).getByRole("link", { name: "Chamar no WhatsApp (22) 99888-7777", exact: true })).toBeVisible();
-  await expect(pageObject(page).getByRole("main").getByText("Bolos caseiros por encomenda.", { exact: true })).toBeVisible();
+  await expect(pageObject(page).getByRole("main").getByText(offerText, { exact: true })).toBeVisible();
   await expect(pageObject(page).getByRole("img", { name: title, exact: true })).toBeVisible();
   await capture(page, testInfo, "13-pagina-publica");
 

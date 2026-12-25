@@ -164,7 +164,8 @@ function OfferQuestion({ store: { draft, change }, advance }: QuestionProps) {
         rows={3}
         maxLength={1000}
         placeholder="Ex.: Bolos caseiros por encomenda, com entrega no Centro"
-        className="resize-none text-lg"
+        // A field that grew with the text would push "Continuar" behind the phone's keyboard.
+        className="field-sizing-fixed resize-none text-lg"
         value={draft?.description ?? ""}
         aria-describedby="passo-dica"
         onChange={event => change({ description: event.target.value })}

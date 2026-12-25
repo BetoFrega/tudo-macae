@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, renderHook } from "@testing-library/react";
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { usePageDraft, type PageDraft } from "./pageDraft";
 
 const key = "tudo-macae:page-draft:v1:business";
@@ -41,4 +41,20 @@ test("a photo removed or chosen again in another tab wins over one still in prep
   expect(first.result.current.draft?.photo).toBeUndefined();
   await prepare(() => second.result.current.choosePhoto(Promise.resolve("data:image/jpeg;base64,nova")));
   expect(first.result.current.draft?.photo).toBe("data:image/jpeg;base64,nova");
+});
+
+test("a photo that cannot be opened says nothing after another tab removed the photo", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  window.localStorage.setItem(key, JSON.stringify({ id: "first", photo: "data:image/jpeg;base64,antiga" }));
+  const [first, second] = [renderHook(() => usePageDraft("business")), renderHook(() => usePageDraft("business"))];
+  let fail: (reason: Error) => void = () => undefined;
+  let chosen: Promise<void> | undefined;
+  act(() => void (chosen = first.result.current.choosePhoto(new Promise((_, reject) => fail = reject))));
+  act(() => second.result.current.removePhoto());
+  await act(async () => {
+    fail(new Error("Unreadable"));
+    await chosen;
+  });
+  expect(first.result.current.photoError).toBeUndefined();
+  expect(first.result.current.preparingPhoto).toBe(false);
 });

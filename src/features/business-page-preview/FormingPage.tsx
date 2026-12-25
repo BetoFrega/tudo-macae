@@ -23,7 +23,6 @@ function Line({ text, missing }: { text: string; missing: string }) {
     <p className={`
       ${lineClass}
       text-sm
-      @max-[14rem]:line-clamp-3
       ${text ? "" : "text-muted-foreground"}
     `}
     >

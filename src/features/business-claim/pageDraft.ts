@@ -125,17 +125,17 @@ export function usePageDraft<Draft extends PageDraft = PageDraft>(businessId: st
       if (latest()) change({ photoChoice: crypto.randomUUID() } as Partial<Draft>);
       const before = latest();
       // Another tab may erase the draft, or choose or remove its photo, while this one is prepared.
-      const superseded = () => {
+      const current = () => {
         const now = latest();
-        return (before !== null && now?.id !== before.id) || now?.photoChoice !== before?.photoChoice;
+        return choice === photoChoice.current && (before === null || now?.id === before.id) && now?.photoChoice === before?.photoChoice;
       };
       try {
         const photo = await prepared;
-        if (choice === photoChoice.current && !superseded()) change({ photo } as Partial<Draft>);
+        if (current()) change({ photo } as Partial<Draft>);
       }
       catch (failure) {
         console.error("Page draft photo processing failed", { reason: failure instanceof Error ? failure.name : "unknown" });
-        if (choice === photoChoice.current) setPhotoError("Não conseguimos abrir esta foto. Tente outra, em JPEG ou PNG.");
+        if (current()) setPhotoError("Não conseguimos abrir esta foto. Tente outra, em JPEG ou PNG.");
       }
       finally {
         if (choice === photoChoice.current) setPreparingPhoto(false);

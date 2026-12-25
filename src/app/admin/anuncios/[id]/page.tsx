@@ -55,7 +55,9 @@ function AdDetails({ ad, profile }: { ad: AdData; profile: AdvertiserProfileData
             ? (
                 <Link
                   href={`/admin/perfis/${profile.id}`}
-                  className="text-primary underline underline-offset-4"
+                  className="
+                    wrap-anywhere text-primary underline underline-offset-4
+                  "
                 >
                   {profile.title}
                 </Link>

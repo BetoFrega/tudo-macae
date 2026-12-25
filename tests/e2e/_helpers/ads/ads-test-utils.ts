@@ -70,9 +70,10 @@ export const adsTest = test.extend<{
   },
 });
 
+/** The long word and the e-mail address are wider than a phone at 200% text, so a page that doesn't break them scrolls sideways. */
 function adContent() {
   return {
-    title: `Test Ad Title - ${makeRandomString()}`,
-    text: `This is a test ad - ${makeRandomString()}`,
+    title: `Test Ad Title Eletrodomésticos - ${makeRandomString()}`,
+    text: `This is a test ad - ${makeRandomString()} atendimento.eletrodomesticos@example.com`,
   };
 }

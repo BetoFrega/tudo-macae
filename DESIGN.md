@@ -228,7 +228,8 @@ A geometria é suave sem ser infantil. Controles usam cantos de 6–8px, diálog
 
 - **Shape:** retângulos suavemente arredondados, normalmente com raio de 8px e alturas de 32, 36 ou 40px.
 - **Primary:** Azul Macaé, texto branco em negrito, borda secundária de 2px e padding horizontal de 16px.
-- **Hover / Focus:** redução tonal discreta no hover; foco usa borda e anel de 3px em Ardósia de Foco sem remover o outline sem substituto.
+- **Hover / Focus:** redução tonal discreta no hover; foco usa borda e anel de 3px em Ardósia de Foco sem remover o outline sem substituto. Itens que mudam de fundo ao receber foco (menus, seletores e atalhos) usam anel interno de 3px em Azul Macaé, porque a Ardósia não chega a 3:1 contra esses fundos e divisores.
+- **Foco em diálogos:** um diálogo que rola mostra inteiro o controle que recebe foco pelo teclado, com 1rem de folga da borda, que cresce com o texto. Uma confirmação que pode passar da altura da tela abre com o foco no próprio diálogo (`startAtTop`), e não no primeiro botão, para o título aparecer antes da ação. O clique não rola o diálogo, porque o botão sairia de baixo do ponteiro antes de o mouse soltar.
 - **Wrap:** a variante `wrap` quebra em linhas o rótulo que não cabe na tela, e a margem lateral não passa de 16px (12px no tamanho `sm`). Use-a quando o rótulo pode ser mais largo que uma tela de 320px com texto a 200%.
 - **Secondary / Ghost / Link:** neutros frios ou fundo transparente; links usam Azul Macaé e sublinhado apenas no hover.
 

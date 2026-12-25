@@ -113,6 +113,18 @@ test.each([
   expect(published()).toHaveLength(0);
 });
 
+test.each([
+  ["leaves with it when nothing was written since", "the same", 0],
+  ["stays when something was written since", JSON.stringify({ description: "Bolos" }), 1],
+])("after a send without an answer, the preview %s once the draft is erased in the form", async (_, preview, left) => {
+  window.localStorage.setItem("tudo-macae:page-draft:v1:business", preview === "the same" ? window.localStorage.getItem(key)! : preview);
+  await open();
+  await userEvent.click(screen.getByRole("button", { name: "Apagar o que escrevi" }));
+  await userEvent.click(screen.getByRole("button", { name: "Apagar" }));
+
+  expect(window.localStorage).toHaveLength(left);
+});
+
 test("with drafts of two requests, the form opens with the one of the approved request", async () => {
   window.localStorage.setItem("tudo-macae:page-draft:v1:business:op-8", JSON.stringify({ description: "De outra pessoa" }));
   const opened = open();

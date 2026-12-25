@@ -49,7 +49,7 @@ test.describe("Business Profile Photo Upload", () => {
     failedJourneyPhase = phaseDiagnostic;
     const profileName = `Perfil com Foto - ${makeRandomString()}`;
     let businessHref: string | null = null;
-    const form = pageObject(page).locator("form").filter({ visible: true });
+    const form = pageObject(page).locator("form");
     const buffer = readFileSync(new URL("../fixtures/profile-photo-gradient-256.png", import.meta.url));
 
     await test.step("Login e acessar página de novo perfil", async () => {
@@ -82,7 +82,7 @@ test.describe("Business Profile Photo Upload", () => {
 
       if (!process.env.CI) {
         await expect(
-          pageObject(page).getByRole("img", { name: "Foto do perfil" }).filter({ visible: true }),
+          pageObject(page).getByRole("img", { name: "Foto do perfil" }),
         ).toHaveScreenshot(["profile-photo-upload-preview.png"], circularImageScreenshot);
       }
     });
@@ -104,7 +104,7 @@ test.describe("Business Profile Photo Upload", () => {
 
       await expect(page).toHaveURL(/.*\/minha-conta\/perfis$/);
       await expect(
-        pageObject(page).getByRole("heading", { name: profileName, exact: true }).filter({ visible: true }),
+        pageObject(page).getByRole("heading", { name: profileName, exact: true }),
       ).toBeVisible();
       businessHref = await pageObject(page)
         .getByRole("article", { name: profileName })
@@ -114,7 +114,7 @@ test.describe("Business Profile Photo Upload", () => {
 
       if (!process.env.CI) {
         await expect(
-          pageObject(page).getByRole("img", { name: profileName }).filter({ visible: true }),
+          pageObject(page).getByRole("img", { name: profileName }),
         ).toHaveScreenshot(["my-account-profiles.png"], circularImageScreenshot);
       }
     });
@@ -125,8 +125,7 @@ test.describe("Business Profile Photo Upload", () => {
       await expect(page).toHaveURL(/\/negocio\/[^/]+\/[^/]+$/);
 
       const publicAvatar = pageObject(page)
-        .getByRole("img", { name: profileName })
-        .filter({ visible: true });
+        .getByRole("img", { name: profileName });
       await expect(publicAvatar).toBeVisible();
       await expect(publicAvatar).not.toHaveJSProperty("naturalWidth", 0);
       expect(await publicAvatar.getAttribute("src")).not.toContain("/_fah/");
@@ -141,7 +140,7 @@ test.describe("Business Profile Photo Upload", () => {
 
     await test.step("O catálogo público entrega a foto sem o loader global", async () => {
       await page.goto(`/negocios?categoria=${categoryFixture.category.id}&subcategoria=${categoryFixture.subcategory.id}`);
-      const catalogAvatar = pageObject(page).getByRole("img", { name: profileName }).filter({ visible: true });
+      const catalogAvatar = pageObject(page).getByRole("img", { name: profileName });
       await catalogAvatar.scrollIntoViewIfNeeded();
       await expect(catalogAvatar).toBeVisible();
       await expect(catalogAvatar).not.toHaveJSProperty("naturalWidth", 0);
@@ -223,7 +222,7 @@ test.describe("Business Profile Photo Upload", () => {
 
       if (!process.env.CI) {
         await expect(
-          pageObject(page).getByRole("img", { name: updatedProfileName }).filter({ visible: true }),
+          pageObject(page).getByRole("img", { name: updatedProfileName }),
         ).toHaveScreenshot(["updated-profile-photo-on-edit.png"], circularImageScreenshot);
       }
     });

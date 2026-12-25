@@ -1,7 +1,7 @@
 import posthog from "posthog-js";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { businessClaimDraftCheckFailedEvent } from "@tudomacae/advertiser-identity/businessAnalytics";
-import { readSentDraft, useKeepsSentDraft, type SentDraft } from "./pageDraft";
+import { clearSentPreview, readSentDraft, useKeepsSentDraft, type SentDraft } from "./pageDraft";
 
 export const unconfirmedDraftMessage = "Não conseguimos abrir agora o que você escreveu antes do pedido. Continua guardado neste aparelho; recarregue a página para tentar de novo.";
 
@@ -30,7 +30,10 @@ export function useOpeningDraft(businessId: string) {
     let current = true;
     readApprovedRequest(businessId).then(
       (request) => {
-        if (current) setDraft(request === null ? null : readSentDraft(businessId, request));
+        if (!current) return;
+        // Whoever lost the answer to the send arrives here without passing by the open request, which clears the preview.
+        if (request !== null) clearSentPreview(businessId, request);
+        setDraft(request === null ? null : readSentDraft(businessId, request));
       },
       (error: unknown) => {
         if (!current) return;

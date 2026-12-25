@@ -1,6 +1,8 @@
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { expect, test } from "../_helpers/fixtures/readonly-category-test";
 import { makeRandomString } from "../../_helpers/makeRandomString";
+import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
+import { expectSelectListFits } from "../_helpers/expectSelectListFits";
 import { click, waitForHydration } from "../_helpers/click";
 import { createProfileFixture, listProfileFixtures } from "../_helpers/advertiser-profile/profileFixtures";
 import { deleteProfileFixture } from "../../_helpers/auth/db/deleteFixtureDocuments";
@@ -80,6 +82,9 @@ test.describe("Edit Ad Permissions", () => {
     const contactLink = pageObject(page).getByRole("link", { name: "Corrigir contato do anunciante" });
     await expect(contactLink).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("single-profile-ad-contact-mobile.png"), fullPage: true });
+    await expectEnlargedTextFits(page, [320, 390], async (width) => {
+      for (const name of ["Categoria", "Subcategoria"]) await expectSelectListFits(page, name, width);
+    });
 
     const editedTitle = `Anúncio revisado ${makeRandomString()}`;
     const editedText = `Texto revisado ${makeRandomString()} com detalhes suficientes.`;
@@ -88,7 +93,7 @@ test.describe("Edit Ad Permissions", () => {
     await pageObject(page).getByRole("textbox", { name: "Texto do Anúncio" }).fill(editedText);
     await click(pageObject(page).getByRole("button", { name: "Salvar Alterações" }));
     await expect(page).not.toHaveURL(new RegExp(`${editUrl}$`, "u"));
-    await expect(pageObject(page).getByRole("heading", { name: editedTitle }).filter({ visible: true })).toBeVisible();
+    await expect(pageObject(page).getByRole("heading", { name: editedTitle })).toBeVisible();
     await page.goto(editUrl);
     await waitForHydration(contactLink);
     await contactLink.focus();
@@ -137,18 +142,17 @@ test.describe("Edit Ad Permissions", () => {
       await authentication.login(adminUserCredentials);
       await page.goto(adUrl);
       await expect(
-        pageObject(page).getByRole("heading", { name: adFixture.title })
-          .filter({ visible: true }),
+        pageObject(page).getByRole("heading", { name: adFixture.title }),
       ).toBeVisible({ timeout: 10000 });
 
-      await expect(pageObject(page).getByRole("button", { name: "Excluir" }).filter({ visible: true })).toBeVisible();
+      await expect(pageObject(page).getByRole("button", { name: "Excluir" })).toBeVisible();
 
-      await click(pageObject(page).getByRole("link", { name: "Editar Anúncio" }).filter({ visible: true }));
+      await click(pageObject(page).getByRole("link", { name: "Editar Anúncio" }));
 
-      await click(pageObject(page).getByRole("combobox", { name: "Perfil do Anunciante" }).filter({ visible: true }));
-      await expect(pageObject(page).getByRole("option", { name: alternateProfileTitle }).filter({ visible: true })).toBeVisible();
-      await expect(pageObject(page).getByRole("link", { name: "Meus negócios" }).filter({ visible: true })).not.toBeVisible();
-      await click(pageObject(page).getByRole("option", { name: alternateProfileTitle }).filter({ visible: true }));
+      await click(pageObject(page).getByRole("combobox", { name: "Perfil do Anunciante" }));
+      await expect(pageObject(page).getByRole("option", { name: alternateProfileTitle })).toBeVisible();
+      await expect(pageObject(page).getByRole("link", { name: "Meus negócios" })).not.toBeVisible();
+      await click(pageObject(page).getByRole("option", { name: alternateProfileTitle }));
       await expect(pageObject(page).getByText("Contato exibido no anúncio", { exact: true })).toBeVisible();
       await expect(pageObject(page).getByText("(22) 99999-9999 (WhatsApp)", { exact: true })).toBeVisible();
 
@@ -156,8 +160,8 @@ test.describe("Edit Ad Permissions", () => {
       await editAdPage.fillAdText(adminEditedText);
       await editAdPage.saveChanges();
 
-      await expect(pageObject(page).getByText(adminEditedText).filter({ visible: true })).toBeVisible();
-      await expect(pageObject(page).getByText(alternateProfileTitle).filter({ visible: true })).toBeVisible();
+      await expect(pageObject(page).getByText(adminEditedText)).toBeVisible();
+      await expect(pageObject(page).getByText(alternateProfileTitle)).toBeVisible();
     }
     finally {
       await deleteProfileFixture(alternateProfileId);

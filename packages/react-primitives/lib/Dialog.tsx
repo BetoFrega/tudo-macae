@@ -50,13 +50,29 @@ function DialogOverlay({
   );
 }
 
+function focusDialog(event: Event) {
+  event.preventDefault();
+  (event.currentTarget as HTMLElement).focus();
+}
+
+/** Radix wraps Shift+Tab only from the first control, and the dialog comes before it. */
+function wrapBackwardFromDialog(event: React.KeyboardEvent<HTMLElement>) {
+  if (event.key !== "Tab" || !event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.target !== event.currentTarget) return;
+  event.preventDefault();
+  [...event.currentTarget.querySelectorAll<HTMLElement>("button:enabled")].at(-1)?.focus();
+}
+
 function DialogContent({
   className,
   children,
   showCloseButton = true,
+  startAtTop = false,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
+  /** Focus opens on the dialog, not on its first control, which enlarged text can push below the visible part. */
+  startAtTop?: boolean;
 }) {
   return (
     <DialogPortal data-slot="dialog-portal">
@@ -66,8 +82,8 @@ function DialogContent({
         className={cn(
           `
             fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)]
-            translate-[-50%] gap-4 rounded-lg border bg-background p-6 shadow-lg
-            duration-200
+            translate-[-50%] scroll-p-4 gap-4 rounded-lg border bg-background
+            p-6 shadow-lg duration-200
             data-[state=closed]:animate-out data-[state=closed]:fade-out-0
             data-[state=closed]:zoom-out-95
             data-[state=open]:animate-in data-[state=open]:fade-in-0
@@ -76,6 +92,11 @@ function DialogContent({
           `,
           className,
         )}
+        onFocus={(event) => {
+          // Radix wraps Tab without scrolling. A click must not scroll, or the button moves away before the mouse goes up.
+          if (event.target.matches(":focus-visible")) event.target.scrollIntoView({ block: "nearest" });
+        }}
+        {...startAtTop && { onOpenAutoFocus: focusDialog, onKeyDown: wrapBackwardFromDialog }}
         {...props}
       >
         {children}

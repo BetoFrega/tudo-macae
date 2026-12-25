@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { useFieldArray, type FieldValues, useFormContext } from "react-hook-form";
 import { Button } from "@tudomacae/react-primitives/button";
@@ -23,6 +23,7 @@ export interface AdvertiserProfileSharedValues extends FieldValues {
 export function AdvertiserProfileSharedFields({
   categories,
   terminology = "profile",
+  titleNotice,
   onPendingAreaSelectionChange,
   areaSelectorKey,
   autofillOwnerPhone = false,
@@ -30,6 +31,8 @@ export function AdvertiserProfileSharedFields({
 }: {
   categories: ActivityAreaCategory[];
   terminology?: ProfileTerminology;
+  /** Rendered between the name and the next field. */
+  titleNotice?: ReactNode;
   onPendingAreaSelectionChange?(pending: ActivityArea | null): void;
   /** A new key empties the selector. */
   areaSelectorKey?: number;
@@ -57,6 +60,7 @@ export function AdvertiserProfileSharedFields({
           </FormItem>
         )}
       />
+      {titleNotice}
       <FormField
         control={form.control}
         name="description"

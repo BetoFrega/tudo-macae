@@ -64,7 +64,7 @@ test("Seletores de Page Object ignoram a árvore oculta sem mascarar duplicatas 
   expect(await selectors.image.count()).toBe(1);
   expect(await selectors.help.count()).toBe(1);
 
-  await pageObject(page).locator("body").filter({ visible: true }).evaluate((body) => {
+  await pageObject(page).locator("body").evaluate((body) => {
     const duplicate = document.createElement("section");
     duplicate.dataset.panel = "";
     duplicate.dataset.testid = "panel";

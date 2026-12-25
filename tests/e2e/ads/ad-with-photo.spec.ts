@@ -1,5 +1,8 @@
+import type { Page } from "@playwright/test";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { expect, test } from "../_helpers/fixtures/readonly-category-test";
+import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
+import { expectNothingCut } from "../_helpers/expectNothingCut";
 import { makePng } from "../../_helpers/makePng";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 
@@ -30,7 +33,12 @@ test.describe("Anúncio com foto", () => {
     await header.clickCreateAd();
 
     await test.step("Publicar o anúncio com uma foto", async () => {
+      const releaseConversion = await holdPhotoConversion(page);
       await createAdPage.choosePhoto("bicicleta.png", "image/png", SMALL_PNG);
+      const processing = pageObject(page).getByRole("button", { name: "Processando foto...", exact: true });
+      await expect(processing).toBeVisible();
+      await expectEnlargedTextFits(page, [320, 390], () => expectNothingCut(processing));
+      await releaseConversion();
       await expect(createAdPage.photoCounter).toHaveText("1/3");
       await createAdPage.photoTitleField().fill(photoTitle);
 
@@ -45,7 +53,7 @@ test.describe("Anúncio com foto", () => {
     await page.waitForURL(/anuncio\/\w+\/[\w-]+$/);
 
     await test.step("A foto aparece no anúncio, guardada com o anúncio", async () => {
-      const photo = pageObject(page).getByRole("img", { name: photoTitle }).filter({ visible: true });
+      const photo = pageObject(page).getByRole("img", { name: photoTitle });
       await expect(photo).toBeVisible();
 
       const source = (await photo.getAttribute("src")) ?? "";
@@ -56,7 +64,7 @@ test.describe("Anúncio com foto", () => {
       expect(jpeg.status()).toBe(200);
       expect(jpeg.headers()["content-type"]).toBe("image/jpeg");
 
-      await expect(pageObject(page).getByText("Este anúncio não possui fotos.").filter({ visible: true })).not.toBeVisible();
+      await expect(pageObject(page).getByText("Este anúncio não possui fotos.")).not.toBeVisible();
     });
 
     const editedText = `Bicicleta revisada esta semana ${makeRandomString()}`;
@@ -65,7 +73,7 @@ test.describe("Anúncio com foto", () => {
       await adDetailsPage.clickEdit();
       await expect(editAdPage.photoCounter).toHaveText("1/3");
       await expect(editAdPage.photoTitleField()).toHaveValue(photoTitle);
-      const preview = pageObject(page).getByRole("img", { name: photoTitle }).filter({ visible: true });
+      const preview = pageObject(page).getByRole("img", { name: photoTitle });
       await expect(preview).toBeVisible();
       await expect(preview).not.toHaveJSProperty("naturalWidth", 0);
       const previewSource = new URL((await preview.getAttribute("src")) ?? "", page.url());
@@ -76,6 +84,7 @@ test.describe("Anúncio com foto", () => {
       await editAdPage.choosePhoto("lateral.png", "image/png", SMALL_PNG);
       await expect(editAdPage.photoCounter).toHaveText("2/3");
       await editAdPage.photoTitleField(1).fill(secondPhotoTitle);
+      await expectEnlargedTextFits(page, [320, 390], () => expectNothingCut(editAdPage.photoTitleField(1)));
 
       await editAdPage.fillAdText(editedText);
       await editAdPage.saveChanges();
@@ -83,7 +92,7 @@ test.describe("Anúncio com foto", () => {
 
     await test.step("O texto mudou e a foto continua lá", async () => {
       await page.waitForURL(/anuncio\/\w+\/[\w-]+$/);
-      await expect(pageObject(page).getByText(editedText).filter({ visible: true })).toBeVisible();
+      await expect(pageObject(page).getByText(editedText)).toBeVisible();
       const photo = pageObject(page).getByRole("button", { name: photoTitle }).getByRole("img", { name: photoTitle });
       await expect(photo).toBeVisible();
       await expect(photo).not.toHaveJSProperty("naturalWidth", 0);
@@ -95,10 +104,25 @@ test.describe("Anúncio com foto", () => {
     await test.step("A listagem preserva a foto pelo fallback local controlado", async () => {
       await page.goto("/#classificados");
       const cardPhoto = pageObject(page)
-        .getByRole("img", { name: adTitle })
-        .filter({ visible: true });
+        .getByRole("img", { name: adTitle });
       await expect(cardPhoto).toBeVisible();
       await expect(cardPhoto).not.toHaveJSProperty("naturalWidth", 0);
     });
   });
 });
+
+/** Keeps the browser's image conversion pending until the returned function runs. */
+async function holdPhotoConversion(page: Page) {
+  const release = await page.evaluateHandle(() => {
+    const convert = HTMLCanvasElement.prototype.toBlob;
+    const held: (() => void)[] = [];
+    HTMLCanvasElement.prototype.toBlob = function (...options) {
+      held.push(() => convert.apply(this, options));
+    };
+    return () => {
+      HTMLCanvasElement.prototype.toBlob = convert;
+      held.forEach(run => run());
+    };
+  });
+  return () => release.evaluate(run => run());
+}

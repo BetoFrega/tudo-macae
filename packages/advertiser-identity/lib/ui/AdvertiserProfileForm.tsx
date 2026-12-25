@@ -5,22 +5,23 @@ import { useIdentityIntegrations, useProfileCommands } from "./context";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { Card, CardContent, CardHeader } from "@tudomacae/react-primitives/card";
+import { Card, CardContent } from "@tudomacae/react-primitives/card";
 import { Form } from "@tudomacae/react-primitives/form";
 
 import type { ActivityArea } from "../../model";
 import { hasUnavailableActivityAreas, type ActivityAreaCategory } from "./ActivityAreaSelector";
 import { AdvertiserProfileFormAlerts, type ProfileOperationError } from "./AdvertiserProfileFormAlerts";
+import { AdvertiserProfileFormHeader } from "./AdvertiserProfileFormHeader";
 import { AdvertiserProfilePhotoPicker } from "./AdvertiserProfilePhotoPicker";
 import { usePendingAreaSelection } from "./usePendingAreaSelection";
 import { AdvertiserProfileSharedFields } from "./AdvertiserProfileSharedFields";
 import { AdvertiserProfileSubmitButton } from "./AdvertiserProfileSubmitButton";
 import {
+  createsBusiness,
   invalidFieldLabels,
   profileDefaultValues,
   profileFormData,
   profileFormSchema,
-  profileFormTitle,
   profileTerminology,
   identityTypeCreationChoice, type IdentityTypes,
   submittedContacts,
@@ -28,6 +29,8 @@ import {
 } from "./advertiserProfileFormValues";
 import { useProfilePhoto, type ChosenPhoto, type PhotoUploadStep } from "./useProfilePhoto";
 import { IdentityTypeChoiceField, useIdentityTypeChoice } from "./IdentityTypeField";
+import { ExistingBusinessNotice } from "./ExistingBusinessNotice";
+import { useExistingBusinessCheck } from "./useExistingBusinessCheck";
 import { IdentityTypeClassification } from "./IdentityTypeClassification";
 
 interface AdvertiserProfileFormProps {
@@ -122,6 +125,11 @@ export default function AdvertiserProfileForm({
     control: form.control,
     name: "activityAreas",
   });
+  const existingBusiness = useExistingBusinessCheck({
+    control: form.control,
+    enabled: createsBusiness(profileId, creationSource, identityType.value),
+    source: creationSource === "catalog" ? entrySurface : "account",
+  });
 
   const finishSuccessfulSubmission = () => {
     router.push(
@@ -159,10 +167,11 @@ export default function AdvertiserProfileForm({
     setInvalidFields([]);
     setOperationError(null);
 
-    setLoading(true);
     const values = form.getValues();
     const contacts = submittedContacts(values.contacts);
     const formData = profileFormData(values, contacts, submissionTarget());
+    setLoading(true);
+    if (!await existingBusiness.confirm()) return setLoading(false);
 
     try {
       await persist(formData, contacts.length);
@@ -223,23 +232,11 @@ export default function AdvertiserProfileForm({
   }
 
   const isEditing = !!profileId;
-  const hasUnavailableActivityAreasSelected = hasUnavailableActivityAreas(
-    activityAreas,
-    categories,
-  );
+  const hasUnavailableActivityAreasSelected = hasUnavailableActivityAreas(activityAreas, categories);
 
   return (
     <Card className="mx-auto max-w-lg">
-      <CardHeader>
-        <h1 className="text-2xl leading-none font-bold">
-          {profileFormTitle(isEditing, terminology)}
-        </h1>
-        {creationSource === "catalog" && !isEditing && (
-          <p className="mt-2 text-sm/6 text-muted-foreground">
-            Você pode começar agora. Para aparecer no catálogo, adicione um contato e uma área de atuação.
-          </p>
-        )}
-      </CardHeader>
+      <AdvertiserProfileFormHeader isEditing={isEditing} terminology={terminology} creationSource={creationSource} />
       <CardContent>
         {children && <fieldset disabled={loading} className="mb-6 min-w-0">{children}</fieldset>}
         <IdentityTypeClassification profileId={profileId} identityTypes={identityTypes} />
@@ -271,7 +268,8 @@ export default function AdvertiserProfileForm({
             {hasPendingPhotoUpload && (
               <p className="text-sm text-muted-foreground">Os dados já foram salvos. Conclua o envio da foto para voltar à edição.</p>
             )}
-            <fieldset className="space-y-6" disabled={hasPendingPhotoUpload}>
+            {/* Locked while saving: an edit made after the values were read would be lost, and a new name would go unchecked. */}
+            <fieldset className="min-w-0 space-y-6" disabled={loading || hasPendingPhotoUpload}>
               <IdentityTypeChoiceField choice={identityType} />
               <AdvertiserProfileSharedFields
                 categories={categories}
@@ -279,6 +277,7 @@ export default function AdvertiserProfileForm({
                 onProgrammaticChange={() => setInvalidFields([])}
                 {...pendingAreaSelection.fieldProps}
                 terminology={terminology}
+                titleNotice={!profileId && <ExistingBusinessNotice check={existingBusiness} categories={categories} />}
               />
             </fieldset>
             <AdvertiserProfileSubmitButton

@@ -103,6 +103,7 @@ export function UserAdCard({
   const [activationIssue, setActivationIssue] = useState<AdActivationIssueDetails | null>(null);
   const [statusConfirmation, setStatusConfirmation] = useState("");
   const statusRequestPending = useRef(false);
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
 
   const hidden = Boolean(moderation ?? businessHidden);
   const date = createdAt
@@ -172,7 +173,12 @@ export function UserAdCard({
               <UserAdStatusBadge status={status} hidden={hidden} />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="size-8">
+                  <Button
+                    ref={menuTriggerRef}
+                    variant="ghost"
+                    size="icon"
+                    className="size-8"
+                  >
                     <MoreVertical className="size-4" />
                     <span className="sr-only">Abrir menu</span>
                   </Button>
@@ -239,7 +245,7 @@ export function UserAdCard({
         </CardContent>
       </Card>
 
-      <DeleteAdDialog adId={id} open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen} onDeleted={() => router.refresh()} />
+      <DeleteAdDialog adId={id} open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen} onDeleted={() => router.refresh()} openerRef={menuTriggerRef} />
     </>
   );
 }

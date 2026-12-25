@@ -4,18 +4,24 @@ import { AdvertiserProfileAdministrationError } from "@tudomacae/advertiser-iden
 import { AdvertiserProfileRevisionConflict } from "@tudomacae/advertiser-identity/advertiserProfiles";
 import { ClassifiedsRequestError, type ClassifiedsReadOperation, type ClassifiedsWriteOperation } from "../protocol";
 
-test.each<ClassifiedsWriteOperation>(["categories.seed", "categories.delete", "subcategories.delete"])("%s can complete beyond the CRUD deadline while stalled calls remain bounded", async (operation) => {
+/** Fake timers do not reach the native `AbortSignal.timeout`. */
+function useFakeDeadlines() {
   vi.useFakeTimers();
   vi.spyOn(AbortSignal, "timeout").mockImplementation((milliseconds) => {
     const controller = new AbortController();
     setTimeout(() => controller.abort(), milliseconds);
     return controller.signal;
   });
-  const request: typeof fetch = async (_input, init) => new Promise((resolve, reject) => {
-    setTimeout(() => resolve(Response.json({ result: { data: "done" } }, { headers: { "x-classifieds-protocol": "1" } })), 6500);
-    init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason), { once: true });
-  });
-  const client = createClassifiedsClient({ origin: "https://api.test", publicOrigin: "https://public.test", request });
+}
+
+const answerAfterCrudDeadline: typeof fetch = async (_input, init) => new Promise((resolve, reject) => {
+  setTimeout(() => resolve(Response.json({ result: { data: "done" } }, { headers: { "x-classifieds-protocol": "1" } })), 6500);
+  init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason), { once: true });
+});
+
+test.each<ClassifiedsWriteOperation>(["categories.seed", "categories.delete", "subcategories.delete"])("%s can complete beyond the CRUD deadline while stalled calls remain bounded", async (operation) => {
+  useFakeDeadlines();
+  const client = createClassifiedsClient({ origin: "https://api.test", publicOrigin: "https://public.test", request: answerAfterCrudDeadline });
   try {
     const aggregate = client.write(operation, {});
     await vi.advanceTimersByTimeAsync(6500);
@@ -36,18 +42,9 @@ test.each<ClassifiedsWriteOperation>(["categories.seed", "categories.delete", "s
 });
 
 test.each<ClassifiedsReadOperation>(["business.list", "business.sitemap", "business.preview", "business.areas", "business.claimableByName"])("%s scans the Business catalog beyond the CRUD deadline", async (operation) => {
-  vi.useFakeTimers();
-  vi.spyOn(AbortSignal, "timeout").mockImplementation((milliseconds) => {
-    const controller = new AbortController();
-    setTimeout(() => controller.abort(), milliseconds);
-    return controller.signal;
-  });
-  const request: typeof fetch = async (_input, init) => new Promise((resolve, reject) => {
-    setTimeout(() => resolve(Response.json({ result: { data: "done" } }, { headers: { "x-classifieds-protocol": "1" } })), 6500);
-    init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason), { once: true });
-  });
+  useFakeDeadlines();
   try {
-    const scan = createClassifiedsClient({ origin: "https://api.test", publicOrigin: "https://public.test", request }).read(operation, null);
+    const scan = createClassifiedsClient({ origin: "https://api.test", publicOrigin: "https://public.test", request: answerAfterCrudDeadline }).read(operation, null);
     await vi.advanceTimersByTimeAsync(6500);
     await expect(scan).resolves.toBe("done");
   }

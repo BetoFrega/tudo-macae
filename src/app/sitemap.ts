@@ -34,7 +34,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...articles.map(article => `/noticia/${article.id}/${article.slug}`),
     ...businesses.map(businessCanonicalPath),
   ];
-  return [
-    ...paths.map(path => ({ url: absolute(path) })),
-  ];
+  return paths.map(path => ({ url: absolute(path) }));
 }

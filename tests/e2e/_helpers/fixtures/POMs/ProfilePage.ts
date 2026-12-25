@@ -11,7 +11,7 @@ export class ProfilePage extends BasePage {
   get contactInputs() { return this.getByPlaceholder("(00) 00000-0000", { exact: true }); }
   get removeContactButtons() { return this.getByRole("button", { name: "Remover Contato", exact: true }); }
   get whatsappCheckboxes() { return this.getByRole("checkbox"); }
-  get editHeading() { return this.getByRole("heading", { name: /^Editar (negócio|perfil)$/ }).filter({ visible: true }); }
+  get editHeading() { return this.getByRole("heading", { name: /^Editar (negócio|perfil)$/ }); }
 
   contactAt(index: number) { return this.contactInputs.nth(index); }
   get lastContact() { return this.contactInputs.last(); }

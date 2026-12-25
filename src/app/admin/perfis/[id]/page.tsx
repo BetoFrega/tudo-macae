@@ -47,8 +47,13 @@ const AsyncComponent: React.FC<{
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold">Editar Perfil de Anunciante</h2>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h2 className="
+          min-w-0 flex-1 basis-44 text-2xl font-bold wrap-break-word
+        "
+        >
+          Editar Perfil de Anunciante
+        </h2>
         <Button variant="outline" asChild>
           <Link href="/admin/perfis">Voltar</Link>
         </Button>

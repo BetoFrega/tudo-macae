@@ -17,7 +17,8 @@ export function JourneyBlock({ name, title, summary, open, disabled, onOpen, chi
           disabled={disabled}
           onClick={() => onOpen(open ? "" : name)}
           className="
-            flex w-full items-center justify-between gap-4 p-5 text-left
+            flex w-full items-center justify-between gap-4 p-[min(1.25rem,20px)]
+            text-left
             focus-visible:outline-2 focus-visible:outline-ring
             disabled:opacity-60
             sm:p-8
@@ -49,7 +50,7 @@ export function JourneyBlock({ name, title, summary, open, disabled, onOpen, chi
         id={`publication-panel-${name}`}
         hidden={!open}
         className="
-          space-y-5 px-5 pb-6
+          space-y-5 px-[min(1.25rem,20px)] pb-6
           sm:px-8 sm:pb-8
         "
       >

@@ -6,7 +6,7 @@ import { Button } from "@tudomacae/react-primitives/button";
 export function PublicationSuccess({ published, title, offerNotice = false }: { published: { adId: string; slug: string }; title: string | undefined; offerNotice?: boolean }) {
   return (
     <section className="
-      space-y-5 p-5
+      space-y-5 p-[min(1.25rem,20px)]
       sm:p-8
     "
     >
@@ -19,7 +19,7 @@ export function PublicationSuccess({ published, title, offerNotice = false }: { 
         Seu anúncio está publicado
       </h2>
       <p className="wrap-break-word">{title}</p>
-      <Button asChild><Link href={`/anuncio/${published.adId}/${published.slug}`}>Ver anúncio</Link></Button>
+      <Button asChild wrap><Link href={`/anuncio/${published.adId}/${published.slug}`}>Ver anúncio</Link></Button>
       {offerNotice && (
         <div className="space-y-3 rounded-lg border bg-secondary/40 p-4">
           <p className="flex items-center gap-2 font-semibold">

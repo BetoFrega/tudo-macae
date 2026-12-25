@@ -14,7 +14,6 @@ interface Contact {
 interface AdvertiserContactListProps {
   contacts?: Contact[];
   sourcePath: string;
-  fitWithinParent?: boolean;
   /** Contact is the page's main action: each number becomes a full-width button that names the channel. */
   prominent?: boolean;
   analytics?: {
@@ -39,7 +38,6 @@ function whatsappHref(number: string, sourcePath: string, origin: string) {
 export function AdvertiserContactList({
   contacts,
   sourcePath,
-  fitWithinParent = false,
   prominent = false,
   analytics,
 }: AdvertiserContactListProps) {
@@ -61,13 +59,10 @@ export function AdvertiserContactList({
         sm:max-w-sm
         [&>div]:w-full
       `
-      : ""}
-      ${fitWithinParent
-      ? `
+      : `
         [&>div]:min-w-0
         [&>div>a]:flex-wrap [&>div>a]:wrap-anywhere
-      `
-      : ""}
+      `}
     `}
     >
       {contacts.map((contact, index) => (

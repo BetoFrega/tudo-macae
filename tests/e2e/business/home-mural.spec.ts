@@ -8,6 +8,7 @@ import { expect, test } from "../_helpers/fixtures";
 import { StoreCategoriesPage } from "../_helpers/categories/POMs/StoreCategoriesPage";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { setLocalFlag } from "../_helpers/flagship";
+import { scriptReply } from "../_helpers/siteSearch";
 
 test.skip(e2eRenderer() !== "vinext", "The home-mural flag is read only through the web Worker's Flagship binding.");
 test.use({ viewport: { width: 390, height: 844 } });
@@ -80,6 +81,18 @@ test("quem trabalha em Macaé entra no mural pelo espaço vazio e um morador enc
         await expect(field).toHaveValue("");
         await expect(plate).toBeVisible();
         await expectEnlargedTextFits(visit, [320, 390]);
+      });
+
+      await test.step("a busca que um tipo resolve oferece esse tipo como próximo", async () => {
+        const need = `dor${makeRandomString()}`;
+        const path = `/categoria/${category.id}/categoria/${subcategory.id}/subcategoria`;
+        await scriptReply(need, { status: 200, body: { chunks: [{ key: `https://www.tudomacae.com.br${path}`, title: subcategory.name, text: "" }] } });
+        await visit.goto(`/?busca=${need}`);
+        await expect(mural.getByRole("heading", { name: "Tipos próximos", exact: true })).toBeVisible();
+        await waitForHydration(field);
+        await click(mural.getByRole("link", { name: new RegExp(`${subcategory.name}.*${businessName}`, "u") }));
+        await expect(visit).toHaveURL(new RegExp(`categoria=${category.id}&subcategoria=${subcategory.id}$`, "u"));
+        await expect(mural.getByRole("heading", { name: `1 negócio em ${subcategory.name}` })).toBeFocused();
       });
 
       await test.step("o menu de classificados chega à lista completa de categorias", async () => {

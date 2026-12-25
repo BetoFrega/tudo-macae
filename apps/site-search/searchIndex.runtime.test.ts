@@ -2,7 +2,8 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { Miniflare } from "miniflare";
 import { readFile } from "node:fs/promises";
 import type { SiteSearchDocument } from "@tudomacae/site-search/documents";
-import { fuseRankings, hybridSearch, keywordQuery, withoutCity } from "./hybridSearch";
+import { searchBusinessTypes, type BusinessTypePorts } from "./businessTypes";
+import { fuseRankings, hybridSearch, keywordQuery } from "./hybridSearch";
 import { parseSearchDocuments, removeSearchDocuments, retainSearchDocuments, upsertSearchDocuments, type SearchIndexPorts } from "./searchIndex";
 
 let runtime: Miniflare;
@@ -182,24 +183,23 @@ test("vector neighbours below the similarity floor are not results, so an unrela
   expect(await keys([{ id: far, score: 0.22 }])).toEqual([]);
 });
 
-test("a search among subcategories alone asks for the kind of business, without the city, and needs a closer match", async () => {
-  const dentists: SiteSearchDocument = { id: "subcategory:dentists", type: "subcategory", path: "/categoria/health/saude/dentists/dentistas", title: "Dentistas", description: "Dentistas em Macaé.", text: "Dentistas\nSaúde" };
-  await upsertSearchDocuments(ports(), [dentists]);
-  const id = await vectorId(dentists.id);
-  const embedQuery = vi.fn(async () => [1, 0]);
-  const found = async (score: number, query: string, types: string[]) => (await hybridSearch(
-    { db, embedQuery, vectors: { query: async () => ({ count: 1, matches: [{ id, score }] }) } as unknown as Pick<VectorizeIndex, "query"> },
-    { query, types }, "https://www.tudomacae.com.br",
-  )).length;
+test("a need gets the one type likelier than all other answers together, and nothing otherwise", async () => {
+  const type = (id: string, title: string): SiteSearchDocument =>
+    ({ id: `subcategory:${id}`, type: "subcategory", path: `/categoria/c/categoria/${id}/tipo`, title, description: `${title}.`, text: title });
+  const decide = vi.fn<BusinessTypePorts["decide"]>();
+  const found = async (probabilities: Record<string, number>) => {
+    decide.mockResolvedValueOnce(probabilities);
+    return (await searchBusinessTypes({ db, decide }, "dor de dente", "https://www.tudomacae.com.br")).map(chunk => chunk.key);
+  };
 
-  expect(await found(0.39, "dor de dente em Macaé", ["subcategory"])).toBe(1);
-  expect(await found(0.38, "vazamento na pia", ["subcategory"])).toBe(0);
-  expect(await found(0.38, "vazamento em Macaé", ["category", "subcategory"])).toBe(1);
-  expect(embedQuery.mock.calls).toEqual([
-    ["dor de dente", expect.stringContaining("tipo de negócio")], ["vazamento na pia", expect.stringContaining("tipo de negócio")], ["vazamento em Macaé"],
-  ]);
-});
+  await upsertSearchDocuments(ports(), [bakery, category]);
+  expect(await found({})).toEqual([]);
+  expect(decide).not.toHaveBeenCalled();
+  decide.mockReset();
 
-test.each([["encanador em macaé", "encanador"], ["Macaé: dentista", ": dentista"], ["mudança para Macae?", "mudança ?"], ["dentista macaense", "dentista macaense"], ["em Macaé", "em Macaé"]])("the need in %j is %j", (query, need) => {
-  for (const form of ["NFC", "NFD"]) expect(withoutCity(query.normalize(form)).normalize("NFC")).toBe(need);
+  await upsertSearchDocuments(ports(), [type("pets", "Pet shops"), type("dentists", "Dentistas"), bakery, category]);
+  expect(await found({ t0: 0.51, t1: 0.3, none: 0.19 })).toEqual(["https://www.tudomacae.com.br/categoria/c/categoria/dentists/tipo"]);
+  expect(await found({ t0: 0.5, t1: 0.3, none: 0.2 })).toEqual([]);
+  expect(await found({ t0: 0.05, t1: 0.05, none: 0.9 })).toEqual([]);
+  expect(decide).toHaveBeenCalledWith("dor de dente", { t0: "Dentistas", t1: "Pet shops", none: expect.any(String) });
 });

@@ -1,3 +1,4 @@
+import { decisionInstructions, decisionModel, searchBusinessTypes } from "./businessTypes";
 import { hybridSearch } from "./hybridSearch";
 import { embeddingModel, ownIndexBindings } from "./ownIndex";
 
@@ -52,8 +53,18 @@ const siteOrigin = "https://www.tudomacae.com.br";
 function searchOwnIndex(env: Env, searchRequest: SearchRequest) {
   const bindings = ownIndexBindings(env);
   if (!bindings) throw new Error("own index not bound");
-  return hybridSearch({ db: bindings.db, vectors: bindings.vectors, async embedQuery(query, instruction) {
-    const { data } = await bindings.ai.run(embeddingModel, { queries: [query], ...(instruction ? { instruction } : {}) }) as { data: number[][] };
+  // Only the home mural searches Subcategories alone, to learn which type solves a need.
+  if (searchRequest.types?.length === 1 && searchRequest.types[0] === "subcategory") {
+    return searchBusinessTypes({ db: bindings.db, async decide(need, options) {
+      const { answers } = await bindings.ai.run(decisionModel, {
+        model: "clef-flash", state: need,
+        questions: { type: { type: "choice", instructions: decisionInstructions, criteria: options } },
+      }) as { answers: { type: { probabilities: Record<string, number> } } };
+      return answers.type.probabilities;
+    } }, searchRequest.query, siteOrigin);
+  }
+  return hybridSearch({ db: bindings.db, vectors: bindings.vectors, async embedQuery(query) {
+    const { data } = await bindings.ai.run(embeddingModel, { queries: [query] }) as { data: number[][] };
     return data[0]!;
   } }, searchRequest, siteOrigin);
 }

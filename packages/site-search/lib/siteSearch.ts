@@ -168,7 +168,7 @@ export function createSiteSearch(dependencies: {
         dependencies.record({ outcome: "empty", filter: recordedFilter, resultCount: 0, durationMs: dependencies.now() - startedAt });
         return { outcome: "empty" };
       }
-      // The unfiltered search has a lower bar for likeness, so its subcategories may not solve the need.
+      // Without its filter the index ranks likeness, which would bring back Subcategories that do not solve the need.
       const answer = await searchTypes(query, types, filter !== undefined && filter !== "subcategory");
       const durationMs = dependencies.now() - startedAt;
 

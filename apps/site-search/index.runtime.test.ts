@@ -47,10 +47,20 @@ test("embeds the query with the model's query instruction", async () => {
 
   await search(environment(run), { query: "padaria" });
   expect(run).toHaveBeenCalledWith("@cf/qwen/qwen3-embedding-0.6b", { queries: ["padaria"] });
+});
 
-  vi.mocked(hybridSearch).mockImplementation(async ports => (await ports.embedQuery("padaria", "Encontre o tipo"), []));
-  await search(environment(run), { query: "padaria" });
-  expect(run).toHaveBeenLastCalledWith("@cf/qwen/qwen3-embedding-0.6b", { queries: ["padaria"], instruction: "Encontre o tipo" });
+test("a search among subcategories alone asks the decision model about the need, without embedding it", async () => {
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  const run = vi.fn().mockResolvedValue({ answers: { type: { probabilities: { t0: 0.9, none: 0.1 } } } });
+  const row = { path: "/categoria/health/saude/dentists/dentistas", title: "Dentistas | Saúde", description: "", text: "Dentistas" };
+  const env = { ...environment(run), SEARCH_DB: { prepare: () => ({ all: async () => ({ results: [row] }) }) } as unknown as D1Database };
+
+  const response = await search(env, { query: "dor de dente", types: ["subcategory"] });
+  await expect(response.json()).resolves.toMatchObject({ chunks: [{ key: page(row.path) }] });
+  expect(run.mock.calls).toEqual([["@cf/cloudflare/clef-flash", { model: "clef-flash", state: "dor de dente", questions: { type: {
+    type: "choice", instructions: expect.stringContaining("tipo de negócio"), criteria: { t0: "Dentistas | Saúde", none: expect.any(String) },
+  } } }]]);
+  expect(hybridSearch).not.toHaveBeenCalled();
 });
 
 test("denies every public HTTP request before searching, logging at most once a minute", async () => {

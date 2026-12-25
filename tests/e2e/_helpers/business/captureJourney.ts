@@ -1,7 +1,8 @@
 import { mkdirSync } from "node:fs";
 import type { Page, TestInfo } from "@playwright/test";
 
-export async function capture(page: Page, testInfo: TestInfo, name: string) {
+/** Attaches a full-page capture of one step of a claim journey. */
+export async function captureJourney(page: Page, testInfo: TestInfo, name: string) {
   const directory = testInfo.outputPath("journey");
   mkdirSync(directory, { recursive: true });
   const path = `${directory}/${name}.png`;

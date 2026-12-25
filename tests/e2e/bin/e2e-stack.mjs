@@ -6,8 +6,10 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CANONICAL_APP_ORIGIN } from "../../../bin/appOrigin.ts";
 import {
+  E2E_AUTHENTICATION_FIXTURE_PATH,
   E2E_BUILD_LOG_PATH,
   E2E_RENDERER_PATH,
+  E2E_RUNTIME_DIRECTORY,
   E2E_SERVER_LOG_PATH,
   TEST_APP_ENV,
   e2eRenderer,
@@ -24,6 +26,7 @@ const verboseLogs = process.env.E2E_VERBOSE === "1";
 mkdirSync(new URL("../test-results/e2e-logs", import.meta.url), {
   recursive: true,
 });
+mkdirSync(E2E_RUNTIME_DIRECTORY, { recursive: true });
 // A vinext build writes only `dist/`, so the server log's `.next/` may not exist yet.
 mkdirSync(dirname(E2E_SERVER_LOG_PATH), { recursive: true });
 
@@ -166,9 +169,7 @@ try {
     publicOrigin: CANONICAL_APP_ORIGIN,
     mediaUploadOrigin: appUrl(),
     offeringFlagHost: process.env.NEXT_PUBLIC_POSTHOG_HOST?.startsWith("https://localhost:") ? process.env.NEXT_PUBLIC_POSTHOG_HOST : undefined,
-    configurationFile: fileURLToPath(
-      new URL("../test-results/authentication-runtime.json", import.meta.url),
-    ),
+    configurationFile: E2E_AUTHENTICATION_FIXTURE_PATH,
   });
   // Classifieds always reads the Worker; only authentication follows the opt-in.
   Object.assign(appEnv, authenticationFixture.env);

@@ -1,9 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createProxy } from "./proxyHandler";
+import { homeMuralReleased } from "./integrations/advertiser-identity/homeMuralVisibility";
 import { proxyHandles } from "./proxyScope";
 
 const handle = createProxy({
   canonicalLookup: () => import("@/packages/classifieds-api/canonical").then(module => module.canonicalLookup),
+  homeMuralReleased,
 });
 
 export function proxy(request: NextRequest): Promise<Response> {

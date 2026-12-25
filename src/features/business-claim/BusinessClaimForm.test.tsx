@@ -14,7 +14,7 @@ beforeEach(() => window.localStorage.clear());
 
 test("a refused claim keeps what was typed and focuses the invalid field with its message", async () => {
   submit.mockResolvedValueOnce({ status: "error", message: "Confira os campos do pedido.", fieldErrors: { cnpj: "Informe um CNPJ válido, com 14 dígitos." } });
-  render(<BusinessClaimForm businessId="business" operationId="op-1" />);
+  render(<BusinessClaimForm businessId="business" accountId="ana" operationId="op-1" />);
   const user = userEvent.setup();
 
   await user.type(screen.getByLabelText("Seu nome"), "Ana");
@@ -29,14 +29,14 @@ test("a refused claim keeps what was typed and focuses the invalid field with it
   expect(cnpj).toHaveValue("123");
   expect(screen.getByLabelText("Seu nome")).toHaveValue("Ana");
   const form = submit.mock.calls[0]![2] as FormData;
-  expect(Object.fromEntries(form)).toMatchObject({ operationId: "op-1", responsibleName: "Ana", cnpj: "123" });
+  expect(Object.fromEntries(form)).toMatchObject({ operationId: "op-1", accountId: "ana", responsibleName: "Ana", cnpj: "123" });
   expect(submit.mock.calls[0]![0]).toBe("business");
 });
 
 test("a sent request confirms that the team will review it and takes the draft of this browser with it", async () => {
   submit.mockResolvedValueOnce({ status: "submitted", opened: true });
   window.localStorage.setItem("tudo-macae:page-draft:v1:business", JSON.stringify({ description: "Cafés" }));
-  render(<BusinessClaimForm businessId="business" operationId="op-1" />);
+  render(<BusinessClaimForm businessId="business" accountId="ana" operationId="op-1" />);
   const user = userEvent.setup();
 
   await user.click(screen.getByRole("button", { name: "Enviar pedido" }));
@@ -49,7 +49,7 @@ test("a form that met a request opened by another one leaves the draft of this b
   submit.mockResolvedValueOnce({ status: "submitted", opened: false });
   const kept = JSON.stringify({ description: "Bolos" });
   window.localStorage.setItem("tudo-macae:page-draft:v1:business", kept);
-  render(<BusinessClaimForm businessId="business" operationId="op-2" />);
+  render(<BusinessClaimForm businessId="business" accountId="ana" operationId="op-2" />);
 
   await userEvent.click(screen.getByRole("button", { name: "Enviar pedido" }));
 
@@ -66,7 +66,7 @@ test.each([
   const operationId = `op-${sent}`;
   submit.mockResolvedValueOnce({ status: "error", message: "Não foi possível enviar agora.", fieldErrors: {}, ...answer }).mockResolvedValueOnce({ status: "submitted", opened: true });
   window.localStorage.setItem("tudo-macae:page-draft:v1:business", JSON.stringify({ description: "Cafés" }));
-  render(<BusinessClaimForm businessId="business" operationId={operationId} />);
+  render(<BusinessClaimForm businessId="business" accountId="ana" operationId={operationId} />);
   await userEvent.click(screen.getByRole("button", { name: "Enviar pedido" }));
   await screen.findByRole("alert");
   window.localStorage.setItem("tudo-macae:page-draft:v1:business", JSON.stringify({ description: "Bolos" }));
@@ -80,7 +80,7 @@ test.each([
 test("a request whose answer never arrived takes its draft along when the page opens again", async () => {
   submit.mockResolvedValueOnce({ status: "error", message: "Não foi possível enviar agora.", fieldErrors: {}, uncertain: true });
   window.localStorage.setItem("tudo-macae:page-draft:v1:business", JSON.stringify({ description: "Cafés" }));
-  const form = render(<BusinessClaimForm businessId="business" operationId="op-lost" />);
+  const form = render(<BusinessClaimForm businessId="business" accountId="ana" operationId="op-lost" />);
   await userEvent.click(screen.getByRole("button", { name: "Enviar pedido" }));
   await screen.findByRole("alert");
   form.unmount();
@@ -92,7 +92,7 @@ test("a request whose answer never arrived takes its draft along when the page o
 
 test("without a CNPJ, the claimant chooses photos and the form sends them instead", async () => {
   submit.mockResolvedValueOnce({ status: "submitted", opened: true });
-  render(<BusinessClaimForm businessId="business" operationId="op-1" photosEnabled />);
+  render(<BusinessClaimForm businessId="business" accountId="ana" operationId="op-1" photosEnabled />);
   const user = userEvent.setup();
 
   await user.type(screen.getByLabelText("Seu nome"), "Ana");
@@ -116,7 +116,7 @@ test("without a CNPJ, the claimant chooses photos and the form sends them instea
 });
 
 test("while photos are off, the form asks only for the CNPJ", () => {
-  render(<BusinessClaimForm businessId="business" operationId="op-1" />);
+  render(<BusinessClaimForm businessId="business" accountId="ana" operationId="op-1" />);
   expect(screen.getByLabelText("CNPJ do negócio")).toBeVisible();
   expect(screen.queryByLabelText("Não tenho CNPJ: vou enviar a foto de um documento")).toBeNull();
 });

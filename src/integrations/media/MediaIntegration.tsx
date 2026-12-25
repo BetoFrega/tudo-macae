@@ -2,7 +2,7 @@
 
 import Image from "@/components/ui/image";
 import Link from "next/link";
-import posthog from "posthog-js";
+import posthog from "@/integrations/analytics/posthog";
 import type { ReactNode } from "react";
 import { MediaProvider, type MediaIntegrations } from "@tudomacae/media/ui";
 import { createMedia } from "@/features/media/createMedia";

@@ -107,6 +107,12 @@ test("limits the desktop classifieds mega menu to six active categories", async 
   })).toHaveAttribute("href", "/#classificados");
 });
 
+test("the classifieds context rail leads to every category", () => {
+  navigation.pathname = "/categoria/jobs/empregos";
+  renderNavigation(<DesktopContextRail categories={categories} />);
+  expect(screen.getByRole("link", { name: "Todas as categorias" })).toHaveAttribute("href", "/#classificados");
+});
+
 test.each(["/", "/noticias", "/noticia/id/titulo"])("omits the editorial context rail at %s", (pathname) => {
   navigation.pathname = pathname;
   renderNavigation(<DesktopContextRail categories={categories} />);

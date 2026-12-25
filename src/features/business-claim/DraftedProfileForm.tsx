@@ -1,6 +1,6 @@
 "use client";
 
-import posthog from "posthog-js";
+import posthog from "@/integrations/analytics/posthog";
 import { useRef, useState, type ComponentProps, type RefObject } from "react";
 import { businessClaimPreviewEvent } from "@tudomacae/advertiser-identity/businessAnalytics";
 import AdvertiserProfileForm from "@/features/advertiser-profile/components/AdvertiserProfileForm";

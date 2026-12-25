@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { BusinessClaimError } from "@tudomacae/advertiser-identity/businessClaim";
-import type { BusinessClaimFormState, BusinessClaimReviewState } from "./formState";
+import type { BusinessClaimFormState, BusinessClaimReviewState, WhatsappClaimStart } from "./formState";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { businessClaimPhotoVisible } from "@/integrations/advertiser-identity/businessClaimVisibility";
 import { businessClaims } from "@/packages/classifieds-api/businessClaims";
@@ -31,6 +31,7 @@ function failure(error: unknown): ClaimFailure {
 export async function submitBusinessClaim(businessId: string, _previous: BusinessClaimFormState, form: FormData): Promise<BusinessClaimFormState> {
   const user = await getCurrentUser();
   if (!user) return { status: "error", message: "Entre na sua conta para pedir esta página.", fieldErrors: {} };
+  if (user.uid !== text(form, "accountId")) return { status: "error", message: "Outra conta entrou neste navegador. Recarregue a página para enviar o pedido por ela.", fieldErrors: {} };
   const withPhotos = text(form, "proof") === "photos";
   if (withPhotos && !await businessClaimPhotoVisible()) return { status: "error", message: unavailable, fieldErrors: {} };
   const operationId = text(form, "operationId");
@@ -48,6 +49,18 @@ export async function submitBusinessClaim(businessId: string, _previous: Busines
   }
   revalidatePath("/negocio/[id]/[slug]/reivindicar", "page");
   return { status: "submitted", opened };
+}
+
+/** Opens the request that a message from the page's WhatsApp confirms; an open one is kept. `accountId` is the account the page was rendered for. */
+export async function startWhatsappClaim(businessId: string, accountId: string): Promise<WhatsappClaimStart> {
+  if ((await getCurrentUser())?.uid !== accountId) return { status: "other_session" };
+  try {
+    return { status: "answered", claim: await businessClaims.startWhatsapp(businessId) };
+  }
+  catch (error) {
+    if (error instanceof BusinessClaimError && (error.outcome === "not_claimable" || error.outcome === "owner")) return { status: "closed", owner: error.outcome === "owner" };
+    return { status: "error", message: error instanceof BusinessClaimError ? error.message : "Não foi possível começar agora. Tente novamente em alguns minutos." };
+  }
 }
 
 /** Only administrators review; the Worker rechecks the role and the claim's revision. */

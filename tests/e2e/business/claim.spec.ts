@@ -11,22 +11,18 @@ import { createClaimableProfileFixture } from "../_helpers/advertiser-profile/pr
 import { deleteProfileFixture } from "../../_helpers/auth/db/deleteFixtureDocuments";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 import { readDisposableSignUpLink } from "../../_helpers/auth/helpers/verificationAccounts";
+import { takeOverByWhatsapp } from "../_helpers/business/takeOverByWhatsapp";
+import { captureJourney as capture } from "../_helpers/business/captureJourney";
 import { showAdministratorMail } from "../_helpers/business/administratorMail";
-import { capture } from "./captureJourney";
 import { draftDescription, draftPhoto, fillRequest, findOwnPage, openImprovedPage, openRequestElsewhere, publishDraft } from "./claimPreviewSteps";
 
 test.skip(e2eRenderer() !== "vinext", "The claim photo and contest flags are read only through the web Worker's Flagship binding.");
 // The sign-up journey follows a native verification link, which must not become a trace or video artifact.
 test.use({ trace: "off", video: "off" });
 
-test.beforeAll(() => {
-  setLocalFlag("business-claim-photo", "on");
-  setLocalFlag("business-claim-contest", "on");
-});
-test.afterAll(() => {
-  setLocalFlag("business-claim-photo", "off");
-  setLocalFlag("business-claim-contest", "off");
-});
+const reviewFlags = ["business-claim-photo", "business-claim-contest"];
+test.beforeAll(() => reviewFlags.forEach(flag => setLocalFlag(flag, "on")));
+test.afterAll(() => reviewFlags.forEach(flag => setLocalFlag(flag, "off")));
 
 test("dono pede a página, administrador aprova e o dono passa a administrar o Negócio", async ({
   browser, page, verifiedUserCredentials, adminUserCredentials, categoryFixture,
@@ -59,11 +55,7 @@ test("dono pede a página, administrador aprova e o dono passa a administrar o N
     await expect(pageObject(page).getByLabel("Seu nome")).toBeVisible();
     await capture(page, testInfo, "02-dono-abre-o-pedido");
 
-    // A value typed before React hydrates the controlled form is reset.
-    await waitForHydration(pageObject(page).getByLabel("Seu nome"));
-    await pageObject(page).getByLabel("Seu nome").fill("Ana Souza");
-    await pageObject(page).getByLabel("Pelo CNPJ do negócio").check();
-    await pageObject(page).getByLabel("CNPJ do negócio", { exact: true }).fill("11.222.333/0001-81");
+    await fillRequest(page, "Ana Souza");
     await pageObject(page).getByLabel("Mensagem para a equipe (opcional)").fill("Pode ligar de manhã.");
     await click(pageObject(page).getByRole("button", { name: "Enviar pedido" }));
     await expect(pageObject(page).getByRole("status").filter({ hasText: "Seu pedido está em análise" })).toBeVisible();
@@ -294,4 +286,15 @@ test("outra pessoa contesta um Negócio já assumido e o administrador transfere
     await contender.close();
     await deleteProfileFixture(id);
   }
+});
+
+// The flag replaces the first screen of the request, so it is on only for this journey and never in a parallel file.
+test.describe("com a confirmação pelo WhatsApp", () => {
+  test.beforeAll(() => setLocalFlag("business-claim-whatsapp", "on"));
+  test.afterAll(() => setLocalFlag("business-claim-whatsapp", "off"));
+
+  test("dono confirma pelo WhatsApp publicado, vê a página assumida e chega à edição", async ({ page, verifiedUserCredentials, categoryFixture }) => {
+    await signInVerified(page, verifiedUserCredentials);
+    await takeOverByWhatsapp(page, { categoryId: categoryFixture.category.id, subcategoryId: categoryFixture.subcategory.id }, verifiedUserCredentials);
+  });
 });

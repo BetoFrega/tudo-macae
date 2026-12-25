@@ -138,9 +138,18 @@ test("binds the private claim photo bucket only when one is configured", () => {
   expect(refused.stderr).toContain("BUSINESS_CLAIM_PHOTOS_BUCKET must name an R2 bucket");
 });
 
+test("configures the WhatsApp receiver only with well-formed values", () => {
+  const configured = deploy(["production", "--dry-run"], recordConfiguration, { WHATSAPP_PHONE_NUMBER_ID: "100000000000001", WHATSAPP_RECEIVER_NUMBER: "552231880088" });
+  expect(configured.status, configured.stderr).toBe(0);
+  expect(JSON.parse(configured.output!).vars).toMatchObject({ WHATSAPP_PHONE_NUMBER_ID: "100000000000001", WHATSAPP_RECEIVER_NUMBER: "552231880088" });
+  const refused = deploy(["production", "--dry-run"], recordInvocation, { WHATSAPP_RECEIVER_NUMBER: "(22) 3188-0088" });
+  expect(refused.status).toBe(1);
+  expect(refused.stderr).toContain("WHATSAPP_RECEIVER_NUMBER must hold only digits");
+});
+
 test("treats empty settings, as Actions passes unset variables, as absent", () => {
   const result = deploy(["production", "--dry-run"], recordConfiguration, {
-    AUTHENTICATION_DIAGNOSTICS_ENABLED: "", TURNSTILE_ENFORCEMENT: "", PUBLIC_IMAGE_PURGE_ZONE_ID: "", PUBLIC_APP_ORIGIN: "", PUBLIC_IMAGE_ORIGIN: "", EDITORIAL_D1_ID: "", PDM_EXPORTS_BUCKET: "", BUSINESS_CLAIM_PHOTOS_BUCKET: "" });
+    AUTHENTICATION_DIAGNOSTICS_ENABLED: "", TURNSTILE_ENFORCEMENT: "", PUBLIC_IMAGE_PURGE_ZONE_ID: "", PUBLIC_APP_ORIGIN: "", PUBLIC_IMAGE_ORIGIN: "", EDITORIAL_D1_ID: "", PDM_EXPORTS_BUCKET: "", BUSINESS_CLAIM_PHOTOS_BUCKET: "", WHATSAPP_PHONE_NUMBER_ID: "", WHATSAPP_RECEIVER_NUMBER: "" });
   expect(result.status, result.stderr).toBe(0);
   const configuration = JSON.parse(result.output!);
   expect(configuration.vars).toMatchObject({ AUTHENTICATION_DIAGNOSTICS_ENABLED: "true", TURNSTILE_ENFORCEMENT: "on",

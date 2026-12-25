@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { businessClaimPhotoTypes, businessClaimVerifications, verificationFits, type BusinessClaimEvidence, type BusinessClaimVerification } from "./businessClaimEvidence";
+import { businessClaimPhotoTypes, recordedClaimVerifications, verificationFits, type BusinessClaimEvidence, type RecordedClaimEvidence, type RecordedClaimVerification } from "./businessClaimEvidence";
 import { BusinessClaimError, contestVerificationMessage, fieldMessages } from "./businessClaimErrors";
 
 export interface BusinessClaimReview {
   actorId: string;
   at: number;
   outcome: "approved" | "rejected";
-  verification?: BusinessClaimVerification;
+  verification?: RecordedClaimVerification;
   reason?: string;
 }
 
@@ -18,11 +18,19 @@ export interface BusinessClaim {
   /** The claimant's verified account e-mail when they asked, for the reviewer to compare with public records. */
   claimantEmail: string;
   status: "pending" | "approved" | "rejected";
-  responsibleName: string;
-  evidence: BusinessClaimEvidence;
+  /** Absent only when the proof is a WhatsApp message, which asks for no name. */
+  responsibleName?: string;
+  evidence: RecordedClaimEvidence;
   note?: string;
   submittedAt: number;
   review?: BusinessClaimReview;
+}
+
+/** A claim that waits for a reviewer: a person sent it with a name and a proof to check. */
+export type ReviewableClaim = BusinessClaim & { responsibleName: string; evidence: BusinessClaimEvidence };
+
+export function isReviewable(claim: BusinessClaim): claim is ReviewableClaim {
+  return claim.status === "pending" && claim.evidence.kind !== "whatsapp" && claim.responsibleName !== undefined;
 }
 
 /** Every claim ever made for one Business; competing pending claims are a dispute the reviewer settles. */
@@ -50,7 +58,7 @@ export interface BusinessClaimAudit {
   claimId: string;
   claimantId: string;
   outcome: "approved" | "rejected";
-  verification?: BusinessClaimVerification;
+  verification?: RecordedClaimVerification;
   reason?: string;
   rejectedCompetingClaims: string[];
   at: number;
@@ -129,7 +137,7 @@ function contestedClaim(ledger: BusinessClaimLedger, business: ClaimedBusiness |
   return owning;
 }
 
-type Choice = { outcome: "approved"; verification: BusinessClaimVerification } | { outcome: "rejected"; reason: string };
+type Choice = { outcome: "approved"; verification: RecordedClaimVerification } | { outcome: "rejected"; reason: string };
 interface Decision { businessId: string; claimId: string; expectedRevision: number; operationId: string; actorId: string; at: number; choice: Choice }
 
 /** Settles one pending claim. Approving transfers the Business and rejects every competing claim; in a contest the owner hears the end. */
@@ -185,15 +193,16 @@ function keptPhones(ledger: BusinessClaimLedger, business: ClaimedBusiness, cont
 
 const review = z.object({
   actorId: z.string(), at: z.number(), outcome: z.enum(["approved", "rejected"]),
-  verification: z.enum(businessClaimVerifications).optional(), reason: z.string().optional(),
+  verification: z.enum(recordedClaimVerifications).optional(), reason: z.string().optional(),
 });
 export const businessClaimLedgerSchema = z.object({
   revision: z.number().int().nonnegative(),
   claims: z.array(z.object({
     id: z.string(), claimantId: z.string(), operationId: z.string().optional(), claimantEmail: z.string(), status: z.enum(["pending", "approved", "rejected"]),
-    responsibleName: z.string(), evidence: z.discriminatedUnion("kind", [
+    responsibleName: z.string().optional(), evidence: z.discriminatedUnion("kind", [
       z.object({ kind: z.literal("cnpj"), cnpj: z.string() }),
       z.object({ kind: z.literal("photos"), photos: z.array(z.object({ id: z.string(), mimeType: z.enum(businessClaimPhotoTypes) })) }),
+      z.object({ kind: z.literal("whatsapp") }),
     ]),
     note: z.string().optional(), submittedAt: z.number(), review: review.optional(),
   })),

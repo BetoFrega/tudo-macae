@@ -1,4 +1,4 @@
-import posthog from "posthog-js";
+import posthog from "@/integrations/analytics/posthog";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { businessClaimDraftCheckFailedEvent } from "@tudomacae/advertiser-identity/businessAnalytics";
 import { clearSentPreview, readSentDraft, useKeepsSentDraft, type SentDraft } from "./pageDraft";

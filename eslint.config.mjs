@@ -262,7 +262,7 @@ const eslintConfig = defineConfig([
   {
     // The vinext build swaps `@/components/ui/image` for `web-worker/image.tsx`, which
     // builds the srcset vinext omits. A direct `next/image` import skips that swap.
-    files: ["src/**/*.{ts,tsx}", "web-worker/**/*.{ts,tsx}"],
+    files: ["src/**/*.{ts,tsx}", "web-worker/**/*.{ts,tsx}", "instrumentation-client.ts"],
     ignores: ["src/components/ui/image.tsx", "web-worker/image.tsx"],
     rules: {
       "no-restricted-imports": ["error", {
@@ -272,6 +272,12 @@ const eslintConfig = defineConfig([
             "Import Image from \"@/components/ui/image\". Under vinext a direct "
             + "next/image import calls the loader once, without a srcset, and "
             + "ignores images.loaderFile.",
+        }, {
+          name: "posthog-js",
+          message:
+            "Import posthog from \"@/integrations/analytics/posthog\". The "
+            + "package root ships every PostHog feature and a second client "
+            + "that is never initialized.",
         }],
       }],
     },

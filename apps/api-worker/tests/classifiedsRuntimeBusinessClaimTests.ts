@@ -53,7 +53,7 @@ test("a reviewed claim moves the claimable Business to its owner once, with audi
   expect(await owner.read("profiles.mine", null)).toEqual([expect.objectContaining({ id: "business" })]);
   expect(await rival.read("claims.own", { businessId: "business" })).toMatchObject({ claimable: false, claim: { status: "rejected" } });
   expect(await admin.read("claims.pending", {})).toEqual([]);
-  expect(events).toEqual([{ name: "business_claimed", actorId: "owner", identityId: "business", identityType: "business" }]);
+  expect(events).toEqual([{ name: "business_claimed", actorId: "owner", identityId: "business", identityType: "business", method: "review" }]);
   expect(mails.map(mail => [mail.to, mail.subject])).toEqual([
     ["owner@example.test", "Você agora administra Negócio no Tudo Macaé"],
     ["rival@example.test", "Seu pedido para assumir Negócio não foi aprovado"],
@@ -221,4 +221,37 @@ test("an undecided request reminds each administrator once per day, and the next
   const runs = await Promise.all([remind(Date.parse("2026-12-22T11:00:00.000Z")), remind(Date.parse("2026-12-22T11:00:00.000Z"))]);
   expect(runs.map(run => run.reminded).sort()).toEqual([0, 1]);
   expect(mails.map(mail => mail.to)).toEqual(["a@tudomacae.test", "b@tudomacae.test"]);
+});
+
+test("the WhatsApp path is measured without phones, and its release and settings close it", async () => {
+  await save(claimable(), { kind: "category", id: "category", body: { name: "Serviços", slug: "servicos", order: 1, isActive: true } },
+    { kind: "subcategory", namespace: "category", id: "subcategory", body: { categoryId: "category", name: "Pintura", slug: "pintura", order: 1, isActive: true } });
+  const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
+  const events: unknown[] = [];
+  const as = (uid: string, receiver: string | undefined = "552231880088") => createClassifiedsCapabilities({ persistence, correlationId: "claim", now: () => now,
+    recordOfferEvent: event => events.push(event), whatsappReceiver: async () => receiver, actor: { ...ownerActor, uid, email: `${uid}@example.test` } });
+  const reference = { businessId: "business" };
+  const submission = { ...reference, responsibleName: "Ana", cnpj: "11.222.333/0001-81" };
+
+  // `undefined` would pick the default, so the closed composition names its own reader.
+  const closed = createClassifiedsCapabilities({ persistence, correlationId: "claim", now: () => now, whatsappReceiver: async () => undefined, actor: { ...ownerActor, email: "owner@example.test" } });
+  expect([await closed.read("claims.whatsapp", reference), await closed.write("claims.whatsapp.start", reference)]).toEqual([null, null]);
+  const visitor = createClassifiedsCapabilities({ persistence, correlationId: "claim", whatsappReceiver: async () => "552231880088" });
+  expect([await closed.read("claims.whatsapp.offered", {}), await visitor.read("claims.whatsapp.offered", {})]).toEqual([false, true]);
+
+  await as("owner").write("claims.whatsapp.start", reference);
+  await as("owner").write("claims.whatsapp.start", reference);
+  await as("rival").write("claims.submit", { ...submission, operationId: "rival" });
+  await as("third").write("claims.whatsapp.start", reference);
+  await as("third").write("claims.submit", { ...submission, operationId: "third" });
+  await as("third").write("claims.submit", { ...submission, operationId: "third-again" });
+
+  const common = { identityId: "business", identityType: "business" };
+  expect(events).toEqual([
+    { ...common, name: "business_claim_whatsapp_started", actorId: "owner" },
+    { ...common, name: "business_claim_review_requested", actorId: "rival", reason: "other_proof" },
+    { ...common, name: "business_claim_whatsapp_started", actorId: "third" },
+    { ...common, name: "business_claim_whatsapp_suspended", actorId: "third", reason: "competing_claim" },
+    { ...common, name: "business_claim_review_requested", actorId: "third", reason: "competing_claim" },
+  ]);
 });

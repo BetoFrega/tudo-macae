@@ -1,6 +1,6 @@
 "use client";
 
-import posthog from "posthog-js";
+import posthog from "@/integrations/analytics/posthog";
 import { businessShareMessage } from "@tudomacae/advertiser-identity/businessPresentation";
 import { Button } from "@tudomacae/react-primitives/button";
 import { WhatsAppIcon } from "@tudomacae/react-primitives/whatsapp-icon";

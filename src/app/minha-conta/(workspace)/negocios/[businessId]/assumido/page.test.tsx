@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import ClaimedBusinessPage from "./page";
 
@@ -44,6 +44,21 @@ test("the next steps do not wait for the answer about the draft", async () => {
 
   expect(screen.getByRole("link", { name: "Publicar o primeiro anúncio" })).toBeVisible();
   expect(screen.queryByRole("link", { name: "Revisar e publicar o que escrevi" })).not.toBeInTheDocument();
+});
+
+test("the draft arrives without taking the focus from the link in use", async () => {
+  keepDraft();
+  let answer = (_: Response) => {};
+  vi.stubGlobal("fetch", () => new Promise<Response>((resolve) => {
+    answer = resolve;
+  }));
+  render(await page());
+  const link = screen.getByRole("link", { name: "Conferir as informações" });
+  act(() => link.focus());
+  await act(async () => answer(Response.json({ request: 7 })));
+
+  expect(await screen.findByRole("link", { name: "Revisar e publicar o que escrevi" })).toBeVisible();
+  expect(link).toHaveFocus();
 });
 
 test("a draft of another request is not offered", async () => {

@@ -50,18 +50,17 @@ export function ClaimedBusinessSteps({ business }: { business: { id: string; tit
             <Link href="/publicar">Publicar o primeiro anúncio</Link>
           </Button>
         </li>
-        {!draft && (
-          <li>
-            <Button
-              asChild
-              wrap
-              variant="outline"
-              className="min-h-11 w-full"
-            >
-              <Link href={editPath}>Conferir as informações</Link>
-            </Button>
-          </li>
-        )}
+        {/* Stays with a draft too: the answer about it may arrive while this link holds the focus. */}
+        <li>
+          <Button
+            asChild
+            wrap
+            variant="outline"
+            className="min-h-11 w-full"
+          >
+            <Link href={editPath}>Conferir as informações</Link>
+          </Button>
+        </li>
         <li>
           <Button
             asChild

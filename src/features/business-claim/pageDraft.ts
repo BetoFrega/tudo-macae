@@ -75,19 +75,25 @@ function withoutPageValues(draft: PageDraft, page: PageValues): PageDraft {
   };
 }
 
+/** False when the browser refused to store it. */
+function store(slot: string, serialized: string) {
+  try {
+    window.localStorage.setItem(storageKey(slot), serialized);
+    unstored.delete(slot);
+    return true;
+  }
+  catch {
+    return false;
+  }
+}
+
 function saveDraft(slot: string, draft: PageDraft) {
   if ([draft.description, draft.contacts, draft.photo].every(value => value === undefined)) {
     discardDraft(slot);
     return;
   }
   const serialized = JSON.stringify(draft);
-  try {
-    window.localStorage.setItem(storageKey(slot), serialized);
-    unstored.delete(slot);
-  }
-  catch {
-    unstored.set(slot, serialized);
-  }
+  if (!store(slot, serialized)) unstored.set(slot, serialized);
   listeners.forEach(listener => listener());
 }
 
@@ -100,23 +106,30 @@ function discardDraft(slot: string) {
   listeners.forEach(listener => listener());
 }
 
-/** Leaves both slots as they are when there is nothing to move or the destination already holds a draft. */
-function moveDraft(from: string, to: string) {
-  const draft = parseDraft(readSerialized(from));
-  if (!draft || readSerialized(to) !== null) return;
-  // Both copies at once could exceed what the browser stores.
-  discardDraft(from);
-  saveDraft(to, draft);
+/**
+ * Moves `serialized`, read from `from`, unless `to` already holds a draft. What was written in `from` since then stays there.
+ * A stored draft leaves `from` only once `to` is stored too, so a browser without room for the second copy loses nothing.
+ */
+function moveDraft(from: string, to: string, serialized: string | null) {
+  if (serialized === null || readSerialized(to) !== null) return;
+  if (!store(to, serialized)) {
+    if (!unstored.has(from)) return;
+    unstored.set(to, serialized);
+  }
+  if (readSerialized(from) === serialized) discardDraft(from);
+  listeners.forEach(listener => listener());
 }
 
-/** Called when a request is sent from this browser: its draft leaves the preview, which starts over for whoever writes next. */
-export function keepSentDraft(businessId: string, request: number) {
-  moveDraft(businessId, sentSlot(businessId, request));
+/** Called when a request starts to be sent. Returns how to keep the draft of that moment with the request once it is confirmed: that draft leaves the preview, which starts over for whoever writes next. */
+export function takeDraftToSend(businessId: string) {
+  const serialized = readSerialized(businessId);
+  return (request: number) => moveDraft(businessId, sentSlot(businessId, request), serialized);
 }
 
 /** Gives the draft of a refused request back to the preview, so it can go with the next one. */
 export function returnRefusedDraft(businessId: string, request: number) {
-  moveDraft(sentSlot(businessId, request), businessId);
+  const slot = sentSlot(businessId, request);
+  moveDraft(slot, businessId, readSerialized(slot));
 }
 
 export function readSentDraft(businessId: string, request: number): SentDraft | null {

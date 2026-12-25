@@ -77,10 +77,10 @@ test.each([
   ["a path that closed", { status: "answered", claim: null }, "A confirmação pelo WhatsApp não está disponível agora", true],
 ])("%s before the start leaves only what still works", async (_case, result, title, reviewed) => {
   start.mockResolvedValue(result);
-  show(offered);
+  render(claimOf(offered, { notice: <p>Seu pedido está em análise</p> }));
   await userEvent.click(screen.getByRole("button", { name: "Confirmar pelo WhatsApp" }));
   await waitFor(() => expect(screen.getByRole("heading", { name: title })).toHaveFocus());
-  expect([!!screen.queryByText("Envie o CNPJ"), !!screen.queryByLabelText("Seu nome")]).toEqual([reviewed, reviewed]);
+  expect([!!screen.queryByText("Envie o CNPJ"), !!screen.queryByLabelText("Seu nome"), !!screen.queryByText("Seu pedido está em análise")]).toEqual([reviewed, reviewed, reviewed]);
 });
 
 test.each([

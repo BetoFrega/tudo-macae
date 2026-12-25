@@ -245,16 +245,19 @@ function SessionPause({ session, onResume }: { session: Exclude<WhatsappClaimSes
   );
 }
 
-/** How the claim works follows the way that is open now; a settled page needs none. */
+/** The page takes no more requests: how to claim, the other proof and any notice of an earlier request no longer apply. */
+const isSettled = (stage: Stage) => stage === "owner" || stage === "unavailable";
+
+/** How the claim works follows the way that is open now. */
 function stepsOf(stage: Stage, steps: { whatsapp: ReactNode; review: ReactNode }) {
-  if (stage === "owner" || stage === "unavailable") return null;
+  if (isSettled(stage)) return null;
   return stage === "review" ? steps.review : steps.whatsapp;
 }
 
 /**
  * Takes the page with a message from its published WhatsApp.
  * It belongs to one account: render it with `accountId` as its key, so another account never finds what this one typed.
- * `notice` tells of the account's reviewed request and holds until the page is taken; `reviewForm`, absent while one is under review, asks for one.
+ * `notice` tells of the account's reviewed request and holds while the page takes requests; `reviewForm`, absent while one is under review, asks for one.
  */
 export function WhatsappClaim({ business, accountId, initial, steps, notice, reviewForm }: {
   business: { id: string; title: string }; accountId: string; initial: Claim; steps: { whatsapp: ReactNode; review: ReactNode }; notice?: ReactNode; reviewForm?: ReactNode;
@@ -286,10 +289,10 @@ export function WhatsappClaim({ business, accountId, initial, steps, notice, rev
       {stepsOf(stage, steps)}
       <ClaimRequestSection>
         <div ref={regionRef} className="mt-4">
-          {session === "active" && stage !== "owner" && notice}
+          {session === "active" && !isSettled(stage) && notice}
           <div className={notice ? "mt-4" : undefined}>{content()}</div>
           <p ref={announcementRef} role="status" className="sr-only" />
-          {reviewForm && stage !== "owner" && stage !== "unavailable" && <OtherProof only={stage === "review"} hidden={session !== "active"}>{reviewForm}</OtherProof>}
+          {reviewForm && !isSettled(stage) && <OtherProof only={stage === "review"} hidden={session !== "active"}>{reviewForm}</OtherProof>}
         </div>
       </ClaimRequestSection>
     </>

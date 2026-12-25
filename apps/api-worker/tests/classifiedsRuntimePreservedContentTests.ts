@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { createClassifiedsPersistence } from "../classifieds";
 import { isPhotoPreserved } from "../lib/db/classifiedsPreservedContent";
 import { compose, content, day, reader, type Queue } from "./contentReportHarness";
-import { now, profile, category, save, classifiedsDatabase } from "./classifiedsRuntimeHarness";
+import { now, profile, category, subcategory, save, classifiedsDatabase } from "./classifiedsRuntimeHarness";
 
 test("content reported for child abuse outlives its owner's deletion, for as long as the decision asks", async () => {
   const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase(), observe: () => undefined });
@@ -20,7 +20,7 @@ test("content reported for child abuse outlives its owner's deletion, for as lon
   const items = Array.from({ length: 100 }, (_, n) => ({ id: `item-${n}`, name: "界".repeat(100), description: "界".repeat(1000), visible: true, price: { mode: "on_request" } }));
   const sourced = items.map(item => ({ ...item, source: { url: `https://example.com/${"界".repeat(1900)}`, checkedAt: now } }));
   const longAds = Array.from({ length: 30 }, (_, n) => ({ ...ad, id: `long-${n}`, body: { ...ad.body, createdAt: now - 1 - n, text: "界".repeat(10_000), images: [{ id: "photo", path: `ads/long-${n}.png`, order: 0 }] } }));
-  await save(profile(), category("category"), ad, { kind: "catalog", id: "profile", body: { enabled: true, revision: 1, items: sourced } });
+  await save(profile(), category("category"), subcategory, ad, { kind: "catalog", id: "profile", body: { enabled: true, revision: 1, items: sourced } });
   for (let start = 0; start < longAds.length; start += 4) await save(...longAds.slice(start, start + 4));
   const fraud = await report(target, "fraud");
   expect(await copies()).toEqual([]);
@@ -70,7 +70,7 @@ test("keeping content on the site spares the copy whenever the administrator cou
   const queue = async () => (await admin.read("reports.open", null) as (Queue[number] & { changed?: true })[])[0]!;
   const keep = (target: { kind: "ad" | "business"; id: string }, id: string) => admin.write("reports.close", { ...target, state: "visible", reports: [id], reason: "Nada encontrado" });
   const target = { kind: "ad" as const, id: "ad" };
-  await save(profile(), category("category"), ad("ads/first.png"), ad("ads/draft.png", "pending"));
+  await save(profile(), category("category"), subcategory, ad("ads/first.png"), ad("ads/draft.png", "pending"));
 
   const swapped = await report(target);
   expect((await queue()).changed).toBeUndefined();
@@ -117,7 +117,7 @@ test("keeping content on the site spares the copy whenever the administrator cou
 test("a report corrected to child abuse after the first one hid the Negócio keeps its ads", async () => {
   const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase(), observe: () => undefined });
   const { reader: person, admin, as } = await compose();
-  await save(profile(), category("category"), { kind: "ad", id: "ad", body: { userId: "owner", advertiserProfileId: "profile", title: "Anúncio", text: "Texto", slug: "anuncio", categoryId: "category", subcategoryId: "subcategory", status: "active", publicationState: "published", createdAt: now, images: [{ id: "photo", path: "ads/photo.png", order: 0 }] } });
+  await save(profile(), category("category"), subcategory, { kind: "ad", id: "ad", body: { userId: "owner", advertiserProfileId: "profile", title: "Anúncio", text: "Texto", slug: "anuncio", categoryId: "category", subcategoryId: "subcategory", status: "active", publicationState: "published", createdAt: now, images: [{ id: "photo", path: "ads/photo.png", order: 0 }] } });
   const submit = async (category: string) => {
     const submissionId = crypto.randomUUID();
     await person.write("reports.submitIdentified", { submissionId, ...content, category, name: "Ana", text: "Foto de criança" });
@@ -138,7 +138,7 @@ test("a report about a Negócio keeps the ad that an earlier report hid as a pre
   const database = await classifiedsDatabase();
   const ad = (id: string) => ({ kind: "ad", id, body: { userId: "owner", advertiserProfileId: "profile", title: "Anúncio", text: "Texto", slug: "anuncio", categoryId: "category", subcategoryId: "subcategory", status: "active", publicationState: "published", createdAt: now, images: [{ id: "photo", path: `ads/${id}.png`, order: 0 }] } });
   const { reader: person, admin, as } = await compose();
-  await save(profile(), category("category"), ad("precaution"), ad("decided"));
+  await save(profile(), category("category"), subcategory, ad("precaution"), ad("decided"));
   await admin.write("moderation.hide", { kind: "ad", id: "decided", rule: "illegal", reason: "Abuso" });
   await person.write("reports.submitIdentified", { submissionId: crypto.randomUUID(), kind: "ad", id: "precaution", category: "intimate", name: "Ana", text: "Sou eu na foto" });
   const report = async () => {
@@ -171,7 +171,7 @@ test("a report about a Negócio keeps the ad that an earlier report hid as a pre
 test("an ad hidden as a precaution takes no public ad out of the copy, and its return changes nothing", async () => {
   const database = await classifiedsDatabase();
   const ads = Array.from({ length: 31 }, (_, n) => ({ kind: "ad" as const, id: `ad-${n}`, body: { userId: "owner", advertiserProfileId: "profile", title: "Anúncio", text: "Texto", slug: "anuncio", categoryId: "category", subcategoryId: "subcategory", status: "active", publicationState: "published", createdAt: now + n, images: [{ id: "photo", path: `ads/${n}.png`, order: 0 }] } }));
-  await save(profile(), category("category"));
+  await save(profile(), category("category"), subcategory);
   for (let start = 0; start < ads.length; start += 12) await save(...ads.slice(start, start + 12));
   const { reader: person, visitor, admin } = await compose();
   await person.write("reports.submitIdentified", { submissionId: crypto.randomUUID(), kind: "ad", id: "ad-30", category: "intimate", name: "Ana", text: "Sou eu na foto" });
@@ -186,31 +186,6 @@ test("an ad hidden as a precaution takes no public ad out of the copy, and its r
   expect(await isPhotoPreserved(database, "ads/0.png")).toBe(false);
 });
 
-test("the copy holds only the offerings that the page shows, and only their changes count", async () => {
-  const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase(), observe: () => undefined });
-  const { visitor, admin } = await compose();
-  const offering = (id: string, visible: boolean, name = id) => ({ id, name, description: "", visible, price: { mode: "on_request" } });
-  const catalog = (enabled: boolean, ...items: object[]) => save({ kind: "catalog", id: "profile", body: { enabled, revision: 1, items } });
-  const report = async () => {
-    const submissionId = crypto.randomUUID();
-    await visitor.write("reports.submitAnonymous", { submissionId, ...content, category: "child_safety", text: "Foto de criança" });
-    return (await persistence.read("audit", submissionId, "content_preserved"))!;
-  };
-  const changed = async () => (await admin.read("reports.open", null) as (Queue[number] & { changed?: true })[])[0]!.changed;
-  await save(profile(), category("category"));
-  await catalog(false, offering("shown", true));
-  const disabled = await report();
-  expect(disabled.body).not.toHaveProperty("catalog");
-  await admin.write("reports.close", { ...content, state: "visible", reports: [disabled.id], reason: "Nada encontrado" });
-
-  await catalog(true, offering("shown", true), offering("draft", false));
-  expect((await report()).body.catalog).toEqual({ items: [{ id: "shown", name: "shown", description: "", price: { mode: "on_request" } }] });
-  await catalog(true, offering("shown", true), offering("draft", false, "Outro rascunho"));
-  expect(await changed()).toBeUndefined();
-  await catalog(true, offering("shown", true, "Outra oferta"), offering("draft", false));
-  expect(await changed()).toBe(true);
-});
-
 test("a report about an Anúncio keeps what its page shows, the advertiser included, and a new photo of theirs counts as a change", async () => {
   const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase(), observe: () => undefined });
   const database = await classifiedsDatabase();
@@ -219,7 +194,7 @@ test("a report about an Anúncio keeps what its page shows, the advertiser inclu
   const shown = profile();
   const ad = (stored: object) => ({ kind: "ad" as const, id: "ad", body: { userId: "owner", advertiserProfileId: "profile", title: "Anúncio", text: "Texto", slug: "anuncio", categoryId: "category", subcategoryId: "subcategory", status: "active", publicationState: "published", createdAt: now, images: [{ id: "upload", path: "ads/upload.png", order: 0, pending: true }], ...stored } });
   const reserved = { pendingImageUploadReservations: [{ path: "ads/reserved.png", expiresAt: now + day }] };
-  await save(shown, category("category"), ad(reserved));
+  await save(shown, category("category"), subcategory, ad(reserved));
   const submissionId = crypto.randomUUID();
   await visitor.write("reports.submitAnonymous", { submissionId, ...target, category: "child_safety", text: "Foto do anunciante" });
   const copy = (await persistence.read("audit", submissionId, "content_preserved"))!;
@@ -239,16 +214,4 @@ test("a report about an Anúncio keeps what its page shows, the advertiser inclu
   expect(await changed()).toBe(true);
   await admin.write("reports.close", { ...target, state: "visible", reports: [submissionId], reason: "Nada encontrado" });
   expect(await isPhotoPreserved(database, "profile-photos/profile/photo.jpg")).toBe(true);
-});
-
-test("a Negócio without an active activity area is still reported as on the site, because its advertiser page still shows it", async () => {
-  const { visitor, admin } = await compose();
-  const inactive = category("category");
-  await save(profile(), { ...inactive, body: { ...inactive.body, isActive: false } });
-  await visitor.write("reports.submitAnonymous", { submissionId: crypto.randomUUID(), ...content, category: "child_safety", text: "Foto de criança" });
-  expect(await visitor.read("business.read", { id: content.id })).toBeNull();
-  expect(await visitor.read("profiles.public", { id: content.id })).toMatchObject({ title: "Negócio", description: "Descrição", contacts: [{ number: "(22) 99999-9999" }] });
-  const [group] = await admin.read("reports.open", null) as (Queue[number] & { changed?: true })[];
-  expect(group).toMatchObject({ state: "visible" });
-  expect(group!.changed).toBeUndefined();
 });

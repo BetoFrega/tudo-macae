@@ -4,7 +4,8 @@ import type { ModerationTargetKind } from "@tudomacae/advertiser-identity/modera
 import { offeringCatalogStateSchema, publicOfferings } from "@tudomacae/advertiser-identity/offeringCatalog";
 import type { StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import { asBody, byteLength, persistenceLimits, stableJson } from "@tudomacae/classifieds-persistence/records";
-import { allRecords, jsonValue } from "./classifiedsSupport";
+import { z } from "zod";
+import { activityAreaActive, jsonValue } from "./classifiedsSupport";
 
 /** An audit named after the report that asked for it, so the hourly expiry deletes it once its `expiresAt` passes. */
 const namespace = "content_preserved";
@@ -16,6 +17,15 @@ const photosOf = ({ body }: Pick<StoredRecord, "body">) => [
 
 /** Below the record limit, so an owner with very long texts cannot make the report itself fail. */
 const copyBytes = persistenceLimits.recordBytes - 100_000;
+
+/** Ads stop being read past these bytes, so that the reads of one commit fit it even with records as large as the limit: one more page, the copy to compare and the rest of the commit still fit. */
+const readBytes = 1_800_000;
+
+/** Whether the Negócio has its page, the only one that shows the offerings: its advertiser page answers without an active area, and shows none. A hide is left out on purpose, since the queue already shows it. */
+async function hasOfferingsPage(reader: Reader, { body: { activityAreas } }: StoredRecord) {
+  const areas = z.array(z.object({ categoryId: z.string(), subcategoryId: z.string() })).catch([]).parse(activityAreas);
+  return (await Promise.all(areas.map(area => activityAreaActive(reader, area)))).includes(true);
+}
 
 /** A catalog that cannot be read is not on the page either, and must not make the report fail. */
 function publicCatalog(record: StoredRecord | null) {
@@ -45,12 +55,32 @@ const ownerOf = ({ body: { userId } }: StoredRecord) => (typeof userId === "stri
 
 type Reader = Pick<Transaction, "read" | "page">;
 type PreservedAd = { id: string; ownerId?: string; body: Body };
-interface PublicContent { ownerId?: string; content: Body; advertiser?: Body; catalog?: { items: ReturnType<typeof publicOfferings> }; ads: PreservedAd[]; photos: string[] }
+interface PublicContent { ownerId?: string; content: Body; advertiser?: Body; catalog?: { items: ReturnType<typeof publicOfferings> }; ads: PreservedAd[]; /** More ads were left unread. */ partial?: true; photos: string[] }
 type AdSelection = { ownHide: "none" | "precaution"; most: number };
 /** The first page of ads as the site shows it, and beside it those that a report took off the site and no administrator has decided on: they never take the place of a public one. */
-const copiedAds: AdSelection[] = [{ ownHide: "none", most: PUBLIC_AD_PAGE_SIZE }, { ownHide: "precaution", most: PUBLIC_AD_PAGE_SIZE }];
+const copiedAds: AdSelection[] = [{ ownHide: "precaution", most: PUBLIC_AD_PAGE_SIZE }, { ownHide: "none", most: PUBLIC_AD_PAGE_SIZE }];
 /** Room for every copied ad, since a restored one is public again and pushes others out of the first page. */
 const comparedAds: AdSelection[] = [{ ownHide: "none", most: 2 * PUBLIC_AD_PAGE_SIZE }];
+
+async function activeAds(reader: Reader, profileId: string, selections: AdSelection[], alreadyRead: number) {
+  const ads: PreservedAd[] = [];
+  let bytes = alreadyRead;
+  let partial = false;
+  for (const { ownHide, most } of selections) {
+    if (bytes >= readBytes && ads.length > 0) return { ads, partial: true };
+    let taken = 0;
+    let after: string | undefined;
+    do {
+      const page = await reader.page({ kind: "ad", profileId, status: "active", ownHide, completedPublication: true, order: "createdDesc", limit: Math.min(persistenceLimits.pageItems, most - taken), ...(after ? { after } : {}) });
+      ads.push(...page.items.map(ad => ({ id: ad.id, ...ownerOf(ad), body: shownAd(ad) })));
+      taken += page.items.length;
+      bytes += byteLength(JSON.stringify(page.items));
+      after = page.next;
+    } while (after && taken < most && bytes < readBytes);
+    if (after && taken < most) partial = true;
+  }
+  return { ads: ads.sort((left, right) => Number(right.body.createdAt) - Number(left.body.createdAt)), partial };
+}
 
 /** What the page of the content shows. An Anúncio takes along who advertises it. A Negócio takes its offering catalog and active ads along, newest first, even while it is hidden: a corrected report may arrive after the first one hid it. */
 async function publicContent(reader: Reader, kind: ModerationTargetKind, content: StoredRecord, selections: AdSelection[]): Promise<PublicContent> {
@@ -60,19 +90,17 @@ async function publicContent(reader: Reader, kind: ModerationTargetKind, content
     const ad = shownAd(content);
     return { ...ownerOf(content), content: ad, ...(advertiser ? { advertiser } : {}), ads: [], photos: [{ body: ad }, ...(advertiser ? [{ body: advertiser }] : [])].flatMap(photosOf) };
   }
-  const activeAds = async ({ ownHide, most }: AdSelection) =>
-    (await allRecords(reader, { kind: "ad", profileId: content.id, status: "active", ownHide, completedPublication: true, order: "createdDesc" }, undefined, most)).items;
-  const [catalog, ...pages] = await Promise.all([reader.read("catalog", content.id), ...selections.map(activeAds)]);
-  const ads = pages.flat().map(ad => ({ id: ad.id, ...ownerOf(ad), body: shownAd(ad) })).sort((left, right) => Number(right.body.createdAt) - Number(left.body.createdAt));
+  const [stored, offered] = await Promise.all([reader.read("catalog", content.id), hasOfferingsPage(reader, content)]);
+  const { ads, partial } = await activeAds(reader, content.id, selections, byteLength(JSON.stringify([content, stored])));
   const business = shownBusiness(content);
-  return { ...ownerOf(content), content: business, ...publicCatalog(catalog), ads, photos: [{ body: business }, ...ads].flatMap(photosOf) };
+  return { ...ownerOf(content), content: business, ...(offered ? publicCatalog(stored) : {}), ads, ...(partial ? { partial } : {}), photos: [{ body: business }, ...ads].flatMap(photosOf) };
 }
 
 /** Copies the content in the commit that stores the report: the owner may edit or delete it right after. The texts of the oldest ads give way to `copyBytes`, never a photo. */
 export async function preserveContent(tx: Transaction, reportId: string, kind: ModerationTargetKind, content: StoredRecord, createdAt: number) {
   const [found] = await Promise.all([publicContent(tx, kind, content, copiedAds), tx.read("audit", reportId, namespace)]);
   const total = found.ads.length;
-  const copy = () => jsonValue({ targetKind: kind, targetId: content.id, ...found, ...(found.ads.length < total ? { partial: true } : {}), createdAt });
+  const copy = () => jsonValue({ targetKind: kind, targetId: content.id, ...found, ...(found.ads.length < total ? { partial: true as const } : {}), createdAt });
   while (found.ads.length && byteLength(JSON.stringify(copy())) > copyBytes) found.ads.pop();
   tx.put({ kind: "audit", namespace, id: reportId, body: asBody(copy()) });
 }

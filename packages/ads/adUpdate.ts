@@ -11,13 +11,27 @@ export interface UpdateAdResult { slug: string }
 
 type AdUpdateImage = AdUpdateRecord["images"][number];
 
+const photoTextLimits = { title: 140, description: 300 } as const;
+
+/** A stored text beyond the limit stays as it is until the owner changes it: the form sends every photo back on each edit. */
+function assertPhotoTexts(image: Pick<AdUpdateImage, "title" | "description">, existing: AdUpdateImage) {
+  for (const field of ["title", "description"] as const) {
+    const text = image[field] ?? "";
+    if (text !== (existing[field] ?? "") && text.length > photoTextLimits[field])
+      throw new AdOperationError("conflict", `Use até ${photoTextLimits[field]} caracteres ${field === "title" ? "no título" : "na descrição"} da foto.`);
+  }
+}
+
 function submittedImagesFrom(images: UpdateAdInput["images"], existingImages: readonly AdUpdateImage[]) {
   const existingImagesById = new Map(existingImages.map(image => [image.id, image]));
   return images?.map((image) => {
     const existingImage = existingImagesById.get(image.id);
+    // Each stored photo answers once, so a repeated one cannot multiply the texts.
+    existingImagesById.delete(image.id);
     if (!existingImage) {
       throw new AdOperationError("conflict", "Uma das fotos já não faz parte deste anúncio. Atualize a página e confira as fotos.");
     }
+    assertPhotoTexts(image, existingImage);
 
     return {
       ...image,

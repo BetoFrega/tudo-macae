@@ -17,6 +17,8 @@ export const now = 1_800_000_000_000;
 export const profile = (id = "profile") => ({ kind: "profile", id, body: { title: "Negócio", description: "Descrição", userId: "owner", contacts: [{ number: "(22) 99999-9999", isWhatsapp: true }], activityAreas: [{ categoryId: "category", subcategoryId: "subcategory" }], photoPath: `profile-photos/${id}/photo.jpg`, createdAt: now } });
 export const ad = (id = "ad", profileId = "profile") => ({ kind: "ad", id, body: { userId: "owner", advertiserProfileId: profileId, title: "Anúncio", status: "active", createdAt: now, images: [{ path: `ad-images/${id}/photo.jpg`, order: 0 }] } });
 export const category = (id: string, slug = id) => ({ kind: "category", id, body: { name: id, slug, order: 1, isActive: true } });
+/** The area that `profile` names, active together with `category("category")`. */
+export const subcategory = { kind: "subcategory", id: "subcategory", namespace: "category", body: { name: "subcategory", slug: "subcategory", order: 1, isActive: true, categoryId: "category" } };
 export const intent = (key: string) => ({ actorId: "admin", key, operation: "deleteIdentity", input: { id: "profile", confirmedTitle: "Negócio", reason: "Solicitado" } });
 export const response = z.object({ value: z.unknown().optional(), error: z.string().optional(), message: z.string().optional(), details: z.record(z.string(), z.unknown()).optional(), metrics: z.array(z.object({ operation: z.string(), statements: z.number(), rowsRead: z.number(), rowsWritten: z.number(), durationMs: z.number() })), returnedBytes: z.array(z.number()) });
 export async function call(input: object) {

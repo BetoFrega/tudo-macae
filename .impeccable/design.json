@@ -4,6 +4,7 @@
   "title": "Design System: Tudo Macaé",
   "extensions": {
     "layout": {
+      "itemFocusRing": "Menu items, select options, menu links and layer shortcuts change background on focus and draw an inset 3px ring in the primary color, because focus-slate stays below 3:1 against those backgrounds and dividers.",
       "enlargedText": "Card side padding stops at 24px, and Button wrap breaks long labels with side padding capped at 16px (12px for sm), so 200% text fits a 320px screen.",
       "articleBodyMedia": "Article body images preserve their original aspect ratio with automatic height and width bounded by the text column, without a fixed frame, cropping, background, border or rounded mask. A loading estimate reserves space until intrinsic dimensions are known.",
       "homepageClassifieds": "Native category disclosures use two columns, three from 640px and four from 1024px. Desktop recent ads occupy eight of twelve columns with two cards per row; publishing occupies four columns alongside. Below 1024px, publishing precedes ads.",

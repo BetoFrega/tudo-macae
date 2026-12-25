@@ -2,6 +2,8 @@ import type { Page, TestInfo } from "@playwright/test";
 import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPresentation";
 import { expect, test } from "../_helpers/fixtures";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
+import { workerFixture } from "../../_helpers/auth/helpers/workerFixture";
+import { readDisposableSignUpLink } from "../../_helpers/auth/helpers/verificationAccounts";
 import { installUserSession, signInVerified } from "../_helpers/auth/helpers/authentication";
 import { showAdministratorMail } from "../_helpers/business/administratorMail";
 import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
@@ -19,6 +21,8 @@ async function openReport(page: Page, path: string) {
   await expect(pageObject(page).getByRole("heading", { name: /^Denunciar “/u, level: 1 })).toBeVisible();
 }
 
+// The confirmation follows a native verification link, which must not become a trace or video artifact.
+test.use({ trace: "off", video: "off" });
 // Only the vinext renderer evaluates Flagship flags; see `setLocalFlag`.
 test.skip(process.env.E2E_RENDERER !== "vinext", "A denúncia depende da flag content-reports.");
 test.beforeAll(() => {
@@ -95,4 +99,24 @@ test("um visitante denuncia sem se identificar, uma pessoa identificada tira o N
   finally {
     await admin.close();
   }
+});
+
+test("uma pessoa confirma o e-mail e volta à denúncia que estava preenchendo", async ({ page, userCredentials, adFixture }, testInfo) => {
+  // The ad fixture confirms the address of its owner.
+  await workerFixture("/verify", { email: userCredentials.email, emailVerified: false });
+  await installUserSession(page, userCredentials);
+  await openReport(page, `/anuncio/${adFixture.id}/${adFixture.slug}`);
+  await (await waitForHydration(pageObject(page).getByRole("radio", { name: /Com meu nome e e-mail/u }))).check();
+  await click(pageObject(page).getByRole("link", { name: "Confirmar e-mail" }));
+  await click(pageObject(page).getByRole("button", { name: "Enviar e-mail" }).filter({ visible: true }));
+  await expect(pageObject(page).getByRole("status").filter({ visible: true }).filter({ hasText: /E-mail enviado|Link disponível no console/ })).toBeVisible();
+  const link = await readDisposableSignUpLink(userCredentials.email);
+  // Evaluate keeps the credential out of Playwright navigation step titles.
+  await page.evaluate(url => window.location.assign(url), link);
+  await expect(pageObject(page).getByText("Agora você já pode enviar a denúncia com identificação.")).toBeVisible();
+  await expectEnlargedTextFits(page, [320, 390], width => capture(page, testInfo, `10-email-confirmado-ampliado-${width}`));
+  await click(pageObject(page).getByRole("link", { name: "Continuar a denúncia" }).filter({ visible: true }));
+  await expect(pageObject(page).getByText("Seu e-mail está confirmado. Você já pode enviar a denúncia com identificação.")).toBeVisible();
+  await click(pageObject(page).getByRole("link", { name: "Continuar a denúncia" }).filter({ visible: true }));
+  await expect(pageObject(page).getByLabel("Seu nome")).toBeVisible();
 });

@@ -1,5 +1,6 @@
 import type { ModerationHide, ModerationRule } from "@tudomacae/ads/types";
 import { isPublicAdProfileId } from "@tudomacae/ads/publicDiscovery";
+import { publicationIdentifier } from "@tudomacae/ads/validation";
 import { z } from "zod";
 import type { ActivityArea } from "./model";
 
@@ -36,7 +37,11 @@ export const moderationRules: Record<ModerationRule, string> = {
 };
 export const moderationReasonLimit = 500;
 export const moderationReviewLimit = 1000;
-export const moderationTargetSchema = z.object({ kind: z.enum(["business", "ad"]), id: z.string().refine(isPublicAdProfileId, "Identificador inválido.") });
+const targetIdentifiers: Record<ModerationTargetKind, z.ZodType<string>> = { ad: publicationIdentifier, business: z.string().refine(isPublicAdProfileId) };
+/** Each kind follows the identifier that its public page accepts: an Anúncio may have one that a Negócio may not. */
+export const isModerationTargetId = (kind: ModerationTargetKind, id: unknown): id is string => targetIdentifiers[kind].safeParse(id).success;
+/** Matches the identifier against either kind, because the schemas below extend this one; content that does not exist is refused when it is read. */
+export const moderationTargetSchema = z.object({ kind: z.enum(["business", "ad"]), id: z.string().refine(id => isModerationTargetId("ad", id) || isModerationTargetId("business", id), "Identificador inválido.") });
 export const moderationDecisionSchema = moderationTargetSchema.extend({
   reason: z.string().trim().min(1, "Informe o motivo.").max(moderationReasonLimit, `Use até ${moderationReasonLimit} caracteres no motivo.`),
 });

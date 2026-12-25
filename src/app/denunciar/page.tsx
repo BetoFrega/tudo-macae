@@ -5,7 +5,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
 import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPresentation";
-import { isPublicAdProfileId } from "@tudomacae/ads/publicDiscovery";
+import { isModerationTargetId } from "@tudomacae/advertiser-identity/moderation";
 import { Loading } from "@/components/ui/loading";
 import { getAd } from "@/features/ads/actions/getAd";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
@@ -20,11 +20,11 @@ type ReportPageProps = { searchParams: Promise<Record<string, string | string[] 
 async function reportedContent(query: Awaited<ReportPageProps["searchParams"]>) {
   const adId = query["anuncio"];
   const businessId = query["negocio"];
-  if (typeof adId === "string" && isPublicAdProfileId(adId)) {
+  if (isModerationTargetId("ad", adId)) {
     const ad = await getAd(adId);
     if (ad) return { kind: "ad" as const, id: ad.id, title: ad.title, path: `/anuncio/${ad.id}/${ad.slug}` };
   }
-  if (typeof businessId === "string" && isPublicAdProfileId(businessId)) {
+  if (isModerationTargetId("business", businessId)) {
     const business = await getBusinessUseCase({ id: businessId });
     if (business) return { kind: "business" as const, id: business.id, title: business.title, path: businessCanonicalPath(business) };
   }

@@ -42,8 +42,10 @@ test("an action link with a current token is not treated as retired", async () =
 
 test.each([
   ["business-negócio 1", "business-negócio 1"],
-  [`ad-${"n".repeat(212)}`, `ad-${"n".repeat(212)}`],
+  [`ad-${"n".repeat(200)}`, `ad-${"n".repeat(200)}`],
   ["business-a/b", "none"],
+  ["ad-__legacy__", "ad-__legacy__"],
+  ["business-__legacy__", "none"],
   ["blog-1", "none"],
 ])("the confirmation link carries the report %s as %s", async (report, carried) => {
   const continueUrl = `https://www.tudomacae.com.br/minha-conta/verificar-email?${new URLSearchParams({ report })}`;

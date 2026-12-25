@@ -22,17 +22,24 @@ function publicCatalog(record: StoredRecord | null) {
 }
 
 type Reader = Pick<Transaction, "read" | "page">;
-/** What the page of the content shows. A Negócio takes its offering catalog and the active ads of its first page along, also those that a report took off the site and no administrator has decided on: a corrected report may arrive after the first one hid the content. */
-async function publicContent(reader: Reader, kind: ModerationTargetKind, content: StoredRecord) {
-  const [catalog, ads] = kind === "business"
-    ? await Promise.all([reader.read("catalog", content.id), allRecords(reader, { kind: "ad", profileId: content.id, status: "active", withoutDecidedHide: true, completedPublication: true, order: "createdDesc" }, undefined, PUBLIC_AD_PAGE_SIZE).then(ads => ads.items)])
-    : [null, []];
+type AdSelection = { ownHide: "none" | "precaution"; most: number };
+/** The first page of ads as the site shows it, and beside it those that a report took off the site and no administrator has decided on: they never take the place of a public one. */
+const copiedAds: AdSelection[] = [{ ownHide: "none", most: PUBLIC_AD_PAGE_SIZE }, { ownHide: "precaution", most: PUBLIC_AD_PAGE_SIZE }];
+/** Room for every copied ad, since a restored one is public again and pushes others out of the first page. */
+const comparedAds: AdSelection[] = [{ ownHide: "none", most: 2 * PUBLIC_AD_PAGE_SIZE }];
+
+/** What the page of the content shows. A Negócio takes its offering catalog and active ads along, newest first, even while it is hidden: a corrected report may arrive after the first one hid it. */
+async function publicContent(reader: Reader, kind: ModerationTargetKind, content: StoredRecord, selections: AdSelection[]) {
+  const activeAds = async ({ ownHide, most }: AdSelection) =>
+    (await allRecords(reader, { kind: "ad", profileId: content.id, status: "active", ownHide, completedPublication: true, order: "createdDesc" }, undefined, most)).items;
+  const [catalog, ...pages] = kind === "business" ? await Promise.all([reader.read("catalog", content.id), ...selections.map(activeAds)]) : [null];
+  const ads = pages.flat().sort((left, right) => Number(right.body.createdAt) - Number(left.body.createdAt));
   return { content: content.body, ...publicCatalog(catalog), ads: ads.map(({ id, body }) => ({ id, body })), photos: [content, ...ads].flatMap(photosOf) };
 }
 
 /** Copies the content in the commit that stores the report: the owner may edit or delete it right after. The texts of the oldest ads give way to `copyBytes`, never a photo. */
 export async function preserveContent(tx: Transaction, reportId: string, kind: ModerationTargetKind, content: StoredRecord, createdAt: number) {
-  const [found] = await Promise.all([publicContent(tx, kind, content), tx.read("audit", reportId, namespace)]);
+  const [found] = await Promise.all([publicContent(tx, kind, content, copiedAds), tx.read("audit", reportId, namespace)]);
   const total = found.ads.length;
   const copy = () => jsonValue({ targetKind: kind, targetId: content.id, ...found, ...(found.ads.length < total ? { partial: true } : {}), createdAt });
   while (found.ads.length && byteLength(JSON.stringify(copy())) > copyBytes) found.ads.pop();
@@ -46,15 +53,14 @@ type PreservedAd = { id: string; body: StoredRecord["body"] };
 /** Whether the site still shows all that the copy holds. Any doubt counts as a change, because the copy may be the only evidence left. */
 function stillShown(copy: StoredRecord["body"], now: Awaited<ReturnType<typeof publicContent>>) {
   if (copy.partial || !Array.isArray(copy.ads) || !same(withoutHide(copy.content), withoutHide(now.content)) || !same(copy.catalog, "catalog" in now ? now.catalog : null)) return false;
-  // Nobody judges a hidden ad by the Negócio's page, even one already hidden when the report arrived. An ad out of the page is absent.
-  const shown = now.ads.filter(({ body }) => body.moderation === undefined);
-  return (copy.ads as PreservedAd[]).every(ad => shown.some(({ id, body }) => id === ad.id && same(withoutHide(ad.body), withoutHide(body))));
+  // `now` holds no hidden ad, even one already hidden when the report arrived: nobody judges it by the Negócio's page.
+  return (copy.ads as PreservedAd[]).every(ad => now.ads.some(({ id, body }) => id === ad.id && same(withoutHide(ad.body), withoutHide(body))));
 }
 
 /** Tells, for each of these reports with a copy, whether the content changed after it. */
 export async function preservedContentChanges(reader: Reader, kind: ModerationTargetKind, content: StoredRecord | null, reportIds: string[]) {
   const copies = (await Promise.all(reportIds.map(id => reader.read("audit", id, namespace)))).filter(copy => copy !== null);
-  const now = content && copies.length ? await publicContent(reader, kind, content) : null;
+  const now = content && copies.length ? await publicContent(reader, kind, content, comparedAds) : null;
   return new Map(copies.map(copy => [copy.id, { copy, changed: !now || !stillShown(copy.body, now) }]));
 }
 

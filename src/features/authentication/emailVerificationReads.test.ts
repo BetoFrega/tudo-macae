@@ -72,6 +72,7 @@ test("a failed claim lookup falls back to the account instead of failing the ver
 });
 test.each([
   ["ad-AbCdEfGhIjKlMnOpQrSt", "/denunciar?anuncio=AbCdEfGhIjKlMnOpQrSt"],
+  ["ad-__legacy__", "/denunciar?anuncio=__legacy__"],
   ["business-negócio 1", "/denunciar?negocio=neg%C3%B3cio%201"],
   [`business-${"n".repeat(212)}`, `/denunciar?negocio=${"n".repeat(212)}`],
 ])("verification returns to the report form the person was filling: %s", async (report, path) => {
@@ -79,6 +80,6 @@ test.each([
   const destination = await verificationDestination("owner", { report });
   expect(destination).toBe(path);
   expect(new URL(verificationContinueUrl(destination, { report })!).searchParams.get("report")).toBe(report);
-  expect(await verificationDestination("owner", { report: "blog-1" })).toBe("/minha-conta/anuncios");
+  for (const refused of ["blog-1", "business-__legacy__"]) expect(await verificationDestination("owner", { report: refused })).toBe("/minha-conta/anuncios");
   vi.unstubAllEnvs();
 });

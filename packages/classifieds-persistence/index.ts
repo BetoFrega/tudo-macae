@@ -31,8 +31,8 @@ export interface RecordQuery {
   id?: string;
   /** Ads neither hidden by an administrator nor under a hidden Negócio. */
   publiclyVisible?: true;
-  /** Ads that no administrator decided to hide one by one; those hidden as a precaution or under a hidden Negócio stay in. */
-  withoutDecidedHide?: true;
+  /** Ads by their own hide, whether or not their Negócio is hidden: those without one, or those that a report hid as a precaution. */
+  ownHide?: "none" | "precaution";
   /** Audits of moderation, claim reviews and deletions; every other audit stays out. */
   administrativeHistory?: true;
   /** Moderation decisions or content reports about one Negócio or Anúncio. */

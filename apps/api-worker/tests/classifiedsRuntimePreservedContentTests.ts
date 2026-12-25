@@ -162,3 +162,21 @@ test("a report about a Negócio keeps the ad that an earlier report hid as a pre
   expect(await isPhotoPreserved(database, "ads/precaution.png")).toBe(true);
   expect(await changed()).toBe(true);
 });
+
+test("an ad hidden as a precaution takes no public ad out of the copy, and its return changes nothing", async () => {
+  const database = await classifiedsDatabase();
+  const ads = Array.from({ length: 31 }, (_, n) => ({ kind: "ad" as const, id: `ad-${n}`, body: { userId: "owner", advertiserProfileId: "profile", title: "Anúncio", text: "Texto", slug: "anuncio", categoryId: "category", subcategoryId: "subcategory", status: "active", publicationState: "published", createdAt: now + n, images: [{ id: "photo", path: `ads/${n}.png`, order: 0 }] } }));
+  await save(profile(), category("category"));
+  for (let start = 0; start < ads.length; start += 12) await save(...ads.slice(start, start + 12));
+  const { reader: person, visitor, admin } = await compose();
+  await person.write("reports.submitIdentified", { submissionId: crypto.randomUUID(), kind: "ad", id: "ad-30", category: "intimate", name: "Ana", text: "Sou eu na foto" });
+  const submissionId = crypto.randomUUID();
+  await visitor.write("reports.submitAnonymous", { submissionId, ...content, category: "child_safety", text: "Foto de criança" });
+  for (const n of [0, 1, 29, 30]) expect(await isPhotoPreserved(database, `ads/${n}.png`), `ads/${n}.png`).toBe(true);
+  const changed = async () => (await admin.read("reports.open", null) as (Queue[number] & { changed?: true })[]).find(({ id }) => id === content.id)!.changed;
+  expect(await changed()).toBe(true);
+  await admin.write("moderation.restore", { kind: "ad", id: "ad-30", reason: "A imagem não é íntima" });
+  expect(await changed()).toBeUndefined();
+  await admin.write("reports.close", { ...content, state: "visible", reports: [submissionId], reason: "Nada encontrado" });
+  expect(await isPhotoPreserved(database, "ads/0.png")).toBe(false);
+});

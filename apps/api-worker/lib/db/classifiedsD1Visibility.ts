@@ -5,7 +5,7 @@ import { identifier, type D1Statements } from "./classifiedsD1Statements";
 export type Filter = { where: string[]; bindings: (string | number)[] };
 
 const withoutOwnHide = "json_type(body, '$.moderation') IS NULL";
-const withoutDecidedHide = `(${withoutOwnHide} OR json_type(body, '$.moderation.preventive') = 'true')`;
+const ownHides = { none: withoutOwnHide, precaution: "json_type(body, '$.moderation.preventive') = 'true'" };
 /** INDEXED BY fails the statement instead of silently scanning every profile. */
 export const publiclyVisibleAd = `${withoutOwnHide} AND (profile_id IS NULL OR profile_id NOT IN (
   SELECT id FROM classifieds_records INDEXED BY classifieds_hidden_profile WHERE kind = 'profile' AND json_type(body, '$.moderation') IS NOT NULL
@@ -17,7 +17,7 @@ const administrativeHistory = `json_type(body, '$.createdAt') IS NOT NULL AND (n
   AND coalesce(json_extract(body, '$.actorId'), '') <> '${syntheticJourneyActorId}'`;
 
 function addVisibilityFilters(filter: Filter, query: RecordQuery) {
-  if (query.id !== undefined || query.publiclyVisible || query.withoutDecidedHide) {
+  if (query.id !== undefined || query.publiclyVisible || query.ownHide) {
     if (query.kind !== "ad") throw new TypeError("Filtro de anúncio inválido.");
   }
   if (query.id !== undefined) {
@@ -25,7 +25,7 @@ function addVisibilityFilters(filter: Filter, query: RecordQuery) {
     filter.bindings.push(identifier(query.id));
   }
   if (query.publiclyVisible) filter.where.push(publiclyVisibleAd);
-  if (query.withoutDecidedHide) filter.where.push(withoutDecidedHide);
+  if (query.ownHide) filter.where.push(ownHides[query.ownHide]);
 }
 
 function addHistoryFilter(filter: Filter, query: RecordQuery) {

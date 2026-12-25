@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import { AuthContext } from "@/features/authentication/AuthContext";
@@ -61,6 +61,31 @@ test("a choice about a draft that another tab replaced changes nothing", async (
   keep({ ...bakery, id: "garage", title: "Oficina" });
   await press("Começar a página de Ateliê");
   expect(kept()).toMatchObject({ id: "garage", title: "Oficina" });
+});
+
+test("a draft that another tab published asks again, now about its photo", async () => {
+  keep(bakery);
+  openAfterTyping("Ateliê");
+  keep({ ...kept(), ...bakeryWithPhotoLeft });
+  await press("Começar a página de Ateliê");
+  expect(await screen.findByRole("heading", { name: "Falta enviar a foto de Padaria" })).toBeVisible();
+  expect(kept()).toMatchObject(bakeryWithPhotoLeft);
+});
+
+test("when the photo arrives from another tab, the new page starts with the typed name", async () => {
+  keep(bakeryWithPhotoLeft);
+  openAfterTyping("Ateliê");
+  window.localStorage.clear();
+  await act(async () => void window.dispatchEvent(new StorageEvent("storage", { key: draftKey, newValue: null })));
+  expect(await screen.findByLabelText("Qual é o nome do seu negócio, ou o seu?")).toHaveValue("Ateliê");
+  expect(kept().id).not.toBe("bakery");
+});
+
+test.each([["Pa", "Continuar a página de Pa"], ["", "Continuar a página anterior"]])("a kept name cut to “%s” still asks before anything changes", (title, goOn) => {
+  keep({ ...bakery, title });
+  openAfterTyping("Ateliê");
+  expect(screen.getByRole("button", { name: goOn })).toBeVisible();
+  expect(kept()).toMatchObject({ id: "bakery", title, description: "Pães" });
 });
 
 test.each([

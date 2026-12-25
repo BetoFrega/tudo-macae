@@ -18,7 +18,7 @@ import { useLostFocus } from "./useLostFocus";
 import { PreviewQuestions, stepFocusId } from "./PreviewQuestions";
 import { openStep, usePreviewStep, type PreviewStep } from "./previewStep";
 import { ReadyPage } from "./ReadyPage";
-import { WhichPage } from "./WhichPage";
+import { useNameThatOutlivesTheChoice, WhichPage } from "./WhichPage";
 
 type PreviewStore = ReturnType<typeof useNewPageDraft>;
 type ReportedStep = "started" | "ready_viewed" | "publish_followed";
@@ -49,6 +49,7 @@ export function BusinessPagePreview({ origin, surface }: { origin: string; surfa
   const store = useNewPageDraft();
   const step = usePreviewStep({ named: isNamed(store.answer.title), ready: store.draft?.ready ?? false });
   const publication = usePublicationToShow(store.draft);
+  useNameThatOutlivesTheChoice(store);
   const undecided = store.draft?.otherTitle;
   const container = useRef<HTMLDivElement>(null);
   const lostFocus = useLostFocus(container);

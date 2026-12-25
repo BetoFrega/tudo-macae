@@ -42,7 +42,7 @@ const sameName = (one: string, other: string) => one.trim().toLocaleLowerCase("p
 export function nameNewPage(typed: string) {
   const kept = readPageDraft<NewPageDraft>(draftKey);
   const { title, description, phone, photo } = answersOf(kept);
-  const free = !kept?.published && (!isNamed(title) || (!description && !phone && !photo));
+  const free = !kept?.published && !description && !phone && !photo;
   const named = free ? { title: typed, otherTitle: undefined } : { otherTitle: sameName(title, typed) ? undefined : typed };
   changePageDraft<NewPageDraft>(draftKey, named, stampOf);
 }
@@ -62,10 +62,10 @@ export function useNewPageDraft() {
       window.removeEventListener("focus", eraseIfExpired);
     };
   }, []);
-  /** Another tab may have changed the draft that the person decided about. */
+  /** The person decided about the draft as it was shown. If another tab changed anything in it, such as publishing it, they decide again. */
   function decide(decision: (kept: NewPageDraft) => void) {
     const kept = store.latest();
-    if (kept && kept.id === store.draft?.id && kept.otherTitle === store.draft?.otherTitle) decision(kept);
+    if (kept && JSON.stringify(kept) === JSON.stringify(store.draft)) decision(kept);
     else store.refresh();
   }
   return {

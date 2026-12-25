@@ -1,4 +1,6 @@
 import type { MailDelivery } from "./lib/afterResponse";
+import { failureEventName, failureRoute, hasOwnFailureSignal } from "./lib/requestFailures";
+import { whatsappWebhookPath } from "./lib/whatsappWebhook";
 import { eventOrigin } from "./lib/eventOrigin";
 import { createProductionClassifiedsDependencies } from "./production";
 import { PhotoObjectUnavailable } from "@tudomacae/classifieds-photos";
@@ -113,25 +115,6 @@ function failedResponse(error: unknown, { state, classifiedsRequest, pathname }:
   return Response.json({ error: message }, { status: 503 });
 }
 
-function failureEventName(failureCategory: string | undefined, classifiedsRequest: boolean, pathname: string) {
-  if (failureCategory === "email_delivery") return "authentication.email.delivery_failed";
-  if (mediaFailureRoute(pathname)) return "media.request.unavailable";
-  if (blogFailureRoute(pathname)) return "blog.request.unavailable";
-  if (blogPublicFailureRoute(pathname)) return "blog.public.unavailable";
-  return classifiedsRequest ? "classifieds.request.unavailable" : "authentication.request.unavailable";
-}
-
-/** Classifieds, Media, Blog and public Blog failures are their own signals, never authentication diagnostics. */
-const hasOwnFailureSignal = (pathname: string, classifiedsRequest: boolean) => classifiedsRequest || !!mediaFailureRoute(pathname) || !!blogFailureRoute(pathname) || !!blogPublicFailureRoute(pathname);
-
-function failureRoute(pathname: string) {
-  const mediaRoute = mediaFailureRoute(pathname) ?? blogFailureRoute(pathname) ?? blogPublicFailureRoute(pathname);
-  if (mediaRoute) return mediaRoute;
-  if (isClassifiedsCanonicalRoute(pathname)) return "/api/classifieds/canonical/:target";
-  if (isClassifiedsPhotoRoute(pathname)) return "/api/classifieds/photos/:operation";
-  return pathname.startsWith("/api/trpc/") ? "/api/trpc/:procedure" : "/api/auth/:operation";
-}
-
 const mediaFailureFields = ({ operation, mediaOperationId }: RequestState) =>
   ({ ...(operation ? { operation } : {}), ...(mediaOperationId ? { operationId: mediaOperationId } : {}) });
 const classifiedsFailureFields = ({ failureCause, operation, photoOperationId }: RequestState) =>
@@ -178,7 +161,9 @@ function finalizeResponse(response: Response, context: RequestContext) {
   if (failed)
     diagnostics.fail(state.failureCategory === "email_delivery" ? "email_delivery" : "dependency", response.status, undefined, state.dependencyFailure);
   else diagnostics.complete(response.status);
-  if (context.silenced && failed) logUnobservedFailure(context, response.status);
+  // The webhook logs its own 503; only a failure around it, which sets a category, is still unobserved.
+  const reported = context.pathname === whatsappWebhookPath && !state.failureCategory;
+  if (context.silenced && failed && !reported) logUnobservedFailure(context, response.status);
   setProtocolHeaders(response, context);
   return response;
 }
@@ -216,6 +201,7 @@ export function createApiWorker(dependencies: WorkerDependencies = {}) {
         ...(dependencies.classifiedsPhotos ? { classifiedsPhotos: (environment: Env) => dependencies.classifiedsPhotos!(environment, { requestId }) } : {}),
         diagnostics,
         verifyRuntimeIdentity,
+        correlationId: state.correlationId,
         ...backgroundWork(execution),
         offerEvents: dependencies.offerEvents ?? ((environment: Env) => createOfferEvents({
           projectToken: environment.POSTHOG_PROJECT_TOKEN, environment: environment.WORKERS_ENVIRONMENT, release: environment.CF_VERSION_METADATA?.id,

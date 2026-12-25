@@ -1,14 +1,20 @@
 import type { AdvertiserIdentityType } from "@tudomacae/advertiser-identity/model";
+import type { WhatsappClaimReviewReason, WhatsappClaimSuspension } from "@tudomacae/advertiser-identity/businessClaimWhatsapp";
 
 /**
- * New Classifieds supply, recorded after its write commits; `actorId` is the account `uid` that acted.
+ * New Classifieds supply and the claims that lead to it, recorded after each write commits; `actorId` is the account `uid` that acted.
  * `internalActor` marks an admin or editor account: the events carry no person profile, so
  * PostHog's internal-user filter can only exclude them through this event property.
  */
 export type OfferEvent = { actorId: string; identityType?: AdvertiserIdentityType; internalActor?: boolean } & (
   | { name: "ad_published"; adId: string; categoryId: string; subcategoryId: string }
   | { name: "advertiser_identity_created"; identityId: string }
-  | { name: "business_claimed"; identityId: string }
+  | { name: "business_claimed"; identityId: string; method: "review" | "whatsapp" }
+  | { name: "business_claim_whatsapp_started"; identityId: string }
+  /** A conflict stopped the automatic transfer. */
+  | { name: "business_claim_whatsapp_suspended"; identityId: string; reason: WhatsappClaimSuspension }
+  /** A person who could have used the WhatsApp path sent a request for review instead. */
+  | { name: "business_claim_review_requested"; identityId: string; reason: WhatsappClaimReviewReason }
   | { name: "business_referral_attributed"; identityId: string; referrerId: string }
 );
 
@@ -18,7 +24,10 @@ function eventProperties(event: OfferEvent) {
   const common = { ...(event.identityType ? { identity_type: event.identityType } : {}), ...(event.internalActor ? { internal_actor: true } : {}) };
   return event.name === "ad_published"
     ? { ad_id: event.adId, category_id: event.categoryId, subcategory_id: event.subcategoryId, ...common }
-    : { identity_id: event.identityId, ...(event.name === "business_referral_attributed" ? { referrer_id: event.referrerId } : {}), ...common };
+    : {
+        identity_id: event.identityId, ...("referrerId" in event ? { referrer_id: event.referrerId } : {}),
+        ...("method" in event ? { claim_method: event.method } : {}), ...("reason" in event ? { reason: event.reason } : {}), ...common,
+      };
 }
 
 /**
@@ -66,4 +75,10 @@ export function createOfferEvents(dependencies: {
     }, () => reportFailure(event));
     dependencies.waitUntil(delivery);
   };
+}
+
+/** Marks the events of admin and editor accounts, which PostHog's internal-user filter excludes. */
+export function actorOfferEvents(actor: { admin: boolean; editor: boolean } | undefined, record: ((event: OfferEvent) => void) | undefined) {
+  const internal = actor?.admin === true || actor?.editor === true ? { internalActor: true } : {};
+  return (event: OfferEvent) => record?.({ ...event, ...internal });
 }

@@ -6,7 +6,7 @@ import { Button } from "@tudomacae/react-primitives/button";
 import { Input } from "@tudomacae/react-primitives/input";
 import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
-import posthog from "posthog-js";
+import posthog from "@/integrations/analytics/posthog";
 import { useEffect, useEffectEvent, useRef, type FormEvent } from "react";
 import { muralHref } from "./muralSelection";
 

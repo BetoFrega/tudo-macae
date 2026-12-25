@@ -26,10 +26,8 @@ export const renderProvider = () =>
 
 export function SignInProbe({
   action = "login",
-  method = "email-password",
 }: {
   action?: "login" | "register";
-  method?: "email-password";
 }) {
   const { login: signIn, user, isEditor } = useAuth();
   const [result, setResult] = useState<string>();
@@ -39,9 +37,9 @@ export function SignInProbe({
         type="button"
         onClick={async () => {
           const response = await signIn({
-            method,
             action,
-            data: { email: "a@example.com", password: "x" },
+            email: "a@example.com",
+            password: "x",
           });
           setResult(response.success ? "sucesso" : response.error);
         }}

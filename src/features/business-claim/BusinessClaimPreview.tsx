@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import posthog from "posthog-js";
+import posthog from "@/integrations/analytics/posthog";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { businessClaimPreviewEvent } from "@tudomacae/advertiser-identity/businessAnalytics";
 import { businessClaimPath, type ResolvedBusinessActivity } from "@tudomacae/advertiser-identity/businessPresentation";

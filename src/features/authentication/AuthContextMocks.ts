@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 // `vi.hoisted` results cannot be exported directly.
 export const { capture, clearSessionCookie, identify, loginWithPasswordRequest, readBrowserSession, readBrowserSessionAfterMutation, refresh, register } = mocks;
 
-vi.mock("posthog-js", () => ({ default: {
+vi.mock("@/integrations/analytics/posthog", () => ({ default: {
   identify: mocks.identify, capture: mocks.capture, reset: vi.fn(),
   get_property: vi.fn(), getSessionProperty: vi.fn(),
 } }));

@@ -66,6 +66,12 @@ const editorialDatabaseId = process.env.EDITORIAL_D1_ID;
 // D1 ids are UUIDs, so letter case never distinguishes two databases.
 if (editorialDatabaseId && (!/^[a-f\d-]{36}$/i.test(editorialDatabaseId) || [databaseId, classifiedsDatabaseId].some(id => id?.toLowerCase() === editorialDatabaseId.toLowerCase())))
   throw new Error("EDITORIAL_D1_ID must be a distinct D1 id");
+const whatsappSettings = { WHATSAPP_PHONE_NUMBER_ID: /^\d{1,32}$/, WHATSAPP_RECEIVER_NUMBER: /^55\d{10,11}$/ };
+for (const [name, pattern] of Object.entries(whatsappSettings)) {
+  const value = process.env[name] || configuration.vars[name];
+  if (value && !pattern.test(value)) throw new Error(`${name} must hold only digits; the number starts with 55`);
+  configuration.vars[name] = value;
+}
 const databases = { AUTHENTICATION_DB: [databaseId, "authentication", "migrations"], CLASSIFIEDS_DB: [classifiedsDatabaseId, "classifieds", "migrations-classifieds"],
   ...(editorialDatabaseId ? { EDITORIAL_DB: [editorialDatabaseId, "editorial", "migrations-editorial"] } : {}) };
 // Without EDITORIAL_D1_ID the Worker deploys without Media, which then answers 404.

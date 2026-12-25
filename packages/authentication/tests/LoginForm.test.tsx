@@ -69,7 +69,7 @@ test("registration requires accepting the terms before creating the account", as
 
   await user.click(screen.getByRole("checkbox", { name: /Termos de Uso/ }));
   await user.click(screen.getByRole("button", { name: "Criar conta" }));
-  expect(login).toHaveBeenCalledExactlyOnceWith({ method: "email-password", action: "register", data: { email: "ana@example.com", password: "safe-fixture-password", challengeToken: undefined } });
+  expect(login).toHaveBeenCalledExactlyOnceWith({ action: "register", email: "ana@example.com", password: "safe-fixture-password", challengeToken: undefined });
   expect(onSuccess).toHaveBeenCalledOnce();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });

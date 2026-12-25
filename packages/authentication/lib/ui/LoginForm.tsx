@@ -34,11 +34,7 @@ export function LoginForm({
     setLoading(true);
 
     try {
-      const result = await login({
-        method: "email-password",
-        action: "login",
-        data: { email, password, challengeToken },
-      });
+      const result = await login({ action: "login", email, password, challengeToken });
       if (!result.success) {
         renew();
         setError(result.error ?? "Não foi possível entrar. Tente novamente.");

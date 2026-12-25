@@ -3,7 +3,7 @@
 import { businessMuralFilteredEvent } from "@tudomacae/advertiser-identity/businessAnalytics";
 import type { MuralSelection } from "@tudomacae/advertiser-identity/businessMural";
 import Link from "next/link";
-import posthog from "posthog-js";
+import posthog from "@/integrations/analytics/posthog";
 import { useEffect, useRef } from "react";
 import { waitForTypedSearch } from "./choiceAfterSearch";
 import { muralHref } from "./muralSelection";

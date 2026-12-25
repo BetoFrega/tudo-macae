@@ -25,7 +25,7 @@ vi.mock("next/link", () => ({
     </a>
   ),
 }));
-vi.mock("posthog-js", () => ({ default: { capture: vi.fn() } }));
+vi.mock("@/integrations/analytics/posthog", () => ({ default: { capture: vi.fn() } }));
 
 beforeEach(() => vi.stubGlobal("matchMedia", () => ({ matches: false })));
 afterEach(() => {

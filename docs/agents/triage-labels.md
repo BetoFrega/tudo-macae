@@ -31,7 +31,8 @@ Product engineering starts an issue that carries both `enhancement` and
 
 - the problem, who has it and the evidence;
 - the expected outcome for that person;
-- acceptance criteria that can be checked on screen or in the data;
+- acceptance criteria that can be checked on screen or in the data, each following
+  [Origin of requirements](#origin-of-requirements);
 - what is out of scope;
 - the success measure and its expected value;
 - a link to Beto Frega's decision, when the issue falls under an exception below;
@@ -46,6 +47,31 @@ Product engineering adds the model recommendation required by
 [Executable Tickets](executable-tickets.md). It returns an incomplete issue with a
 comment naming the gap and replaces `ready-for-agent` with `needs-info`. The product
 manager completes the body and restores `ready-for-agent`.
+
+### Origin of requirements
+
+A requirement nobody asked for delays the delivery and spends Beto Frega's time. Every
+acceptance criterion or activation condition that demands a manual step, a person's
+check or a specific tool or device links its origin: a repository guide, a decision by
+Beto Frega or a law. This covers the product manager's issues and the conditions
+product engineering adds while building, in pull requests, follow-up issues and flag
+checklists.
+
+Before starting an issue, and before adding a condition, compare each one with the
+guides for its subject and with his recorded decisions. A requirement that contradicts
+them, or a manual step without an origin, does not hold the delivery:
+
+- before work starts, return the issue with `needs-info` and ask where the requirement
+  came from;
+- after work starts, ask in a comment and keep delivering without it;
+- when the condition is ours, remove it.
+
+A verified defect can still hold activation: link its issue.
+
+Verify an accessibility criterion, such as "works with a screen reader", through the
+[verification matrix](../../ACCESSIBILITY.md#verification-matrix). Automated checks are
+the default evidence; record what they covered and the gaps. A missing manual
+inspection alone does not hold the delivery.
 
 ### Origin check
 

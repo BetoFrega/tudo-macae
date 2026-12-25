@@ -5,7 +5,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import AdminError from "./error";
 
 const capture = vi.hoisted(() => vi.fn());
-vi.mock("posthog-js", () => ({ default: { capture } }));
+vi.mock("@/integrations/analytics/posthog", () => ({ default: { capture } }));
 beforeEach(() => capture.mockReset());
 
 test("reports a private client render failure once and keeps retry available", () => {

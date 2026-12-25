@@ -55,7 +55,7 @@ interface SelectedAdvertiserProps {
 function SelectedAdvertiser({ profile, announceSelection, editProfileHref, onEditProfile }: SelectedAdvertiserProps) {
   const contactSummary = selectedContactSummary(profile);
   return (
-    <div className="space-y-3 rounded-lg border p-4">
+    <div className="space-y-3 rounded-lg border p-[min(1rem,16px)]">
       {announceSelection && (
         <p
           id="selected-advertiser-contact"

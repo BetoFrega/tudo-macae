@@ -4,6 +4,8 @@ import { expect, test } from "../_helpers/fixtures/readonly-category-test";
 import { click, waitForHydration } from "../_helpers/click";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 import { loginUser } from "../_helpers/auth/helpers/authentication";
+import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
+import { expectNothingCut } from "../_helpers/expectNothingCut";
 import { makePng } from "../../_helpers/makePng";
 import { CreateAdPage } from "../_helpers/ads/POMs/CreateAdPage";
 
@@ -62,6 +64,15 @@ test("visitante deslogado publica anúncio registrando-se no modal", async ({
     await expect(
       pageObject(page).getByRole("heading", { name: "Entre na sua conta" }).filter({ visible: true }),
     ).toBeVisible();
+  });
+
+  await test.step("Fechar o modal mostra inteiro o botão que o reabre", async () => {
+    await page.keyboard.press("Escape");
+    const signIn = pageObject(page).getByRole("button", { name: "Entrar ou criar conta", exact: true });
+    await expect(signIn).toBeVisible();
+    await expectEnlargedTextFits(page, [320, 390], () => expectNothingCut(signIn));
+    await click(signIn);
+    await expect(pageObject(page).getByRole("heading", { name: "Entre na sua conta" })).toBeVisible();
   });
 
   await test.step("Cadastrar mantém a publicação pendente sem perfil automático", async () => {

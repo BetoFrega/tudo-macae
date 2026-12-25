@@ -10,7 +10,7 @@ const profile = { id: "oficina", title: "Oficina", description: "Conserto", cont
 const readiness = vi.hoisted(() => ({ current: { business: null as null | { id: string; title: string }, missing: [] as string[] } }));
 
 vi.mock("next/server", () => ({ connection: async () => {} }));
-vi.mock("next/navigation", () => ({ notFound: vi.fn(), useRouter: () => ({}) }));
+vi.mock("next/navigation", () => ({ notFound: vi.fn() }));
 vi.mock("@/features/advertiser-profile/actions/getAdvertiserProfile", () => ({ getAdvertiserProfile: async () => profile }));
 vi.mock("@/features/advertiser-profile/actions/getUserAdvertiserProfiles", () => ({ getUserAdvertiserProfiles: async () => [profile], getTrashedAdvertiserProfiles: async () => [] }));
 vi.mock("@/features/advertiser-profile/components/ProfileTrashControls", () => ({ TrashProfileButton: () => null, RestoreProfileButton: () => null }));

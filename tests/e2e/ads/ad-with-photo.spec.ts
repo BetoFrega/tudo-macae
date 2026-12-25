@@ -1,5 +1,8 @@
+import type { Page } from "@playwright/test";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { expect, test } from "../_helpers/fixtures/readonly-category-test";
+import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
+import { expectNothingCut } from "../_helpers/expectNothingCut";
 import { makePng } from "../../_helpers/makePng";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 
@@ -30,7 +33,12 @@ test.describe("Anúncio com foto", () => {
     await header.clickCreateAd();
 
     await test.step("Publicar o anúncio com uma foto", async () => {
+      const releaseConversion = await holdPhotoConversion(page);
       await createAdPage.choosePhoto("bicicleta.png", "image/png", SMALL_PNG);
+      const processing = pageObject(page).getByRole("button", { name: "Processando foto...", exact: true });
+      await expect(processing).toBeVisible();
+      await expectEnlargedTextFits(page, [320, 390], () => expectNothingCut(processing));
+      await releaseConversion();
       await expect(createAdPage.photoCounter).toHaveText("1/3");
       await createAdPage.photoTitleField().fill(photoTitle);
 
@@ -76,6 +84,7 @@ test.describe("Anúncio com foto", () => {
       await editAdPage.choosePhoto("lateral.png", "image/png", SMALL_PNG);
       await expect(editAdPage.photoCounter).toHaveText("2/3");
       await editAdPage.photoTitleField(1).fill(secondPhotoTitle);
+      await expectEnlargedTextFits(page, [320, 390], () => expectNothingCut(editAdPage.photoTitleField(1)));
 
       await editAdPage.fillAdText(editedText);
       await editAdPage.saveChanges();
@@ -102,3 +111,19 @@ test.describe("Anúncio com foto", () => {
     });
   });
 });
+
+/** Keeps the browser's image conversion pending until the returned function runs. */
+async function holdPhotoConversion(page: Page) {
+  const release = await page.evaluateHandle(() => {
+    const convert = HTMLCanvasElement.prototype.toBlob;
+    const held: (() => void)[] = [];
+    HTMLCanvasElement.prototype.toBlob = function (...options) {
+      held.push(() => convert.apply(this, options));
+    };
+    return () => {
+      HTMLCanvasElement.prototype.toBlob = convert;
+      held.forEach(run => run());
+    };
+  });
+  return () => release.evaluate(run => run());
+}

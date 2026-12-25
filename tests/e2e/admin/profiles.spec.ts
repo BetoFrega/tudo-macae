@@ -133,6 +133,7 @@ test.describe("Admin Advertiser Profiles", () => {
       await adminProfilesPage.goto();
       await click(adminProfilesPage.getEditButton(adProfileFixture.title));
       await expect(adminProfilesPage.editPageHeading).toBeVisible();
+      await expectEnlargedTextFits(page, [320, 390]);
 
       await adminProfilesPage.titleInput.clear();
       await adminProfilesPage.titleInput.fill(updatedTitle);

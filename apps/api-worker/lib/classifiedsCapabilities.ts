@@ -40,18 +40,11 @@ import { createClassifiedsBusinessCatalogStore, readBusinessCatalogSnapshot } fr
 import { createClassifiedsBusinessReferrals } from "./db/classifiedsBusinessReferrals";
 import { createClassifiedsFavorites } from "./classifiedsFavorites";
 import { sha256 as digest } from "./sha256";
+import { area, businessByName, businessList, businessPreview, ownedIds, reference } from "./classifiedsReadInputs";
 
 /** `mcp` marks an administrator acting through the OAuth-protected MCP endpoint. */
 export type ClassifiedsChannel = "administration" | "mcp";
 export type ClassifiedsActor = { uid: string; admin: boolean; editor: boolean; email?: string; emailVerified?: boolean; channel: ClassifiedsChannel };
-const reference = z.object({ id: z.string().min(1) });
-const area = z.object({ categoryId: z.string().min(1), subcategoryId: z.string().min(1), civilDate: z.string().optional() });
-const businessList = z.object({
-  namePrefix: z.string().max(100).optional(), categoryId: z.string().min(1).optional(), cursor: z.string().max(4096).optional(), limit: z.number().int().optional(),
-  activityArea: z.object({ categoryId: z.string().min(1), subcategoryId: z.string().min(1) }).optional(),
-});
-const businessPreview = z.object({ categoryId: z.string(), civilDate: z.string() });
-const ownedIds = z.object({ ids: z.array(z.string().min(1).max(128)).max(100) });
 const fields = z.record(z.string(), z.unknown());
 const icons = new Set(supportedIcons);
 
@@ -168,6 +161,10 @@ export function createClassifiedsCapabilities(dependencies: {
     "business.preview": (input) => {
       const query = businessPreview.parse(input);
       return snapshot(read => read.previewCategory(query));
+    },
+    "business.claimableByName": (input) => {
+      const query = businessByName.parse(input);
+      return snapshot(read => read.findClaimableByName(query));
     },
     "business.areas": () => snapshot(read => read.listRepresentedActivityAreas()),
     "business.assessOwned": async input => business.assessMany(await ownedProfiles(input)),

@@ -4,7 +4,7 @@ import { createClassifiedsClient } from "@tudomacae/classifieds-client/client";
 import type { ClassifiedsReadOperation, ClassifiedsWriteOperation } from "@tudomacae/classifieds-client/protocol";
 
 /** These travel without the session, so the Worker cannot tie them to an account. */
-const sessionless: readonly string[] = ["reports.submitAnonymous", "categories.catalog", "categories.list", "subcategories.list", "subcategories.resolve", "profiles.public", "profiles.area", "ads.forProfile", "ads.read", "ads.page", "ads.sitemap", "business.read", "business.list", "business.sitemap", "business.preview", "business.areas", "business.referralPartners", "offerings.public", "offerings.available", "claims.contestable"];
+const sessionless: readonly string[] = ["reports.submitAnonymous", "categories.catalog", "categories.list", "subcategories.list", "subcategories.resolve", "profiles.public", "profiles.area", "ads.forProfile", "ads.read", "ads.page", "ads.sitemap", "business.read", "business.list", "business.sitemap", "business.preview", "business.areas", "business.claimableByName", "business.referralPartners", "offerings.public", "offerings.available", "claims.contestable"];
 
 async function credentialFor(operation: string) {
   if (!sessionless.includes(operation)) return { session: (await cookies()).get("session")?.value };

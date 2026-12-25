@@ -33,7 +33,7 @@ export function AdvertiserProfileAside({ profile, business, adId, sourcePath, Li
         <h2 className="text-lg font-semibold">Quem anuncia</h2>
       </CardHeader>
       <CardContent className="space-y-6">
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           <IdentityAvatar
             Image={Image}
             src={profile.photoURL}
@@ -41,10 +41,14 @@ export function AdvertiserProfileAside({ profile, business, adId, sourcePath, Li
             width={64}
             height={64}
             imageClassName="aspect-square size-full object-cover"
-            className="size-16 border-2 border-background shadow-sm"
-            fallback={<User className="size-8 text-muted-foreground" />}
+            className="
+              size-[min(4rem,64px)] border-2 border-background shadow-sm
+            "
+            fallback={(
+              <User className="size-[min(2rem,32px)] text-muted-foreground" />
+            )}
           />
-          <div>
+          <div className="min-w-0 flex-1 basis-20 wrap-anywhere">
             <h3 className="text-lg font-semibold">{title}</h3>
             {profile.description && (
               <p className="line-clamp-2 text-sm text-muted-foreground">
@@ -67,7 +71,7 @@ export function AdvertiserProfileAside({ profile, business, adId, sourcePath, Li
 
         {business && (
           <Link href={businessCanonicalPath(business)} className="block">
-            <Button variant="outline" className="w-full">
+            <Button variant="outline" wrap className="w-full">
               Ver página do anunciante
             </Button>
           </Link>

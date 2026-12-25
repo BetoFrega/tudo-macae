@@ -54,7 +54,7 @@ test("a lost response retries the same photo intent, while another file gets a n
     .mockResolvedValueOnce({ success: true, photoURL: "/photo" })
     .mockResolvedValueOnce({ success: true, photoURL: "/other-photo" });
   const customWrapper = ({ children }: { children: React.ReactNode }) => (
-    <IdentityProvider integrations={{ Link: props => <a {...props} />, Image: props => <span role="img" aria-label={props.alt} />, origin: "https://www.test", capture() {}, readBusinesses: async () => ({ items: [] }), readPublicOfferings: async () => null, uploadPhoto }}>{children}</IdentityProvider>
+    <IdentityProvider integrations={{ Link: props => <a {...props} />, Image: props => <span role="img" aria-label={props.alt} />, origin: "https://www.test", capture() {}, readBusinesses: async () => ({ items: [] }), readClaimableBusinesses: async () => [], readPublicOfferings: async () => null, uploadPhoto }}>{children}</IdentityProvider>
   );
   const { result } = renderHook(() => useProfilePhoto(), { wrapper: customWrapper });
   const first = new File(["first"], "photo.webp", { type: "image/webp" });
@@ -76,7 +76,7 @@ test("a terminal refusal drops the file and its intent so the next upload needs 
     .mockResolvedValueOnce({ success: false, error: "Este envio não pode mais ser confirmado.", reason: "invalid_photo" })
     .mockResolvedValueOnce({ success: true, photoURL: "/photo" });
   const customWrapper = ({ children }: { children: React.ReactNode }) => (
-    <IdentityProvider integrations={{ Link: props => <a {...props} />, Image: props => <span role="img" aria-label={props.alt} />, origin: "https://www.test", capture() {}, readBusinesses: async () => ({ items: [] }), readPublicOfferings: async () => null, uploadPhoto }}>{children}</IdentityProvider>
+    <IdentityProvider integrations={{ Link: props => <a {...props} />, Image: props => <span role="img" aria-label={props.alt} />, origin: "https://www.test", capture() {}, readBusinesses: async () => ({ items: [] }), readClaimableBusinesses: async () => [], readPublicOfferings: async () => null, uploadPhoto }}>{children}</IdentityProvider>
   );
   const { result } = renderHook(() => useProfilePhoto("https://example.com/original.webp"), { wrapper: customWrapper });
   const file = new File(["photo"], "photo.webp", { type: "image/webp" });
@@ -95,7 +95,7 @@ function wrapper({ children }: { children: React.ReactNode }) {
   const integrations: IdentityIntegrations = {
     Link: props => <a {...props} />, Image: props => <span role="img" aria-label={props.alt} />,
     origin: "https://www.tudomacae.com.br", capture() {},
-    readBusinesses: async () => ({ items: [] }), readPublicOfferings: async () => null,
+    readBusinesses: async () => ({ items: [] }), readClaimableBusinesses: async () => [], readPublicOfferings: async () => null,
     uploadPhoto: async () => ({ success: false, error: "Unused upload" }),
   };
   return <IdentityProvider integrations={integrations}>{children}</IdentityProvider>;

@@ -4,11 +4,11 @@ import { CardDescription, CardHeader } from "@tudomacae/react-primitives/card";
 export function AdFormHeader({ isEditing }: { isEditing: boolean }) {
   return (
     <CardHeader className="
-      gap-4 border-b px-5 py-6
+      gap-4 border-b px-[min(1.25rem,20px)] py-6
       sm:p-8
     "
     >
-      <div className="flex items-start gap-4">
+      <div className="flex flex-wrap items-start gap-4">
         <div className="
           mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-xl
           bg-primary text-primary-foreground shadow-sm
@@ -16,7 +16,7 @@ export function AdFormHeader({ isEditing }: { isEditing: boolean }) {
         >
           <Megaphone className="size-5" aria-hidden="true" />
         </div>
-        <div className="space-y-2">
+        <div className="flex-1 basis-40 space-y-2">
           <h1 className="
             text-2xl/tight font-bold tracking-tight
             sm:text-3xl

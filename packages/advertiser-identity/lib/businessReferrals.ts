@@ -44,15 +44,23 @@ function hasWhatsappContact(profile: AdvertiserProfileData) {
   return profile.contacts?.some(contact => contact.isWhatsapp) ?? false;
 }
 
+/** A referred Profile with the version of the record it was read from. */
+export interface ReferredBusiness { profile: AdvertiserProfileData; version: string }
+
 export interface BusinessReferralStore {
   /** Profiles whose `referredBy` names this Business. */
-  referredBusinesses(referrerId: string): Promise<AdvertiserProfileData[]>;
+  referredBusinesses(referrerId: string): Promise<ReferredBusiness[]>;
+  /** The Profile as stored now, or null once it is gone. */
+  referredBusiness(id: string): Promise<ReferredBusiness | null>;
   /** Whether the Profile has at least one published, active Ad. */
   hasPublishedAd(profileId: string): Promise<boolean>;
   /** Ids of this Business's referred profiles that have a published, active Ad, read in one batch whatever the referral count. */
   referredWithPublishedAd(referrerId: string): Promise<ReadonlySet<string>>;
-  /** Records each referral not yet credited and keeps the first `creditedAt` of the others; then counts this Business's credited referrals. */
-  credit(input: { referrerId: string; referredIds: string[]; creditedAt: number }): Promise<number>;
+  /**
+   * Records each referral not yet credited whose Profile still has the given version, and keeps the
+   * first `creditedAt` of the others; then counts this Business's credited referrals.
+   */
+  credit(input: { referrerId: string; referred: Array<{ id: string; version: string }>; creditedAt: number }): Promise<number>;
   /** Points this Business spent in the points store, summed over every spend still recorded. */
   spentPoints(businessId: string): Promise<number>;
 }
@@ -75,6 +83,18 @@ export interface BusinessReferralProgress {
 
 export function createBusinessReferralProgress(dependencies: { store: BusinessReferralStore; now(): number }) {
   const { store } = dependencies;
+  /**
+   * A credit is permanent, so WhatsApp and the Ad must hold at the same moment. The Ads are read after
+   * the Profiles, and credit() skips a Profile whose version changed since: an unchanged Profile had
+   * its WhatsApp when the Ads were read. Reading the two in parallel, or crediting without the version,
+   * could credit a referral that was never valid.
+   */
+  async function validNow(referrerId: string, referred: ReferredBusiness[]) {
+    const withWhatsapp = referred.filter(({ profile }) => hasWhatsappContact(profile));
+    if (!withWhatsapp.length) return [];
+    const withPublishedAd = await store.referredWithPublishedAd(referrerId);
+    return withWhatsapp.filter(({ profile }) => withPublishedAd.has(profile.id)).map(({ profile, version }) => ({ id: profile.id, version }));
+  }
   return {
     /**
      * Callers pass only identities the requesting account owns. Personal identities take part like
@@ -86,14 +106,12 @@ export function createBusinessReferralProgress(dependencies: { store: BusinessRe
      */
     async assess(businesses: AdvertiserProfileData[]): Promise<BusinessReferralProgress[]> {
       return Promise.all(businesses.map(async (business) => {
-        const [hasPublishedAd, referred, withPublishedAd, spent] = await Promise.all([
+        const [hasPublishedAd, valid, spent] = await Promise.all([
           store.hasPublishedAd(business.id),
-          store.referredBusinesses(business.id),
-          store.referredWithPublishedAd(business.id),
+          validNow(business.id, await store.referredBusinesses(business.id)),
           store.spentPoints(business.id),
         ]);
-        const referredIds = referred.filter(profile => hasWhatsappContact(profile) && withPublishedAd.has(profile.id)).map(profile => profile.id);
-        const validReferrals = await store.credit({ referrerId: business.id, referredIds, creditedAt: dependencies.now() });
+        const validReferrals = await store.credit({ referrerId: business.id, referred: valid, creditedAt: dependencies.now() });
         const points = pointsPerReferral * (validReferrals + (business.referredBy ? 1 : 0));
         return {
           businessId: business.id,
@@ -112,10 +130,11 @@ export function createBusinessReferralProgress(dependencies: { store: BusinessRe
      * before the referred Business pauses again.
      */
     async creditReferrers(referred: AdvertiserProfileData[]): Promise<void> {
-      await Promise.all(referred.filter(profile => profile.referredBy && hasWhatsappContact(profile)).map(async (profile) => {
-        // The same publicly visible Ad test as assess(), because a credit is permanent.
-        if ((await store.referredWithPublishedAd(profile.referredBy!)).has(profile.id))
-          await store.credit({ referrerId: profile.referredBy!, referredIds: [profile.id], creditedAt: dependencies.now() });
+      await Promise.all(referred.filter(profile => profile.referredBy).map(async ({ id, referredBy }) => {
+        const stored = await store.referredBusiness(id);
+        if (!stored || stored.profile.referredBy !== referredBy) return;
+        const valid = await validNow(referredBy!, [stored]);
+        if (valid.length) await store.credit({ referrerId: referredBy!, referred: valid, creditedAt: dependencies.now() });
       }));
     },
   };

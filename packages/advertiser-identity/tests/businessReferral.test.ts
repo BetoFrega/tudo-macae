@@ -46,11 +46,12 @@ describe("referral progress", () => {
   function progressFor(referred: AdvertiserProfileData[], adsOf: string[], spent = 0, hiddenFromPublic: string[] = []) {
     const credits = new Map<string, number>();
     const progress = createBusinessReferralProgress({ now: () => 1_000, store: {
-      referredBusinesses: async referrerId => referred.filter(profile => profile.referredBy === referrerId),
+      referredBusinesses: async referrerId => referred.filter(profile => profile.referredBy === referrerId).map(profile => ({ profile, version: "1" })),
+      referredBusiness: async id => referred.filter(profile => profile.id === id).map(profile => ({ profile, version: "1" }))[0] ?? null,
       hasPublishedAd: async profileId => adsOf.includes(profileId),
       referredWithPublishedAd: async referrerId => new Set(referred.filter(profile => profile.referredBy === referrerId && adsOf.includes(profile.id) && !hiddenFromPublic.includes(profile.id)).map(profile => profile.id)),
-      credit: async ({ referrerId, referredIds, creditedAt }) => {
-        for (const id of referredIds) if (!credits.has(`${referrerId}/${id}`)) credits.set(`${referrerId}/${id}`, creditedAt);
+      credit: async ({ referrerId, referred: assessed, creditedAt }) => {
+        for (const { id } of assessed) if (!credits.has(`${referrerId}/${id}`)) credits.set(`${referrerId}/${id}`, creditedAt);
         return [...credits.keys()].filter(key => key.startsWith(`${referrerId}/`)).length;
       },
       spentPoints: async () => spent,

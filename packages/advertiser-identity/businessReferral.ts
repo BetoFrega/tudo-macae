@@ -1,5 +1,5 @@
 export { createBusinessReferralPartners, createBusinessReferralProgress, referrerIdFrom } from "./lib/businessReferrals";
-export type { BusinessReferralPartner, BusinessReferralPartners, BusinessReferralPartnerStore, BusinessReferralProgress, BusinessReferralStore } from "./lib/businessReferrals";
+export type { BusinessReferralPartner, BusinessReferralPartners, BusinessReferralPartnerStore, BusinessReferralProgress, BusinessReferralStore, ReferredBusiness } from "./lib/businessReferrals";
 export { createBusinessReferralInvites } from "./lib/businessReferralInvites";
 export type { BusinessReferralInviteSources } from "./lib/businessReferralInvites";
 

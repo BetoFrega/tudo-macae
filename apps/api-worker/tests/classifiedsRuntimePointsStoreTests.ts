@@ -1,5 +1,8 @@
 import { expect, test } from "vitest";
 import { z } from "zod";
+import { createClassifiedsPersistence } from "../classifieds";
+import { createClassifiedsBusinessReferrals } from "../lib/db/classifiedsBusinessReferrals";
+import { profileData } from "../lib/db/classifiedsSupport";
 import { ad, call, capability, category, classifiedsDatabase, now, ownerActor, profile } from "./classifiedsRuntimeHarness";
 
 const owner = { actor: ownerActor };
@@ -179,4 +182,36 @@ test("with the points store on, reactivating the referred Business's Ad credits 
   await status("paused", false);
   await status("active", true);
   expect(await credits()).toEqual([{ referrer_id: "trilhas", referred_id: "paes" }]);
+});
+
+test("a referral whose WhatsApp and published Ad never held together earns no permanent credit, even when the reads interleave with the edits", async () => {
+  const subcategory = { kind: "subcategory", id: "subcategory", namespace: "category", body: { name: "Pães", slug: "paes", order: 1, isActive: true, categoryId: "category" } };
+  const pao = (status: string) => ({ ...ad("pao", "paes"), body: { ...ad("pao", "paes").body, title: "Pão", slug: "pao", images: [{ id: "photo", path: "ad-images/pao/photo.jpg", order: 0 }], text: "Feito no dia.", categoryId: "category", subcategoryId: "subcategory", status, publicationState: "published" } });
+  const paes = (isWhatsapp: boolean) => ({ ...profile("paes"), body: { ...profile("paes").body, referredBy: "trilhas", contacts: [{ number: "22999999999", isWhatsapp }] } });
+  const seeded = await call({ action: "importRecords", records: [category("category"), subcategory, { ...profile("trilhas"), body: { ...profile("trilhas").body, userId: "other" } }, paes(true), pao("paused")] });
+  expect(seeded.error, seeded.message).toBeUndefined();
+  const database = await classifiedsDatabase();
+  const persistence = createClassifiedsPersistence({ database });
+  // Between the Profile read (WhatsApp, Ad paused) and the Ad read, the owner drops WhatsApp and reactivates the Ad.
+  let edited = false;
+  const interleaved = new Proxy(persistence, { get(target, key, receiver) {
+    if (key !== "page") return Reflect.get(target, key, receiver);
+    return async (...args: Parameters<typeof persistence.page>) => {
+      if (args[0].referredProfilesOf && !edited) {
+        edited = true;
+        const edit = await call({ action: "transaction", records: [paes(false), pao("active")] });
+        expect(edit.error, edit.message).toBeUndefined();
+      }
+      return target.page(...args);
+    };
+  } });
+  const trilhas = profileData((await persistence.read("profile", "trilhas"))!);
+  const credits = async () => (await database.prepare("SELECT referred_id FROM classifieds_referral_credits").all()).results;
+
+  const { progress } = createClassifiedsBusinessReferrals(interleaved, database, () => now);
+  expect((await progress.assess([trilhas]))[0]).toMatchObject({ validReferrals: 0, points: 0 });
+  expect(edited).toBe(true);
+  expect(await credits()).toEqual([]);
+  expect((await createClassifiedsBusinessReferrals(persistence, database, () => now).progress.assess([trilhas]))[0]).toMatchObject({ validReferrals: 0 });
+  expect(await credits()).toEqual([]);
 });

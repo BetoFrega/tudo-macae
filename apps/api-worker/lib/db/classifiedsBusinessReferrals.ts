@@ -16,7 +16,11 @@ function createClassifiedsBusinessReferralStore(persistence: ClassifiedsPersiste
       return (await persistence.page({ kind: "profile", referredBy: referrerId, order: "createdDesc", limit })).items.map(record => profileData(record));
     },
     async referredBusinesses(referrerId) {
-      return (await allRecords(persistence, { kind: "profile", referredBy: referrerId })).items.map(record => profileData(record));
+      return (await allRecords(persistence, { kind: "profile", referredBy: referrerId })).items.map(record => ({ profile: profileData(record), version: record.version }));
+    },
+    async referredBusiness(id) {
+      const record = await persistence.read("profile", id);
+      return record ? { profile: profileData(record), version: record.version } : null;
     },
     async hasPublishedAd(profileId) {
       // The owner reads this answer, so it counts hidden ads: a step going back to pending would reveal a hide the law forbids telling.
@@ -28,10 +32,12 @@ function createClassifiedsBusinessReferralStore(persistence: ClassifiedsPersiste
       // Same precedence as the generated profile_id column that referredProfilesOf matches.
       return new Set(ads.items.filter(record => record.body.deleting !== true).map(record => String(record.body.advertiserProfileId ?? record.body.profileId)));
     },
-    async credit({ referrerId, referredIds, creditedAt }) {
-      // `WHERE true` lets SQLite parse the upsert after a SELECT.
+    async credit({ referrerId, referred, creditedAt }) {
+      // The join keeps only Profiles still at the version that was assessed. `WHERE true` lets SQLite parse the upsert after a SELECT.
       const insert = points().prepare(`INSERT INTO classifieds_referral_credits (referrer_id, referred_id, credited_at)
-        SELECT ?1, value, ?3 FROM json_each(?2) WHERE true ON CONFLICT (referrer_id, referred_id) DO NOTHING`).bind(referrerId, JSON.stringify(referredIds), creditedAt);
+        SELECT ?1, records.id, ?3 FROM json_each(?2) assessed
+        JOIN classifieds_records records ON records.kind = 'profile' AND records.namespace = '' AND records.id = assessed.value ->> 'id' AND records.version = assessed.value ->> 'version'
+        WHERE true ON CONFLICT (referrer_id, referred_id) DO NOTHING`).bind(referrerId, JSON.stringify(referred), creditedAt);
       const count = points().prepare("SELECT count(*) AS credited FROM classifieds_referral_credits WHERE referrer_id = ?").bind(referrerId);
       const results = await points().batch([insert, count]);
       return Number((results.at(-1)!.results[0] as { credited: number }).credited);

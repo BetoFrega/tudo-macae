@@ -1,13 +1,13 @@
 import { z } from "zod";
 import { publicationPhotoSnapshots } from "./client";
-import { publicationIdentifier } from "./validation";
+import { adImageTexts, publicationIdentifier } from "./validation";
 import { PendingPhotoConflict } from "./syncPendingPublicationImages";
 import type { PendingPhoto } from "./syncPendingPublicationImages";
 export const publicationPhotosInput = z.object({
   id: z.string().min(1),
   operationId: z.uuid(),
-  images: z.array(z.object({ id: publicationIdentifier, title: z.string().max(140), description: z.string().max(300), order: z.number().int().min(0).max(2) })).max(3),
-  observedImages: z.array(z.object({ id: publicationIdentifier, title: z.string().max(140), description: z.string().max(300), order: z.number().int().min(0).max(2) })).max(3),
+  images: z.array(z.object({ id: publicationIdentifier, ...adImageTexts, order: z.number().int().min(0).max(2) })).max(3),
+  observedImages: z.array(z.object({ id: publicationIdentifier, ...adImageTexts, order: z.number().int().min(0).max(2) })).max(3),
 });
 export function createPublicationPhotos(dependencies: {
   transact(id: string, decide: (images: PendingPhoto[]) => PendingPhoto[], submission: z.infer<typeof publicationPhotosInput>): Promise<PendingPhoto[]>;

@@ -24,6 +24,16 @@ describe("adImageSchema", () => {
     expect(accept(adImageSchema, described)).toEqual(described);
   });
 
+  it("limits the texts of a photo and the number of photos", () => {
+    const limit = { ...validImage, title: "t".repeat(140), description: "d".repeat(300) };
+    expect(accept(updateAdInput, { ...validUpdateInput, images: [limit, limit, limit] }).images).toHaveLength(3);
+    expect(reject(adImageSchema, { ...limit, title: "t".repeat(141), description: "d".repeat(301) })).toEqual([
+      { path: ["title"], code: "too_big" },
+      { path: ["description"], code: "too_big" },
+    ]);
+    expect(reject(updateAdInput, { ...validUpdateInput, images: Array(4).fill(validImage) })).toEqual([{ path: ["images"], code: "too_big" }]);
+  });
+
   it("requires id, path and order", () => {
     for (const field of ["id", "path", "order"] as const) {
       expect(reject(adImageSchema, omit(validImage, field))).toEqual([

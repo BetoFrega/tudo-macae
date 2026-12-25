@@ -13,11 +13,17 @@ export const adTextSchema = z
   .max(MAX_TEXT_LENGTH, `O anúncio deve ter no máximo ${MAX_TEXT_LENGTH} caracteres`);
 export const publicationIdentifier = z.string().min(1).max(200).regex(/^(?!\.{1,2}$)[^/]+$/);
 
+/** A report about a Negócio reads a page of its ads in one transaction, so no text an owner writes may be unbounded. */
+export const adImageTexts = {
+  title: z.string().max(140, "Use até 140 caracteres no título da foto."),
+  description: z.string().max(300, "Use até 300 caracteres na descrição da foto."),
+};
+
 export const adImageSchema = z.object({
   id: z.string(),
   path: z.string(),
-  title: z.string().optional(),
-  description: z.string().optional(),
+  title: adImageTexts.title.optional(),
+  description: adImageTexts.description.optional(),
   order: z.number(),
 });
 
@@ -37,7 +43,7 @@ export const updateAdInput = z.object({
   title: adTitleSchema,
   text: adTextSchema,
   status: adStatusSchema.optional(),
-  images: z.array(adImageSchema).optional(),
+  images: z.array(adImageSchema).max(3).optional(),
   observedImageIds: z.array(z.string()).max(3).optional(),
 });
 
@@ -51,7 +57,7 @@ export const pendingPublicationInput = z.object({
 });
 
 export const publicationReviewInput = pendingPublicationInput.omit({ id: true }).extend({
-  images: z.array(z.object({ id: z.string().min(1), title: z.string(), description: z.string(), order: z.number().int().min(0) })).max(3),
+  images: z.array(z.object({ id: z.string().min(1), ...adImageTexts, order: z.number().int().min(0) })).max(3),
   advertiserProfile: z.object({
     title: z.string().max(100),
     contacts: z.array(z.object({ number: z.string().max(32), isWhatsapp: z.boolean() })).max(3),

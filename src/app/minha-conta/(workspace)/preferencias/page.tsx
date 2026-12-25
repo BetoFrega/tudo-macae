@@ -15,7 +15,7 @@ export default function AccountPreferencesPage() {
       sm:py-10
     "
     >
-      <h1 className="text-2xl/tight font-bold tracking-tight">Preferências da conta</h1>
+      <h1 className="text-2xl/tight font-bold tracking-tight wrap-break-word">Preferências da conta</h1>
       <Suspense fallback={<Loading role="status" aria-live="polite" />}>
         <OffersPreference />
       </Suspense>

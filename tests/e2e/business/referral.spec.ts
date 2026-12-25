@@ -14,7 +14,7 @@ import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPr
 import type { AdvertiserProfileData } from "@tudomacae/advertiser-identity/model";
 import { arriveThroughInvite, bannerLeadsToSearchAndSignIn, invitationPreviewNamesReferrer, referrerSeesPoints } from "../_helpers/business/referralArrival";
 import { captureJourneyStep as capture } from "../_helpers/journeyCapture";
-import { confirmOfferNotice, noticeAdTitle, noticeWaitsForTheWeek, ownerOpensNotice, publishNoticeAds, readNoticeMail, seedNoticeBusinesses, signUpAcceptingOffersAndFavorite, unsubscribeThroughMailLink } from "../_helpers/business/offerNotice";
+import { confirmOfferNotice, noticeAdTitle, noticeWaitsForTheWeek, ownerOpensNotice, preferencesWithStoreClosed, publishNoticeAds, readNoticeMail, seedNoticeBusinesses, signUpAcceptingOffersAndFavorite, unsubscribeThroughMailLink } from "../_helpers/business/offerNotice";
 
 test.skip(e2eRenderer() !== "vinext", "The business-referral-program flag is read only through the web Worker's Flagship binding.");
 test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
@@ -257,6 +257,7 @@ test("dono avisa quem favoritou e aceitou ofertas por 10 pontos, e a pessoa para
       await page.goto("/minha-conta/preferencias");
       await expect(pageObject(page).getByRole("switch", { name: "Receber ofertas e promoções por e-mail" })).toHaveAttribute("aria-checked", "true");
       await capture(page, testInfo, "21-preferencias-ofertas-ligadas");
+      await preferencesWithStoreClosed(page, true);
     });
 
     await test.step("o dono vê o saldo e escolhe o anúncio", async () => {
@@ -286,6 +287,7 @@ test("dono avisa quem favoritou e aceitou ofertas por 10 pontos, e a pessoa para
 
     await test.step("o link pede confirmação e o botão desliga", async () => {
       await unsubscribeThroughMailLink(page, unsubscribe, name => capture(page, testInfo, name));
+      await preferencesWithStoreClosed(page, false);
     });
   }
   finally {

@@ -12,6 +12,7 @@ import { createAdFixture } from "../ads/createAdFixture";
 import { createProfileFixture } from "../advertiser-profile/profileFixtures";
 import type { CategorySubcategoryFixture } from "../categories/categories-test-utils";
 import { makeRandomString } from "../../../_helpers/makeRandomString";
+import { setLocalFlag } from "../flagship";
 import type { AdvertiserProfileData } from "@tudomacae/advertiser-identity/model";
 
 /**
@@ -166,4 +167,23 @@ export async function readNoticeMail(page: Page, email: string, subject: string,
     if (width === 320) await page.screenshot({ path: screenshotPath.replace(/\.png$/u, "-320px-texto-200.png"), fullPage: true });
   });
   return mail.unsubscribe;
+}
+
+/** With the store closed, Preferências stays open only so an account that consented can still revoke. */
+export async function preferencesWithStoreClosed(page: Page, granted: boolean) {
+  setLocalFlag("business-points-store", "off");
+  try {
+    await page.goto("/minha-conta/preferencias");
+    if (granted) {
+      const offers = pageObject(page).getByRole("switch", { name: "Receber ofertas e promoções por e-mail" });
+      await expect(offers).toHaveAttribute("aria-checked", "true");
+      await expect(offers).toBeEnabled();
+    }
+    else {
+      await expect(pageObject(page).getByRole("heading", { level: 1, name: "Página não encontrada" })).toBeVisible();
+    }
+  }
+  finally {
+    setLocalFlag("business-points-store", "on");
+  }
 }

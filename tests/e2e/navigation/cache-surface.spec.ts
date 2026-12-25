@@ -95,7 +95,7 @@ test("A revisão servida identifica navegação e Server Actions por deployment"
   expect(html).toContain(`?dpl=${deploymentId}`);
 
   await loginPage.login(userCredentials.email, userCredentials.password);
-  await expect(pageObject(page).getByRole("button", { name: "Minha conta", exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(pageObject(page).getByRole("button", { name: "Minha conta", exact: true })).toBeVisible();
   await userSidebar.open();
   const actionRequest = page.waitForRequest(request => isServerAction(request.headers()));
   await userSidebar.logout();

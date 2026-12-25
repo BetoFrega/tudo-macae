@@ -50,13 +50,29 @@ function DialogOverlay({
   );
 }
 
+function focusDialog(event: Event) {
+  event.preventDefault();
+  (event.currentTarget as HTMLElement).focus();
+}
+
+/** Radix wraps Shift+Tab only from the first control, and the dialog comes before it. */
+function wrapBackwardFromDialog(event: React.KeyboardEvent<HTMLElement>) {
+  if (event.key !== "Tab" || !event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.target !== event.currentTarget) return;
+  event.preventDefault();
+  [...event.currentTarget.querySelectorAll<HTMLElement>("button:enabled")].at(-1)?.focus();
+}
+
 function DialogContent({
   className,
   children,
   showCloseButton = true,
+  startAtTop = false,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
+  /** Focus opens on the dialog, not on its first control, which enlarged text can push below the visible part. */
+  startAtTop?: boolean;
 }) {
   return (
     <DialogPortal data-slot="dialog-portal">
@@ -80,6 +96,7 @@ function DialogContent({
           // Radix wraps Tab without scrolling. A click must not scroll, or the button moves away before the mouse goes up.
           if (event.target.matches(":focus-visible")) event.target.scrollIntoView({ block: "nearest" });
         }}
+        {...startAtTop && { onOpenAutoFocus: focusDialog, onKeyDown: wrapBackwardFromDialog }}
         {...props}
       >
         {children}

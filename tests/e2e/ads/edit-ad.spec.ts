@@ -93,7 +93,7 @@ test.describe("Edit Ad Permissions", () => {
     await pageObject(page).getByRole("textbox", { name: "Texto do Anúncio" }).fill(editedText);
     await click(pageObject(page).getByRole("button", { name: "Salvar Alterações" }));
     await expect(page).not.toHaveURL(new RegExp(`${editUrl}$`, "u"));
-    await expect(pageObject(page).getByRole("heading", { name: editedTitle }).filter({ visible: true })).toBeVisible();
+    await expect(pageObject(page).getByRole("heading", { name: editedTitle })).toBeVisible();
     await page.goto(editUrl);
     await waitForHydration(contactLink);
     await contactLink.focus();
@@ -142,18 +142,17 @@ test.describe("Edit Ad Permissions", () => {
       await authentication.login(adminUserCredentials);
       await page.goto(adUrl);
       await expect(
-        pageObject(page).getByRole("heading", { name: adFixture.title })
-          .filter({ visible: true }),
+        pageObject(page).getByRole("heading", { name: adFixture.title }),
       ).toBeVisible({ timeout: 10000 });
 
-      await expect(pageObject(page).getByRole("button", { name: "Excluir" }).filter({ visible: true })).toBeVisible();
+      await expect(pageObject(page).getByRole("button", { name: "Excluir" })).toBeVisible();
 
-      await click(pageObject(page).getByRole("link", { name: "Editar Anúncio" }).filter({ visible: true }));
+      await click(pageObject(page).getByRole("link", { name: "Editar Anúncio" }));
 
-      await click(pageObject(page).getByRole("combobox", { name: "Perfil do Anunciante" }).filter({ visible: true }));
-      await expect(pageObject(page).getByRole("option", { name: alternateProfileTitle }).filter({ visible: true })).toBeVisible();
-      await expect(pageObject(page).getByRole("link", { name: "Meus negócios" }).filter({ visible: true })).not.toBeVisible();
-      await click(pageObject(page).getByRole("option", { name: alternateProfileTitle }).filter({ visible: true }));
+      await click(pageObject(page).getByRole("combobox", { name: "Perfil do Anunciante" }));
+      await expect(pageObject(page).getByRole("option", { name: alternateProfileTitle })).toBeVisible();
+      await expect(pageObject(page).getByRole("link", { name: "Meus negócios" })).not.toBeVisible();
+      await click(pageObject(page).getByRole("option", { name: alternateProfileTitle }));
       await expect(pageObject(page).getByText("Contato exibido no anúncio", { exact: true })).toBeVisible();
       await expect(pageObject(page).getByText("(22) 99999-9999 (WhatsApp)", { exact: true })).toBeVisible();
 
@@ -161,8 +160,8 @@ test.describe("Edit Ad Permissions", () => {
       await editAdPage.fillAdText(adminEditedText);
       await editAdPage.saveChanges();
 
-      await expect(pageObject(page).getByText(adminEditedText).filter({ visible: true })).toBeVisible();
-      await expect(pageObject(page).getByText(alternateProfileTitle).filter({ visible: true })).toBeVisible();
+      await expect(pageObject(page).getByText(adminEditedText)).toBeVisible();
+      await expect(pageObject(page).getByText(alternateProfileTitle)).toBeVisible();
     }
     finally {
       await deleteProfileFixture(alternateProfileId);

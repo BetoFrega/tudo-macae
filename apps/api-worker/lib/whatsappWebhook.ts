@@ -12,6 +12,7 @@ import { eventOrigin } from "./eventOrigin";
 import { flagReleasedOrFailed } from "./flagRelease";
 import { sameSecret } from "./humanChallenge";
 import type { OfferEvent } from "./offerEvents";
+import { receiveInboxDelivery, type SupportInboxDependencies } from "./supportInbox";
 
 export const whatsappWebhookPath = "/api/whatsapp/webhook";
 /** Meta sends payloads of up to 3 MB. */
@@ -94,7 +95,7 @@ type WebhookDependencies = {
   accounts: D1Database; persistence: ClassifiedsPersistence | undefined;
   recordOfferEvent: ((event: OfferEvent) => void) | undefined;
   sendMail: (mail: BusinessClaimMail, delivery?: MailDelivery) => Promise<void>;
-};
+} & Pick<SupportInboxDependencies, "waitUntil" | "whatsappRequest">;
 
 /** The ids the response also carries, so a delivery is found by either one. */
 const originOf = (request: Request, env: Env, correlationId: string) => ({ ...eventOrigin(env), requestId: request.headers.get("x-request-id"), correlationId });
@@ -108,7 +109,10 @@ function reportDelivery(origin: Origin, reason: DroppedReason | "invalid_signatu
 }
 
 /** Applies each message to the request its code names; only the outcome is logged. */
-async function applyMessages(messages: ReturnType<typeof receivedMessages>["messages"], env: Env, origin: Origin, { accounts, persistence, recordOfferEvent, sendMail }: WebhookDependencies & { persistence: ClassifiedsPersistence }) {
+async function applyMessages(messages: ReturnType<typeof receivedMessages>["messages"], env: Env, origin: Origin, { accounts, persistence, recordOfferEvent, sendMail }: WebhookDependencies) {
+  // With the release off a delivery is acknowledged and dropped, so turning it on later replays nothing. A failed evaluation is ours: Meta must deliver again.
+  if (!messages.length || !await flagReleasedOrFailed(env.FLAGS, businessClaimWhatsappFlag)) return;
+  if (!persistence) throw new Error("Classifieds persistence is not configured");
   const claims = composeWhatsappClaims({
     persistence, now: Date.now, newId: randomUUID, record: recordOfferEvent, claimant: uid => readClaimant(accounts, uid),
     notify: createBusinessClaimNotifier({ persistence, actorEmail: undefined, now: Date.now, sendMail, publicOrigin: env.PUBLIC_APP_ORIGIN, administratorEmails: undefined,
@@ -132,20 +136,19 @@ async function receiveDelivery(request: Request, env: WhatsappEnv, receiver: Rec
     reportDelivery(origin, "invalid_signature");
     return 401;
   }
-  const { messages, dropped } = receivedMessages(JSON.parse(new TextDecoder().decode(body)), receiver.phoneNumberId);
+  const payload: unknown = JSON.parse(new TextDecoder().decode(body));
+  const { messages, dropped } = receivedMessages(payload, receiver.phoneNumberId);
   // Meta does not repeat an acknowledged delivery, so a wrong setting or a new format shows only here.
   for (const reason of dropped) reportDelivery(origin, reason);
-  // With the release off a delivery is acknowledged and dropped, so turning it on later replays nothing. A failed evaluation is ours: Meta must deliver again.
-  if (!messages.length || !await flagReleasedOrFailed(env.FLAGS, businessClaimWhatsappFlag)) return 200;
-  const { persistence } = dependencies;
-  if (!persistence) throw new Error("Classifieds persistence is not configured");
-  await applyMessages(messages, env, origin, { ...dependencies, persistence });
+  await applyMessages(messages, env, origin, dependencies);
+  // Each path has its own release, and both accept the same delivery twice, so a failure here may repeat the whole of it.
+  await receiveInboxDelivery(payload, env, { ...dependencies, correlationId: origin.requestId });
   return 200;
 }
 
 /**
- * Receives what people send to our WhatsApp number. Only a message carrying a request's code has any effect; the text and
- * the sender of every message are neither stored nor logged. A failure answers 503, and Meta delivers again.
+ * Receives what people send to our WhatsApp number. A message carrying a request's code goes only to its claim, which keeps
+ * neither text nor sender; the support inbox stores the others. Nothing of either is logged. A failure answers 503, and Meta delivers again.
  */
 export async function serveWhatsappWebhook(request: Request, env: WhatsappEnv, dependencies: WebhookDependencies) {
   const receiver = whatsappReceiver(env);

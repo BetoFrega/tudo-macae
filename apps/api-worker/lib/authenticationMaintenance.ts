@@ -1,5 +1,5 @@
 /** Tables whose rows stop working at `expiresAt`, in milliseconds. */
-const expiringTables = ["session", "verification", "password_recovery", "email_confirmation", "role_change"] as const;
+const expiringTables = ["session", "verification", "password_recovery", "email_confirmation", "role_change", "support_conversation"] as const;
 const dayMs = 24 * 60 * 60 * 1000;
 const batchSize = 500;
 const batchesPerTable = 8;

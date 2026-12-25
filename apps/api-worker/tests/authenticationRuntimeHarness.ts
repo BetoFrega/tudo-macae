@@ -60,6 +60,8 @@ export function restartRuntime() {
   return runtime;
 }
 
+/** Meta's API: what the Worker sent and what it answers next. */
+export const whatsappApi = { requests: [] as Array<{ url: string; authorization: string | null; body: unknown }>, answer: { status: 200, body: {} as unknown } };
 export const siteverifyRequests: URLSearchParams[] = [];
 /** Every outbound request other than siteverify; the fixture answers each with 503. */
 export const unexpectedOutboundRequests: string[] = [];
@@ -78,6 +80,7 @@ export async function start(activate = true, humanChallenge = false) {
   siteverifyRequests.length = 0;
   unexpectedOutboundRequests.length = 0;
   emails.length = 0;
+  whatsappApi.requests.length = 0;
   const generation = ++mailbox;
   fixtureServiceToken = `fixture-${crypto.randomUUID()}`;
   if (!directory) throw new Error("Worker fixture missing");
@@ -135,6 +138,11 @@ export async function start(activate = true, humanChallenge = false) {
             WHATSAPP_VERIFY_TOKEN: { type: "json", value: "disposable-whatsapp-verify-token" },
             WHATSAPP_PHONE_NUMBER_ID: { type: "json", value: "100000000000001" },
             WHATSAPP_RECEIVER_NUMBER: { type: "json", value: "552231880088" },
+            WHATSAPP_ACCESS_TOKEN: { type: "json", value: "disposable-whatsapp-access-token" },
+            WHATSAPP_API: { type: "fetcher", handler: async (request) => {
+              whatsappApi.requests.push({ url: request.url, authorization: request.headers.get("authorization"), body: await request.json() });
+              return RuntimeResponse.json(whatsappApi.answer.body, { status: whatsappApi.answer.status });
+            } },
           },
           manifest: {
             mainModule: bundle,

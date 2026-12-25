@@ -17,7 +17,8 @@ vi.mock("@/features/authentication/actions/getCurrentUser", () => ({
 }));
 
 vi.mock("@/components/ui/area-navigation", () => ({ AreaNavigation: ({ items }: { items: { href: string }[] }) => items.map(({ href }) => href).join(" ") }));
-const released = vi.hoisted(() => ({ value: false }));
+const released = vi.hoisted(() => ({ value: false, messages: false }));
+vi.mock("@/integrations/support-inbox/visibility", () => ({ supportInboxVisible: async () => released.messages }));
 vi.mock("@/integrations/advertiser-identity/contentModerationVisibility", () => ({ contentModerationVisible: async () => released.value }));
 
 vi.mock("next/navigation", () => ({
@@ -62,6 +63,13 @@ describe("the admin gate", () => {
     released.value = value;
 
     expect(renderToStaticMarkup(await renderContent()).includes("/admin/historico")).toBe(listed);
+  });
+
+  test.each([[false, false], [true, true]])("with the messages release %s the messages link shows: %s", async (value, listed) => {
+    currentUser.value = { isAdmin: true, isEditor: false };
+    released.messages = value;
+
+    expect(renderToStaticMarkup(await renderContent()).includes("/admin/mensagens")).toBe(listed);
   });
 
   test("wraps the guarded content so a slow session shows the loader", () => {

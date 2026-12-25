@@ -281,7 +281,11 @@
     "id": "business-claim-whatsapp",
     "entry": "packages/advertiser-identity/businessClaimWhatsapp.ts",
     "factory": "createWhatsappBusinessClaims",
-    "operations": ["readOwn", "start", "receive"],
+    "operations": [
+      "readOwn",
+      "start",
+      "receive"
+    ],
     "probe": "packages/advertiser-identity/tests/businessClaimWhatsapp.probe.ts",
     "remainingOperations": []
   },
@@ -993,6 +997,23 @@
       "run"
     ],
     "probe": "packages/advertiser-identity/tests/administratorDigest.probe.ts",
+    "remainingOperations": []
+  },
+  {
+    "id": "support-inbox",
+    "entry": "packages/support-inbox/index.ts",
+    "factory": "createSupportInbox",
+    "operations": [
+      "receive",
+      "report",
+      "list",
+      "read",
+      "countWaiting",
+      "reply",
+      "settle",
+      "delete"
+    ],
+    "probe": "packages/support-inbox/tests/supportInbox.probe.ts",
     "remainingOperations": []
   }
 ]

@@ -1,0 +1,17 @@
+export {
+  conversationKeptMs, createSupportInbox, replyWindowMs, statusesReplacedBy, supportReplySchema, supportReplyMaxLength, seenConversationSchema,
+  type ContactAddress,
+  type DeliveryReport,
+  type IncomingMessage,
+  type SendOutcome,
+  type SupportConversation,
+  type SupportConversationList,
+  type SupportConversationSummary,
+  type SupportInboxStore,
+  type SupportMessage,
+  type SupportMessageKind,
+  type SupportNotice,
+  type SupportReplyInput,
+  type SupportReplyOutcome,
+  type SupportReplyStatus,
+} from "./lib/supportInbox";

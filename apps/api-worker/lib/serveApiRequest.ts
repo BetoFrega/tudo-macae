@@ -22,6 +22,7 @@ import { blogPublicContext } from "./blogPublicHttp";
 import { isEditorialImageRoute, serveEditorialImage } from "./editorialImageHttp";
 import type { WorkerDependencies } from "./workerDependencies";
 import { mcpMetadataPath, mcpReleased, serveMcp, serveMcpMetadata } from "./mcp";
+import { releasedSupportInbox } from "./supportInbox";
 import { serveWhatsappWebhook, whatsappWebhookPath } from "./whatsappWebhook";
 import { serveSyntheticJourneyBusiness, serveSyntheticJourneyCleanup, syntheticJourneyBusinessPath, syntheticJourneyCleanupPath } from "./syntheticJourney";
 
@@ -110,6 +111,7 @@ function serveTrpc(request: Request, env: Env, dependencies: RequestDependencies
         context: { environment: env.WORKERS_ENVIRONMENT, release: env.CF_VERSION_METADATA?.id ?? "unknown" } }),
       classifieds: () => classifiedsContext({ request, env, accounts: dependencies.authenticationDatabase, persistence: dependencies.classifiedsPersistence?.(env), database: dependencies.classifiedsDatabase?.(env), photoUrl: dependencies.classifiedsPhotoUrl, offeringFlag: dependencies.classifiedsOfferingFlag?.(env), photos: dependencies.classifiedsPhotos?.(env), purgeCachedPhotos: dependencies.classifiedsCachedPhotoPurge?.(env), waitUntil: dependencies.waitUntil, recordOfferEvent: dependencies.offerEvents?.(env), canonicalCache: colocationCache(), searchChanges: dependencies.siteSearchChanges?.(env), session: () => auth.api.getSession({ headers: request.headers }),
         sendMail: claimMailSender(env, dependencies) }),
+      supportInbox: () => releasedSupportInbox(env, { accounts: dependencies.authenticationDatabase, correlationId: request.headers.get("x-request-id"), sendMail: claimMailSender(env, dependencies), waitUntil: dependencies.waitUntil, whatsappRequest: dependencies.whatsappRequest }),
       sendMail: (mail, delivery) =>
         dependencies.sendMail
           ? dependencies.sendMail(mail, env, delivery)
@@ -170,7 +172,7 @@ async function machineResponse(request: Request, env: Env, path: string, depende
   if (path === syntheticJourneyBusinessPath) return serveSyntheticJourneyBusiness(request, env, dependencies);
   if (path === syntheticJourneyCleanupPath) return serveSyntheticJourneyCleanup(request, env, dependencies);
   if (path === whatsappWebhookPath)
-    return serveWhatsappWebhook(request, env, { correlationId: dependencies.correlationId, accounts: dependencies.authenticationDatabase, persistence: dependencies.classifiedsPersistence?.(env), recordOfferEvent: dependencies.offerEvents?.(env), sendMail: claimMailSender(env, dependencies) });
+    return serveWhatsappWebhook(request, env, { correlationId: dependencies.correlationId, accounts: dependencies.authenticationDatabase, persistence: dependencies.classifiedsPersistence?.(env), recordOfferEvent: dependencies.offerEvents?.(env), sendMail: claimMailSender(env, dependencies), waitUntil: dependencies.waitUntil, whatsappRequest: dependencies.whatsappRequest });
   if (!(await mcpReleased(env))) return new Response(null, { status: 404 });
   return path === mcpMetadataPath ? serveMcpMetadata(env) : serveMcp(request, env, dependencies, auth);
 }

@@ -14,6 +14,8 @@ import { createEditorialPersistence } from "../editorial";
 import { createEditorialMedia } from "../lib/editorialMedia";
 import { createHostedMediaBytes } from "../lib/storage/editorialMediaBytes";
 type FixtureEnv = Env & {
+  /** Stands in for Meta's API. */
+  WHATSAPP_API: Fetcher;
   MAILBOX: Fetcher;
   OFFERING_FLAGS?: Fetcher;
   PHOTOS: R2Bucket;
@@ -78,6 +80,7 @@ const fixtureWorker = {
       classifiedsPhotos: environment => createHostedPhotoFixture({ database: environment.CLASSIFIEDS_DB, bucket: env.PHOTOS, images: env.IMAGES, ...(failurePhase.success ? { failure: failurePhase.data } : {}) }).lifecycle,
       classifiedsOfferingFlag: () => createOfferingFlag({ host: "https://offering-flags.test", token: "disposable-catalog-fixture", fetch: (url, init) => env.OFFERING_FLAGS ? env.OFFERING_FLAGS.fetch(url, init) : Promise.resolve(new Response(null, { status: 503 })) }),
       classifiedsPhotoUrl: path => `/api/classifieds/photos/public/${encodeURIComponent(path)}`,
+      whatsappRequest: (input, init) => env.WHATSAPP_API.fetch(input as string, init),
       async sendMail(mail) {
         const response = await env.MAILBOX.fetch("https://mailbox.test/send", {
           method: "POST",

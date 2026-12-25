@@ -29,7 +29,8 @@ reach the Worker on the next deploy.
 
 In the Meta app, register `https://<API Worker public host>/api/whatsapp/webhook` and
 subscribe only to `messages`. Meta verifies the address when it is registered, so deploy the
-settings first.
+settings first. Messages without a request code belong to the
+[support inbox](support-inbox.md), which has its own flag and token.
 
 ## Check
 

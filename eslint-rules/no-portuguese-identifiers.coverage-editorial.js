@@ -112,6 +112,10 @@ export const glossaryCoverageEditorial = [
   },
   { glossaryTerm: "Administrador", enforcedBy: [["administrador", "Administrator"]] },
   {
+    glossaryTerm: "Conversa de atendimento",
+    excludedBecause: "The compound maps to SupportConversation; conversa and atendimento are general words used by the Messaging context and by ordinary prose.",
+  },
+  {
     glossaryTerm: "Papel",
     excludedBecause: "Papel is a general homonym, so a global Role suggestion would be unsafe outside Administration.",
   },

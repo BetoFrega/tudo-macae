@@ -33,6 +33,7 @@ test("a refused send moves the focus to the message that replaces the button, wi
   await waitFor(() => expect(message.parentElement).toHaveFocus());
   expect(screen.queryByRole("button", { name: open })).toBeNull();
   expect(screen.queryByText("Vão receber")).toBeNull();
+  expect(screen.queryByText(/^Mande um e-mail/u)).toBeNull();
 });
 
 test("an Ad hidden by moderation shows only the neutral sentence, with no count or e-mail preview", () => {
@@ -40,6 +41,7 @@ test("an Ad hidden by moderation shows only the neutral sentence, with no count 
   expect(screen.getByText("Este anúncio não pode ser avisado agora.")).toBeVisible();
   expect(screen.queryByText("Vão receber")).toBeNull();
   expect(screen.queryByText("O e-mail que elas recebem")).toBeNull();
+  expect(screen.queryByText(/^Mande um e-mail/u)).toBeNull();
 });
 
 test("a send that left for delivery says the points come back if no e-mail can leave, and takes the focus", async () => {

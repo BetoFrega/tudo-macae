@@ -38,10 +38,7 @@ export default async function OfferNoticePage({ params }: PageProps<"/minha-cont
       >
         Meus anúncios
       </Link>
-      <h1 className="mt-2 text-2xl/tight font-bold tracking-tight">Avisar quem favoritou</h1>
-      <p className="mt-2 mb-6 wrap-anywhere text-muted-foreground">
-        {`Mande um e-mail para quem favoritou ${quote.businessTitle} contando do anúncio “${quote.adTitle}”.`}
-      </p>
+      <h1 className="mt-2 mb-6 text-2xl/tight font-bold tracking-tight">Avisar quem favoritou</h1>
       <OfferNoticePanel quote={quote} />
     </main>
   );

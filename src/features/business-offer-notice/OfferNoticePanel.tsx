@@ -142,11 +142,14 @@ export function OfferNoticePanel({ quote: initial }: { quote: OfferNoticeQuote }
     );
   }
 
-  // A moderation hide shows only the neutral sentence: no balance, count or preview that promises a delivery.
+  // A moderation hide shows only the neutral sentence: no introduction, balance, count or preview that promises a delivery.
   if (quote.refusal === "unavailable") return <Blocked quote={quote} focusTarget={refusal} />;
 
   return (
     <div className="space-y-5">
+      <p className="wrap-anywhere text-muted-foreground">
+        {`Mande um e-mail para quem favoritou ${quote.businessTitle} contando do anúncio “${quote.adTitle}”.`}
+      </p>
       <dl className="
         grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3
       "

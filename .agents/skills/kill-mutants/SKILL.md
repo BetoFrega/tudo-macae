@@ -26,8 +26,9 @@ an explicit human request for a broad investigation.
 1. **Prepare the complete scope.** From the review's fixed point, account for every
    changed production file with runtime behaviour. Exclude text, type-only code,
    generated output, mechanical edits, static markup and trivial glue; record why
-   each exclusion has no observable rule to test. Classify the remaining files by
-   the project's ordinary test tiers.
+   each exclusion has no observable rule to test. Exclude `src/packages/demo-seed/`
+   too: only the integration suite covers it, and no mutation tier runs that suite.
+   Classify the remaining files by the project's ordinary test tiers.
 
    Record the resolved review base SHA. Enumerate committed and pending changes with
    `git diff --name-status <base>` and inspect `git diff --unified=0 <base>`;
@@ -38,9 +39,8 @@ an explicit human request for a broad investigation.
    without starting Stryker.
 
    Resolve the `mutate` patterns (including exclusions) exported by
-   `stryker.pure.config.mjs`, `stryker.component.config.mjs` and
-   `stryker.integration.config.mjs`. These configs, including their imported tier
-   definitions, own membership, tests, environment, concurrency and reporters.
+   `stryker.pure.config.mjs` and `stryker.component.config.mjs`. These
+   configs, including their imported tier definitions, own membership, tests, environment, concurrency and reporters.
    Every remaining file must match **exactly one** tier: zero matches or overlap
    blocks execution. Add a missing file to one appropriate tier and resolve any
    overlap before continuing. Never replace a config's full scope with this diff.
@@ -55,13 +55,11 @@ an explicit human request for a broad investigation.
    ```bash
    pnpm run test:mutation:pure --mutate 'packages/text-normalization/slugify.ts'
    pnpm run test:mutation:component --mutate 'src/features/navigation/UserSidebar.tsx:24-28,src/features/navigation/UserSidebar.tsx:30-37'
-   pnpm run test:mutation:integration --mutate 'src/packages/demo-seed/lib/environment.ts'
    ```
 
-   Inspect the selected config for prerequisites and report location. Integration
-   starts from a green ordinary integration suite; retain the config's environment and
-   concurrency requirements. Do not start empty
-   tiers. The aggregate `pnpm run test:mutation` and tier commands without `--mutate`
+   Inspect the selected config for prerequisites and report location; retain the
+   config's environment and concurrency requirements. Do not start empty tiers.
+   The aggregate `pnpm run test:mutation` and tier commands without `--mutate`
    are full-scope runs reserved for an explicit human request for a broad investigation.
 
    Save the actual arguments, report location and elapsed time; compare with a

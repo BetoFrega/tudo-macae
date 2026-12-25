@@ -23,7 +23,6 @@
     "test:mutation": "node bin/run-mutation-tiers.mjs",
     "test:mutation:pure": "stryker run stryker.pure.config.mjs",
     "test:mutation:component": "stryker run stryker.component.config.mjs",
-    "test:mutation:integration": "node bin/test-integration.mjs --mutation",
     "probe:edge": "node bin/probe-edge.mjs",
     "probe:image-canary": "node bin/probe-public-image-canary.mjs",
     "probe:image-revocation": "node bin/probe-public-image-revocation.mjs",

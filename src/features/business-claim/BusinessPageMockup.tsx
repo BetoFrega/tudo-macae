@@ -1,7 +1,7 @@
 import { ImagePlus, Phone, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 import { presentAdText } from "@tudomacae/ads/adText";
-import { businessCanonicalPath, businessMetadataDescription, businessShareMessage, type ResolvedBusinessActivity } from "@tudomacae/advertiser-identity/businessPresentation";
+import { businessMetadataDescription, businessShareMessage, type ResolvedBusinessActivity } from "@tudomacae/advertiser-identity/businessPresentation";
 import { formatPhoneNumber } from "@tudomacae/advertiser-identity/phonePresentation";
 import { BusinessAdministrationStatus } from "@tudomacae/advertiser-identity/presentation";
 import { WhatsAppIcon } from "@tudomacae/react-primitives/whatsapp-icon";
@@ -167,8 +167,7 @@ export function ImprovedPage({ business, activities }: { business: MockedBusines
 
 /** The card WhatsApp builds from the page's own link metadata. */
 export function WhatsAppLink({ business, origin }: { business: MockedBusiness; origin: string }) {
-  const address = `${origin}${businessCanonicalPath(business)}`;
-  const message = businessShareMessage(business, origin);
+  const { text, address } = businessShareMessage(business, origin);
   return (
     <>
       <div className="rounded-xl bg-[#efe7dd] p-4">
@@ -192,7 +191,7 @@ export function WhatsAppLink({ business, origin }: { business: MockedBusiness; o
             </div>
           </div>
           <p className="p-2 wrap-anywhere">
-            {message.slice(0, -address.length)}
+            {text}
             <span className="text-[#075e9c] underline">{address}</span>
           </p>
         </div>

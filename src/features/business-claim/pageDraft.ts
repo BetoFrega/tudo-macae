@@ -30,7 +30,7 @@ const storageKey = (slot: string) => `tudo-macae:page-draft:v1:${slot}`;
 const sentSlots = (businessId: string) => `${businessId}:`;
 const sentSlot = (businessId: string, request: string) => `${sentSlots(businessId)}${request}`;
 
-/** Names the request that last emptied the preview. */
+/** Names the request that emptied the preview, while nobody used the preview since. */
 const emptiedByKey = (businessId: string) => `tudo-macae:page-draft-emptied-by:v1:${businessId}`;
 
 function subscribe(listener: () => void) {
@@ -157,9 +157,16 @@ function emptiedPreview(businessId: string, request: string) {
   }
 }
 
+function forgetWhoEmptied(businessId: string) {
+  try {
+    window.localStorage.removeItem(emptiedByKey(businessId));
+  }
+  catch { /* A browser that refuses storage names no request. */ }
+}
+
 /**
- * Gives the draft of a refused request back to the preview, so it can go with the next one, unless something was written there since.
- * A preview that a later request emptied stays empty: the next person to use it could send this text as their own.
+ * Gives the draft of a refused request back to the preview, so it can go with the next one, unless the preview was used since.
+ * Whoever used it, even to write and erase, may be another person, who could send this text as their own.
  */
 export function returnRefusedDraft(businessId: string, request: string) {
   const slot = sentSlot(businessId, request);
@@ -181,7 +188,7 @@ export function saveSentDraft(businessId: string, { request, ...draft }: SentDra
 
 export function discardSentDraft(businessId: string, request: string) {
   discardDraft(sentSlot(businessId, request));
-  if (emptiedPreview(businessId, request)) window.localStorage.removeItem(emptiedByKey(businessId));
+  if (emptiedPreview(businessId, request)) forgetWhoEmptied(businessId);
 }
 
 function keepsSentDraft(businessId: string) {
@@ -216,6 +223,7 @@ export function usePageDraft(businessId: string, page: PageValues) {
   const [photoError, setPhotoError] = useState<string>();
   // Reads the latest draft: a photo finishes processing after later typing.
   const change = (fields: PageDraft) => {
+    forgetWhoEmptied(businessId);
     saveDraft(businessId, withoutPageValues({ ...parseDraft(readSerialized(businessId)), ...fields }, page));
   };
   // Every choice, removal or erasure starts a new turn, so neither a photo still in preparation nor an earlier error survives it.
@@ -256,6 +264,7 @@ export function usePageDraft(businessId: string, page: PageValues) {
     },
     discard() {
       startPhotoChoice();
+      forgetWhoEmptied(businessId);
       discardDraft(businessId);
     },
   };

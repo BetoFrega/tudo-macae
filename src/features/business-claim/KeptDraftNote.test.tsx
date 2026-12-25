@@ -40,19 +40,28 @@ test("two requests from the same browser keep a draft each, and the preview star
   expect(readSentDraft("business", "bolos")).toEqual({ request: "bolos", description: "Bolos" });
 });
 
-test("a refused request gives its draft back to the preview, unless something was written there since", () => {
+test("a refused request gives its draft back to a preview that nobody used since", () => {
   const draft = preview();
   act(() => draft.current.change({ description: "Cafés" }));
   send("refused");
-  act(() => draft.current.change({ description: "Bolos" }));
   render(<RefusedRequestDraft businessId="business" request="refused" />);
-  expect(draft.current.draft).toEqual({ description: "Bolos" });
-  expect(readSentDraft("business", "refused")).toMatchObject({ description: "Cafés" });
 
-  act(() => draft.current.discard());
-  render(<RefusedRequestDraft businessId="business" request="refused" />);
   expect(draft.current.draft).toEqual({ description: "Cafés" });
   expect(readSentDraft("business", "refused")).toBeNull();
+});
+
+test("a refused request keeps its draft to itself once someone wrote in the preview, even if they erased it", () => {
+  const draft = preview();
+  act(() => draft.current.change({ description: "Cafés" }));
+  send("overtaken");
+  act(() => draft.current.change({ description: "Bolos" }));
+  render(<RefusedRequestDraft businessId="business" request="overtaken" />);
+  expect(draft.current.draft).toEqual({ description: "Bolos" });
+
+  act(() => draft.current.discard());
+  render(<RefusedRequestDraft businessId="business" request="overtaken" />);
+  expect(draft.current.draft).toBeNull();
+  expect(readSentDraft("business", "overtaken")).toMatchObject({ description: "Cafés" });
 });
 
 test("a refusal leaves the preview empty after a later request emptied it", () => {

@@ -92,6 +92,8 @@ const group = spawnProcessGroup(process.execPath, [
   "test",
   "--config=tests/e2e/playwright.config.ts",
   `--output=${prepareRunOutput(resultsDirectory)}`,
+  // `--last-failed` reads it by default from the output directory, which is new on every run.
+  `--last-failed-file=${resultsDirectory}/.last-run.json`,
   ...runnerArguments,
 ], {
   env: playwrightProcessEnvironment(),

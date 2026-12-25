@@ -19,7 +19,7 @@ const phone = { width: 390, height: 844 };
 async function capture(page: Page, testInfo: TestInfo, name: string) {
   const directory = testInfo.outputPath("journey");
   mkdirSync(directory, { recursive: true });
-  await page.screenshot({ path: `${directory}/${name}.png` });
+  await page.screenshot({ path: `${directory}/${name}.png`, animations: "disabled" });
 }
 
 async function setTextSize(page: Page, size: string) {

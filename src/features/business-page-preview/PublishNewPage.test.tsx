@@ -78,7 +78,7 @@ test("a publication without an answer keeps the draft, and the next attempt cann
   expect(await screen.findByRole("alert")).toHaveTextContent("Não conseguimos publicar agora.");
   expect(window.localStorage.getItem(draftKey)).toContain("Bolos da Ana");
 
-  mocks.create.mockResolvedValueOnce({ success: false, outcome: "already_created", profileId: "profile", revision: 3 });
+  mocks.create.mockResolvedValueOnce({ success: false, outcome: "already_created", profileId: "profile" });
   await publish();
   expect(sent(1).operationId).toBe(sent(0).operationId);
   expect(await screen.findByRole("heading", { name: "Sua página já está publicada" })).toHaveFocus();
@@ -106,7 +106,7 @@ test("a photo that did not arrive can be sent again after a reload, as the same 
 });
 
 test("a page created by an attempt whose answer was lost still gets the photo", async () => {
-  mocks.create.mockResolvedValueOnce({ success: false, outcome: "already_created", profileId: "profile", revision: 3 });
+  mocks.create.mockResolvedValueOnce({ success: false, outcome: "already_created", profileId: "profile" });
   mocks.upload.mockResolvedValueOnce({ success: false, error: "Sem conexão." }).mockResolvedValueOnce({ success: true });
   open({ contacts: [whatsapp], photo });
   await chooseCakes();
@@ -115,7 +115,7 @@ test("a page created by an attempt whose answer was lost still gets the photo", 
   expect(window.localStorage.getItem(draftKey)).toContain(photo);
 
   await userEvent.click(screen.getByRole("button", { name: "Enviar a foto" }));
-  expect(mocks.upload.mock.calls.map(([profileId, revision]) => [profileId, revision])).toEqual([["profile", 3], ["profile", 3]]);
+  expect(mocks.upload.mock.calls.map(([profileId, revision]) => [profileId, revision])).toEqual([["profile", 1], ["profile", 1]]);
   expect(await screen.findByRole("alert")).toHaveTextContent("com as respostas daquela hora");
   expect(window.localStorage.getItem(draftKey)).toBeNull();
 });
@@ -130,6 +130,20 @@ test("a photo goes to the page as it is after the person changed its text", asyn
   await userEvent.click(screen.getByRole("button", { name: "Enviar a foto" }));
   expect(uploadedTo()).toEqual([1, 2]);
   expect(mocks.push).toHaveBeenCalledWith("/minha-conta/perfis/profile/concluido");
+});
+
+test.each([
+  ["the same answers", { success: true, profileId: "profile", revision: 2 }],
+  ["other answers", { success: false, outcome: "already_created", profileId: "profile" }],
+])("a page created with %s by a lost attempt keeps the photo it got since", async (_answers, answer) => {
+  mocks.create.mockResolvedValueOnce(answer);
+  mocks.upload.mockResolvedValueOnce(conflict);
+  mocks.read.mockResolvedValue({ id: "profile", revision: 2, photoURL: "/outra.jpg" });
+  open({ contacts: [whatsapp], photo });
+  await chooseCakes();
+  await publish();
+  expect(await screen.findByRole("alert")).toHaveTextContent("A sua página já tem uma foto.");
+  expect(uploadedTo()).toEqual([1]);
 });
 
 test("a photo saved on the page meanwhile is not replaced", async () => {

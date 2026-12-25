@@ -14,7 +14,13 @@ import { isNamed, useNewPageDraft, type NewPageDraft } from "./newPageDraft";
 /** A draft that can be published. */
 export type NamedDraft = NewPageDraft & { title: string; id: string };
 type Published = NonNullable<NewPageDraft["published"]>;
+type CreatedPage = Pick<Published, "profileId" | "withEarlierAnswers">;
 
+/**
+ * A page starts at this revision. The photo is first sent to it, whatever the page's revision is by then: an earlier attempt,
+ * whose answer was lost, may have created the page, and a photo chosen there since must not be replaced.
+ */
+const firstRevision = 1;
 const photoNotSent = "A foto não foi enviada. Tente de novo.";
 const earlierAnswersNotice = "Ela foi publicada na tentativa anterior, com as respostas daquela hora. Abra para mudar o que for preciso.";
 
@@ -71,13 +77,13 @@ export function usePublication(surface: BusinessCreationSurface) {
   async function sendPhoto(sent: NamedDraft, before: Published, photo: string) {
     const { published, result } = await deliverPhoto(sent, before, photo);
     if (result.outcome === "sent") return finish(sent, published);
-    if (result.outcome === "refused") return settle(sent, published, result.reason);
+    if (result.outcome === "refused") return settle(sent, published, published.withEarlierAnswers ? `${earlierAnswersNotice} ${result.reason}` : result.reason);
     setHeld({ draft: { ...sent, published }, notice: result.reason });
   }
 
   /** The same publication answers in every tab that sent it; only the first one to record it reports it. */
-  function record(created: NamedDraft, page: Omit<Published, "uploadId">): Published {
-    const published = { ...page, uploadId: crypto.randomUUID() };
+  function record(created: NamedDraft, page: CreatedPage): Published {
+    const published = { ...page, revision: firstRevision, uploadId: crypto.randomUUID() };
     const kept = keptOf(created.id);
     if (!kept) return published;
     if (kept.published) return kept.published;
@@ -101,10 +107,10 @@ export function usePublication(surface: BusinessCreationSurface) {
   return { draft, notice: holds?.notice, publish, sendPhoto, finish };
 }
 
-async function createPage(form: FormData): Promise<Omit<Published, "uploadId">> {
+async function createPage(form: FormData): Promise<CreatedPage> {
   const result = await createAdvertiserProfile(form);
-  if (result.success) return { profileId: result.profileId, revision: result.revision };
-  if (result.outcome === "already_created") return { profileId: result.profileId, revision: result.revision, withEarlierAnswers: true };
+  if (result.success) return { profileId: result.profileId };
+  if (result.outcome === "already_created") return { profileId: result.profileId, withEarlierAnswers: true };
   throw new Error(`Unexpected refusal of a business: ${result.outcome}`);
 }
 

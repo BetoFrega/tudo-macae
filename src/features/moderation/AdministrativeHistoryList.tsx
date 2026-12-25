@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { AdministrativeHistoryEntry, AdministrativeOperation, HistoryAccount } from "@tudomacae/advertiser-identity/administrativeHistory";
+import { whatsappConfirmationActorId } from "@tudomacae/advertiser-identity/businessClaimWhatsapp";
 import { moderationRules } from "@tudomacae/advertiser-identity/moderation";
 import { formatSaoPauloDateTime } from "@tudomacae/civil-time";
 
@@ -17,6 +18,7 @@ const deleted: readonly AdministrativeOperation[] = ["delete_ad", "delete_profil
 
 function accountName(account: HistoryAccount | undefined, id: string) {
   if (account) return account.name ? `${account.name} (${account.email})` : account.email;
+  if (id === whatsappConfirmationActorId) return "Sistema, por uma mensagem do WhatsApp publicado na página";
   return id === "identity-trash-purge" ? "Sistema, ao fim do prazo da lixeira" : "Conta removida";
 }
 

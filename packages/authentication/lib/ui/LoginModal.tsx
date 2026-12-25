@@ -76,7 +76,7 @@ export function LoginModal({ isOpen, onClose, onSuccess, purpose, returnFocusTo 
 
   const { login } = useAuth();
   useEffect(() => installTestLogin?.(async (email, password) => {
-    await login({ method: "email-password", action: "login", data: { email, password } });
+    await login({ action: "login", email, password });
   }), [login, installTestLogin]);
 
   const handleSuccess = () => {

@@ -60,11 +60,7 @@ export function RegisterForm({
     setLoading(true);
 
     try {
-      const result = await login({
-        method: "email-password",
-        action: "register",
-        data: { email, password, challengeToken },
-      });
+      const result = await login({ action: "register", email, password, challengeToken });
       if (!result.success) {
         renew();
         setError(result.error || "Erro desconhecido ao criar a conta.");

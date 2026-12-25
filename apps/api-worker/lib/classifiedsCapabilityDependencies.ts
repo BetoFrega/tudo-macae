@@ -36,6 +36,8 @@ export interface ClassifiedsCapabilityDependencies {
   claimContestsReleased?: () => Promise<boolean>;
   /** The `business-points-store` release decision, and the favoriters' addresses the new-ad notice needs. */
   pointsStoreReleased?: () => Promise<boolean>; contactableAccounts?: ContactableAccounts;
+  /** Our number, while claims confirmed by WhatsApp are released; absent keeps them closed. */
+  whatsappReceiver?: () => Promise<string | undefined>;
   /** The `content-moderation` release decision; absent keeps new hides and deletion notices closed. */
   moderationReleased?: () => Promise<boolean>;
 }

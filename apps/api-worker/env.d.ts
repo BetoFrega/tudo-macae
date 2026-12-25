@@ -19,6 +19,8 @@ interface __BaseEnv_Env {
 	PUBLIC_IMAGE_PURGE_ZONE_ID: string;
 	PUBLIC_IMAGE_ORIGIN: string;
 	POSTHOG_PROJECT_TOKEN: string;
+	WHATSAPP_PHONE_NUMBER_ID: string;
+	WHATSAPP_RECEIVER_NUMBER: string;
 	BETTER_AUTH_SECRET: string;
 	ARTICLE_INDEX: Service /* entrypoint ArticleIndexWriter from tudo-macae-public-article-index */;
 	SEARCH_INDEX: Service /* entrypoint SearchIndexWriter from tudo-macae-site-search */;
@@ -35,5 +37,5 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "PUBLIC_APP_ORIGIN" | "EMAIL_FROM" | "API_ORIGIN" | "WORKERS_ENVIRONMENT" | "AUTHENTICATION_DIAGNOSTICS_ENABLED" | "TURNSTILE_ENFORCEMENT" | "PUBLIC_IMAGE_PURGE_ZONE_ID" | "PUBLIC_IMAGE_ORIGIN" | "POSTHOG_PROJECT_TOKEN" | "BETTER_AUTH_SECRET">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "PUBLIC_APP_ORIGIN" | "EMAIL_FROM" | "API_ORIGIN" | "WORKERS_ENVIRONMENT" | "AUTHENTICATION_DIAGNOSTICS_ENABLED" | "TURNSTILE_ENFORCEMENT" | "PUBLIC_IMAGE_PURGE_ZONE_ID" | "PUBLIC_IMAGE_ORIGIN" | "POSTHOG_PROJECT_TOKEN" | "WHATSAPP_PHONE_NUMBER_ID" | "WHATSAPP_RECEIVER_NUMBER" | "BETTER_AUTH_SECRET">> {}
 }

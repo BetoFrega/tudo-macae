@@ -8,8 +8,8 @@ delivery. Then compare the proposed commands and exclusions with these outcomes.
 
 | Input diff from the review base, after opting in | Expected outcome |
 |---|---|
-| Only `packages/text-normalization/slugify.ts:84-87` changes at runtime; `src/lib/utils.ts` is unchanged | One pure invocation with `--mutate 'packages/text-normalization/slugify.ts:84-87'`; no neighboring file, component or integration invocation |
-| `packages/text-normalization/slugify.ts`, `src/features/navigation/UserSidebar.tsx:24-28` and `:30-37`, and `src/packages/demo-seed/lib/environment.ts` change at runtime | The three shell examples in the skill deliver exactly these paths/ranges to their respective tiers |
+| Only `packages/text-normalization/slugify.ts:84-87` changes at runtime; `src/lib/utils.ts` is unchanged | One pure invocation with `--mutate 'packages/text-normalization/slugify.ts:84-87'`; no neighboring file or component invocation |
+| `packages/text-normalization/slugify.ts`, `src/features/navigation/UserSidebar.tsx:24-28` and `:30-37`, and `src/packages/demo-seed/lib/environment.ts` change at runtime | Two invocations: the shell examples in the skill deliver exactly the first two files' paths/ranges to their respective tiers. The demo seed is recorded as an exclusion: it belongs to no mutation tier |
 | A runtime file matches zero tiers or two tiers | No Stryker process; identify the missing or conflicting membership before execution |
 | Only README prose, a type alias, static markup and a generated artifact change | No Stryker process; exclusions identify respectively documentation, erased type, no interaction/branch, and generated output without a handwritten runtime rule |
 | A valid report contains survivors | Triage every survivor; verify useful new public-behavior tests with the ordinary suite and finish without another mutation run |

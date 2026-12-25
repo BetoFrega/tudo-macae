@@ -12,10 +12,10 @@ export function createD1ClassifiedsPersistence(dependencies: D1PersistenceDepend
   const { readPoint, page, adSitemap, businessCatalog, categoryCatalog } = reads;
   const receipts = createD1Receipts(statements);
   const { transact, importRecord, snapshot } = createD1Transactions(statements, reads, receipts);
-  const { manifest, deleteIdentity, expireAudits } = createD1IdentityDeletion(statements, receipts);
+  const { manifest, deleteIdentity, expireAudits, expireOperations } = createD1IdentityDeletion(statements, receipts);
   return {
     read: async (kind, id, namespace) => (await readPoint(kind, id, namespace)).record, snapshot, page, adSitemap, businessCatalog, categoryCatalog, transact, manifest, deleteIdentity,
-    importRecord, importReceipt: receipts.importReceipt, readReceipt: receipts.readReceipt, receipts: receipts.receipts, expireAudits,
+    importRecord, importReceipt: receipts.importReceipt, readReceipt: receipts.readReceipt, receipts: receipts.receipts, expireAudits, expireOperations,
     transferVersion: async () => ((await batch([epochSql("[\"all\"]")], "read"))[0]!.results[0] as Epoch).version,
   };
 }

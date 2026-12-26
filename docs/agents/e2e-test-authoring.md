@@ -71,7 +71,7 @@ chained on their result does not: it can match a hidden descendant of a visible
 container. Filter that descendant when a hidden copy can match:
 
 ```ts
-pageObject(page).getByRole("banner").getByRole("link", { name: "Blog" }).filter({ visible: true });
+pageObject(page).getByRole("banner").getByRole("link", { name: "Blog", exact: true }).filter({ visible: true });
 ```
 
 Use `first()`, `last()` or `nth()` only when position is part of the interface

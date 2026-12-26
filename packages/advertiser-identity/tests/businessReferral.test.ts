@@ -43,13 +43,54 @@ describe("referral attribution on creation", () => {
 });
 
 describe("referral progress", () => {
-  function progressFor(referred: AdvertiserProfileData[], adsOf: string[]) {
-    return createBusinessReferralProgress({ store: {
-      referredBusinesses: async referrerId => referred.filter(profile => profile.referredBy === referrerId),
+  function progressFor(referred: AdvertiserProfileData[], adsOf: string[], spent = 0, hiddenFromPublic: string[] = []) {
+    const credits = new Map<string, number>();
+    const progress = createBusinessReferralProgress({ now: () => 1_000, store: {
+      referredBusinesses: async referrerId => referred.filter(profile => profile.referredBy === referrerId).map(profile => ({ profile, version: "1" })),
+      referredBusiness: async id => referred.filter(profile => profile.id === id).map(profile => ({ profile, version: "1" }))[0] ?? null,
       hasPublishedAd: async profileId => adsOf.includes(profileId),
-      referredWithPublishedAd: async referrerId => new Set(referred.filter(profile => profile.referredBy === referrerId && adsOf.includes(profile.id)).map(profile => profile.id)),
+      referredWithPublishedAd: async referrerId => new Set(referred.filter(profile => profile.referredBy === referrerId && adsOf.includes(profile.id) && !hiddenFromPublic.includes(profile.id)).map(profile => profile.id)),
+      credit: async ({ referrerId, referred: assessed, creditedAt }) => {
+        for (const { id } of assessed) if (!credits.has(`${referrerId}/${id}`)) credits.set(`${referrerId}/${id}`, creditedAt);
+        return [...credits.keys()].filter(key => key.startsWith(`${referrerId}/`)).length;
+      },
+      spentPoints: async () => spent,
     } });
+    return { progress, credits };
   }
+
+  test("a failed Ad read while the Profiles still load rejects the assessment instead of reaching the runtime unhandled", async () => {
+    let releaseProfiles!: () => void;
+    const profilesLoaded = new Promise<void>((resolve) => {
+      releaseProfiles = resolve;
+    });
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      const progress = createBusinessReferralProgress({ now: () => 1, store: {
+        hasPublishedAd: async () => {
+          throw new Error("ads unavailable");
+        },
+        referredBusinesses: async () => {
+          await profilesLoaded;
+          return [];
+        },
+        referredBusiness: async () => null,
+        referredWithPublishedAd: async () => new Set(),
+        credit: async () => 0,
+        spentPoints: async () => 0,
+      } });
+      const outcome = progress.assess([business("ana")]).then(() => "resolved", (error: Error) => error.message);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      releaseProfiles();
+      expect(await outcome).toBe("ads unavailable");
+      expect(unhandled).toEqual([]);
+    }
+    finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
 
   test("counts only referred Businesses with WhatsApp and a published Ad, plus the welcome points of a referred Business", async () => {
     const referred = [
@@ -57,23 +98,62 @@ describe("referral progress", () => {
       business("no-ad", { referredBy: "ana" }),
       business("no-whatsapp", { referredBy: "ana", contacts: [{ number: "2227771111", isWhatsapp: false }] }),
     ];
-    const progress = progressFor(referred, ["ana", "valid", "no-whatsapp"]);
+    const { progress, credits } = progressFor(referred, ["ana", "valid", "no-whatsapp"]);
     expect(await progress.assess([business("ana", { referredBy: "trilhas" })])).toEqual([
-      { businessId: "ana", hasWhatsapp: true, hasPublishedAd: true, validReferrals: 1, points: 20 },
+      { businessId: "ana", hasWhatsapp: true, hasPublishedAd: true, validReferrals: 1, points: 20, balance: 20 },
+    ]);
+    expect([...credits]).toEqual([["ana/valid", 1_000]]);
+  });
+
+  test("keeps a referral credited after the referred Business pauses its Ad and drops WhatsApp", async () => {
+    const referred = [business("valid", { referredBy: "ana" })];
+    const ads = ["valid"];
+    const { progress } = progressFor(referred, ads);
+    await progress.assess([business("ana")]);
+    ads.length = 0;
+    referred[0] = business("valid", { referredBy: "ana", contacts: [] });
+    expect(await progress.assess([business("ana")])).toEqual([
+      { businessId: "ana", hasWhatsapp: true, hasPublishedAd: false, validReferrals: 1, points: 10, balance: 10 },
+    ]);
+  });
+
+  test("credits the referrer when the referred Business becomes valid, before the referrer looks", async () => {
+    const referred = [
+      business("valid", { referredBy: "ana" }),
+      business("no-ad", { referredBy: "ana" }),
+      business("no-whatsapp", { referredBy: "ana", contacts: [] }),
+      business("nobody"),
+    ];
+    const { progress, credits } = progressFor(referred, ["valid", "no-whatsapp", "nobody"]);
+    await progress.creditReferrers(referred);
+    expect([...credits]).toEqual([["ana/valid", 1_000]]);
+  });
+
+  test("does not credit a referred Business whose only active Ad is hidden from the public", async () => {
+    const referred = [business("hidden", { referredBy: "ana" })];
+    const { progress, credits } = progressFor(referred, ["hidden"], 0, ["hidden"]);
+    await progress.creditReferrers(referred);
+    expect([...credits]).toEqual([]);
+  });
+
+  test("lowers the balance by the points spent and leaves the earned points that open levels", async () => {
+    const { progress } = progressFor([business("valid", { referredBy: "ana" })], ["valid"], 20);
+    expect(await progress.assess([business("ana", { referredBy: "trilhas" })])).toEqual([
+      { businessId: "ana", hasWhatsapp: true, hasPublishedAd: false, validReferrals: 1, points: 20, balance: 0 },
     ]);
   });
 
   test("starts a Business that nobody referred at zero points", async () => {
-    const progress = progressFor([], []);
+    const { progress } = progressFor([], []);
     expect(await progress.assess([business("ana", { contacts: [] })])).toEqual([
-      { businessId: "ana", hasWhatsapp: false, hasPublishedAd: false, validReferrals: 0, points: 0 },
+      { businessId: "ana", hasWhatsapp: false, hasPublishedAd: false, validReferrals: 0, points: 0, balance: 0 },
     ]);
   });
 
   test("keeps a personal identity in the program, with its welcome points", async () => {
-    const progress = progressFor([], ["ana"]);
+    const { progress } = progressFor([], ["ana"]);
     expect(await progress.assess([business("ana", { identityType: "personal", referredBy: "trilhas" })])).toEqual([
-      { businessId: "ana", hasWhatsapp: true, hasPublishedAd: true, validReferrals: 0, points: 10 },
+      { businessId: "ana", hasWhatsapp: true, hasPublishedAd: true, validReferrals: 0, points: 10, balance: 10 },
     ]);
   });
 });

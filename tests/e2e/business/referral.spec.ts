@@ -1,12 +1,10 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import type { Page, TestInfo } from "@playwright/test";
 import { e2eRenderer } from "../../../bin/e2eStack";
 import { expect, test } from "../_helpers/fixtures";
 import { click, waitForHydration } from "../_helpers/click";
 import { setLocalFlag } from "../_helpers/flagship";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { confirmDisposableEmail } from "../../_helpers/auth/helpers/verificationAccounts";
-import { loginUser } from "../_helpers/auth/helpers/authentication";
 import { CreateAdPage } from "../_helpers/ads/POMs/CreateAdPage";
 import { createAdFixture } from "../_helpers/ads/createAdFixture";
 import { createProfileFixture, listProfileFixtures } from "../_helpers/advertiser-profile/profileFixtures";
@@ -14,21 +12,21 @@ import { deleteProfileFixture } from "../../_helpers/auth/db/deleteFixtureDocume
 import { makeRandomString } from "../../_helpers/makeRandomString";
 import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPresentation";
 import type { AdvertiserProfileData } from "@tudomacae/advertiser-identity/model";
+import { arriveThroughInvite, bannerLeadsToSearchAndSignIn, invitationPreviewNamesReferrer, referrerSeesPoints } from "../_helpers/business/referralArrival";
+import { captureJourneyStep as capture } from "../_helpers/journeyCapture";
+import { confirmOfferNotice, noticeAdTitle, noticeWaitsForTheWeek, ownerOpensNotice, preferencesWithStoreClosed, publishNoticeAds, readNoticeMail, seedNoticeBusinesses, signUpAcceptingOffersAndFavorite, unsubscribeThroughMailLink } from "../_helpers/business/offerNotice";
 
 test.skip(e2eRenderer() !== "vinext", "The business-referral-program flag is read only through the web Worker's Flagship binding.");
 test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
 
-test.beforeAll(() => setLocalFlag("business-referral-program", "on"));
-test.afterAll(() => setLocalFlag("business-referral-program", "off"));
-
-async function capture(page: Page, testInfo: TestInfo, name: string) {
-  const directory = testInfo.outputPath("journey");
-  mkdirSync(directory, { recursive: true });
-  const path = `${directory}/${name}.png`;
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.screenshot({ path, fullPage: true });
-  await testInfo.attach(name, { path, contentType: "image/png" });
-}
+test.beforeAll(() => {
+  setLocalFlag("business-referral-program", "on");
+  setLocalFlag("business-points-store", "on");
+});
+test.afterAll(() => {
+  setLocalFlag("business-referral-program", "off");
+  setLocalFlag("business-points-store", "off");
+});
 
 test("visitante chega pelo convite de um negócio, cria o seu e recebe o próximo passo com os pontos de boas-vindas", async ({
   page, request, userCredentials, verifiedUserCredentials, categoryFixture,
@@ -41,38 +39,14 @@ test("visitante chega pelo convite de um negócio, cria o seu e recebe o próxim
   const created: string[] = [];
   try {
     const invitation = `${referrerTitle} convidou você para o Tudo Macaé`;
-    await test.step("a prévia no WhatsApp cita quem convidou e mantém o endereço canônico", async () => {
-      const preview = await (await request.get(`/negocios?indicacao=${referrerId}`, { headers: { "user-agent": "WhatsApp/2.23.20.0" } })).text();
-      const head = preview.slice(0, preview.indexOf("</head>"));
-      expect(head).toContain(`<meta property="og:title" content="${invitation}"/>`);
-      expect(head).toMatch(/<link rel="canonical" href="[^"?]*\/negocios"\/>/u);
-    });
+    await test.step("a prévia no WhatsApp cita quem convidou e mantém o endereço canônico", () => invitationPreviewNamesReferrer(request, referrerId, invitation));
 
     await test.step("o convite guarda a indicação no navegador", async () => {
-      await page.goto(`/negocios?indicacao=${referrerId}&utm_source=whatsapp&utm_medium=indicacao&utm_campaign=convite-negocio`);
-      await expect(pageObject(page).getByRole("main")).toBeVisible();
-      expect((await page.context().cookies()).find(cookie => cookie.name === "indicacao")).toMatchObject({ value: referrerId, httpOnly: true });
+      await arriveThroughInvite(page, referrerId);
       await capture(page, testInfo, "00-visitante-chega-pelo-convite");
     });
 
-    await test.step("a faixa cita quem convidou, leva à busca e ao cadastro com a conta", async () => {
-      const banner = pageObject(page).getByRole("region", { name: invitation, exact: true });
-      const register = await waitForHydration(banner.getByRole("button", { name: "Cadastrar meu negócio", exact: true }));
-      await expect(register).toBeInViewport({ ratio: 1 });
-      await banner.getByRole("link", { name: "Procure pelo nome", exact: true }).focus();
-      await page.keyboard.press("Enter");
-      const search = pageObject(page).getByRole("main").getByRole("searchbox", { name: "O que você procura?", exact: true });
-      await expect(search).toBeFocused();
-      await expect(search).toBeInViewport({ ratio: 1 });
-
-      await click(register);
-      const dialog = pageObject(page).getByRole("dialog");
-      await click(dialog.getByRole("button", { name: "Já tem conta? Fazer login", exact: true }));
-      await dialog.getByLabel("E-mail", { exact: true }).fill(userCredentials.email);
-      await dialog.getByLabel("Senha", { exact: true }).fill(userCredentials.password);
-      await click(dialog.getByRole("button", { name: "Entrar", exact: true }));
-      await expect(page).toHaveURL(/\/minha-conta\/perfis\/novo\?origem=catalogo&entrada=referral$/u);
-    });
+    await test.step("a faixa cita quem convidou, leva à busca e ao cadastro com a conta", () => bannerLeadsToSearchAndSignIn(page, invitation, userCredentials));
 
     const businessName = `Bolos ${makeRandomString()}`;
     await test.step("o negócio criado pela pessoa indicada vê 2 de 5 passos e 10 pontos", async () => {
@@ -138,14 +112,7 @@ test("visitante chega pelo convite, anuncia grátis e dá pontos a quem convidou
     await expect(pageObject(page).getByRole("region", { name: `Próximos passos de ${businessName}` }).getByText("10 pontos", { exact: true })).toBeVisible();
     await capture(page, testInfo, "14-anunciou-pelo-convite");
 
-    const guide = await browser.newContext({ baseURL: new URL(page.url()).origin });
-    try {
-      const guidePage = await guide.newPage();
-      await loginUser(guidePage, verifiedUserCredentials);
-      await guidePage.goto("/minha-conta/perfis");
-      await expect(pageObject(guidePage).getByRole("region", { name: `Próximos passos de ${referrer.title}` }).getByText("10 pontos", { exact: true })).toBeVisible();
-    }
-    finally { await guide.close(); }
+    await referrerSeesPoints(browser, new URL(page.url()).origin, verifiedUserCredentials, referrer.title);
   }
   finally {
     const created = (await listProfileFixtures(userCredentials)).map(profile => profile.id);
@@ -270,6 +237,61 @@ test("dono com 20 pontos cria a arte para story e imprime etiquetas e cardápio 
     });
   }
   finally {
+    await Promise.all([referrerId, ownerId, invitedId].map(deleteProfileFixture));
+  }
+});
+
+test("dono avisa quem favoritou e aceitou ofertas por 10 pontos, e a pessoa para de receber pelo link", async ({
+  page, browser, userCredentials, verifiedUserCredentials, unregisteredCredentials, categoryFixture,
+}, testInfo) => {
+  const { referrerId, ownerId, invitedId, owner } = await seedNoticeBusinesses(userCredentials, verifiedUserCredentials, categoryFixture);
+  const ownerContext = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  const ownerPage = await ownerContext.newPage();
+  const businessPath = businessCanonicalPath({ id: ownerId, ...owner });
+  try {
+    const ad = await publishNoticeAds(userCredentials, verifiedUserCredentials, categoryFixture, { ownerId, invitedId });
+    await test.step("a cliente cria a conta aceitando ofertas e favorita o negócio", async () => {
+      await signUpAcceptingOffersAndFavorite(page, unregisteredCredentials, businessPath, () => page.screenshot({ path: testInfo.outputPath("journey/20-cadastro-aceita-ofertas.png"), fullPage: true }).then(() => undefined));
+    });
+    await test.step("Preferências mostra as ofertas ligadas", async () => {
+      await page.goto("/minha-conta/preferencias");
+      await expect(pageObject(page).getByRole("switch", { name: "Receber ofertas e promoções por e-mail" })).toHaveAttribute("aria-checked", "true");
+      await capture(page, testInfo, "21-preferencias-ofertas-ligadas");
+      await preferencesWithStoreClosed(page, true);
+    });
+
+    await test.step("o dono vê o saldo e escolhe o anúncio", async () => {
+      await ownerOpensNotice(ownerPage, userCredentials, owner.title, ad.id, testInfo.outputPath("journey/22-saldo-na-divulgacao.png"));
+    });
+
+    const notice = pageObject(ownerPage).getByRole("main");
+    await test.step("o dono confirma o aviso para 1 pessoa e o saldo cai para 10", async () => {
+      await expect(notice.getByText("20 pontos", { exact: true })).toBeVisible();
+      await expect(notice.getByText("1 pessoa", { exact: true })).toBeVisible();
+      await capture(ownerPage, testInfo, "23-loja-de-pontos");
+      const sent = await confirmOfferNotice(ownerPage, "1 pessoa", testInfo.outputPath("journey/24-confirmacao.png"));
+      await expect(sent).toContainText("Enviando o aviso para 1 pessoa");
+      await expect(sent).toBeFocused();
+      await expect(sent).toContainText("Saldo: 10 pontos.");
+      await capture(ownerPage, testInfo, "25-aviso-enviado");
+    });
+
+    await test.step("na mesma semana, mostra quando libera, e um anúncio que não é do dono não abre", async () => {
+      await noticeWaitsForTheWeek(ownerPage, name => capture(ownerPage, testInfo, name));
+    });
+
+    let unsubscribe = "";
+    await test.step("a cliente recebe o e-mail fixo com o anúncio", async () => {
+      unsubscribe = await readNoticeMail(page, unregisteredCredentials.email, `Novidade de ${owner.title}: ${noticeAdTitle}`, ad.id, testInfo.outputPath("journey/27-email-aviso.png"));
+    });
+
+    await test.step("o link pede confirmação e o botão desliga", async () => {
+      await unsubscribeThroughMailLink(page, unsubscribe, name => capture(page, testInfo, name));
+      await preferencesWithStoreClosed(page, false);
+    });
+  }
+  finally {
+    await ownerContext.close();
     await Promise.all([referrerId, ownerId, invitedId].map(deleteProfileFixture));
   }
 });

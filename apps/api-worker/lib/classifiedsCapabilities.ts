@@ -1,4 +1,3 @@
-import type { MailDelivery } from "./afterResponse";
 import { createBusinessCatalog } from "@tudomacae/advertiser-identity/business";
 import { createAdvertiserIdentityDeletion } from "@tudomacae/advertiser-identity/identityDeletion";
 import { isAdImagePath } from "@tudomacae/ads/imagePath";
@@ -8,18 +7,14 @@ import { createClassifiedsOfferings } from "./classifiedsOfferings";
 import { createClassifiedsBusinessClaims } from "./classifiedsBusinessClaims";
 import { createClassifiedsWhatsappClaims } from "./classifiedsWhatsappClaims";
 import { createClassifiedsBusinessInvitationStore } from "./db/classifiedsBusinessInvitations";
-import type { BusinessClaimMail } from "./businessClaimMail";
 import { createBusinessClaimNotifier } from "./businessClaimNotifier";
-import { createClassifiedsModeration, createModerationNotifier, notifyingIdentityDeletion, type ModerationAccounts, type PurgeCachedPhotos } from "./classifiedsModeration";
+import { createClassifiedsModeration, createModerationNotifier, notifyingIdentityDeletion } from "./classifiedsModeration";
 import { withoutWithheldModeration } from "@tudomacae/advertiser-identity/moderation";
-import type { BusinessClaimPhotoStore } from "@tudomacae/advertiser-identity/businessClaim";
-import type { CatalogFlagDecision } from "@tudomacae/advertiser-identity/offeringCatalog";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createClassifiedsAds } from "./classifiedsAds";
 import { decidedOnce } from "./flagRelease";
-import { actorOfferEvents, type OfferEvent } from "./offerEvents";
-import type { ClassifiedsPhotos } from "./classifiedsPhotoHttp";
+import { actorOfferEvents } from "./offerEvents";
 import supportedIcons from "./supportedIcons.json";
 import { slugify } from "@tudomacae/text-normalization/slugify";
 import { createCategoryManagement } from "@tudomacae/categories/categoryManagement";
@@ -30,7 +25,6 @@ import { createSubcategoryLifecycle } from "@tudomacae/categories/subcategoryLif
 import initialCategories from "@tudomacae/categories/initialCategories";
 import { createAdvertiserProfiles, AdvertiserProfileAccessError } from "@tudomacae/advertiser-identity/advertiserProfiles";
 import { createAdvertiserProfileAdministration } from "@tudomacae/advertiser-identity/administration";
-import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import type { ClassifiedsReadOperation, ClassifiedsWriteOperation } from "@tudomacae/classifieds-client/protocol";
 import { createClassifiedsCategoryStores } from "./db/classifiedsCategories";
 import { createClassifiedsProfileStore } from "./db/classifiedsProfiles";
@@ -39,6 +33,8 @@ import { activityAreaActive } from "./db/classifiedsSupport";
 import { createClassifiedsBusinessCatalogStore, readBusinessCatalogSnapshot } from "./db/classifiedsBusinessCatalog";
 import { createClassifiedsBusinessReferrals } from "./db/classifiedsBusinessReferrals";
 import { createClassifiedsFavorites } from "./classifiedsFavorites";
+import { createClassifiedsOfferNotices } from "./classifiedsOfferNotices";
+import type { ClassifiedsCapabilityDependencies } from "./classifiedsCapabilityDependencies";
 
 /** `mcp` marks an administrator acting through the OAuth-protected MCP endpoint. */
 export type ClassifiedsChannel = "administration" | "mcp";
@@ -56,34 +52,7 @@ const fields = z.record(z.string(), z.unknown());
 const icons = new Set(supportedIcons);
 
 /** Only verified actors enter this composition: HTTP authentication builds them, and `syntheticJourney.ts` holds the one fixed actor. */
-export function createClassifiedsCapabilities(dependencies: {
-  persistence: ClassifiedsPersistence; actor?: ClassifiedsActor; correlationId: string;
-  now?: () => number; newId?: () => string; photoUrl?: (path: string) => string; photos?: ClassifiedsPhotos; database?: D1Database;
-  observeOffering?: Parameters<typeof createClassifiedsOfferings>[0]["observe"];
-  environment?: string; release?: string; /** The `business-referral-program` release decision; absent keeps favorites closed. */ referralProgramReleased?: () => Promise<boolean>;
-  offeringFlag?: (id: string) => Promise<CatalogFlagDecision>;
-  recordOfferEvent?: (event: OfferEvent) => void;
-  /** Present with `publicOrigin`; without both, claim decisions are recorded but not e-mailed. */
-  sendMail?: (mail: BusinessClaimMail, delivery?: MailDelivery) => Promise<void>;
-  publicOrigin?: string;
-  /** Addresses of the active administrators; absent, new claims reach only the review queue. */
-  administratorEmails?: () => Promise<string[]>;
-  /** Names and addresses behind account ids, and role changes; absent, owners get no moderation notice. */
-  moderationAccounts?: ModerationAccounts;
-  /** Absent, hiding leaves cached photos to the image CDN. */
-  purgeCachedPhotos?: PurgeCachedPhotos;
-  waitUntil?: (work: Promise<unknown>) => void;
-  /** Private storage for claim photos; absent makes photo claims unavailable. */
-  claimPhotos?: BusinessClaimPhotoStore;
-  /** The `business-claim-photo` release decision; absent keeps photo claims closed. */
-  claimPhotosReleased?: () => Promise<boolean>;
-  /** The `business-claim-contest` release decision; absent keeps contests closed. */
-  claimContestsReleased?: () => Promise<boolean>;
-  /** Our number, while claims confirmed by WhatsApp are released; absent keeps them closed. */
-  whatsappReceiver?: () => Promise<string | undefined>;
-  /** The `content-moderation` release decision; absent keeps new hides and deletion notices closed. */
-  moderationReleased?: () => Promise<boolean>;
-}) {
+export function createClassifiedsCapabilities(dependencies: ClassifiedsCapabilityDependencies) {
   const { actor, persistence } = dependencies;
   const unsubscribeInput = z.strictObject({ token: z.string().min(1).max(100) });
   const now = dependencies.now ?? Date.now;
@@ -108,7 +77,8 @@ export function createClassifiedsCapabilities(dependencies: {
     referralIgnored: ({ reason }) => console.info(JSON.stringify({ event: "business_referral_ignored", service: "api-worker", environment: dependencies.environment ?? "qualification", release: dependencies.release ?? "unknown", outcome: "ignored", correlationId: dependencies.correlationId, reason })),
   });
   const ads = createClassifiedsAds({ ...dependencies, moderationReleased, now, newId, recordOfferEvent, notifyModeration, recordIdentityCreated, referrerOf: profiles.referrerOf });
-  const { progress: referralProgress, partners: referralPartners } = createClassifiedsBusinessReferrals(persistence);
+  const { progress: referralProgress, partners: referralPartners } = createClassifiedsBusinessReferrals(persistence, dependencies.database, now);
+  const offerNotices = createClassifiedsOfferNotices({ ...dependencies, now, progress: referralProgress, recordOfferEvent });
   const favorites = createClassifiedsFavorites({ persistence, database: dependencies.database, photoUrl: dependencies.photoUrl, now, released: dependencies.referralProgramReleased });
   const identityDeletion = createAdvertiserIdentityDeletion({
     store: createClassifiedsIdentityDeletionStore({ persistence, now, noticesReleased: moderationReleased }), digest, ownsImagePath: isAdImagePath, now,
@@ -154,7 +124,22 @@ export function createClassifiedsCapabilities(dependencies: {
     });
   }
   const isAdOperation = (operation: string) => operation.startsWith("ads.") || operation.startsWith("publications.");
+  /**
+   * With the points store on, a change by a referred owner credits its referrer at once, so the credit
+   * does not wait for the referrer to open its progress. A crediting failure never fails the change.
+   */
+  async function creditReferrersAfter<T>(result: T): Promise<T> {
+    if (await dependencies.pointsStoreReleased?.().catch(() => false) !== true) return result;
+    await profiles.listForUser(authenticated().uid).then(referralProgress.creditReferrers).catch(error => console.warn(JSON.stringify({
+      severity: "WARNING", event: "business_referral_credit_failed", service: "api-worker", environment: dependencies.environment ?? "qualification",
+      release: dependencies.release ?? "unknown", outcome: "failed", correlationId: dependencies.correlationId, error: error instanceof Error ? error.name : "unknown",
+    })));
+    return result;
+  }
+  const isPointsStoreOperation = (operation: string) => operation.startsWith("offerNotices.") || operation.startsWith("offersConsent.");
   const readHandlers: Partial<Record<ClassifiedsReadOperation, (input: unknown) => unknown>> = {
+    "offerNotices.quote": input => offerNotices.read("offerNotices.quote", input, authenticated),
+    "offersConsent.mine": input => offerNotices.read("offersConsent.mine", input, authenticated),
     "categories.catalog": () => catalog.list(),
     "categories.list": input => management.listCategories(input ?? {}),
     "subcategories.list": input => management.listSubcategories(input),
@@ -224,9 +209,9 @@ export function createClassifiedsCapabilities(dependencies: {
       const operationId = z.string().min(1).parse(value.operationId);
       return profiles.create({ ...value, userId: authenticated().uid, operationId } as Parameters<typeof profiles.create>[0]);
     },
-    "profiles.update": (input) => {
+    "profiles.update": async (input) => {
       authenticated();
-      return profiles.update(fields.parse(input) as Parameters<typeof profiles.update>[0]);
+      return creditReferrersAfter(await profiles.update(fields.parse(input) as Parameters<typeof profiles.update>[0]));
     },
     "profiles.classify": (input) => {
       authenticated();
@@ -234,6 +219,8 @@ export function createClassifiedsCapabilities(dependencies: {
     },
     "profiles.identity.delete": input => notifyingIdentityDeletion({ persistence, moderationReleased, notify: notifyModeration, remove: identityDeletion.delete }, adminInput(input)),
     ...identityTrash.writes,
+    // A restore can make a referred Business valid again, like an edit or an Ad write.
+    "profiles.restore": async input => creditReferrersAfter(await identityTrash.writes["profiles.restore"](input)),
     "profiles.admin.create": input => administration.create(adminInput(input)),
     "profiles.admin.update": input => administration.update(adminInput(input)),
     "profiles.admin.delete": input => administration.delete(adminInput(input)),
@@ -278,8 +265,9 @@ export function createClassifiedsCapabilities(dependencies: {
       // The unsubscribe token is the recipient's only credential; it can do nothing but stop invitations.
       if (operation === "invitations.unsubscribe")
         return { unsubscribed: await createClassifiedsBusinessInvitationStore(persistence).unsubscribe(unsubscribeInput.parse(input).token, now()) };
+      if (isPointsStoreOperation(operation)) return offerNotices.write(operation, input, authenticated);
       authenticated();
-      if (isAdOperation(operation)) return ads.write(operation, input);
+      if (isAdOperation(operation)) return creditReferrersAfter(await ads.write(operation, input));
       if (operation.startsWith("offerings.")) return offerings.write(operation, input, authenticated());
       if (operation.startsWith("claims.")) return businessClaims.write(operation, input, authenticated());
       if (operation.startsWith("favorites.")) return favorites.write(operation, input, authenticated());

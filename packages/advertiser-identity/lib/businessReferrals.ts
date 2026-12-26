@@ -44,48 +44,97 @@ function hasWhatsappContact(profile: AdvertiserProfileData) {
   return profile.contacts?.some(contact => contact.isWhatsapp) ?? false;
 }
 
+/** A referred Profile with the version of the record it was read from. */
+export interface ReferredBusiness { profile: AdvertiserProfileData; version: string }
+
 export interface BusinessReferralStore {
   /** Profiles whose `referredBy` names this Business. */
-  referredBusinesses(referrerId: string): Promise<AdvertiserProfileData[]>;
+  referredBusinesses(referrerId: string): Promise<ReferredBusiness[]>;
+  /** The Profile as stored now, or null once it is gone. */
+  referredBusiness(id: string): Promise<ReferredBusiness | null>;
   /** Whether the Profile has at least one published, active Ad. */
   hasPublishedAd(profileId: string): Promise<boolean>;
   /** Ids of this Business's referred profiles that have a published, active Ad, read in one batch whatever the referral count. */
   referredWithPublishedAd(referrerId: string): Promise<ReadonlySet<string>>;
+  /**
+   * Records each referral not yet credited whose Profile still has the given version, and keeps the
+   * first `creditedAt` of the others; then counts this Business's credited referrals.
+   */
+  credit(input: { referrerId: string; referred: Array<{ id: string; version: string }>; creditedAt: number }): Promise<number>;
+  /** Points this Business spent in the points store, summed over every spend still recorded. */
+  spentPoints(businessId: string): Promise<number>;
 }
 
 export interface BusinessReferralProgress {
   businessId: string;
   hasWhatsapp: boolean;
   hasPublishedAd: boolean;
-  /** Referred Businesses that have a WhatsApp contact and a published, active Ad. */
+  /**
+   * Referred Businesses that were once seen with a WhatsApp contact and a published, active Ad.
+   * The API answers before the web deploys, and the web in production reads this name: renaming it
+   * needs both names served for one release.
+   */
   validReferrals: number;
-  /** 10 per valid referral, plus 10 when this Business arrived through a referral. Derived, never stored. */
+  /** Earned points: 10 per credited referral, plus 10 when this Business arrived through a referral. Levels compare against these; spending never lowers them. */
   points: number;
+  /** Earned points minus the points spent in the points store; never negative. */
+  balance: number;
 }
 
-export function createBusinessReferralProgress(dependencies: { store: BusinessReferralStore }) {
+export function createBusinessReferralProgress(dependencies: { store: BusinessReferralStore; now(): number }) {
   const { store } = dependencies;
+  /**
+   * A credit is permanent, so WhatsApp and the Ad must hold at the same moment. The Ads are read after
+   * the Profiles, and credit() skips a Profile whose version changed since: an unchanged Profile had
+   * its WhatsApp when the Ads were read. Reading the two in parallel, or crediting without the version,
+   * could credit a referral that was never valid.
+   */
+  async function validNow(referrerId: string, referred: ReferredBusiness[]) {
+    const withWhatsapp = referred.filter(({ profile }) => hasWhatsappContact(profile));
+    if (!withWhatsapp.length) return [];
+    const withPublishedAd = await store.referredWithPublishedAd(referrerId);
+    return withWhatsapp.filter(({ profile }) => withPublishedAd.has(profile.id)).map(({ profile, version }) => ({ id: profile.id, version }));
+  }
   return {
     /**
      * Callers pass only identities the requesting account owns. Personal identities take part like
      * Businesses: informal sellers often register as "Meu perfil pessoal". Excluding them needs a new
      * product decision in https://app.notion.com/p/43a84301eab3816a87b7dd6e80703f52, not a code review.
+     *
+     * A referral is credited once and forever the first time an assessment sees it valid: a referred
+     * Business that later pauses its Ad or drops WhatsApp keeps its credit, so unlocked levels never close.
      */
     async assess(businesses: AdvertiserProfileData[]): Promise<BusinessReferralProgress[]> {
       return Promise.all(businesses.map(async (business) => {
-        const [hasPublishedAd, referred, withPublishedAd] = await Promise.all([
+        const [hasPublishedAd, valid, spent] = await Promise.all([
           store.hasPublishedAd(business.id),
-          store.referredBusinesses(business.id),
-          store.referredWithPublishedAd(business.id),
+          store.referredBusinesses(business.id).then(referred => validNow(business.id, referred)),
+          store.spentPoints(business.id),
         ]);
-        const validReferrals = referred.filter(profile => hasWhatsappContact(profile) && withPublishedAd.has(profile.id)).length;
+        const validReferrals = await store.credit({ referrerId: business.id, referred: valid, creditedAt: dependencies.now() });
+        const points = pointsPerReferral * (validReferrals + (business.referredBy ? 1 : 0));
         return {
           businessId: business.id,
           hasWhatsapp: hasWhatsappContact(business),
           hasPublishedAd,
           validReferrals,
-          points: pointsPerReferral * (validReferrals + (business.referredBy ? 1 : 0)),
+          points,
+          balance: Math.max(0, points - spent),
         };
+      }));
+    },
+
+    /**
+     * Credits the referrer of each given Profile that is valid now. Runs after the referred owner
+     * changes an Ad or a Profile, so a referral counts even if the referrer never opens its progress
+     * before the referred Business pauses again.
+     */
+    async creditReferrers(referred: AdvertiserProfileData[]): Promise<void> {
+      await Promise.all(referred.filter(profile => profile.referredBy).map(async ({ id, referredBy }) => {
+        const stored = await store.referredBusiness(id);
+        if (!stored || stored.profile.referredBy !== referredBy) return;
+        const valid = await validNow(referredBy!, [stored]);
+        if (valid.length) await store.credit({ referrerId: referredBy!, referred: valid, creditedAt: dependencies.now() });
       }));
     },
   };

@@ -7,6 +7,7 @@ import { isAdImagePath } from "@tudomacae/ads/imagePath";
 import { adImageCleanupJobId } from "@tudomacae/ads/imageCleanupJob";
 import { createClassifiedsTransfer } from "@tudomacae/classifieds-persistence/transfer";
 import { measureReturnedBytes } from "./returnedBytes";
+import { MailDeliveryDeadline } from "../lib/mailDeliveryDeadline";
 
 const codec = createClassifiedsRecordCodec();
 const artifactIndex = createClassifiedsArtifactIndex({ ownsImagePath: isAdImagePath, cleanupJobId: adImageCleanupJobId });
@@ -23,12 +24,17 @@ const inputSchema = z.object({
   correlationId: z.string().optional(), photoOperationId: z.string().optional(),
   barrier: z.string().optional(), barrierEveryAttempt: z.boolean().default(false), fail: z.boolean().default(false), lostResponse: z.boolean().default(false),
   merge: z.boolean().default(false), result: z.json().default({ outcome: "saved" }), item: z.unknown().optional(),
-  count: z.number().int().min(0).max(10_000).default(0), referralProgramReleased: z.boolean().default(true),
+  count: z.number().int().min(0).max(10_000).default(0), referralProgramReleased: z.boolean().default(true), pointsStoreReleased: z.boolean().default(true),
+  accounts: z.array(z.object({ uid: z.string(), email: z.string(), emailVerified: z.boolean() })).default([]),
+  /** Addresses the fake mail service refuses. */
+  refusedMail: z.array(z.string()).default([]),
+  /** Addresses whose send the Worker abandons at its deadline. */
+  lateMail: z.array(z.string()).default([]),
 });
 
 type FixtureInput = z.infer<typeof inputSchema>;
 type FixtureEnv = { CLASSIFIEDS_DB: D1Database; GATE?: Fetcher };
-type FixtureContext = { input: FixtureInput; store: ClassifiedsPersistence; env: FixtureEnv };
+type FixtureContext = { input: FixtureInput; store: ClassifiedsPersistence; env: FixtureEnv; mails: object[]; events: object[] };
 type FixtureRecord = ReturnType<typeof codec.parse>;
 type Transaction = Parameters<Parameters<ClassifiedsPersistence["transact"]>[1]>[0];
 
@@ -41,14 +47,21 @@ function fixtureDatabase(request: Request, env: FixtureEnv) {
   } });
 }
 
-async function runCapability({ input, store, env }: FixtureContext) {
+async function runCapability({ input, store, env, mails, events }: FixtureContext) {
   let attempts = 0;
   const guarded: ClassifiedsPersistence = { ...store, transact: (intent, decide) => store.transact(intent, async (tx) => {
     const result = await decide(tx);
     if (input.barrier && attempts++ === 0) await env.GATE!.fetch(`http://gate/${input.barrier}`);
     return result;
   }) };
-  const capability = createClassifiedsCapabilities({ persistence: guarded, actor: input.actor, correlationId: input.correlationId ?? crypto.randomUUID(), now: () => input.now, database: env.CLASSIFIEDS_DB, referralProgramReleased: async () => input.referralProgramReleased, photoUrl: path => `https://photos.test/${encodeURIComponent(path)}` });
+  const capability = createClassifiedsCapabilities({ persistence: guarded, actor: input.actor, correlationId: input.correlationId ?? crypto.randomUUID(), now: () => input.now, database: env.CLASSIFIEDS_DB, referralProgramReleased: async () => input.referralProgramReleased, photoUrl: path => `https://photos.test/${encodeURIComponent(path)}`,
+    pointsStoreReleased: async () => input.pointsStoreReleased, publicOrigin: "https://www.tudomacae.test", recordOfferEvent: event => events.push(event),
+    sendMail: async (mail) => {
+      if (input.refusedMail.includes(mail.to)) throw new Error("fixture-mail-refused");
+      if (input.lateMail.includes(mail.to)) throw new MailDeliveryDeadline();
+      mails.push(mail);
+    },
+    contactableAccounts: async ids => new Map(input.accounts.filter(account => ids.includes(account.uid)).map(account => [account.uid, account])) });
   const operation = input.operation!;
   return (classifiedsReadOperations as readonly string[]).includes(operation)
     ? await capability.read(z.enum(classifiedsReadOperations).parse(operation), input.input ?? null)
@@ -155,6 +168,16 @@ function fixtureError(error: unknown, measured: { metrics: PersistenceMetrics[];
   return Response.json({ error: error.name, message: error.message, ...("details" in error ? { details: error.details } : {}), ...measured }, { status: 409 });
 }
 
+/** JSON log lines the Worker code wrote; requests that overlap share them. */
+const logs: unknown[] = [];
+for (const level of ["info", "warn", "error"] as const) {
+  const write = console[level].bind(console);
+  console[level] = (...values: unknown[]) => {
+    if (typeof values[0] === "string" && values[0].startsWith("{")) logs.push(JSON.parse(values[0]));
+    write(...values);
+  };
+}
+
 // Only built by the runtime tests, never the application entry.
 const fixtureWorker = {
   async fetch(request: Request, env: FixtureEnv) {
@@ -166,9 +189,12 @@ const fixtureWorker = {
     try {
       const input = inputSchema.parse(await request.json());
       if (input.action === "export") return exportResponse(store);
-      const value = await fixtureActions[input.action]({ input, store, env });
+      const mails: object[] = [];
+      const events: object[] = [];
+      const firstLog = logs.length;
+      const value = await fixtureActions[input.action]({ input, store, env, mails, events });
       if (input.lostResponse) throw new Error("fixture-response-lost");
-      return Response.json({ value: value ?? null, metrics, returnedBytes });
+      return Response.json({ value: value ?? null, metrics, returnedBytes, mails, events, logs: logs.slice(firstLog) });
     }
     catch (error) {
       return fixtureError(error, { metrics, returnedBytes });

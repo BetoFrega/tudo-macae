@@ -16,18 +16,21 @@ export type OfferEvent = { actorId: string; identityType?: AdvertiserIdentityTyp
   /** A person who could have used the WhatsApp path sent a request for review instead. */
   | { name: "business_claim_review_requested"; identityId: string; reason: WhatsappClaimReviewReason }
   | { name: "business_referral_attributed"; identityId: string; referrerId: string }
+  | { name: "business_offer_notice_sent"; businessId: string; adId: string; recipients: number }
+  | { name: "offers_consent_changed"; granted: boolean; source: "signup" | "preferences" | "email-link" }
 );
 
 const captureUrl = "https://eu.i.posthog.com/i/v0/e/";
 
 function eventProperties(event: OfferEvent) {
   const common = { ...(event.identityType ? { identity_type: event.identityType } : {}), ...(event.internalActor ? { internal_actor: true } : {}) };
-  return event.name === "ad_published"
-    ? { ad_id: event.adId, category_id: event.categoryId, subcategory_id: event.subcategoryId, ...common }
-    : {
-        identity_id: event.identityId, ...("referrerId" in event ? { referrer_id: event.referrerId } : {}),
-        ...("method" in event ? { claim_method: event.method } : {}), ...("reason" in event ? { reason: event.reason } : {}), ...common,
-      };
+  if (event.name === "ad_published") return { ad_id: event.adId, category_id: event.categoryId, subcategory_id: event.subcategoryId, ...common };
+  if (event.name === "business_offer_notice_sent") return { business_id: event.businessId, ad_id: event.adId, recipients: event.recipients, ...common };
+  if (event.name === "offers_consent_changed") return { granted: event.granted, source: event.source, ...common };
+  return {
+    identity_id: event.identityId, ...("referrerId" in event ? { referrer_id: event.referrerId } : {}),
+    ...("method" in event ? { claim_method: event.method } : {}), ...("reason" in event ? { reason: event.reason } : {}), ...common,
+  };
 }
 
 /**

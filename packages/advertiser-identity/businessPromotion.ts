@@ -1,12 +1,14 @@
 import { encode } from "uqr";
 import { businessCanonicalPath } from "./businessPresentation";
 
+export { offerNoticePrice } from "./lib/businessOfferNotices";
+
 /**
- * Promotion materials a Business unlocks with referral points. Points are never
- * spent, and they are derived on every read, not stored: a material stays open
- * while the points stay at its threshold, and closes again if a referral stops
- * counting. A visitor who signs up through an invite starts with 10 welcome
- * points, so the story art is their gift on arrival.
+ * Promotion materials a Business unlocks with earned referral points. Each
+ * referral is credited once and kept, so a material never closes again, and
+ * spending points in the points store lowers the balance, never the earned
+ * points compared here. A visitor who signs up through an invite starts with 10
+ * welcome points, so the story art is their gift on arrival.
  */
 export const promotionMaterials = [
   { key: "story", label: "Arte para story", points: 10 },

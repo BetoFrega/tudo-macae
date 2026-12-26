@@ -16,6 +16,7 @@ vi.mock("@/features/advertiser-profile/actions/getUserAdvertiserProfiles", () =>
 vi.mock("@/features/advertiser-profile/components/ProfileTrashControls", () => ({ TrashProfileButton: () => null, RestoreProfileButton: () => null }));
 vi.mock("@/features/moderation/ModerationNotice", () => ({ ModerationNotice: () => null }));
 vi.mock("@/integrations/advertiser-identity/businessReferralVisibility", () => ({ businessReferralProgramVisible: async () => false }));
+vi.mock("@/integrations/advertiser-identity/businessPointsStoreVisibility", () => ({ businessPointsStoreVisible: async () => false }));
 vi.mock("@/packages/classifieds-api", () => ({
   assessBusinessReferralsUseCase: async () => [],
   assessBusinessUseCase: async () => readiness.current,

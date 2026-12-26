@@ -14,7 +14,8 @@ import {
 } from "@tudomacae/site-layout/navigation";
 import { ContextualNavigation } from "./NavigationIntegration";
 import { SiteBrand } from "./SiteBrand";
-import UserSidebar from "./UserSidebar";
+import UserSidebar, { PreferencesLink } from "./UserSidebar";
+import { businessPointsStoreVisible } from "@/integrations/advertiser-identity/businessPointsStoreVisibility";
 import { SiteHeaderFrame } from "@tudomacae/site-layout/frame";
 import { BusinessCreationButton } from "@/features/business/BusinessCreationCta";
 
@@ -22,6 +23,11 @@ const getNavigationData = cache(async () => {
   await connection();
   return { categories: await getCategories() };
 });
+
+/** Preferências appears only while the points store's release is open; only this link waits for the flag, never the menu. */
+async function LivePreferencesLink() {
+  return await businessPointsStoreVisible() ? <PreferencesLink /> : null;
+}
 
 async function LiveDesktopProductNavigation() {
   const data = await getNavigationData();
@@ -190,7 +196,7 @@ export default function Header() {
           >
             Negócios
           </Link>
-          <UserSidebar />
+          <UserSidebar preferences={<Suspense fallback={null}><LivePreferencesLink /></Suspense>} />
           <div className="lg:hidden">
             <Suspense fallback={<MenuButton disabled aria-label="Carregando menu" />}>
               <LiveMobileEditorialNavigation />

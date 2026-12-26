@@ -18,7 +18,7 @@ export const profile = (id = "profile") => ({ kind: "profile", id, body: { title
 export const ad = (id = "ad", profileId = "profile") => ({ kind: "ad", id, body: { userId: "owner", advertiserProfileId: profileId, title: "Anúncio", status: "active", createdAt: now, images: [{ path: `ad-images/${id}/photo.jpg`, order: 0 }] } });
 export const category = (id: string, slug = id) => ({ kind: "category", id, body: { name: id, slug, order: 1, isActive: true } });
 export const intent = (key: string) => ({ actorId: "admin", key, operation: "deleteIdentity", input: { id: "profile", confirmedTitle: "Negócio", reason: "Solicitado" } });
-export const response = z.object({ value: z.unknown().optional(), error: z.string().optional(), message: z.string().optional(), details: z.record(z.string(), z.unknown()).optional(), metrics: z.array(z.object({ operation: z.string(), statements: z.number(), rowsRead: z.number(), rowsWritten: z.number(), durationMs: z.number() })), returnedBytes: z.array(z.number()) });
+export const response = z.object({ value: z.unknown().optional(), error: z.string().optional(), message: z.string().optional(), details: z.record(z.string(), z.unknown()).optional(), metrics: z.array(z.object({ operation: z.string(), statements: z.number(), rowsRead: z.number(), rowsWritten: z.number(), durationMs: z.number() })), returnedBytes: z.array(z.number()), mails: z.array(z.record(z.string(), z.unknown())).optional(), events: z.array(z.record(z.string(), z.unknown())).optional(), logs: z.array(z.record(z.string(), z.unknown())).optional() });
 export async function call(input: object) {
   const result = await runtime.dispatchFetch("http://classifieds.test/", { method: "POST", body: JSON.stringify(input) });
   return response.parse(await result.json());
@@ -67,7 +67,7 @@ beforeEach(async () => {
       manifest: { mainModule: bundle, modules: { [bundle]: { type: "esm", contents: await readFile(join(directory, bundle), "utf8") } }, modulesRoot: directory },
     } }],
   };
-  await copyMigratedDatabase(options, join(directory, "template"), "CLASSIFIEDS_DB", ["0001_classifieds.sql", "0002_classifieds_lookups.sql", "0004_classifieds_ad_order.sql", "0007_classifieds_private_owner.sql", "0008_classifieds_personal_profile.sql", "0009_classifieds_referral.sql", "0010_classifieds_favorites.sql", "0011_classifieds_moderation.sql"]);
+  await copyMigratedDatabase(options, join(directory, "template"), "CLASSIFIEDS_DB", ["0001_classifieds.sql", "0002_classifieds_lookups.sql", "0004_classifieds_ad_order.sql", "0007_classifieds_private_owner.sql", "0008_classifieds_personal_profile.sql", "0009_classifieds_referral.sql", "0010_classifieds_favorites.sql", "0011_classifieds_moderation.sql", "0012_classifieds_points_store.sql"]);
   runtime = new Miniflare(options);
   await runtime.ready;
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@tudomacae/react-primitives/button";
 import { Checkbox } from "@tudomacae/react-primitives/checkbox";
 import { Input } from "@tudomacae/react-primitives/input";
@@ -8,6 +8,22 @@ import { Label } from "@tudomacae/react-primitives/label";
 import { PasswordInput } from "./PasswordInput";
 import { useAuth } from "./authState";
 import { useHumanChallenge } from "./humanChallenge";
+import { useOffersConsentIntegration } from "./integration";
+
+/** Offers the unchecked opt-in only once the release answers yes; the answer is recorded after the account exists. */
+function useOffersOptIn() {
+  const integration = useOffersConsentIntegration();
+  const [offered, setOffered] = useState(false);
+  const [wanted, setWanted] = useState(false);
+  useEffect(() => {
+    let current = true;
+    integration?.offered().then(value => current && setOffered(value), () => undefined);
+    return () => {
+      current = false;
+    };
+  }, [integration]);
+  return { offered, wanted, setWanted, grant: () => (offered && wanted ? integration!.grant().catch(() => false) : Promise.resolve(true)) };
+}
 
 interface RegisterFormProps {
   email: string;
@@ -28,6 +44,8 @@ export function RegisterForm({
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
   const { challenge, ready, challengeToken, renew } = useHumanChallenge("signup");
+  const offers = useOffersOptIn();
+  const [offersNotRecorded, setOffersNotRecorded] = useState(false);
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
@@ -49,6 +67,11 @@ export function RegisterForm({
         return;
       }
       setPassword("");
+      // A failed grant leaves the account without consent, the safe side; the person is told and pointed to Preferências.
+      if (!await offers.grant()) {
+        setOffersNotRecorded(true);
+        return;
+      }
       onSuccess();
     }
     catch {
@@ -59,6 +82,23 @@ export function RegisterForm({
       setLoading(false);
     }
   };
+
+  if (offersNotRecorded) {
+    return (
+      <div className="space-y-4 py-4">
+        <p role="alert" className="text-sm/6">
+          Sua conta foi criada, mas não conseguimos registrar que você quer receber ofertas. Você pode ligar isso em Preferências.
+        </p>
+        <div className="flex flex-col gap-2">
+          {/* The form that held the focus is gone; the next step takes it. */}
+          <Button type="button" onClick={onSuccess} autoFocus>Continuar</Button>
+          <Button asChild variant="link" className="text-sm">
+            <a href="/minha-conta/preferencias">Abrir Preferências</a>
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <form
@@ -97,7 +137,8 @@ export function RegisterForm({
         <Label
           htmlFor="terms"
           className="
-            block cursor-pointer text-sm/6 font-normal text-muted-foreground
+            block min-w-0 cursor-pointer text-sm/6 font-normal wrap-break-word
+            hyphens-auto text-muted-foreground
           "
         >
           <span>
@@ -133,6 +174,28 @@ export function RegisterForm({
         </Label>
       </div>
 
+      {offers.offered && (
+        <div className="flex items-start gap-3 py-1">
+          <Checkbox
+            id="offers-consent"
+            className="mt-1 size-5 cursor-pointer border-muted-foreground"
+            checked={offers.wanted}
+            // The answer is read when the account is created, so it cannot change while that is in progress.
+            disabled={loading}
+            onCheckedChange={checked => offers.setWanted(checked === true)}
+          />
+          <Label
+            htmlFor="offers-consent"
+            className="
+              block min-w-0 cursor-pointer text-sm/6 font-normal wrap-break-word
+              hyphens-auto text-muted-foreground
+            "
+          >
+            Desejo receber comunicações de ofertas e promoções
+          </Label>
+        </div>
+      )}
+
       {challenge}
 
       {error && (
@@ -152,6 +215,7 @@ export function RegisterForm({
         <Button
           type="button"
           variant="link"
+          wrap
           onClick={onSwitchToLogin}
           className="text-sm"
         >

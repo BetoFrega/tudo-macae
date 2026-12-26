@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { createOfferingCatalog, type OfferingCatalogState } from "../offeringCatalog";
-test("an item the owner adds is public at once", async () => {
+test("an item the owner adds is public at once, with no points or enablement (TDM-013 v1)", async () => {
   let state: OfferingCatalogState = { withdrawn: false, revision: 0, items: [] };
   const catalog = createOfferingCatalog({
     store: {

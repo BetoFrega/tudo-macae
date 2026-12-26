@@ -19,7 +19,10 @@ export function QuantityStepper({ name, quantity, onChange }: {
       <Button
         type="button"
         variant="outline"
-        className="size-11 scroll-mb-24"
+        className="
+          size-11 scroll-mb-24
+          aria-disabled:opacity-50
+        "
         aria-label={`Tirar um: ${name}`}
         aria-disabled={quantity === 0}
         onClick={() => onChange(Math.max(0, quantity - 1))}

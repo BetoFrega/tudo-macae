@@ -100,7 +100,7 @@ test.each(["success", "failure"])("a stale %s cannot overwrite a newer revocatio
   }
 });
 
-test("a visitor picks items, reviews the message and opens the Business's WhatsApp with it", () => {
+test("a visitor picks items, reviews the message and opens the Business's WhatsApp with it (TDM-014 v1)", () => {
   const initial = { items: [{ id: "a", name: "Bolo", description: "", price: { mode: "fixed" as const, cents: 4500 } }] };
   render(<PublicOfferingCatalog businessId="business" pagePath="/negocio/business" whatsapp="22999990000" initial={initial} />);
   expect(screen.queryByRole("button", { name: "Ver mensagem" })).not.toBeInTheDocument();

@@ -2,21 +2,24 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
 import { flushSync } from "react-dom";
 import { businessPagePreviewPath, type BusinessCreationSurface } from "@tudomacae/advertiser-identity/discovery";
-import type { ActivityAreaCategory } from "@tudomacae/advertiser-identity/ui";
+import { ExistingBusinessNotice, useExistingBusinessCheck, type ActivityAreaCategory } from "@tudomacae/advertiser-identity/ui";
+import { businessClaimPreviewPath } from "@tudomacae/advertiser-identity/businessPresentation";
 import { Button } from "@tudomacae/react-primitives/button";
-import { Label } from "@tudomacae/react-primitives/label";
 import { Loading } from "@/components/ui/loading";
+import { IdentityIntegration } from "@/integrations/advertiser-identity/IdentityIntegration";
 import type { PageDraftContact } from "@/features/business-claim/pageDraft";
 import { CreatedPage } from "./CreatedPage";
 import type { NewPageDraft } from "./newPageDraft";
 import { phoneAnswer } from "./phoneAnswer";
-import { PhoneField } from "./PhoneField";
+import { BusinessTypeField, ContactFields } from "./PublicationFields";
 import { photoSentElsewhere, usePhotoDelivery } from "./photoDelivery";
 import { reportPublicationFailure } from "./reportPublicationFailure";
 import { useLostFocus } from "./useLostFocus";
-import { usePublication, type NamedDraft } from "./usePublication";
+import { usePublication, type NamedDraft, type TypeSuggestion } from "./usePublication";
+import { useSuggestedType } from "./useSuggestedType";
 
 interface PublishNewPageProps {
   categories: ActivityAreaCategory[];
@@ -33,7 +36,7 @@ export function PublishNewPage(props: PublishNewPageProps) {
   const inBrowser = useSyncExternalStore(neverChanges, () => true, () => false);
   const container = useRef<HTMLDivElement>(null);
   const lostFocus = useLostFocus(container);
-  return <div ref={container} {...lostFocus}>{inBrowser ? <KeptPage {...props} /> : <Loading />}</div>;
+  return <div ref={container} {...lostFocus}>{inBrowser ? <IdentityIntegration><KeptPage {...props} /></IdentityIntegration> : <Loading />}</div>;
 }
 
 /** The person sees the page of a draft before publishing it. */
@@ -102,7 +105,12 @@ type PublicationFormProps = Pick<PublishNewPageProps, "categories"> & Pick<Retur
 
 function PublicationForm({ categories, draft, answersToPublish, publish }: PublicationFormProps) {
   const kept = keptContact(draft);
-  const [area, setArea] = useState("");
+  const suggested = useSuggestedType(`${draft.description ?? ""} ${draft.title}`.trim());
+  // What the person chose stands; until then the suggestion is the answer.
+  const [chosen, setArea] = useState<string>();
+  const area = chosen ?? suggested ?? "";
+  const router = useRouter();
+  const existingBusiness = useExistingBusinessCheck({ title: draft.title, enabled: true, source: "page_preview" });
   const [typed, setTyped] = useState<PageDraftContact>();
   const [problem, setProblem] = useState<Problem>();
   const [publishing, setPublishing] = useState(false);
@@ -114,18 +122,34 @@ function PublicationForm({ categories, draft, answersToPublish, publish }: Publi
     return phoneAnswer(contact.number).outcome === "valid" ? undefined : "contact";
   }
 
-  async function submit() {
+  /** The answers as the browser keeps them now, or the field still to answer. */
+  function readyToPublish() {
     const answers = answersToPublish(draft);
     if (!answers) return;
     const contact = contactOf(answers);
     const missing = missingAnswer(contact);
     // The contact field may only appear now, because another tab removed the number.
-    flushSync(() => setProblem(missing));
+    flushSync(() => {
+      setProblem(missing);
+      // The fields are locked while publishing, and a locked one takes no focus.
+      if (missing) setPublishing(false);
+    });
     // The key press that submits also decides where the person goes on: the field to answer.
-    if (missing) return document.getElementById(missing === "area" ? "tipo" : "contato")?.focus();
+    if (missing) return void document.getElementById(missing === "area" ? "tipo" : "contato")?.focus();
+    return { answers, contact };
+  }
+
+  async function submit() {
+    if (!readyToPublish()) return;
     setPublishing(true);
     try {
-      await publish(answers, publicationData(answers, { area, contact }));
+      if (!await existingBusiness.confirm()) return;
+      // Read again: the check takes a while, and another tab may have changed the page meanwhile.
+      const ready = readyToPublish();
+      // A name changed meanwhile has not been checked: the person sees it before publishing.
+      if (!ready || ready.answers.title !== draft.title) return;
+      const suggestion: TypeSuggestion = !suggested ? "none" : area === suggested ? "accepted" : "changed";
+      await publish(ready.answers, publicationData(ready.answers, { area, contact: ready.contact }), suggestion);
     }
     catch (error) {
       reportPublicationFailure(error, "create_page", { operationId: draft.id });
@@ -147,16 +171,28 @@ function PublicationForm({ categories, draft, answersToPublish, publish }: Publi
         void submit();
       }}
     >
-      <BusinessTypeField
+      <ExistingBusinessNotice
+        check={existingBusiness}
         categories={categories}
-        area={area}
-        refused={problem === "area"}
-        choose={(chosen) => {
-          setArea(chosen);
-          setProblem(undefined);
-        }}
+        claimLabel="É o meu, ver a página"
+        requiredText="Antes de publicar, diga se a página que já existe é a sua."
+        openClaim={business => router.push(businessClaimPreviewPath(business))}
+        focusNext={() => document.getElementById("tipo")?.focus()}
       />
-      {!kept && <ContactFields contact={contactOf(draft)} refused={problem === "contact"} change={setTyped} />}
+      {/* Locked while publishing: a change made after the answers were read would be lost. */}
+      <fieldset className="min-w-0 space-y-6" disabled={publishing}>
+        <BusinessTypeField
+          categories={categories}
+          suggested={suggested}
+          area={area}
+          refused={problem === "area" && !area}
+          choose={(chosen) => {
+            setArea(chosen);
+            setProblem(undefined);
+          }}
+        />
+        {!kept && <ContactFields contact={contactOf(draft)} refused={problem === "contact"} change={setTyped} />}
+      </fieldset>
       {problem === "technical" && (
         <p role="alert" className="rounded-md border border-destructive p-3">Não conseguimos publicar agora. O que você escreveu continua guardado aqui. Tente de novo.</p>
       )}
@@ -170,54 +206,5 @@ function PublicationForm({ categories, draft, answersToPublish, publish }: Publi
         {publishing ? "Publicando…" : "Publicar minha página"}
       </Button>
     </form>
-  );
-}
-
-function BusinessTypeField({ categories, area, refused, choose }: { categories: ActivityAreaCategory[]; area: string; refused: boolean; choose: (area: string) => void }) {
-  return (
-    <div className="space-y-3">
-      <h1 className="text-3xl font-semibold tracking-tight"><label htmlFor="tipo">Que tipo de negócio é o seu?</label></h1>
-      <p id="tipo-dica">Escolha o tipo de negócio. Se não achar o seu, escolha o mais próximo.</p>
-      <select
-        id="tipo"
-        className="min-h-12 w-full rounded-md border bg-background px-3 text-lg"
-        value={area}
-        aria-invalid={refused || undefined}
-        aria-describedby={refused ? "tipo-erro tipo-dica" : "tipo-dica"}
-        onChange={event => choose(event.target.value)}
-      >
-        <option value="">Escolha</option>
-        {categories.filter(category => category.isActive).map(category => (
-          <optgroup key={category.id} label={category.name}>
-            {category.subcategories.filter(subcategory => subcategory.isActive).map(subcategory => (
-              <option key={subcategory.id} value={`${category.id}:${subcategory.id}`}>{subcategory.name}</option>
-            ))}
-          </optgroup>
-        ))}
-      </select>
-      {refused && (
-        <p
-          id="tipo-erro"
-          role="alert"
-          className="text-sm text-destructive"
-        >
-          Escolha o tipo de negócio.
-        </p>
-      )}
-    </div>
-  );
-}
-
-function ContactFields({ contact, refused, change }: { contact: PageDraftContact; refused: boolean; change: (contact: PageDraftContact) => void }) {
-  return (
-    <div className="space-y-3">
-      <Label htmlFor="contato" className="text-lg">Telefone para o cliente falar com você</Label>
-      <p id="contato-dica" className="text-sm text-muted-foreground">Telefone fixo também vale. O número aparece na sua página.</p>
-      <PhoneField id="contato" number={contact.number} refused={refused} describedBy="contato-dica" change={number => change({ ...contact, number })} />
-      <label className="flex min-h-11 items-center gap-2">
-        <input type="checkbox" className="size-5" checked={contact.isWhatsapp} onChange={event => change({ ...contact, isWhatsapp: event.target.checked })} />
-        Este número tem WhatsApp
-      </label>
-    </div>
   );
 }

@@ -40,7 +40,7 @@ test("two requests from the same browser keep a draft each, and the preview star
   expect(readSentDraft("business", "bolos")).toEqual({ request: "bolos", description: "Bolos" });
 });
 
-test("a refused request gives its draft back to a preview that nobody used since", () => {
+test("a refused request gives its draft back to a preview that nobody used since (TDM-017 v1)", () => {
   const draft = preview();
   act(() => draft.current.change({ description: "Cafés" }));
   send("refused");
@@ -50,7 +50,7 @@ test("a refused request gives its draft back to a preview that nobody used since
   expect(readSentDraft("business", "refused")).toBeNull();
 });
 
-test("a refused request keeps its draft to itself once someone wrote in the preview, even if they erased it", () => {
+test("a refused request keeps its draft to itself once someone wrote in the preview, even if they erased it (TDM-017 v1)", () => {
   const draft = preview();
   act(() => draft.current.change({ description: "Cafés" }));
   send("overtaken");
@@ -64,7 +64,7 @@ test("a refused request keeps its draft to itself once someone wrote in the prev
   expect(readSentDraft("business", "overtaken")).toMatchObject({ description: "Cafés" });
 });
 
-test("a refusal leaves the preview empty after a later request, which had no draft", () => {
+test("a refusal leaves the preview empty after a later request, which had no draft (TDM-017 v1)", () => {
   const draft = preview();
   act(() => draft.current.change({ description: "Cafés" }));
   send("earlier");

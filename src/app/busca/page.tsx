@@ -9,6 +9,7 @@ import { SiteSearchFilters } from "@/components/site-search/SiteSearchFilters";
 import { SiteSearchLoading } from "@/components/site-search/SiteSearchLoading";
 import { normalizeSiteSearchFilter, normalizeSiteSearchQuery } from "@tudomacae/site-search/search";
 import { edgeRequestIdHeader, requestCorrelationId } from "@tudomacae/www-origin-routing/contract";
+import { releasedClaimPreviewPaths } from "@/integrations/advertiser-identity/releasedClaimPreviewPaths";
 import { searchSite } from "@/integrations/site-search/production";
 
 // The title never carries the query: PostHog reports it on every pageview. The
@@ -80,5 +81,12 @@ async function SiteSearchResultsContent({ query, filter }: SiteSearchOutcomeProp
   const correlationId = requestCorrelationId((await headers()).get(edgeRequestIdHeader));
   const response = await searchSite(query, filter, correlationId ? { correlationId } : {});
 
-  return <SiteSearchResults query={query} response={response} {...(filter ? { filter } : {})} />;
+  return (
+    <SiteSearchResults
+      query={query}
+      response={response}
+      claimPreviewPaths={await releasedClaimPreviewPaths(response, correlationId)}
+      {...(filter ? { filter } : {})}
+    />
+  );
 }

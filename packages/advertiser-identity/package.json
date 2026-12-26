@@ -33,7 +33,6 @@
     "./administratorDigest": "./administratorDigest.ts",
     "./businessClaim": "./businessClaim.ts",
     "./businessClaimWhatsapp": "./businessClaimWhatsapp.ts",
-    "./businessInvitation": "./businessInvitation.ts",
     "./businessReferral": "./businessReferral.ts",
     "./businessFavorite": "./businessFavorite.ts",
     "./businessPromotion": "./businessPromotion.ts",

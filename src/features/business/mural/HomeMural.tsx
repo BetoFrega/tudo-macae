@@ -9,6 +9,7 @@ import AdList from "@/features/ads/components/AdList";
 import { getCategories } from "@/features/categories/actions/getCategories";
 import { HomepageCategoryNav } from "@/features/navigation/HomepageCategoryNav";
 import { businessClaimPreviewVisible } from "@/integrations/advertiser-identity/businessClaimVisibility";
+import { businessPagePreviewVisible } from "@/integrations/advertiser-identity/businessPagePreviewVisibility";
 import { getBusinessCatalogCategories } from "../getBusinessCatalogCategories";
 import { resolveCatalogSelection } from "../businessCatalogSelection";
 import { MuralFilters } from "./MuralFilters";
@@ -139,7 +140,7 @@ function MuralPlates({ view: { total, day, plates }, selection, size }: { view: 
       "
       >
         {plates.slice(0, 2).map((plate, index) => <Plate key={plate.id} plate={plate} position={index} />)}
-        <li key="your-place" className="sm:row-span-2"><YourPlace /></li>
+        <li key="your-place" className="sm:row-span-2"><YourPlace pagePreview={businessPagePreviewVisible()} /></li>
         {plates.slice(2).map((plate, index) => <Plate key={plate.id} plate={plate} position={index + 2} />)}
       </ul>
       {/* Below the plates, so that one still fits above the fold with enlarged text. */}
@@ -200,7 +201,7 @@ function NoResults({ selection }: { selection: MuralSelection }) {
       {/* The count, its announcement and the form do not wait for the suggested types. */}
       <Suspense fallback={<Loading />}><NearbyTypes selection={selection} /></Suspense>
       <p className="mt-3"><CatalogLink /></p>
-      <div className="mt-6 max-w-md"><YourPlace /></div>
+      <div className="mt-6 max-w-md"><YourPlace pagePreview={businessPagePreviewVisible()} /></div>
     </>
   );
 }

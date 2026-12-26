@@ -21,7 +21,7 @@ function Space({ children, className = "" }: { children: ReactNode; className?: 
   return (
     <p className={`
       rounded-lg border-2 border-dashed border-primary/40 bg-primary/5 p-3
-      text-sm/6 text-foreground
+      text-sm/6 wrap-anywhere text-foreground
       ${className}
     `}
     >

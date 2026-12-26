@@ -25,7 +25,7 @@ function dataUrl(file: File) {
   });
 }
 
-function PhotoField({ pageDraft }: { pageDraft: ReturnType<typeof usePageDraft> }) {
+export function PhotoField({ pageDraft }: { pageDraft: Pick<ReturnType<typeof usePageDraft>, "draft" | "photoError" | "choosePhoto" | "refusePhoto" | "removePhoto"> }) {
   const { draft, photoError: error, choosePhoto, refusePhoto, removePhoto } = pageDraft;
   const input = useRef<HTMLInputElement>(null);
   async function choose(event: ChangeEvent<HTMLInputElement>) {
@@ -127,14 +127,17 @@ function ContactFields({ contacts, change }: { contacts: PageDraftContact[]; cha
   );
 }
 
-export function DiscardDraft({ discard }: { discard: () => void }) {
+/** What erasing does to the changes made to a page that already exists. */
+export const discardChangesDescription = "A foto, a descrição e os telefones que você mudou aqui saem deste aparelho. A página de hoje não muda.";
+
+export function DiscardDraft({ description, discard }: { description: string; discard: () => void }) {
   return (
     <Dialog>
       <DialogTrigger asChild>
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-11 whitespace-normal"
+          className="h-auto min-h-11 max-w-full whitespace-normal"
         >
           Apagar o que escrevi
         </Button>
@@ -142,7 +145,7 @@ export function DiscardDraft({ discard }: { discard: () => void }) {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Apagar o que você escreveu?</DialogTitle>
-          <DialogDescription>A foto, a descrição e os telefones que você mudou aqui saem deste aparelho. A página de hoje não muda.</DialogDescription>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <DialogClose asChild><Button variant="outline" className="min-h-11">Cancelar</Button></DialogClose>
@@ -193,12 +196,14 @@ export function PageDraftForm({ improved, pageDraft }: { improved: MockedBusines
       <ContactFields contacts={draft?.contacts ?? improved.contacts} change={change} />
       <p ref={status} role="status" tabIndex={-1} className="text-sm">{draftStatus(draft !== null, pageDraft)}</p>
       {draft && (
-        <DiscardDraft discard={() => {
-          discard();
-          setPhotoField(current => current + 1);
-          // The trigger leaves with the draft, so the dialog has nowhere to return the focus.
-          setTimeout(() => status.current?.focus());
-        }}
+        <DiscardDraft
+          description={discardChangesDescription}
+          discard={() => {
+            discard();
+            setPhotoField(current => current + 1);
+            // The trigger leaves with the draft, so the dialog has nowhere to return the focus.
+            setTimeout(() => status.current?.focus());
+          }}
         />
       )}
     </form>

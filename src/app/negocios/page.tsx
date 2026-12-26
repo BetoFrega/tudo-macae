@@ -13,6 +13,7 @@ import {
   type CatalogSelection,
 } from "@/features/business/businessCatalogSelection";
 import { BusinessCatalogGateway } from "@/features/business/BusinessCatalogGateway";
+import { businessPagePreviewVisible } from "@/integrations/advertiser-identity/businessPagePreviewVisibility";
 import { BusinessCreationCta, BusinessReferralInvite } from "@/features/business/BusinessCreationCta";
 import { readLinkedReferrer, readReferralInvite } from "@/features/business/readReferralInvite";
 import { BusinessResults } from "@/features/business/BusinessResults";
@@ -90,7 +91,7 @@ async function BusinessCatalogContent({ searchParams }: BusinessCatalogPageProps
     "
     >
       <BusinessCatalogAnalytics source={source} {...analyticsActivityArea(selection)} />
-      {referralInvite && <BusinessReferralInvite {...referralInvite} searchFieldId={searchFieldId} />}
+      {referralInvite && <BusinessReferralInvite {...referralInvite} searchFieldId={searchFieldId} pagePreview={businessPagePreviewVisible()} />}
       <div className="
         grid gap-8
         lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-10
@@ -279,7 +280,7 @@ function CatalogRegistration({ position }: { position: "main" | "sidebar" }) {
         lg:block
       `}
     >
-      <BusinessCreationCta />
+      <BusinessCreationCta pagePreview={businessPagePreviewVisible()} />
     </div>
   );
 }

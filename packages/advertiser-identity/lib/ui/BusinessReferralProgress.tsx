@@ -38,9 +38,9 @@ export function BusinessReferralProgress({ business, progress, source }: {
   return (
     <section
       aria-label={`Próximos passos de ${business.title}`}
-      className="space-y-3 rounded-md border p-4"
+      className="space-y-3 rounded-md border p-[min(1rem,5vw)]"
     >
-      <div className="flex items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
         <p className="font-semibold">Próximos passos</p>
         <p className="text-sm text-muted-foreground">{`${completed} de ${steps.length}`}</p>
       </div>
@@ -57,7 +57,7 @@ export function BusinessReferralProgress({ business, progress, source }: {
       </div>
       <ol className="space-y-2 text-sm">
         {steps.map(step => (
-          <li key={step.label} className="flex items-center gap-2">
+          <li key={step.label} className="flex flex-wrap items-center gap-2">
             {step.done
               ? (
                   <Check
@@ -71,7 +71,7 @@ export function BusinessReferralProgress({ business, progress, source }: {
                     className="size-4 shrink-0 text-muted-foreground"
                   />
                 )}
-            <span>
+            <span className="min-w-0 flex-[1_1_4rem] wrap-anywhere">
               {step.label}
               <span className="sr-only">{step.done ? " (concluído)" : " (pendente)"}</span>
             </span>
@@ -92,10 +92,10 @@ export function BusinessReferralProgress({ business, progress, source }: {
         <strong>{`${progress.points} pontos`}</strong>
         . Cada negócio que você trouxer vale 10 pontos, e os pontos vão liberar novos recursos. A indicação conta quando o negócio convidado tiver WhatsApp e um anúncio publicado.
       </p>
-      <Button asChild className="h-auto min-h-11 w-full py-2 whitespace-normal">
+      <Button asChild wrap className="min-h-11 w-full px-2">
         <a href={inviteHref(origin, business)} target="_blank" rel="noopener noreferrer" onClick={share}>
           <WhatsAppIcon aria-hidden="true" className="size-5" />
-          Convidar pelo WhatsApp
+          <span className="min-w-0">Convidar pelo WhatsApp</span>
         </a>
       </Button>
     </section>

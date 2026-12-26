@@ -16,9 +16,14 @@ const AUTOMATIC_PATHNAME_PROPERTIES = [
   "$prev_pageview_pathname",
 ] as const;
 
-/** Typed searches: the business catalog name filter, the administrative lists and the site search query. */
+/** Typed searches (the business catalog name filter, the administrative lists and the site search query) and the draft being published. */
 function privateSearchParameters(url: URL) {
-  return ["nome", "busca", ...(/^\/busca\/?$/u.test(url.pathname) ? ["q"] : [])];
+  return ["nome", "busca", "rascunho", ...(/^\/busca\/?$/u.test(url.pathname) ? ["q"] : [])];
+}
+
+/** The page preview names the draft after the step, as in `#pagina:<id>`. */
+function withoutDraft({ pathname, hash }: URL) {
+  return /^\/crie-sua-pagina\/?$/u.test(pathname) ? hash.replace(/:.*$/u, "") : hash;
 }
 
 function sanitizePrivateUrl(value: unknown): unknown {
@@ -32,8 +37,10 @@ function sanitizePrivateUrl(value: unknown): unknown {
       return url.toString();
     }
     const privateParameters = privateSearchParameters(url).filter(name => url.searchParams.has(name));
-    if (!privateParameters.length) return value;
+    const hash = withoutDraft(url);
+    if (!privateParameters.length && hash === url.hash) return value;
     for (const name of privateParameters) url.searchParams.delete(name);
+    url.hash = hash;
     return url.toString();
   }
   catch {
@@ -50,6 +57,25 @@ function isPrivateCompletionUrl(value: string): boolean {
   }
 }
 
+/** Heatmaps group their points by the address where they happened. */
+function sanitizeHeatmap(pointsByUrl: Record<string, unknown[]>) {
+  const sanitized: Record<string, unknown[]> = {};
+  for (const [url, points] of Object.entries(pointsByUrl)) {
+    const key = String(sanitizePrivateUrl(url));
+    sanitized[key] = [...(sanitized[key] ?? []), ...points];
+  }
+  return sanitized;
+}
+
+/** Addresses that some automatic events carry inside a property. */
+function sanitizeNestedUrls(properties: Properties) {
+  if (properties.$heatmap_data) properties.$heatmap_data = sanitizeHeatmap(properties.$heatmap_data);
+  for (const key of Object.keys(properties)) {
+    if (!/^\$web_vitals_.+_event$/u.test(key) || !properties[key]) continue;
+    properties[key] = { ...properties[key], $current_url: sanitizePrivateUrl(properties[key].$current_url) };
+  }
+}
+
 function sanitizeAutomaticUrlProperties(input: Properties): Properties {
   const properties: Properties = { ...input };
   for (const key of AUTOMATIC_URL_PROPERTIES) {
@@ -61,6 +87,7 @@ function sanitizeAutomaticUrlProperties(input: Properties): Properties {
       properties[key] = "/minha-conta/perfis/[profileId]/concluido";
     }
   }
+  sanitizeNestedUrls(properties);
   return properties;
 }
 

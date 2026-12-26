@@ -59,7 +59,7 @@ async function BusinessCompletion({
         <CardHeader>
           <CompletionHeading title={profile.title} />
         </CardHeader>
-        <CardContent className="space-y-6">
+        <CardContent className="space-y-6 px-[min(1.5rem,6.25vw)]">
           <p>{catalogStatus(readiness)}</p>
           {referral && <BusinessReferralProgress business={profile} progress={referral} source="completion" />}
           {referral && readiness.business && <BusinessPromotionKit business={promotedBusiness(profile)} points={referral.points} />}

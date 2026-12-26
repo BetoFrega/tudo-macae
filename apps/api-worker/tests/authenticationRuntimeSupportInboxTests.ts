@@ -156,7 +156,7 @@ test("a message with a claim code is never stored, and a deleted conversation le
   expect((await admin.read("supportConversation", { conversationId: summary!.id })).data).toBeNull();
 });
 
-test("only an administrator reads or changes a conversation", async () => {
+test("only an administrator reads or changes a conversation (TDM-015 v1)", async () => {
   const worker = await start();
   await deliver(worker, { contacts: [ana], messages: [fromAna("Oi")] });
   const { id } = (await (await authenticationDatabase()).prepare("SELECT id FROM support_conversation").first<{ id: string }>())!;

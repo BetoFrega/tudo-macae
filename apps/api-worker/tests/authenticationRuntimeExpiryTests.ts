@@ -3,7 +3,7 @@ import { authenticationDatabase, start } from "./authenticationRuntimeHarness";
 
 const day = 24 * 60 * 60 * 1000;
 
-test("hourly maintenance deletes sessions, codes and conversations expired for more than a day", async () => {
+test("hourly maintenance deletes sessions, codes and conversations expired for more than a day (TDM-016 v1)", async () => {
   const worker = await start();
   const database = await authenticationDatabase();
   const now = Date.now();

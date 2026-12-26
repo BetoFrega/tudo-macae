@@ -20,6 +20,8 @@ export const whatsappClaimRequestSchema = z.object({
   /** Comparable WhatsApp numbers the page published when the request started. */
   numbers: z.array(z.string()),
   startedAt: z.number(), expiresAt: z.number(),
+  /** Names the start that opened the request; the claim a message approves keeps it, so the browser finds its draft. */
+  operationId: z.string().optional(),
   suspension: z.enum(whatsappClaimSuspensions).optional(),
   problem: z.enum(whatsappClaimProblems).optional(),
 });
@@ -127,6 +129,11 @@ export function whatsappClaimReviewReason({ request, numbers }: WhatsappClaimVie
   return numbers.length > 0 ? "other_proof" : "no_whatsapp";
 }
 
+function confirmedEmail({ email, emailVerified }: BusinessClaimActor) {
+  if (emailVerified !== true || !email) throw new BusinessClaimError("unverified_email");
+  return email;
+}
+
 /**
  * Transfers a claimable Business to the account whose request its published WhatsApp confirms: the person sends a message
  * and the page changes hands without a reviewer. Anything that leaves doubt about who may hold the page suspends the request.
@@ -163,7 +170,7 @@ export function createWhatsappBusinessClaims(dependencies: {
     const pending = latestOf(ledger, request.claimantId);
     const claim: BusinessClaim = pending?.status === "pending"
       ? pending
-      : { id: dependencies.newId(), claimantId: request.claimantId, claimantEmail: email, status: "pending", evidence: { kind: "whatsapp" }, submittedAt: request.startedAt };
+      : { id: dependencies.newId(), claimantId: request.claimantId, claimantEmail: email, status: "pending", evidence: { kind: "whatsapp" }, submittedAt: request.startedAt, ...(request.operationId ? { operationId: request.operationId } : {}) };
     const claims = pending === claim ? ledger.claims : [...ledger.claims, claim];
     return decideClaim({ ...ledger, claims }, business, {
       businessId: request.businessId, claimId: claim.id, expectedRevision: ledger.revision, operationId: dependencies.newId(),
@@ -215,12 +222,12 @@ export function createWhatsappBusinessClaims(dependencies: {
     },
 
     /** A request still open is returned as it is, so reopening the page never invalidates a message already sent. */
-    async start(input: { businessId: string; actor: BusinessClaimActor }): Promise<WhatsappClaimView> {
-      const { businessId, actor } = input;
-      assertIdentifiers(businessId, actor.id);
-      const { email } = actor;
-      if (actor.emailVerified !== true || !email) throw new BusinessClaimError("unverified_email");
+    async start(input: { businessId: string; operationId?: string | undefined; actor: BusinessClaimActor }): Promise<WhatsappClaimView> {
+      const { businessId, operationId, actor } = input;
+      assertIdentifiers(...[businessId, actor.id, operationId].filter(value => value !== undefined));
+      const email = confirmedEmail(actor);
       const reference = referenceOf(businessId, actor.id);
+      const named = operationId ? { operationId } : {};
       let created: WhatsappClaimRequest | undefined;
       let view: WhatsappClaimView | undefined;
       await store.transact(businessId, reference, async (state, publishedElsewhere) => {
@@ -233,7 +240,7 @@ export function createWhatsappBusinessClaims(dependencies: {
           const suspension = await conflict(state, actor.id, numbers, publishedElsewhere);
           created = {
             businessId, claimantId: actor.id, message: messageFor(reference, state.business!.title, email), numbers,
-            startedAt, expiresAt: startedAt + whatsappClaimLifetimeMs, ...(suspension ? { suspension } : {}),
+            startedAt, expiresAt: startedAt + whatsappClaimLifetimeMs, ...(suspension ? { suspension } : {}), ...named,
           };
         }
         view = viewOf({ ...state, request: created ?? state.request }, actor.id, startedAt);

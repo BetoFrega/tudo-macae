@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { OfferedWhatsappClaim } from "@tudomacae/advertiser-identity/businessClaimWhatsapp";
 import { startWhatsappClaim } from "./actions";
+import { copyDraftToSend } from "./pageDraft";
 import { readWhatsappClaimFromBrowser, SignedOut } from "./readWhatsappClaim";
 
 export type WhatsappClaimCheck = "checking" | "not_received" | "failed";
@@ -81,8 +82,13 @@ export function useWhatsappClaim({ businessId, accountId, initial }: { businessI
     };
   }, [waiting, read]);
 
+  // The copy leaves the preview as it is: the person may still ask for a review, which takes the draft from there.
   const start = () => startTransition(async () => {
-    const result = await startWhatsappClaim(businessId, accountId);
+    const operationId = crypto.randomUUID();
+    const draft = copyDraftToSend(businessId, operationId);
+    const result = await startWhatsappClaim(businessId, accountId, operationId);
+    // After an error the request may be open with only its answer lost, so the copy stays.
+    if (result.status === "closed" || result.status === "other_session") draft.discard();
     setCheck(undefined);
     setStartError(result.status === "error" ? result.message : undefined);
     if (result.status === "answered") setClaim(result.claim);

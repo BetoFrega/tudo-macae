@@ -16,7 +16,7 @@ export const businessClaims = {
   /** Whether the site can receive a confirming message now, for a visitor whose account is not known. */
   offersWhatsapp: route<() => Promise<boolean>>("claims.whatsapp.offered", () => ({})),
   readWhatsapp: route<(businessId: string) => Promise<OfferedWhatsappClaim>>("claims.whatsapp", businessId => ({ businessId })),
-  startWhatsapp: route<(businessId: string) => Promise<OfferedWhatsappClaim>>("claims.whatsapp.start", businessId => ({ businessId }), true),
+  startWhatsapp: route<(businessId: string, operationId: string) => Promise<OfferedWhatsappClaim>>("claims.whatsapp.start", (businessId, operationId) => ({ businessId, operationId }), true),
   listPending: route<() => ReturnType<Claims["listPending"]>>("claims.pending", () => ({})),
   readPhoto: route<(reference: PhotoReference) => Promise<{ mimeType: string; base64: string } | null>>("claims.photo", reference => reference),
   review: route<(input: Review) => ReturnType<Claims["review"]>>("claims.review", input => input, true),

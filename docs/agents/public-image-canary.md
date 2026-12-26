@@ -13,14 +13,15 @@ other image consumers. Component and manifest tests fail if that shared default 
 
 ## Control boundary
 
-Repository delivery does not activate production; deploying the production Wrangler
-environment and verifying the live probe is a separate, explicit operation.
+Every [production delivery](production-delivery.md) publishes the Worker and probes
+the closed route and the read from the API Worker. The delivery keeps the attached
+Worker route, so attaching or removing it is a separate, explicit operation.
 
 Anúncio and Perfil de anunciante requests, including the historical
 `/v1/remaining/profile/...` alias, read the negotiated variant from the Classifieds
 Worker at `CLASSIFIEDS_ORIGIN` + `/api/classifieds/photos/public/<key>?w=<width>&format=<format>`.
-`apps/public-images/deploy.mjs` sets `CLASSIFIEDS_ORIGIN` from
-`AUTHENTICATION_API_ORIGIN`. Hosted Images produces the variant, so the Worker
+The production Wrangler environment sets `CLASSIFIEDS_ORIGIN` to the API Worker that
+the web Worker reads. Hosted Images produces the variant, so the Worker
 transforms nothing for these classes and has no original fallback. Without
 `CLASSIFIEDS_ORIGIN` the Worker answers `503` and logs
 `cause=classifieds_origin_missing` in every environment; an origin that is not a
@@ -48,7 +49,7 @@ pnpm run typecheck:worker
 
 After an authorized edge operation, use a current public Anúncio object key to verify
 the closed route, diagnostic headers and a warm repeat. The probe fails without this
-sample; a denial-only run is not evidence that delivery works:
+sample, because only an existing photo proves that a variant is delivered:
 
 ```bash
 PUBLIC_IMAGE_CANARY_SAMPLE_KEY='ad-images/<ad-id>/<file>' pnpm run probe:image-canary

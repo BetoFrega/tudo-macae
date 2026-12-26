@@ -7,11 +7,12 @@ import { roleChangeError } from "@tudomacae/authentication/claims";
 import { classifiedsClaimSubmitInput, classifiedsReadInput, classifiedsWriteInput } from "@tudomacae/classifieds-client/protocol";
 import { classifiedsContext, classifiedsProcedure, classifiedsError } from "./classifiedsHttp";
 import { mediaReadInput, mediaWriteInput } from "@tudomacae/editorial-media/protocol";
-import { mediaContext, mediaError, mediaProcedure, mediaUnavailableMessage } from "./mediaHttp";
+import { mediaContext, mediaError, mediaProcedure } from "./mediaHttp";
 import { blogReadInput, blogWriteInput } from "@tudomacae/editorial-blog/protocol";
-import { blogContext, blogError, blogProcedure, blogUnavailableMessage } from "./blogHttp";
+import { blogContext, blogError, blogProcedure } from "./blogHttp";
 import { blogPublicReadInput } from "@tudomacae/editorial-blog/publicProtocol";
-import { blogPublicUnavailableMessage, type blogPublicContext } from "./blogPublicHttp";
+import type { blogPublicContext } from "./blogPublicHttp";
+import { editorialFailure } from "./requestFailures";
 import { administratorChangeMails } from "./moderationMail";
 import { readAccountNames, readAdministratorEmails, readIdentityAccount, identityAccount, type IdentityRow } from "./db/identityAccounts";
 import { updateIdentityRoles } from "./db/roles";
@@ -23,9 +24,7 @@ import { eventOrigin } from "./eventOrigin";
 /** Internal failures name the capability that failed and nothing else; Media procedures are not account access. */
 function internalMessage(error: TRPCError, path: string | undefined, message: string) {
   if (error.code !== "INTERNAL_SERVER_ERROR") return message;
-  if (path === "mediaRead" || path === "mediaWrite") return mediaUnavailableMessage;
-  if (path === "blogPublicRead") return blogPublicUnavailableMessage;
-  return path === "blogRead" || path === "blogWrite" ? blogUnavailableMessage : "Não foi possível acessar sua conta.";
+  return editorialFailure(`/api/trpc/${path}`)?.message ?? "Não foi possível acessar sua conta.";
 }
 
 const t = initTRPC

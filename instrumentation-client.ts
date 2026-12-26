@@ -70,7 +70,7 @@ const qualificationFailures = {
   session_synchronization_failed: { event: "authentication.session.refresh_failed", route: "/api/autenticacao/sessao" },
 } as const;
 const IDENTITY_PROPERTY_KEYS = ["token", "distinct_id", "$session_id", "$device_id", "$insert_id"] as const;
-const OFFERING_EVENTS = ["business_offering_management_entered", "business_offering_first_item_saved", "business_offering_catalog_viewed"];
+const OFFERING_EVENTS = ["business_offering_management_entered", "business_offering_first_item_saved", "business_offering_catalog_viewed", "business_offering_interest_sent"];
 
 function releaseProperty(source: Properties | undefined): string {
   const release = source?.release;

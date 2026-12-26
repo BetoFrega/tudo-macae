@@ -3,16 +3,16 @@ import {
   findInMural,
   muralLine,
   muralType,
+  muralTypes,
   nearbyBusinessTypes,
   toMuralEntries,
   type BusinessType,
   type MuralEntry,
   type MuralSelection,
-  type NearbyBusinessType,
 } from "@tudomacae/advertiser-identity/businessMural";
-import type { ActivityArea } from "@tudomacae/advertiser-identity/model";
 import { cacheLife, cacheTag } from "next/cache";
 import { businessCatalogTaxonomyTag } from "@/features/advertiser-profile/actions/activityAreas";
+import { suggestType } from "./suggestType";
 import { firstPage, readMuralDay, readMuralSize, type SearchParameters } from "./muralSelection";
 import { getCategories } from "@/features/categories/actions/getCategories";
 import { activityAreaCivilDate, listSitemapBusinessesUseCase } from "@/packages/classifieds-api";
@@ -80,6 +80,8 @@ export async function readMural(selection: MuralSelection, parameters: SearchPar
     : cachedFirstPage(selection, day);
 }
 
-export async function readNearbyTypes(selection: MuralSelection, suggested: ActivityArea[]): Promise<NearbyBusinessType[]> {
-  return nearbyBusinessTypes(await cachedEntries(activityAreaCivilDate(Date.now())), selection, suggested);
+export async function readNearbyTypes(selection: MuralSelection) {
+  const entries = await cachedEntries(activityAreaCivilDate(Date.now()));
+  const suggested = selection.search ? await suggestType(selection.search, muralTypes(entries)) : undefined;
+  return nearbyBusinessTypes(entries, selection, suggested);
 }

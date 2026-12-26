@@ -4,6 +4,7 @@ import type { ActivityArea } from "@tudomacae/advertiser-identity/model";
 import type { SupplySnapshotAd, SupplySnapshotStore } from "@tudomacae/advertiser-identity/supplySnapshot";
 import { readBusinessCatalogSnapshot } from "./classifiedsBusinessCatalog";
 import { activityAreaActive, allRecords, parseStored, profileData } from "./classifiedsSupport";
+import { offeringCatalogStateSchema } from "@tudomacae/advertiser-identity/offeringCatalog";
 
 // Only the fields the snapshot exports are parsed, so title, text, contacts and userId never leave the record.
 // A status outside AdStatus reads as absent, which the snapshot reports as paused and not discoverable.
@@ -26,7 +27,11 @@ export function createClassifiedsSupplySnapshotStore(persistence: ClassifiedsPer
           return { id: record.id, ...ad, ...(status === undefined ? {} : { status }) };
         }),
         identities: profiles.map(record => profileData(record)),
-        enabledCatalogs: new Set(catalogs.filter(record => record.body.enabled === true).map(record => record.id)),
+        // A catalog counts when it has something to show: not withdrawn and with a visible item.
+        enabledCatalogs: new Set(catalogs.filter((record) => {
+          const { withdrawn, items } = parseStored(offeringCatalogStateSchema, record.body);
+          return !withdrawn && items.some(item => item.visible);
+        }).map(record => record.id)),
         activityAreas: { isActive: (area: ActivityArea) => {
           const key = JSON.stringify([area.categoryId, area.subcategoryId]);
           if (!areas.has(key)) areas.set(key, activityAreaActive(persistence, area));

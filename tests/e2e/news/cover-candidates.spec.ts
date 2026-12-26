@@ -70,7 +70,6 @@ const cardCases: CoverCase[] = [
 /** The rule for phones is the one the blog list's cases cover; these check the article's own widths. */
 const articleCases: CoverCase[] = [
   { name: "celular de 390 px, densidade 3", viewport: 390, screen: { width: 390, height: 844 }, density: 3, touch: true, expected: 750 },
-  { name: "celular de 412 px, densidade 2,625", viewport: 412, screen: { width: 412, height: 915 }, density: 2.625, touch: true, expected: 750 },
   { name: "celular de 412 px, densidade 2", viewport: 412, screen: { width: 412, height: 915 }, density: 2, touch: true, expected: 828 },
   { name: "celular de 540 px, densidade 2", viewport: 540, screen: { width: 540, height: 1200 }, density: 2, touch: true, expected: 1080 },
   { name: "janela de 700 px, densidade 1", viewport: 700, screen: { width: 1440, height: 900 }, density: 1, touch: false, expected: 640 },

@@ -7,7 +7,7 @@ import { sha256 } from "../sha256";
 
 export function createClassifiedsOfferingStore(dependencies: { persistence: ClassifiedsPersistence; intent?: OperationIntent }): OfferingCatalogStore {
   const { persistence, intent } = dependencies;
-  const state = (body: unknown) => body === undefined ? { enabled: false, revision: 0, items: [] } : parseStored(offeringCatalogStateSchema, body);
+  const state = (body: unknown) => body === undefined ? { withdrawn: false, revision: 0, items: [] } : parseStored(offeringCatalogStateSchema, body);
   return {
     async read(businessId) { return state((await persistence.read("catalog", businessId))?.body); },
     async transact(businessId, change) {

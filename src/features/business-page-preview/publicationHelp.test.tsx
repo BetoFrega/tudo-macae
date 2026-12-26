@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import { PublishNewPage } from "./PublishNewPage";
@@ -29,7 +29,7 @@ beforeEach(() => {
   mocks.create.mockResolvedValue({ success: true, profileId: "profile", revision: 1 });
 });
 
-test("offers the type found in what the person wrote, and publishes it unless they pick another", async () => {
+test("offers the type found in what the person wrote, and publishes it unless they pick another (TDM-071 v1)", async () => {
   site.suggestion = "food:cakes";
   open({ description: "Bolos caseiros" });
 
@@ -42,7 +42,7 @@ test("offers the type found in what the person wrote, and publishes it unless th
   expect(mocks.capture).toHaveBeenCalledWith("business_page_preview_published", { source_surface: "home", business_id: "profile", type_suggestion: "accepted" });
 });
 
-test("publishes only after the person says an ownerless page with a similar name is not theirs", async () => {
+test("publishes only after the person says an ownerless page with a similar name is not theirs (TDM-072 v1)", async () => {
   site.ownerless = [{ id: "bakery", title: "Bolos Ana", activityAreas: [], contacts: [{ number: "2227725555", isWhatsapp: false }] }];
   open({});
   await userEvent.selectOptions(screen.getByLabelText("Que tipo de negócio é o seu?"), "Bolos");
@@ -57,4 +57,17 @@ test("publishes only after the person says an ownerless page with a similar name
   expect(screen.getByRole("button", { name: "Publicar minha página" })).toHaveFocus();
   await publish();
   expect(mocks.create).toHaveBeenCalledOnce();
+});
+
+test("drops the suggestion when another tab changes what it came from", async () => {
+  site.suggestion = "food:cakes";
+  open({ description: "Bolos caseiros" });
+  expect(await screen.findByRole("radio", { name: "Bolos" })).toBeChecked();
+
+  site.suggestion = null;
+  window.localStorage.setItem("tudo-macae:page-draft:v1:novo", JSON.stringify({ id: draftId, title: "Bolos da Ana", ready: true, description: "Fretes e mudanças" }));
+  act(() => void window.dispatchEvent(new StorageEvent("storage")));
+
+  expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+  expect(screen.getByLabelText("Que tipo de negócio é o seu?")).toHaveValue("");
 });

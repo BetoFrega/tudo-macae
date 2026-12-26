@@ -129,7 +129,11 @@ function PublicationForm({ categories, draft, answersToPublish, publish }: Publi
     const contact = contactOf(answers);
     const missing = missingAnswer(contact);
     // The contact field may only appear now, because another tab removed the number.
-    flushSync(() => setProblem(missing));
+    flushSync(() => {
+      setProblem(missing);
+      // The fields are locked while publishing, and a locked one takes no focus.
+      if (missing) setPublishing(false);
+    });
     // The key press that submits also decides where the person goes on: the field to answer.
     if (missing) return void document.getElementById(missing === "area" ? "tipo" : "contato")?.focus();
     return { answers, contact };
@@ -142,7 +146,8 @@ function PublicationForm({ categories, draft, answersToPublish, publish }: Publi
       if (!await existingBusiness.confirm()) return;
       // Read again: the check takes a while, and another tab may have changed the page meanwhile.
       const ready = readyToPublish();
-      if (!ready) return;
+      // A name changed meanwhile has not been checked: the person sees it before publishing.
+      if (!ready || ready.answers.title !== draft.title) return;
       const suggestion: TypeSuggestion = !suggested ? "none" : area === suggested ? "accepted" : "changed";
       await publish(ready.answers, publicationData(ready.answers, { area, contact: ready.contact }), suggestion);
     }
@@ -174,17 +179,20 @@ function PublicationForm({ categories, draft, answersToPublish, publish }: Publi
         openClaim={business => router.push(businessClaimPreviewPath(business))}
         focusNext={() => document.getElementById("tipo")?.focus()}
       />
-      <BusinessTypeField
-        categories={categories}
-        suggested={suggested}
-        area={area}
-        refused={problem === "area"}
-        choose={(chosen) => {
-          setArea(chosen);
-          setProblem(undefined);
-        }}
-      />
-      {!kept && <ContactFields contact={contactOf(draft)} refused={problem === "contact"} change={setTyped} />}
+      {/* Locked while publishing: a change made after the answers were read would be lost. */}
+      <fieldset className="min-w-0 space-y-6" disabled={publishing}>
+        <BusinessTypeField
+          categories={categories}
+          suggested={suggested}
+          area={area}
+          refused={problem === "area" && !area}
+          choose={(chosen) => {
+            setArea(chosen);
+            setProblem(undefined);
+          }}
+        />
+        {!kept && <ContactFields contact={contactOf(draft)} refused={problem === "contact"} change={setTyped} />}
+      </fieldset>
       {problem === "technical" && (
         <p role="alert" className="rounded-md border border-destructive p-3">Não conseguimos publicar agora. O que você escreveu continua guardado aqui. Tente de novo.</p>
       )}

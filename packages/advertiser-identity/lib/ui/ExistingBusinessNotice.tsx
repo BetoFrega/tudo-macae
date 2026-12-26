@@ -74,7 +74,7 @@ export function ExistingBusinessNotice({ check, categories, claimLabel, required
   return (
     <>
       {/* Stays mounted so that a screen reader announces the warning, and names the pages so that a change of pages is announced too. */}
-      <p role="status" className="sr-only">{found && `${heading} Confira abaixo do nome: ${businesses.map(business => business.title).join(", ")}.`}</p>
+      <p role="status" className="sr-only">{found && `${heading} Confira: ${businesses.map(business => business.title).join(", ")}.`}</p>
       {found && (
         <section
           ref={noticeRef}

@@ -21,6 +21,6 @@ export async function POST(request: NextRequest) {
   const types = (await getCategoriesLive()).filter(category => category.isActive).flatMap(category => category.subcategories
     .filter(subcategory => subcategory.isActive)
     .map(subcategory => ({ categoryId: category.id, subcategoryId: subcategory.id, categoryName: category.name, name: subcategory.name })));
-  const type = await suggestType(text, types.slice(0, maximumTypes));
+  const type = await suggestType(text, types.slice(0, maximumTypes), "/crie-sua-pagina/publicar");
   return answer({ area: type ? `${type.categoryId}:${type.subcategoryId}` : null });
 }

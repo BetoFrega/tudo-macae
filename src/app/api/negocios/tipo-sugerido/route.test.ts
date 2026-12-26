@@ -23,7 +23,7 @@ test("suggests among the active types from the start of the text, and keeps the 
 
   expect(await response.json()).toEqual({ area: "food:cakes" });
   expect(response.headers.get("Cache-Control")).toBe("private, no-store");
-  expect(mocks.suggest).toHaveBeenCalledWith(`Bolos caseiros ${"x".repeat(185)}`, [cakes]);
+  expect(mocks.suggest).toHaveBeenCalledWith(`Bolos caseiros ${"x".repeat(185)}`, [cakes], "/crie-sua-pagina/publicar");
 });
 
 test("asks nothing of the model without an account or without text", async () => {

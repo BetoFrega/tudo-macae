@@ -24,6 +24,8 @@ export function BusinessTypeField({ categories, area, suggested, refused, choose
   return (
     <div className="space-y-3">
       <h1 className="text-3xl font-semibold tracking-tight">{suggestion ? "Que tipo de negócio é o seu?" : <label htmlFor="tipo">Que tipo de negócio é o seu?</label>}</h1>
+      {/* Mounted before the suggestion arrives, so that its arrival is announced. */}
+      <p role="status" className="sr-only">{suggestion && `Sugerimos o tipo ${suggestion}.`}</p>
       {suggestion
         ? (
             <>
@@ -33,7 +35,7 @@ export function BusinessTypeField({ categories, area, suggested, refused, choose
                 wrap-anywhere
               "
               >
-                <input type="radio" className="size-5 shrink-0" checked={area === suggested} onChange={() => choose(suggested!)} />
+                <input type="radio" className="size-5 shrink-0" aria-describedby="tipo-dica" checked={area === suggested} onChange={() => choose(suggested!)} />
                 {suggestion}
               </label>
               <label htmlFor="tipo" className="block">Ou escolha outro tipo</label>
@@ -51,7 +53,7 @@ export function BusinessTypeField({ categories, area, suggested, refused, choose
         <option value="">Escolha</option>
         {categories.filter(category => category.isActive).map(category => (
           <optgroup key={category.id} label={category.name}>
-            {category.subcategories.filter(subcategory => subcategory.isActive).map(subcategory => (
+            {category.subcategories.filter(subcategory => subcategory.isActive && `${category.id}:${subcategory.id}` !== suggested).map(subcategory => (
               <option key={subcategory.id} value={`${category.id}:${subcategory.id}`}>{subcategory.name}</option>
             ))}
           </optgroup>

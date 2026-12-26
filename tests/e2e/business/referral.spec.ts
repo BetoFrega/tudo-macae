@@ -250,8 +250,9 @@ test("dono com 20 pontos cria a arte para story e imprime etiquetas e cardápio 
       await kit.scrollIntoViewIfNeeded();
       await page.screenshot({ path: `${journey}/10-material-liberado.png` });
 
+      const createStory = await waitForHydration(kit.getByRole("button", { name: "Criar arte para story" }));
       const download = page.waitForEvent("download");
-      await click(kit.getByRole("button", { name: "Criar arte para story" }));
+      await click(createStory);
       const story = await download;
       await story.saveAs(`${journey}/11-arte-para-story.png`);
       await expect(kit.getByRole("status")).toContainText("Arte pronta");

@@ -3,8 +3,10 @@ import type { BusinessClaimFieldErrors } from "@tudomacae/advertiser-identity/bu
 
 export type BusinessClaimFormState =
   | { status: "idle" }
-  | { status: "submitted" }
-  | { status: "error"; message: string; fieldErrors: BusinessClaimFieldErrors };
+  /** `opened` is false when this form met a request another submission had opened, whose draft is not the one kept here. */
+  | { status: "submitted"; opened: boolean }
+  /** `uncertain` when the answer was lost and the request may have been opened. */
+  | { status: "error"; message: string; fieldErrors: BusinessClaimFieldErrors; uncertain?: true };
 
 export type BusinessClaimReviewState =
   | { status: "idle" }

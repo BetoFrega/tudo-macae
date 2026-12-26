@@ -24,7 +24,7 @@ type ClaimFailure = Extract<BusinessClaimFormState, { status: "error" }>;
 
 function failure(error: unknown): ClaimFailure {
   if (error instanceof BusinessClaimError) return { status: "error", message: error.message, fieldErrors: error.fieldErrors };
-  return { status: "error", message: unavailable, fieldErrors: {} };
+  return { status: "error", message: unavailable, fieldErrors: {}, uncertain: true };
 }
 
 /** The account comes from the session; the Worker records its verified e-mail with the claim. */
@@ -34,18 +34,21 @@ export async function submitBusinessClaim(businessId: string, _previous: Busines
   if (user.uid !== text(form, "accountId")) return { status: "error", message: "Outra conta entrou neste navegador. Recarregue a página para enviar o pedido por ela.", fieldErrors: {} };
   const withPhotos = text(form, "proof") === "photos";
   if (withPhotos && !await businessClaimPhotoVisible()) return { status: "error", message: unavailable, fieldErrors: {} };
+  const operationId = text(form, "operationId");
+  let opened: boolean;
   try {
-    await businessClaims.submit({
-      businessId, operationId: text(form, "operationId"),
+    const claim = await businessClaims.submit({
+      businessId, operationId,
       responsibleName: text(form, "responsibleName"), note: text(form, "note"),
       ...(withPhotos ? { photos: await photos(form) } : { cnpj: text(form, "cnpj") }),
     });
+    opened = claim.operationId === operationId;
   }
   catch (error) {
     return failure(error);
   }
   revalidatePath("/negocio/[id]/[slug]/reivindicar", "page");
-  return { status: "submitted" };
+  return { status: "submitted", opened };
 }
 
 /** Opens the request that a message from the page's WhatsApp confirms; an open one is kept. `accountId` is the account the page was rendered for. */

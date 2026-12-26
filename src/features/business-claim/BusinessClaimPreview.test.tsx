@@ -127,6 +127,25 @@ test("taking away the only thing changed leaves no draft", async () => {
   expect(window.localStorage).toHaveLength(0);
 });
 
+test("writing something and undoing it leaves no draft", async () => {
+  const user = userEvent.setup();
+  open();
+  await user.click(screen.getByRole("tab", { name: "Como pode ficar" }));
+  await user.type(screen.getByLabelText("Descrição"), "a{Backspace}");
+  await user.click(screen.getByRole("button", { name: "Adicionar telefone" }));
+  await user.click(screen.getByRole("button", { name: "Tirar o telefone 2" }));
+
+  expect(window.localStorage).toHaveLength(0);
+  expect(screen.getByRole("status")).toHaveTextContent("Você ainda não mudou nada.");
+});
+
+test("the browser keeps its own shortcut to go back while a tab has the focus", async () => {
+  open();
+  await userEvent.keyboard("{Tab}{Alt>}{ArrowLeft}{/Alt}");
+
+  expect(screen.getByRole("tab", { name: "Hoje" })).toHaveAttribute("aria-selected", "true");
+});
+
 test("a browser that refuses storage still shows the result and says it will not be kept", async () => {
   vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
     throw new DOMException("full", "QuotaExceededError");

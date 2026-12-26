@@ -47,7 +47,7 @@ export function AdvertiserProfileFormAlerts({
             ? (
                 <>
                   <p>Este negócio foi alterado em outra sessão. Seus dados continuam aqui. Compare a versão atual em outra aba antes de salvar suas alterações sobre ela.</p>
-                  {profileId && <Link className="underline" href={`/minha-conta/perfis/${profileId}/editar`} target="_blank" rel="noopener noreferrer">Abrir versão atual em outra aba</Link>}
+                  {profileId && <Link className="underline" href={`/minha-conta/perfis/${profileId}/editar?versao=atual`} target="_blank" rel="noopener noreferrer">Abrir versão atual em outra aba</Link>}
                 </>
               )
             : operationError === "already_created"

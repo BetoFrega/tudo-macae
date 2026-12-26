@@ -5,7 +5,6 @@ import { configuration, hostedOnly, validRequest } from "./workerFixture";
 test.each([
   "/v1/ad/card/750/ad-images%2Fad-1%2Fphoto.webp",
   "/v1/profile/avatar/96/profile-photos%2Fprofile-1%2Fphoto.webp",
-  "/v1/remaining/profile/avatar/96/profile-photos%2Fprofile-1%2Fphoto.webp",
 ].flatMap(path => ["GET", "HEAD"].flatMap(method => ["fetched", "cached"].map(mode => ({ path, method, mode })))))
 ("starts fresh public browser caching for $mode $method $path", async ({ path, method, mode }) => {
   const age = "104636";

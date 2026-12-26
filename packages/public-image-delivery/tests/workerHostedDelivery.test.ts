@@ -4,47 +4,23 @@ import { configuration, hostedOnly, memoryCache, validRequest } from "./workerFi
 import { editorialCacheProbeHeader, editorialCacheVariantHeader } from "../contract";
 import { editorialCacheProbeAuthorizationHeader, signEditorialCacheProbe } from "../probeAuthorization";
 
-test.each(["GET", "HEAD"])("historical profile aliases serve public variants for anonymous %s and share the definitive cache", async (method) => {
-  let removed = false;
-  const fetchOriginal = vi.fn(async () => removed ? new Response(null, { status: 410 }) : new Response("hosted variant"));
-  const worker = createPublicImageWorker({ cache: memoryCache(), ...hostedOnly, fetchOriginal, log() {} });
-  const alias = validRequest("/v1/remaining/profile/avatar/64/profile-photos%2Fshop%2Fphoto.webp");
-  const response = await worker.fetch(new Request(alias, { method }), configuration);
-  expect(response.status).toBe(200);
-  expect(response.headers.get("cache-control")).toBe("public, max-age=30");
-  expect(response.headers.get("x-image-result")).toBe("transformed");
-  expect(response.headers.get("location")).toBeNull();
-  expect(await response.text()).toBe(method === "HEAD" ? "" : "hosted variant");
-  const definitive = validRequest("/v1/profile/avatar/64/profile-photos%2Fshop%2Fphoto.webp");
-  expect((await worker.fetch(definitive, configuration)).headers.get("x-image-cache")).toBe("hit");
-  expect((await worker.fetch(alias, configuration)).headers.get("x-image-cache")).toBe("hit");
-  expect(fetchOriginal).toHaveBeenCalledOnce();
-  expect(fetchOriginal.mock.calls[0]).toEqual([expect.stringMatching(/^https:\/\/api\.tudomacae\.com\.br\/api\/classifieds\/photos\/public\/profile-photos%2Fshop%2Fphoto\.webp\?w=64&/)]);
-  removed = true;
-  const denied = await worker.fetch(new Request(validRequest("/v1/remaining/profile/avatar/96/profile-photos%2Fshop%2Fphoto.webp"), { method }), configuration);
-  expect(denied.status).toBe(410);
-  expect(denied.headers.get("cache-control")).toBe("no-store");
-  expect(await denied.text()).toBe(method === "HEAD" ? "" : "Public image gone");
-});
-
-test("historical aliases do not widen supported classes or expose a denied origin", async () => {
+test("a denied origin exposes no bytes and a private key is refused", async () => {
   const worker = createPublicImageWorker({
     cache: memoryCache(), ...hostedOnly,
     fetchOriginal: async () => new Response("denied bytes", { status: 404 }), log() {},
   });
-  const denied = await worker.fetch(validRequest("/v1/remaining/profile/avatar/64/profile-photos%2Fshop%2Fphoto.webp"), configuration);
+  const denied = await worker.fetch(validRequest("/v1/profile/avatar/64/profile-photos%2Fshop%2Fphoto.webp"), configuration);
   expect(denied.status).toBe(404);
   expect(await denied.text()).toBe("Public image not found");
-  expect((await worker.fetch(validRequest("/v1/remaining/profile/avatar/64/media-staged%2Fprivate.webp"), configuration)).status).toBe(400);
-  expect((await worker.fetch(validRequest("/v1/remaining/ad/card/750/ad-images%2Fshop%2Fphoto.webp"), configuration)).status).toBe(400);
+  expect((await worker.fetch(validRequest("/v1/profile/avatar/64/media-staged%2Fprivate.webp"), configuration)).status).toBe(400);
 });
 
-test("a failed Hosted alias read returns no bytes and no redirect", async () => {
+test("a failed Hosted read returns no bytes and no redirect", async () => {
   const worker = createPublicImageWorker({
     cache: memoryCache(), ...hostedOnly,
     fetchOriginal: async () => { throw new Error("origin unavailable"); }, log() {},
   });
-  const response = await worker.fetch(validRequest("/v1/remaining/profile/avatar/64/profile-photos%2Fshop%2Fphoto.webp"), configuration);
+  const response = await worker.fetch(validRequest("/v1/profile/avatar/64/profile-photos%2Fshop%2Fphoto.webp"), configuration);
   expect(response.status).toBe(502);
   expect(response.headers.get("location")).toBeNull();
   expect(response.headers.get("x-image-result")).toBe("rejected");

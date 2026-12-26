@@ -3,14 +3,15 @@ import type { BusinessCreationSurface } from "../../businessCreation";
 import { useIdentityIntegrations, useProfileCommands } from "./context";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { Card, CardContent, CardHeader } from "@tudomacae/react-primitives/card";
+import { Card, CardContent } from "@tudomacae/react-primitives/card";
 import { Form } from "@tudomacae/react-primitives/form";
 
 import type { ActivityArea } from "../../model";
 import { hasUnavailableActivityAreas, type ActivityAreaCategory } from "./ActivityAreaSelector";
 import { AdvertiserProfileFormAlerts, type ProfileOperationError } from "./AdvertiserProfileFormAlerts";
+import { AdvertiserProfileFormHeader } from "./AdvertiserProfileFormHeader";
 import { AdvertiserProfilePhotoPicker } from "./AdvertiserProfilePhotoPicker";
 import { usePendingAreaSelection } from "./usePendingAreaSelection";
 import { AdvertiserProfileSharedFields } from "./AdvertiserProfileSharedFields";
@@ -21,13 +22,12 @@ import {
   profileDefaultValues,
   profileFormData,
   profileFormSchema,
-  profileFormTitle,
   profileTerminology,
   identityTypeCreationChoice, type IdentityTypes,
   submittedContacts,
   type FormValues,
 } from "./advertiserProfileFormValues";
-import { useProfilePhoto } from "./useProfilePhoto";
+import { useProfilePhoto, type ChosenPhoto, type PhotoUploadListener } from "./useProfilePhoto";
 import { IdentityTypeChoiceField, useIdentityTypeChoice } from "./IdentityTypeField";
 import { ExistingBusinessNotice } from "./ExistingBusinessNotice";
 import { useExistingBusinessCheck } from "./useExistingBusinessCheck";
@@ -44,6 +44,14 @@ interface AdvertiserProfileFormProps {
   };
   profileId?: string;
   returnTo?: string;
+  chosenPhoto?: ChosenPhoto;
+  /** Where a saved edit leads, instead of the list of profiles. */
+  savedPath?: string;
+  /** The data is saved; a chosen photo is still on its way. */
+  onSaved?: () => void;
+  onPhotoUpload?: PhotoUploadListener;
+  /** Opens the form; its controls stop while the form saves. */
+  children?: ReactNode;
   creationSource?: "catalog";
   entrySurface?: BusinessCreationSurface;
   categories: ActivityAreaCategory[];
@@ -54,6 +62,11 @@ export default function AdvertiserProfileForm({
   initialData,
   profileId,
   returnTo,
+  chosenPhoto,
+  savedPath = "/minha-conta/perfis?salvo=1",
+  onSaved,
+  onPhotoUpload,
+  children,
   creationSource,
   entrySurface = "catalog",
   categories,
@@ -75,6 +88,7 @@ export default function AdvertiserProfileForm({
     hasPendingPhotoUpload,
     photoFile,
     photoPreview,
+    preparingPhoto,
     removePhoto,
     retryPhotoUpload,
     setPhotoFile,
@@ -82,7 +96,7 @@ export default function AdvertiserProfileForm({
     uploadingPhoto,
     uploadError,
     uploadPhoto,
-  } = useProfilePhoto(initialData?.photoURL);
+  } = useProfilePhoto(initialData?.photoURL, chosenPhoto, onPhotoUpload);
   const { capture } = useIdentityIntegrations();
   const commands = useProfileCommands();
   const router = commands.navigation;
@@ -123,7 +137,7 @@ export default function AdvertiserProfileForm({
         ? returnTo
         : creationSource === "catalog" && !profileId && createdProfileId.current
           ? `/minha-conta/perfis/${createdProfileId.current}/concluido`
-          : "/minha-conta/perfis?salvo=1",
+          : savedPath,
     );
     setPhotoFile(null);
     setPhotoPreview(null);
@@ -198,6 +212,7 @@ export default function AdvertiserProfileForm({
   async function persist(formData: FormData, contactCount: number) {
     const saved = await saveProfile(formData);
     if (!saved) return;
+    onSaved?.();
     let photoUploadFailed = false;
     if (photoFile && saved.profileId) {
       photoUploadFailed = !await uploadPhoto({ profileId: saved.profileId, revision: saved.revision });
@@ -205,9 +220,7 @@ export default function AdvertiserProfileForm({
 
     commands.notifyAccountReminderChanged();
     capture(
-      profileId
-        ? "advertiser_profile_updated"
-        : "advertiser_profile_created",
+      profileId ? "advertiser_profile_updated" : "advertiser_profile_created",
       {
         contact_count: contactCount,
         has_new_photo: Boolean(photoFile),
@@ -219,24 +232,13 @@ export default function AdvertiserProfileForm({
   }
 
   const isEditing = !!profileId;
-  const hasUnavailableActivityAreasSelected = hasUnavailableActivityAreas(
-    activityAreas,
-    categories,
-  );
+  const hasUnavailableActivityAreasSelected = hasUnavailableActivityAreas(activityAreas, categories);
 
   return (
     <Card className="mx-auto max-w-lg">
-      <CardHeader>
-        <h1 className="text-2xl leading-none font-bold">
-          {profileFormTitle(isEditing, terminology)}
-        </h1>
-        {creationSource === "catalog" && !isEditing && (
-          <p className="mt-2 text-sm/6 text-muted-foreground">
-            Você pode começar agora. Para aparecer no catálogo, adicione um contato e uma área de atuação.
-          </p>
-        )}
-      </CardHeader>
+      <AdvertiserProfileFormHeader isEditing={isEditing} terminology={terminology} creationSource={creationSource} />
       <CardContent>
+        {children && <fieldset disabled={loading} className="mb-6 min-w-0">{children}</fieldset>}
         <IdentityTypeClassification profileId={profileId} identityTypes={identityTypes} />
         <Form {...form}>
           <form
@@ -280,6 +282,7 @@ export default function AdvertiserProfileForm({
             </fieldset>
             <AdvertiserProfileSubmitButton
               loading={loading}
+              preparingPhoto={preparingPhoto}
               uploadingPhoto={uploadingPhoto}
               hasPendingPhotoUpload={hasPendingPhotoUpload}
               hasPhotoFile={Boolean(photoFile)}

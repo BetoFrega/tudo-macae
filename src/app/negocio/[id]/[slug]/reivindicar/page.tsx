@@ -15,6 +15,7 @@ import { ClaimedBusiness } from "@/features/business-claim/ClaimedBusiness";
 import { WhatsappClaim } from "@/features/business-claim/WhatsappClaim";
 import { ClaimRequestSection } from "@/features/business-claim/ClaimRequestSection";
 import { BusinessClaimSignIn } from "@/features/business-claim/BusinessClaimSignIn";
+import { KeptDraftNote, RefusedRequestDraft } from "@/features/business-claim/KeptDraftNote";
 import { businessContestOpen } from "@/features/business-claim/BusinessContestLink";
 import { formatSaoPauloDate } from "@tudomacae/civil-time";
 import type { BusinessPublicData } from "@tudomacae/advertiser-identity/business";
@@ -158,32 +159,34 @@ function ClaimSteps({ confirmable = false, contest = false, photosEnabled = fals
   );
 }
 
-function ClaimUnderReview({ submittedAt, followed }: { submittedAt: number; followed: boolean }) {
+function ClaimUnderReview({ businessId, claim, followed }: { businessId: string; claim: OwnBusinessClaim; followed: boolean }) {
   return (
     <p role="status" className="mt-3 rounded-lg border border-border p-4">
       Seu pedido está em análise desde
       {" "}
-      {formatSaoPauloDate(submittedAt)}
+      {formatSaoPauloDate(claim.submittedAt)}
       . Vamos avisar no e-mail da sua conta.
       {followed && " Até a decisão, você ainda não pode editar a página. Para voltar a este pedido, use “Acompanhar pedido”, na página do negócio."}
+      {claim.operationId && <KeptDraftNote businessId={businessId} request={claim.operationId} />}
     </p>
   );
 }
 
-function ClaimRejected({ reason }: { reason: string | undefined }) {
+function ClaimRejected({ businessId, claim }: { businessId: string; claim: OwnBusinessClaim }) {
   return (
     <div className="mt-3 rounded-lg border border-border p-4">
       <p className="font-medium">Seu pedido anterior não foi aprovado.</p>
-      {reason && <p className="mt-1 text-muted-foreground">{reason}</p>}
+      {claim.reason && <p className="mt-1 text-muted-foreground">{claim.reason}</p>}
       <p className="mt-1">Você pode enviar um novo pedido.</p>
+      <RefusedRequestDraft businessId={businessId} request={claim.operationId} />
     </div>
   );
 }
 
 /** What happened to the account's reviewed request, if there was one. */
-function claimNotice(claim: OwnBusinessClaim | null, followed: boolean) {
-  if (claim?.status === "pending") return <ClaimUnderReview submittedAt={claim.submittedAt} followed={followed} />;
-  return claim?.status === "rejected" ? <ClaimRejected reason={claim.reason} /> : null;
+function claimNotice(businessId: string, claim: OwnBusinessClaim | null, followed: boolean) {
+  if (claim?.status === "pending") return <ClaimUnderReview {...{ businessId, claim, followed }} />;
+  return claim?.status === "rejected" ? <ClaimRejected {...{ businessId, claim }} /> : null;
 }
 
 /** A request under review can also be confirmed by message, unless only the review can settle it. */
@@ -209,7 +212,7 @@ function ClaimRequest({ business, photosEnabled, accountId, emailVerified, owner
         accountId={accountId}
         initial={whatsapp}
         steps={steps}
-        notice={claimNotice(claim, followed)}
+        notice={claimNotice(business.id, claim, followed)}
         reviewForm={pending ? undefined : <BusinessClaimForm businessId={business.id} accountId={accountId} operationId={crypto.randomUUID()} photosEnabled={photosEnabled} />}
       />
     );
@@ -252,7 +255,7 @@ function ReviewedRequest({ businessId, photosEnabled, accountId, emailVerified, 
   if (owner) return <p role="status" className="mt-3">Esta página já é administrada pela sua conta.</p>;
   return (
     <>
-      {claimNotice(claim, followed)}
+      {claimNotice(businessId, claim, followed)}
       {claim?.status !== "pending" && <BusinessClaimForm businessId={businessId} accountId={accountId} operationId={crypto.randomUUID()} photosEnabled={photosEnabled} />}
     </>
   );

@@ -1,22 +1,25 @@
 import { expect, test } from "@playwright/test";
 import { getImageProps } from "next/image.js";
 import { cardImageSizes } from "@/app/noticias/cardImageSizes";
+import { articlePhotoSizes } from "@/features/news/components/articlePhotoSizes";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 
 /**
  * Only a browser resolves `sizes` against the viewport, the screen's shape, the density and the pointer. The E2E stack serves covers without
- * width variants, so this renders the blog card's own `sizes` with Next's candidates on a blank page.
+ * width variants, so this renders the page's own `sizes` with Next's candidates on a blank page.
  */
 const origin = "http://covers.test";
 
-const { props: cover } = getImageProps({
-  src: `${origin}/cover`,
-  alt: "Capa",
-  width: 600,
-  height: 400,
-  sizes: cardImageSizes,
-  loader: ({ src, width }) => `${src}/${width}`,
-});
+function photoWith(sizes: string, width: number, height: number) {
+  return getImageProps({
+    src: `${origin}/cover`,
+    alt: "Capa",
+    width,
+    height,
+    sizes,
+    loader: ({ src, width: candidate }) => `${src}/${candidate}`,
+  }).props;
+}
 
 interface CoverCase {
   name: string;
@@ -30,7 +33,7 @@ interface CoverCase {
   expected: number;
 }
 
-const cases: CoverCase[] = [
+const cardCases: CoverCase[] = [
   { name: "celular de 390 px, densidade 3", viewport: 390, screen: { width: 390, height: 844 }, density: 3, touch: true, expected: 750 },
   { name: "celular de 412 px, densidade 2,625", viewport: 412, screen: { width: 412, height: 915 }, density: 2.625, touch: true, expected: 750 },
   { name: "celular de 430 px, densidade 3", viewport: 430, screen: { width: 430, height: 932 }, density: 3, touch: true, expected: 828 },
@@ -64,28 +67,46 @@ const cases: CoverCase[] = [
   { name: "desktop de 1024 px, densidade 1", viewport: 1024, screen: { width: 1024, height: 768 }, density: 1, touch: false, expected: 384 },
 ];
 
-for (const { name, viewport, screen, density, touch, expected } of cases) {
-  test(`capa do blog: ${name} pede ${expected} px`, async ({ browser }) => {
-    const context = await browser.newContext({
-      viewport: { width: viewport, height: 800 },
-      screen,
-      deviceScaleFactor: density,
-      hasTouch: touch,
-      isMobile: touch,
+/** The rule for phones is the one the blog list's cases cover; these check the article's own widths. */
+const articleCases: CoverCase[] = [
+  { name: "celular de 390 px, densidade 3", viewport: 390, screen: { width: 390, height: 844 }, density: 3, touch: true, expected: 750 },
+  { name: "celular de 412 px, densidade 2", viewport: 412, screen: { width: 412, height: 915 }, density: 2, touch: true, expected: 828 },
+  { name: "celular de 540 px, densidade 2", viewport: 540, screen: { width: 540, height: 1200 }, density: 2, touch: true, expected: 1080 },
+  { name: "janela de 700 px, densidade 1", viewport: 700, screen: { width: 1440, height: 900 }, density: 1, touch: false, expected: 640 },
+  { name: "tablet de 768 px, densidade 1", viewport: 768, screen: { width: 768, height: 1024 }, density: 1, touch: true, expected: 750 },
+  { name: "tablet de 768 px, densidade 2", viewport: 768, screen: { width: 768, height: 1024 }, density: 2, touch: true, expected: 1920 },
+  { name: "desktop de 1024 px, densidade 1", viewport: 1024, screen: { width: 1024, height: 768 }, density: 1, touch: false, expected: 1080 },
+];
+
+const photos = [
+  { place: "capa do blog", photo: photoWith(cardImageSizes, 600, 400), cases: cardCases },
+  { place: "foto da matéria", photo: photoWith(articlePhotoSizes, 960, 640), cases: articleCases },
+];
+
+for (const { place, photo, cases } of photos) {
+  for (const { name, viewport, screen, density, touch, expected } of cases) {
+    test(`${place}: ${name} pede ${expected} px`, async ({ browser }) => {
+      const context = await browser.newContext({
+        viewport: { width: viewport, height: 800 },
+        screen,
+        deviceScaleFactor: density,
+        hasTouch: touch,
+        isMobile: touch,
+      });
+      try {
+        const page = await context.newPage();
+        await page.route(`${origin}/**`, route => route.fulfill(new URL(route.request().url()).pathname === "/"
+          ? {
+              contentType: "text/html",
+              body: `<meta name="viewport" content="width=device-width"><img alt="${photo.alt}" src="${photo.src}" srcset="${photo.srcSet}" sizes="${photo.sizes}">`,
+            }
+          : { contentType: "image/svg+xml", body: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"3\" height=\"2\"/>" }));
+        await page.goto(`${origin}/`);
+        await expect(pageObject(page).getByRole("img", { name: "Capa", exact: true })).toHaveJSProperty("currentSrc", `${origin}/cover/${expected}`);
+      }
+      finally {
+        await context.close();
+      }
     });
-    try {
-      const page = await context.newPage();
-      await page.route(`${origin}/**`, route => route.fulfill(new URL(route.request().url()).pathname === "/"
-        ? {
-            contentType: "text/html",
-            body: `<meta name="viewport" content="width=device-width"><img alt="${cover.alt}" src="${cover.src}" srcset="${cover.srcSet}" sizes="${cover.sizes}">`,
-          }
-        : { contentType: "image/svg+xml", body: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"3\" height=\"2\"/>" }));
-      await page.goto(`${origin}/`);
-      await expect(pageObject(page).getByRole("img", { name: "Capa", exact: true })).toHaveJSProperty("currentSrc", `${origin}/cover/${expected}`);
-    }
-    finally {
-      await context.close();
-    }
-  });
+  }
 }

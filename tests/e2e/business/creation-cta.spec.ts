@@ -142,7 +142,7 @@ test("pessoa autenticada cria cadastro parcial e recebe caminhos para completar 
   expect(await catalogCta.evaluate(button => Boolean(button.closest("main > div > aside")))).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await catalogCta.evaluate(button => Boolean(button.compareDocumentPosition(document.querySelector("section[aria-label=\"Resultados\"]")!) & Node.DOCUMENT_POSITION_PRECEDING))).toBe(true);
-  await click(pageObject(page).getByRole("button", { name: "Minha conta", exact: true }).filter({ visible: true }));
+  await click(pageObject(page).getByRole("button", { name: "Minha conta", exact: true }));
   const account = pageObject(page).getByRole("dialog", { name: "Minha Conta", exact: true });
   const registration = account.getByRole("link", { name: "Cadastre seu negócio ou serviço", exact: true });
   await expect(registration).toBeFocused();

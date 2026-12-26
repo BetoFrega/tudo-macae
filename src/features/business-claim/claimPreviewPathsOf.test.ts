@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { claimPreviewPathsOf } from "./claimPreviewPathsOf";
 
-test("only results of Businesses listed without an owner lead to the comparison, by their current name", () => {
+test("only results of Businesses listed without an owner lead to the comparison, by their current name (TDM-026 v1)", () => {
   const results = [
     { type: "business" as const, path: "/negocio/free/nome-antigo", title: "Nome antigo", snippet: "" },
     { type: "business" as const, path: "/negocio/owned/padaria", title: "Padaria", snippet: "" },

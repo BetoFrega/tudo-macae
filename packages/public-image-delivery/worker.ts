@@ -43,7 +43,6 @@ function rejectedImageResponse(
 
 function cacheUrlFor(request: Request, parsed: ParsedImageRequest): URL {
   const cacheUrl = new URL(request.url);
-  if (parsed.remaining) cacheUrl.pathname = cacheUrl.pathname.replace("/v1/remaining/", "/v1/");
   cacheUrl.searchParams.set("generation", publicImageCacheGeneration);
   cacheUrl.searchParams.set("format", parsed.format);
   return cacheUrl;

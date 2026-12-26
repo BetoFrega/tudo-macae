@@ -87,7 +87,8 @@ export function useWhatsappClaim({ businessId, accountId, initial }: { businessI
     const operationId = crypto.randomUUID();
     const draft = copyDraftToSend(businessId, operationId);
     const result = await startWhatsappClaim(businessId, accountId, operationId);
-    if (result.status !== "answered") draft.discard();
+    // After an error the request may be open with only its answer lost, so the copy stays.
+    if (result.status === "closed" || result.status === "other_session") draft.discard();
     setCheck(undefined);
     setStartError(result.status === "error" ? result.message : undefined);
     if (result.status === "answered") setClaim(result.claim);

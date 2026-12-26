@@ -3,12 +3,10 @@ import { createCloudflareImageOrigin } from "./adapters/transform";
 
 function imageRoute(pathname: string) {
   const editorial = pathname.startsWith("/v1/editorial/");
-  const remaining = pathname.startsWith("/v1/remaining/");
   const ad = pathname.startsWith("/v1/ad/");
-  // The historical alias shares the canonical cache entry, so it must use the same Classifieds origin or it could repopulate a revoked photo.
-  const profile = pathname.startsWith("/v1/profile/") || pathname.startsWith("/v1/remaining/profile/");
-  const identified = editorial || remaining || ad || profile || publicImageRouteTemplate(pathname) !== undefined;
-  return { editorial, remaining, ad, profile, identified };
+  const profile = pathname.startsWith("/v1/profile/");
+  const identified = editorial || ad || profile || publicImageRouteTemplate(pathname) !== undefined;
+  return { editorial, ad, profile, identified };
 }
 
 function logMissingClassifiedsOrigin(env: Env, ad: boolean, requestId: string) {
@@ -30,7 +28,7 @@ function resolveClassifiedsOrigin(env: Env, { ad, profile }: { ad: boolean; prof
 
 export default {
   async fetch(request, env, context) {
-    const { editorial, remaining, ad, profile, identified } = imageRoute(new URL(request.url).pathname);
+    const { editorial, ad, profile, identified } = imageRoute(new URL(request.url).pathname);
     const requestId = identified ? crypto.randomUUID() : undefined;
     const classifiedsOrigin = resolveClassifiedsOrigin(env, { ad, profile }, requestId!);
     if (classifiedsOrigin instanceof Response) return classifiedsOrigin;
@@ -51,9 +49,7 @@ export default {
               outcome: "failure" in event && event.failure ? "failure" : ["transformed", "fallback", "cache_present", "cache_absent"].includes(event.result) ? "success" : "denied",
               route: "routeTemplate" in event
                 ? event.routeTemplate
-                : remaining
-                  ? "/v1/remaining/profile/avatar/:width/:key"
-                  : `/v1/${event.imageClass}/${event.preset}/:width/:key`,
+                : `/v1/${event.imageClass}/${event.preset}/:width/:key`,
               statusClass: `${Math.floor(event.status / 100)}xx`,
               requestId,
             }
@@ -66,7 +62,7 @@ export default {
       ...(classifiedsOrigin ? { classifiedsOrigin } : {}),
       editorialCacheProbeSecret: env.EDITORIAL_CACHE_PROBE_SECRET,
     }, promise => context.waitUntil(promise));
-    if (editorial || remaining || profile) response.headers.set("x-request-id", requestId!);
+    if (editorial || profile) response.headers.set("x-request-id", requestId!);
     return response;
   },
 } satisfies ExportedHandler<Env>;

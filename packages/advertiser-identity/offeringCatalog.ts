@@ -18,12 +18,13 @@ export interface OfferingItem {
   };
 }
 export interface OfferingCatalogState {
-  enabled: boolean;
+  /** An Administrator took the whole catalog off the public page; the items stay registered. */
+  withdrawn: boolean;
   revision: number;
   items: OfferingItem[];
 }
 export const offeringCatalogStateSchema = z.object({
-  enabled: z.boolean().default(false), revision: z.number().int().nonnegative(),
+  withdrawn: z.boolean().default(false), revision: z.number().int().nonnegative(),
   items: z.array(z.object({
     id: z.string(), name: z.string().min(1).max(100), description: z.string().max(1000),
     price: z.discriminatedUnion("mode", [z.object({ mode: z.literal("on_request") }), z.object({ mode: z.enum(["fixed", "from"]), cents: z.number().int().min(0).max(999999999) })]),
@@ -181,7 +182,7 @@ export function createOfferingCatalog(dependencies: {
         assertSourceProvided(input.actor, business, item, previous);
         const saved: OfferingItem = { id: previous?.id ?? dependencies.newId(), name: item.name, description: item.description,
           price: storedPrice(item.price),
-          visible: previous?.visible ?? false,
+          visible: previous?.visible ?? true,
           ...itemSource(input.actor, item, previous, dependencies.now),
         };
         return { state: { ...state, items: previous ? state.items.map(candidate => candidate.id === saved.id ? saved : candidate) : [...state.items, saved] } };
@@ -207,7 +208,7 @@ export function createOfferingCatalog(dependencies: {
         throw new OfferingCatalogError("authorization");
       if (typeof input.enabled !== "boolean" || !identifier.safeParse(input.operationId).success)
         throw new OfferingCatalogError("validation");
-      return mutate(input, state => ({ state: { ...state, enabled: input.enabled }, audit: { actorId: input.actor.id, businessId: input.businessId, previous: state.enabled, enabled: input.enabled, at: dependencies.now(), operationId: input.operationId } }));
+      return mutate(input, state => ({ state: { ...state, withdrawn: !input.enabled }, audit: { actorId: input.actor.id, businessId: input.businessId, previous: !state.withdrawn, enabled: input.enabled, at: dependencies.now(), operationId: input.operationId } }));
     },
     async readPublic(businessId: string) {
       try {
@@ -223,7 +224,7 @@ export function createOfferingCatalog(dependencies: {
         return null;
       }
       const state = await dependencies.store.read(businessId);
-      if (!state.enabled) {
+      if (state.withdrawn) {
         dependencies.publicOutcome?.("catalog_disabled");
         return null;
       }

@@ -26,7 +26,7 @@ export function createClassifiedsSupplySnapshotStore(persistence: ClassifiedsPer
           return { id: record.id, ...ad, ...(status === undefined ? {} : { status }) };
         }),
         identities: profiles.map(record => profileData(record)),
-        enabledCatalogs: new Set(catalogs.filter(record => record.body.enabled === true).map(record => record.id)),
+        enabledCatalogs: new Set(catalogs.filter(record => record.body.withdrawn !== true).map(record => record.id)),
         activityAreas: { isActive: (area: ActivityArea) => {
           const key = JSON.stringify([area.categoryId, area.subcategoryId]);
           if (!areas.has(key)) areas.set(key, activityAreaActive(persistence, area));

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { createOfferingCatalog, type OfferingCatalogState } from "../offeringCatalog";
-test("owner prepares a hidden item before administrative enablement", async () => {
-  let state: OfferingCatalogState = { enabled: false, revision: 0, items: [] };
+test("an item the owner adds is public at once", async () => {
+  let state: OfferingCatalogState = { withdrawn: false, revision: 0, items: [] };
   const catalog = createOfferingCatalog({
     store: {
       read: async () => state,
@@ -19,8 +19,8 @@ test("owner prepares a hidden item before administrative enablement", async () =
   await catalog.saveItem({ businessId: "business", actor: { id: "owner", admin: false }, expectedRevision: 0,
     item: { name: "Consulta", description: "", price: { mode: "fixed", amount: "12,34" } } });
   expect(await catalog.readManagement({ businessId: "business", actor: { id: "owner", admin: false } }))
-    .toMatchObject({ enabled: false, items: [{ name: "Consulta", visible: false, price: { mode: "fixed", cents: 1234 } }] });
-  expect(await catalog.readPublic("business")).toBeNull();
+    .toMatchObject({ withdrawn: false, items: [{ name: "Consulta", visible: true, price: { mode: "fixed", cents: 1234 } }] });
+  expect(await catalog.readPublic("business")).toMatchObject({ items: [{ name: "Consulta" }] });
 });
 function fixture() {
   const states = new Map<string, OfferingCatalogState>();
@@ -30,9 +30,9 @@ function fixture() {
   let sequence = 0;
   const catalog = createOfferingCatalog({
     store: {
-      read: async id => states.get(id) ?? { enabled: false, revision: 0, items: [] },
+      read: async id => states.get(id) ?? { withdrawn: false, revision: 0, items: [] },
       transact: async (id, change) => {
-        const result = change(states.get(id) ?? { enabled: false, revision: 0, items: [] }, id === "claimable" ? { claimable: true } : { ownerId: "owner", claimable: false });
+        const result = change(states.get(id) ?? { withdrawn: false, revision: 0, items: [] }, id === "claimable" ? { claimable: true } : { ownerId: "owner", claimable: false });
         states.set(id, result.state);
         if (result.audit)
           audit.push(result.audit);
@@ -50,12 +50,12 @@ function fixture() {
 const owner = { id: "owner", admin: false };
 const admin = { id: "admin", admin: true };
 const consultation = { name: "Consulta", description: "Descrição", price: { mode: "on_request" } };
-test("visibility, enablement, eligibility and flag combine without losing data or crossing businesses", async () => {
+test("visibility, withdrawal, eligibility and flag combine without losing data or crossing businesses", async () => {
   const f = fixture();
   let state = await f.catalog.saveItem({ businessId: "a", actor: owner, expectedRevision: 0, item: consultation });
-  state = await f.catalog.setVisibility({ businessId: "a", actor: owner, expectedRevision: state.revision, itemId: "item-1", visible: true });
+  state = await f.catalog.setVisibility({ businessId: "a", actor: owner, expectedRevision: state.revision, itemId: "item-1", visible: false });
   expect(await f.catalog.readPublic("a")).toBeNull();
-  state = await f.catalog.setEnablement({ businessId: "a", actor: admin, expectedRevision: state.revision, enabled: true, operationId: "enable" });
+  state = await f.catalog.setVisibility({ businessId: "a", actor: owner, expectedRevision: state.revision, itemId: "item-1", visible: true });
   expect(await f.catalog.readPublic("a")).toEqual({ items: [{ id: "item-1", ...consultation }] });
   expect(await f.catalog.readPublic("b")).toBeNull();
   f.release(false);
@@ -69,13 +69,16 @@ test("visibility, enablement, eligibility and flag combine without losing data o
   expect(await f.catalog.readPublic("a")).toBeNull();
   state = await f.catalog.saveItem({ businessId: "a", actor: owner, expectedRevision: state.revision, item: { ...consultation, id: "item-1", name: "Atualizado" } });
   expect(state.items[0]).toMatchObject({ name: "Atualizado", visible: true });
+  state = await f.catalog.setEnablement({ businessId: "a", actor: admin, expectedRevision: state.revision, enabled: true, operationId: "restore" });
+  expect(await f.catalog.readPublic("a")).toMatchObject({ items: [{ name: "Atualizado" }] });
   expect(f.audit).toEqual([
-    { actorId: "admin", businessId: "a", previous: false, enabled: true, at: 1000, operationId: "enable" },
+
     { actorId: "admin", businessId: "a", previous: true, enabled: false, at: 1000, operationId: "revoke" },
+    { actorId: "admin", businessId: "a", previous: false, enabled: true, at: 1000, operationId: "restore" },
   ]);
 });
-test.each(["disabled", "outside_audience", "unavailable"] as const)("a %s flag hides an enabled, visible catalog from visitors and management", async (decision) => {
-  const state: OfferingCatalogState = { enabled: true, revision: 3, items: [{ id: "item-1", ...consultation, price: { mode: "on_request" }, visible: true }] };
+test.each(["disabled", "outside_audience", "unavailable"] as const)("a %s flag hides a visible catalog from visitors and management", async (decision) => {
+  const state: OfferingCatalogState = { withdrawn: false, revision: 3, items: [{ id: "item-1", ...consultation, price: { mode: "on_request" }, visible: true }] };
   const catalog = createOfferingCatalog({
     store: { read: async () => state, transact: async (_id, change) => change(state, { ownerId: "owner", claimable: false }).state },
     flag: async () => decision, isPublicBusiness: async () => true, now: () => 1000, newId: () => "unused",
@@ -84,14 +87,13 @@ test.each(["disabled", "outside_audience", "unavailable"] as const)("a %s flag h
   await expect(catalog.readManagement({ businessId: "a", actor: owner })).rejects.toMatchObject({ outcome: decision });
   await expect(catalog.readManagement({ businessId: "a", actor: admin })).rejects.toMatchObject({ outcome: decision });
 });
-test("third parties cannot edit and only administrators may enable", async () => {
+test("third parties cannot edit and only administrators may withdraw", async () => {
   const { catalog } = fixture();
   await expect(catalog.saveItem({ businessId: "a", actor: { id: "third", admin: false }, expectedRevision: 0, item: consultation })).rejects.toMatchObject({ outcome: "authorization" });
   await expect(catalog.setEnablement({ businessId: "a", actor: owner, expectedRevision: 0, enabled: true, operationId: "enable" })).rejects.toMatchObject({ outcome: "authorization" });
   await expect(catalog.saveItem({ businessId: "claimable", actor: admin, expectedRevision: 0, item: consultation })).rejects.toMatchObject({ outcome: "validation", fieldErrors: { sourceUrl: expect.any(String) } });
   const state = await catalog.saveItem({ businessId: "claimable", actor: admin, expectedRevision: 0, item: { ...consultation, sourceUrl: "https://example.com/source" } });
-  await catalog.setVisibility({ businessId: "claimable", actor: admin, expectedRevision: state.revision, itemId: "item-1", visible: true });
-  await catalog.setEnablement({ businessId: "claimable", actor: admin, expectedRevision: 2, enabled: true, operationId: "enable" });
+  expect(state.revision).toBe(1);
   expect(await catalog.readPublic("claimable")).toEqual({ items: [{ id: "item-1", ...consultation }] });
 });
 test("money is precise, edits keep visibility, stale revisions cannot overwrite", async () => {
@@ -106,13 +108,10 @@ test("money is precise, edits keep visibility, stale revisions cannot overwrite"
     await expect(catalog.saveItem({ businessId: "a", actor: owner, expectedRevision: state.revision, item: { ...consultation, price: { mode: "fixed", amount } } })).rejects.toMatchObject({ outcome: "validation" });
   }
 });
-test("enabled catalogs without visible items are unavailable and become unavailable after hiding the last item", async () => {
+test("a catalog without visible items is unavailable, before the first item and after hiding the last", async () => {
   const { catalog } = fixture();
-  let state = await catalog.setEnablement({ businessId: "a", actor: admin, expectedRevision: 0, enabled: true, operationId: "enable" });
   expect(await catalog.readPublic("a")).toBeNull();
-  state = await catalog.saveItem({ businessId: "a", actor: owner, expectedRevision: state.revision, item: consultation });
-  expect(await catalog.readPublic("a")).toBeNull();
-  state = await catalog.setVisibility({ businessId: "a", actor: owner, expectedRevision: state.revision, itemId: state.items[0]!.id, visible: true });
+  const state = await catalog.saveItem({ businessId: "a", actor: owner, expectedRevision: 0, item: consultation });
   expect(await catalog.readPublic("a")).not.toBeNull();
   await catalog.setVisibility({ businessId: "a", actor: owner, expectedRevision: state.revision, itemId: state.items[0]!.id, visible: false });
   expect(await catalog.readPublic("a")).toBeNull();

@@ -168,7 +168,6 @@ try {
   authenticationFixture = await startAuthenticationFixture({
     publicOrigin: CANONICAL_APP_ORIGIN,
     mediaUploadOrigin: appUrl(),
-    offeringFlagHost: process.env.NEXT_PUBLIC_POSTHOG_HOST?.startsWith("https://localhost:") ? process.env.NEXT_PUBLIC_POSTHOG_HOST : undefined,
     configurationFile: E2E_AUTHENTICATION_FIXTURE_PATH,
   });
   // Classifieds always reads the Worker; only authentication follows the opt-in.

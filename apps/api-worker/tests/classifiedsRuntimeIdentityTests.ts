@@ -12,10 +12,10 @@ test("offering catalog rechecks authority, revisions and source privacy through 
   const visitor = createClassifiedsCapabilities(dependencies);
   const item = { name: "Consulta", description: "Atendimento", price: { mode: "from", amount: "12,50" }, sourceUrl: "https://source.test/private" };
   const initial = { businessId: "profile", expectedRevision: 0, operationId: "save", item };
-  expect(await owner.write("offerings.save", initial)).toMatchObject({ revision: 1, items: [{ id: "item", visible: false, price: { mode: "from", cents: 1250 } }] });
+  expect(await owner.write("offerings.save", initial)).toMatchObject({ revision: 1, items: [{ id: "item", visible: true, price: { mode: "from", cents: 1250 } }] });
+  await admin.write("offerings.enablement", { businessId: "profile", expectedRevision: 1, enabled: false, operationId: "withdraw" });
   expect(await visitor.read("offerings.public", { businessId: "profile" })).toBeNull();
-  await admin.write("offerings.enablement", { businessId: "profile", expectedRevision: 1, enabled: true, operationId: "enable" });
-  await owner.write("offerings.visibility", { businessId: "profile", expectedRevision: 2, itemId: "item", visible: true, operationId: "visible" });
+  await admin.write("offerings.enablement", { businessId: "profile", expectedRevision: 2, enabled: true, operationId: "restore" });
   expect(await visitor.read("offerings.public", { businessId: "profile" })).toEqual({ items: [{ id: "item", name: "Consulta", description: "Atendimento", price: { mode: "from", cents: 1250 } }] });
   await admin.write("offerings.save", { ...initial, operationId: "admin-source", expectedRevision: 3, item: { ...item, id: "item" } });
   expect(await admin.read("offerings.management", { businessId: "profile" })).toMatchObject({ items: [{ source: { url: item.sourceUrl } }] });
@@ -26,7 +26,7 @@ test("offering catalog rechecks authority, revisions and source privacy through 
 });
 
 test("identity factory deletes the complete associated set and replays after restart without touching another identity", async () => {
-  await save(profile(), profile("other"), ad("active"), { ...ad("paused"), body: { ...ad("paused").body, status: "paused" } }, { ...ad("pending"), body: { ...ad("pending").body, publicationState: "pending" } }, ad("foreign", "other"), ad("unassociated", ""), { kind: "catalog", id: "profile", body: { enabled: true, revision: 1, items: [{ id: "service", name: "Consulta", description: "", visible: true, price: { mode: "on_request" } }] } });
+  await save(profile(), profile("other"), ad("active"), { ...ad("paused"), body: { ...ad("paused").body, status: "paused" } }, { ...ad("pending"), body: { ...ad("pending").body, publicationState: "pending" } }, ad("foreign", "other"), ad("unassociated", ""), { kind: "catalog", id: "profile", body: { withdrawn: false, revision: 1, items: [{ id: "service", name: "Consulta", description: "", visible: true, price: { mode: "on_request" } }] } });
   const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase() });
   const capabilities = () => createClassifiedsCapabilities({ persistence, actor: adminActor, correlationId: crypto.randomUUID(), now: () => now });
   const preview = z.object({ confirmationToken: z.string(), title: z.string(), ads: z.array(z.object({ id: z.string() })), catalogItems: z.array(z.object({ id: z.string() })) }).parse(await capabilities().read("profiles.identity.preview", { id: "profile" }));
@@ -75,7 +75,7 @@ for (const change of ["profile", "catalog", "membership", "photos"] as const) {
     const previewSchema = z.object({ title: z.string(), confirmationToken: z.string() });
     const preview = previewSchema.parse(await core.read("profiles.identity.preview", { id: "profile" }));
     if (change === "profile") await save({ ...profile(), body: { ...profile().body, title: "Atualizado" } });
-    if (change === "catalog") await save({ kind: "catalog", id: "profile", body: { enabled: false, revision: 1, items: [] } });
+    if (change === "catalog") await save({ kind: "catalog", id: "profile", body: { withdrawn: true, revision: 1, items: [] } });
     if (change === "membership") await save(ad("additional"));
     if (change === "photos") await save({ ...ad(), body: { ...ad().body, pendingImageUploadReservations: [{ path: "ad-images/ad/new.jpg", expiresAt: now + 1000 }] } });
     const input = { id: "profile", confirmedTitle: preview.title, confirmationToken: preview.confirmationToken, reason: "Solicitado", idempotencyKey: "stale-delete" };

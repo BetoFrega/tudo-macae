@@ -6,10 +6,10 @@ import { Button } from "@tudomacae/react-primitives/button";
 import { offeringPriceLabel } from "../../offeringPresentation";
 import type { OfferingCatalogState, OfferingFieldErrors } from "../../offeringCatalog";
 import { ItemFields } from "./OfferingItemFields";
-function savedMessage(form: FormData, enabled: boolean) {
+function savedMessage(form: FormData, withdrawn: boolean) {
   const operation = form.get("operation");
   if (operation === "enablement")
-    return enabled ? "Exibição do catálogo habilitada." : "Exibição do catálogo revogada. Cadastro preservado.";
+    return withdrawn ? "Catálogo retirado da página. Cadastro preservado." : "Catálogo de volta à página.";
   if (operation === "visibility")
     return form.get("visible") === "true" ? "Item marcado para exibição." : "Item ocultado. Cadastro preservado.";
   return "Item salvo.";
@@ -50,7 +50,7 @@ export function OfferingCatalogManager({ businessId, initial, admin }: {
           capture("business_offering_first_item_saved", { source: admin ? "administration" : "account" });
         focusAfterCreate.current = form.get("operation") === "save" && !form.get("itemId");
         setState(result.state);
-        setMessage(savedMessage(form, result.state.enabled));
+        setMessage(savedMessage(form, result.state.withdrawn));
       }
       else {
         setMessage(result.error ?? "Não foi possível salvar.");
@@ -75,32 +75,34 @@ export function OfferingCatalogManager({ businessId, initial, admin }: {
         >
           Catálogo do negócio
         </h1>
-        <p className="max-w-2xl text-base/relaxed">Gravar preserva o cadastro. Exibir um item só o torna público quando o catálogo está habilitado e o Negócio está liberado no lançamento. Itens novos começam ocultos.</p>
+        <p className="max-w-2xl text-base/relaxed">Cada item adicionado aparece na página do negócio, onde o cliente escolhe o que quer e envia a lista pelo seu WhatsApp. Você pode ocultar um item quando quiser.</p>
       </header>
-      <div className="
-        flex flex-col gap-4 rounded-xl bg-secondary p-5
-        sm:flex-row sm:items-center sm:justify-between
-      "
-      >
-        <p className="max-w-xl font-medium">{state.enabled ? "Catálogo habilitado pelo administrador." : "Catálogo não habilitado pelo administrador. Você pode preparar e editar seus itens."}</p>
-        {admin && (
-          <form action={submit} className="shrink-0">
-            <input type="hidden" name="operation" value="enablement" />
-            <input type="hidden" name="enabled" value={String(!state.enabled)} />
-            <Button
-              className="
-                min-h-11 w-full whitespace-normal
-                focus-visible:ring-primary
-                sm:w-auto
-              "
-              disabled={pending}
-              variant="outline"
-            >
-              {state.enabled ? "Revogar exibição do catálogo" : "Habilitar exibição do catálogo"}
-            </Button>
-          </form>
-        )}
-      </div>
+      {(admin || state.withdrawn) && (
+        <div className="
+          flex flex-col gap-4 rounded-xl bg-secondary p-5
+          sm:flex-row sm:items-center sm:justify-between
+        "
+        >
+          <p className="max-w-xl font-medium">{state.withdrawn ? "Um administrador retirou este catálogo da página. Os itens continuam salvos." : "Catálogo visível na página do negócio."}</p>
+          {admin && (
+            <form action={submit} className="shrink-0">
+              <input type="hidden" name="operation" value="enablement" />
+              <input type="hidden" name="enabled" value={String(state.withdrawn)} />
+              <Button
+                className="
+                  min-h-11 w-full whitespace-normal
+                  focus-visible:ring-primary
+                  sm:w-auto
+                "
+                disabled={pending}
+                variant="outline"
+              >
+                {state.withdrawn ? "Voltar a exibir o catálogo" : "Retirar catálogo da página"}
+              </Button>
+            </form>
+          )}
+        </div>
+      )}
       <p
         ref={status}
         role="status"
@@ -209,7 +211,7 @@ export function OfferingCatalogManager({ businessId, initial, admin }: {
                 focus-visible:ring-primary
               "
             >
-              Cadastrar item oculto
+              Adicionar item
             </Button>
           </form>
         )}

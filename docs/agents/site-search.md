@@ -81,8 +81,9 @@ The index follows writes, not a schedule (`apps/api-worker/lib/siteSearchChanges
 
 - After each committed Classifieds write, the API Worker sends `{kind, id}` for every
   Business or Ad the write may have changed to the `SEARCH_CHANGES` queue, with the
-  request's `x-request-id` as `correlationId`. A taxonomy write or an identity deletion
-  sends `{kind: "all"}`. A failed send is logged as `site_search_change_publish` and
+  request's `x-request-id` as `correlationId`. Hiding, trashing or
+  restoring a Business names it and each of its Ads. A taxonomy write or an identity
+  deletion sends `{kind: "all"}`. A failed send is logged as `site_search_change_publish` and
   never fails the write.
 - The API Worker also consumes that queue. It reads each entity's current public
   state anonymously, so only public data enters, then upserts it or removes it from

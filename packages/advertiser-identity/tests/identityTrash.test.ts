@@ -23,16 +23,16 @@ describe("identity trash", () => {
     ] });
 
     const restored = fixture({ profile: { ...owned, trashedAt: 10 }, ads: [{ id: "live", status: "paused", trashRestoreStatus: "active" }, { id: "held", status: "paused", trashRestoreStatus: "paused" }, { id: "new", status: "paused" }] }, 10 + 29 * day);
-    expect(await restored.trash.restore({ id: "profile", actorId: "owner" })).toMatchObject({ trashedAt: null, purgeAt: null, ads: ["live", "held"], activityAreas: [] });
+    expect(await restored.trash.restore({ id: "profile", actorId: "owner" })).toMatchObject({ trashedAt: null, purgeAt: null, ads: ["live", "held", "new"], activityAreas: [] });
     expect(restored.applied[0]?.ads).toEqual([{ id: "live", status: "active", trashRestoreStatus: null }, { id: "held", status: "paused", trashRestoreStatus: null }]);
   });
 
-  test("repeating a trash or a restore changes nothing and reports the current state", async () => {
-    const trashed = fixture({ profile: { ...owned, trashedAt: 5 }, ads: [] });
-    expect(await trashed.trash.trash({ id: "profile", actorId: "owner" })).toMatchObject({ trashedAt: 5, purgeAt: 5 + 30 * day, ads: [] });
+  test("repeating a trash or a restore changes nothing and reports the current state with every ad", async () => {
+    const trashed = fixture({ profile: { ...owned, trashedAt: 5 }, ads: [{ id: "live", status: "paused", trashRestoreStatus: "active" }] });
+    expect(await trashed.trash.trash({ id: "profile", actorId: "owner" })).toMatchObject({ trashedAt: 5, purgeAt: 5 + 30 * day, ads: ["live"] });
     expect(trashed.applied).toEqual([null]);
-    const live = fixture({ profile: owned, ads: [] });
-    expect(await live.trash.restore({ id: "profile", actorId: "owner" })).toMatchObject({ trashedAt: null });
+    const live = fixture({ profile: owned, ads: [{ id: "live", status: "active" }] });
+    expect(await live.trash.restore({ id: "profile", actorId: "owner" })).toMatchObject({ trashedAt: null, ads: ["live"] });
     expect(live.applied).toEqual([null]);
   });
 

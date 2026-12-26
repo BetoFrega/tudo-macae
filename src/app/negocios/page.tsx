@@ -22,7 +22,7 @@ import { normalizeBusinessAnalyticsSource } from "@tudomacae/advertiser-identity
 import { getBusinessCatalogCategories } from "@/features/business/getBusinessCatalogCategories";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { Loading } from "@/components/ui/loading";
+import { PageLoading } from "@/components/ui/loading";
 import { createOpenGraph } from "@/lib/socialMetadata";
 import { referralParameter } from "@tudomacae/advertiser-identity/businessReferral";
 import { SiteSearchForm } from "@/components/site-search/SiteSearchForm";
@@ -60,7 +60,7 @@ export async function generateMetadata({ searchParams }: BusinessCatalogPageProp
 }
 
 export default function BusinessCatalogPage(props: BusinessCatalogPageProps) {
-  return <Suspense fallback={<Loading className="min-h-screen" />}><BusinessCatalogContent {...props} /></Suspense>;
+  return <Suspense fallback={<PageLoading />}><BusinessCatalogContent {...props} /></Suspense>;
 }
 
 async function BusinessCatalogContent({ searchParams }: BusinessCatalogPageProps) {

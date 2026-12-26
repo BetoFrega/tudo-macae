@@ -29,12 +29,15 @@ reach the Worker on the next deploy.
 
 In the Meta app, register `https://<API Worker public host>/api/whatsapp/webhook` and
 subscribe only to `messages`. Meta verifies the address when it is registered, so deploy the
-settings first.
+settings first. Messages without a request code belong to the
+[support inbox](support-inbox.md), which has its own flag and token.
 
 ## Check
 
 `GET` on the webhook without a token answers 403 when configured and 404 when not. Each
 message that carries a request code logs `business_claim_whatsapp_message` with its outcome.
+While the flag is off, any accepted delivery with a text message logs that event with outcome
+`release_off` and changes nothing, so the settings can be proved before activation.
 A delivery that could not be judged logs `business_claim_whatsapp_delivery` with a `reason`:
 
 | Reason | Meaning |

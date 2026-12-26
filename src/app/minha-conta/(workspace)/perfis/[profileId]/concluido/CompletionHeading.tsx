@@ -10,7 +10,11 @@ export function CompletionHeading({ title }: { title: string }) {
   }, []);
 
   return (
-    <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-semibold">
+    <h1
+      ref={headingRef}
+      tabIndex={-1}
+      className="text-2xl font-semibold wrap-anywhere"
+    >
       Negócio salvo:
       {" "}
       {title}

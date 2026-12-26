@@ -50,7 +50,7 @@ beforeAll(async () => {
   const configurationFile = join(directory, "fixture.json");
   const { startAuthenticationFixture } = await import("../../../../apps/api-worker/testing.mjs");
   fixture = await startAuthenticationFixture({ publicOrigin, configurationFile,
-    offeringFlagHost: undefined, mediaUploadOrigin: undefined });
+    mediaUploadOrigin: undefined });
   vi.stubEnv("AUTHENTICATION_FIXTURE_CONFIGURATION", configurationFile);
   vi.stubEnv("AUTHENTICATION_API_URL", fixture.env.AUTHENTICATION_API_URL);
   vi.stubEnv("PUBLIC_APP_ORIGIN", publicOrigin);

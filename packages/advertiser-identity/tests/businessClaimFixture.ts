@@ -54,8 +54,8 @@ export function fixture(options: { photos?: BusinessClaimPhotoStore | null; cont
       notices.push(...sent);
     },
   });
-  const submit = (actor: BusinessClaimActor = owner) => claims.submit({ businessId: "business", actor, responsibleName: "Ana", cnpj: validCnpj });
-  const submitPhotos = (photos: unknown, actor: BusinessClaimActor = owner) => claims.submit({ businessId: "business", actor, responsibleName: "Ana", photos });
+  const submit = (actor: BusinessClaimActor = owner, operationId = "submit") => claims.submit({ businessId: "business", operationId, actor, responsibleName: "Ana", cnpj: validCnpj });
+  const submitPhotos = (photos: unknown, actor: BusinessClaimActor = owner, operationId = "submit") => claims.submit({ businessId: "business", operationId, actor, responsibleName: "Ana", photos });
   return { claims, audits, claimed, notices, submit, submitPhotos, objects: bucket.objects, ledger: () => ledger, business: () => business, setBusiness: (value: ClaimedBusiness | null) => {
     business = value;
   } };

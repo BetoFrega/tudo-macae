@@ -53,9 +53,9 @@ test("local transfer preserves legacy revision/version, resumes and detects dive
 test("maximum catalog, enablement audit and profile evidence commit consistently", async () => {
   await save(profile());
   const items = Array.from({ length: 100 }, (_, n) => ({ id: String(n).padStart(128, "i"), name: "界".repeat(100), description: "界".repeat(1000), visible: true, price: { mode: "fixed", cents: 999999999 }, source: { url: `https://example.com/${"界".repeat(2020)}`, checkedAt: now } }));
-  await save({ kind: "catalog", id: "profile", body: { enabled: true, revision: 1, items } }, { kind: "audit", id: "catalog-enabled", body: { actorId: "admin", businessId: "profile", enabled: true, at: now } });
+  await save({ kind: "catalog", id: "profile", body: { withdrawn: false, revision: 1, items } }, { kind: "audit", id: "catalog-enabled", body: { actorId: "admin", businessId: "profile", enabled: true, at: now } });
   const sourced = { ...items[0]!, source: { url: "https://example.com/item", checkedAt: now } };
-  await save({ kind: "catalog", id: "profile", body: { enabled: true, revision: 2, items: [sourced, ...items.slice(1)] } });
+  await save({ kind: "catalog", id: "profile", body: { withdrawn: false, revision: 2, items: [sourced, ...items.slice(1)] } });
   expect((await call({ action: "read", kind: "catalog", id: "profile" })).value).toMatchObject({ body: { items: [sourced, ...items.slice(1)] } });
   const current = z.object({ version: z.number() }).parse((await call({ action: "manifest", id: "profile" })).value);
   expect((await call({ action: "delete", id: "profile", version: current.version, intent: intent("max-catalog"), result: { catalogItems: 100 } })).error).toBeUndefined();

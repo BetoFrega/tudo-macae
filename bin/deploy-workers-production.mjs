@@ -2,7 +2,9 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import ts from "typescript";
+import { requirePublicImageRoute } from "./probe-public-image-canary.mjs";
 import { retainWebAssets, webAssetManifestPath, webAssetsDirectory } from "./retain-web-assets.mjs";
 import { gateWebRelease } from "./web-worker-page-gate.mjs";
 import { cloudflareCli } from "./wrangler-failure.mjs";
@@ -20,6 +22,7 @@ export const workers = [
   // `origin` is the public workers.dev URL, which must answer 401: only service bindings reach these Workers.
   { name: "tudo-macae-site-search", config: "apps/site-search/wrangler.jsonc", origin: "https://tudo-macae-site-search.frega.workers.dev" },
   { name: "tudo-macae-public-article-index", config: "apps/public-article-index/wrangler.jsonc", origin: "https://tudo-macae-public-article-index.frega.workers.dev" },
+  { name: "tudo-macae-public-images-production", config: "apps/public-images/wrangler.jsonc" },
 ];
 
 function parseWranglerConfig(source, workerName) {
@@ -151,10 +154,11 @@ async function probeAuthenticationGuards(request) {
   }
 }
 
-export async function probeWorkerContracts(request = fetch) {
+export async function probeWorkerContracts(request = fetch, wait = milliseconds => delay(milliseconds)) {
   await probeWebAssetManifest(request);
   await probeSitemap(request);
   await probeAuthenticationGuards(request);
+  await requirePublicImageRoute(request, wait);
 }
 
 function deliveryDependencies({ command = cloudflareCli("wrangler"), publish = cloudflareCli("cf"), build = (file, args, options) => execFileSync(file, args, options), generatedConfig = () => JSON.parse(readFileSync(webGeneratedConfig, "utf8")), retainAssets = retainWebAssets, routes: getRoutes = readRoutes, exists = webWorkerExists, probe = probeWorkerContracts, pageProbe } = {}) {
@@ -277,7 +281,7 @@ export async function deployWorkers(overrides) {
         record: webRollback => writeRecovery({ ...recovery, webRollback }) });
     }
     await dependencies.probe();
-    appendStepSummary("- Worker probes: public sitemap and both identity guards passed.\n");
+    appendStepSummary("- Worker probes: public sitemap, both identity guards and public images passed.\n");
   }
   finally {
     rmSync(directory, { recursive: true, force: true });

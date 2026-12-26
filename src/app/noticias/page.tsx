@@ -7,10 +7,9 @@ import { EditorialImage } from "@/integrations/public-images/EditorialImage";
 import { MediaFigure } from "@tudomacae/media/figure";
 import { formatSaoPauloDateTime } from "@tudomacae/civil-time";
 import { createOpenGraph } from "@/lib/socialMetadata";
+import { cardImageSizes } from "./cardImageSizes";
 
 const title = "Blog | Tudo Macaé";
-// Follows the list's grid columns below; from 640px the container has a fixed width per breakpoint.
-const cardImageSizes = "(min-width: 1536px) 483px, (min-width: 1280px) 398px, (min-width: 1024px) 313px, (min-width: 768px) 354px, (min-width: 640px) 290px, calc(100vw - 2rem)";
 const description = "Registros e publicações do Tudo Macaé.";
 
 export const metadata: Metadata = {

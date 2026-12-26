@@ -15,7 +15,7 @@ export const blogPublicErrorReportedHeader = "x-blog-public-error-reported";
 export const blogPublicReadPath = "/api/trpc/blogPublicRead";
 
 const readerMedia = z.looseObject({ id: z.string(), digest: z.string().optional(), alt: z.string(), caption: z.string(), credit: z.string(), generated: z.boolean().optional() });
-/** The reader content a publication receipt stores; persisted receipts and Worker answers both must match it. */
+/** The content of an article: publication receipts and the Worker answers to readers and editors must match it. */
 export const articleReaderContentSchema = z.looseObject({
   corrections: z.array(z.looseObject({ summary: z.string(), createdAt: z.number() })).optional(),
   title: z.string(), body: z.string(), path: z.string(), editorName: z.string().optional(), assisted: z.boolean().optional(),

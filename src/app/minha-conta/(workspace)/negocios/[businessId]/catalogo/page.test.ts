@@ -24,7 +24,7 @@ beforeEach(() => {
   mocks.readManagement.mockReset();
 });
 
-test.each(["disabled", "outside_audience", "unavailable"] as const)("a %s catalog flag answers the management page with not found", async (decision) => {
+test.each(["disabled", "unavailable"] as const)("a %s catalog flag answers the management page with not found", async (decision) => {
   mocks.readManagement.mockRejectedValue(new OfferingCatalogError(decision));
   await expect(render()).rejects.toThrow("NEXT_NOT_FOUND");
 });

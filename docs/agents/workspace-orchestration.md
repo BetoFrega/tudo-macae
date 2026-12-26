@@ -121,7 +121,7 @@ dependencies; protected replacements retain every existing operation/probe throu
   editorial images use `cf.image` and a bounded uncached HEAD on cold reads. Retain
   tags, generation and negotiation. `src/integrations/public-images` owns the Next
   image components and the Cloudflare purge adapter. Miniflare tests exercise
-  bundled HTTP; favicon fixture is an explicit input. Separate deployment, health/revocation probes and
+  bundled HTTP; favicon fixture is an explicit input. Health/revocation probes and
   [canary recovery](public-image-canary.md) remain required; build/refactor does not qualify production revocation.
 - **Site search:** `apps/site-search` and release use the same production Wrangler
   config. Tests cover the bound handler, the public 401 and bundled Miniflare without

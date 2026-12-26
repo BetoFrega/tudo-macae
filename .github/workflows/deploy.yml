@@ -52,8 +52,6 @@ jobs:
         env:
           XDG_CONFIG_HOME: /tmp/wrangler-config
         run: pnpm exec turbo run typecheck build --filter='!//' --filter='!@tudomacae/e2e' --filter='!./packages/*' --only --concurrency=2
-      - name: Check the public images delivery script
-        run: node --test apps/public-images/deploy.test.mjs
       - run: pnpm run lint
         env:
           DOMAIN_SEAMS_BASE: ${{ github.sha }}^

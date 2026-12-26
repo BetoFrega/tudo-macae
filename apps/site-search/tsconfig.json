@@ -4,5 +4,5 @@
     "lib": ["ES2022"],
     "types": ["@cloudflare/workers-types"]
   },
-  "include": ["env.d.ts", "index.ts", "searchIndex.ts", "writer.ts", "ownIndex.ts", "hybridSearch.ts", "entry.ts"]
+  "include": ["env.d.ts", "index.ts", "searchIndex.ts", "writer.ts", "ownIndex.ts", "hybridSearch.ts", "businessTypes.ts", "entry.ts"]
 }

@@ -1,4 +1,4 @@
-import posthog from "@/integrations/analytics/posthog";
+import { reportBrowserFailure } from "./reportBrowserFailure";
 
 type LoginFailureCategory = "transport" | "response_decode" | "invalid_response";
 type LoginResult = { success: true } | { success: false; error: string };
@@ -37,24 +37,12 @@ export async function loginWithPasswordRequest(input: { email: string; password:
     if (result) return result;
   }
   catch { /* Reported below with the stage that failed. */ }
-  if (!serverReportedFailure) reportLoginFailure(failureCategory, operationId);
-  return { success: false, error: LOGIN_FAILURE };
-}
-
-function reportLoginFailure(
-  failureCategory: LoginFailureCategory,
-  operationId: string,
-) {
-  const failure = {
+  if (!serverReportedFailure) reportBrowserFailure("authentication_login_request_failed", {
     event: "authentication.login.request_failed",
-    service: "browser",
-    environment: process.env.NEXT_PUBLIC_APP_ENV ?? process.env.NODE_ENV,
-    release: process.env.NEXT_PUBLIC_APP_RELEASE ?? "unknown",
     outcome: "failed",
     failureCategory,
     operationId,
     route: "/api/autenticacao/entrar",
-  };
-  console.warn(JSON.stringify(failure));
-  posthog.capture("authentication_login_request_failed", failure);
+  });
+  return { success: false, error: LOGIN_FAILURE };
 }

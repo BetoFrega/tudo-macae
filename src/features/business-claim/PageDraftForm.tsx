@@ -127,7 +127,7 @@ function ContactFields({ contacts, change }: { contacts: PageDraftContact[]; cha
   );
 }
 
-function DiscardDraft({ discard }: { discard: () => void }) {
+export function DiscardDraft({ discard }: { discard: () => void }) {
   return (
     <Dialog>
       <DialogTrigger asChild>

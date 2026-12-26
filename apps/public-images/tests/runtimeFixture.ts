@@ -113,7 +113,7 @@ export function startRuntime(): void {
  * request's header; `dispatchFetch` sends none unless the request names one.
  */
 export async function cacheWriteSettled(worker: Miniflare, url: string, accept: string | null = null): Promise<void> {
-  const key = new URL(url.replace("/v1/remaining/", "/v1/"));
+  const key = new URL(url);
   key.searchParams.set("generation", publicImageCacheGeneration);
   key.searchParams.set("format", negotiatedImageFormat(accept));
   const cache = (await worker.getCaches()).default;

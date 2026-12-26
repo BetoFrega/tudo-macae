@@ -61,7 +61,8 @@ After the API Worker, the protected `workers` job publishes the web application
 (the vinext build of the root app, `cloudflare.config.ts` with `CLOUDFLARE_ENV=production`, published by `cf deploy`, service
 `tudo-macae-terms-workers`; assets under `/_terms-workers/<sha>`, keeping the previous
 release's), then `www-origin`,
-`site-search` and `public-article-index`, from the same SHA. The application has no
+`site-search`, `public-article-index` and the [image Worker](public-image-canary.md),
+from the same SHA. The application has no
 direct public route; `www-origin` serves it. `bin/deploy-workers-production.mjs` rejects `route`/`routes` config keys,
 records versions/routes in `workers-recovery` (missing first-delivery Terms Worker:
 `null`), requires the existing `www.tudomacae.com.br/*` attachment and verifies each
@@ -86,7 +87,9 @@ plus the rollback).
 
 Final probes require the `/_terms-workers` asset manifest and a public sitemap
 with a canonical Article URL, both answered with `x-www-origin: terms-workers`,
-and anonymous rejection by both machine Workers. Logs contain bounded names/version IDs/status
+anonymous rejection by both machine Workers, and from the image Worker a `400` to
+each closed request and a `404` to an absent Anúncio photo, which it can only answer
+after reading the API Worker. The image checks repeat up to five times, 10 s apart. Logs contain bounded names/version IDs/status
 codes, not raw Wrangler output. Failed/skipped Worker delivery keeps the correction
 issue open; inspect the recovery artifact and provider state before retrying.
 Site search retrieval needs the
@@ -240,7 +243,7 @@ incident.
 
 The `production` environment allows main only and supplies secret `CLOUDFLARE_API_TOKEN`.
 `deploy.yml` sets the non-secret account and `tudomacae.com.br` zone IDs. Scope the account-owned
-token to Workers Editor on the four published Workers and `tudo-macae-api-production`,
+token to Workers Editor on the five published Workers and `tudo-macae-api-production`,
 account D1 Write, Flagship Read (Wrangler validates the `FLAGS` binding on upload), account
 Queues Edit (Wrangler lists the site search queues and attaches the API Worker as their consumer) and zone
 Workers Routes Read on `tudomacae.com.br`. Terms needs

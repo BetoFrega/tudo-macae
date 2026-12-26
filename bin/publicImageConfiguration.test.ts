@@ -1,7 +1,9 @@
 // @vitest-environment node
 import { readFile } from "node:fs/promises";
 import { imageConfigDefault } from "next/dist/shared/lib/image-config";
+import ts from "typescript";
 import { describe, expect, test, vi } from "vitest";
+import { productionWebWorkerVariables } from "../web-worker/productionVariables";
 import {
   publicImageDeviceSizes,
   publicImagePresetWidths,
@@ -33,6 +35,12 @@ describe("public image configuration", () => {
     expect(publicImageSizes).toEqual(imageConfigDefault.imageSizes);
   });
 
+  test("production reads Ad and Profile photos from the API Worker that the web Worker uses", async () => {
+    const source = await readFile(new URL("../apps/public-images/wrangler.jsonc", import.meta.url), "utf8");
+    const { config } = ts.parseConfigFileTextToJson("wrangler.jsonc", source);
+    expect(config.env.production.vars.CLASSIFIEDS_ORIGIN).toBe(productionWebWorkerVariables.AUTHENTICATION_API_URL);
+  });
+
   test("adopted delivery has no remaining rollout configuration", async () => {
     const source = await readFile(new URL("../apps/public-images/wrangler.jsonc", import.meta.url), "utf8");
     expect(source).not.toMatch(/(?:REMAINING|EDITORIAL)_PROJECT_TOKEN/u);
@@ -57,7 +65,6 @@ describe("public image configuration", () => {
         transformedEdgeCacheSeconds: 31_536_000,
         transformedEdgeInvalidation: "automatic-purge-on-origin-deletion",
       },
-      requiresExplicitProductionOperation: true,
     });
   });
 });

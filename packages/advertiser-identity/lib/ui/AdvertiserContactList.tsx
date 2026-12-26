@@ -4,6 +4,7 @@ import { useIdentityIntegrations } from "./context";
 import { formatPhoneNumber } from "../../phonePresentation";
 import { Phone } from "lucide-react";
 import { businessContactEvent } from "../../businessAnalytics";
+import { whatsappHref } from "../whatsappHref";
 import { WhatsAppIcon } from "@tudomacae/react-primitives/whatsapp-icon";
 
 interface Contact {
@@ -23,16 +24,6 @@ interface AdvertiserContactListProps {
     subcategoryId?: string;
     adId?: string;
   };
-}
-
-function whatsappHref(number: string, sourcePath: string, origin: string) {
-  const sourceUrl = new URL(sourcePath, origin).href;
-  const whatsappUrl = new URL(`/55${number}`, "https://wa.me");
-  whatsappUrl.searchParams.set(
-    "text",
-    `Olá! Encontrei seu telefone no Tudo Macaé: ${sourceUrl}`,
-  );
-  return whatsappUrl.href;
 }
 
 export function AdvertiserContactList({
@@ -72,7 +63,7 @@ export function AdvertiserContactList({
         >
           <a
             href={contact.isWhatsapp
-              ? whatsappHref(contact.number, sourcePath, integrations.origin)
+              ? whatsappHref(contact.number, `Olá! Encontrei seu telefone no Tudo Macaé: ${new URL(sourcePath, integrations.origin).href}`)
               : `tel:${contact.number}`}
             target="_blank"
             rel="noopener noreferrer"

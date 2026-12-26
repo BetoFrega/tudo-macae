@@ -22,6 +22,7 @@ import { administratorDigestMail } from "./lib/administratorDigestMail";
 import { createClassifiedsBusinessClaimReminders } from "./lib/classifiedsBusinessClaimReminders";
 import { createD1RequestUsage, type D1RequestUsage } from "./lib/d1RequestUsage";
 import { eventOrigin } from "./lib/eventOrigin";
+import { offeringCatalogFlag } from "./lib/offeringCatalogRelease";
 
 /** Media over the editorial D1 and Hosted Images; absent until the deployment binds EDITORIAL_DB. */
 function createProductionEditorialMedia(env: Env, send: typeof fetch, d1Usage: D1RequestUsage): EditorialMediaService | undefined {
@@ -58,6 +59,7 @@ export function createProductionClassifiedsDependencies(env: Env & { PUBLIC_IMAG
     editorialImagePurge: () => createEditorialImagePurge({ send, token: env.PUBLIC_IMAGE_PURGE_TOKEN, zoneId: env.PUBLIC_IMAGE_PURGE_ZONE_ID,
       origins: { editorial: env.PUBLIC_APP_ORIGIN, images: env.PUBLIC_IMAGE_ORIGIN } }),
     classifiedsPersistence: () => persistence(),
+    classifiedsOfferingFlag: () => offeringCatalogFlag(env.FLAGS),
     classifiedsDatabase: () => database,
     classifiedsSupplySnapshot: () => {
       // Deployments without PDM_EXPORTS_BUCKET drop the binding, so the declared type overstates its presence.

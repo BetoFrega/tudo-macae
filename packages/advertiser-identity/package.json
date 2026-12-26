@@ -13,7 +13,6 @@
     "./model": "./model.ts",
     "./offeringCatalog": "./offeringCatalog.ts",
     "./offeringDiagnostics": "./offeringDiagnostics.ts",
-    "./offeringFlag": "./offeringFlag.ts",
     "./photo": "./photo.ts",
     "./advertiserProfiles": "./advertiserProfiles.ts",
     "./ui": "./ui.ts",
@@ -37,7 +36,8 @@
     "./businessReferral": "./businessReferral.ts",
     "./businessFavorite": "./businessFavorite.ts",
     "./businessPromotion": "./businessPromotion.ts",
-    "./offeringPresentation": "./offeringPresentation.ts"
+    "./offeringPresentation": "./offeringPresentation.ts",
+    "./interestSelection": "./interestSelection.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.20",

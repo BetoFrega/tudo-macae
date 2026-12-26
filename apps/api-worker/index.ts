@@ -1,5 +1,5 @@
 import type { MailDelivery } from "./lib/afterResponse";
-import { failureEventName, failureRoute, hasOwnFailureSignal } from "./lib/requestFailures";
+import { editorialFailure, failureEventName, failureRoute, hasOwnFailureSignal } from "./lib/requestFailures";
 import { whatsappWebhookPath } from "./lib/whatsappWebhook";
 import { eventOrigin } from "./lib/eventOrigin";
 import { createProductionClassifiedsDependencies } from "./production";
@@ -12,12 +12,6 @@ import { isClassifiedsRequestId } from "@tudomacae/classifieds-client/protocol";
 import { classifiedsFailureCause } from "./diagnostics";
 import { serveApiRequest } from "./lib/serveApiRequest";
 import { runScheduledMaintenance } from "./lib/scheduledMaintenance";
-import { mediaFailureRoute, mediaUnavailableMessage } from "./lib/mediaHttp";
-import { blogFailureRoute, blogUnavailableMessage } from "./lib/blogHttp";
-import { mediaErrorReportedHeader } from "@tudomacae/editorial-media/protocol";
-import { blogErrorReportedHeader } from "@tudomacae/editorial-blog/protocol";
-import { blogPublicErrorReportedHeader } from "@tudomacae/editorial-blog/publicProtocol";
-import { blogPublicFailureRoute, blogPublicUnavailableMessage } from "./lib/blogPublicHttp";
 import type { AuthenticationMail, WorkerDependencies } from "./lib/workerDependencies";
 import type { HumanChallengeUnavailable } from "./lib/humanChallenge";
 import { createOfferEvents } from "./lib/offerEvents";
@@ -111,8 +105,7 @@ function setCacheControl(response: Response, pathname: string) {
 function failedResponse(error: unknown, { state, classifiedsRequest, pathname }: RequestContext) {
   if (classifiedsRequest) state.failureCause ??= classifiedsFailureCause(error);
   state.failureCategory ??= error instanceof TypeError ? "type_error" : "dependency_or_runtime";
-  const message = mediaFailureRoute(pathname) ? mediaUnavailableMessage : blogFailureRoute(pathname) ? blogUnavailableMessage : blogPublicFailureRoute(pathname) ? blogPublicUnavailableMessage : "Não foi possível acessar sua conta.";
-  return Response.json({ error: message }, { status: 503 });
+  return Response.json({ error: editorialFailure(pathname)?.message ?? "Não foi possível acessar sua conta." }, { status: 503 });
 }
 
 const mediaFailureFields = ({ operation, mediaOperationId }: RequestState) =>
@@ -125,23 +118,16 @@ function logUnobservedFailure({ env, state, classifiedsRequest, requestId, pathn
     event: failureEventName(state.failureCategory, classifiedsRequest, pathname),
     failureCategory: state.failureCategory ?? "handler_failure",
     ...(classifiedsRequest ? classifiedsFailureFields(state) : {}),
-    ...(mediaFailureRoute(pathname) || blogFailureRoute(pathname) || blogPublicFailureRoute(pathname) ? mediaFailureFields(state) : {}),
+    ...(editorialFailure(pathname) ? mediaFailureFields(state) : {}),
     ...eventOrigin(env), outcome: "failed",
     route: failureRoute(pathname),
     requestId, correlationId: state.correlationId, statusClass: `${Math.floor(status / 100)}xx`,
   }));
 }
 
-/** Media and Blog mark the 5xx they logged, so the app does not log the same failure again. */
-function ownReportHeader(pathname: string) {
-  if (mediaFailureRoute(pathname)) return mediaErrorReportedHeader;
-  if (blogPublicFailureRoute(pathname)) return blogPublicErrorReportedHeader;
-  return blogFailureRoute(pathname) ? blogErrorReportedHeader : undefined;
-}
-
 function setProtocolHeaders(response: Response, { env, state, classifiedsRequest, requestId, pathname }: RequestContext) {
   if (classifiedsRequest && response.status >= 500) response.headers.set("x-classifieds-error-reported", "1");
-  const reportedHeader = ownReportHeader(pathname);
+  const reportedHeader = editorialFailure(pathname)?.reportedHeader;
   if (reportedHeader && response.status >= 500) response.headers.set(reportedHeader, "1");
   setCacheControl(response, pathname);
   response.headers.set("x-request-id", requestId);

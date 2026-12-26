@@ -7,26 +7,29 @@ import { roleChangeError } from "@tudomacae/authentication/claims";
 import { classifiedsClaimSubmitInput, classifiedsReadInput, classifiedsWriteInput } from "@tudomacae/classifieds-client/protocol";
 import { classifiedsContext, classifiedsProcedure, classifiedsError } from "./classifiedsHttp";
 import { mediaReadInput, mediaWriteInput } from "@tudomacae/editorial-media/protocol";
-import { mediaContext, mediaError, mediaProcedure, mediaUnavailableMessage } from "./mediaHttp";
+import { mediaContext, mediaError, mediaProcedure } from "./mediaHttp";
 import { blogReadInput, blogWriteInput } from "@tudomacae/editorial-blog/protocol";
-import { blogContext, blogError, blogProcedure, blogUnavailableMessage } from "./blogHttp";
+import { blogContext, blogError, blogProcedure } from "./blogHttp";
 import { blogPublicReadInput } from "@tudomacae/editorial-blog/publicProtocol";
-import { blogPublicUnavailableMessage, type blogPublicContext } from "./blogPublicHttp";
+import type { blogPublicContext } from "./blogPublicHttp";
+import { editorialFailure } from "./requestFailures";
 import { administratorChangeMails } from "./moderationMail";
 import { readAccountNames, readAdministratorEmails, readIdentityAccount, identityAccount, type IdentityRow } from "./db/identityAccounts";
 import { updateIdentityRoles } from "./db/roles";
 import { workerEmailVerification } from "./emailVerification";
 import type { authentication } from "./authentication";
 import type { AuthenticationMail } from "./workerDependencies";
+import { seenConversationSchema, supportReplySchema } from "@tudomacae/support-inbox";
+import type { releasedSupportInbox } from "./supportInbox";
 import { eventOrigin } from "./eventOrigin";
 
 /** Internal failures name the capability that failed and nothing else; Media procedures are not account access. */
 function internalMessage(error: TRPCError, path: string | undefined, message: string) {
   if (error.code !== "INTERNAL_SERVER_ERROR") return message;
-  if (path === "mediaRead" || path === "mediaWrite") return mediaUnavailableMessage;
-  if (path === "blogPublicRead") return blogPublicUnavailableMessage;
-  return path === "blogRead" || path === "blogWrite" ? blogUnavailableMessage : "Não foi possível acessar sua conta.";
+  return editorialFailure(`/api/trpc/${path}`)?.message ?? "Não foi possível acessar sua conta.";
 }
+
+const supportConversationId = seenConversationSchema.shape.conversationId;
 
 const t = initTRPC
   .context<{
@@ -38,6 +41,7 @@ const t = initTRPC
   media(): ReturnType<typeof mediaContext>;
   blog(): ReturnType<typeof blogContext>;
   blogPublic(): ReturnType<typeof blogPublicContext>;
+  supportInbox(): ReturnType<typeof releasedSupportInbox>;
   sendMail(mail: AuthenticationMail, delivery?: MailDelivery): Promise<void>;
   waitUntil?: WaitUntil | undefined;
   reportOperation?: ((operation: string) => void) | undefined;
@@ -99,6 +103,16 @@ async function administrator(ctx: {
   if (!account || account.disabled || account.claims.admin !== true)
     throw new TRPCError({ code: "FORBIDDEN" });
   return account.uid;
+}
+/** The conversations, for an administrator; no inbox while it is not released or a setting is missing, and the reads then answer `null`. Every procedure rechecks the role, because the web Worker is not the authority. */
+async function administeredInbox(ctx: Parameters<typeof administrator>[0] & { supportInbox(): ReturnType<typeof releasedSupportInbox> }) {
+  const uid = await administrator(ctx);
+  return { uid, inbox: await ctx.supportInbox() };
+}
+async function changeableInbox(ctx: Parameters<typeof administeredInbox>[0]) {
+  const { uid, inbox } = await administeredInbox(ctx);
+  if (!inbox) throw new TRPCError({ code: "NOT_FOUND" });
+  return { uid, inbox };
 }
 /** The role is already stored; a failed notice is reported, never answered by undoing it. */
 async function announceAdministratorChange(ctx: { request: Request; authenticationDatabase: D1Database; env: Env; sendMail(mail: AuthenticationMail, delivery?: MailDelivery): Promise<void>; waitUntil?: WaitUntil | undefined }, actor: string, target: string, admin: boolean) {
@@ -163,6 +177,26 @@ export const router = t.router({
       if (recorded && administratorChanged) await afterResponse(ctx.waitUntil, announceAdministratorChange(ctx, actor, input.uid, input.patch.admin === true));
       return { success: true };
     }),
+  supportConversations: t.procedure.query(async ({ ctx }) => (await administeredInbox(ctx)).inbox?.list() ?? null),
+  supportWaitingCount: t.procedure.query(async ({ ctx }) => (await administeredInbox(ctx)).inbox?.countWaiting() ?? null),
+  supportConversation: t.procedure.input(z.object({ conversationId: supportConversationId })).query(async ({ ctx, input }) => {
+    const conversation = await (await administeredInbox(ctx)).inbox?.read(input.conversationId);
+    if (!conversation) return null;
+    const authors = await readAccountNames(ctx.authenticationDatabase, [...new Set(conversation.messages.flatMap(message => message.direction === "outgoing" ? [message.authorId] : []))]);
+    return { ...conversation, authors: Object.fromEntries([...authors].map(([uid, account]) => [uid, account.name ?? account.email])) };
+  }),
+  replyToSupportConversation: t.procedure.input(supportReplySchema).mutation(async ({ ctx, input }) => {
+    const { uid, inbox } = await changeableInbox(ctx);
+    return inbox.reply(input, uid);
+  }),
+  settleSupportConversation: t.procedure.input(seenConversationSchema).mutation(async ({ ctx, input }) => {
+    await (await changeableInbox(ctx)).inbox.settle(input.conversationId, input.seenUntil);
+    return { success: true };
+  }),
+  deleteSupportConversation: t.procedure.input(z.object({ conversationId: supportConversationId })).mutation(async ({ ctx, input }) => {
+    await (await changeableInbox(ctx)).inbox.delete(input.conversationId);
+    return { success: true };
+  }),
   listUsers: t.procedure
     .input(z.object({ pageToken: z.string().max(128).optional() }).nullish())
     .query(async ({ ctx, input }) => {

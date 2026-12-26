@@ -61,6 +61,7 @@
     "@tudomacae/react-primitives": "workspace:*",
     "@tudomacae/site-layout": "workspace:*",
     "@tudomacae/site-search": "workspace:*",
+    "@tudomacae/support-inbox": "workspace:*",
     "@tudomacae/terms-page": "workspace:*",
     "@tudomacae/text-normalization": "workspace:*",
     "@tudomacae/www-origin-routing": "workspace:*",

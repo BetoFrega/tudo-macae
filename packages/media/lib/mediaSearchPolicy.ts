@@ -19,12 +19,7 @@ export interface MediaSearchCursor {
   id: string;
 }
 
-export interface ValidatedMediaSearchInput {
-  kind?: MediaKind;
-  status?: MediaStatus;
-  text?: string;
-  credit?: string;
-  provenance?: string;
+export interface ValidatedMediaSearchInput extends Omit<MediaSearchInput, "limit" | "cursor"> {
   limit: number;
   filters: string;
   cursor?: MediaSearchCursor;

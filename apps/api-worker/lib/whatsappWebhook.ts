@@ -136,7 +136,11 @@ async function receiveDelivery(request: Request, env: WhatsappEnv, receiver: Rec
   // Meta does not repeat an acknowledged delivery, so a wrong setting or a new format shows only here.
   for (const reason of dropped) reportDelivery(origin, reason);
   // With the release off a delivery is acknowledged and dropped, so turning it on later replays nothing. A failed evaluation is ours: Meta must deliver again.
-  if (!messages.length || !await flagReleasedOrFailed(env.FLAGS, businessClaimWhatsappFlag)) return 200;
+  if (!messages.length) return 200;
+  if (!await flagReleasedOrFailed(env.FLAGS, businessClaimWhatsappFlag)) {
+    console.info(JSON.stringify({ event: "business_claim_whatsapp_message", ...origin, outcome: "release_off" }));
+    return 200;
+  }
   const { persistence } = dependencies;
   if (!persistence) throw new Error("Classifieds persistence is not configured");
   await applyMessages(messages, env, origin, { ...dependencies, persistence });

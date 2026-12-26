@@ -58,11 +58,14 @@ export async function openRequestElsewhere(browser: Browser, page: Page, publicP
 }
 
 /** From the welcome of the approved claim to the saved page. */
-export async function publishDraft(page: Page, capture: (name: string) => Promise<void>) {
+export async function publishDraft(page: Page, publicPath: string, capture: (name: string) => Promise<void>) {
   await expect(pageObject(page).getByText("Ainda não está na página.")).toBeVisible();
   await expectEnlargedTextFits(page, [320, 390]);
   await click(pageObject(page).getByRole("link", { name: "Revisar e publicar o que escrevi", exact: true }));
   await expect(pageObject(page).getByText("Preenchemos com o que você escreveu antes do pedido.")).toBeVisible();
+  const published = await page.request.get(publicPath);
+  expect(await published.text()).toContain("Pães e cafés no centro de Macaé.");
+  expect(await published.text()).not.toContain("Pães de fermentação natural.");
   await capture("06b-editar-com-o-que-escreveu");
   await expectEnlargedTextFits(page, [320, 390]);
   await click(pageObject(page).getByRole("button", { name: /^Salvar/u }));

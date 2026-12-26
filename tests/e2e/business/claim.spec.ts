@@ -24,7 +24,7 @@ const reviewFlags = ["business-claim-photo", "business-claim-contest"];
 test.beforeAll(() => reviewFlags.forEach(flag => setLocalFlag(flag, "on")));
 test.afterAll(() => reviewFlags.forEach(flag => setLocalFlag(flag, "off")));
 
-test("dono pede a página, administrador aprova e o dono passa a administrar o Negócio", async ({
+test("dono pede a página, administrador aprova e o dono passa a administrar o Negócio (TDM-006 v1)", async ({
   browser, page, verifiedUserCredentials, adminUserCredentials, categoryFixture,
 }, testInfo) => {
   const title = `Padaria Reivindicada ${makeRandomString()}`;
@@ -80,7 +80,7 @@ test("dono pede a página, administrador aprova e o dono passa a administrar o N
     await page.goto(`/minha-conta/negocios/${id}/assumido`);
     await expect(pageObject(page).getByRole("heading", { name: `Agora você administra ${title}` })).toBeVisible();
     await capture(page, testInfo, "06-boas-vindas-do-novo-dono");
-    await publishDraft(page, name => capture(page, testInfo, name));
+    await publishDraft(page, publicPath, name => capture(page, testInfo, name));
 
     await page.goto(publicPath);
     await expect(pageObject(page).getByRole("heading", { name: title, level: 1 })).toBeVisible();

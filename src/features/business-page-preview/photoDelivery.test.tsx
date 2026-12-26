@@ -30,6 +30,7 @@ async function publishWithSlowPhoto() {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubGlobal("navigator", Object.assign(Object.create(navigator) as Navigator, { locks: browserLocks() }));
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(url.startsWith("/api/negocios/sem-dono") ? [] : { area: null })));
   mocks.create.mockResolvedValue({ success: true, profileId: "profile", revision: 1 });
   mocks.upload.mockImplementation(() => new Promise(resolve => answerUpload = resolve));
 });
@@ -62,7 +63,7 @@ test("when the photo does not arrive, the other tab can skip it, but not while i
   await act(async () => answerUpload({ success: false, error: "Sem conexão." }));
   await userEvent.click(await other.findByRole("button", { name: "Deixar sem foto" }));
   expect(window.localStorage.getItem(draftKey)).toBeNull();
-  expect(mocks.push).toHaveBeenCalledWith("/minha-conta/perfis/profile/concluido");
+  expect(mocks.push).toHaveBeenCalledWith("/minha-conta/perfis/profile/concluido?origem=previa");
   expect(screen.queryByRole("button", { name: "Enviar a foto" })).not.toBeInTheDocument();
 });
 

@@ -16,7 +16,6 @@ const categories = [{ id: "food", name: "Comida", isActive: true, subcategories:
 const draftKey = "tudo-macae:page-draft:v1:novo";
 const draftId = "11111111-1111-4111-8111-111111111111";
 const whatsapp = { number: "22999998888", isWhatsapp: true };
-
 function open(draft: Record<string, unknown>) {
   window.localStorage.setItem(draftKey, JSON.stringify({ id: draftId, title: "Bolos da Ana", ready: true, ...draft }));
   return render(<PublishNewPage categories={categories} surface="home" chosenDraftId={draftId} />);
@@ -32,6 +31,7 @@ const sent = (attempt: number) => Object.fromEntries(mocks.create.mock.calls[att
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(url.startsWith("/api/negocios/sem-dono") ? [] : { area: null })));
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   window.localStorage.clear();
   mocks.create.mockResolvedValue({ success: true, profileId: "profile", revision: 1 });
@@ -51,11 +51,11 @@ test("publishes what was written, asking only the type, and erases the draft", a
     identityType: "business", operationId: draftId, title: "Bolos da Ana", description: "Bolos caseiros",
     contacts: JSON.stringify([whatsapp]), activityAreas: JSON.stringify([{ categoryId: "food", subcategoryId: "cakes" }]),
   });
-  expect(mocks.push).toHaveBeenCalledWith("/minha-conta/perfis/profile/concluido");
+  expect(mocks.push).toHaveBeenCalledWith("/minha-conta/perfis/profile/concluido?origem=previa");
   expect(window.localStorage.getItem(draftKey)).toBeNull();
   expect(mocks.capture.mock.calls).toEqual([
     ["advertiser_profile_created", { contact_count: 1, has_new_photo: false, source_surface: "home", cta_variant: "page_preview" }],
-    ["business_page_preview_published", { source_surface: "home", business_id: "profile" }],
+    ["business_page_preview_published", { source_surface: "home", business_id: "profile", type_suggestion: "none" }],
   ]);
 });
 
@@ -101,7 +101,7 @@ test("a photo that did not arrive can be sent again after a reload, as the same 
   expect(mocks.create).toHaveBeenCalledOnce();
   const uploads = mocks.upload.mock.calls.map(([profileId, revision, form]) => [profileId, revision, (form as FormData).get("uploadId")]);
   expect(uploads[1]).toEqual(uploads[0]);
-  expect(mocks.push).toHaveBeenCalledWith("/minha-conta/perfis/profile/concluido");
+  expect(mocks.push).toHaveBeenCalledWith("/minha-conta/perfis/profile/concluido?origem=previa");
   expect(window.localStorage.getItem(draftKey)).toBeNull();
 });
 
@@ -166,7 +166,7 @@ test("a photo erased in another tab is not sent, even before this tab hears of i
   eraseElsewhere(false);
   await userEvent.click(screen.getByRole("button", { name: "Enviar a foto" }));
   expect(mocks.upload).toHaveBeenCalledOnce();
-  expect(mocks.push).toHaveBeenCalledWith("/minha-conta/perfis/profile/concluido");
+  expect(mocks.push).toHaveBeenCalledWith("/minha-conta/perfis/profile/concluido?origem=previa");
 });
 
 test.each([
@@ -186,7 +186,7 @@ test.each([
   open({ contacts: [whatsapp], photo });
   await chooseCakes();
   await publish();
-  expect(mocks.push).toHaveBeenCalledWith("/minha-conta/perfis/profile/concluido");
+  expect(mocks.push).toHaveBeenCalledWith("/minha-conta/perfis/profile/concluido?origem=previa");
   expect(mocks.upload).toHaveBeenCalledTimes(uploads);
 });
 
@@ -212,7 +212,7 @@ test("a photo goes to the page as it is after the person changed its text", asyn
   open({ contacts: [whatsapp], photo, published: { profileId: "profile", revision: 1, uploadId: "first" } });
   await userEvent.click(screen.getByRole("button", { name: "Enviar a foto" }));
   expect(uploadedTo()).toEqual([1, 2]);
-  expect(mocks.push).toHaveBeenCalledWith("/minha-conta/perfis/profile/concluido");
+  expect(mocks.push).toHaveBeenCalledWith("/minha-conta/perfis/profile/concluido?origem=previa");
 });
 
 test.each([

@@ -1,6 +1,7 @@
 "use client";
 import type { BusinessCreationSurface } from "../../businessCreation";
 import { useIdentityIntegrations, useProfileCommands } from "./context";
+import { businessClaimPath } from "../../businessPresentation";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -126,7 +127,7 @@ export default function AdvertiserProfileForm({
     name: "activityAreas",
   });
   const existingBusiness = useExistingBusinessCheck({
-    control: form.control,
+    title: useWatch({ control: form.control, name: "title" }),
     enabled: createsBusiness(profileId, creationSource, identityType.value),
     source: creationSource === "catalog" ? entrySurface : "account",
   });
@@ -277,7 +278,7 @@ export default function AdvertiserProfileForm({
                 onProgrammaticChange={() => setInvalidFields([])}
                 {...pendingAreaSelection.fieldProps}
                 terminology={terminology}
-                titleNotice={!profileId && <ExistingBusinessNotice check={existingBusiness} categories={categories} />}
+                titleNotice={!profileId && <ExistingBusinessNotice check={existingBusiness} categories={categories} claimLabel="É o meu, quero assumir" requiredText="Antes de criar, diga se a página que já existe é a sua." openClaim={business => router.push(businessClaimPath(business))} focusNext={() => form.setFocus("description")} />}
               />
             </fieldset>
             <AdvertiserProfileSubmitButton

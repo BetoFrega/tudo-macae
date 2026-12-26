@@ -4,8 +4,8 @@
  * depending on an external ranking.
  *
  * - PostHog: `/flags` returns no flags; event capture is accepted and discarded.
- * - Search: tests script one reply per query through `PUT /__replies`; any other
- *   query returns no chunks.
+ * - Search: tests script one reply per query, or per need of the business-type choice,
+ *   through `PUT /__replies`; any other query returns no chunks and any other need no type.
  */
 import { writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage } from "node:http";
@@ -53,6 +53,12 @@ function search(state: FakeState, { body, send }: FakeRequest) {
   else send(200, { chunks: [], durationMs: 1 });
 }
 
+function chooseBusinessType(state: FakeState, { body, send }: FakeRequest) {
+  const reply = state.replies.get(String(body.need));
+  if (reply) send(reply.status, reply.body);
+  else send(200, { type: null, durationMs: 1 });
+}
+
 function scriptReply(state: FakeState, { body, send }: FakeRequest) {
   if (typeof body.query !== "string") return send(404, {});
   state.replies.set(body.query, body.reply as SiteSearchFakeReply);
@@ -63,6 +69,7 @@ const routes: Record<string, FakeRoute> = {
   "POST /flags": evaluateFlags,
   "POST /i/v0/e": (_state, { send }) => send(200, {}),
   "POST /search": search,
+  "POST /business-type": chooseBusinessType,
   "PUT /__replies": scriptReply,
 };
 

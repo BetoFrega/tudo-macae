@@ -29,7 +29,7 @@ import { getBusinessReferralPartnersUseCase, getBusinessUseCase } from "@/packag
 import { businessCanonicalPath, businessMetadataDescription } from "@tudomacae/advertiser-identity/businessPresentation";
 import { connection } from "next/server";
 import { cache, Suspense } from "react";
-import { Loading } from "@/components/ui/loading";
+import { PageLoading } from "@/components/ui/loading";
 import { createOpenGraph } from "@/lib/socialMetadata";
 
 type BusinessPageProps = PageProps<"/negocio/[id]/[slug]">;
@@ -64,7 +64,7 @@ export async function generateMetadata({ params }: BusinessPageProps): Promise<M
 }
 
 export default function BusinessPage(props: BusinessPageProps) {
-  return <Suspense fallback={<Loading className="min-h-screen" />}><BusinessContent {...props} /></Suspense>;
+  return <Suspense fallback={<PageLoading />}><BusinessContent {...props} /></Suspense>;
 }
 
 export async function BusinessContent({ params, searchParams }: BusinessPageProps) {
@@ -173,7 +173,9 @@ export async function BusinessContent({ params, searchParams }: BusinessPageProp
           </div>
         </header>
 
-        <Suspense fallback={null}><BusinessOfferings businessId={id} /></Suspense>
+        <Suspense fallback={null}>
+          <BusinessOfferings businessId={id} contacts={business.contacts} pagePath={canonicalPath} area={firstActivity} />
+        </Suspense>
 
         <BusinessAds
           adPage={adPage}
@@ -278,13 +280,13 @@ function NoBusinessAds({ firstActivity }: Pick<BusinessAdsProps, "firstActivity"
   );
 }
 
-async function BusinessOfferings({ businessId }: { businessId: string }) {
+async function BusinessOfferings({ businessId, contacts, pagePath, area }: { businessId: string; contacts: { number: string; isWhatsapp: boolean }[] | undefined; pagePath: string; area: { categoryId: string; subcategoryId: string } | undefined }) {
   let catalog;
   try {
     catalog = await offeringCatalog.readPublic(businessId);
   }
   catch { return null; }
-  return catalog ? <PublicOfferingCatalog key={businessId} businessId={businessId} initial={catalog} /> : null;
+  return catalog ? <PublicOfferingCatalog key={businessId} businessId={businessId} initial={catalog} whatsapp={contacts?.find(contact => contact.isWhatsapp)?.number} pagePath={pagePath} area={area && { categoryId: area.categoryId, subcategoryId: area.subcategoryId }} /> : null;
 }
 
 async function BusinessPartners({ businessId }: { businessId: string }) {

@@ -80,7 +80,8 @@ Governa a autoridade administrativa e a concessão ou revogação dos papéis at
 Administrar uma entidade não transfere sua propriedade para este contexto.
 
 Carregue para o papel de Administrador, custom claims, gestão de papéis ou guardas
-das superfícies administrativas. Carregue também o contexto dono da entidade operada.
+das superfícies administrativas, e para a Conversa de atendimento pelo WhatsApp do
+Tudo Macaé. Carregue também o contexto dono da entidade operada.
 
 ### [Identidade e acesso / Identity and Access](docs/contexts/identity-access/CONTEXT.md)
 

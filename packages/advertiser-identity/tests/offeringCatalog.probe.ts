@@ -2,7 +2,7 @@ import { createOfferingCatalog, type OfferingCatalogState } from "../offeringCat
 export async function run(module: {
   createOfferingCatalog: typeof createOfferingCatalog;
 }) {
-  let state: OfferingCatalogState = { enabled: false, revision: 0, items: [] };
+  let state: OfferingCatalogState = { withdrawn: false, revision: 0, items: [] };
   const catalog = module.createOfferingCatalog({
     store: { read: async () => state, transact: async (_id, change) => {
       state = change(state, { ownerId: "owner", claimable: false }).state;

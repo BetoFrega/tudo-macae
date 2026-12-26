@@ -7,7 +7,7 @@ import { deletePendingPublication } from "../actions/publication";
 import { useState } from "react";
 import { Button } from "@tudomacae/react-primitives/button";
 import { notifyAccountReminderChanged } from "@/features/authentication/accountReminderEvents";
-import type { AdImage, AdStatus, ModerationHide } from "@tudomacae/ads/types";
+import type { AdData, AdImage, AdStatus } from "@tudomacae/ads/types";
 import { UserAdCard } from "./UserAdCard";
 import { OfferNoticeLink } from "@/features/business-offer-notice/OfferNoticeLink";
 
@@ -17,24 +17,11 @@ function filterFromUrl(value: string | null): FilterOption {
   return value === "active" || value === "paused" || value === "pending" || value === "profile" ? value : "all";
 }
 
-interface AdWithCategories {
-  id: string;
-  categoryId: string;
-  subcategoryId: string;
-  advertiserProfileId: string;
-  title: string;
-  slug: string;
-  text: string;
-  userId: string;
-  status: AdStatus;
-  createdAt: number;
-  updatedAt?: number;
+type AdWithCategories = Omit<AdData, "images"> & {
   categoryName: string;
   subcategoryName: string;
   images?: (AdImage & { url: string })[];
-  moderation?: ModerationHide;
-  businessHidden?: boolean;
-}
+};
 
 interface UserAdListClientProps {
   ads: AdWithCategories[];

@@ -1,4 +1,4 @@
-import { Menu, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { cache, Suspense } from "react";
@@ -9,6 +9,7 @@ import { SiteSearchForm } from "@/components/site-search/SiteSearchForm";
 import {
   DesktopContextRail,
   DesktopProductNavigation,
+  MenuButton,
   MobileEditorialNavigation,
 } from "@tudomacae/site-layout/navigation";
 import { ContextualNavigation } from "./NavigationIntegration";
@@ -197,25 +198,7 @@ export default function Header() {
           </Link>
           <UserSidebar preferences={<Suspense fallback={null}><LivePreferencesLink /></Suspense>} />
           <div className="lg:hidden">
-            {/* Same content width as the loaded trigger: a wider one wraps the header into a second row. */}
-            <Suspense fallback={(
-              <Button
-                variant="ghost"
-                disabled
-                className="min-h-11 min-w-11 gap-2 px-2"
-                aria-label="Carregando menu"
-              >
-                <Menu aria-hidden="true" className="size-5" />
-                <span className="
-                  hidden
-                  min-[380px]:inline
-                "
-                >
-                  Menu
-                </span>
-              </Button>
-            )}
-            >
+            <Suspense fallback={<MenuButton disabled aria-label="Carregando menu" />}>
               <LiveMobileEditorialNavigation />
             </Suspense>
           </div>

@@ -102,14 +102,15 @@ Beto approved on 2026-12-24 that a message sent from the page's published WhatsA
 a claimable Business without a reviewer, and that every detectable conflict goes to manual
 review instead. This is the only transfer in the ledger that no administrator decides.
 
-- The person sends us the message; we never message them. The site shows a text that names
+- The person sends us the message; the claim never messages them. The site shows a text that names
   the masked account e-mail, the page and a one-hour code, and the message must arrive
   unchanged. The text is the consent: someone tricked into sending a stranger's message can
   read which account it favors. A person who sends it anyway loses the page until a contest,
   the remaining risk of this path.
 - The webhook in `apps/api-worker/lib/whatsappWebhook.ts` accepts a message only when Meta's
-  signature over the raw body and our `phone_number_id` both match. Message text and sender
-  are neither stored nor logged.
+  signature over the raw body and our `phone_number_id` both match. The text and sender of a
+  message with a claim code are neither stored nor logged; the
+  [support inbox](../agents/support-inbox.md) keeps only the other messages.
 - `createWhatsappBusinessClaims` compares Brazilian numbers with or without the ninth digit.
   A sender without country code 55, or that Meta reports only by its own id, proves nothing.
 - A number on another page, a contact changed during the request, or another account's pending

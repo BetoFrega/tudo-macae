@@ -20,9 +20,9 @@ PostHog dependency. Transformation failure delivers the authorized original.
 Open Graph and structured-data destinations remain independent of Worker delivery.
 
 Publish the image Worker before an application build first introduces transformed
-lead URLs. The [production workflow](production-delivery.md) does not publish this
-Worker. Under release authority, run `pnpm --filter public-images-worker run deploy`,
-read back the active version, canonical origin, service binding and scoped probe binding,
+lead URLs. The [production workflow](production-delivery.md) publishes it after the
+application, so an application change that needs a new image Worker ships in a later
+merge. Read back the active version, canonical origin, service binding and scoped probe binding,
 and qualify unsigned/signed probes. Archive the completed PostHog flag only after
 verifying the deployed Worker no longer evaluates it.
 

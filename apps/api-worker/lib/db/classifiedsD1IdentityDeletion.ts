@@ -1,4 +1,4 @@
-import { PersistenceConflict, PersistenceLimit, type IdentityDeletionAudit, type IdentityManifest, type Json, type OperationIntent, type RecordInput } from "@tudomacae/classifieds-persistence";
+import { PersistenceConflict, PersistenceLimit, type IdentityDeletionAudit, type IdentityDeletionCommand, type IdentityManifest, type Json, type OperationIntent, type RecordInput } from "@tudomacae/classifieds-persistence";
 import { byteLength, persistenceLimits, stableJson } from "@tudomacae/classifieds-persistence/records";
 import { createClassifiedsDeletionPolicy } from "@tudomacae/classifieds-persistence/deletion";
 import { identifier, identityScope, isGuardConflict, stored, type D1Statements, type Epoch, type Row } from "./classifiedsD1Statements";
@@ -12,9 +12,6 @@ function profileReservations(body: RecordInput["body"], now: number) {
   return values.filter(value => value !== null && typeof value === "object" && !Array.isArray(value)
     && (typeof value.expiresAt !== "number" || value.expiresAt > now)).length;
 }
-type IdentityDeletionCommand<T extends Json> = {
-  profileId: string; expectedVersion: number; now: number; intent: OperationIntent; audit: IdentityDeletionAudit; result: T; correlationId?: string; photoOperationId?: string;
-};
 type DeletionPlan = Awaited<ReturnType<typeof deletionPolicy.plan>>;
 const deletionPolicy = createClassifiedsDeletionPolicy((ownerId, path) => photoPaths.owns({ ownerKind: "profile", ownerId, path }));
 

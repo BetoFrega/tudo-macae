@@ -260,6 +260,10 @@ As listas de negócios usam divisores horizontais, com avatar ao lado da identif
 
 O cabeçalho é fixo, branco e levemente elevado; em telas com menos de 30rem de altura ele rola com a página. O `scroll-padding-top` de `src/app/globals.css` mantém foco, âncoras e erros abaixo dele. A marca lidera à esquerda; autenticação e a ação de anunciar ficam à direita. Categorias usam triggers compactos de 14px, cantos de 8px e Névoa Fria no hover ou estado aberto. Em telas compactas, marca, conta e Menu ficam na mesma linha quando couberem. A linha principal e o grupo de ações podem quebrar dentro da largura disponível quando a tela ou o texto ampliado exigir, preservando controles e nomes sem rolagem horizontal. Verifique o frame compartilhado com `rg -n "flex-wrap|max-w-full" packages/site-layout/lib/SiteHeaderFrame.tsx`. O painel de navegação oferece Negócios e Classificados, revela subcategorias por expansão e mantém Anunciar grátis no rodapé. A lista rola dentro do painel; fechar devolve o foco ao botão Menu. Controles mobile têm área de toque mínima de 44px.
 
+### Page Loading
+
+Enquanto uma página inteira carrega, `PageLoading` reserva a altura da tela, para o rodapé ficar abaixo dela, e mostra "Carregando..." no topo desse espaço, logo abaixo do cabeçalho e dos avisos globais. Com texto a 200%, ele continua visível enquanto os dois deixam espaço na tela; numa tela estreita, o lembrete de verificar o e-mail pode empurrá-lo para baixo dela. A reserva vale só durante a espera: conteúdo mais curto que a tela traz o rodapé para cima quando chega. Para uma parte da página, use `Loading`, que não reserva altura. Verifique com `cat src/components/ui/loading.tsx`.
+
 ### Homepage Category Disclosure
 
 Categorias da home usam `details` e `summary`, separadas por bordas superiores discretas. O título azul de 14px tem peso 600 e alvo mínimo de 48px; o chevron gira quando o grupo abre e respeita movimento reduzido. O conteúdo expandido oferece “Ver todos” e links de subcategorias com alvos mínimos de 44px. O foco do resumo permanece visível; links recebem sublinhado no hover.

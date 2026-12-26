@@ -19,6 +19,7 @@ import { resetPassword } from "./actions/resetPassword";
 import { applyEmailVerification } from "./actions/emailVerification";
 import { changeOffersConsent } from "@/features/offers-consent/actions";
 import { loginWithPasswordRequest } from "./passwordLoginRequest";
+import { reportBrowserFailure } from "./reportBrowserFailure";
 import { TurnstileChallenge } from "./components/TurnstileChallenge";
 import {
   readBrowserSession,
@@ -32,33 +33,23 @@ export type { AuthContextType } from "@tudomacae/authentication/ui";
 
 function reportSessionFailure(error: unknown, operationId: string, trigger: SessionSynchronizationTrigger) {
   if (error instanceof ReportedSessionFailure) return;
-  const failure = {
+  reportBrowserFailure("session_synchronization_failed", {
     event: "authentication.session.refresh_failed",
-    service: "browser",
-    environment: process.env.NEXT_PUBLIC_APP_ENV ?? process.env.NODE_ENV,
-    release: process.env.NEXT_PUBLIC_APP_RELEASE ?? "unknown",
     outcome: "failed",
     failureCategory: error instanceof SessionSynchronizationFailure ? error.category : "unknown",
     ...(error instanceof SessionSynchronizationFailure && error.httpStatus !== undefined ? { httpStatus: error.httpStatus } : {}),
     trigger,
     operationId,
     route: "/api/autenticacao/sessao",
-  };
-  console.warn(JSON.stringify(failure));
-  posthog.capture("session_synchronization_failed", failure);
+  });
 }
 function reportSessionWaitExpired(operationId: string) {
-  const expiry = {
+  reportBrowserFailure("session_confirmation_wait_expired", {
     event: "authentication.session.confirmation_wait_expired",
-    service: "browser",
-    environment: process.env.NEXT_PUBLIC_APP_ENV ?? process.env.NODE_ENV,
-    release: process.env.NEXT_PUBLIC_APP_RELEASE ?? "unknown",
     outcome: "fallback",
     operationId,
     route: "/minha-conta/acao",
-  };
-  console.warn(JSON.stringify(expiry));
-  posthog.capture("session_confirmation_wait_expired", expiry);
+  });
 }
 // Without a site key (local and test builds) forms send no token; the Worker decides enforcement.
 const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;

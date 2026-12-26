@@ -28,8 +28,7 @@
       "mode": "always-on",
       "transformedEdgeCacheSeconds": 31536000,
       "transformedEdgeInvalidation": "automatic-purge-on-origin-deletion"
-    },
-    "requiresExplicitProductionOperation": true
+    }
   },
   "rollback": {
     "transformation": "Restore the previous qualified Worker version; verify delivery and revoked URLs",

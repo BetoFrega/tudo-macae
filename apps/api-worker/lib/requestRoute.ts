@@ -1,8 +1,6 @@
 import { router } from "./trpcRouter";
 import { machinePaths } from "./machinePaths";
-import { mediaFailureRoute } from "./mediaHttp";
-import { blogFailureRoute } from "./blogHttp";
-import { blogPublicFailureRoute } from "./blogPublicHttp";
+import { editorialFailure } from "./requestFailures";
 import { isClassifiedsCanonicalRoute } from "./classifiedsCanonical";
 import { isClassifiedsPhotoRoute } from "./classifiedsPhotoHttp";
 
@@ -20,7 +18,7 @@ const templates: [(pathname: string) => boolean, (pathname: string) => string | 
   [pathname => pathname.startsWith("/api/auth/"), () => "/api/auth/:operation"],
   [isClassifiedsCanonicalRoute, () => "/api/classifieds/canonical/:target"],
   [isClassifiedsPhotoRoute, () => "/api/classifieds/photos/:operation"],
-  [() => true, pathname => mediaFailureRoute(pathname) ?? blogFailureRoute(pathname) ?? blogPublicFailureRoute(pathname)],
+  [() => true, pathname => editorialFailure(pathname)?.route],
 ];
 
 /** The request's route template; raw paths never leave this function. */

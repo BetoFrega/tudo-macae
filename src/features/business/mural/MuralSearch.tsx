@@ -154,7 +154,7 @@ export function MuralSearch({ labelledBy, search, categoryId }: MuralSearchProps
         aria-labelledby={labelledBy}
         defaultValue={search}
         maxLength={siteSearchQueryMaxLength}
-        placeholder="Ex.: dentista, bolo, eletricista"
+        placeholder="Ex.: pizza, padaria, pet shop"
         autoComplete="off"
         enterKeyHint="search"
         className="ph-no-capture min-h-11 min-w-0 flex-1"

@@ -24,6 +24,7 @@ export async function searchSiteFor(page: Page, business: { id: string; title: s
   await page.goto(`/busca?q=${encodeURIComponent(business.title)}`);
   const results = pageObject(page).getByRole("region", { name: `1 resultado para ${business.title}` });
   await expect(results).toBeVisible();
+  await expectEnlargedTextFits(page, [390]);
   return results.getByRole("link", { name: `É seu? Veja como pode ficar: ${business.title}`, exact: true });
 }
 

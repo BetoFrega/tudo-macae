@@ -108,7 +108,7 @@ test("visitante acha a página, experimenta como ela pode ficar, cria a conta no
   });
   setLocalFlag("business-claim-preview", "on");
   try {
-    await click(await searchSiteFor(page, { id, title }));
+    await (await searchSiteFor(page, { id, title })).press("Enter");
     await draftDescription(page, "Quartos com vista para o mar.");
     await click(pageObject(page).getByRole("link", { name: "É minha, quero assumir", exact: true }));
     const signUp = pageObject(page).getByRole("button", { name: "Criar conta ou entrar" });

@@ -125,6 +125,8 @@ one is pending.
   `durationMs` (app → Worker round trip), `providerDurationMs` (Worker index query),
   `service`, `environment`, `release` and `correlationId` (the Cloudflare ray). Failures are
   `ERROR` (`WARNING` for `quota`); `empty` is `INFO`.
+- Server: `site_search_claim_invitation` (`ERROR`, `outcome: "omitted"`) when the
+  Businesses of the results cannot be read for the owner invitation.
 - Worker: `site_search_worker` with outcome, status class, chunk count, latency,
   `errorName` on `provider-error`, release and propagated `correlationId`; invocation
   logs stay disabled.

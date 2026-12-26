@@ -158,6 +158,25 @@ describe("SiteSearchResults", () => {
     expect(JSON.stringify(mocks.capture.mock.calls)).not.toMatch(/padaria|Café|negocio|noticia/u);
   });
 
+  test("invites the owner only on the results that lead to the comparison", () => {
+    render(
+      <SiteSearchResults
+        query="padaria"
+        response={{
+          outcome: "results",
+          results: [
+            { title: "Padaria Central", type: "business", path: "/negocio/b1/padaria-central", snippet: "" },
+            { title: "Padaria do Sol", type: "business", path: "/negocio/b2/padaria-do-sol", snippet: "" },
+          ],
+        }}
+        claimPreviewPaths={{ "/negocio/b2/padaria-do-sol": "/comparar" }}
+      />,
+    );
+
+    const invites = screen.getAllByRole("link", { name: /^É seu\? Veja como pode ficar: /u });
+    expect(invites.map(link => [link.getAttribute("aria-label"), link.getAttribute("href")])).toEqual([["É seu? Veja como pode ficar: Padaria do Sol", "/comparar"]]);
+  });
+
   test("tells an empty search apart and offers existing navigation", () => {
     render(<SiteSearchResults query="xyz" filter="ads" response={{ outcome: "empty" }} />);
 

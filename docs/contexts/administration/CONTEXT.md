@@ -13,3 +13,7 @@ _Evitar_: Editor, superusuário, dono
 **Papel / Role**:
 Autoridade nomeada concedida a uma pessoa para exercer capacidades protegidas. Papéis coexistem; conceder ou revogar um preserva os demais.
 _Evitar_: Perfil, permissão avulsa, cargo
+
+**Conversa de atendimento / Support Conversation**:
+Mensagens trocadas entre uma pessoa e os Administradores pelo WhatsApp do Tudo Macaé. Espera resposta desde a primeira mensagem que ninguém respondeu nem dispensou. Mensagem que carrega o código de um pedido para assumir uma página nunca faz parte dela.
+_Evitar_: Chamado, ticket, chat

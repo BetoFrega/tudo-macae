@@ -121,6 +121,22 @@ test.each(failingFlags)("a flag evaluation that fails with %s fails the open req
   expect(await claimant.write("claims.submit", { ...reference, responsibleName: "Ana", cnpj: "11.222.333/0001-81", operationId: "submit" })).toMatchObject({ status: "pending" });
 });
 
+test("the support inbox reads its own release and stores nothing while it is off or without the sending token", async () => {
+  const payload = whatsappPayload({ metadata: { phone_number_id: "1" }, messages: [{ ...codeMessage, id: "wamid.1", timestamp: "1", text: { body: "Bom dia" } }] });
+  const env = (flags: object, token?: string) => ({ ...whatsappSettings, ...(token ? { WHATSAPP_ACCESS_TOKEN: token } : {}), ...flags });
+  const inboxOnly = (value: boolean) => ({ FLAGS: { getBooleanDetails: async (flagKey: string) => ({ value: value && flagKey === "whatsapp-support-inbox" }) } });
+
+  const claimOff = ["business_claim_whatsapp_message", "release_off"];
+  // `deliverWhatsapp` has no accounts database, so a delivery that reached it would fail.
+  expect(await deliverWhatsapp(env(inboxOnly(false), "token"), payload)).toMatchObject({ status: 200, reasons: [claimOff] });
+  expect(await deliverWhatsapp(env(inboxOnly(true)), payload)).toMatchObject({ status: 200, reasons: [claimOff] });
+  const stored = await deliverWhatsapp(env(inboxOnly(true), "token"), payload);
+  expect(stored).toMatchObject({ status: 503, reasons: [claimOff, ["business_claim_whatsapp_delivery", "failed"]] });
+  expect(stored.log).not.toMatch(/Bom dia|5522999999999/u);
+  const malformed = whatsappPayload({ metadata: { phone_number_id: "1" }, statuses: [{ status: "failed" }] });
+  expect((await deliverWhatsapp(env(inboxOnly(true), "token"), malformed)).log).toContain("unrecognized_payload");
+});
+
 test("a webhook failure is reported once, never as an authentication failure", async () => {
   const lines: string[] = [];
   const spies = (["log", "warn", "error"] as const).map(level => vi.spyOn(console, level).mockImplementation(line => void lines.push(String(line))));

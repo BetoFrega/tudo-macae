@@ -91,6 +91,8 @@ type ReceivedMessage = { code: string; text: string; sender: string | null; emai
 type Decision = { outcome: WhatsappMessageOutcome; change?: WhatsappClaimChange; suspension?: WhatsappClaimSuspension | undefined; notices?: BusinessClaimNotice[] };
 
 const codePattern = /\bTM-([0-9a-f]{16})-[0-9a-f]{8}\b/u;
+/** Whether a message is about a request, open or not; nothing outside the claim may keep it. */
+export const carriesClaimCode = (text: string) => codePattern.test(text);
 
 function maskedEmail(email: string) {
   const at = email.lastIndexOf("@");

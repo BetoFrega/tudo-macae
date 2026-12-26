@@ -41,6 +41,11 @@ function editorialBindings(mediaUploadOrigin, publicOrigin) {
     MEDIA_UPLOAD_ORIGIN: { type: "json", value: mediaUploadOrigin ?? publicOrigin },
   };
 }
+/** Stands in for Meta's API: takes every message. The accepted id repeats the reply's own. */
+async function answerAsWhatsapp(request) {
+  const { biz_opaque_callback_data: replyId } = await request.json();
+  return RuntimeResponse.json({ messages: [{ id: `wamid.${replyId}` }] });
+}
 export async function startAuthenticationFixture({
   publicOrigin,
   configurationFile,
@@ -103,6 +108,8 @@ export async function startAuthenticationFixture({
               WHATSAPP_VERIFY_TOKEN: { type: "json", value: "disposable-whatsapp-verify-token" },
               WHATSAPP_PHONE_NUMBER_ID: { type: "json", value: "100000000000001" },
               WHATSAPP_RECEIVER_NUMBER: { type: "json", value: "552231880088" },
+              WHATSAPP_ACCESS_TOKEN: { type: "json", value: "disposable-whatsapp-access-token" },
+              WHATSAPP_API: { type: "fetcher", handler: answerAsWhatsapp },
             },
             manifest: {
               mainModule: bundle,

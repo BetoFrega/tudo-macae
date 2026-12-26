@@ -1,4 +1,5 @@
 export {
+  carriesClaimCode,
   createWhatsappBusinessClaims,
   whatsappClaimRequestSchema,
   whatsappClaimRetentionMs, whatsappClaimReviewReason,

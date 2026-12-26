@@ -2,7 +2,7 @@ import Link from "next/link";
 import { forbidden, unauthorized } from "next/navigation";
 import { Suspense } from "react";
 import { AreaNavigation } from "@/components/ui/area-navigation";
-import { Loading } from "@/components/ui/loading";
+import { PageLoading } from "@/components/ui/loading";
 import { PendingClaimCount } from "@/features/business-claim/PendingClaimCount";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { contentModerationVisible } from "@/integrations/advertiser-identity/contentModerationVisibility";
@@ -27,7 +27,7 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense fallback={<PageLoading />}>
       <AdminLayoutContent>{children}</AdminLayoutContent>
     </Suspense>
   );

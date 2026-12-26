@@ -174,7 +174,7 @@ export async function BusinessContent({ params, searchParams }: BusinessPageProp
         </header>
 
         <Suspense fallback={null}>
-          <BusinessOfferings businessId={id} contacts={business.contacts} pagePath={canonicalPath} />
+          <BusinessOfferings businessId={id} contacts={business.contacts} pagePath={canonicalPath} area={firstActivity} />
         </Suspense>
 
         <BusinessAds
@@ -280,13 +280,13 @@ function NoBusinessAds({ firstActivity }: Pick<BusinessAdsProps, "firstActivity"
   );
 }
 
-async function BusinessOfferings({ businessId, contacts, pagePath }: { businessId: string; contacts: { number: string; isWhatsapp: boolean }[] | undefined; pagePath: string }) {
+async function BusinessOfferings({ businessId, contacts, pagePath, area }: { businessId: string; contacts: { number: string; isWhatsapp: boolean }[] | undefined; pagePath: string; area: { categoryId: string; subcategoryId: string } | undefined }) {
   let catalog;
   try {
     catalog = await offeringCatalog.readPublic(businessId);
   }
   catch { return null; }
-  return catalog ? <PublicOfferingCatalog key={businessId} businessId={businessId} initial={catalog} whatsapp={contacts?.find(contact => contact.isWhatsapp)?.number} pagePath={pagePath} /> : null;
+  return catalog ? <PublicOfferingCatalog key={businessId} businessId={businessId} initial={catalog} whatsapp={contacts?.find(contact => contact.isWhatsapp)?.number} pagePath={pagePath} area={area && { categoryId: area.categoryId, subcategoryId: area.subcategoryId }} /> : null;
 }
 
 async function BusinessPartners({ businessId }: { businessId: string }) {

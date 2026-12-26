@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import type { OfferingPrice } from "../../offeringCatalog";
 import { offeringPriceLabel } from "../../offeringPresentation";
-import { InterestSelectionPanel, QuantityStepper } from "./InterestSelectionPanel";
+import { InterestSelectionPanel, QuantityStepper, type InterestDraft } from "./InterestSelectionPanel";
 interface PublicCatalog {
   items: {
     id: string;
@@ -15,12 +15,14 @@ interface PublicCatalog {
   }[];
 }
 const publicCatalogSchema = z.object({ items: z.array(z.object({ id: z.string(), name: z.string(), description: z.string(), price: z.discriminatedUnion("mode", [z.object({ mode: z.literal("on_request") }), z.object({ mode: z.enum(["fixed", "from"]), cents: z.number().int().nonnegative() })]) })).max(100) });
-export function PublicOfferingCatalog({ businessId, initial, whatsapp, pagePath }: {
+export function PublicOfferingCatalog({ businessId, initial, whatsapp, pagePath, area }: {
   businessId: string;
   initial: PublicCatalog;
   /** Without a WhatsApp number the catalog only lists; there is nowhere to send a selection. */
   whatsapp?: string | undefined;
   pagePath: string;
+  /** Where the Business is listed, for the contact event. */
+  area?: { categoryId: string; subcategoryId: string } | undefined;
 }) {
   const { capture, readPublicOfferings } = useIdentityIntegrations();
   const [catalog, setCatalog] = useState<PublicCatalog | null>(initial);
@@ -29,6 +31,7 @@ export function PublicOfferingCatalog({ businessId, initial, whatsapp, pagePath 
   const status = useRef<HTMLParagraphElement>(null);
   const [notice, setNotice] = useState("");
   const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [draft, setDraft] = useState<InterestDraft>({ note: "", reviewing: false });
   useEffect(() => {
     if (!viewed.current) {
       viewed.current = true;
@@ -148,6 +151,9 @@ export function PublicOfferingCatalog({ businessId, initial, whatsapp, pagePath 
           {whatsapp && (
             <InterestSelectionPanel
               businessId={businessId}
+              area={area}
+              draft={draft}
+              onDraftChange={setDraft}
               items={catalog.items}
               quantities={quantities}
               whatsapp={whatsapp}

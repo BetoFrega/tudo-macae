@@ -77,7 +77,7 @@ test("visibility, withdrawal, eligibility and flag combine without losing data o
     { actorId: "admin", businessId: "a", previous: false, enabled: true, at: 1000, operationId: "restore" },
   ]);
 });
-test.each(["disabled", "outside_audience", "unavailable"] as const)("a %s flag hides a visible catalog from visitors and management", async (decision) => {
+test.each(["disabled", "unavailable"] as const)("a %s flag hides a visible catalog from visitors and management", async (decision) => {
   const state: OfferingCatalogState = { withdrawn: false, revision: 3, items: [{ id: "item-1", ...consultation, price: { mode: "on_request" }, visible: true }] };
   const catalog = createOfferingCatalog({
     store: { read: async () => state, transact: async (_id, change) => change(state, { ownerId: "owner", claimable: false }).state },

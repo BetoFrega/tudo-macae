@@ -75,7 +75,7 @@ export function OfferingCatalogManager({ businessId, initial, admin }: {
         >
           Catálogo do negócio
         </h1>
-        <p className="max-w-2xl text-base/relaxed">Cada item adicionado aparece na página do negócio, onde o cliente escolhe o que quer e envia a lista pelo seu WhatsApp. Você pode ocultar um item quando quiser.</p>
+        <p className="max-w-2xl text-base/relaxed">Cada item adicionado aparece na página do negócio, onde o cliente escolhe o que quer. Com um telefone de WhatsApp no cadastro, ele envia a lista para você. Você pode ocultar um item quando quiser.</p>
       </header>
       {(admin || state.withdrawn) && (
         <div className="

@@ -1,5 +1,5 @@
 import { z } from "zod";
-export type CatalogFlagDecision = "enabled" | "disabled" | "outside_audience" | "unavailable";
+export type CatalogFlagDecision = "enabled" | "disabled" | "unavailable";
 export type OfferingPrice = {
   mode: "fixed" | "from";
   cents: number;
@@ -64,8 +64,8 @@ const fieldMessages = {
   sourceUrl: "Informe uma fonte pública com URL HTTP ou HTTPS, de até 2048 caracteres.",
 };
 export class OfferingCatalogError extends Error {
-  constructor(public readonly outcome: "validation" | "authorization" | "conflict" | "disabled" | "outside_audience" | "unavailable", public readonly fieldErrors: OfferingFieldErrors = {}) {
-    super({ validation: "Confira os campos do catálogo.", authorization: "Você não pode alterar este catálogo.", conflict: "O catálogo mudou. Recarregue antes de salvar.", disabled: "Catálogo fora do lançamento.", outside_audience: "Catálogo fora do lançamento.", unavailable: "Catálogo temporariamente indisponível." }[outcome]);
+  constructor(public readonly outcome: "validation" | "authorization" | "conflict" | "disabled" | "unavailable", public readonly fieldErrors: OfferingFieldErrors = {}) {
+    super({ validation: "Confira os campos do catálogo.", authorization: "Você não pode alterar este catálogo.", conflict: "O catálogo mudou. Recarregue antes de salvar.", disabled: "Catálogo fora do lançamento.", unavailable: "Catálogo temporariamente indisponível." }[outcome]);
   }
 }
 const identifier = z.string().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/u);

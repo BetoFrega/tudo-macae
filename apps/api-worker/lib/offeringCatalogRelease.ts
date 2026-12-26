@@ -7,7 +7,8 @@ export function offeringCatalogFlag(flags: FlagshipBinding | undefined) {
     try {
       return await flagReleasedOrFailed(flags, "business-offering-catalog") ? "enabled" : "disabled";
     }
-    catch {
+    catch (error) {
+      console.warn(JSON.stringify({ severity: "WARNING", event: "feature_flag_evaluation_failed", flagKey: "business-offering-catalog", outcome: "closed", causeCode: error instanceof Error && typeof error.cause === "string" ? error.cause : "unknown" }));
       return "unavailable";
     }
   };

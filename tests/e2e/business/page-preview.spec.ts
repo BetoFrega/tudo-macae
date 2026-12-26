@@ -64,7 +64,7 @@ async function expectAccountFormReachable(page: Page) {
 test.beforeAll(() => setLocalFlag("business-page-preview", "on"));
 test.afterAll(() => setLocalFlag("business-page-preview", "off"));
 
-test("visitante monta a página em quatro perguntas, cria a conta e publica sem digitar de novo", async ({
+test("visitante monta a página em quatro perguntas, cria a conta e publica sem digitar de novo (TDM-011 v1)", async ({
   page, unregisteredCredentials, registrationPage, categoryFixture,
 }, testInfo) => {
   // The digits do not break by themselves, so every screen that shows the name has to break them.

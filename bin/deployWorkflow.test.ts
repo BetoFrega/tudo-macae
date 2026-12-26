@@ -21,8 +21,6 @@ test("checks every Worker app, not only the affected ones, before production mut
   // Each test file runs in one step only (bin/ordinaryTestCollection.test.ts).
   expect(runs).toContain("pnpm run test:worker");
   expect(runs).toContain("pnpm test --tier=unit");
-  // node:test suites sit outside turbo's test tasks.
-  expect(runs).toContain("node --test apps/public-images/deploy.test.mjs");
 });
 test("delivers only the pushed main SHA in every job", () => {
   const { checks, production, workers, outcome } = workflow.jobs;

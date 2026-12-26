@@ -1,0 +1,20 @@
+{
+  "name": "@tudomacae/support-inbox",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "cd ../.. && vitest run --config vitest.unit.config.mts packages/support-inbox/tests"
+  },
+  "devDependencies": {
+    "typescript": "^6",
+    "vitest": "^5.1.2",
+    "@types/node": "^26"
+  }
+}

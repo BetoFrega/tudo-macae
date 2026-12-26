@@ -127,6 +127,9 @@ function ContactFields({ contacts, change }: { contacts: PageDraftContact[]; cha
   );
 }
 
+/** What erasing does to the changes made to a page that already exists. */
+export const discardChangesDescription = "A foto, a descrição e os telefones que você mudou aqui saem deste aparelho. A página de hoje não muda.";
+
 export function DiscardDraft({ description, discard }: { description: string; discard: () => void }) {
   return (
     <Dialog>
@@ -194,7 +197,7 @@ export function PageDraftForm({ improved, pageDraft }: { improved: MockedBusines
       <p ref={status} role="status" tabIndex={-1} className="text-sm">{draftStatus(draft !== null, pageDraft)}</p>
       {draft && (
         <DiscardDraft
-          description="A foto, a descrição e os telefones que você mudou aqui saem deste aparelho. A página de hoje não muda."
+          description={discardChangesDescription}
           discard={() => {
             discard();
             setPhotoField(current => current + 1);

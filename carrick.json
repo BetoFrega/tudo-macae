@@ -24,6 +24,7 @@
         "packages/react-primitives",
         "packages/site-layout",
         "packages/site-search",
+        "packages/support-inbox",
         "packages/terms-page",
         "packages/text-normalization",
         "packages/www-origin-routing"
@@ -65,6 +66,7 @@
         "packages/media",
         "packages/public-image-delivery",
         "packages/react-primitives",
+        "packages/support-inbox",
         "packages/text-normalization",
         "packages/www-origin-routing"
       ]

@@ -53,11 +53,11 @@ styling, content hierarchy, responsive behavior or user-facing interaction state
    artifact checks the captures. When it cannot, the link and the list are enough to
    approve, and the PR author answers for the captures. The review of code and tests
    does not change.
-3. Read back the PR body and open its media, or the linked artifact, to verify that
-   every capture renders. Refresh affected captures after subsequent interface changes.
-   Delivery is complete only when the body contains, or links to, evidence matching the
-   final interface; if capture or publication is blocked, report the blocker and keep
-   this requirement pending.
+3. The PR author reads back the body and opens its media, or the linked artifact, to
+   verify that every capture renders. Refresh affected captures after subsequent
+   interface changes. Delivery is complete only when the body contains, or links to,
+   evidence matching the final interface; if capture or publication is blocked, report
+   the blocker and keep this requirement pending.
 
 For a PR without relevant interface changes, no visual evidence is required. Apply
 the versioning and preservation rules in this document to local capture files.

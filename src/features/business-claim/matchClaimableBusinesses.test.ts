@@ -8,6 +8,9 @@ const listed = [
   { id: "sol", title: "Padaria e Pizzaria João", activityAreas: [], isClaimable: true as const },
   { id: "ze", title: "Bar do Zé", activityAreas: [], isClaimable: true as const },
   { id: "bar", title: "Bar Central", activityAreas: [], isClaimable: true as const },
+  { id: "pet", title: "Pet Shop Amigo", activityAreas: [], isClaimable: true as const },
+  { id: "loja", title: "Loja da Maria", activityAreas: [], isClaimable: true as const },
+  { id: "auto", title: "Autopeças Macaé", activityAreas: [], isClaimable: true as const },
   { id: "owned", title: "Padaria João Antunes", activityAreas: [] },
 ];
 
@@ -18,6 +21,9 @@ test.each([
   ["another spelling of accents, with a connector the page lacks", "PADARIA DO JOAO", ["joao", "sol"]],
   ["one word the page lacks among three", "Pizzaria Joao Filho", ["sol"]],
   ["a short word that tells it apart", "Bar do Zé", ["ze"]],
+  ["the company type the page lacks", "Loja da Maria Ltda ME", ["loja"]],
+  ["words the page writes apart", "Petshop Amigo", ["pet"]],
+  ["words the page writes together", "Auto Peças", ["auto"]],
   ["half of the words", "Hotel Marlim", []],
   ["no letters", " - ", []],
 ])("finds only pages without an owner by %s", (_case, name, expected) => {

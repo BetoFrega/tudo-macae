@@ -1,13 +1,13 @@
 "use client";
 
-import { Menu } from "lucide-react";
 import type { ReactNode } from "react";
-import { Button } from "@tudomacae/react-primitives/button";
 import { EditorialNavigationSheet } from "./EditorialNavigationSheet";
+import { MenuButton } from "./MenuButton";
 import type { EditorialNavigationProps } from "./navigationModel";
 
 export { DesktopContextRail } from "./DesktopContextRail";
 export { DesktopProductNavigation } from "./DesktopProductNavigation";
+export { MenuButton } from "./MenuButton";
 export type { EditorialNavigationProps, NavigationCategory } from "./navigationModel";
 
 export function MobileEditorialNavigation({
@@ -21,23 +21,7 @@ export function MobileEditorialNavigation({
       categories={categories}
       registrationAction={registrationAction}
       publishingAction={publishingAction}
-      trigger={(
-        <Button
-          id={triggerId}
-          variant="ghost"
-          className="min-h-11 min-w-11 gap-2 px-2"
-          aria-label="Abrir menu"
-        >
-          <Menu aria-hidden="true" className="size-5" />
-          <span className="
-            hidden
-            min-[380px]:inline
-          "
-          >
-            Menu
-          </span>
-        </Button>
-      )}
+      trigger={<MenuButton id={triggerId} aria-label="Abrir menu" />}
     />
   );
 }

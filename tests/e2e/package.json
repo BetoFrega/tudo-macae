@@ -6,8 +6,8 @@
     "test": "node bin/playwright.mjs",
     "test:e2e": "node bin/playwright.mjs",
     "test:e2e:diagnostic": "node bin/playwright.mjs --max-failures=0",
-    "test:e2e:full": "node _helpers/offering-catalog-runner.mjs test:e2e -- --config playwright.full.config.ts",
-    "test:e2e:full:diagnostic": "node _helpers/offering-catalog-runner.mjs test:e2e -- --config playwright.full.config.ts --max-failures=0",
+    "test:e2e:full": "node bin/playwright.mjs --config playwright.full.config.ts",
+    "test:e2e:full:diagnostic": "node bin/playwright.mjs --config playwright.full.config.ts --max-failures=0",
     "test:harness": "node bin/test-harness.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },

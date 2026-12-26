@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { Loading } from "@/components/ui/loading";
 import { getAdvertiserProfile } from "@/features/advertiser-profile/actions/getAdvertiserProfile";
 import AdvertiserProfileForm from "@/features/advertiser-profile/components/AdvertiserProfileForm";
+import { DraftedProfileForm } from "@/features/business-claim/DraftedProfileForm";
 import { getCategoriesLive } from "@/features/categories/actions/getCategories";
 import { removeUndefinedFields } from "@/lib/utils";
 import { connection } from "next/server";
@@ -29,7 +30,7 @@ const AsyncComponent: React.FC<{
 }> = async ({ params, searchParams }) => {
   await connection();
   const { profileId } = await params;
-  const requestedReturn = (await searchParams).returnTo;
+  const { returnTo: requestedReturn, versao } = await searchParams;
   const returnTo
     = typeof requestedReturn === "string"
       && /^\/anuncio\/[a-zA-Z0-9_-]+\/editar$/.test(requestedReturn)
@@ -44,6 +45,8 @@ const AsyncComponent: React.FC<{
   if (!profile) {
     notFound();
   }
+  // Whoever compares versions after a conflict needs the saved page, without the draft of this browser.
+  const ProfileForm = versao === "atual" ? AdvertiserProfileForm : DraftedProfileForm;
   const identityTypes = withCurrentIdentityType(choices, profile.identityType);
 
   return (
@@ -51,7 +54,7 @@ const AsyncComponent: React.FC<{
       <Suspense fallback={null}>
         <OfferingCatalogEntry businessId={profile.id} />
       </Suspense>
-      <AdvertiserProfileForm
+      <ProfileForm
         profileId={profile.id}
         {...(returnTo ? { returnTo } : {})}
         initialData={removeUndefinedFields({

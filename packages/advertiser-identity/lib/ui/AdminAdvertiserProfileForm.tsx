@@ -95,6 +95,7 @@ export default function AdminAdvertiserProfileForm({
     hasPendingPhotoUpload,
     photoFile,
     photoPreview,
+    preparingPhoto,
     removePhoto,
     retryPhotoUpload,
     uploadingPhoto,
@@ -266,6 +267,7 @@ export default function AdminAdvertiserProfileForm({
 
             <AdminAdvertiserProfileSubmitButton
               disabled={busy || (!hasPendingPhotoUpload && hasUnavailableActivityAreasSelected)}
+              preparingPhoto={preparingPhoto}
               uploadingPhoto={uploadingPhoto}
               loading={loading}
               hasPendingPhotoUpload={hasPendingPhotoUpload}

@@ -51,9 +51,9 @@ export function nameNewPage(typed: string) {
   const kept = readPageDraft<NewPageDraft>(draftKey);
   const same = sameName(kept?.title ?? "", typed);
   if (!same && !onlyNamed(kept)) return changePageDraft<WaitingPage>(waitingKey, { title: typed, expiresAt: Date.now() + lifetimeMs });
-  if (same && onlyNamed(kept)) changePageDraft<NewPageDraft>(draftKey, { title: typed }, stampOf);
+  if (same && onlyNamed(kept)) changePageDraft<NewPageDraft>(draftKey, { title: typed }, { stamp: stampOf });
   // Another business gets its own id and starts over: a step or a publication already opened for the first one must not take it.
-  if (!same) changePageDraft<NewPageDraft>(draftKey, { title: typed, reached: undefined, ready: undefined }, () => stampOf(null));
+  if (!same) changePageDraft<NewPageDraft>(draftKey, { title: typed, reached: undefined, ready: undefined }, { stamp: () => stampOf(null) });
   discardPageDraft(waitingKey);
 }
 
@@ -71,7 +71,7 @@ function eraseIfExpired() {
 }
 
 export function useNewPageDraft() {
-  const store = usePageDraft<NewPageDraft>(draftKey, stampOf);
+  const store = usePageDraft<NewPageDraft>(draftKey, { stamp: stampOf });
   useEffect(() => {
     eraseIfExpired();
     const check = setInterval(eraseIfExpired, expiryCheckMs);

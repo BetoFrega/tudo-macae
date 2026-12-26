@@ -9,6 +9,8 @@ import { Label } from "@tudomacae/react-primitives/label";
 import { Textarea } from "@tudomacae/react-primitives/textarea";
 import { submitBusinessClaim } from "./actions";
 import type { BusinessClaimFormState } from "./formState";
+import { KeptDraftNote } from "./KeptDraftNote";
+import { copyDraftToSend } from "./pageDraft";
 
 const initial: BusinessClaimFormState = { status: "idle" };
 const maxPhotos = 3;
@@ -35,8 +37,15 @@ async function withSmallerPhotos(form: FormData, files: File[]) {
  * Sends from the submit event because React empties a form submitted through its `action`, and a refused claim must keep what was typed.
  * A photo claim first checks the count and shrinks the photos in the browser.
  */
-function useClaimSubmission(businessId: string) {
-  const [state, action, pending] = useActionState(submitBusinessClaim.bind(null, businessId), initial);
+function useClaimSubmission(businessId: string, operationId: string) {
+  const [state, action, pending] = useActionState(async (previous: BusinessClaimFormState, form: FormData) => {
+    const draft = copyDraftToSend(businessId, operationId);
+    const next = await submitBusinessClaim(businessId, previous, form);
+    // A send without an answer may have opened the request, so only a later answer that says otherwise parts it from the draft.
+    const unused = next.status === "submitted" ? !next.opened : next.status === "error" && !next.uncertain && !draft.repeated;
+    if (unused) draft.discard();
+    return next;
+  }, initial);
   const [photoError, setPhotoError] = useState<string>();
   const [preparing, setPreparing] = useState(false);
   function submitCnpj(event: FormEvent<HTMLFormElement>) {
@@ -126,7 +135,7 @@ function PhotosField({ error, describe }: { error: string | undefined; describe:
 
 /** `operationId` is fixed per rendered form, so a repeated send replays the same claim. `accountId` is the account the form was rendered for; the send is refused for any other. Photos appear only while their release is on. */
 export function BusinessClaimForm({ businessId, accountId, operationId, photosEnabled = false }: { businessId: string; accountId: string; operationId: string; photosEnabled?: boolean }) {
-  const { state, action, submitCnpj, submitPhotos, errors, busy } = useClaimSubmission(businessId);
+  const { state, action, submitCnpj, submitPhotos, errors, busy } = useClaimSubmission(businessId, operationId);
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (state.status === "error") formRef.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
@@ -136,6 +145,7 @@ export function BusinessClaimForm({ businessId, accountId, operationId, photosEn
     return (
       <p role="status" className="mt-6 rounded-lg border border-border p-4">
         Pedido enviado. Vamos conferir as informações e avisar no e-mail da sua conta.
+        <KeptDraftNote businessId={businessId} request={operationId} />
       </p>
     );
   }

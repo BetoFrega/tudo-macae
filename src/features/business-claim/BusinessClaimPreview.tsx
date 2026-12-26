@@ -36,7 +36,7 @@ export function BusinessClaimPreview({ business, activities, origin, source, chi
   children: ReactNode;
 }) {
   const [tab, setTab] = useState<Tab>("today");
-  const pageDraft = usePageDraft(business.id);
+  const pageDraft = usePageDraft(business.id, { page: business });
   const { draft } = pageDraft;
   const improved = withDraft(business, draft);
   const reported = useRef(new Set<string>());

@@ -3,6 +3,7 @@ import { Button } from "@tudomacae/react-primitives/button";
 
 interface AdminAdvertiserProfileSubmitButtonProps {
   disabled: boolean;
+  preparingPhoto: boolean;
   uploadingPhoto: boolean;
   loading: boolean;
   hasPendingPhotoUpload: boolean;
@@ -12,6 +13,7 @@ interface AdminAdvertiserProfileSubmitButtonProps {
 
 export function AdminAdvertiserProfileSubmitButton({
   disabled,
+  preparingPhoto,
   uploadingPhoto,
   loading,
   hasPendingPhotoUpload,
@@ -23,7 +25,7 @@ export function AdminAdvertiserProfileSubmitButton({
       type="submit"
       wrap
       className="w-full"
-      disabled={disabled}
+      disabled={disabled || preparingPhoto}
     >
       {uploadingPhoto
         ? "Enviando foto..."

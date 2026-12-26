@@ -64,7 +64,7 @@ Agrupamento opcional de Itens de catálogo de uma Identidade anunciante para org
 _Evitar_: Categoria, Subcategoria, Área de atuação
 
 **Habilitação de catálogo / Catalog Enablement**:
-Permissão administrativa por Identidade anunciante para exibir publicamente seu Catálogo de ofertas, sem impedir criação ou edição quando desabilitado. As mesmas regras se aplicam a Negócios e Perfis públicos pessoais. Abrange o catálogo inteiro e suas alterações posteriores; sua revogação oculta o catálogo sem apagar os dados e não representa verificação de qualidade, preço ou disponibilidade.
+Exibição pública do Catálogo de ofertas de uma Identidade anunciante. Vale sem pedido nem pontos; um Administrador pode retirá-la e devolvê-la, sem impedir a edição. As mesmas regras se aplicam a Negócios e Perfis públicos pessoais. Abrange o catálogo inteiro e suas alterações posteriores; a retirada oculta o catálogo sem apagar os dados, e a exibição não representa verificação de qualidade, preço ou disponibilidade.
 _Evitar_: Selo, verificação, aprovação de item
 
 **Perfil reivindicável / Claimable Advertiser Profile**:

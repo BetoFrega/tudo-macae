@@ -81,8 +81,9 @@ The index follows writes, not a schedule (`apps/api-worker/lib/siteSearchChanges
 
 - After each committed Classifieds write, the API Worker sends `{kind, id}` for every
   Business or Ad the write may have changed to the `SEARCH_CHANGES` queue, with the
-  request's `x-request-id` as `correlationId`. A taxonomy write or an identity deletion
-  sends `{kind: "all"}`. A failed send is logged as `site_search_change_publish` and
+  request's `x-request-id` as `correlationId`. Hiding, trashing or
+  restoring a Business names it and each of its Ads. A taxonomy write or an identity
+  deletion sends `{kind: "all"}`. A failed send is logged as `site_search_change_publish` and
   never fails the write.
 - The API Worker also consumes that queue. It reads each entity's current public
   state anonymously, so only public data enters, then upserts it or removes it from
@@ -104,13 +105,23 @@ A query (`apps/site-search/hybridSearch.ts`) fuses Vectorize top 50 and FTS5 bm2
 top 50 by reciprocal rank. Score ranking changes with the reference queries in
 `apps/site-search/relevance`.
 
+When a search in the home mural finds nothing, the app asks `POST /business-type` which
+type of business solves the need, offering only the types with a Business in the mural.
+The Worker (`apps/site-search/businessTypes.ts`) puts the question to the decision model
+`@cf/cloudflare/clef-flash` and returns the type with more than half of the probability,
+or none. Any failure, including the 404 of a Worker that lacks the route, leaves the
+mural with its popular types. When the question, the model or the taxonomy changes, run
+`apps/site-search/relevance/scoreBusinessTypes.ts`, whose header says how, against the
+needs in `businessTypes.json`; an unrelated type fails it.
+
 Migrations in `apps/site-search/migrations` are applied by the operator
 (`pnpm --filter site-search-worker run migrate`); delivery refuses to start while
 one is pending.
 
 ## Telemetry
 
-- Server: one `site_search` log per answered search with `outcome`, `filter`, `resultCount`,
+- Server: one `site_search` log per answered search or choice of business type
+  (`filter: "business-type"`) with `outcome`, `filter`, `resultCount`,
   `durationMs` (app → Worker round trip), `providerDurationMs` (Worker index query),
   `service`, `environment`, `release` and `correlationId` (the Cloudflare ray). Failures are
   `ERROR` (`WARNING` for `quota`); `empty` is `INFO`.

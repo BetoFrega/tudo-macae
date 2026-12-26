@@ -93,7 +93,7 @@ test.each([
   await userEvent.click(screen.getByRole("button", { name: "Confirmar pelo WhatsApp" }));
 
   expect(await screen.findByRole("heading", { name: heading })).toBeVisible();
-  expect(start).toHaveBeenCalledWith("cafe", "ana");
+  expect(start).toHaveBeenCalledWith("cafe", "ana", expect.any(String));
   expect(screen.queryByRole("textbox")).toBeNull();
 });
 

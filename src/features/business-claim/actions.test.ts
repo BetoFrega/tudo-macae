@@ -21,7 +21,7 @@ function submission() {
 test.each([["nobody", null], ["another account", { uid: "bia" }]])("with %s signed in, a page rendered for an account opens and sends nothing", async (_case, user) => {
   session.user = user;
 
-  expect(await startWhatsappClaim("cafe", "ana")).toEqual({ status: "other_session" });
+  expect(await startWhatsappClaim("cafe", "ana", "envio")).toEqual({ status: "other_session" });
   expect(await submission()).toMatchObject({ status: "error" });
   expect([claims.startWhatsapp.mock.calls, claims.submit.mock.calls]).toEqual([[], []]);
 });
@@ -31,7 +31,7 @@ test("the account of the page opens and sends its requests, and learns when the 
   claims.startWhatsapp.mockResolvedValue(null);
   claims.submit.mockResolvedValue({ status: "pending", operationId: "op-1" });
 
-  expect(await startWhatsappClaim("cafe", "ana")).toEqual({ status: "answered", claim: null });
+  expect(await startWhatsappClaim("cafe", "ana", "envio")).toEqual({ status: "answered", claim: null });
   expect(await submission()).toEqual({ status: "submitted", opened: true });
 });
 
@@ -39,5 +39,5 @@ test.each(["not_claimable", "owner"] as const)("a start refused as %s tells that
   session.user = { uid: "ana" };
   claims.startWhatsapp.mockRejectedValue(new BusinessClaimError(outcome));
 
-  expect(await startWhatsappClaim("cafe", "ana")).toEqual({ status: "closed", owner: outcome === "owner" });
+  expect(await startWhatsappClaim("cafe", "ana", "envio")).toEqual({ status: "closed", owner: outcome === "owner" });
 });

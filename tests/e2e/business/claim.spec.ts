@@ -95,7 +95,7 @@ test("dono pede a página, administrador aprova e o dono passa a administrar o N
   }
 });
 
-test("visitante acha a página, experimenta como ela pode ficar, cria a conta no pedido, confirma o e-mail pelo link e volta ao pedido para enviá-lo", async ({
+test("visitante acha a página, experimenta como ela pode ficar, cria a conta no pedido, confirma o e-mail pelo link e volta ao pedido para enviá-lo (TDM-005 v1)", async ({
   browser, page, unregisteredCredentials, registrationPage, categoryFixture,
 }, testInfo) => {
   const title = `Hotel Reivindicado ${makeRandomString()}`;

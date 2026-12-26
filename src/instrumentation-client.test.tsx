@@ -58,6 +58,30 @@ test("removes raw business searches from automatic URL properties", async () => 
   }));
 });
 
+test("removes the id of the page draft from automatic URL properties", async () => {
+  await import("../instrumentation-client");
+  const beforeSend = init.mock.calls[0]?.[1]?.before_send;
+  const preview = "https://www.tudomacae.com.br/crie-sua-pagina?entrada=home#pagina";
+  const publication = "https://www.tudomacae.com.br/crie-sua-pagina/publicar?entrada=home";
+
+  expect(beforeSend?.({
+    event: "$pageview",
+    properties: { $current_url: `${publication}&rascunho=draft-id`, $referrer: `${preview}:draft-id`, $session_entry_url: `${preview}:draft-id` },
+    $set_once: { $initial_current_url: `${preview}:draft-id`, $initial_referrer: `${publication}&rascunho=draft-id` },
+  })).toMatchObject({
+    properties: { $current_url: publication, $referrer: preview, $session_entry_url: preview },
+    $set_once: { $initial_current_url: preview, $initial_referrer: publication },
+  });
+  expect(beforeSend?.({
+    event: "$$heatmap",
+    properties: { $heatmap_data: { [`${preview}:draft-id`]: [{ x: 1 }], [`${preview}:other-id`]: [{ x: 2 }], [`${publication}&rascunho=draft-id`]: [{ x: 3 }] } },
+  }).properties.$heatmap_data).toEqual({ [preview]: [{ x: 1 }, { x: 2 }], [publication]: [{ x: 3 }] });
+  expect(beforeSend?.({
+    event: "$web_vitals",
+    properties: { $web_vitals_LCP_event: { name: "LCP", value: 9, $current_url: `${preview}:draft-id` }, $web_vitals_LCP_value: 9 },
+  }).properties).toMatchObject({ $web_vitals_LCP_event: { name: "LCP", value: 9, $current_url: preview }, $web_vitals_LCP_value: 9 });
+});
+
 test("removes site searches from automatic URL properties", async () => {
   await import("../instrumentation-client");
   const beforeSend = init.mock.calls[0]?.[1]?.before_send;

@@ -115,6 +115,17 @@ export function businessClaimPreviewEvent(input: SourceInput & { businessId: str
   } as const;
 }
 
+/** The steps of the page preview before the account: answered the name, saw the page ready, asked to publish it and published it. Never carries what the person wrote. */
+export function businessPagePreviewEvent(input: SourceInput & { step: "started" | "ready_viewed" | "publish_followed" } | SourceInput & { step: "published"; businessId: string }) {
+  return {
+    name: `business_page_preview_${input.step}`,
+    properties: {
+      source_surface: input.source,
+      ...(input.step === "published" ? { business_id: input.businessId } : {}),
+    },
+  } as const;
+}
+
 /** The page of an approved request opened without the draft kept in this browser, because the check of whose draft it is did not answer. */
 export function businessClaimDraftCheckFailedEvent(input: { businessId: string; reason: "timeout" | "request" }) {
   return {

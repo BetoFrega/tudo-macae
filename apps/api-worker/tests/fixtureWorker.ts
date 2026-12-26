@@ -1,5 +1,5 @@
 import { runAuthenticationMaintenance } from "../lib/authenticationMaintenance";
-import { createOfferingFlag } from "@tudomacae/advertiser-identity/offeringFlag";
+import { offeringCatalogFlag } from "../lib/offeringCatalogRelease";
 import { createD1PhotoStore } from "../classifiedsPhotos";
 import { createClassifiedsPersistence } from "../classifieds";
 import { createPhotoTransfer, photoInventorySchema } from "@tudomacae/classifieds-photos/transfer";
@@ -15,7 +15,6 @@ import { createEditorialMedia } from "../lib/editorialMedia";
 import { createHostedMediaBytes } from "../lib/storage/editorialMediaBytes";
 type FixtureEnv = Env & {
   MAILBOX: Fetcher;
-  OFFERING_FLAGS?: Fetcher;
   PHOTOS: R2Bucket;
   IMAGES: ImagesBinding;
   /** Stands in for the `WebRenderer` service binding when the Node renderer calls over HTTP. */
@@ -76,7 +75,7 @@ const fixtureWorker = {
       editorialImagePurge: () => async () => ({ success: true }),
       classifiedsPersistence: () => createClassifiedsPersistence({ database }), classifiedsDatabase: () => database,
       classifiedsPhotos: environment => createHostedPhotoFixture({ database: environment.CLASSIFIEDS_DB, bucket: env.PHOTOS, images: env.IMAGES, ...(failurePhase.success ? { failure: failurePhase.data } : {}) }).lifecycle,
-      classifiedsOfferingFlag: () => createOfferingFlag({ host: "https://offering-flags.test", token: "disposable-catalog-fixture", fetch: (url, init) => env.OFFERING_FLAGS ? env.OFFERING_FLAGS.fetch(url, init) : Promise.resolve(new Response(null, { status: 503 })) }),
+      classifiedsOfferingFlag: () => offeringCatalogFlag(releasedFlags),
       classifiedsPhotoUrl: path => `/api/classifieds/photos/public/${encodeURIComponent(path)}`,
       async sendMail(mail) {
         const response = await env.MAILBOX.fetch("https://mailbox.test/send", {

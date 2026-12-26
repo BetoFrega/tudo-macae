@@ -19,7 +19,7 @@ async function seedCatalog() {
     { ...subcategory("bakeries", "food"), body: { ...subcategory("bakeries", "food").body, name: "Padarias" } },
     subcategory("retired", "food", false),
     { ...bakery, body: { ...bakery.body, title: "Padaria do Clóvis", activityAreas: [{ categoryId: "food", subcategoryId: "bakeries" }] } },
-    { kind: "catalog", id: "bakery", body: { enabled: true, revision: 1, items: [
+    { kind: "catalog", id: "bakery", body: { withdrawn: false, revision: 1, items: [
       { id: "bread", name: "Pão de fermentação natural", description: "Sai às 7h.", price: { mode: "on_request" }, visible: true },
       { id: "draft", name: "Rascunho", description: "Ainda oculto.", price: { mode: "on_request" }, visible: false },
     ] } },

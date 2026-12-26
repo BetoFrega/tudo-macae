@@ -4,7 +4,7 @@ const available = vi.hoisted(() => vi.fn());
 vi.mock("@/packages/classifieds-api/offerings", () => ({ offeringCatalogAvailable: available }));
 const { OfferingCatalogEntry } = await import("./OfferingCatalogEntry");
 
-test.each(["disabled", "outside_audience", "unavailable"] as const)("a %s catalog flag offers no management link", async (decision) => {
+test.each(["disabled", "unavailable"] as const)("a %s catalog flag offers no management link", async (decision) => {
   available.mockResolvedValue(decision);
   expect(await OfferingCatalogEntry({ businessId: "business" })).toBeNull();
 });

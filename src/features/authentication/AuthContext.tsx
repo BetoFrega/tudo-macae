@@ -1,5 +1,6 @@
 "use client";
 
+import { openReportContinuation } from "@/features/content-report/reportPath";
 import { useMemo, type ReactNode } from "react";
 import Link from "next/link";
 import { redirect, useRouter } from "next/navigation";
@@ -56,10 +57,12 @@ function renderHumanChallenge(props: HumanChallengeProps) {
   return turnstileSiteKey ? <TurnstileChallenge siteKey={turnstileSiteKey} {...props} /> : null;
 }
 
-/** Signing up on a claim page makes the verification link return there. */
-function claimContinuation(pathname: string) {
+/** Signing up on a claim or report page makes the verification link return there. */
+function registrationContinuation({ pathname, search }: Location) {
   const claim = /^\/negocio\/([^/]+)\/[^/]+\/reivindicar$/u.exec(pathname)?.[1];
-  return claim ? { claim } : {};
+  if (claim) return { claim };
+  const report = openReportContinuation({ pathname, search });
+  return report ? { report } : {};
 }
 
 function installTestLogin(
@@ -78,7 +81,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       readSession: readBrowserSession,
       readSessionAfterMutation: readBrowserSessionAfterMutation,
       login: loginWithPasswordRequest,
-      register: credentials => register(credentials, claimContinuation(window.location.pathname)),
+      register: credentials => register(credentials, registrationContinuation(window.location)),
       logout: async () => {
         const result = await clearSessionCookie();
         if (!result.success) throw new Error("Session revocation refused");
@@ -94,6 +97,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return "Atualizamos o acesso. Se sua conta já existia, use “Esqueceu a senha?” para definir uma nova senha pelo e-mail cadastrado.";
         if (purpose === "claim-business")
           return "Crie uma conta para pedir esta página. Depois, confirme o e-mail pelo link que vamos enviar.";
+        if (purpose === "report-content")
+          return "Crie uma conta para enviar sua denúncia com identificação. Depois, confirme o e-mail pelo link que vamos enviar.";
         if (purpose === "favorite-business")
           return "Crie uma conta para guardar seus negócios favoritos.";
         if (purpose === "create-business")

@@ -1,29 +1,17 @@
 "use server";
 
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { forbidden, unauthorized } from "next/navigation";
 import type { ZodType } from "zod";
-import { adListingTags } from "@tudomacae/ads";
-import { identityDeletionCacheTag } from "@tudomacae/advertiser-identity/identityDeletion";
 import { ModerationError, moderationDecisionSchema, moderationHideSchema, moderationReviewSchema, moderationTargetSchema, type ModerationResult } from "@tudomacae/advertiser-identity/moderation";
 import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
 import type { ModerationOutcome } from "./moderationOutcome";
-import { invalidateActivityAreaAdvertisers } from "@/features/advertiser-profile/actions/invalidateActivityAreaAdvertisers";
+import { refreshPublicPages } from "./refreshPublicPages";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { operationalContext } from "@/lib/operationalContext";
 import { moderation } from "@/packages/classifieds-api/moderation";
 
 type ModerationDecision = "hide" | "restore" | "keep";
-
-/** A Negócio leaves or returns with its ads, so every public listing of either is refreshed. */
-function refreshPublicPages(result: ModerationResult) {
-  const tags = ["ads", ...result.ads.map(id => `ad-${id}`), ...(result.profileId ? [`ads-by-profile-${result.profileId}`] : [])];
-  if (result.kind === "business") tags.push(identityDeletionCacheTag, `advertiser-profile-${result.id}`);
-  else tags.push(...adListingTags(...result.areas));
-  for (const tag of tags) updateTag(tag);
-  if (result.kind === "business") invalidateActivityAreaAdvertisers(result.areas);
-  revalidatePath("/");
-}
 
 function reportFailure(details: Record<string, unknown>) {
   console.error(JSON.stringify({ event: "content_moderation.failed", ...operationalContext(), route: "server-action:content-moderation", ...details }));

@@ -1,6 +1,7 @@
 import { moderationHideSchema } from "@tudomacae/advertiser-identity/moderation";
 import { z } from "zod";
 import type { ClassifiedsPersistence, Json, RecordQuery, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
+import { persistenceLimits } from "@tudomacae/classifieds-persistence/records";
 import type { AdvertiserProfileData } from "@tudomacae/advertiser-identity/model";
 
 export class StoredClassifiedsDataError extends Error {
@@ -18,7 +19,7 @@ export function jsonValue(value: unknown): Json {
 }
 
 export const moderationSchema = z.object({
-  hiddenAt: z.number(), rule: moderationHideSchema.shape.rule, reason: z.string(), noticeWithheld: z.literal(true).optional(),
+  hiddenAt: z.number(), rule: moderationHideSchema.shape.rule, reason: z.string(), noticeWithheld: z.literal(true).optional(), preventive: z.literal(true).optional(),
   review: z.object({ requestedAt: z.number(), message: z.string() }).optional(), photoPurge: z.object({ startedAt: z.number(), failed: z.literal(true).optional() }).optional(),
 });
 
@@ -41,16 +42,16 @@ export function profileData(record: StoredRecord, photoUrl?: (path: string) => s
 }
 
 /** Pages share one epoch, filtered queries included. */
-export async function allRecords(store: Pick<ClassifiedsPersistence | Transaction, "page">, query: RecordQuery, expectedVersion?: number) {
+export async function allRecords(store: Pick<ClassifiedsPersistence | Transaction, "page">, query: RecordQuery, expectedVersion?: number, most = Infinity) {
   const items: StoredRecord[] = [];
   let version = expectedVersion;
   let after: string | undefined;
   do {
-    const page = await store.page({ ...query, ...(after ? { after } : {}) }, version);
+    const page = await store.page({ ...query, ...(most < Infinity ? { limit: Math.min(persistenceLimits.pageItems, most - items.length) } : {}), ...(after ? { after } : {}) }, version);
     version ??= page.version;
     items.push(...page.items);
     after = page.next;
-  } while (after);
+  } while (after && items.length < most);
   return { items, version: version! };
 }
 

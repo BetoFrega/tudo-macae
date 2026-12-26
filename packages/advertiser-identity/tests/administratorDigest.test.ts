@@ -20,7 +20,7 @@ function fixture(news: Partial<AdministratorDigestNews> = {}, { checked, refuse 
       checkedThrough: async () => state.checked,
       readSince: async (since) => {
         state.reads.push(since);
-        return { profiles: [], ads: [], noticeFailures: [], ...news };
+        return { profiles: [], ads: [], noticeFailures: [], openReports: [], ...news };
       },
       saveCheckedThrough: async (at) => { state.checked = at; },
     },
@@ -39,9 +39,9 @@ test("goes out to every administrator from 8h in Macaé, once per day", async ()
   expect(await digest.run(eight - 1)).toEqual({ due: false });
   expect(state.reads).toEqual([]);
 
-  expect(await digest.run(eight)).toEqual({ due: true, businesses: 1, ads: 1, noticeFailures: 0, sent: 2, failed: 0 });
+  expect(await digest.run(eight)).toEqual({ due: true, businesses: 1, ads: 1, noticeFailures: 0, openReports: 0, sent: 2, failed: 0 });
   expect(state.sent.map(({ to }) => to)).toEqual(["a@example.test", "b@example.test"]);
-  expect(state.sent[0]!.digest).toEqual({ businesses: [{ id: "cafe", title: "Negócio cafe", claimable: false }], ads: [{ id: "bike", title: "Anúncio bike", slug: "bike" }], noticeFailures: [] });
+  expect(state.sent[0]!.digest).toEqual({ businesses: [{ id: "cafe", title: "Negócio cafe", claimable: false }], ads: [{ id: "bike", title: "Anúncio bike", slug: "bike" }], noticeFailures: [], openReports: [] });
 
   expect(await digest.run(eight + hour)).toEqual({ due: false });
   expect(await digest.run(eight + 15 * hour)).toEqual({ due: false });
@@ -101,6 +101,13 @@ test("repeats the same window on the next run while no administrator received it
   expect(state.checked).toBeUndefined();
 
   state.refuse = ["a@example.test"];
-  expect(await digest.run(eight + hour)).toEqual({ due: true, businesses: 0, ads: 0, noticeFailures: 1, sent: 1, failed: 1 });
+  expect(await digest.run(eight + hour)).toEqual({ due: true, openReports: 0, businesses: 0, ads: 0, noticeFailures: 1, sent: 1, failed: 1 });
   expect(await digest.run(eight + 2 * hour)).toEqual({ due: false });
+});
+
+test("open reports go out every day until an administrator decides, oldest first", async () => {
+  const report = (title: string, createdAt: number) => ({ title, category: "spam" as const, createdAt });
+  const { digest, state } = fixture({ openReports: [report("Nova", eight), report("Antiga", eight - 90 * hour)] }, { checked: eight - 24 * hour });
+  expect(await digest.run(eight)).toMatchObject({ due: true, openReports: 2, sent: 2 });
+  expect(state.sent[0]!.digest.openReports.map(({ title }) => title)).toEqual(["Antiga", "Nova"]);
 });

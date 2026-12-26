@@ -74,7 +74,7 @@ jobs:
         run: pnpm run test:e2e:full --max-failures=1
       # The full collection above runs on the Next renderer; production serves the vinext one. This step
       # runs one journey per capability a vinext shim or binding can break: Flagship flags (claim,
-      # referral, home mural and moderation, which skip themselves on Next), sign-in, image upload with an Ad write, client
+      # referral, home mural, moderation and reports, which skip themselves on Next), sign-in, image upload with an Ad write, client
       # navigation, search and session-dependent buttons.
       - name: Check the essential E2E journeys on the vinext renderer
         run: >-

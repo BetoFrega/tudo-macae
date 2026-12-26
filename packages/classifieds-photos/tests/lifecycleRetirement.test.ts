@@ -107,3 +107,22 @@ test("confirmed missing bytes are unavailable, and a revocation during read hide
   };
   expect(await f.lifecycle.read(photo.path)).toBeNull();
 });
+test("a preserved photo leaves every reader at once, and its bytes go only after the hold ends", async () => {
+  const f = fixture();
+  f.owner("ad");
+  const photo = await f.lifecycle.upload(actor, upload());
+  f.preserved.add(photo.path);
+  f.jobs.push({ kind: "adCleanup", id: "delete", path: photo.path });
+  f.owners.delete("ad:ad");
+  expect(await f.lifecycle.sweep()).toMatchObject({ completed: 0 });
+  expect(await f.lifecycle.read(photo.path)).toBeNull();
+  expect(f.bytes.has(photo.path)).toBe(true);
+  const attempts = f.records.get(photo.path)!.attempts;
+  f.advance(60 * 60_000);
+  await f.lifecycle.sweep();
+  expect(f.records.get(photo.path)!.attempts).toBe(attempts);
+  f.preserved.clear();
+  f.advance(24 * 60 * 60_000);
+  expect(await f.lifecycle.sweep()).toMatchObject({ completed: 1 });
+  expect(f.bytes.has(photo.path)).toBe(false);
+});

@@ -28,6 +28,8 @@
     "./identityDeletion": "./identityDeletion.ts",
     "./identityTrash": "./identityTrash.ts",
     "./moderation": "./moderation.ts",
+    "./contentReport": "./contentReport.ts",
+    "./reportCategories": "./reportCategories.ts",
     "./administrativeHistory": "./administrativeHistory.ts",
     "./supplySnapshot": "./supplySnapshot.ts",
     "./administratorDigest": "./administratorDigest.ts",

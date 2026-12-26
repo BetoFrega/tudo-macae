@@ -5,7 +5,7 @@ import { Button } from "@tudomacae/react-primitives/button";
 import { Label } from "@tudomacae/react-primitives/label";
 import { Textarea } from "@tudomacae/react-primitives/textarea";
 import { reviewBusinessClaim } from "./actions";
-import { useAnnounceDecision } from "./BusinessClaimDecisions";
+import { useAnnounceDecision } from "@/components/admin-list/QueueDecisions";
 import type { BusinessClaimReviewState } from "./formState";
 
 const initial: BusinessClaimReviewState = { status: "idle" };

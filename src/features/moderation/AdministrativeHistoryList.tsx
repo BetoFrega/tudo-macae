@@ -11,15 +11,22 @@ const operations: Record<Exclude<AdministrativeOperation, "roles_changed">, stri
   request_review: "Pediu revisão de",
   delete_ad: "Excluiu o anúncio",
   delete_profile: "Excluiu o perfil",
+  close_reports: "Decidiu denúncias sobre",
   claim_approved: "Aprovou o pedido para assumir",
   claim_rejected: "Recusou o pedido para assumir",
 };
+const systemActors: Partial<Record<string, string>> = {
+  "identity-trash-purge": "Sistema, ao fim do prazo da lixeira",
+  [whatsappConfirmationActorId]: "Sistema, por uma mensagem do WhatsApp publicado na página",
+  "content-report": "Sistema, após denúncia identificada de imagem íntima",
+};
+/** A review request goes to the administrators, and closing reports concerns the owner only when it confirms a hide, which names its rule. */
+const concernsOwner = ({ operation, rule }: AdministrativeHistoryEntry) => operation !== "request_review" && (operation !== "close_reports" || rule !== undefined);
 const deleted: readonly AdministrativeOperation[] = ["delete_ad", "delete_profile"];
 
 function accountName(account: HistoryAccount | undefined, id: string) {
   if (account) return account.name ? `${account.name} (${account.email})` : account.email;
-  if (id === whatsappConfirmationActorId) return "Sistema, por uma mensagem do WhatsApp publicado na página";
-  return id === "identity-trash-purge" ? "Sistema, ao fim do prazo da lixeira" : "Conta removida";
+  return systemActors[id] ?? "Conta removida";
 }
 
 function roleChange({ roles }: AdministrativeHistoryEntry) {
@@ -54,7 +61,7 @@ export function AdministrativeHistoryList({ items }: { items: AdministrativeHist
           </p>
           {entry.rule && <p>{`Regra: ${moderationRules[entry.rule]}`}</p>}
           {entry.reason && <p className="whitespace-pre-line">{`${entry.operation === "request_review" ? "Mensagem" : "Motivo"}: ${entry.reason}`}</p>}
-          {entry.ownerNotified === false && entry.operation !== "request_review" && (
+          {entry.ownerNotified === false && concernsOwner(entry) && (
             <p className="text-sm">
               {entry.noticeWithheld ? "O dono não foi avisado, porque a lei proíbe o aviso." : "Ninguém foi avisado, porque não havia dono."}
             </p>

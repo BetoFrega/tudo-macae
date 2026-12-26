@@ -601,6 +601,20 @@
     "remainingOperations": []
   },
   {
+    "id": "advertiser-identity-content-reports",
+    "entry": "packages/advertiser-identity/contentReport.ts",
+    "factory": "createContentReports",
+    "operations": [
+      "submitAnonymous",
+      "submitIdentified",
+      "countOpen",
+      "listOpen",
+      "close"
+    ],
+    "probe": "packages/advertiser-identity/tests/contentReport.probe.ts",
+    "remainingOperations": []
+  },
+  {
     "id": "advertiser-identity-administrative-history",
     "entry": "packages/advertiser-identity/administrativeHistory.ts",
     "factory": "createAdministrativeHistory",

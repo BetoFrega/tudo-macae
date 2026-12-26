@@ -1,7 +1,11 @@
+import { getIP } from "better-auth/api";
 import type { MailDelivery } from "./afterResponse";
 import { businessClaimContestsReleased, businessClaimPhotosReleased } from "./businessClaimRelease";
 import { releasedWhatsappReceiver } from "./whatsappWebhook";
 import { businessReferralProgramReleased } from "./businessReferralRelease";
+import { reportLimits } from "@tudomacae/advertiser-identity/contentReport";
+import { contentReportsReleased } from "./contentReportsRelease";
+import { authenticationRateLimitStorage } from "./db/rateLimits";
 import type { PurgeCachedPhotos } from "./classifiedsModeration";
 import { contentModerationReleased } from "./contentModerationRelease";
 import { createR2BusinessClaimPhotoStore } from "./storage/businessClaimPhotos";
@@ -123,6 +127,14 @@ export async function classifiedsContext(dependencies: Omit<CapabilityDependenci
   return classifiedsCapabilitiesFor(await classifiedsActor(dependencies), { ...dependencies, persistence });
 }
 
+/** The stored key is an HMAC that expires with the window, apart from the report, so it never leads from an anonymous report to its author. One IPv6 connection receives a whole /64, so `getIP` counts it as one network, as sign-in does. */
+export async function admitReport({ accounts, env, request }: Pick<CapabilityDependencies, "accounts" | "env" | "request">, accountId?: string) {
+  const [subject, rule] = accountId ? [`content-report:account:${accountId}`, reportLimits.account] : [`content-report:network:${getIP(request, { advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } } }) ?? "unknown"}`, reportLimits.network];
+  // The storage renews its expiry on every admission; naming the window in the key ends the count with the window.
+  const key = `${subject}:${Math.floor(Date.now() / (rule.window * 1000))}`;
+  return (await authenticationRateLimitStorage(accounts, env.BETTER_AUTH_SECRET, Date.now).consume(key, rule)).allowed;
+}
+
 /** Composes Classifieds for an actor the caller already established; `classifiedsContext` derives it from the session. */
 export function classifiedsCapabilitiesFor(actor: ClassifiedsActor | undefined, dependencies: CapabilityDependencies) {
   const { request, env } = dependencies;
@@ -146,6 +158,8 @@ export function classifiedsCapabilitiesFor(actor: ClassifiedsActor | undefined, 
     ...(dependencies.purgeCachedPhotos ? { purgeCachedPhotos: dependencies.purgeCachedPhotos } : {}),
     ...(dependencies.waitUntil ? { waitUntil: dependencies.waitUntil } : {}),
     moderationReleased: () => contentModerationReleased(env, request.headers.get("x-request-id")),
+    reportsReleased: () => contentReportsReleased(env, request.headers.get("x-request-id")),
+    admitReport: accountId => admitReport(dependencies, accountId),
   }), request, dependencies.canonicalCache, (operation, count) => console.error(JSON.stringify({ event: "classifieds_canonical_purge", ...event, operation, outcome: "failed", count }))),
   dependencies.searchChanges, request.headers.get("x-request-id") ?? undefined, (operation, count, error) => console.error(JSON.stringify({ event: "site_search_change_publish", ...event, operation, outcome: "failed", count, errorName: error instanceof Error ? error.name : "unknown" })));
 }

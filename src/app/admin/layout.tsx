@@ -5,6 +5,9 @@ import { AreaNavigation } from "@/components/ui/area-navigation";
 import { PageLoading } from "@/components/ui/loading";
 import { PendingClaimCount } from "@/features/business-claim/PendingClaimCount";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
+import { OpenReportCount } from "@/features/content-report/OpenReportCount";
+import { countOpenReports } from "@/features/content-report/openReports";
+import { contentReportsVisible } from "@/integrations/advertiser-identity/contentReportVisibility";
 import { WaitingConversationCount } from "@/features/support-inbox/WaitingConversationCount";
 import { supportInboxAvailable } from "@/features/support-inbox/supportInbox";
 import { contentModerationVisible } from "@/integrations/advertiser-identity/contentModerationVisibility";
@@ -21,6 +24,11 @@ const adminNavigationItems = [
   { href: "/admin/perfis", label: "Perfis de Anunciantes" },
   { href: "/admin/midias", label: "Acervo de Mídia" },
 ];
+const reportsNavigationItem = {
+  href: "/admin/denuncias",
+  label: "Denúncias",
+  badge: <Suspense fallback={null}><OpenReportCount /></Suspense>,
+};
 const historyNavigationItem = { href: "/admin/historico", label: "Histórico" };
 const messagesNavigationItem = {
   href: "/admin/mensagens",
@@ -40,11 +48,20 @@ export default function AdminLayout({
   );
 }
 
+type NavigationItems = React.ComponentProps<typeof AreaNavigation>["items"];
+const AdminNavigation = ({ items }: { items: NavigationItems }) => <AreaNavigation items={items} label="Navegação da Administração" />;
+
+/** Reports already received still need a decision after the release closes. */
+async function OpenReportsNavigation({ items }: { items: NavigationItems }) {
+  const listed = await countOpenReports().then(count => count > 0, () => false);
+  return <AdminNavigation items={listed ? [reportsNavigationItem, ...items] : items} />;
+}
+
 export async function AdminLayoutContent({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
   if (!user.isAdmin) return forbidden();
-  const [history, messages] = await Promise.all([contentModerationVisible(), supportInboxAvailable()]);
+  const [history, messages, reports] = await Promise.all([contentModerationVisible(), supportInboxAvailable(), contentReportsVisible()]);
   const items = [...(messages ? [messagesNavigationItem] : []), ...adminNavigationItems, ...(history ? [historyNavigationItem] : [])];
 
   return (
@@ -63,7 +80,9 @@ export async function AdminLayoutContent({ children }: { children: React.ReactNo
             @3xl:w-64 @3xl:shrink-0
           "
           >
-            <AreaNavigation items={items} label="Navegação da Administração" />
+            {reports
+              ? <AdminNavigation items={[reportsNavigationItem, ...items]} />
+              : <Suspense fallback={<AdminNavigation items={items} />}><OpenReportsNavigation items={items} /></Suspense>}
           </aside>
           <main className="min-w-0 flex-1">{children}</main>
         </div>

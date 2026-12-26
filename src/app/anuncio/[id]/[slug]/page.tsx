@@ -13,6 +13,7 @@ import { PublicContentShare } from "@/components/public-content-sharing/PublicCo
 import { Loading } from "@/components/ui/loading";
 import { getAd } from "@/features/ads/actions/getAd";
 import { AdGallery } from "@/features/ads/components/AdGallery";
+import { ReportLink } from "@/features/content-report/ReportLink";
 import { AdManagementControls } from "@/features/ads/components/AdManagementControls";
 import { AdvertiserProfileAside } from "@/features/advertiser-profile/components/AdvertiserProfileAside";
 import type { Category } from "@tudomacae/categories/model";
@@ -111,7 +112,14 @@ async function DataLoader(props: AdPageProps) {
     permanentRedirect(`/anuncio/${id}/${ad.slug}`);
   }
 
-  return <CachedContent adId={id} />;
+  return (
+    <>
+      <CachedContent adId={id} />
+      <div className="mx-auto max-w-4xl">
+        <Suspense fallback={null}><ReportLink kind="ad" id={id} /></Suspense>
+      </div>
+    </>
+  );
 }
 
 async function CachedContent({ adId }: { adId: string }) {

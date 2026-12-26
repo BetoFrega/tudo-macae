@@ -16,9 +16,9 @@ const AUTOMATIC_PATHNAME_PROPERTIES = [
   "$prev_pageview_pathname",
 ] as const;
 
-/** Typed searches: the business catalog name filter, the administrative lists and the site search query. */
+/** Typed searches (the business catalog name filter, the administrative lists and the site search query) and the content someone is reporting. */
 function privateSearchParameters(url: URL) {
-  return ["nome", "busca", ...(/^\/busca\/?$/u.test(url.pathname) ? ["q"] : [])];
+  return ["nome", "busca", "report", ...(/^\/busca\/?$/u.test(url.pathname) ? ["q"] : [])];
 }
 
 function sanitizePrivateUrl(value: unknown): unknown {
@@ -50,10 +50,26 @@ function isPrivateCompletionUrl(value: string): boolean {
   }
 }
 
+const REPORT_PAGE = /(?:^|[\s"'(]|:\/\/[^/\s"]+)\/denunciar(?![\w-])/u;
+
+/** An anonymous report must not lead to an account, and events carry the account: nothing about the report pages leaves the browser. */
+const isAboutReportPage = (value: unknown) => REPORT_PAGE.test(typeof value === "string" ? value : JSON.stringify(value) ?? "");
+
+const isReportPageEvent = ({ properties }: CaptureResult) =>
+  isAboutReportPage(window.location.pathname) || isAboutReportPage(properties?.$current_url) || isAboutReportPage(properties?.$pathname);
+
+function withoutReportPages(input: Properties): Properties {
+  return Object.fromEntries(Object.entries(input).filter(([, value]) => !isAboutReportPage(value)));
+}
+
 function sanitizeAutomaticUrlProperties(input: Properties): Properties {
-  const properties: Properties = { ...input };
+  const properties: Properties = withoutReportPages(input);
   for (const key of AUTOMATIC_URL_PROPERTIES) {
     properties[key] = sanitizePrivateUrl(properties[key]);
+  }
+  // Each web vital repeats the page address inside its own object.
+  for (const key of Object.keys(properties).filter(name => name.startsWith("$web_vitals_") && name.endsWith("_event"))) {
+    properties[key] = JSON.parse(JSON.stringify(properties[key]), (_name, value: unknown) => sanitizePrivateUrl(value));
   }
   for (const key of AUTOMATIC_PATHNAME_PROPERTIES) {
     if (typeof properties[key] === "string"
@@ -153,6 +169,7 @@ function automaticUrlEvent(event: CaptureResult): CaptureResult {
 
 export const sanitizeAnalyticsEvent: BeforeSendFn = (event) => {
   if (!event) return event;
+  if (isReportPageEvent(event)) return null;
   if (qualification) return qualificationFailureEvent(event);
   if (event.event === "admin_render_failed") return adminRenderFailureEvent(event);
   if (OFFERING_EVENTS.includes(event.event)) return offeringEvent(event);

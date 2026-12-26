@@ -11,14 +11,15 @@ import { createClassifiedsBusinessInvitationStore } from "./db/classifiedsBusine
 import type { BusinessClaimMail } from "./businessClaimMail";
 import { createBusinessClaimNotifier } from "./businessClaimNotifier";
 import { createClassifiedsModeration, createModerationNotifier, notifyingIdentityDeletion, type ModerationAccounts, type PurgeCachedPhotos } from "./classifiedsModeration";
+import { createClassifiedsContentReports, type ContentReportGates } from "./classifiedsContentReports";
 import { withoutWithheldModeration } from "@tudomacae/advertiser-identity/moderation";
 import type { BusinessClaimPhotoStore } from "@tudomacae/advertiser-identity/businessClaim";
 import type { CatalogFlagDecision } from "@tudomacae/advertiser-identity/offeringCatalog";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createClassifiedsAds } from "./classifiedsAds";
-import { decidedOnce } from "./flagRelease";
 import { actorOfferEvents, type OfferEvent } from "./offerEvents";
+import { decidedOnce } from "./flagRelease";
 import type { ClassifiedsPhotos } from "./classifiedsPhotoHttp";
 import supportedIcons from "./supportedIcons.json";
 import { slugify } from "@tudomacae/text-normalization/slugify";
@@ -39,19 +40,12 @@ import { activityAreaActive } from "./db/classifiedsSupport";
 import { createClassifiedsBusinessCatalogStore, readBusinessCatalogSnapshot } from "./db/classifiedsBusinessCatalog";
 import { createClassifiedsBusinessReferrals } from "./db/classifiedsBusinessReferrals";
 import { createClassifiedsFavorites } from "./classifiedsFavorites";
+import { sha256 as digest } from "./sha256";
+import { area, businessByName, businessList, businessPreview, ownedIds, reference } from "./classifiedsReadInputs";
 
 /** `mcp` marks an administrator acting through the OAuth-protected MCP endpoint. */
 export type ClassifiedsChannel = "administration" | "mcp";
 export type ClassifiedsActor = { uid: string; admin: boolean; editor: boolean; email?: string; emailVerified?: boolean; channel: ClassifiedsChannel };
-const reference = z.object({ id: z.string().min(1) });
-const area = z.object({ categoryId: z.string().min(1), subcategoryId: z.string().min(1), civilDate: z.string().optional() });
-const businessList = z.object({
-  namePrefix: z.string().max(100).optional(), categoryId: z.string().min(1).optional(), cursor: z.string().max(4096).optional(), limit: z.number().int().optional(),
-  activityArea: z.object({ categoryId: z.string().min(1), subcategoryId: z.string().min(1) }).optional(),
-});
-const businessByName = z.object({ name: z.string().max(100) });
-const businessPreview = z.object({ categoryId: z.string(), civilDate: z.string() });
-const ownedIds = z.object({ ids: z.array(z.string().min(1).max(128)).max(100) });
 const fields = z.record(z.string(), z.unknown());
 const icons = new Set(supportedIcons);
 
@@ -83,7 +77,7 @@ export function createClassifiedsCapabilities(dependencies: {
   whatsappReceiver?: () => Promise<string | undefined>;
   /** The `content-moderation` release decision; absent keeps new hides and deletion notices closed. */
   moderationReleased?: () => Promise<boolean>;
-}) {
+} & ContentReportGates) {
   const { actor, persistence } = dependencies;
   const unsubscribeInput = z.strictObject({ token: z.string().min(1).max(100) });
   const now = dependencies.now ?? Date.now;
@@ -92,7 +86,7 @@ export function createClassifiedsCapabilities(dependencies: {
   const moderationReleased = decidedOnce(dependencies.moderationReleased);
   const notifyModeration = createModerationNotifier({ ...dependencies, now });
   const moderation = createClassifiedsModeration({ ...dependencies, moderationReleased, now, notify: notifyModeration });
-  const digest = (value: string) => createHash("sha256").update(value).digest("hex");
+  const contentReports = createClassifiedsContentReports({ ...dependencies, moderationReleased, now, hide: moderation.hide, notifyOwner: notifyModeration });
   const taxonomy = createClassifiedsCategoryStores({ persistence, actorId: actor?.uid ?? "", now, newId });
   const management = createCategoryManagement({ store: taxonomy.management, slugify, isSupportedIcon: name => icons.has(name) });
   const catalog = createCategoryCatalog(taxonomy.catalog);
@@ -188,6 +182,7 @@ export function createClassifiedsCapabilities(dependencies: {
     },
     "profiles.mine": () => profiles.listForUser(authenticated().uid),
     ...identityTrash.reads,
+    ...contentReports.reads(administrator),
     "profiles.forOwner": (input) => {
       authenticated();
       const { userId } = z.object({ userId: z.string().min(1).max(128) }).parse(input);
@@ -254,6 +249,13 @@ export function createClassifiedsCapabilities(dependencies: {
     "subcategories.update": input => maintenance.updateSubcategory(input),
     "subcategories.delete": input => subcategories.delete(area.parse(input)),
   };
+  /** Writes that need no account. */
+  const openHandlers: Partial<Record<ClassifiedsWriteOperation, (input: unknown) => unknown>> = {
+    // The unsubscribe token is the recipient's only credential; it can do nothing but stop invitations.
+    "invitations.unsubscribe": async input => ({ unsubscribed: await createClassifiedsBusinessInvitationStore(persistence).unsubscribe(unsubscribeInput.parse(input).token, now()) }),
+    // Never receives the actor, so nothing ties the report to a session the browser may have.
+    "reports.submitAnonymous": input => contentReports.submitAnonymous(input),
+  };
   async function answer(operation: ClassifiedsReadOperation, input: unknown) {
     if (isAdOperation(operation)) return ads.read(operation, input);
     if (operation.startsWith("offerings.")) {
@@ -275,15 +277,15 @@ export function createClassifiedsCapabilities(dependencies: {
       return actor?.admin ? value : withoutWithheldModeration(value);
     },
     async write(operation: ClassifiedsWriteOperation, input: unknown) {
-      // The unsubscribe token is the recipient's only credential; it can do nothing but stop invitations.
-      if (operation === "invitations.unsubscribe")
-        return { unsubscribed: await createClassifiedsBusinessInvitationStore(persistence).unsubscribe(unsubscribeInput.parse(input).token, now()) };
+      const open = openHandlers[operation];
+      if (open) return open(input);
       authenticated();
       if (isAdOperation(operation)) return ads.write(operation, input);
       if (operation.startsWith("offerings.")) return offerings.write(operation, input, authenticated());
       if (operation.startsWith("claims.")) return businessClaims.write(operation, input, authenticated());
       if (operation.startsWith("favorites.")) return favorites.write(operation, input, authenticated());
       if (operation.startsWith("moderation.")) return moderation.write(operation, input, authenticated());
+      if (operation.startsWith("reports.")) return contentReports.write(operation, input, authenticated());
       const handler = writeHandlers[operation];
       if (handler) return handler(input);
       administrator();

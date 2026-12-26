@@ -31,6 +31,9 @@ export const offeringCatalogStateSchema = z.object({
     visible: z.boolean(), source: z.object({ url: z.string(), checkedAt: z.number() }).optional(),
   })).max(100),
 });
+/** What the page of a released Negócio shows of its catalog: none of a withdrawn one, and never a draft or a source. */
+export const publicOfferings = ({ withdrawn, items }: Pick<OfferingCatalogState, "withdrawn" | "items">) =>
+  withdrawn ? [] : items.filter(item => item.visible).map(({ id, name, description, price }) => ({ id, name, description, price }));
 export interface CatalogActor {
   id: string;
   admin: boolean;
@@ -228,10 +231,10 @@ export function createOfferingCatalog(dependencies: {
         dependencies.publicOutcome?.("catalog_disabled");
         return null;
       }
-      const items = state.items.filter(item => item.visible);
+      const items = publicOfferings(state);
       dependencies.publicOutcome?.(items.length > 0 ? "success" : "empty");
       if (items.length === 0) return null;
-      return { items: items.map(item => ({ id: item.id, name: item.name, description: item.description, price: item.price })) };
+      return { items };
     },
   };
 }

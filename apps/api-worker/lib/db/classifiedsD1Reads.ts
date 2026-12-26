@@ -2,7 +2,7 @@ import { AD_SITEMAP_READ_LIMIT } from "@tudomacae/ads/publicAdSitemap";
 import { PersistenceConflict, PersistenceLimit, type AdSitemapRow, type BusinessCatalogRows, type CatalogActivityArea, type CategoryCatalogRows, type RecordKind, type RecordPage, type RecordQuery, type StoredRecord } from "@tudomacae/classifieds-persistence";
 import { byteLength, persistenceLimits } from "@tudomacae/classifieds-persistence/records";
 import { normalizeBusinessName } from "@tudomacae/advertiser-identity/business";
-import { addModerationFilters, publiclyVisibleAd, type Filter } from "./classifiedsD1Visibility";
+import { addModerationFilters, adPhotoColumns, publiclyVisibleAd, type Filter } from "./classifiedsD1Visibility";
 import { codec, identifier, identityScope, kindScope, pointScope, stored, type D1Statements, type Epoch, type Row } from "./classifiedsD1Statements";
 
 type Binding = string | number;
@@ -179,7 +179,7 @@ function pageCandidates(query: RecordQuery, sort: string, filter: Filter, limit:
   const predicate = filter.where.join(" AND ");
   if (query.advertiserOwnerId === undefined) {
     // normalized_title stays projected so the byte window and final order can sort by it.
-    return { sql: `candidates AS (SELECT ${columns}, normalized_title FROM classifieds_records WHERE ${predicate} ORDER BY ${sort} LIMIT ?)`, bindings: [...filter.bindings, limit] };
+    return { sql: `candidates AS (SELECT ${query.photosOnly ? adPhotoColumns : columns}, normalized_title FROM classifieds_records WHERE ${predicate} ORDER BY ${sort} LIMIT ?)`, bindings: [...filter.bindings, limit] };
   }
   const ownerId = identifier(query.advertiserOwnerId);
   const candidates = query.order === "createdDesc" ? newestAdvertiserCandidates : advertiserCandidates;

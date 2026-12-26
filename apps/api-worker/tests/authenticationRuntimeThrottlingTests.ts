@@ -1,4 +1,6 @@
 import { expect, test } from "vitest";
+import { reportLimits } from "@tudomacae/advertiser-identity/contentReport";
+import { admitReport } from "../lib/classifiedsHttp";
 import { start, serviceToken, restartRuntime, authenticationDatabase } from "./authenticationRuntimeHarness";
 
 test("atomic throttling survives concurrent calls, forged forwarding headers and Worker recovery", async () => {
@@ -84,4 +86,15 @@ test("authenticated proxy addresses isolate network limits and reject forged ass
   expect((await login(102, "203.0.113.41")).status).toBe(400);
   expect((await login(103, "203.0.113.42", "forged")).status).toBe(401);
   expect((await login(106, "arbitrary")).status).toBe(401);
+});
+
+test("anonymous reports share one limit per network, which is a whole /64 on IPv6", async () => {
+  await start();
+  const accounts = await authenticationDatabase();
+  const env = { BETTER_AUTH_SECRET: "report-limit-test" } as Parameters<typeof admitReport>[0]["env"];
+  const admitted = (address: string) => admitReport({ accounts, env, request: new Request("http://authentication.test", { headers: { "cf-connecting-ip": address } }) });
+  for (let host = 1; host <= reportLimits.network.max; host += 1) expect(await admitted(`2804:14d:1:2::${host}`)).toBe(true);
+  expect(await admitted("2804:14d:1:2:abcd::9")).toBe(false);
+  expect(await admitted("2804:14d:1:3::1")).toBe(true);
+  expect(await admitted("198.51.100.90")).toBe(true);
 });

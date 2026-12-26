@@ -1,9 +1,11 @@
 import type { ModerationHide, ModerationRule } from "@tudomacae/ads/types";
+import { isPublicAdProfileId } from "@tudomacae/ads/publicDiscovery";
+import { publicationIdentifier } from "@tudomacae/ads/validation";
 import { z } from "zod";
 import type { ActivityArea } from "./model";
 
 export type ModerationTargetKind = "business" | "ad";
-export const moderationOutcomes = ["forbidden", "not-found", "personal", "not-hidden", "review-pending", "changed", "unavailable"] as const;
+export const moderationOutcomes = ["forbidden", "not-found", "personal", "not-hidden", "review-pending", "changed", "unavailable", "unverified", "limit"] as const;
 export type ModerationOutcome = typeof moderationOutcomes[number];
 
 export class ModerationError extends Error {
@@ -14,8 +16,10 @@ export class ModerationError extends Error {
       "personal": "Só Negócios e Anúncios podem ser ocultados. Oculte os anúncios deste perfil um a um.",
       "not-hidden": "Esta publicação não está mais oculta. Atualize a página.",
       "review-pending": "Seu pedido de revisão já está em análise.",
-      "unavailable": "Ocultar conteúdo não está disponível agora.",
-      "changed": "Outro administrador já decidiu. Atualize a página.",
+      "unavailable": "Esta função não está disponível agora.",
+      "unverified": "Confirme seu e-mail para enviar com identificação.",
+      "limit": "Você já enviou muitas denúncias. Tente de novo mais tarde.",
+      "changed": "Esta publicação mudou, ou outro administrador já decidiu. Atualize a página.",
     }[code]);
     this.name = "ModerationError";
   }
@@ -33,7 +37,11 @@ export const moderationRules: Record<ModerationRule, string> = {
 };
 export const moderationReasonLimit = 500;
 export const moderationReviewLimit = 1000;
-export const moderationTargetSchema = z.object({ kind: z.enum(["business", "ad"]), id: z.string().trim().min(1).max(128) });
+const targetIdentifiers: Record<ModerationTargetKind, z.ZodType<string>> = { ad: publicationIdentifier, business: z.string().refine(isPublicAdProfileId) };
+/** Each kind follows the identifier that its public page accepts: an Anúncio may have one that a Negócio may not. */
+export const isModerationTargetId = (kind: ModerationTargetKind, id: unknown): id is string => targetIdentifiers[kind].safeParse(id).success;
+/** Matches the identifier against either kind, because the schemas below extend this one; content that does not exist is refused when it is read. */
+export const moderationTargetSchema = z.object({ kind: z.enum(["business", "ad"]), id: z.string().refine(id => isModerationTargetId("ad", id) || isModerationTargetId("business", id), "Identificador inválido.") });
 export const moderationDecisionSchema = moderationTargetSchema.extend({
   reason: z.string().trim().min(1, "Informe o motivo.").max(moderationReasonLimit, `Use até ${moderationReasonLimit} caracteres no motivo.`),
 });
@@ -59,10 +67,12 @@ export interface ModerationTarget {
   profileId?: string;
   /** The hide of the Negócio an ad belongs to. Never copied to the ad: what it forbids telling ends with it. */
   businessModeration?: ModerationHide;
+  /** The owner keeps the Negócio, or the identity an ad belongs to, in the trash. */
+  trashed?: true;
   /** Where the public lists the target. */
   areas: ActivityArea[];
 }
-export type ModerationOperation = "hide" | "restore" | "keep" | "request_review" | "delete";
+export type ModerationOperation = "hide" | "restore" | "keep" | "request_review" | "delete" | "close_reports";
 export interface ModerationAudit {
   operation: ModerationOperation;
   actorId: string;
@@ -77,18 +87,26 @@ export interface ModerationAudit {
   noticeWithheld?: true;
   at: number;
 }
+/** The intimate-content report behind a preventive hide. */
+export interface PreventiveHide {
+  /** Who reported; a decision to keep the content on the site answers every report of the account. */
+  accountId: string;
+  /** When the account first asked for the hide. */
+  unlessRestoredSince: number;
+}
 /** `moderation: null` shows the content again. */
 export interface ModerationChange { moderation: ModerationHide | null; audit: ModerationAudit }
 export interface ModerationStore {
   /**
    * Applies the state and its audit in one commit and resolves with the audit's history id; repeats `decide` on a concurrent write. `null` changes nothing.
    * With `movesPages`, `ads` names every ad leaving or returning with the target, and an ad published before the commit repeats `decide`.
+   * A `preventive` hide is refused as `changed` when an administrator kept the content on the site in answer to a report of its account, or restored it at or after `unlessRestoredSince`.
    */
-  change(ref: { kind: ModerationTargetKind; id: string }, movesPages: boolean, decide: (target: ModerationTarget | null, ads: string[]) => ModerationChange | null): Promise<string | null>;
+  change(ref: { kind: ModerationTargetKind; id: string }, movesPages: boolean, decide: (target: ModerationTarget | null, ads: string[]) => ModerationChange | null, preventive?: PreventiveHide): Promise<string | null>;
 }
 /** Sent after the commit; a failed notice never undoes the decision. */
 export type ModerationNotice = { kind: ModerationTargetKind; id: string; title: string; /** The history entry that shows whether this notice arrived. */ auditId?: string } & (
-  | { audience: "owner"; ownerId: string; event: "hidden" | "restored" | "kept" | "deleted"; reason: string; rule?: ModerationRule; /** A restored ad stays off the site while its Negócio is hidden; `withheld` must not be told. */ businessHidden?: "told" | "withheld" }
+  | { audience: "owner"; ownerId: string; event: "hidden" | "restored" | "kept" | "confirmed" | "deleted"; reason: string; rule?: ModerationRule; /** A restored ad stays off the site while its Negócio is hidden; `withheld` must not be told. */ businessHidden?: "told" | "withheld" }
   | { audience: "administrators"; event: "review_requested" }
 );
 export interface ModerationResult {
@@ -114,14 +132,14 @@ export function isHideConcealed(hide: ModerationHide, business: ModerationHide |
  */
 export function createModeration(dependencies: { store: ModerationStore; now(): number; /** Gates only new hides: what is already hidden can always be reviewed and restored. */ released(): Promise<boolean>; notify(notices: ModerationNotice[]): Promise<void>; /** Removes what the image CDN still serves of hidden content, then settles the `photoPurge` the hide committed. */ clearPhotos(target: { kind: ModerationTargetKind; id: string }): Promise<unknown> }) {
   const { store, now } = dependencies;
-  async function run(ref: { kind: ModerationTargetKind; id: string }, decide: (target: ModerationTarget) => { change: ModerationChange; notice?: ModerationNotice } | null, movesPages = false) {
+  async function run(ref: { kind: ModerationTargetKind; id: string }, decide: (target: ModerationTarget) => { change: ModerationChange; notice?: ModerationNotice } | null, movesPages = false, preventive?: PreventiveHide) {
     let outcome: { target: ModerationTarget; ads: string[]; change: ModerationChange | null; notice?: ModerationNotice | undefined } | undefined;
     const auditId = await store.change(ref, movesPages, (target, ads) => {
       if (!target) throw new ModerationError("not-found");
       const decision = decide(target);
       outcome = { target, ads, change: decision?.change ?? null, notice: decision?.notice };
       return outcome.change;
-    });
+    }, preventive);
     const { target, ads, change, notice } = outcome!;
     const result: ModerationResult = {
       kind: ref.kind, id: ref.id, changed: change !== null, hidden: (change ? change.moderation : target.moderation ?? null) !== null,
@@ -152,7 +170,8 @@ export function createModeration(dependencies: { store: ModerationStore; now(): 
     return actor.uid;
   }
   return {
-    async hide(actor: { uid: string; admin: boolean }, input: unknown) {
+    /** A `preventive` hide waits for an administrator, whose decision replaces its reason. It never undoes a decision already made about a report of its account. */
+    async hide(actor: { uid: string; admin: boolean }, input: unknown, preventive?: PreventiveHide) {
       const actorId = administrator(actor);
       if (!await dependencies.released()) throw new ModerationError("unavailable");
       const { reason, rule, withholdNotice, ...ref } = moderationHideSchema.parse(input);
@@ -160,8 +179,8 @@ export function createModeration(dependencies: { store: ModerationStore; now(): 
         if (subject.personal) throw new ModerationError("personal");
         // Two administrators hiding at once would otherwise replace the reason the owner already received.
         if (subject.moderation) return null;
-        return decision(ref, subject, "hide", actorId, reason, { hiddenAt: now(), rule, reason, photoPurge: { startedAt: now() }, ...(withholdNotice ? { noticeWithheld: true } : {}) });
-      }, true);
+        return decision(ref, subject, "hide", actorId, reason, { hiddenAt: now(), rule, reason, photoPurge: { startedAt: now() }, ...(withholdNotice ? { noticeWithheld: true } : {}), ...(preventive ? { preventive: true } : {}) });
+      }, true, preventive);
     },
     async restore(actor: { uid: string; admin: boolean }, input: unknown) {
       const actorId = administrator(actor);

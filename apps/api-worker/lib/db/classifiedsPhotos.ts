@@ -4,6 +4,7 @@ import { asBody } from "@tudomacae/classifieds-persistence/records";
 import { photoRecordSchema, photoUploadQuotaSchema, type PhotoStore, type PhotoOwner, type PhotoReader } from "@tudomacae/classifieds-photos";
 import type { ClassifiedsPersistence, StoredRecord } from "@tudomacae/classifieds-persistence";
 import { scheduleAdPhotoCleanup } from "./classifiedsAdCleanupJobs";
+import { isPhotoPreserved } from "./classifiedsPreservedContent";
 import { photoPaths } from "./photoPaths";
 
 function stored<T>(parse: () => T): T {
@@ -122,6 +123,7 @@ export function createD1PhotoStore(database: D1Database, persistence: Classified
         return null;
       });
     },
+    preserved: path => isPhotoPreserved(database, path),
     async due(now, limit) {
       const rows = await database.prepare(`SELECT body FROM classifieds_records WHERE kind = 'retirement' AND namespace = 'classifieds_photos'
         AND json_extract(body, '$.status') IN ('reserved', 'retiring') AND json_extract(body, '$.retryAt') <= ?

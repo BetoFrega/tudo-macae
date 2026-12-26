@@ -6,7 +6,7 @@ const inputSchema = z.object({ ownerKind: z.enum(["ad", "profile"]), ownerId: ph
   operationId: z.uuid(), expectedRevision: z.number().int().positive(),
   mimeType: photoMimeType,
   pendingPublication: z.literal(true).optional(),
-  title: z.string().max(500).default(""), description: z.string().max(5000).default(""),
+  title: z.string().max(140).default(""), description: z.string().max(300).default(""),
 });
 export type PhotoUpload = z.input<typeof inputSchema> & { bytes: Uint8Array };
 type PhotoUploadInput = z.output<typeof inputSchema>;

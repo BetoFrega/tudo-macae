@@ -136,7 +136,7 @@ test("a failed notice leaves the decision in place and reaches the next daily di
   expect((await persistence.read("profile", "profile"))?.body.moderation).toEqual({ hiddenAt: now, rule: "misleading", reason: "Golpe" });
   const { noticeFailures } = await createClassifiedsAdministratorDigestStore(persistence).readSince(now - 1);
   expect(noticeFailures).toEqual([{ moderated: { kind: "business", title: "Negócio" }, audience: "owner", at: now }]);
-  const { text } = administratorDigestMail("admin@example.com", { businesses: [], ads: [], noticeFailures }, "https://tudomacae.test");
+  const { text } = administratorDigestMail("admin@example.com", { businesses: [], ads: [], noticeFailures, openReports: [] }, "https://tudomacae.test");
   expect(text).toContain("O aviso da decisão sobre Negócio não chegou ao dono.\n  https://tudomacae.test/admin/historico");
   expect(text).not.toContain("dono@example.com");
   const preview = await admin.read("profiles.identity.preview", { id: "profile" }) as { confirmationToken: string; title: string };

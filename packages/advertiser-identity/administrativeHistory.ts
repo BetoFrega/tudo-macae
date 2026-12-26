@@ -3,7 +3,7 @@ import { z } from "zod";
 
 export type AdministrativeOperation =
   | "hide" | "restore" | "keep" | "request_review" | "delete_ad" | "delete_profile"
-  | "claim_approved" | "claim_rejected" | "roles_changed";
+  | "close_reports" | "claim_approved" | "claim_rejected" | "roles_changed";
 
 export interface AdministrativeHistoryRecord {
   /** Unique within its source. */

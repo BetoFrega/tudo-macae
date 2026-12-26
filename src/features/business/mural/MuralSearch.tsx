@@ -6,7 +6,7 @@ import { Button } from "@tudomacae/react-primitives/button";
 import { Input } from "@tudomacae/react-primitives/input";
 import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
-import posthog from "posthog-js";
+import posthog from "@/integrations/analytics/posthog";
 import { useEffect, useEffectEvent, useRef, type FormEvent } from "react";
 import { muralHref } from "./muralSelection";
 
@@ -154,7 +154,7 @@ export function MuralSearch({ labelledBy, search, categoryId }: MuralSearchProps
         aria-labelledby={labelledBy}
         defaultValue={search}
         maxLength={siteSearchQueryMaxLength}
-        placeholder="Ex.: dentista, bolo, eletricista"
+        placeholder="Ex.: pizza, padaria, pet shop"
         autoComplete="off"
         enterKeyHint="search"
         className="ph-no-capture min-h-11 min-w-0 flex-1"

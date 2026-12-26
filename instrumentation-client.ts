@@ -1,5 +1,6 @@
-import posthog from "posthog-js";
-import type { BeforeSendFn, CaptureResult, Properties } from "posthog-js";
+import { AnalyticsExtensions, ErrorTrackingExtensions, ToolbarExtensions } from "posthog-js/dist/extension-bundles";
+import posthog from "@/integrations/analytics/posthog";
+import type { BeforeSendFn, CaptureResult, Properties } from "@/integrations/analytics/posthog";
 
 const AUTOMATIC_URL_PROPERTIES = [
   "$current_url",
@@ -191,10 +192,12 @@ else if (window.location.pathname !== "/minha-conta/acao" && !["/ofertas/parar/"
     cross_subdomain_cookie: true,
     ui_host: "https://eu.posthog.com",
     defaults: "2026-01-30",
+    // The only PostHog features in the browser bundle. Flags, replay, surveys and the rest need their own entry here.
+    extensionClasses: { ...AnalyticsExtensions, ...ErrorTrackingExtensions, ...ToolbarExtensions },
     capture_exceptions: !qualification,
     // The Privacy Policy states that sessions are not recorded; masking below only limits a re-enabled replay.
     disable_session_recording: true,
-    // Loads PostHog's survey script on every visit when enabled; the site shows no surveys.
+    // The site shows no surveys. Enabling them also needs SurveysExtensions in `extensionClasses`.
     disable_surveys: true,
     ...(qualification
       ? {

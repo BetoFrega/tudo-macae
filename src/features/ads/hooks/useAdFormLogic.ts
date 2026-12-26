@@ -6,7 +6,7 @@ import { adFormSchema, AdFormSchema } from "../schemas/adFormSchema";
 import { useAuth } from "@/features/authentication/AuthContext";
 import { useLoginModal } from "@/features/authentication/LoginModalContext";
 import { useAdFormContext } from "@/features/ads/contexts/AdFormContext";
-import posthog from "posthog-js";
+import posthog from "@/integrations/analytics/posthog";
 import type { AdActivationIssueDetails } from "../activationRecovery";
 import {
   buildAdFormData,

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Briefcase, List, LogOut, Newspaper, Plus, Settings, Shield, User } from "lucide-react";
 import Link from "next/link";
-import posthog from "posthog-js";
+import posthog from "@/integrations/analytics/posthog";
 import { Button } from "@tudomacae/react-primitives/button";
 import {
   Sheet,

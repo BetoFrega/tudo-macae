@@ -28,14 +28,14 @@ test("an anonymous report stores no account even from a signed-in browser, waits
   expect((await persistence.page({ kind: "audit", namespace: "content_report" })).items).toEqual([]);
 });
 
-test("an identified intimate report takes the Negócio down before anyone decides, and each side hears only its part", async () => {
+test("an identified intimate report takes the Negócio down before any decision, and each side hears only its part", async () => {
   await save(profile(), category("category"));
   const { persistence, mails, reader, visitor, admin } = await compose();
   await expect(visitor.write("reports.submitIdentified", { submissionId: crypto.randomUUID(), ...content, category: "intimate", name: "Ana", text: "Sou eu na foto" })).rejects.toMatchObject({ reason: "forbidden" });
   const input = { submissionId: crypto.randomUUID(), ...content, category: "intimate", name: "Ana", text: "Sou eu na foto" };
   const result = await reader.write("reports.submitIdentified", input);
   expect(result).toMatchObject({ hidden: { kind: "business", id: "profile", hidden: true } });
-  expect(searchChangesOf("reports.submitIdentified", input, result)).toEqual([{ kind: "all" }]);
+  expect(searchChangesOf("reports.submitIdentified", input, result)).toEqual([{ kind: "business", id: "profile" }]);
   expect(searchChangesOf("reports.submitIdentified", input, { hidden: null })).toEqual([]);
   expect(await visitor.read("business.read", { id: "profile" })).toBeNull();
 
@@ -163,10 +163,10 @@ test("content restored before its report is closed stays on the site when the sa
 });
 
 test("a second report of the same account hides the content however many newer decisions other content has", async () => {
-  // The hide of the first report failed: the content is still public and nobody restored it.
+  // The first hide failed: the content is still public and nobody restored it.
   await save(profile(), category("category"), { kind: "audit", namespace: "content_report", id: crypto.randomUUID(), body: { targetKind: content.kind, targetId: content.id, title: "Negócio", category: "intimate", text: "Sou eu na foto", createdAt: now, reporter: { accountId: "reader", name: "Ana" } } });
   const { reader } = await compose();
-  // One page more than the 32 reads a transaction accepts.
+  // One page over the 32 reads a transaction accepts.
   const others = Array.from({ length: 33 * 25 }, (_, n) => ({ kind: "audit", namespace: "content_moderation", id: `other-${n}`, body: { operation: "restore", actorId: "admin", targetKind: "business", targetId: "other", title: "Outro", reason: "Confirmado", ownerNotified: true, createdAt: now + 1, expiresAt: now + 2 } }));
   for (let start = 0; start < others.length; start += 14) await save(...others.slice(start, start + 14));
   expect(await reader.write("reports.submitIdentified", { submissionId: crypto.randomUUID(), ...content, category: "intimate", name: "Ana", text: "Sou eu na foto" })).toMatchObject({ hidden: { kind: "business" } });

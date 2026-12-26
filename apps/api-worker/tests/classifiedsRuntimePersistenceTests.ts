@@ -125,7 +125,7 @@ test.each(["category", "profile", "ad", "catalog"] as const)("global %s read/rem
       ? profile("global")
       : kind === "ad"
         ? ad("global")
-        : { kind, id: "global", body: { enabled: true, revision: 1, items: [] } };
+        : { kind, id: "global", body: { withdrawn: false, revision: 1, items: [] } };
   await save(record);
   expect((await call({ action: "read", kind, id: "global", namespace: "parent" })).error).toBe("TypeError");
   const operation = { actorId: "admin", key: `remove-${kind}`, operation: "remove", input: { kind, id: "global" } };
@@ -210,7 +210,7 @@ test("lost response/restart replays durable receipt and rejects another intent",
 });
 
 test("profile/catalog lookups remain indexed as unrelated identities grow", async () => {
-  const catalog = (id: string) => ({ kind: "catalog", id, body: { enabled: true, revision: 1, items: [] } });
+  const catalog = (id: string) => ({ kind: "catalog", id, body: { withdrawn: false, revision: 1, items: [] } });
   await save(profile(), catalog("profile"));
   const before = await call({ action: "manifest", id: "profile" });
   const beforeWrite = await save(profile());

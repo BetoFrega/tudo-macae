@@ -7,7 +7,7 @@ test("the copy holds only the offerings that the page shows, and only their chan
   const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase(), observe: () => undefined });
   const { visitor, admin } = await compose();
   const offering = (id: string, visible: boolean, name = id) => ({ id, name, description: "", visible, price: { mode: "on_request" } });
-  const catalog = (enabled: boolean, ...items: object[]) => save({ kind: "catalog", id: "profile", body: { enabled, revision: 1, items } });
+  const catalog = (withdrawn: boolean, ...items: object[]) => save({ kind: "catalog", id: "profile", body: { withdrawn, revision: 1, items } });
   const report = async () => {
     const submissionId = crypto.randomUUID();
     await visitor.write("reports.submitAnonymous", { submissionId, ...content, category: "child_safety", text: "Foto de criança" });
@@ -15,16 +15,16 @@ test("the copy holds only the offerings that the page shows, and only their chan
   };
   const changed = async () => (await admin.read("reports.open", null) as (Queue[number] & { changed?: true })[])[0]!.changed;
   await save(profile(), category("category"), subcategory);
-  await catalog(false, offering("shown", true));
-  const disabled = await report();
-  expect(disabled.body).not.toHaveProperty("catalog");
-  await admin.write("reports.close", { ...content, state: "visible", reports: [disabled.id], reason: "Nada encontrado" });
+  await catalog(true, offering("shown", true));
+  const withdrawn = await report();
+  expect(withdrawn.body).not.toHaveProperty("catalog");
+  await admin.write("reports.close", { ...content, state: "visible", reports: [withdrawn.id], reason: "Nada encontrado" });
 
-  await catalog(true, offering("shown", true), offering("draft", false));
+  await catalog(false, offering("shown", true), offering("draft", false));
   expect((await report()).body.catalog).toEqual({ items: [{ id: "shown", name: "shown", description: "", price: { mode: "on_request" } }] });
-  await catalog(true, offering("shown", true), offering("draft", false, "Outro rascunho"));
+  await catalog(false, offering("shown", true), offering("draft", false, "Outro rascunho"));
   expect(await changed()).toBeUndefined();
-  await catalog(true, offering("shown", true, "Outra oferta"), offering("draft", false));
+  await catalog(false, offering("shown", true, "Outra oferta"), offering("draft", false));
   expect(await changed()).toBe(true);
 });
 
@@ -32,7 +32,7 @@ test("offerings that leave the site with the last active area count as a change,
   const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase(), observe: () => undefined });
   const { visitor, admin } = await compose();
   const active = category("category");
-  await save(profile(), active, subcategory, { kind: "catalog", id: "profile", body: { enabled: true, revision: 1, items: [{ id: "item", name: "Oferta", description: "", visible: true, price: { mode: "on_request" } }] } });
+  await save(profile(), active, subcategory, { kind: "catalog", id: "profile", body: { revision: 1, items: [{ id: "item", name: "Oferta", description: "", visible: true, price: { mode: "on_request" } }] } });
   const report = async () => {
     const submissionId = crypto.randomUUID();
     await visitor.write("reports.submitAnonymous", { submissionId, ...content, category: "child_safety", text: "Oferta com criança" });
@@ -71,7 +71,7 @@ test("the release of the offerings decides whether they are copied and whether t
   const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase(), observe: () => undefined });
   let decision: "enabled" | "disabled" | "unavailable" = "enabled";
   const { visitor, admin } = await compose({ reportsReleased: async () => true, admitReport: async () => true, offeringFlag: async () => decision });
-  await save(profile(), category("category"), subcategory, { kind: "catalog", id: "profile", body: { enabled: true, revision: 1, items: [{ id: "item", name: "Oferta", description: "", visible: true, price: { mode: "on_request" } }] } });
+  await save(profile(), category("category"), subcategory, { kind: "catalog", id: "profile", body: { revision: 1, items: [{ id: "item", name: "Oferta", description: "", visible: true, price: { mode: "on_request" } }] } });
   const copyAfter = async (reported: typeof decision, closed: typeof decision) => {
     const submissionId = crypto.randomUUID();
     decision = reported;

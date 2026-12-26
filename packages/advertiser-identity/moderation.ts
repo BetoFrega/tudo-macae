@@ -97,10 +97,12 @@ export interface PreventiveHide {
 /** `moderation: null` shows the content again. */
 export interface ModerationChange { moderation: ModerationHide | null; audit: ModerationAudit }
 export interface ModerationStore {
-  /** Applies the state and its audit in one commit and resolves with the audit's history id; repeats `decide` on a concurrent write. `null` changes nothing. A `preventive` hide is refused as `changed` when an administrator kept the content on the site in answer to a report of its account, or restored it at or after `unlessRestoredSince`. */
-  change(ref: { kind: ModerationTargetKind; id: string }, decide: (target: ModerationTarget | null) => ModerationChange | null, preventive?: PreventiveHide): Promise<string | null>;
-  /** Ads leaving or returning with their Negócio. */
-  adsOf(businessId: string): Promise<string[]>;
+  /**
+   * Applies the state and its audit in one commit and resolves with the audit's history id; repeats `decide` on a concurrent write. `null` changes nothing.
+   * With `movesPages`, `ads` names every ad leaving or returning with the target, and an ad published before the commit repeats `decide`.
+   * A `preventive` hide is refused as `changed` when an administrator kept the content on the site in answer to a report of its account, or restored it at or after `unlessRestoredSince`.
+   */
+  change(ref: { kind: ModerationTargetKind; id: string }, movesPages: boolean, decide: (target: ModerationTarget | null, ads: string[]) => ModerationChange | null, preventive?: PreventiveHide): Promise<string | null>;
 }
 /** Sent after the commit; a failed notice never undoes the decision. */
 export type ModerationNotice = { kind: ModerationTargetKind; id: string; title: string; /** The history entry that shows whether this notice arrived. */ auditId?: string } & (
@@ -131,16 +133,14 @@ export function isHideConcealed(hide: ModerationHide, business: ModerationHide |
 export function createModeration(dependencies: { store: ModerationStore; now(): number; /** Gates only new hides: what is already hidden can always be reviewed and restored. */ released(): Promise<boolean>; notify(notices: ModerationNotice[]): Promise<void>; /** Removes what the image CDN still serves of hidden content, then settles the `photoPurge` the hide committed. */ clearPhotos(target: { kind: ModerationTargetKind; id: string }): Promise<unknown> }) {
   const { store, now } = dependencies;
   async function run(ref: { kind: ModerationTargetKind; id: string }, decide: (target: ModerationTarget) => { change: ModerationChange; notice?: ModerationNotice } | null, movesPages = false, preventive?: PreventiveHide) {
-    // Read before the commit: a failure after it would leave the decision made with the owner and the caches untold.
-    const ads = !movesPages ? [] : ref.kind === "ad" ? [ref.id] : await store.adsOf(ref.id);
-    let outcome: { target: ModerationTarget; change: ModerationChange | null; notice?: ModerationNotice | undefined } | undefined;
-    const auditId = await store.change(ref, (target) => {
+    let outcome: { target: ModerationTarget; ads: string[]; change: ModerationChange | null; notice?: ModerationNotice | undefined } | undefined;
+    const auditId = await store.change(ref, movesPages, (target, ads) => {
       if (!target) throw new ModerationError("not-found");
       const decision = decide(target);
-      outcome = { target, change: decision?.change ?? null, notice: decision?.notice };
+      outcome = { target, ads, change: decision?.change ?? null, notice: decision?.notice };
       return outcome.change;
     }, preventive);
-    const { target, change, notice } = outcome!;
+    const { target, ads, change, notice } = outcome!;
     const result: ModerationResult = {
       kind: ref.kind, id: ref.id, changed: change !== null, hidden: (change ? change.moderation : target.moderation ?? null) !== null,
       ...(target.profileId ? { profileId: target.profileId } : {}), areas: target.areas, ads,

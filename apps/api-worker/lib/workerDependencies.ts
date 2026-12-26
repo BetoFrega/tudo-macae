@@ -72,6 +72,8 @@ export type WorkerDependencies = {
   reportBlogFailure?: (operation?: string, correlationId?: string) => void;
   /** Names the stage of a public editorial image read that failed. */
   reportEditorialImageFailure?: (stage: string) => void;
+  /** Reaches Meta's API to answer a person on WhatsApp; absent uses the Worker's own fetch. */
+  whatsappRequest?: typeof fetch;
   sendMail?: (mail: AuthenticationMail, env: Env, delivery?: MailDelivery) => Promise<void>;
   /** Absent refuses challenged authentication while Turnstile is enforced. */
   verifyHumanChallenge?: HumanChallengeVerifier;

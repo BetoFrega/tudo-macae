@@ -20,7 +20,7 @@ test("content reported for child abuse outlives its owner's deletion, for as lon
   const items = Array.from({ length: 100 }, (_, n) => ({ id: `item-${n}`, name: "界".repeat(100), description: "界".repeat(1000), visible: true, price: { mode: "on_request" } }));
   const sourced = items.map(item => ({ ...item, source: { url: `https://example.com/${"界".repeat(1900)}`, checkedAt: now } }));
   const longAds = Array.from({ length: 30 }, (_, n) => ({ ...ad, id: `long-${n}`, body: { ...ad.body, createdAt: now - 1 - n, text: "界".repeat(10_000), images: [{ id: "photo", path: `ads/long-${n}.png`, order: 0 }] } }));
-  await save(profile(), category("category"), subcategory, ad, { kind: "catalog", id: "profile", body: { enabled: true, revision: 1, items: sourced } });
+  await save(profile(), category("category"), subcategory, ad, { kind: "catalog", id: "profile", body: { revision: 1, items: sourced } });
   for (let start = 0; start < longAds.length; start += 4) await save(...longAds.slice(start, start + 4));
   const fraud = await report(target, "fraud");
   expect(await copies()).toEqual([]);
@@ -79,10 +79,10 @@ test("keeping content on the site spares the copy whenever the administrator cou
   await keep(target, swapped);
   expect(await isPhotoPreserved(database, "ads/first.png")).toBe(true);
 
-  const catalog = { kind: "catalog" as const, id: "profile", body: { enabled: true, revision: 1, items: [{ id: "item", name: "Oferta", description: "", visible: true, price: { mode: "on_request" } }] } };
+  const catalog = { kind: "catalog" as const, id: "profile", body: { revision: 1, items: [{ id: "item", name: "Oferta", description: "", visible: true, price: { mode: "on_request" } }] } };
   await save(catalog);
   const disabled = await report(content);
-  await save({ ...catalog, body: { ...catalog.body, enabled: false } });
+  await save({ ...catalog, body: { ...catalog.body, withdrawn: true } });
   expect((await queue()).changed).toBe(true);
   await keep(content, disabled);
   expect((await persistence.read("audit", disabled, "content_preserved"))?.body.expiresAt).toBe(now + 184 * day);

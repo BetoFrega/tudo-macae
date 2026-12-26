@@ -103,6 +103,16 @@ export interface PersistenceMetrics {
   /** The batch reached D1 and threw; it reports no rows. */
   failed?: boolean;
 }
+export interface IdentityDeletionCommand<T extends Json> {
+  profileId: string;
+  expectedVersion: number;
+  now: number;
+  intent: OperationIntent;
+  audit: IdentityDeletionAudit;
+  result: T;
+  correlationId?: string;
+  photoOperationId?: string;
+}
 export interface ClassifiedsPersistence {
   transferVersion(): Promise<number>;
   /** Coherent point reads, including absences; callback may repeat without effects. */
@@ -134,16 +144,7 @@ export interface ClassifiedsPersistence {
   /** Constant-size confirmation evidence; full associated contents are paged. */
   manifest(profileId: string, now: number): Promise<IdentityManifest>;
   /** Caller supplies the authorized, validated deletion intent/result. */
-  deleteIdentity<T extends Json>(input: {
-    profileId: string;
-    expectedVersion: number;
-    now: number;
-    intent: OperationIntent;
-    audit: IdentityDeletionAudit;
-    result: T;
-    correlationId?: string;
-    photoOperationId?: string;
-  }): Promise<{ value: T; replayed: boolean }>;
+  deleteIdentity<T extends Json>(input: IdentityDeletionCommand<T>): Promise<{ value: T; replayed: boolean }>;
 }
 export class PersistenceConflict extends Error {
   constructor() {

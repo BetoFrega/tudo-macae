@@ -1008,5 +1008,22 @@
     ],
     "probe": "packages/advertiser-identity/tests/administratorDigest.probe.ts",
     "remainingOperations": []
+  },
+  {
+    "id": "support-inbox",
+    "entry": "packages/support-inbox/index.ts",
+    "factory": "createSupportInbox",
+    "operations": [
+      "receive",
+      "report",
+      "list",
+      "read",
+      "countWaiting",
+      "reply",
+      "settle",
+      "delete"
+    ],
+    "probe": "packages/support-inbox/tests/supportInbox.probe.ts",
+    "remainingOperations": []
   }
 ]

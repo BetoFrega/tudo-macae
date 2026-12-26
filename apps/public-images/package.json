@@ -6,8 +6,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "cd ../.. && vitest run --config vitest.unit.config.mts apps/public-images/adapters && vitest run --config vitest.worker.config.mts apps/public-images/index.runtime.test.ts",
-    "build": "node deploy.mjs --dry-run --outdir dist",
-    "deploy": "node deploy.mjs"
+    "build": "wrangler deploy --dry-run --env production --outdir dist",
+    "deploy": "wrangler deploy --env production"
   },
   "dependencies": {
     "@tudomacae/public-image-delivery": "workspace:*"

@@ -1,6 +1,6 @@
 # Política de Privacidade
 
-**Revisão:** 1.3.0
+**Revisão:** 1.4.0
 
 **Em vigor desde:** a data de publicação desta revisão no site.
 
@@ -31,7 +31,7 @@ Nunca envie senha, código de verificação ou link de recuperação por esses c
 | Aviso sobre um Anúncio ou Negócio | Motivo e texto. No aviso anônimo, não ligamos o texto à sua conta | Analisar o conteúdo apontado | Legítimo interesse em manter o site seguro e correto |
 | Notificação de conteúdo criminoso ou ilícito | Sua identificação, seu contato, o conteúdo apontado e o motivo | Analisar a notificação, responder a você e cumprir a lei | Cumprimento de obrigação legal ou regulatória |
 | Decisão e contestação | Conteúdo atingido, medida, motivo, datas e o que você escrever ao contestar | Explicar a decisão, garantir a sua defesa e rever a medida | Cumprimento de obrigação legal e exercício regular de direitos |
-| Atendimento | O que você nos enviar num pedido | Responder ao seu pedido | Cumprimento de obrigação legal ou execução do serviço, conforme o pedido |
+| Atendimento | O que você nos enviar num pedido. Pelo WhatsApp, também o seu número, o nome do seu perfil no WhatsApp e as nossas respostas | Responder ao seu pedido | Cumprimento de obrigação legal ou execução do serviço, conforme o pedido |
 
 O cadastro não pede nome completo, CPF, CNPJ nem documentos. O pedido para assumir uma página pode pedir nome, CNPJ ou foto de documento.
 
@@ -41,7 +41,7 @@ O nome de apresentação, a descrição, a foto, as áreas de atuação e os con
 
 O e-mail de acesso nunca é publicado. Mas, se você escrever dados pessoais numa descrição ou foto pública, eles ficam visíveis.
 
-Quando você abre o WhatsApp ou outro link externo, passa a usar um serviço de terceiros, que segue a sua própria política. O Tudo Macaé não recebe as conversas que você tem com anunciantes fora do site. Se você escrever para o WhatsApp do Tudo Macaé, recebemos a sua mensagem e o seu número. Quando a mensagem confirma um pedido para assumir uma página, usamos os dois só na conferência e não os guardamos no site.
+Quando você abre o WhatsApp ou outro link externo, passa a usar um serviço de terceiros, que segue a sua própria política. O Tudo Macaé não recebe as conversas que você tem com anunciantes fora do site. Se você escrever para o WhatsApp do Tudo Macaé, guardamos no site o seu número, o nome do seu perfil, a conversa e as nossas respostas, para atender você. Só os administradores leem. A mensagem que confirma um pedido para assumir uma página é a exceção: usamos o número e o texto só na conferência e não os guardamos.
 
 ### Quando você denuncia um conteúdo
 
@@ -70,7 +70,7 @@ Usamos fornecedores para hospedar e operar o site. Cada um recebe só os dados n
 - **Cloudflare:** hospedagem, banco de dados de contas e Anúncios, envio de e-mails da conta, segurança e medição de visitas pelo Zaraz. O banco de contas fica no leste dos Estados Unidos.
 - **Google Cloud (Firebase):** partes antigas do serviço, que estão sendo desativadas. Os dados ficam nos Estados Unidos.
 - **PostHog:** análise de uso e de erros.
-- **Meta (WhatsApp):** entrega ao Tudo Macaé as mensagens que você envia ao nosso número. A Meta também trata esses dados segundo a política dela.
+- **Meta (WhatsApp):** entrega ao Tudo Macaé as mensagens que você envia ao nosso número e leva a você as nossas respostas. A Meta também trata esses dados segundo a política dela.
 
 Por isso, parte dos dados é tratada fora do Brasil, em fornecedores que se comprometem por contrato a protegê-los.
 
@@ -87,6 +87,7 @@ O Tudo Macaé não vende dados pessoais. Pedidos de autoridades são atendidos s
 | Pedidos de privacidade | 5 anos, para comprovar que o pedido foi atendido. |
 | Fotos enviadas no pedido para assumir uma página | Até 180 dias. |
 | Pedido pelo WhatsApp que não foi confirmado | Até 30 dias. |
+| Conversas pelo WhatsApp do Tudo Macaé | Até 90 dias depois da última mensagem. |
 | Avisos, notificações e contestações completos | Até 180 dias depois da última decisão. A exclusão pode levar mais 7 dias. |
 | Histórico mínimo da decisão sobre um conteúdo | Até 24 meses depois que a decisão deixar de ter efeito. |
 | Registro das ações dos administradores | 12 meses. |

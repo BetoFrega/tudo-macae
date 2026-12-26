@@ -41,12 +41,7 @@ export async function readAccountReminderFromBrowser(publication?: string): Prom
   return { text: reminder.text, label: reminder.label, href: reminder.href };
 }
 
-type EmailVerificationState = {
-  uid: string; email: string; emailVerified: boolean; nextSendAt: number; destination: string;
-  pendingEmail?: string; error?: string;
-};
-
-function isEmailVerificationState(state: Record<string, unknown>): state is Record<string, unknown> & EmailVerificationState {
+function isEmailVerificationState(state: Record<string, unknown>): state is Record<string, unknown> & NonNullable<EmailVerificationValue> {
   return typeof state.uid === "string"
     && typeof state.email === "string"
     && typeof state.emailVerified === "boolean"

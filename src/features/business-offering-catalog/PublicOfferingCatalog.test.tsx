@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import posthog from "@/integrations/analytics/posthog";
 import { PublicOfferingCatalog } from "./PublicOfferingCatalog";
@@ -15,9 +15,9 @@ test("revocation clears a mounted section within the polling interval without re
   const fetcher = vi.fn(async () => new Response("null", { status: 404 }));
   vi.stubGlobal("fetch", fetcher);
   const initial = { items: [{ id: "a", name: "Consulta", description: "Descrição", price: { mode: "on_request" as const } }] };
-  const { rerender } = render(<PublicOfferingCatalog businessId="business" initial={initial} />);
+  const { rerender } = render(<PublicOfferingCatalog businessId="business" pagePath="/negocio/business" initial={initial} />);
   expect(screen.getByRole("heading", { name: "Consulta" })).toBeVisible();
-  rerender(<PublicOfferingCatalog businessId="business" initial={initial} />);
+  rerender(<PublicOfferingCatalog businessId="business" pagePath="/negocio/business" initial={initial} />);
   expect(posthog.capture).toHaveBeenCalledTimes(1);
   screen.getByRole("link", { name: "Link direto para o catálogo" }).focus();
   await act(async () => {
@@ -41,7 +41,7 @@ test("hidden tabs stop polling and verify when visible again", async () => {
   const original = Object.getOwnPropertyDescriptor(document, "hidden");
   Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
   try {
-    render(<PublicOfferingCatalog businessId="business" initial={{ items: [] }} />);
+    render(<PublicOfferingCatalog businessId="business" pagePath="/negocio/business" initial={{ items: [] }} />);
     hidden = true;
     await act(async () => {
       document.dispatchEvent(new Event("visibilitychange"));
@@ -75,7 +75,7 @@ test.each(["success", "failure"])("a stale %s cannot overwrite a newer revocatio
   Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
   const initial = { items: [{ id: "a", name: "Consulta", description: "", price: { mode: "on_request" as const } }] };
   try {
-    render(<PublicOfferingCatalog businessId="business" initial={initial} />);
+    render(<PublicOfferingCatalog businessId="business" pagePath="/negocio/business" initial={initial} />);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(15000);
     });
@@ -98,4 +98,32 @@ test.each(["success", "failure"])("a stale %s cannot overwrite a newer revocatio
     if (original) Object.defineProperty(document, "hidden", original);
     else Reflect.deleteProperty(document, "hidden");
   }
+});
+
+test("a visitor picks items, reviews the message and opens the Business's WhatsApp with it (TDM-014 v1)", () => {
+  const initial = { items: [{ id: "a", name: "Bolo", description: "", price: { mode: "fixed" as const, cents: 4500 } }] };
+  render(<PublicOfferingCatalog businessId="business" pagePath="/negocio/business" whatsapp="22999990000" initial={initial} />);
+  expect(screen.queryByRole("button", { name: "Ver mensagem" })).not.toBeInTheDocument();
+  const add = screen.getByRole("button", { name: "Adicionar um: Bolo" });
+  fireEvent.click(add);
+  fireEvent.click(add);
+  fireEvent.click(screen.getByRole("button", { name: "Ver mensagem" }));
+  expect(screen.getByRole("heading", { name: "Sua mensagem" })).toHaveFocus();
+  fireEvent.change(screen.getByLabelText("Observação (opcional)"), { target: { value: "sábado" } });
+  const link = screen.getByRole("link", { name: "Enviar pelo WhatsApp" });
+  const url = new URL(link.getAttribute("href")!);
+  expect(url.origin + url.pathname).toBe("https://wa.me/5522999990000");
+  expect(url.searchParams.get("text")).toContain("2x Bolo");
+  expect(url.searchParams.get("text")).toContain("Observação: sábado");
+  fireEvent.click(link);
+  expect(posthog.capture).toHaveBeenCalledWith("business_offering_interest_sent", { source: "business_page" });
+  fireEvent.click(screen.getByRole("button", { name: "Tirar um: Bolo" }));
+  fireEvent.click(screen.getByRole("button", { name: "Tirar um: Bolo" }));
+  expect(screen.queryByRole("link", { name: "Enviar pelo WhatsApp" })).not.toBeInTheDocument();
+});
+
+test("a Business without WhatsApp only lists its items", () => {
+  const initial = { items: [{ id: "a", name: "Bolo", description: "", price: { mode: "on_request" as const } }] };
+  render(<PublicOfferingCatalog businessId="business" pagePath="/negocio/business" initial={initial} />);
+  expect(screen.queryByRole("button", { name: "Adicionar um: Bolo" })).not.toBeInTheDocument();
 });

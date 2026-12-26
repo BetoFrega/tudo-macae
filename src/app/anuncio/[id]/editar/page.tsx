@@ -3,7 +3,7 @@ import { notFound, redirect, unauthorized } from "next/navigation";
 import { Suspense } from "react";
 import { AdOperationError } from "@tudomacae/ads/operationError";
 import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
-import { Loading } from "@/components/ui/loading";
+import { PageLoading } from "@/components/ui/loading";
 import { getAdForEdit } from "@/features/ads/actions/getAd";
 import AdForm from "@/features/ads/components/AdForm";
 import { AdFormProvider } from "@/features/ads/contexts/AdFormContext";
@@ -23,7 +23,7 @@ interface EditAdPageProps {
 export default async function EditAdPage({ params }: EditAdPageProps) {
   return (
     <main className="container mx-auto px-4 py-8">
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<PageLoading />}>
         <Content params={params} />
       </Suspense>
     </main>

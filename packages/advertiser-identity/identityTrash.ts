@@ -25,7 +25,10 @@ export interface IdentityTrashStore {
    */
   change(id: string, decide: (snapshot: IdentityTrashSnapshot) => IdentityTrashChange | null): Promise<void>;
 }
-/** The identity's trash state after the operation, the ads whose status it changed and the Áreas whose listings change with it. */
+/**
+ * The identity's trash state after the operation and what its pages depend on: every ad of the identity, also when
+ * nothing changed, so a retry repairs what an interrupted call left stale, and the Áreas that list it.
+ */
 export interface IdentityTrashResult { profileId: string; trashedAt: number | null; purgeAt: number | null; ads: string[]; activityAreas: ActivityArea[] }
 
 export function identityTrashPurgeAt(trashedAt: number) {
@@ -60,14 +63,11 @@ export function createAdvertiserIdentityTrash(dependencies: { store: IdentityTra
   async function run(input: unknown, decide: (profile: AdvertiserProfileData, ads: TrashableAd[]) => IdentityTrashChange | null) {
     const value = actorInput.parse(input);
     let outcome: IdentityTrashResult | undefined;
-    // Every decision may be applied, in whole or in part, so the result reports each ad any of them changed.
-    const changed = new Set<string>();
     await dependencies.store.change(value.id, (snapshot) => {
       const profile = ownProfile(snapshot, value.actorId);
       const change = decide(profile, snapshot.ads);
-      for (const ad of change?.ads ?? []) changed.add(ad.id);
       const trashedAt = change ? change.trashedAt : profile.trashedAt ?? null;
-      outcome = { profileId: profile.id, trashedAt, purgeAt: trashedAt === null ? null : identityTrashPurgeAt(trashedAt), ads: [...changed], activityAreas: profile.activityAreas ?? [] };
+      outcome = { profileId: profile.id, trashedAt, purgeAt: trashedAt === null ? null : identityTrashPurgeAt(trashedAt), ads: snapshot.ads.map(ad => ad.id), activityAreas: profile.activityAreas ?? [] };
       return change;
     });
     return outcome!;

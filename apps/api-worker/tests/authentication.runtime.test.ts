@@ -18,6 +18,7 @@ import "./authenticationRuntimeEditorialImageTests";
 import "./authenticationRuntimeMcpTests";
 import "./authenticationRuntimeSyntheticJourneyTests";
 import "./authenticationRuntimeWhatsappTests";
+import "./authenticationRuntimeSupportInboxTests";
 import "./authenticationRuntimeRoundTripTests";
 
 registerAuthenticationRuntime();

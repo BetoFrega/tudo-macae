@@ -2,12 +2,14 @@ import Link from "next/link";
 import { forbidden, unauthorized } from "next/navigation";
 import { Suspense } from "react";
 import { AreaNavigation } from "@/components/ui/area-navigation";
-import { Loading } from "@/components/ui/loading";
+import { PageLoading } from "@/components/ui/loading";
 import { PendingClaimCount } from "@/features/business-claim/PendingClaimCount";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { OpenReportCount } from "@/features/content-report/OpenReportCount";
 import { countOpenReports } from "@/features/content-report/openReports";
 import { contentReportsVisible } from "@/integrations/advertiser-identity/contentReportVisibility";
+import { WaitingConversationCount } from "@/features/support-inbox/WaitingConversationCount";
+import { supportInboxAvailable } from "@/features/support-inbox/supportInbox";
 import { contentModerationVisible } from "@/integrations/advertiser-identity/contentModerationVisibility";
 
 const adminNavigationItems = [
@@ -28,6 +30,11 @@ const reportsNavigationItem = {
   badge: <Suspense fallback={null}><OpenReportCount /></Suspense>,
 };
 const historyNavigationItem = { href: "/admin/historico", label: "Histórico" };
+const messagesNavigationItem = {
+  href: "/admin/mensagens",
+  label: "Mensagens",
+  badge: <Suspense fallback={null}><WaitingConversationCount /></Suspense>,
+};
 
 export default function AdminLayout({
   children,
@@ -35,7 +42,7 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense fallback={<PageLoading />}>
       <AdminLayoutContent>{children}</AdminLayoutContent>
     </Suspense>
   );
@@ -54,8 +61,8 @@ export async function AdminLayoutContent({ children }: { children: React.ReactNo
   const user = await getCurrentUser();
   if (!user) return unauthorized();
   if (!user.isAdmin) return forbidden();
-  const [history, reports] = await Promise.all([contentModerationVisible(), contentReportsVisible()]);
-  const items = [...adminNavigationItems, ...(history ? [historyNavigationItem] : [])];
+  const [history, messages, reports] = await Promise.all([contentModerationVisible(), supportInboxAvailable(), contentReportsVisible()]);
+  const items = [...(messages ? [messagesNavigationItem] : []), ...adminNavigationItems, ...(history ? [historyNavigationItem] : [])];
 
   return (
     <div className="@container">

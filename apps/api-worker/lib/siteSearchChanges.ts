@@ -9,6 +9,7 @@ import { z } from "zod";
 import { createClassifiedsCapabilities } from "./classifiedsCapabilities";
 import { createClassifiedsAdStores } from "./db/classifiedsAds";
 import { eventOrigin } from "./eventOrigin";
+import { movedPagesOf } from "./movedPages";
 
 // The writer's request id follows the change, so a write can be traced to its index update.
 const correlationId = z.string().min(1).max(128).optional();
@@ -37,9 +38,9 @@ const businessOperations = new Set<ClassifiedsWriteOperation>([
 const adOperations = new Set<ClassifiedsWriteOperation>([
   "ads.create", "ads.update", "ads.status", "ads.delete", "publications.publish", "publications.delete", "publications.photos",
 ]);
-// Renaming or retiring a Category changes every page labelled with it. Identity deletion, trash and
-// restore change a Business with all its Ads; rebuilding finds them all without listing them first.
-const taxonomyOperations = new Set<ClassifiedsWriteOperation>(["profiles.identity.delete", "profiles.trash", "profiles.restore",
+// Renaming or retiring a Category changes every page labelled with it. Identity deletion
+// leaves no Ads to list; a rebuild drops every page without an entity.
+const rebuildOperations = new Set<ClassifiedsWriteOperation>(["profiles.identity.delete",
   "categories.create", "categories.update", "categories.delete", "categories.seed",
   "subcategories.create", "subcategories.update", "subcategories.delete",
 ]);
@@ -55,16 +56,9 @@ function namedIds(input: unknown, result: unknown) {
 
 /** The search pages a committed write may have changed; reading each one's current state decides what happens to it. */
 export function searchChangesOf(operation: ClassifiedsWriteOperation, input: unknown, result: unknown): SiteSearchChange[] {
-  if (taxonomyOperations.has(operation)) return [{ kind: "all" }];
-  if (operation === "reports.submitIdentified") {
-    const { hidden } = result as { hidden: unknown };
-    return hidden ? searchChangesOf("moderation.hide", input, hidden) : [];
-  }
-  if (operation === "moderation.hide" || operation === "moderation.restore") {
-    const target = z.object({ kind: z.enum(["business", "ad"]), id: z.string() }).parse(result);
-    // A Negócio takes all its Ads with it, as in the trash.
-    return target.kind === "ad" ? [{ kind: "ad", id: target.id }] : [{ kind: "all" }];
-  }
+  if (rebuildOperations.has(operation)) return [{ kind: "all" }];
+  const moved = movedPagesOf(operation)?.parse(result);
+  if (moved) return [...(moved.profileId ? [{ kind: "business" as const, id: moved.profileId }] : []), ...moved.ads.map(id => ({ kind: "ad" as const, id }))];
   const kind = businessOperations.has(operation) ? "business" : adOperations.has(operation) ? "ad" : undefined;
   return kind ? namedIds(input, result).map(id => ({ kind, id })) : [];
 }

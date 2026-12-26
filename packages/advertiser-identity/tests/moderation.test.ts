@@ -77,15 +77,6 @@ test("a closed release refuses new hides, while hidden content is still reviewed
   expect(state.target).not.toHaveProperty("moderation");
 });
 
-test("nothing is decided when the Negócio's ads cannot be read", async () => {
-  const { state, dependencies } = moderationFixture();
-  dependencies.store.adsOf = async () => {
-    throw new Error("D1 unavailable");
-  };
-  await expect(createModeration(dependencies).hide(admin, { ...business, rule: "misleading", reason: "Golpe" })).rejects.toThrow("D1 unavailable");
-  expect(state.audits).toEqual([]);
-});
-
 test("a later hide of the Negócio without notice leaves unanswered no request the owner could make", async () => {
   const { state, dependencies } = moderationFixture();
   const moderation = createModeration(dependencies);

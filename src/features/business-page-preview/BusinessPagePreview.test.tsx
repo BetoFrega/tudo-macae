@@ -105,7 +105,7 @@ test("a photo in preparation holds the way to the publication", async () => {
   expect(window.localStorage.getItem("tudo-macae:page-draft:v1:novo")).toContain("data:image/jpeg");
 });
 
-test("the draft expires in a tab left open", async () => {
+test("the draft expires in a tab left open (TDM-052 v1)", async () => {
   const eraseLater = vi.spyOn(globalThis, "setInterval");
   open();
   await answerOnlyTheName();

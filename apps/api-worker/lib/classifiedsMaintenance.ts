@@ -1,13 +1,8 @@
 import { classifiedsFailureCause } from "../diagnostics";
-import type { BusinessInvitationStage } from "@tudomacae/advertiser-identity/businessInvitation";
 import type { WorkerDependencies } from "./workerDependencies";
-import { businessInvitationRemindersReleased, businessInvitationsReleased } from "./businessClaimRelease";
 import { purgeWhatsappClaimRequests } from "./db/classifiedsWhatsappClaims";
 import { purgeTrashedIdentities } from "./identityTrashPurge";
 import { eventOrigin } from "./eventOrigin";
-
-/** Invitations per hourly run; a small batch keeps a new sender's volume gradual. */
-const businessInvitationsPerRun = 10;
 
 function maintenanceEvent(env: Env, event: string, operationId: string) {
   return { event, ...eventOrigin(env), operationId };
@@ -51,20 +46,6 @@ function exportSupplySnapshot(dependencies: WorkerDependencies, env: Env, operat
   return runTask(env, "classifieds.supply.snapshot", operationId, async () => {
     const result = await snapshot(env)?.run(now);
     return result?.written ? result : undefined;
-  });
-}
-
-/** Sends the next batch of one invitation stage while its release flags are on. */
-function sendBusinessInvitationStage(dependencies: WorkerDependencies, env: Env, operationId: string, stage: BusinessInvitationStage) {
-  const invitations = dependencies.classifiedsBusinessInvitations;
-  if (!invitations) return;
-  const [event, released] = stage === "invitation"
-    ? ["classifieds.business_invitations.send", businessInvitationsReleased] as const
-    : ["classifieds.business_invitations.remind", businessInvitationRemindersReleased] as const;
-  return runTask(env, event, operationId, async () => {
-    if (!(await released(env.FLAGS))) return undefined;
-    const result = await invitations(env).sendDue(businessInvitationsPerRun, stage);
-    return result.sent || result.retrying || result.failed || result.skipped ? { ...result } : undefined;
   });
 }
 
@@ -114,7 +95,7 @@ function purgeWhatsappClaims(dependencies: WorkerDependencies, env: Env, operati
 /** One hourly trigger runs every task under one operation id; a failure in one never skips the others. */
 export async function runClassifiedsMaintenance(dependencies: WorkerDependencies, env: Env, now: number) {
   const operationId = crypto.randomUUID();
-  const failure = (await Promise.allSettled([sweepPhotos(dependencies, env, operationId), expireAudits(dependencies, env, operationId, now), exportSupplySnapshot(dependencies, env, operationId, now), sendBusinessInvitationStage(dependencies, env, operationId, "invitation"), sendBusinessInvitationStage(dependencies, env, operationId, "reminder"), sendBusinessClaimReminders(dependencies, env, operationId, now), sendAdministratorDigest(dependencies, env, operationId, now), purgeTrash(dependencies, env, operationId, now), purgeWhatsappClaims(dependencies, env, operationId, now)]))
+  const failure = (await Promise.allSettled([sweepPhotos(dependencies, env, operationId), expireAudits(dependencies, env, operationId, now), exportSupplySnapshot(dependencies, env, operationId, now), sendBusinessClaimReminders(dependencies, env, operationId, now), sendAdministratorDigest(dependencies, env, operationId, now), purgeTrash(dependencies, env, operationId, now), purgeWhatsappClaims(dependencies, env, operationId, now)]))
     .find(result => result.status === "rejected");
   if (failure) throw failure.reason;
 }

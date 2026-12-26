@@ -7,7 +7,7 @@ import { createClassifiedsIdentityTrashOperations } from "./db/classifiedsIdenti
 import { createClassifiedsOfferings } from "./classifiedsOfferings";
 import { createClassifiedsBusinessClaims } from "./classifiedsBusinessClaims";
 import { createClassifiedsWhatsappClaims } from "./classifiedsWhatsappClaims";
-import { createClassifiedsBusinessInvitationStore } from "./db/classifiedsBusinessInvitations";
+import { unsubscribeFromBusinessInvitations } from "./db/classifiedsBusinessInvitations";
 import type { BusinessClaimMail } from "./businessClaimMail";
 import { createBusinessClaimNotifier } from "./businessClaimNotifier";
 import { createClassifiedsModeration, createModerationNotifier, notifyingIdentityDeletion, type ModerationAccounts, type PurgeCachedPhotos } from "./classifiedsModeration";
@@ -277,7 +277,7 @@ export function createClassifiedsCapabilities(dependencies: {
     async write(operation: ClassifiedsWriteOperation, input: unknown) {
       // The unsubscribe token is the recipient's only credential; it can do nothing but stop invitations.
       if (operation === "invitations.unsubscribe")
-        return { unsubscribed: await createClassifiedsBusinessInvitationStore(persistence).unsubscribe(unsubscribeInput.parse(input).token, now()) };
+        return { unsubscribed: await unsubscribeFromBusinessInvitations(persistence, unsubscribeInput.parse(input).token, now()) };
       authenticated();
       if (isAdOperation(operation)) return ads.write(operation, input);
       if (operation.startsWith("offerings.")) return offerings.write(operation, input, authenticated());

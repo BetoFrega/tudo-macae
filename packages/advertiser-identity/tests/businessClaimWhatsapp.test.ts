@@ -82,7 +82,7 @@ describe("confirming with the published WhatsApp", () => {
     expect(page.ledger().claims).toEqual([]);
   });
 
-  test("a message from the published number transfers the page once, with its place in the claim history", async () => {
+  test("a message from the published number transfers the page once, with its place in the claim history (TDM-006 v1, TDM-070 v1)", async () => {
     const page = fixture();
     const message = messageOf(await page.start(owner, "start-1"));
 

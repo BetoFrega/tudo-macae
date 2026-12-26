@@ -95,10 +95,12 @@ test("visitante busca um negócio e encontra o contato", async ({ page }) => {
   const search = page.getByRole("searchbox").filter({ visible: true }).first();
   await search.fill("pizzaria");
   await search.press("Enter");
-  const result = page.locator("main [aria-labelledby='site-search-results-title'] a[href^='/negocio/']").filter({ visible: true }).first();
   const started = Date.now();
-  await expect(result).toBeVisible({ timeout: 30_000 });
+  // The home shows Businesses before any search, so only the heading says these are the search results.
+  await expect(page.getByRole("heading", { name: /negócios? para “pizzaria”/u })).toBeVisible({ timeout: 30_000 });
   test.info().annotations.push({ type: "busca (ms)", description: String(Date.now() - started) });
+  const result = page.locator("main [data-mural-plate] a[href^='/negocio/']").filter({ visible: true }).first();
+  await expect(result).toBeVisible();
   await shot(page, "visitante-02-resultados");
   await click(result);
   await expect(page).toHaveURL(/\/negocio\//u);

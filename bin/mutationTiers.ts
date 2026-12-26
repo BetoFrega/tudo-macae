@@ -93,6 +93,7 @@ export const unitMutationTierByName = {
       "src/features/authentication/actions/getCurrentUser.ts",
       "src/features/authentication/readBrowserSession.ts",
       "src/features/authentication/passwordLoginRequest.ts",
+      "src/features/authentication/reportBrowserFailure.ts",
     ],
     tests: [
       "src/**/*.test.{ts,tsx}",

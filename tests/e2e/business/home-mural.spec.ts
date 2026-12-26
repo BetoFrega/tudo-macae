@@ -8,6 +8,7 @@ import { expect, test } from "../_helpers/fixtures";
 import { StoreCategoriesPage } from "../_helpers/categories/POMs/StoreCategoriesPage";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { setLocalFlag } from "../_helpers/flagship";
+import { scriptReply } from "../_helpers/siteSearch";
 
 test.skip(e2eRenderer() !== "vinext", "The home-mural flag is read only through the web Worker's Flagship binding.");
 test.use({ viewport: { width: 390, height: 844 } });
@@ -55,13 +56,14 @@ test("quem trabalha em Macaé entra no mural pelo espaço vazio e um morador enc
       const plate = mural.getByRole("link", { name: businessName, exact: true });
       const status = mural.getByRole("status");
 
-      await test.step("a busca sem resultado leva a um tipo próximo e o foco vai para o resultado", async () => {
+      await test.step("a busca sem resultado e sem tipo próximo leva aos tipos com mais negócios e o foco vai para o resultado", async () => {
         await visit.goto(`/?categoria=${category.id}`);
         await expect(plate).toBeInViewport();
         await waitForHydration(field);
         await field.pressSequentially("chuveiro");
-        await expect(status).toHaveText("Nenhum negócio encontrado. Veja tipos próximos.");
+        await expect(status).toHaveText("Nenhum negócio encontrado. Veja outros tipos de negócio.");
         await expect(visit).toHaveURL(new RegExp(`busca=chuveiro&categoria=${category.id}$`, "u"));
+        await expect(mural.getByRole("heading", { name: "Tipos com mais negócios", exact: true })).toBeVisible();
         await click(mural.getByRole("link", { name: new RegExp(`${subcategory.name}.*${businessName}`, "u") }));
         await expect(mural.getByRole("heading", { name: `1 negócio em ${subcategory.name}` })).toBeFocused();
         await expect(field).toHaveValue("");
@@ -79,6 +81,17 @@ test("quem trabalha em Macaé entra no mural pelo espaço vazio e um morador enc
         await expect(field).toHaveValue("");
         await expect(plate).toBeVisible();
         await expectEnlargedTextFits(visit, [320, 390]);
+      });
+
+      await test.step("a busca que um tipo resolve oferece esse tipo como próximo", async () => {
+        const need = `dor${makeRandomString()}`;
+        await scriptReply(need, { status: 200, body: { type: `${category.id}:${subcategory.id}` } });
+        await visit.goto(`/?busca=${need}`);
+        await expect(mural.getByRole("heading", { name: "Tipos próximos", exact: true })).toBeVisible();
+        await waitForHydration(field);
+        await click(mural.getByRole("link", { name: new RegExp(`${subcategory.name}.*${businessName}`, "u") }));
+        await expect(visit).toHaveURL(new RegExp(`categoria=${category.id}&subcategoria=${subcategory.id}$`, "u"));
+        await expect(mural.getByRole("heading", { name: `1 negócio em ${subcategory.name}` })).toBeFocused();
       });
 
       await test.step("o menu de classificados chega à lista completa de categorias", async () => {

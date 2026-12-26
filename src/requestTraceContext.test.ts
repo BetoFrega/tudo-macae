@@ -17,7 +17,7 @@ test("keeps the request's correlation and a trace ID across async work without r
   const rootId = "8f1e2d3c4b5a6978-GRU";
   const extracted = propagation.extract(ROOT_CONTEXT, { "x-www-request-id": rootId });
   await context.with(extracted, () => trace.getTracer("test").startActiveSpan("request", async (span) => {
-    await new Promise(resolve => setTimeout(resolve, 0));
+    await Promise.resolve();
     expect(context.active().getValue(requestCorrelationContextKey)).toBe(rootId);
     expect(trace.getSpanContext(context.active())?.traceId).toMatch(/^(?!0{32})[a-f\d]{32}$/u);
     expect(span.isRecording()).toBe(false);

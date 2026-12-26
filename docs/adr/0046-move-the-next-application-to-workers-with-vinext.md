@@ -69,8 +69,8 @@ these, and the router changes that they need ship first:
   between runtimes: until a journey's writers move, the Worker serves data a
   Cloud Run action changed until its `cacheLife` expires.
 - **Diagnostics.** `src/instrumentation.ts` and `src/requestTraceContext.ts`
-  recognize production through Node and Cloud Run variables (`NEXT_RUNTIME`,
-  `K_SERVICE`, `K_REVISION`). The Worker emits the signals, correlation and
+  register the request's correlation and trace identifiers in the Node runtime
+  (`NEXT_RUNTIME`), in every environment. The Worker emits the signals, correlation and
   release identity that [OBSERVABILITY.md](../../OBSERVABILITY.md) requires, and
   qualification reads them from the Worker's logs.
 - **Renderer boundaries.** RSC requests are routed by destination path

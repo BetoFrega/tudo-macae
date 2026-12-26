@@ -42,3 +42,16 @@ test("adding an item resets its form and moves focus to the success status", asy
   await waitFor(() => expect(screen.getByRole("status")).toHaveFocus());
   expect(screen.getByLabelText("Nome do item", { selector: "#new-name" })).toHaveValue("");
 });
+
+test.each([
+  ["a refused save", () => vi.mocked(changeOfferingCatalog).mockResolvedValue({ error: "Este catálogo mudou. Recarregue a página." }), "Este catálogo mudou. Recarregue a página."],
+  ["a save that never reaches the server", () => vi.mocked(changeOfferingCatalog).mockRejectedValue(new TypeError("Failed to fetch")), "Não foi possível salvar. Confira sua conexão e tente novamente."],
+])("%s keeps what was typed", async (_case, arrange, message) => {
+  arrange();
+  render(<OfferingCatalogManager businessId="business" initial={{ withdrawn: false, revision: 0, items: [] }} admin={false} />);
+  fireEvent.change(screen.getByLabelText("Nome do item"), { target: { value: "Consulta" } });
+  fireEvent.click(screen.getByRole("button", { name: "Adicionar item" }));
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(message));
+  await waitFor(() => expect(screen.getByRole("group", { name: "Itens do catálogo" })).toBeEnabled());
+  expect(screen.getByLabelText("Nome do item")).toHaveValue("Consulta");
+});

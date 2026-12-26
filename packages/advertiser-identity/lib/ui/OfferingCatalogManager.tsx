@@ -1,6 +1,6 @@
 "use client";
 import { useIdentityIntegrations, useOfferingCommands } from "./context";
-import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { ChevronRight } from "lucide-react";
 import { Button } from "@tudomacae/react-primitives/button";
 import { offeringPriceLabel } from "../../offeringPresentation";
@@ -40,11 +40,15 @@ export function OfferingCatalogManager({ businessId, initial, admin }: {
       capture("business_offering_management_entered", { source: admin ? "administration" : "account" });
     }
   }, [admin, capture]);
-  function submit(form: FormData) {
+  // A form `action` resets the fields after every attempt, erasing what a failed save must keep.
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
     setMessage("Salvando alterações…");
     setFieldErrors(null);
     startTransition(async () => {
-      const result = await changeOfferingCatalog(businessId, state.revision, form);
+      const result = await changeOfferingCatalog(businessId, state.revision, form)
+        .catch(() => ({ error: "Não foi possível salvar. Confira sua conexão e tente novamente." }));
       if ("state" in result) {
         if (state.items.length === 0 && result.state.items.length > 0)
           capture("business_offering_first_item_saved", { source: admin ? "administration" : "account" });
@@ -85,7 +89,7 @@ export function OfferingCatalogManager({ businessId, initial, admin }: {
         >
           <p className="max-w-xl font-medium">{state.withdrawn ? "Um administrador retirou este catálogo da página. Os itens continuam salvos." : "Catálogo visível na página do negócio."}</p>
           {admin && (
-            <form action={submit} className="shrink-0">
+            <form onSubmit={submit} className="shrink-0">
               <input type="hidden" name="operation" value="enablement" />
               <input type="hidden" name="enabled" value={String(state.withdrawn)} />
               <Button
@@ -139,7 +143,7 @@ export function OfferingCatalogManager({ businessId, initial, admin }: {
                   <p className="text-sm font-medium tabular-nums">{offeringPriceLabel(item.price)}</p>
                   <p className="text-sm">{item.visible ? "Marcado para exibição" : "Item oculto"}</p>
                 </div>
-                <form action={submit}>
+                <form onSubmit={submit}>
                   <input type="hidden" name="operation" value="visibility" />
                   <input type="hidden" name="itemId" value={item.id} />
                   <input type="hidden" name="visible" value={String(!item.visible)} />
@@ -177,7 +181,7 @@ export function OfferingCatalogManager({ businessId, initial, admin }: {
                     {item.name}
                   </span>
                 </summary>
-                <form action={submit} className="mt-4 grid gap-3">
+                <form onSubmit={submit} className="mt-4 grid gap-3">
                   <ItemFields item={item} admin={admin} errors={fieldErrors?.itemId === item.id ? fieldErrors.fields : {}} />
                   <Button
                     type="submit"
@@ -196,7 +200,7 @@ export function OfferingCatalogManager({ businessId, initial, admin }: {
         {state.items.length < 100 && (
           <form
             key={state.items.length}
-            action={submit}
+            onSubmit={submit}
             className="
               grid min-w-0 content-start gap-3 border-t pt-6
               lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8

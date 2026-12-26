@@ -111,7 +111,11 @@ function reportDelivery(origin: Origin, reason: DroppedReason | "invalid_signatu
 /** Applies each message to the request its code names; only the outcome is logged. */
 async function applyMessages(messages: ReturnType<typeof receivedMessages>["messages"], env: Env, origin: Origin, { accounts, persistence, recordOfferEvent, sendMail }: WebhookDependencies) {
   // With the release off a delivery is acknowledged and dropped, so turning it on later replays nothing. A failed evaluation is ours: Meta must deliver again.
-  if (!messages.length || !await flagReleasedOrFailed(env.FLAGS, businessClaimWhatsappFlag)) return;
+  if (!messages.length) return;
+  if (!await flagReleasedOrFailed(env.FLAGS, businessClaimWhatsappFlag)) {
+    console.info(JSON.stringify({ event: "business_claim_whatsapp_message", ...origin, outcome: "release_off" }));
+    return;
+  }
   if (!persistence) throw new Error("Classifieds persistence is not configured");
   const claims = composeWhatsappClaims({
     persistence, now: Date.now, newId: randomUUID, record: recordOfferEvent, claimant: uid => readClaimant(accounts, uid),

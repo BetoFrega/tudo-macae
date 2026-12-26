@@ -49,8 +49,8 @@ test("one hourly run clears a backlog larger than its batch", async () => {
 
 /** One signed delivery and the failures it reported. */
 async function deliverWhatsapp(env: object, payload: string, secret = "secret") {
-  const failures: Array<Record<string, unknown>> = [];
-  const spies = (["warn", "error"] as const).map(level => vi.spyOn(console, level).mockImplementation(line => void failures.push(JSON.parse(String(line)))));
+  const lines: Array<Record<string, unknown>> = [];
+  const spies = (["info", "warn", "error"] as const).map(level => vi.spyOn(console, level).mockImplementation(line => void lines.push(JSON.parse(String(line)))));
   const signature = `sha256=${createHmac("sha256", secret).update(payload).digest("hex")}`;
   const response = await serveWhatsappWebhook(new Request("https://api.test/api/whatsapp/webhook", { method: "POST", body: payload, headers: { "x-hub-signature-256": signature, "x-request-id": "request" } }), env as Env, {
     correlationId: "edge",
@@ -60,7 +60,7 @@ async function deliverWhatsapp(env: object, payload: string, secret = "secret") 
     } }) as ReturnType<typeof createClassifiedsPersistence>,
   });
   for (const spy of spies) spy.mockRestore();
-  return { status: response.status, reasons: failures.map(({ event, reason }) => [event, reason]), log: JSON.stringify(failures) };
+  return { status: response.status, reasons: lines.map(({ event, reason, outcome }) => [event, reason ?? outcome]), log: JSON.stringify(lines) };
 }
 const whatsappSettings = { WHATSAPP_APP_SECRET: "secret", WHATSAPP_VERIFY_TOKEN: "token", WHATSAPP_PHONE_NUMBER_ID: "1", WHATSAPP_RECEIVER_NUMBER: "552231880088" };
 const whatsappFlag = (value: boolean) => ({ FLAGS: { getBooleanDetails: async () => ({ value }) } });
@@ -71,7 +71,9 @@ test("the webhook does not exist without its settings and drops deliveries while
   const payload = whatsappPayload({ metadata: { phone_number_id: "1" }, messages: [codeMessage] });
 
   expect((await deliverWhatsapp({ ...whatsappSettings, WHATSAPP_APP_SECRET: undefined, ...whatsappFlag(true) }, payload)).status).toBe(404);
-  expect(await deliverWhatsapp({ ...whatsappSettings, ...whatsappFlag(false) }, payload)).toMatchObject({ status: 200, reasons: [] });
+  const dropped = await deliverWhatsapp({ ...whatsappSettings, ...whatsappFlag(false) }, payload);
+  expect(dropped).toMatchObject({ status: 200, reasons: [["business_claim_whatsapp_message", "release_off"]] });
+  expect(dropped.log).not.toMatch(/5522999999999|TM-/u);
   const failed = await deliverWhatsapp({ ...whatsappSettings, ...whatsappFlag(true) }, payload);
   expect(failed).toMatchObject({ status: 503, reasons: [["business_claim_whatsapp_delivery", "failed"]] });
   expect(JSON.parse(failed.log)).toEqual([expect.objectContaining({ requestId: "request", correlationId: "edge", causeCode: "range_error" })]);
@@ -124,11 +126,12 @@ test("the support inbox reads its own release and stores nothing while it is off
   const env = (flags: object, token?: string) => ({ ...whatsappSettings, ...(token ? { WHATSAPP_ACCESS_TOKEN: token } : {}), ...flags });
   const inboxOnly = (value: boolean) => ({ FLAGS: { getBooleanDetails: async (flagKey: string) => ({ value: value && flagKey === "whatsapp-support-inbox" }) } });
 
+  const claimOff = ["business_claim_whatsapp_message", "release_off"];
   // `deliverWhatsapp` has no accounts database, so a delivery that reached it would fail.
-  expect(await deliverWhatsapp(env(inboxOnly(false), "token"), payload)).toMatchObject({ status: 200, reasons: [] });
-  expect(await deliverWhatsapp(env(inboxOnly(true)), payload)).toMatchObject({ status: 200, reasons: [] });
+  expect(await deliverWhatsapp(env(inboxOnly(false), "token"), payload)).toMatchObject({ status: 200, reasons: [claimOff] });
+  expect(await deliverWhatsapp(env(inboxOnly(true)), payload)).toMatchObject({ status: 200, reasons: [claimOff] });
   const stored = await deliverWhatsapp(env(inboxOnly(true), "token"), payload);
-  expect(stored).toMatchObject({ status: 503, reasons: [["business_claim_whatsapp_delivery", "failed"]] });
+  expect(stored).toMatchObject({ status: 503, reasons: [claimOff, ["business_claim_whatsapp_delivery", "failed"]] });
   expect(stored.log).not.toMatch(/Bom dia|5522999999999/u);
   const malformed = whatsappPayload({ metadata: { phone_number_id: "1" }, statuses: [{ status: "failed" }] });
   expect((await deliverWhatsapp(env(inboxOnly(true), "token"), malformed)).log).toContain("unrecognized_payload");

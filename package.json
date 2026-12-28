@@ -112,7 +112,7 @@
     "eslint-plugin-yml": "^3.10.1",
     "husky": "^9.1.7",
     "jsdom": "^31.3.0",
-    "lint-staged": "^17.7.0",
+    "lint-staged": "^17.7.1",
     "miniflare": "^5.20261216.0",
     "react-server-dom-webpack": "^19.3.1",
     "sharp": "0.35.6",

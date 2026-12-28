@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { createOfferEvents } from "../lib/offerEvents";
+import { actorOfferEvents, createOfferEvents, type OfferEvent } from "../lib/offerEvents";
 
 function harness(options: { projectToken?: string; respond?: () => Promise<Response> } = {}) {
   const requests: { url: string; body: unknown }[] = [];
@@ -44,6 +44,14 @@ test("marks events from admin or editor accounts for the internal-user filter", 
   record({ ...published, internalActor: true });
   await settled();
   expect(requests[0]!.body).toMatchObject({ properties: { ad_id: "ad-1", internal_actor: true } });
+});
+
+test("marks the daily production journey's accounts as internal, and no other member", () => {
+  const recorded: OfferEvent[] = [];
+  const member = { admin: false, editor: false };
+  actorOfferEvents({ ...member, email: "journey-1@tests.tudomacae.com.br" }, event => recorded.push(event))(published);
+  actorOfferEvents({ ...member, email: "pessoa@example.com" }, event => recorded.push(event))(published);
+  expect(recorded).toEqual([{ ...published, internalActor: true }, published]);
 });
 
 test("sends nothing without a PostHog project token", async () => {

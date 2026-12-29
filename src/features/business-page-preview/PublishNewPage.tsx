@@ -18,8 +18,7 @@ import { BusinessTypeField, ContactFields } from "./PublicationFields";
 import { photoSentElsewhere, usePhotoDelivery } from "./photoDelivery";
 import { reportPublicationFailure } from "./reportPublicationFailure";
 import { useLostFocus } from "./useLostFocus";
-import { usePublication, type NamedDraft, type TypeSuggestion } from "./usePublication";
-import { useSuggestedType } from "./useSuggestedType";
+import { usePublication, type NamedDraft } from "./usePublication";
 
 interface PublishNewPageProps {
   categories: ActivityAreaCategory[];
@@ -105,12 +104,15 @@ type PublicationFormProps = Pick<PublishNewPageProps, "categories"> & Pick<Retur
 
 function PublicationForm({ categories, draft, answersToPublish, publish }: PublicationFormProps) {
   const kept = keptContact(draft);
-  const suggested = useSuggestedType(`${draft.description ?? ""} ${draft.title}`.trim());
-  // What the person chose stands; until then the suggestion is the answer.
-  const [chosen, setArea] = useState<string>();
-  const area = chosen ?? suggested ?? "";
+  const [area, setArea] = useState("");
   const router = useRouter();
-  const existingBusiness = useExistingBusinessCheck({ title: draft.title, enabled: true, source: "page_preview" });
+  const existingBusiness = useExistingBusinessCheck({
+    title: draft.title,
+    enabled: true,
+    source: "page_preview",
+    // The name stays on this device until the person asks to publish.
+    checkWhileTyping: false,
+  });
   const [typed, setTyped] = useState<PageDraftContact>();
   const [problem, setProblem] = useState<Problem>();
   const [publishing, setPublishing] = useState(false);
@@ -148,8 +150,7 @@ function PublicationForm({ categories, draft, answersToPublish, publish }: Publi
       const ready = readyToPublish();
       // A name changed meanwhile has not been checked: the person sees it before publishing.
       if (!ready || ready.answers.title !== draft.title) return;
-      const suggestion: TypeSuggestion = !suggested ? "none" : area === suggested ? "accepted" : "changed";
-      await publish(ready.answers, publicationData(ready.answers, { area, contact: ready.contact }), suggestion);
+      await publish(ready.answers, publicationData(ready.answers, { area, contact: ready.contact }));
     }
     catch (error) {
       reportPublicationFailure(error, "create_page", { operationId: draft.id });
@@ -183,9 +184,8 @@ function PublicationForm({ categories, draft, answersToPublish, publish }: Publi
       <fieldset className="min-w-0 space-y-6" disabled={publishing}>
         <BusinessTypeField
           categories={categories}
-          suggested={suggested}
           area={area}
-          refused={problem === "area" && !area}
+          refused={problem === "area"}
           choose={(chosen) => {
             setArea(chosen);
             setProblem(undefined);

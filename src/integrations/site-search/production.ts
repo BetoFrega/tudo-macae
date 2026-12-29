@@ -30,7 +30,7 @@ function workerDependencies(request: SearchRequest, timeoutMs: number) {
 /** Records the outcome once, at the boundary that answers the visitor. */
 function logSiteSearch(
   record: Omit<SiteSearchRecord, "filter"> & { filter: SiteSearchRecord["filter"] | "business-type" },
-  route: "/" | "/busca" | "/crie-sua-pagina/publicar",
+  route: "/" | "/busca",
   { correlationId }: SearchRequest,
 ) {
   const severity = severityOf(record.outcome);
@@ -64,7 +64,6 @@ export async function findBusinessType(
   need: string,
   types: ReadonlyArray<{ id: string; name: string }>,
   request: SearchRequest,
-  route: "/" | "/crie-sua-pagina/publicar" = "/",
 ): Promise<string | undefined> {
   const startedAt = performance.now();
   const reply = await askBusinessType(workerDependencies(request, businessTypeTimeoutMs), need, types);
@@ -75,6 +74,6 @@ export async function findBusinessType(
     resultCount: type === undefined ? 0 : 1,
     durationMs: performance.now() - startedAt,
     ...(reply.status === "ok" && reply.providerDurationMs !== undefined ? { providerDurationMs: reply.providerDurationMs } : {}),
-  }, route, request);
+  }, "/", request);
   return type;
 }

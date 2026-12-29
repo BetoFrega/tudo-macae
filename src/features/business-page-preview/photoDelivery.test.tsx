@@ -30,7 +30,7 @@ async function publishWithSlowPhoto() {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubGlobal("navigator", Object.assign(Object.create(navigator) as Navigator, { locks: browserLocks() }));
-  vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(url.startsWith("/api/negocios/sem-dono") ? [] : { area: null })));
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json([])));
   mocks.create.mockResolvedValue({ success: true, profileId: "profile", revision: 1 });
   mocks.upload.mockImplementation(() => new Promise(resolve => answerUpload = resolve));
 });

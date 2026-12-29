@@ -12,7 +12,7 @@ vi.mock("@/features/advertiser-profile/actions/getAdvertiserProfile", () => ({ g
 vi.mock("@/features/advertiser-profile/actions/uploadProfilePhoto", () => ({ uploadProfilePhoto: mocks.upload }));
 
 const categories = [{ id: "food", name: "Comida", isActive: true, subcategories: [{ id: "cakes", name: "Bolos", isActive: true }] }];
-const site = { suggestion: null as string | null, ownerless: [] as object[] };
+const site = { ownerless: [] as object[] };
 const draftId = "11111111-1111-4111-8111-111111111111";
 
 function open(draft: Record<string, unknown>) {
@@ -23,23 +23,23 @@ const publish = () => userEvent.click(screen.getByRole("button", { name: "Public
 
 beforeEach(() => {
   vi.resetAllMocks();
-  Object.assign(site, { suggestion: null, ownerless: [] });
+  site.ownerless = [];
   window.localStorage.clear();
-  vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(url.startsWith("/api/negocios/sem-dono") ? site.ownerless : { area: site.suggestion })));
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json(site.ownerless)));
   mocks.create.mockResolvedValue({ success: true, profileId: "profile", revision: 1 });
 });
 
-test("offers the type found in what the person wrote, and publishes it unless they pick another (TDM-071 v1)", async () => {
-  site.suggestion = "food:cakes";
+test("sends nothing the person wrote until they ask to publish (TDM-051 v1)", async () => {
   open({ description: "Bolos caseiros" });
+  await userEvent.selectOptions(screen.getByLabelText("Que tipo de negócio é o seu?"), "Bolos");
+  // Longer than the pause after which the registration form reads the catalog.
+  await act(() => new Promise(resolve => setTimeout(resolve, 600)));
+  expect(fetch).not.toHaveBeenCalled();
 
-  expect(await screen.findByRole("radio", { name: "Bolos" })).toBeChecked();
-  expect(screen.getByText("Pelo que você escreveu, o cliente acharia você em:")).toBeVisible();
-  expect(screen.getByLabelText("Ou escolha outro tipo")).toHaveValue("");
   await publish();
 
-  expect((mocks.create.mock.calls[0]![0] as FormData).get("activityAreas")).toBe(JSON.stringify([{ categoryId: "food", subcategoryId: "cakes" }]));
-  expect(mocks.capture).toHaveBeenCalledWith("business_page_preview_published", { source_surface: "home", business_id: "profile", type_suggestion: "accepted" });
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(mocks.create).toHaveBeenCalledOnce();
 });
 
 test("publishes only after the person says an ownerless page with a similar name is not theirs (TDM-072 v1)", async () => {
@@ -57,17 +57,4 @@ test("publishes only after the person says an ownerless page with a similar name
   expect(screen.getByRole("button", { name: "Publicar minha página" })).toHaveFocus();
   await publish();
   expect(mocks.create).toHaveBeenCalledOnce();
-});
-
-test("drops the suggestion when another tab changes what it came from", async () => {
-  site.suggestion = "food:cakes";
-  open({ description: "Bolos caseiros" });
-  expect(await screen.findByRole("radio", { name: "Bolos" })).toBeChecked();
-
-  site.suggestion = null;
-  window.localStorage.setItem("tudo-macae:page-draft:v1:novo", JSON.stringify({ id: draftId, title: "Bolos da Ana", ready: true, description: "Fretes e mudanças" }));
-  act(() => void window.dispatchEvent(new StorageEvent("storage")));
-
-  expect(screen.queryByRole("radio")).not.toBeInTheDocument();
-  expect(screen.getByLabelText("Que tipo de negócio é o seu?")).toHaveValue("");
 });

@@ -31,7 +31,7 @@ const sent = (attempt: number) => Object.fromEntries(mocks.create.mock.calls[att
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(url.startsWith("/api/negocios/sem-dono") ? [] : { area: null })));
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json([])));
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   window.localStorage.clear();
   mocks.create.mockResolvedValue({ success: true, profileId: "profile", revision: 1 });
@@ -55,7 +55,7 @@ test("publishes what was written, asking only the type, and erases the draft", a
   expect(window.localStorage.getItem(draftKey)).toBeNull();
   expect(mocks.capture.mock.calls).toEqual([
     ["advertiser_profile_created", { contact_count: 1, has_new_photo: false, source_surface: "home", cta_variant: "page_preview" }],
-    ["business_page_preview_published", { source_surface: "home", business_id: "profile", type_suggestion: "none" }],
+    ["business_page_preview_published", { source_surface: "home", business_id: "profile" }],
   ]);
 });
 

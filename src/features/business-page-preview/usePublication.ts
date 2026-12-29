@@ -23,8 +23,6 @@ type CreatedPage = Pick<Published, "profileId" | "withEarlierAnswers">;
  * whose answer was lost, may have created the page, and a photo chosen there since must not be replaced.
  */
 const firstRevision = 1;
-/** What the person did with the type the site suggested, for the measurement. */
-export type TypeSuggestion = "accepted" | "changed" | "none";
 const photoNotSent = "A foto não foi enviada. Tente de novo.";
 const earlierAnswersNotice = "Ela foi publicada na tentativa anterior, com as respostas daquela hora. Abra para mudar o que for preciso.";
 
@@ -101,14 +99,14 @@ export function usePublication(surface: BusinessCreationSurface) {
   }
 
   /** The same publication answers in every tab that sent it; only the first one to record it reports it. */
-  function record(created: NamedDraft, page: CreatedPage, typeSuggestion: TypeSuggestion): Published {
+  function record(created: NamedDraft, page: CreatedPage): Published {
     const published = { ...page, revision: firstRevision, uploadId: crypto.randomUUID() };
     const kept = keptOf(created.id);
     if (!kept) return published;
     if (kept.published) return kept.published;
     // Only the photo is left to send: the other answers leave this browser with the publication.
     store.change({ published, description: undefined, contacts: undefined });
-    reportPublished(page.profileId, { surface, hasPhoto: Boolean(kept.photo), typeSuggestion });
+    reportPublished(page.profileId, { surface, hasPhoto: Boolean(kept.photo) });
     return published;
   }
 
@@ -119,7 +117,7 @@ export function usePublication(surface: BusinessCreationSurface) {
     return kept?.published ? undefined : kept;
   }
 
-  async function publish(sent: NamedDraft, form: FormData, typeSuggestion: TypeSuggestion) {
+  async function publish(sent: NamedDraft, form: FormData) {
     setHeld({ draft: sent });
     const page = await createPage(form).catch((error: unknown) => {
       setHeld(undefined);
@@ -127,7 +125,7 @@ export function usePublication(surface: BusinessCreationSurface) {
     });
     notifyAccountReminderChanged();
     // Recording tells the other tabs that the page exists; by then they must also see that its photo is on the way.
-    await whenPhotoDeliveryIsFree(sent.id, () => sendPhoto(sent, record(sent, page, typeSuggestion)));
+    await whenPhotoDeliveryIsFree(sent.id, () => sendPhoto(sent, record(sent, page)));
   }
 
   return { draft, answersToPublish, notice, publish, sendPhoto, finish };
@@ -140,11 +138,11 @@ async function createPage(form: FormData): Promise<CreatedPage> {
   throw new Error(`Unexpected refusal of a business: ${result.outcome}`);
 }
 
-function reportPublished(businessId: string, { surface, hasPhoto, typeSuggestion }: { surface: BusinessCreationSurface; hasPhoto: boolean; typeSuggestion: TypeSuggestion }) {
+function reportPublished(businessId: string, { surface, hasPhoto }: { surface: BusinessCreationSurface; hasPhoto: boolean }) {
   // The same event as the registration form, so that both ways of registering are counted together.
   posthog.capture("advertiser_profile_created", { contact_count: 1, has_new_photo: hasPhoto, source_surface: surface, cta_variant: "page_preview" });
   const event = businessPagePreviewEvent({ source: surface, step: "published", businessId });
-  posthog.capture(event.name, { ...event.properties, type_suggestion: typeSuggestion });
+  posthog.capture(event.name, event.properties);
 }
 
 type PhotoDelivery = { outcome: "sent" } | { outcome: "nothing_to_send" } | { outcome: "retry" | "refused" | "page_changed"; reason: string };

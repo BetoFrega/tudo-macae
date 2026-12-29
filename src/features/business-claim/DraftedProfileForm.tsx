@@ -4,7 +4,7 @@ import posthog from "@/integrations/analytics/posthog";
 import { useRef, useState, type ComponentProps, type RefObject } from "react";
 import { businessClaimPreviewEvent } from "@tudomacae/advertiser-identity/businessAnalytics";
 import AdvertiserProfileForm from "@/features/advertiser-profile/components/AdvertiserProfileForm";
-import { DiscardDraft } from "./PageDraftForm";
+import { discardChangesDescription, DiscardDraft } from "./PageDraftForm";
 import { discardSentDraft, saveSentDraft, type PageDraft } from "./pageDraft";
 import { unconfirmedDraftMessage, useOpeningDraft } from "./useOpeningDraft";
 
@@ -94,13 +94,15 @@ function OpenedProfileForm({ profileId, initialData, opening: { draft, unconfirm
       {!saved && (
         <div className="space-y-3 rounded-lg border border-border p-4">
           <p>Preenchemos com o que você escreveu antes do pedido. Revise e salve para publicar na página.</p>
-          <DiscardDraft discard={() => {
-            discard();
-            forget();
-            setErased(true);
-            // The trigger leaves with the draft, so the dialog has nowhere to return the focus.
-            setTimeout(() => status.current?.focus());
-          }}
+          <DiscardDraft
+            description={discardChangesDescription}
+            discard={() => {
+              discard();
+              forget();
+              setErased(true);
+              // The trigger leaves with the draft, so the dialog has nowhere to return the focus.
+              setTimeout(() => status.current?.focus());
+            }}
           />
         </div>
       )}

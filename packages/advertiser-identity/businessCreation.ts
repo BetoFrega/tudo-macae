@@ -18,3 +18,13 @@ export function businessCreationDestination(surface: BusinessCreationSurface, na
 export function businessCreationName(value: unknown): string {
   return typeof value === "string" ? value.trim().slice(0, businessNameMaxLength) : "";
 }
+
+/** Where a visitor sees the page before creating an account. */
+export function businessPagePreviewPath(surface: BusinessCreationSurface) {
+  return `/crie-sua-pagina?entrada=${surface}`;
+}
+
+/** Where a signed-in person publishes the draft chosen in the preview. */
+export function businessPagePreviewPublicationPath(surface: BusinessCreationSurface, draftId: string) {
+  return `/crie-sua-pagina/publicar?entrada=${surface}&rascunho=${encodeURIComponent(draftId)}`;
+}

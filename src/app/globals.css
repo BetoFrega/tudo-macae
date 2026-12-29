@@ -25,6 +25,11 @@ html {
   }
 }
 
+/* SiteHeaderFrame also releases the header while a visitor answers the registration questions. */
+html:has([data-registration-journey]) {
+  --site-header-clearance: 0px;
+}
+
 /* The padding also covers the header itself, so a focused header control would pull the page up. The targets of its links carry the clearance instead. */
 html:has([data-site-header]:focus-within) {
   scroll-padding-top: 0;

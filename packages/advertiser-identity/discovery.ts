@@ -10,4 +10,5 @@ export { BusinessReferralInvite } from "./lib/ui/BusinessReferralInvite";
 export type { BusinessReferralInviteProps } from "./lib/ui/BusinessReferralInvite";
 export { BusinessReferralLanding } from "./lib/ui/BusinessReferralLanding";
 export type { ResolvedBusinessActivity } from "./businessPresentation";
-export { businessCreationDestination, businessCreationName, businessCreationSurface, businessNameMaxLength } from "./businessCreation";
+export { businessCreationDestination, businessCreationName, businessCreationSurface, businessNameMaxLength, businessPagePreviewPath, businessPagePreviewPublicationPath } from "./businessCreation";
+export type { BusinessCreationSurface } from "./businessCreation";

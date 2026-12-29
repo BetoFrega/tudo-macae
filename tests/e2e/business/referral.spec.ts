@@ -4,6 +4,7 @@ import { e2eRenderer } from "../../../bin/e2eStack";
 import { expect, test } from "../_helpers/fixtures";
 import { click, waitForHydration } from "../_helpers/click";
 import { setLocalFlag } from "../_helpers/flagship";
+import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { confirmDisposableEmail } from "../../_helpers/auth/helpers/verificationAccounts";
 import { loginUser } from "../_helpers/auth/helpers/authentication";
@@ -92,6 +93,10 @@ test("visitante chega pelo convite de um negócio, cria o seu e recebe o próxim
       const message = new URL((await invite.getAttribute("href"))!).searchParams.get("text")!;
       expect(message).toContain(`/negocios?indicacao=${created[0]}&utm_source=whatsapp&utm_medium=indicacao&utm_campaign=convite-negocio`);
       await capture(page, testInfo, "02-pagina-de-sucesso-com-a-barra");
+      await expectEnlargedTextFits(page, [320, 390], async (width) => {
+        await expect.poll(() => invite.evaluate(link => link.scrollWidth - link.clientWidth)).toBeLessThanOrEqual(0);
+        await capture(page, testInfo, `02-pagina-de-sucesso-${width}px-texto-a-200`);
+      });
       await invite.evaluate(link => link.scrollIntoView({ block: "center" }));
       await page.screenshot({ path: testInfo.outputPath("journey/03-convite-pelo-whatsapp.png") });
       writeFileSync(testInfo.outputPath("journey/03-convite-pelo-whatsapp.txt"), `${await invite.getAttribute("href")}\n\n${message}\n`);

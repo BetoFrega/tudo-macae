@@ -4,7 +4,8 @@ import { businessNameMaxLength, useBusinessCreation } from "@tudomacae/advertise
 import { Button } from "@tudomacae/react-primitives/button";
 import { Input } from "@tudomacae/react-primitives/input";
 import { createContext, use, useId, useLayoutEffect, useRef, type FormEvent, type ReactNode, type RefObject } from "react";
-import { CreationIntegration } from "../BusinessCreationCta";
+import { nameNewPage } from "@/features/business-page-preview/newPageDraft";
+import { CreationIntegration, type PagePreviewRelease } from "../BusinessCreationCta";
 
 interface Draft { name: string; focused: boolean }
 
@@ -79,6 +80,10 @@ function YourPlaceForm() {
   );
 }
 
-export function YourPlace() {
-  return <CreationIntegration><YourPlaceForm /></CreationIntegration>;
+export function YourPlace(release: PagePreviewRelease) {
+  return (
+    <CreationIntegration surface="home" {...release} namePreview={nameNewPage}>
+      <YourPlaceForm />
+    </CreationIntegration>
+  );
 }

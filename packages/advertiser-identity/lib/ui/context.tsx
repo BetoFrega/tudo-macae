@@ -41,7 +41,8 @@ export interface CreationCta {
   /** Runs `action` once it is known whether the person is signed in. */
   afterSessionRead(action: (signedIn: boolean) => void): void;
   navigate(path: string): void;
-  requestSignIn(continuation: () => void): void;
+  /** `name` is what the visitor had typed when they asked for the page. */
+  requestSignIn(continuation: () => void, name?: string): void;
 }
 export interface OfferingCommands {
   changeOfferingCatalog(id: string, revision: number, form: FormData): Promise<

@@ -21,7 +21,7 @@ export function useBusinessCreation(sourceSurface: BusinessCreationSurface, ctaV
     });
     const open = () => navigate(businessCreationDestination(sourceSurface, name));
     if (signedIn) open();
-    else requestSignIn(open);
+    else requestSignIn(open, name);
   });
 }
 

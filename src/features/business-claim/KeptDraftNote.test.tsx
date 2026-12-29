@@ -8,7 +8,7 @@ beforeEach(() => window.localStorage.clear());
 
 const promise = /continua guardado neste aparelho/u;
 const page = { description: "Texto de hoje", contacts: [{ number: "2227591234", isWhatsapp: false }] };
-const preview = () => renderHook(() => usePageDraft("business", page)).result;
+const preview = () => renderHook(() => usePageDraft("business", { page })).result;
 
 /** Sends the draft of the preview with a request and opens the page that shows the request. */
 function send(request: string) {

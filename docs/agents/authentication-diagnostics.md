@@ -12,7 +12,7 @@ an incident.
 unexpected failure at their respective HTTP boundary. The matching `.completed`
 events randomly select 10% of non-failing outcomes after the result is known,
 independently at each boundary. Caller-supplied IDs cannot choose the success cohort. Existing Next
-request-error logs and PostHog traces remain available; trace sampling stays at 10%.
+request-error logs remain available; no span is recorded or exported (`src/requestTraceContext.ts`).
 Classifieds routes retain their separate events, identifiers and operation budgets;
 this mode does not impose the authentication deadline on that chain.
 
@@ -21,7 +21,7 @@ Worker uses its Cloudflare ray, or creates a UUID when that provider ID is absen
 overwriting client-supplied root headers. Its routing log calls this value `requestId`
 and also exposes `correlationId`; `x-www-request-id` carries it to the origin.
 Next extracts only that validated identifier into request-scoped OpenTelemetry
-context, independently of trace export or sampling. No request-time rendering API
+context. No request-time rendering API
 is needed to read it. Authentication calls forward the same root in
 `x-correlation-id`. The API Worker retains the parent only from a call through its
 `WebRenderer` service binding, the same proof the privileged identity/IP checks use;
@@ -85,7 +85,7 @@ so subsequent deployments retain the approved mode.
 Disabling the mode restores the prior Worker failure event and its original sampling.
 
 Before activation, record observed request volume and error rate, bytes per event,
-account-wide ingestion and remaining included allowance, both providers' retention
+account-wide ingestion and remaining included allowance, provider retention
 and pricing, an approved spending limit and a review condition. With `F` failures and
 `S` other outcomes, the expected additional volume is approximately `F + 0.1*S`
 events per instrumented boundary; caller/Worker coverage and existing logs affect
@@ -119,10 +119,8 @@ Route Handlers and other execution contexts require an explicit caller or a sepa
 verified request scope. Keep authentication results out of cross-request caches, and
 verify that subsequent requests observe session revocation and role changes.
 
-Count distinct authentication `requestId` values per root `correlationId`, then inspect
-individual spans of the matching trace. Failures are unsampled; successes are sampled
-independently at each boundary, so observed success counts are lower bounds. Generic
-`fetch` spans alone do not establish authentication volume. Distinguish the confirmed
+Count distinct authentication `requestId` values per root `correlationId`. Failures are unsampled; successes are sampled
+independently at each boundary, so observed success counts are lower bounds. Distinguish the confirmed
 application amplification from the location of the downstream bottleneck; a transport
 timeout does not identify Worker overload, proxy blocking or memory exhaustion.
 
@@ -143,8 +141,7 @@ timeout does not identify Worker overload, proxy blocking or memory exhaustion.
    when comparing success and `.correlation_failed` when the roots differ. A missing Worker event may mean the call never arrived,
    context/export was lost or retention/sampling intervened; it does not identify
    which condition occurred.
-5. In PostHog, check individual spans and exact trace IDs as well as root traces.
-   Record the UTC window, filters and sampling. Empty results are scoped observations,
+5. Record the UTC window, filters and sampling. Empty results are scoped observations,
    not proof of absence. Inspect only safe attributes.
 
 Export acceptance requires querying the emitted failure evidence in the actual

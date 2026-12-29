@@ -56,7 +56,7 @@ export function createClassifiedsWhatsappClaims(dependencies: {
   return {
     isOffered: async () => Boolean(await dependencies.receiver?.()),
     read: (input: unknown, actor: ClassifiedsActor) => offered(() => claims.readOwn({ ...reference.parse(input), actor: actorOf(actor) })),
-    start: (input: unknown, actor: ClassifiedsActor) => offered(() => claims.start({ ...reference.parse(input), actor: actorOf(actor) })),
+    start: (input: unknown, actor: ClassifiedsActor) => offered(() => claims.start({ ...reference.extend({ operationId: z.string().optional() }).parse(input), actor: actorOf(actor) })),
     /** Why this account asks for a review although the path was offered; `undefined` when it was not, as in a contest. It only measures, so a failure never stops the request. */
     async reviewReason(input: unknown, actor: ClassifiedsActor) {
       const view = await offered(() => claims.readOwn({ ...reference.parse(input), actor: actorOf(actor) })).catch(() => null);

@@ -10,6 +10,7 @@ const BUSINESS_SOURCES = new Set([
   "navigation",
   "business_profile",
   "claim_search",
+  "site_search",
 ]);
 
 export function normalizeBusinessAnalyticsSource(source: string | undefined) {
@@ -110,6 +111,17 @@ export function businessClaimPreviewEvent(input: SourceInput & { businessId: str
       source_surface: input.source,
       business_id: input.businessId,
       ...(input.step === "claim_followed" ? { has_draft: input.hasDraft } : {}),
+    },
+  } as const;
+}
+
+/** The steps of the page preview before the account: answered the name, saw the page ready, asked to publish it and published it. Never carries what the person wrote. */
+export function businessPagePreviewEvent(input: SourceInput & { step: "started" | "ready_viewed" | "publish_followed" } | SourceInput & { step: "published"; businessId: string }) {
+  return {
+    name: `business_page_preview_${input.step}`,
+    properties: {
+      source_surface: input.source,
+      ...(input.step === "published" ? { business_id: input.businessId } : {}),
     },
   } as const;
 }

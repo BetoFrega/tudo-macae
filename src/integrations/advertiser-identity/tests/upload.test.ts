@@ -24,9 +24,12 @@ test("Profile uploads forward immutable bytes, revision and intent to the Worker
   expect(fixture.upload.mock.calls.map(call => call[0])).toEqual([0, 1].map(() => ({ ownerKind: "profile", ownerId: "profile", expectedRevision: 2, operationId,
     bytes: new Uint8Array([1, 2, 3]), mimeType: "image/gif" })));
 });
-test.each([new PhotoError("conflict", "Releia o perfil."), new PhotoUploadLimited("account_burst", 60_000)])("expected Worker refusals remain actionable", async (error) => {
+test.each([
+  [new PhotoError("conflict", "Releia o perfil."), { reason: "conflict" }],
+  [new PhotoUploadLimited("account_burst", 60_000), {}],
+])("expected Worker refusal %s remains actionable", async (error, reason) => {
   fixture.upload.mockRejectedValue(error);
-  expect(await uploadAdvertiserProfilePhoto(input())).toEqual({ success: false, error: error.message });
+  expect(await uploadAdvertiserProfilePhoto(input())).toEqual({ success: false, error: error.message, ...reason });
 });
 test.each([new PhotoError("invalid", "Escolha outra foto."), new PhotoError("retired", "Este envio não pode mais ser confirmado.")])("Worker refusal %s requires another file instead of a retry", async (error) => {
   fixture.upload.mockRejectedValue(error);

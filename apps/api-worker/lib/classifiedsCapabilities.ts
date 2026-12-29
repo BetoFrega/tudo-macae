@@ -7,7 +7,7 @@ import { createClassifiedsIdentityTrashOperations } from "./db/classifiedsIdenti
 import { createClassifiedsOfferings } from "./classifiedsOfferings";
 import { createClassifiedsBusinessClaims } from "./classifiedsBusinessClaims";
 import { createClassifiedsWhatsappClaims } from "./classifiedsWhatsappClaims";
-import { createClassifiedsBusinessInvitationStore } from "./db/classifiedsBusinessInvitations";
+import { unsubscribeFromBusinessInvitations } from "./db/classifiedsBusinessInvitations";
 import type { BusinessClaimMail } from "./businessClaimMail";
 import { createBusinessClaimNotifier } from "./businessClaimNotifier";
 import { createClassifiedsModeration, createModerationNotifier, notifyingIdentityDeletion, type ModerationAccounts, type PurgeCachedPhotos } from "./classifiedsModeration";
@@ -252,7 +252,7 @@ export function createClassifiedsCapabilities(dependencies: {
   /** Writes that need no account. */
   const openHandlers: Partial<Record<ClassifiedsWriteOperation, (input: unknown) => unknown>> = {
     // The unsubscribe token is the recipient's only credential; it can do nothing but stop invitations.
-    "invitations.unsubscribe": async input => ({ unsubscribed: await createClassifiedsBusinessInvitationStore(persistence).unsubscribe(unsubscribeInput.parse(input).token, now()) }),
+    "invitations.unsubscribe": async input => ({ unsubscribed: await unsubscribeFromBusinessInvitations(persistence, unsubscribeInput.parse(input).token, now()) }),
     // Never receives the actor, so nothing ties the report to a session the browser may have.
     "reports.submitAnonymous": input => contentReports.submitAnonymous(input),
   };

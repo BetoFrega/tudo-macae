@@ -80,6 +80,8 @@ export interface ModerationAudit {
   targetId: string;
   title: string;
   reason: string;
+  /** The public photos that a restoration showed. */
+  photos?: string[];
   /** The rule a hide applied. */
   rule?: ModerationRule;
   /** False when the content has no owner account or the law forbids telling the owner. */
@@ -89,10 +91,18 @@ export interface ModerationAudit {
 }
 /** The intimate-content report behind a preventive hide. */
 export interface PreventiveHide {
-  /** Who reported; a decision to keep the content on the site answers every report of the account. */
+  /** Who reported. */
   accountId: string;
   /** When the account first asked for the hide. */
   unlessRestoredSince: number;
+}
+/**
+ * An intimate report leaves content on the site while an administrator's decision to keep or restore it saw all its
+ * public photos. Each entry is what one decision saw; a decision without a record of it counts as having seen all.
+ */
+export function decidedWithoutNewPhoto(current: string[], decisions: (string[] | undefined)[]) {
+  const seen = new Set(decisions.flatMap(photos => photos ?? []));
+  return decisions.length > 0 && (decisions.includes(undefined) || current.every(photo => seen.has(photo)));
 }
 /** `moderation: null` shows the content again. */
 export interface ModerationChange { moderation: ModerationHide | null; audit: ModerationAudit }
@@ -100,7 +110,8 @@ export interface ModerationStore {
   /**
    * Applies the state and its audit in one commit and resolves with the audit's history id; repeats `decide` on a concurrent write. `null` changes nothing.
    * With `movesPages`, `ads` names every ad leaving or returning with the target, and an ad published before the commit repeats `decide`.
-   * A `preventive` hide is refused as `changed` when an administrator kept the content on the site in answer to a report of its account, or restored it at or after `unlessRestoredSince`.
+   * A `preventive` hide is refused as `changed` under `decidedWithoutNewPhoto`, for the reports of its account that an administrator kept and the restorations at or after `unlessRestoredSince`.
+   * A restoration's audit records the public photos.
    */
   change(ref: { kind: ModerationTargetKind; id: string }, movesPages: boolean, decide: (target: ModerationTarget | null, ads: string[]) => ModerationChange | null, preventive?: PreventiveHide): Promise<string | null>;
 }

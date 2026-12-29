@@ -5,7 +5,7 @@ import type { ModerationTargetKind } from "@tudomacae/advertiser-identity/modera
 import type { ClassifiedsPersistence, RecordQuery, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import { asBody, persistenceLimits } from "@tudomacae/classifieds-persistence/records";
 import { readBusinessCatalogSnapshot } from "./classifiedsBusinessCatalog";
-import { contentReportNamespace, readModerationTarget, recordModerationAudit, restoredSince } from "./classifiedsModeration";
+import { contentReportNamespace, readModerationTarget, publicPhotoPathsOf, recordModerationAudit, restorations } from "./classifiedsModeration";
 import { preserveContent, preservedContentChanges, settlePreservedContent, type OfferingRelease } from "./classifiedsPreservedContent";
 import { allRecords, jsonValue, parseStored } from "./classifiedsSupport";
 
@@ -14,7 +14,7 @@ const namespace = contentReportNamespace;
 const schema = z.object({
   targetKind: z.enum(["business", "ad"]), targetId: z.string(), title: z.string(), category: reportCategorySchema,
   text: z.string(), createdAt: z.number(), reporter: z.object({ accountId: z.string(), name: z.string() }).optional(),
-  closed: z.object({ at: z.number(), outcome: z.enum(["kept", "hidden", "removed"]) }).optional(), expiresAt: z.number().optional(),
+  closed: z.object({ at: z.number(), outcome: z.enum(["kept", "hidden", "removed"]), photos: z.array(z.string()).optional() }).optional(), expiresAt: z.number().optional(),
 });
 const reportOf = (record: StoredRecord): StoredContentReport => ({ ...parseStored(schema, record.body), id: record.id });
 
@@ -65,7 +65,8 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
       return value && { ...parseStored(schema, value), id };
     },
     ofTarget: ref => reports(persistence, { auditedContent: ref }),
-    restoredSince: (ref, since) => restoredSince(persistence, ref, since),
+    restorations: (ref, since) => restorations(persistence, ref, since),
+    photos: ref => publicPhotoPathsOf(persistence, ref),
     countOpen: () => persistence.countAudits({ namespace, openReports: true }),
     async open() {
       const groups = Map.groupBy(await readOpenReports(persistence), ({ targetKind, targetId }) => `${targetKind}:${targetId}`);

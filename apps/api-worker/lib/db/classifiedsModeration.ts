@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { AdministrativeHistoryRecord, HistorySource } from "@tudomacae/advertiser-identity/administrativeHistory";
 import { identityTypeOf } from "@tudomacae/advertiser-identity/model";
-import { ModerationError, type PreventiveHide, type ModerationAudit, type ModerationStore, type ModerationTarget, type ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
+import { decidedWithoutNewPhoto, ModerationError, type PreventiveHide, type ModerationAudit, type ModerationStore, type ModerationTarget, type ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
 import type { ModerationHide } from "@tudomacae/ads/types";
 import { hasCompletedPublication, visibleAdImages } from "@tudomacae/ads/visibility";
 import type { ClassifiedsPersistence, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
@@ -101,45 +101,52 @@ export function createClassifiedsModerationStore(persistence: ClassifiedsPersist
   }
   return {
     async change(ref, movesPages, decide, preventive) {
+      // Hides and restorations move pages. The photos are read outside the transaction, whose read limits a Negócio with many ads would exceed.
+      const photos = movesPages ? await publicPhotoPathsOf(persistence, ref) : [];
       const committed = await persistence.transact(null, async (tx) => {
         const [found, ads] = await Promise.all([
           readModerationTarget(ref, tx),
           !movesPages ? [] : ref.kind === "ad" ? [ref.id] : adsOf(tx, ref.id),
         ]);
-        if (preventive && await decidedAgainst(tx, ref, preventive)) throw new ModerationError("changed");
+        if (preventive && await decidedAgainst(tx, ref, preventive, photos)) throw new ModerationError("changed");
         const change = decide(found?.target ?? null, ads);
         if (!found || !change) return null;
         const { record } = found;
         const { moderation: _previous, ...body } = record.body;
         tx.put({ ...record, body: asBody(jsonValue({ ...body, ...(change.moderation ? { moderation: change.moderation } : {}) })) });
-        return await recordModerationAudit(tx, change.audit);
+        return await recordModerationAudit(tx, showing(change.audit, photos));
       });
       return committed.value;
     },
   };
 }
 
-async function decidedAgainst(tx: Transaction, { kind, id }: { kind: ModerationTargetKind; id: string }, { accountId, unlessRestoredSince }: PreventiveHide) {
-  const [kept, restored] = await Promise.all([
-    tx.page({ kind: "audit", namespace: contentReportNamespace, auditedContent: { kind, id }, keptIntimateReportsOf: accountId, limit: 1 }),
-    restoredSince(tx, { kind, id }, unlessRestoredSince),
-  ]);
-  return kept.items.length > 0 || restored;
+const showing = (audit: ModerationAudit, photos: string[]) => (audit.operation === "restore" ? { ...audit, photos } : audit);
+const photoList = z.array(z.string()).optional().catch(undefined);
+
+/** For each restoration of the content at or after `since`, the photos it showed. */
+export async function restorations(persistence: Pick<ClassifiedsPersistence, "page">, ref: { kind: ModerationTargetKind; id: string }, since: number) {
+  const { items } = await persistence.page({ kind: "audit", namespace: moderationAuditNamespace, auditedContent: { kind: ref.kind, id: ref.id }, restoredSince: since });
+  return items.map(({ body }) => photoList.parse(body.photos));
 }
 
-/** One read, whatever the site's moderation history: the hide's transaction has few to spend. */
-export async function restoredSince(persistence: Pick<ClassifiedsPersistence, "page">, ref: { kind: ModerationTargetKind; id: string }, since: number) {
-  return (await persistence.page({ kind: "audit", namespace: moderationAuditNamespace, auditedContent: { kind: ref.kind, id: ref.id }, restoredSince: since, limit: 1 })).items.length > 0;
+async function decidedAgainst(tx: Transaction, { kind, id }: { kind: ModerationTargetKind; id: string }, { accountId, unlessRestoredSince }: PreventiveHide, photos: string[]) {
+  const [kept, restored] = await Promise.all([
+    tx.page({ kind: "audit", namespace: contentReportNamespace, auditedContent: { kind, id }, keptIntimateReportsOf: accountId }),
+    restorations(tx, { kind, id }, unlessRestoredSince),
+  ]);
+  const seenByKeeping = kept.items.map(({ body }) => photoList.parse((body.closed as { photos?: unknown }).photos));
+  return decidedWithoutNewPhoto(photos, [...seenByKeeping, ...restored]);
 }
 
 /** The path of every photo the public could open while the target was visible; a Negócio's include those of its ads. */
 export async function publicPhotoPathsOf(persistence: ClassifiedsPersistence, { kind, id }: { kind: "business" | "ad"; id: string }) {
-  const adPhotos = (records: StoredRecord[]) => records.flatMap(record => visibleAdImages(data(record).images).map(({ path }) => path));
+  const adPhotos = (records: StoredRecord[]) => records.flatMap(record => visibleAdImages(record.body.images).map(({ path }) => path));
   const record = await persistence.read(kind === "ad" ? "ad" : "profile", id);
   if (!record) return [];
   if (kind === "ad") return adPhotos([record]);
-  const { photoPath } = profileData(record);
-  return [...(photoPath ? [photoPath] : []), ...adPhotos((await allRecords(persistence, { kind: "ad", profileId: id })).items)];
+  const { photoPath } = record.body;
+  return [...(typeof photoPath === "string" ? [photoPath] : []), ...adPhotos((await allRecords(persistence, { kind: "ad", profileId: id })).items)];
 }
 
 const recordKey = ({ kind, id }: { kind: "business" | "ad"; id: string }) => [kind === "ad" ? "ad" : "profile", id] as const;

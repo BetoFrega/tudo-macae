@@ -9,6 +9,7 @@ export function contentReportFixture() {
     target: { title: "Bicicleta", ownerId: "owner", personal: false, areas: [] } as ModerationTarget | null,
     reports: [] as StoredContentReport[], notices: [] as ContentReportNotice[], audits: [] as ModerationAudit[], ownerNotices: [] as ModerationNotice[],
     hides: [] as string[], admitted: [] as (string | undefined)[], at: 0, restoredAt: undefined as number | undefined,
+    photos: ["front"], restoredPhotos: ["front"],
   };
   const store: ContentReportStore = {
     async submit(_ref, id, create) {
@@ -16,7 +17,8 @@ export function contentReportFixture() {
       if (!stored) state.reports.push({ ...create(state.target), id });
       return stored ?? null;
     },
-    restoredSince: async (_ref, since) => state.restoredAt !== undefined && state.restoredAt >= since,
+    restorations: async (_ref, since) => (state.restoredAt !== undefined && state.restoredAt >= since ? [state.restoredPhotos] : []),
+    photos: async () => state.photos,
     ofTarget: async ({ id }) => state.reports.filter(report => report.targetId === id),
     countOpen: async () => state.reports.filter(report => !report.closed).length,
     open: async () => state.reports.filter(report => !report.closed).map(report => ({ report, ...reportedContent(state.target) })),

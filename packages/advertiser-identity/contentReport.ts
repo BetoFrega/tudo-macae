@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { ModerationHide, ModerationRule } from "@tudomacae/ads/types";
-import { isHideConcealed, ModerationError, moderationDecisionSchema, moderationHideSchema, moderationTargetSchema, type ModerationAudit, type ModerationNotice, type ModerationResult, type ModerationTarget, type ModerationTargetKind, type PreventiveHide } from "./moderation";
+import { decidedWithoutNewPhoto, isHideConcealed, ModerationError, moderationDecisionSchema, moderationHideSchema, moderationTargetSchema, type ModerationAudit, type ModerationNotice, type ModerationResult, type ModerationTarget, type ModerationTargetKind, type PreventiveHide } from "./moderation";
 import { reportCategories, reportCategorySchema, type ReportCategory } from "./reportCategories";
 
 const day = 24 * 60 * 60 * 1000;
@@ -47,7 +47,8 @@ export interface ContentReport {
   createdAt: number;
   /** Absent for an anonymous report, even when the browser had a session. */
   reporter?: { accountId: string; name: string };
-  closed?: { at: number; outcome: ReportOutcome };
+  /** `photos`: what the administrator saw, on a decision about an intimate report. */
+  closed?: { at: number; outcome: ReportOutcome; photos?: string[] | undefined };
   /** Set by the decision: an open report never expires. */
   expiresAt?: number;
 }
@@ -83,7 +84,10 @@ export interface ContentReportStore {
   /** Every report of one content still kept, open or closed. */
   ofTarget(ref: Reference): Promise<StoredContentReport[]>;
   /** Whether an administrator put the content back on the site at or after `since`. */
-  restoredSince(ref: Reference, since: number): Promise<boolean>;
+  /** For each restoration of the content at or after `since`, the photos it showed. */
+  restorations(ref: Reference, since: number): Promise<(string[] | undefined)[]>;
+  /** The paths of the photos that the public can open while the content is visible. */
+  photos(ref: Reference): Promise<string[]>;
   countOpen(): Promise<number>;
   open(): Promise<({ report: StoredContentReport } & ReportedContent)[]>;
   /** Splits the reports into what one `close` accepts each. */
@@ -134,8 +138,8 @@ function receivedNotices(content: Reference & { title: string }, category: Repor
 const isSameReport = (stored: StoredContentReport, { kind, id, category, text }: z.output<typeof anonymousReportSchema>, accountId: string | undefined) =>
   !stored.closed && stored.targetKind === kind && stored.targetId === id && stored.category === category && stored.text === text && stored.reporter?.accountId === accountId;
 
-const closed = (report: StoredContentReport, at: number, outcome: ReportOutcome): StoredContentReport =>
-  ({ ...report, closed: { at, outcome }, expiresAt: at + reportRetentionMs });
+const closed = (report: StoredContentReport, at: number, outcome: ReportOutcome, photos: string[]): StoredContentReport =>
+  ({ ...report, closed: { at, outcome, ...(report.category === "intimate" && report.reporter && outcome !== "removed" ? { photos } : {}) }, expiresAt: at + reportRetentionMs });
 
 /** How long the copy of reported content outlives its decision. Only content found fit for the site and unchanged since the report keeps none: otherwise the administrator judged something else. */
 export const preservedUntil = (closed: NonNullable<ContentReport["closed"]>, changed: boolean) => (closed.outcome === "kept" && !changed ? undefined : closed.at + preservedCopyRetentionMs);
@@ -178,13 +182,14 @@ export function createContentReports(dependencies: {
 }) {
   const { store, now } = dependencies;
 
-  /** When this account first asked for the hide: Infinity if it never did, null if an administrator has since kept or restored the content, which must not leave again at its request, even before the reports are closed. */
+  /** When this account first asked for the hide: Infinity if it never did, null while `decidedWithoutNewPhoto` keeps the content on the site, even before the reports are closed. */
   async function firstHideRequest(ref: Reference, own: StoredContentReport[]): Promise<number | null> {
     const earlier = own.filter(report => report.category === "intimate");
     if (earlier.length === 0) return Infinity;
-    if (earlier.some(({ closed }) => closed && closed.outcome !== "removed")) return null;
     const since = Math.min(...earlier.map(({ createdAt }) => createdAt));
-    return await store.restoredSince(ref, since) ? null : since;
+    const kept = earlier.flatMap(({ closed }) => (closed && closed.outcome !== "removed" ? [closed.photos] : []));
+    const decisions = [...kept, ...await store.restorations(ref, since)];
+    return decisions.length && decidedWithoutNewPhoto(await store.photos(ref), decisions) ? null : since;
   }
 
   /** What this account's earlier reports of the content allow the next one to do. */
@@ -255,7 +260,7 @@ export function createContentReports(dependencies: {
           const confirmed = first ? settleHide(ref, target, reason, hide) : null;
           committed = { title, accounts: reports.flatMap(report => (report.reporter ? [report.reporter.accountId] : [])), ownerNotice: confirmed?.notice };
           return {
-            reports: reports.map(report => closed(report, at, outcome)),
+            reports: reports.map(report => closed(report, at, outcome, photos)),
             ...(confirmed ? { moderation: confirmed.moderation } : {}),
             ...(first ? { audit: { operation: "close_reports", actorId: actor.uid, targetKind: kind, targetId: id, title, reason, ownerNotified: false, at, ...confirmed?.audit } } : {}),
           };
@@ -264,6 +269,8 @@ export function createContentReports(dependencies: {
         for (const accountId of accounts) told.set(accountId, { ...ref, title, event: "decided", accountId, outcome, reason });
         if (ownerNotice) ownerNotices.push({ ...ownerNotice, ...(auditId ? { auditId } : {}) });
       }
+      // Read before the commits: a photo added meanwhile then counts as new, which favours the person in it.
+      const photos = await store.photos(ref);
       try {
         for (const [index, batch] of (await store.closeBatches(ref, ids)).entries()) await closeSome(batch, index === 0);
       }

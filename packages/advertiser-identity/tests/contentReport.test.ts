@@ -122,6 +122,19 @@ test("an account cannot hide the content again between its restoration and the e
   expect(state.hides).toHaveLength(2);
 });
 
+test.each(["kept", "restored"])("only a new photo lets an account hide again content that an administrator %s", async (decision) => {
+  const { state, dependencies } = contentReportFixture();
+  const reports = createContentReports(dependencies);
+  await reports.submitIdentified(reader, intimate);
+  if (decision === "kept") await reports.close(admin, close([second], "visible"));
+  else state.restoredAt = ++state.at;
+  const again = async (submissionId: string) => (await reports.submitIdentified(reader, { ...intimate, submissionId })).hidden;
+  state.photos = [];
+  expect(await again(third)).toBeNull();
+  state.photos = ["front", "new"];
+  expect(await again(fourth)).not.toBeNull();
+});
+
 test("only an account with an open report may correct it while the content is hidden", async () => {
   const { state, dependencies } = contentReportFixture();
   const reports = createContentReports(dependencies);

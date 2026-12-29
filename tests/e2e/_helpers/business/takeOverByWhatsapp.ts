@@ -6,6 +6,8 @@ import { createClaimableProfileFixture } from "../advertiser-profile/profileFixt
 import { click, waitForHydration } from "../click";
 import { expectEnlargedTextFits } from "../expectEnlargedTextFits";
 import { pageObject } from "../fixtures/POMs/pageObject";
+import { draftDescription } from "../../business/claimPreviewSteps";
+import { setLocalFlag } from "../flagship";
 import { deliverWhatsappMessage } from "./whatsappDelivery";
 
 type Credentials = { email: string; password: string };
@@ -41,6 +43,43 @@ export async function takeOverByWhatsapp(page: Page, area: { categoryId: string;
     await confirmFromWhatsapp(page, { id, title, whatsapp: "5522997110001" }, credentials);
   }
   finally {
+    await deleteProfileFixture(id);
+  }
+  await takeOverWithDraft(page, area);
+}
+
+/** What the person wrote in the preview before confirming by message is in the editor of the page they got. */
+async function takeOverWithDraft(page: Page, area: { categoryId: string; subcategoryId: string }) {
+  const title = `Padaria do Rascunho ${makeRandomString()}`;
+  const { id } = await createClaimableProfileFixture({
+    title,
+    description: "Pães e cafés no centro de Macaé.",
+    contacts: [{ number: "22997110002", isWhatsapp: true }],
+    activityAreas: [area],
+    sourceUrl: "https://example.com/padaria",
+  });
+  const publicPath = businessCanonicalPath({ id, title });
+  const view = pageObject(page);
+  try {
+    setLocalFlag("business-claim-preview", "on");
+    await page.goto(`${publicPath}/esta-pagina-e-sua`);
+    await draftDescription(page, "Pães de fermentação natural.");
+    setLocalFlag("business-claim-preview", "off");
+
+    await page.goto(`${publicPath}/reivindicar`);
+    const confirm = view.getByRole("button", { name: "Confirmar pelo WhatsApp" });
+    await waitForHydration(confirm);
+    await click(confirm);
+    const conversation = view.getByRole("link", { name: "Abrir a conversa no WhatsApp" });
+    const message = new URL(await conversation.getAttribute("href") ?? "").searchParams.get("text") ?? "";
+    await deliverWhatsappMessage({ from: "5522997110002", text: message });
+    await expect(view.getByRole("heading", { name: "Página assumida" })).toBeFocused({ timeout: 15_000 });
+
+    await click(view.getByRole("link", { name: "Editar a página" }));
+    await expect(view.getByText("Preenchemos com o que você escreveu antes do pedido.")).toBeVisible();
+  }
+  finally {
+    setLocalFlag("business-claim-preview", "off");
     await deleteProfileFixture(id);
   }
 }

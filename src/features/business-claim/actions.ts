@@ -52,10 +52,10 @@ export async function submitBusinessClaim(businessId: string, _previous: Busines
 }
 
 /** Opens the request that a message from the page's WhatsApp confirms; an open one is kept. `accountId` is the account the page was rendered for. */
-export async function startWhatsappClaim(businessId: string, accountId: string): Promise<WhatsappClaimStart> {
+export async function startWhatsappClaim(businessId: string, accountId: string, operationId: string): Promise<WhatsappClaimStart> {
   if ((await getCurrentUser())?.uid !== accountId) return { status: "other_session" };
   try {
-    return { status: "answered", claim: await businessClaims.startWhatsapp(businessId) };
+    return { status: "answered", claim: await businessClaims.startWhatsapp(businessId, operationId) };
   }
   catch (error) {
     if (error instanceof BusinessClaimError && (error.outcome === "not_claimable" || error.outcome === "owner")) return { status: "closed", owner: error.outcome === "owner" };

@@ -125,11 +125,11 @@ test("visitante acha a página, experimenta como ela pode ficar, cria a conta no
     const link = await readDisposableSignUpLink(unregisteredCredentials.email);
     // Evaluate keeps the credential out of Playwright navigation step titles.
     await page.evaluate(url => window.location.assign(url), link);
-    await expect(pageObject(page).getByRole("heading", { name: "E-mail confirmado", exact: true }).filter({ visible: true })).toBeVisible();
+    await expect(pageObject(page).getByRole("heading", { name: "E-mail confirmado", exact: true })).toBeVisible();
     await expect(pageObject(page).getByText("Agora você já pode enviar o pedido da página.")).toBeVisible();
     await capture(page, testInfo, "20-email-confirmado-volta-ao-pedido");
-    await click(pageObject(page).getByRole("link", { name: "Continuar o pedido" }).filter({ visible: true }));
-    await click(pageObject(page).getByRole("link", { name: "Continuar o pedido" }).filter({ visible: true }));
+    await click(pageObject(page).getByRole("link", { name: "Continuar o pedido" }));
+    await click(pageObject(page).getByRole("link", { name: "Continuar o pedido" }));
 
     await expect(pageObject(page).getByRole("heading", { name: `Assumir a página de ${title}`, level: 1 })).toBeVisible();
     const sendElsewhere = await openRequestElsewhere(browser, page, businessCanonicalPath({ id, title }));

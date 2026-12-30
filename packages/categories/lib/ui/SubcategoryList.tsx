@@ -149,7 +149,6 @@ export function SubcategoryList({
             <TableRow>
               <TableHead>Nome</TableHead>
               <TableHead>Slug</TableHead>
-              <TableHead>Outros nomes</TableHead>
               <TableHead>Ordem</TableHead>
               <TableHead>Ordem em Negócios</TableHead>
               <TableHead>Ativo</TableHead>
@@ -229,12 +228,15 @@ function SubcategoryFormCells({
     <>
       <TableCell>
         <Input {...form.register("name")} placeholder={withPlaceholders ? "Nome" : undefined} />
+        <Input
+          {...form.register("otherNames")}
+          aria-label="Outros nomes, separados por vírgula"
+          placeholder="Outros: bolo, torta"
+          className="mt-2 min-w-48"
+        />
       </TableCell>
       <TableCell>
         <Input {...form.register("slug")} placeholder={withPlaceholders ? "Slug" : undefined} />
-      </TableCell>
-      <TableCell>
-        <Input {...form.register("otherNames")} aria-label="Outros nomes, separados por vírgula" placeholder="bolo, torta" />
       </TableCell>
       <TableCell>
         <Input

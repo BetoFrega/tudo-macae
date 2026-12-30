@@ -80,20 +80,20 @@ test("a type the administrator creates replaces the provisional one and the owne
   const { log, areas, requests } = setupDecision([cakes]);
   await requests.decide({ businessId: "boat", decision: { kind: "create", categoryId: "leisure", name: "Passeio de barco" } });
   expect(areas()).toEqual([boats]);
-  expect(log).toEqual([{ categoryId: "leisure", name: "Passeio de barco", key: "type-request:boat:10:leisure:Passeio de barco" }, "closed", "mail:Passeio de barco"]);
+  expect(log).toEqual([{ categoryId: "leisure", name: "Passeio de barco", key: "type-request:boat:10:leisure:Passeio de barco" }, "mail:Passeio de barco", "closed"]);
 });
 
 test("a type that exists keeps the requested word as another name (TDM-077 v1)", async () => {
   const { log, areas, requests } = setupDecision([cakes]);
   await requests.decide({ businessId: "boat", decision: { kind: "existing", ...tours, keepName: true } });
   expect(areas()).toEqual([tours]);
-  expect(log).toEqual(["name:passeio de barco", "closed", "mail:Passeios"]);
+  expect(log).toEqual(["name:passeio de barco", "mail:Passeios", "closed"]);
 });
 
 test("a broader type takes the page without the requested word (TDM-078 v1)", async () => {
   const { log, requests } = setupDecision([cakes]);
   await requests.decide({ businessId: "boat", decision: { kind: "existing", ...tours, keepName: false } });
-  expect(log).toEqual(["closed", "mail:Passeios"]);
+  expect(log).toEqual(["mail:Passeios", "closed"]);
 });
 
 test("sends nothing when the page already has the decided type (TDM-089 v1)", async () => {

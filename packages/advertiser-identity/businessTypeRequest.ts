@@ -116,8 +116,9 @@ export function createBusinessTypeRequests(dependencies: {
         after = areasWith(current, area);
         return after;
       });
-      await store.close({ businessId: request.businessId, closedAt: dependencies.now() });
+      // Told before the request closes: a failed close is retried, and the retry finds the types already changed.
       if (after !== before) await ports.notifyOwner({ ownerId: request.ownerId, businessId: request.businessId, businessName: request.businessName, typeName, requested: request.text });
+      await store.close({ businessId: request.businessId, closedAt: dependencies.now() });
       return { previous: before, current: after };
     },
     async close(input: { businessId: string }) {

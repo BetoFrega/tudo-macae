@@ -9,6 +9,8 @@ import { setLocalFlag } from "../_helpers/flagship";
 import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { createClaimableProfileFixture } from "../_helpers/advertiser-profile/profileFixtures";
+import { createCategoryThroughApp } from "../_helpers/categories/createCategoryThroughApp";
+import { deleteCategoryFixture } from "../_helpers/categories/fixtureStore";
 import { deleteProfileFixture } from "../../_helpers/auth/db/deleteFixtureDocuments";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 
@@ -66,12 +68,17 @@ async function expectAccountFormReachable(page: Page) {
 test.beforeAll(() => setLocalFlag("business-page-preview", "on"));
 test.afterAll(() => setLocalFlag("business-page-preview", "off"));
 
-test("visitante monta a página em quatro perguntas, cria a conta e publica sem digitar de novo (TDM-011 v1, TDM-050 v1, TDM-051 v1, TDM-072 v1, TDM-073 v1)", async ({
-  page, unregisteredCredentials, registrationPage, categoryFixture,
+test("visitante monta a página em quatro perguntas, cria a conta e publica sem digitar de novo (TDM-011 v1, TDM-050 v1, TDM-051 v1, TDM-071 v2, TDM-072 v1, TDM-073 v1)", async ({
+  page, browser, unregisteredCredentials, registrationPage, categoryFixture,
 }, testInfo) => {
   // The digits do not break by themselves, so every screen that shows the name has to break them.
   const title = `Bolos da Ana ${makeRandomString()} 1234567890123`;
   const sent: string[] = [];
+  // The site suggests a type by its name, and what this person sells are sweets.
+  const suffix = makeRandomString().toLowerCase();
+  const food = await createCategoryThroughApp(browser,
+    { name: `Comida ${suffix}`, slug: `comida-${suffix}`, order: 1, isActive: true },
+    { name: "Doces", slug: `doces-${suffix}`, order: 1, isActive: true });
   // A page without an owner that the person could take for theirs.
   const ownerless = await createClaimableProfileFixture({
     title,
@@ -149,13 +156,15 @@ test("visitante monta a página em quatro perguntas, cria a conta e publica sem 
   await capture(page, testInfo, "10-criar-conta");
   await expectEnlargedTextFits(page, [320, 390], () => expectAccountFormReachable(page));
   await registrationPage.register(unregisteredCredentials.email, unregisteredCredentials.password);
-  const type = pageObject(page).getByLabel("Que tipo de negócio é o seu?");
-  await waitForHydration(type);
+  const suggestion = pageObject(page).getByRole("radio", { name: "Doces" });
+  await waitForHydration(suggestion);
   await expect(pageObject(page).getByRole("dialog", { includeHidden: true })).toHaveCount(0);
-  await type.selectOption({ label: categoryFixture.subcategory.name });
+  await expect(suggestion).not.toBeChecked();
+  await capture(page, testInfo, "11-tipo-sugerido");
+  await expectEnlargedTextFits(page, [320, 390]);
+  await suggestion.check();
   const warning = pageObject(page).getByRole("heading", { name: "Este negócio já tem página aqui?" });
   await expect(warning).toHaveCount(0);
-  await capture(page, testInfo, "11-tipo");
   expect(sent.filter(request => /Bolos|998887777|caseiros/u.test(request))).toEqual([]);
   await click(pageObject(page).getByRole("button", { name: "Publicar minha página" }));
   await expect(pageObject(page).getByText("Antes de publicar, diga se a página que já existe é a sua.")).toBeInViewport();
@@ -181,4 +190,5 @@ test("visitante monta a página em quatro perguntas, cria a conta e publica sem 
   await waitForHydration(name);
   await expect(name).toHaveValue("");
   await deleteProfileFixture(ownerless.id);
+  await deleteCategoryFixture({ id: food.categoryId });
 });

@@ -55,7 +55,7 @@ test("publishes what was written, asking only the type, and erases the draft", a
   expect(window.localStorage.getItem(draftKey)).toBeNull();
   expect(mocks.capture.mock.calls).toEqual([
     ["advertiser_profile_created", { contact_count: 1, has_new_photo: false, source_surface: "home", cta_variant: "page_preview" }],
-    ["business_page_preview_published", { source_surface: "home", business_id: "profile" }],
+    ["business_page_preview_published", { source_surface: "home", business_id: "profile", type_suggestion: "none" }],
   ]);
 });
 

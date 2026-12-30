@@ -6,7 +6,7 @@ export interface CategorySeed {
   slug: string;
   order: number;
   isActive: boolean;
-  subcategories: { name: string; slug: string; order: number; isActive: boolean; otherNames?: string[] }[];
+  subcategories: { name: string; slug: string; order: number; isActive: boolean }[];
 }
 
 export function createCategoryMaintenance(dependencies: {
@@ -20,15 +20,11 @@ export function createCategoryMaintenance(dependencies: {
   newIdempotencyKey(): string;
 }) {
   async function seedSubcategory(categoryId: string, subcategory: CategorySeed["subcategories"][number], onlyMissing: boolean) {
-    const otherNames = subcategory.otherNames;
-    const child = { name: subcategory.name, slug: dependencies.slugify(subcategory.slug), order: subcategory.order, isActive: subcategory.isActive, ...(otherNames ? { otherNames } : {}) };
+    const child = { name: subcategory.name, slug: dependencies.slugify(subcategory.slug), order: subcategory.order, isActive: subcategory.isActive };
     const prior = await dependencies.subcategories.findBySlug(categoryId, child.slug);
-    if (!prior) return void await dependencies.management.createSubcategory({ categoryId, ...child, idempotencyKey: dependencies.newIdempotencyKey() });
-    if (!onlyMissing) return dependencies.subcategories.update(categoryId, prior.id, child);
-    const merged = [...new Set([...prior.otherNames ?? [], ...otherNames ?? []])];
-    if (merged.length === (prior.otherNames?.length ?? 0)) return;
-    const { id, ...kept } = prior;
-    await dependencies.subcategories.update(categoryId, id, { ...kept, otherNames: merged });
+    if (!prior) await dependencies.management.createSubcategory({ categoryId, ...child, idempotencyKey: dependencies.newIdempotencyKey() });
+    // Restoring also drops the other names an administrator added.
+    else if (!onlyMissing) await dependencies.subcategories.update(categoryId, prior.id, { ...child, otherNames: [] });
   }
   return {
     async updateSubcategory(input: unknown): Promise<void> {
@@ -48,7 +44,7 @@ export function createCategoryMaintenance(dependencies: {
     },
     /**
      * Restores the configured categories to their configured fields. With `onlyMissing`, what already
-     * exists keeps every field, and only gains the configured other names it does not have.
+     * exists is left as it is.
      */
     async seed(configuration: readonly CategorySeed[], { onlyMissing = false }: { onlyMissing?: boolean } = {}): Promise<void> {
       for (const category of configuration) {

@@ -19,8 +19,6 @@ function open(draft: Record<string, unknown>) {
   window.localStorage.setItem(draftKey, JSON.stringify({ id: draftId, title: "Bolos da Ana", ready: true, ...draft }));
   return render(<PublishNewPage categories={categories} surface="home" chosenDraftId={draftId} />);
 }
-const publish = () => userEvent.click(screen.getByRole("button", { name: "Publicar minha página" }));
-const sent = (attempt: number) => Object.fromEntries(mocks.create.mock.calls[attempt]![0] as FormData);
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -30,20 +28,8 @@ beforeEach(() => {
   mocks.create.mockResolvedValue({ success: true, profileId: "profile", revision: 1 });
 });
 
-test("suggests a type from what was written and leaves the choice to the person (TDM-071 v2)", async () => {
-  open({ description: "Faço bolos por encomenda", contacts: [whatsapp] });
-  const type = screen.getByLabelText("Que tipo de negócio é o seu?");
-  expect(type).toHaveValue("");
-
-  await userEvent.click(screen.getByRole("button", { name: "Bolos" }));
-  expect(type).toHaveValue("food:cakes");
-  await publish();
-  expect(sent(0).activityAreas).toBe(JSON.stringify([{ categoryId: "food", subcategoryId: "cakes" }]));
-});
-
-test("finds a type by the word the person types, without publishing on Enter", async () => {
+test("finds a type by the word the person types, without publishing on Enter (TDM-085 v1)", async () => {
   open({ contacts: [whatsapp] });
-  expect(screen.queryByRole("group", { name: "Sugestões pelo que você escreveu" })).not.toBeInTheDocument();
   await userEvent.type(screen.getByLabelText("Procure pelo que você faz"), "bol{Enter}");
   expect(mocks.create).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole("button", { name: "Bolos" }));

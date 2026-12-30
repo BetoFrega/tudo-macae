@@ -28,7 +28,7 @@ interface SeedCopy {
 const restoreCopy: SeedCopy = {
   trigger: "Recriar categorias iniciais",
   title: "Recriar as categorias iniciais?",
-  description: "As categorias e subcategorias com o slug de uma inicial voltam ao nome, à ordem, à situação e aos outros nomes originais, mesmo as que você criou. O que você mudou nelas se perde. As iniciais que foram excluídas ou tiveram o slug trocado são criadas de novo. As outras não mudam.",
+  description: "As categorias e subcategorias com o slug de uma inicial voltam ao nome, à ordem e à situação originais, perdem os outros nomes que você acrescentou, mesmo as que você criou. O que você mudou nelas se perde. As iniciais que foram excluídas ou tiveram o slug trocado são criadas de novo. As outras não mudam.",
   confirm: "Recriar categorias",
   pending: "Recriando…",
   failed: "Não foi possível recriar todas as categorias. Tente novamente.",
@@ -39,7 +39,7 @@ const restoreCopy: SeedCopy = {
 const completionCopy: SeedCopy = {
   trigger: "Acrescentar o que falta",
   title: "Acrescentar o que falta das categorias iniciais?",
-  description: "Cria as categorias e subcategorias iniciais que não existem, inclusive as que você excluiu, e acrescenta os outros nomes que faltam. Nome, ordem e situação do que já existe não mudam. O que for criado aparece para o público na hora.",
+  description: "Cria as categorias e subcategorias iniciais que não existem, inclusive as que você excluiu. O que já existe não muda. O que for criado aparece para o público na hora.",
   confirm: "Acrescentar",
   pending: "Acrescentando…",
   failed: "Não foi possível acrescentar tudo. Tente novamente.",

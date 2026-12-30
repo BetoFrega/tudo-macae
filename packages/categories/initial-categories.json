@@ -2,9 +2,9 @@
   {
     "name": "Restaurantes", "slug": "restaurantes", "order": 1, "isActive": true,
     "subcategories": [
-      { "name": "Lanches", "slug": "lanches", "order": 1, "isActive": true, "otherNames": ["lanche", "salgado", "hambúrguer", "pastel", "pizza", "açaí"] },
-      { "name": "Refeições", "slug": "refeicoes", "order": 2, "isActive": true, "otherNames": ["restaurante", "marmita", "quentinha", "almoço", "comida caseira", "buffet"] },
-      { "name": "Doces", "slug": "doces", "order": 3, "isActive": true, "otherNames": ["doce", "bolo", "torta", "brigadeiro", "confeitaria", "sorvete"] }
+      { "name": "Lanches", "slug": "lanches", "order": 1, "isActive": true },
+      { "name": "Refeições", "slug": "refeicoes", "order": 2, "isActive": true },
+      { "name": "Doces", "slug": "doces", "order": 3, "isActive": true }
     ]
   },
   {
@@ -22,28 +22,28 @@
       { "name": "Carros", "slug": "carros", "order": 1, "isActive": true },
       { "name": "Motos", "slug": "motos", "order": 2, "isActive": true },
       { "name": "Caminhões", "slug": "caminhoes", "order": 3, "isActive": true },
-      { "name": "Peças", "slug": "pecas", "order": 4, "isActive": true, "otherNames": ["autopeças"] },
-      { "name": "Locação de veículos", "slug": "locacao-de-veiculos", "order": 5, "isActive": true, "otherNames": ["aluguel de carro"] },
+      { "name": "Peças", "slug": "pecas", "order": 4, "isActive": true },
+      { "name": "Locação de veículos", "slug": "locacao-de-veiculos", "order": 5, "isActive": true },
       { "name": "Postos de combustíveis", "slug": "postos-de-combustiveis", "order": 6, "isActive": true }
     ]
   },
   {
     "name": "Serviços", "slug": "servicos", "order": 4, "isActive": true,
     "subcategories": [
-      { "name": "Psicologia", "slug": "psicologia", "order": 1, "isActive": true, "otherNames": ["psicólogo", "psicóloga", "terapia"] },
-      { "name": "Domésticos", "slug": "domesticos", "order": 2, "isActive": true, "otherNames": ["faxina", "diarista", "faxineira", "passadeira", "babá"] },
-      { "name": "Manutenção", "slug": "manutencao", "order": 3, "isActive": true, "otherNames": ["marido de aluguel", "pedreiro", "pintor", "reparo", "conserto", "obra", "serralheiro"] },
-      { "name": "Beleza", "slug": "beleza", "order": 4, "isActive": true, "otherNames": ["cabelo", "cabeleireiro", "barbearia", "barbeiro", "manicure", "unha", "maquiagem", "salão"] },
-      { "name": "Transporte", "slug": "transporte", "order": 5, "isActive": true, "otherNames": ["frete", "mudança", "táxi", "motorista", "entrega"] },
-      { "name": "Advocacia", "slug": "advocacia", "order": 6, "isActive": true, "otherNames": ["advogado", "advogada"] },
+      { "name": "Psicologia", "slug": "psicologia", "order": 1, "isActive": true },
+      { "name": "Domésticos", "slug": "domesticos", "order": 2, "isActive": true },
+      { "name": "Manutenção", "slug": "manutencao", "order": 3, "isActive": true },
+      { "name": "Beleza", "slug": "beleza", "order": 4, "isActive": true },
+      { "name": "Transporte", "slug": "transporte", "order": 5, "isActive": true },
+      { "name": "Advocacia", "slug": "advocacia", "order": 6, "isActive": true },
       { "name": "Apoio administrativo", "slug": "apoio-administrativo", "order": 7, "isActive": true },
-      { "name": "Contabilidade", "slug": "contabilidade", "order": 8, "isActive": true, "otherNames": ["contador", "contadora"] },
+      { "name": "Contabilidade", "slug": "contabilidade", "order": 8, "isActive": true },
       { "name": "Consultoria empresarial", "slug": "consultoria-empresarial", "order": 9, "isActive": true },
       { "name": "Seguros", "slug": "seguros", "order": 10, "isActive": true },
-      { "name": "Hospedagem", "slug": "hospedagem", "order": 11, "isActive": true, "otherNames": ["pousada", "hotel"] },
-      { "name": "Academias", "slug": "academias", "order": 12, "isActive": true, "otherNames": ["academia", "personal", "pilates", "musculação"] },
-      { "name": "Elétrica", "slug": "eletrica", "order": 13, "isActive": true, "otherNames": ["eletricista", "instalação elétrica", "ar-condicionado"] },
-      { "name": "Hidráulica", "slug": "hidraulica", "order": 14, "isActive": true, "otherNames": ["bombeiro hidráulico", "encanador", "encanamento", "vazamento", "desentupidor"] }
+      { "name": "Hospedagem", "slug": "hospedagem", "order": 11, "isActive": true },
+      { "name": "Academias", "slug": "academias", "order": 12, "isActive": true },
+      { "name": "Elétrica", "slug": "eletrica", "order": 13, "isActive": true },
+      { "name": "Hidráulica", "slug": "hidraulica", "order": 14, "isActive": true }
     ]
   },
   {
@@ -65,7 +65,7 @@
   {
     "name": "Educação", "slug": "educacao", "order": 7, "isActive": true,
     "subcategories": [
-      { "name": "Idiomas", "slug": "idiomas", "order": 1, "isActive": true, "otherNames": ["inglês", "espanhol", "aula de inglês"] },
+      { "name": "Idiomas", "slug": "idiomas", "order": 1, "isActive": true },
       { "name": "Ensino técnico", "slug": "ensino-tecnico", "order": 2, "isActive": true },
       { "name": "Educação básica", "slug": "educacao-basica", "order": 3, "isActive": true },
       { "name": "Cursos profissionalizantes", "slug": "cursos-profissionalizantes", "order": 4, "isActive": true }
@@ -74,19 +74,19 @@
   {
     "name": "Saúde", "slug": "saude", "order": 8, "isActive": true,
     "subcategories": [
-      { "name": "Clínicas médicas", "slug": "clinicas-medicas", "order": 1, "isActive": true, "otherNames": ["médico", "médica", "consultório"] },
+      { "name": "Clínicas médicas", "slug": "clinicas-medicas", "order": 1, "isActive": true },
       { "name": "Planos de saúde", "slug": "planos-de-saude", "order": 2, "isActive": true },
-      { "name": "Clínicas odontológicas", "slug": "clinicas-odontologicas", "order": 3, "isActive": true, "otherNames": ["dentista"] },
+      { "name": "Clínicas odontológicas", "slug": "clinicas-odontologicas", "order": 3, "isActive": true },
       { "name": "Laboratórios", "slug": "laboratorios", "order": 4, "isActive": true },
       { "name": "Hospitais", "slug": "hospitais", "order": 5, "isActive": true },
-      { "name": "Farmácias", "slug": "farmacias", "order": 6, "isActive": true, "otherNames": ["farmácia", "remédio", "drogaria"] }
+      { "name": "Farmácias", "slug": "farmacias", "order": 6, "isActive": true }
     ]
   },
   {
     "name": "Construção", "slug": "construcao", "order": 9, "isActive": true,
     "subcategories": [
       { "name": "Engenharia e construção", "slug": "engenharia-e-construcao", "order": 1, "isActive": true },
-      { "name": "Materiais de construção", "slug": "materiais-de-construcao", "order": 2, "isActive": true, "otherNames": ["material de construção", "cimento", "tinta"] }
+      { "name": "Materiais de construção", "slug": "materiais-de-construcao", "order": 2, "isActive": true }
     ]
   },
   {
@@ -100,23 +100,23 @@
     "name": "Comércio", "slug": "comercio", "order": 11, "isActive": true,
     "subcategories": [
       { "name": "Supermercados e atacadistas", "slug": "supermercados-e-atacadistas", "order": 1, "isActive": true },
-      { "name": "Moda e vestuário", "slug": "moda-e-vestuario", "order": 2, "isActive": true, "otherNames": ["roupa", "loja de roupa", "calçado", "sapato", "costura", "costureira"] },
+      { "name": "Moda e vestuário", "slug": "moda-e-vestuario", "order": 2, "isActive": true },
       { "name": "Papelaria e escritório", "slug": "papelaria-e-escritorio", "order": 3, "isActive": true },
       { "name": "Joias e acessórios", "slug": "joias-e-acessorios", "order": 4, "isActive": true },
       { "name": "Livrarias", "slug": "livrarias", "order": 5, "isActive": true },
       { "name": "Shopping centers", "slug": "shopping-centers", "order": 6, "isActive": true },
-      { "name": "Pet shops", "slug": "pet-shops", "order": 7, "isActive": true, "otherNames": ["banho e tosa", "ração", "cachorro", "gato"] },
+      { "name": "Pet shops", "slug": "pet-shops", "order": 7, "isActive": true },
       { "name": "Cosméticos e perfumaria", "slug": "cosmeticos-e-perfumaria", "order": 8, "isActive": true },
-      { "name": "Flores e jardinagem", "slug": "flores-e-jardinagem", "order": 9, "isActive": true, "otherNames": ["floricultura", "flor", "jardineiro", "jardim"] }
+      { "name": "Flores e jardinagem", "slug": "flores-e-jardinagem", "order": 9, "isActive": true }
     ]
   },
   {
     "name": "Passeios e turismo", "slug": "passeios-e-turismo", "order": 12, "isActive": true,
     "subcategories": [
-      { "name": "Trilhas e cachoeiras", "slug": "trilhas-e-cachoeiras", "order": 1, "isActive": true, "otherNames": ["trilha", "cachoeira"] },
-      { "name": "Passeios de barco", "slug": "passeios-de-barco", "order": 2, "isActive": true, "otherNames": ["barco", "passeio de barco", "lancha"] },
-      { "name": "Guias e agências", "slug": "guias-e-agencias", "order": 3, "isActive": true, "otherNames": ["guia de turismo", "agência de viagem"] },
-      { "name": "Esportes de aventura", "slug": "esportes-de-aventura", "order": 4, "isActive": true, "otherNames": ["rapel", "mergulho", "surfe"] }
+      { "name": "Trilhas e cachoeiras", "slug": "trilhas-e-cachoeiras", "order": 1, "isActive": true },
+      { "name": "Passeios de barco", "slug": "passeios-de-barco", "order": 2, "isActive": true },
+      { "name": "Guias e agências", "slug": "guias-e-agencias", "order": 3, "isActive": true },
+      { "name": "Esportes de aventura", "slug": "esportes-de-aventura", "order": 4, "isActive": true }
     ]
   }
 ]

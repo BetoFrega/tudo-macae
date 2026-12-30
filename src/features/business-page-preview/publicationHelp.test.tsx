@@ -11,7 +11,7 @@ vi.mock("@/features/advertiser-profile/actions/createAdvertiserProfile", () => (
 vi.mock("@/features/advertiser-profile/actions/getAdvertiserProfile", () => ({ getAdvertiserProfile: mocks.read }));
 vi.mock("@/features/advertiser-profile/actions/uploadProfilePhoto", () => ({ uploadProfilePhoto: mocks.upload }));
 
-const categories = [{ id: "food", name: "Comida", isActive: true, subcategories: [{ id: "cakes", name: "Bolos", isActive: true }] }];
+const categories = [{ id: "food", name: "Comida", isActive: true, subcategories: [{ id: "cakes", name: "Bolos", isActive: true }, { id: "sweets", name: "Doces", isActive: true }] }];
 const site = { ownerless: [] as object[] };
 const draftId = "11111111-1111-4111-8111-111111111111";
 
@@ -31,7 +31,7 @@ beforeEach(() => {
 
 test("sends nothing the person wrote until they ask to publish (TDM-051 v1)", async () => {
   open({ description: "Bolos caseiros" });
-  await userEvent.selectOptions(screen.getByLabelText("Que tipo de negócio é o seu?"), "Bolos");
+  await userEvent.selectOptions(screen.getByLabelText("Ou escolha outro tipo"), "Bolos");
   // Longer than the pause after which the registration form reads the catalog.
   await act(() => new Promise(resolve => setTimeout(resolve, 600)));
   expect(fetch).not.toHaveBeenCalled();
@@ -57,4 +57,20 @@ test("publishes only after the person says an ownerless page with a similar name
   expect(screen.getByRole("button", { name: "Publicar minha página" })).toHaveFocus();
   await publish();
   expect(mocks.create).toHaveBeenCalledOnce();
+});
+
+test("suggests types from what the person wrote, with none checked, and publishes the one they tap (TDM-071 v2)", async () => {
+  open({ description: "faço bolo por encomenda" });
+  const suggestion = screen.getByRole("radio", { name: "Doces" });
+  expect(suggestion).not.toBeChecked();
+  expect(suggestion).toHaveFocus();
+
+  await publish();
+  expect(screen.getByRole("alert")).toHaveTextContent("Escolha o tipo de negócio.");
+  expect(fetch).not.toHaveBeenCalled();
+
+  await userEvent.click(suggestion);
+  await publish();
+  expect((mocks.create.mock.calls[0]![0] as FormData).get("activityAreas")).toBe(JSON.stringify([{ categoryId: "food", subcategoryId: "sweets" }]));
+  expect(mocks.capture).toHaveBeenCalledWith("business_page_preview_published", { source_surface: "home", business_id: "profile", type_suggestion: "accepted" });
 });

@@ -6,7 +6,6 @@ export interface SearchableBusinessType {
   otherNames?: string[];
 }
 
-const maximumSuggestions = 3;
 const maximumResults = 8;
 
 /** Folds the regular plural, so "bolos" meets "bolo". Irregular ones need their own other name. */
@@ -21,15 +20,4 @@ export function searchBusinessTypes<T extends SearchableBusinessType>(types: T[]
   return types
     .filter(type => terms(type).some(term => typed.every(part => term.some(word => word.startsWith(part)))))
     .slice(0, maximumResults);
-}
-
-/** Types with a name or other name whose words all appear in the text; the longest such name ranks first. */
-export function suggestBusinessTypes<T extends SearchableBusinessType>(types: T[], text: string): T[] {
-  const written = new Set(words(text));
-  return types
-    .map(type => ({ type, length: Math.max(0, ...terms(type).filter(term => term.every(word => written.has(word))).map(term => term.join("").length)) }))
-    .filter(match => match.length > 0)
-    .sort((left, right) => right.length - left.length)
-    .slice(0, maximumSuggestions)
-    .map(match => match.type);
 }

@@ -25,9 +25,9 @@ function administratorMail(text: string, publicOrigin: string, to: string): Busi
 
 function ownerMail(notice: Parameters<BusinessTypeDecisionPorts["notifyOwner"]>[0], publicOrigin: string, to: string): BusinessClaimMail {
   const url = new URL(businessCanonicalPath({ id: notice.businessId, title: notice.businessName }), publicOrigin).href;
-  const line = `A página de ${notice.businessName} agora aparece como “${notice.typeName}” no Tudo Macaé.`;
+  const line = `A página de ${notice.businessName} ${notice.changed ? "agora aparece" : "continua"} como “${notice.typeName}” no Tudo Macaé.`;
   const reason = `Você tinha pedido o tipo “${notice.requested}”.`;
-  return { to, subject: `O tipo da página de ${notice.businessName} mudou`, text: `${line}\n${reason}\n${url}`, html: `<p>${escapeHtml(line)}</p><p>${escapeHtml(reason)}</p><p><a href="${escapeHtml(url)}">Ver a página</a></p>` };
+  return { to, subject: `Seu pedido de tipo para ${notice.businessName} foi respondido`, text: `${line}\n${reason}\n${url}`, html: `<p>${escapeHtml(line)}</p><p>${escapeHtml(reason)}</p><p><a href="${escapeHtml(url)}">Ver a página</a></p>` };
 }
 
 export function createClassifiedsBusinessTypeRequests(dependencies: {

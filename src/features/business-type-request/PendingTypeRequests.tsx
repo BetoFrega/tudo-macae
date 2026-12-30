@@ -17,7 +17,7 @@ export function PendingTypeRequests({ requests, categories }: { requests: Pendin
       className="space-y-3 rounded-lg border p-4 wrap-anywhere"
     >
       <h3 id="pedidos-de-tipo" className="text-xl font-semibold">Pedidos de tipo novo</h3>
-      <p className="text-sm text-muted-foreground">Ao mudar o tipo da página, o dono recebe um e-mail. “Marcar como resolvido” fecha o pedido sem mudar nada.</p>
+      <p className="text-sm text-muted-foreground">Ao responder com um tipo, o dono recebe um e-mail. “Marcar como resolvido” fecha o pedido sem mudar nada.</p>
       <ul className="space-y-2">
         {requests.map(request => (
           <li

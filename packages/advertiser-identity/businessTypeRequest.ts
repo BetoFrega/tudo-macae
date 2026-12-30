@@ -48,8 +48,8 @@ export interface BusinessTypeDecisionPorts {
   };
   /** Changes the types of the page in one transaction. */
   changeAreas(businessId: string, change: (current: Area[]) => Area[]): Promise<void>;
-  /** Tells the owner the page changed type. It owns its failures: the change stands either way. */
-  notifyOwner(notice: { ownerId: string; businessId: string; businessName: string; typeName: string; requested: string }): Promise<void>;
+  /** Tells the owner the type that answers the request. It owns its failures: the answer stands either way. */
+  notifyOwner(notice: { ownerId: string; businessId: string; businessName: string; typeName: string; requested: string; changed: boolean }): Promise<void>;
 }
 
 export interface BusinessTypeRequestStore {
@@ -116,9 +116,8 @@ export function createBusinessTypeRequests(dependencies: {
         after = areasWith(current, area);
         return after;
       });
-      // Told before the request closes: a failed close is retried, and the retry finds the types already changed.
-      if (after !== before) await ports.notifyOwner({ ownerId: request.ownerId, businessId: request.businessId, businessName: request.businessName, typeName, requested: request.text });
       await store.close({ businessId: request.businessId, closedAt: dependencies.now() });
+      await ports.notifyOwner({ ownerId: request.ownerId, businessId: request.businessId, businessName: request.businessName, typeName, requested: request.text, changed: after !== before });
       return { previous: before, current: after };
     },
     async close(input: { businessId: string }) {

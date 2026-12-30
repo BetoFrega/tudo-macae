@@ -17,8 +17,9 @@ import { phoneAnswer } from "./phoneAnswer";
 import { BusinessTypeField, ContactFields } from "./PublicationFields";
 import { photoSentElsewhere, usePhotoDelivery } from "./photoDelivery";
 import { reportPublicationFailure } from "./reportPublicationFailure";
+import { suggestedTypes } from "./suggestedTypes";
 import { useLostFocus } from "./useLostFocus";
-import { usePublication, type NamedDraft } from "./usePublication";
+import { usePublication, type NamedDraft, type TypeSuggestion } from "./usePublication";
 
 interface PublishNewPageProps {
   categories: ActivityAreaCategory[];
@@ -105,6 +106,7 @@ type PublicationFormProps = Pick<PublishNewPageProps, "categories"> & Pick<Retur
 function PublicationForm({ categories, draft, answersToPublish, publish }: PublicationFormProps) {
   const kept = keptContact(draft);
   const [area, setArea] = useState("");
+  const suggestions = suggestedTypes(draft.description ?? "", categories);
   const router = useRouter();
   const existingBusiness = useExistingBusinessCheck({
     title: draft.title,
@@ -150,7 +152,8 @@ function PublicationForm({ categories, draft, answersToPublish, publish }: Publi
       const ready = readyToPublish();
       // A name changed meanwhile has not been checked: the person sees it before publishing.
       if (!ready || ready.answers.title !== draft.title) return;
-      await publish(ready.answers, publicationData(ready.answers, { area, contact: ready.contact }));
+      const taken: TypeSuggestion = suggestions.includes(area) ? "accepted" : "changed";
+      await publish(ready.answers, publicationData(ready.answers, { area, contact: ready.contact }), suggestions.length ? taken : "none");
     }
     catch (error) {
       reportPublicationFailure(error, "create_page", { operationId: draft.id });
@@ -184,6 +187,7 @@ function PublicationForm({ categories, draft, answersToPublish, publish }: Publi
       <fieldset className="min-w-0 space-y-6" disabled={publishing}>
         <BusinessTypeField
           categories={categories}
+          suggestions={suggestions}
           area={area}
           refused={problem === "area"}
           choose={(chosen) => {

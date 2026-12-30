@@ -63,8 +63,9 @@ function setupDecision(areas: { categoryId: string; subcategoryId: string }[]) {
       },
       nameOf: async () => "Passeios",
       isActive: async ({ subcategoryId }) => subcategoryId !== "retired",
-      addName: async (_, name) => {
-        log.push(`name:${name}`);
+      changeOtherNames: async (area, change) => {
+        const names = area.subcategoryId === "crowded" ? Array.from({ length: 50 }, (_, index) => `nome ${index}`) : [];
+        log.push(`name:${change({ name: "Passeios", otherNames: names }).join()}`);
       },
     },
     changeAreas: async (_, change) => {
@@ -128,5 +129,12 @@ test("moves no page to an inactive type", async () => {
 test("answers no request the owner replaced since the administrator read it", async () => {
   const { log, requests } = setupDecision([cakes]);
   await expect(requests.decide({ businessId: "boat", requestedAt: 9, decision: { kind: "existing", ...tours, keepName: true } })).rejects.toThrow();
+  expect(log).toEqual([]);
+});
+
+test("changes nothing when the type has no room for the requested word", async () => {
+  const { log, areas, requests } = setupDecision([cakes]);
+  await expect(requests.decide({ businessId: "boat", requestedAt: 10, decision: { kind: "existing", categoryId: "leisure", subcategoryId: "crowded", keepName: true } })).rejects.toThrow();
+  expect(areas()).toEqual([cakes]);
   expect(log).toEqual([]);
 });

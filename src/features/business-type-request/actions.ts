@@ -46,7 +46,7 @@ export async function decideBusinessTypeRequest(businessId: string, requestedAt:
   }
   catch (error) {
     console.error(JSON.stringify({ severity: "ERROR", event: "business_type_decision_failed", businessId, error: error instanceof Error ? error.name : "unknown" }));
-    return { error: "Não deu para mudar o tipo. Se o pedido mudou, recarregue a página. Se o nome já existe, escolha o tipo na lista. Se a página já tem três tipos, tire um antes." };
+    return { error: "Não deu para mudar o tipo. Se o pedido mudou, recarregue a página. Se o tipo não aceita mais nomes, desmarque a caixa. Se o nome já existe, escolha o tipo na lista. Se a página já tem três tipos, tire um antes." };
   }
   // A decision may create a type or give one another name, so the public taxonomy changes too.
   updateTag("categories");

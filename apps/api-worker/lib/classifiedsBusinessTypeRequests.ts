@@ -65,7 +65,7 @@ export function createClassifiedsBusinessTypeRequests(dependencies: {
         },
         isActive: area => dependencies.answers.isActive(area),
         nameOf: async area => (await typeOf(area))?.name,
-        addName: (area, name) => dependencies.answers.addName(area, name),
+        changeOtherNames: (area, change) => dependencies.answers.changeOtherNames(area, change),
       },
       changeAreas: (businessId, change) => pages.updateActivityAreas(businessId, change),
       notifyOwner,

@@ -33,6 +33,20 @@ function areasWith(current: Area[], decided: Area): Area[] {
   return [...current, decided];
 }
 
+/** The most other names a type holds, as the taxonomy reads them back. */
+const otherNamesLimit = 50;
+
+/**
+ * The type's other names once it keeps the requested word. A word that does not fit is refused,
+ * so the administrator answers again without keeping it.
+ */
+function namesWith({ name, otherNames }: { name: string; otherNames: string[] }, requested: string): string[] {
+  const fold = (text: string) => text.toLocaleLowerCase("pt-BR");
+  if ([name, ...otherNames].some(known => fold(known) === fold(requested))) return otherNames;
+  if (otherNames.length >= otherNamesLimit) throw new Error("The type holds no more names.");
+  return [...otherNames, requested];
+}
+
 const decisionSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("create"), categoryId: z.string().min(1).max(128), name: requestedName }),
   z.strictObject({ kind: z.literal("existing"), categoryId: z.string().min(1).max(128), subcategoryId: z.string().min(1).max(128), keepName: z.boolean() }),
@@ -44,7 +58,8 @@ export interface BusinessTypeDecisionPorts {
     /** The same `key` answers with the type it already created. */
     create(input: { categoryId: string; name: string; key: string }): Promise<Area>;
     nameOf(area: Area): Promise<string | undefined>;
-    addName(area: Area, name: string): Promise<void>;
+    /** Changes the type's other names in one transaction. */
+    changeOtherNames(area: Area, change: (current: { name: string; otherNames: string[] }) => string[]): Promise<void>;
     /** Whether a page may take it: the category, and the type when one is named, are active. */
     isActive(area: { categoryId: string; subcategoryId?: string }): Promise<boolean>;
   };
@@ -112,7 +127,7 @@ export function createBusinessTypeRequests(dependencies: {
         area = { categoryId: decision.categoryId, subcategoryId: decision.subcategoryId };
         typeName = await ports.types.nameOf(area);
         if (!typeName) throw new AdvertiserProfileAccessError("not-found");
-        if (decision.keepName) await ports.types.addName(area, request.text);
+        if (decision.keepName) await ports.types.changeOtherNames(area, current => namesWith(current, request.text));
       }
       let before = request.activityAreas;
       let after = before;

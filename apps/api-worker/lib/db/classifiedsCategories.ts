@@ -201,17 +201,16 @@ export function createClassifiedsCategoryStores(dependencies: {
       const category = await store.read("category", categoryId);
       return category?.body.isActive === true && category.body.deleting !== true;
     },
-    /** Appends to the names read in the write transaction, so two answers keep both words. */
-    async addName({ categoryId, subcategoryId }: { categoryId: string; subcategoryId: string }, name: string) {
+    /** `change` sees the names read in the write transaction, so two answers keep both words. */
+    async changeOtherNames({ categoryId, subcategoryId }: { categoryId: string; subcategoryId: string }, change: (current: { name: string; otherNames: string[] }) => string[]) {
       const now = dependencies.now();
       await store.transact(null, async (tx) => {
         const current = await tx.read("subcategory", subcategoryId, categoryId);
         if (!current) throw new TypeError("Subcategoria não encontrada.");
         const type = parseStored(subcategorySchema, { ...current.body, id: subcategoryId });
-        const fold = (text: string) => text.toLocaleLowerCase("pt-BR");
         const names = type.otherNames ?? [];
-        // 50 is the most names a type holds, the limit `updateSubcategorySchema` reads back.
-        if (names.length < 50 && ![type.name, ...names].some(known => fold(known) === fold(name))) tx.put({ ...current, body: { ...current.body, otherNames: [...names, name], updatedAt: now } });
+        const otherNames = change({ name: type.name, otherNames: names });
+        if (JSON.stringify(otherNames) !== JSON.stringify(names)) tx.put({ ...current, body: { ...current.body, otherNames, updatedAt: now } });
         return null;
       });
     },

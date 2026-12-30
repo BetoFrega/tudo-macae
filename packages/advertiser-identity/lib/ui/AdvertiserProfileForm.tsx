@@ -33,6 +33,8 @@ import { IdentityTypeChoiceField, useIdentityTypeChoice } from "./IdentityTypeFi
 import { ExistingBusinessNotice } from "./ExistingBusinessNotice";
 import { useExistingBusinessCheck } from "./useExistingBusinessCheck";
 import { IdentityTypeClassification } from "./IdentityTypeClassification";
+import { saveProfile } from "./saveProfile";
+import { useTypeRequest, type RequestBusinessType } from "./TypeRequestField";
 
 interface AdvertiserProfileFormProps {
   initialData?: {
@@ -57,6 +59,8 @@ interface AdvertiserProfileFormProps {
   entrySurface?: BusinessCreationSurface;
   categories: ActivityAreaCategory[];
   identityTypes: IdentityTypes;
+  /** The `business-type-request` release: a Business also names a type the list lacks. */
+  requestBusinessType?: RequestBusinessType | undefined;
 }
 
 export default function AdvertiserProfileForm({
@@ -72,6 +76,7 @@ export default function AdvertiserProfileForm({
   entrySurface = "catalog",
   categories,
   identityTypes,
+  requestBusinessType,
 }: AdvertiserProfileFormProps) {
   const [loading, setLoading] = useState(false);
   const terminology = profileTerminology(identityTypes, creationSource);
@@ -81,6 +86,7 @@ export default function AdvertiserProfileForm({
   const [alreadyCreatedProfileId, setAlreadyCreatedProfileId] = useState<string | null>(null);
   const [invalidFields, setInvalidFields] = useState<string[]>([]);
   const identityType = useIdentityTypeChoice(identityTypeCreationChoice(identityTypes, profileId, creationSource));
+  const typeRequest = useTypeRequest(requestBusinessType, [terminology, identityType.value]);
   const operationErrorRef = useRef<HTMLDivElement>(null);
   const creationOperationId = useRef(crypto.randomUUID());
   const {
@@ -186,33 +192,21 @@ export default function AdvertiserProfileForm({
     }
   }
 
-  async function saveProfile(formData: FormData) {
-    if (profileId) {
-      const result = await commands.updateAdvertiserProfile(profileId, formData);
-      if (result.success) return { profileId, revision: result.revision };
-      if (result.outcome === "conflict") setConflictRevision(result.currentRevision);
-      setOperationError(result.outcome);
-      return null;
-    }
-    const created = await commands.createAdvertiserProfile(formData);
-    if (!created.success) {
-      if (created.outcome === "personal_exists") identityType.personalTaken();
-      if (created.outcome === "already_created") setAlreadyCreatedProfileId(created.profileId);
-      setOperationError(created.outcome);
-      return null;
-    }
-    createdProfileId.current = created.profileId;
-    return { profileId: created.profileId, revision: created.revision };
-  }
-
   function catalogCreationProperties() {
     if (profileId || creationSource !== "catalog") return {};
     return { source_surface: entrySurface, cta_variant: "create_business" };
   }
 
   async function persist(formData: FormData, contactCount: number) {
-    const saved = await saveProfile(formData);
+    const saved = await saveProfile({ formData, profileId, commands, onConflict: setConflictRevision, onError: setOperationError, onPersonalTaken: identityType.personalTaken, onAlreadyCreated: setAlreadyCreatedProfileId });
     if (!saved) return;
+    if (!await typeRequest.send(saved.profileId)) {
+      // The page is saved, so saving again edits or replays it from this revision. Nothing else runs
+      // first: a photo upload would move the revision, and `onSaved` discards the draft of a claim.
+      setConflictRevision(saved.revision);
+      return setOperationError("type_request");
+    }
+    if (!profileId) createdProfileId.current = saved.profileId;
     onSaved?.();
     let photoUploadFailed = false;
     if (photoFile && saved.profileId) {
@@ -280,6 +274,7 @@ export default function AdvertiserProfileForm({
                 terminology={terminology}
                 titleNotice={!profileId && <ExistingBusinessNotice check={existingBusiness} categories={categories} claimLabel="É o meu, quero assumir" requiredText="Antes de criar, diga se a página que já existe é a sua." openClaim={business => router.push(businessClaimPath(business))} focusNext={() => form.setFocus("description")} />}
               />
+              {typeRequest.field}
             </fieldset>
             <AdvertiserProfileSubmitButton
               loading={loading}

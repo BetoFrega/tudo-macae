@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { flushSync } from "react-dom";
 import { businessPagePreviewPath, type BusinessCreationSurface } from "@tudomacae/advertiser-identity/discovery";
-import { ExistingBusinessNotice, useExistingBusinessCheck, type ActivityAreaCategory } from "@tudomacae/advertiser-identity/ui";
+import { ExistingBusinessNotice, useExistingBusinessCheck, type ActivityAreaCategory, TypeRequestField } from "@tudomacae/advertiser-identity/ui";
 import { businessClaimPreviewPath } from "@tudomacae/advertiser-identity/businessPresentation";
 import { Button } from "@tudomacae/react-primitives/button";
 import { Loading } from "@/components/ui/loading";
@@ -14,7 +14,7 @@ import type { PageDraftContact } from "@/features/business-claim/pageDraft";
 import { CreatedPage } from "./CreatedPage";
 import type { NewPageDraft } from "./newPageDraft";
 import { phoneAnswer } from "./phoneAnswer";
-import { BusinessTypeField, ContactFields, TypeRequestField } from "./PublicationFields";
+import { BusinessTypeField, ContactFields } from "./PublicationFields";
 import { photoSentElsewhere, usePhotoDelivery } from "./photoDelivery";
 import { reportPublicationFailure } from "./reportPublicationFailure";
 import { suggestedTypes } from "./suggestedTypes";
@@ -199,7 +199,7 @@ function PublicationForm({ categories, canRequestType, draft, answersToPublish, 
             setProblem(undefined);
           }}
         />
-        {canRequestType && <TypeRequestField value={requestedType} change={setRequestedType} />}
+        {canRequestType && <TypeRequestField value={requestedType} change={setRequestedType} hint="Escolha acima o mais próximo. A sua página vai ao ar agora e um administrador analisa o pedido." />}
         {!kept && <ContactFields contact={contactOf(draft)} refused={problem === "contact"} change={setTyped} />}
       </fieldset>
       {problem === "technical" && (

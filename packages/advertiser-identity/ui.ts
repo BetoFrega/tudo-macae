@@ -10,3 +10,4 @@ export { BusinessPromotionKit } from "./lib/ui/BusinessPromotionKit";
 export { BusinessPrintMaterials } from "./lib/ui/BusinessPrintMaterials";
 export { ExistingBusinessNotice } from "./lib/ui/ExistingBusinessNotice";
 export { useExistingBusinessCheck } from "./lib/ui/useExistingBusinessCheck";
+export { TypeRequestField, type RequestBusinessType } from "./lib/ui/TypeRequestField";

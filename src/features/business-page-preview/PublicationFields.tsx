@@ -6,7 +6,6 @@ import { Button } from "@tudomacae/react-primitives/button";
 import { Input } from "@tudomacae/react-primitives/input";
 import { Label } from "@tudomacae/react-primitives/label";
 import type { ActivityAreaCategory } from "@tudomacae/advertiser-identity/ui";
-import { businessTypeNameLength } from "@tudomacae/advertiser-identity/businessTypeRequest";
 import type { PageDraftContact } from "@/features/business-claim/pageDraft";
 import { PhoneField } from "./PhoneField";
 import { typeWords } from "./suggestedTypes";
@@ -55,24 +54,6 @@ function TypeSearch({ types, area, choose }: { types: SearchableBusinessType[]; 
           ))}
         </div>
       )}
-    </div>
-  );
-}
-
-/** Optional. The page is published with the type chosen above while an administrator answers. */
-export function TypeRequestField({ value, change }: { value: string; change: (value: string) => void }) {
-  return (
-    <div className="space-y-2">
-      <Label htmlFor="tipo-pedido">Não achou o seu tipo? Diga qual é (opcional)</Label>
-      <Input
-        id="tipo-pedido"
-        className="min-h-11 text-lg"
-        maxLength={businessTypeNameLength.max}
-        aria-describedby="tipo-pedido-ajuda"
-        value={value}
-        onChange={event => change(event.target.value)}
-      />
-      <p id="tipo-pedido-ajuda" className="text-sm">Escolha acima o mais próximo. A sua página vai ao ar agora e um administrador analisa o pedido.</p>
     </div>
   );
 }

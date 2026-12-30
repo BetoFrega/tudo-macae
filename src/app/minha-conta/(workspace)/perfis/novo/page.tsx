@@ -24,14 +24,14 @@ export default function CreateAdvertiserProfilePage({ searchParams }: CreateAdve
 
 async function CreateAdvertiserProfile({ searchParams }: CreateAdvertiserProfilePageProps) {
   await connection();
-  const [categories, params, identityTypes, canRequestType] = await Promise.all([getCategoriesLive(), searchParams, identityTypeChoices(), businessTypeRequestVisible()]);
+  const [categories, params, identityTypes] = await Promise.all([getCategoriesLive(), searchParams, identityTypeChoices()]);
   const title = businessCreationName(params.nome);
   return (
     <main className="container mx-auto py-10">
       <AdvertiserProfileForm
         categories={categories}
         identityTypes={identityTypes}
-        canRequestType={canRequestType}
+        typeRequestRelease={businessTypeRequestVisible()}
         {...(title ? { initialData: { title } } : {})}
         {...(params.origem === "catalogo" ? { creationSource: "catalog" as const, entrySurface: businessCreationSurface(params.entrada) } : {})}
       />

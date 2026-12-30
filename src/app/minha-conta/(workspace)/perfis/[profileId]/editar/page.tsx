@@ -37,11 +37,10 @@ const AsyncComponent: React.FC<{
       && /^\/anuncio\/[a-zA-Z0-9_-]+\/editar$/.test(requestedReturn)
       ? requestedReturn
       : undefined;
-  const [profile, categories, choices, canRequestType] = await Promise.all([
+  const [profile, categories, choices] = await Promise.all([
     getAdvertiserProfile(profileId),
     getCategoriesLive(),
     identityTypeChoices({ id: profileId }),
-    businessTypeRequestVisible(),
   ]);
 
   if (!profile) {
@@ -69,7 +68,7 @@ const AsyncComponent: React.FC<{
         })}
         categories={categories}
         identityTypes={identityTypes}
-        canRequestType={canRequestType}
+        typeRequestRelease={businessTypeRequestVisible()}
       />
     </main>
   );

@@ -26,15 +26,22 @@ export function TypeRequestField({ value, change, hint }: { value: string; chang
 export type RequestBusinessType = (businessId: string, text: string) => Promise<boolean>;
 
 /** The request typed on the profile form of a Business, sent once the page is saved. */
-export function useTypeRequest(request: RequestBusinessType | undefined, pageKinds: (string | null)[]) {
+export function useTypeRequest(request: RequestBusinessType | undefined, pageKinds: (string | null)[], profileId: string | undefined) {
   const [text, setText] = useState("");
+  const [unsentFor, setUnsentFor] = useState<string>();
   const shown = Boolean(request) && pageKinds.includes("business");
   return {
     field: shown && <TypeRequestField value={text} change={setText} hint="Escolha acima o mais próximo. Um administrador analisa o pedido." />,
+    /** The page a save edits. One created with its request still to send is edited, whatever changed on the form. */
+    pageId: profileId ?? unsentFor,
+    createdUnsent: Boolean(unsentFor) && !profileId,
     /** `true` when there was nothing to send or the request was kept. */
     async send(businessId: string) {
       if (!shown || !text.trim()) return true;
-      if (!await request!(businessId, text.trim()).catch(() => false)) return false;
+      if (!await request!(businessId, text.trim()).catch(() => false)) {
+        setUnsentFor(businessId);
+        return false;
+      }
       setText("");
       return true;
     },

@@ -302,7 +302,7 @@ jobs:
           path: ${{ runner.temp }}/test-reports
       - uses: BetoFrega/rulark/send-status@main
         with:
-          rulark-url: https://rulark.frega.workers.dev
+          rulark-url: https://rulark.frega.dev
           product: TDM
           test-reports: |
             ${{ runner.temp }}/test-reports/worker.json

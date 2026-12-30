@@ -1,9 +1,62 @@
 "use client";
 
+import { useState } from "react";
+import { searchBusinessTypes, type SearchableBusinessType } from "@tudomacae/advertiser-identity/businessTypeSearch";
+import { Button } from "@tudomacae/react-primitives/button";
+import { Input } from "@tudomacae/react-primitives/input";
 import { Label } from "@tudomacae/react-primitives/label";
 import type { ActivityAreaCategory } from "@tudomacae/advertiser-identity/ui";
 import type { PageDraftContact } from "@/features/business-claim/pageDraft";
 import { PhoneField } from "./PhoneField";
+import { typeWords } from "./suggestedTypes";
+
+/** Finds a type by the word the person uses; choosing a result chooses the type. */
+function TypeSearch({ types, area, choose }: { types: SearchableBusinessType[]; area: string; choose: (area: string) => void }) {
+  const [query, setQuery] = useState("");
+  const found = searchBusinessTypes(types, query);
+  const notFound = query.trim() !== "" && found.length === 0;
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="busca-tipo">Procure pelo que você faz</Label>
+      <Input
+        id="busca-tipo"
+        type="search"
+        className="min-h-11 text-lg"
+        value={query}
+        onChange={event => setQuery(event.target.value)}
+        // Enter here searches; it must not publish the page.
+        onKeyDown={event => event.key === "Enter" && event.preventDefault()}
+      />
+      {/* Only this sentence is live, and it stays mounted: a screen reader can miss a region that arrives with its text. */}
+      <p role="status" className={notFound ? "text-sm" : "sr-only"}>
+        {found.length === 1 && "1 tipo encontrado"}
+        {found.length > 1 && `${found.length} tipos encontrados`}
+        {notFound && "Não achamos por essa palavra. Veja a lista completa abaixo."}
+      </p>
+      {found.length > 0 && (
+        <div
+          role="group"
+          aria-label="Tipos encontrados"
+          className="flex flex-wrap gap-2"
+        >
+          {found.map(type => (
+            <Button
+              key={type.id}
+              type="button"
+              wrap
+              variant={type.id === area ? "default" : "outline"}
+              aria-pressed={type.id === area}
+              className="min-h-11"
+              onClick={() => choose(type.id)}
+            >
+              {type.name}
+            </Button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 interface BusinessTypeFieldProps {
   categories: ActivityAreaCategory[];
@@ -18,6 +71,9 @@ export function BusinessTypeField({ categories, suggestions, area, refused, choo
   const types = categories.flatMap(category => category.subcategories.map(subcategory => ({ area: `${category.id}:${subcategory.id}`, name: subcategory.name })));
   const offered = suggestions.flatMap(suggestion => types.filter(type => type.area === suggestion));
   const suggested = offered.length > 0;
+  const searchable = categories.filter(category => category.isActive)
+    .flatMap(category => category.subcategories.filter(subcategory => subcategory.isActive)
+      .map(subcategory => ({ id: `${category.id}:${subcategory.id}`, name: subcategory.name, otherNames: typeWords(subcategory) })));
   // `tipo` is the first control of the question, where the screen puts the focus.
   const listId = suggested ? "outro-tipo" : "tipo";
   const described = suggested ? undefined : "tipo-dica";
@@ -26,34 +82,33 @@ export function BusinessTypeField({ categories, suggestions, area, refused, choo
       <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight">{suggested ? "Que tipo de negócio é o seu?" : <label htmlFor="tipo">Que tipo de negócio é o seu?</label>}</h1>
       {suggested
         ? (
-            <>
-              <fieldset className="min-w-0 space-y-3">
-                <legend className="mb-3">Pelo que você escreveu, o cliente acharia você em:</legend>
-                {offered.map((type, index) => (
-                  <label
-                    key={type.area}
-                    className="
-                      flex min-h-12 items-center gap-3 rounded-md border p-3
-                      text-lg wrap-anywhere
-                    "
-                  >
-                    <input
-                      id={index === 0 ? "tipo" : undefined}
-                      type="radio"
-                      name="tipo-sugerido"
-                      className="size-5 shrink-0"
-                      aria-describedby={refused ? "tipo-erro" : undefined}
-                      checked={area === type.area}
-                      onChange={() => choose(type.area)}
-                    />
-                    {type.name}
-                  </label>
-                ))}
-              </fieldset>
-              <label htmlFor={listId} className="block">Ou escolha outro tipo</label>
-            </>
+            <fieldset className="min-w-0 space-y-3">
+              <legend className="mb-3">Pelo que você escreveu, o cliente acharia você em:</legend>
+              {offered.map((type, index) => (
+                <label
+                  key={type.area}
+                  className="
+                    flex min-h-12 items-center gap-3 rounded-md border p-3
+                    text-lg wrap-anywhere
+                  "
+                >
+                  <input
+                    id={index === 0 ? "tipo" : undefined}
+                    type="radio"
+                    name="tipo-sugerido"
+                    className="size-5 shrink-0"
+                    aria-describedby={refused ? "tipo-erro" : undefined}
+                    checked={area === type.area}
+                    onChange={() => choose(type.area)}
+                  />
+                  {type.name}
+                </label>
+              ))}
+            </fieldset>
           )
         : <p id="tipo-dica">Escolha o tipo de negócio. Se não achar o seu, escolha o mais próximo.</p>}
+      <TypeSearch types={searchable} area={area} choose={choose} />
+      {suggested && <label htmlFor={listId} className="block">Ou escolha outro tipo</label>}
       <select
         id={listId}
         className="min-h-12 w-full rounded-md border bg-background px-3 text-lg"

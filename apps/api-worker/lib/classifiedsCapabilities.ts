@@ -250,7 +250,7 @@ export function createClassifiedsCapabilities(dependencies: {
   const maintenanceHandlers: Partial<Record<ClassifiedsWriteOperation, (input: unknown) => unknown>> = {
     "categories.update": input => management.updateCategory(input),
     "categories.delete": input => categories.delete(reference.parse(input)),
-    "categories.seed": () => maintenance.seed(initialCategories),
+    "categories.seed": input => maintenance.seed(initialCategories, { onlyMissing: input === "onlyMissing" }),
     "subcategories.update": input => maintenance.updateSubcategory(input),
     "subcategories.delete": input => subcategories.delete(area.parse(input)),
   };

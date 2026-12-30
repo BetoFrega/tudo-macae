@@ -14,7 +14,7 @@ const names = (text: string) => suggestedTypes(text, categories).map(area => are
 test.each([
   ["faço bolo por encomenda", ["Doces"]],
   ["Bolos, DOCINHOS e tortas", ["Doces"]],
-  ["sou encanador", ["Domésticos", "Manutenção"]],
+  ["sou encanador", ["Domésticos", "Hidráulica", "Manutenção"]],
   ["venda de bolos e aulas", ["Doces"]],
   ["hambúrgueres artesanais", ["Lanches"]],
   // Words that also belong to everyday phrases do not count on their own.

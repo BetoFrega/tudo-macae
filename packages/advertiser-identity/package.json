@@ -21,6 +21,7 @@
     "./discovery": "./discovery.ts",
     "./presentation": "./presentation.ts",
     "./taxonomy": "./taxonomy.ts",
+    "./businessTypeSearch": "./businessTypeSearch.ts",
     "./businessAnalytics": "./businessAnalytics.ts",
     "./resolveBusinessActivities": "./resolveBusinessActivities.ts",
     "./filterBusinessCatalogCategories": "./filterBusinessCatalogCategories.ts",

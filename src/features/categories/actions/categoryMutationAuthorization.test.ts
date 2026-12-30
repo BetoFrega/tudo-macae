@@ -4,7 +4,7 @@ import { createCategory } from "./createCategory";
 import { createSubcategory } from "./createSubcategory";
 import { deleteCategory } from "./deleteCategory";
 import { deleteSubcategory } from "./deleteSubcategory";
-import { seedCategories } from "./seedCategories";
+import { completeCategories, seedCategories } from "./seedCategories";
 import { updateCategory } from "./updateCategory";
 import { updateSubcategory } from "./updateSubcategory";
 
@@ -33,6 +33,7 @@ describe("category mutation authorization", () => {
     ["updateSubcategory", () => updateSubcategory(input)],
     ["deleteSubcategory", () => deleteSubcategory(input)],
     ["seedCategories", () => seedCategories()],
+    ["completeCategories", () => completeCategories()],
   ])("stops %s before its mutation when authorization fails", async (_, action) => {
     const authorizationError = new Error("authorization failed");
     vi.mocked(requireAdministrator).mockRejectedValueOnce(authorizationError);

@@ -61,6 +61,8 @@ const words: Record<string, string> = {
   "shopping-centers": "shopping",
   "pet-shops": "pet shop, petshop, banho e tosa, racao",
   "cosmeticos-e-perfumaria": "cosmetico, perfume, perfumaria, revendo natura, revendo boticario",
+  "eletrica": "eletricista, instalacao eletrica",
+  "hidraulica": "bombeiro hidraulico, encanador, encanamento, vazamento, desentupidor",
   "trilhas-e-cachoeiras": "trilha, cachoeira",
   "passeios-de-barco": "passeio de barco, lancha, escuna",
   "guias-e-agencias": "guia de turismo, agencia de viagem, agencia de turismo",
@@ -69,6 +71,11 @@ const words: Record<string, string> = {
 };
 
 const mostSuggestions = 3;
+
+/** Every word that leads to a type: the listed ones and the ones administrators added. */
+export function typeWords(subcategory: { name: string; otherNames?: string[] }): string[] {
+  return [...words[slugify(subcategory.name)]?.split(", ") ?? [], ...subcategory.otherNames ?? []];
+}
 
 /** Singular and plural match each other. */
 const comparable = (text: string) => ` ${normalizedWords(text).map(word => word.replace(/(?<=[rz])es$|s$/u, "")).join(" ")} `;
@@ -81,7 +88,7 @@ export function suggestedTypes(text: string, categories: ActivityAreaCategory[])
   const written = comparable(text);
   return categories.filter(category => category.isActive)
     .flatMap(category => category.subcategories.filter(subcategory => subcategory.isActive).map((subcategory) => {
-      const found = new Set((words[slugify(subcategory.name)]?.split(", ") ?? []).map(comparable).filter(word => written.includes(word)));
+      const found = new Set(typeWords(subcategory).map(comparable).filter(word => written.includes(word)));
       return { area: `${category.id}:${subcategory.id}`, matches: found.size };
     }))
     .filter(type => type.matches > 0)

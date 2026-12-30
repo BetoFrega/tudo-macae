@@ -6,6 +6,7 @@ import type { createCategoryManagement } from "@tudomacae/categories/categoryMan
 import type { createCategoryMaintenance } from "@tudomacae/categories/maintenance";
 import type { ModerationAccounts } from "./classifiedsModeration";
 import { createClassifiedsProfileStore } from "./db/classifiedsProfiles";
+import { activityAreaActive } from "./db/classifiedsSupport";
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import { createClassifiedsBusinessTypeRequestStore } from "./db/classifiedsBusinessTypeRequests";
 import type { ClassifiedsActor } from "./classifiedsCapabilities";
@@ -62,6 +63,11 @@ export function createClassifiedsBusinessTypeRequests(dependencies: {
         async create({ categoryId, name, key }) {
           const created = await dependencies.management.createSubcategory({ categoryId, name, isActive: true, idempotencyKey: key });
           return { categoryId, subcategoryId: created.record.id };
+        },
+        async isActive({ categoryId, subcategoryId }) {
+          if (subcategoryId) return activityAreaActive(persistence, { categoryId, subcategoryId });
+          const category = await persistence.read("category", categoryId);
+          return category?.body.isActive === true && category.body.deleting !== true;
         },
         nameOf: async area => (await typeOf(area))?.name,
         async addName(area, name) {

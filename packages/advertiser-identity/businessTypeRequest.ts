@@ -45,6 +45,8 @@ export interface BusinessTypeDecisionPorts {
     create(input: { categoryId: string; name: string; key: string }): Promise<Area>;
     nameOf(area: Area): Promise<string | undefined>;
     addName(area: Area, name: string): Promise<void>;
+    /** Whether a page may take it: the category, and the type when one is named, are active. */
+    isActive(area: { categoryId: string; subcategoryId?: string }): Promise<boolean>;
   };
   /** Changes the types of the page in one transaction. */
   changeAreas(businessId: string, change: (current: Area[]) => Area[]): Promise<void>;
@@ -95,8 +97,10 @@ export function createBusinessTypeRequests(dependencies: {
       if (!ports) throw new Error("Deciding a business type request needs its ports.");
       const request = await store.waiting(input.businessId);
       if (!request) throw new AdvertiserProfileAccessError("not-found");
-      // Refuses a page with no room before a type is created for it.
-      areasWith(request.activityAreas, { categoryId: decision.categoryId, subcategoryId: "" });
+      // Both refusals come before anything is created or renamed.
+      areasWith(request.activityAreas, { categoryId: decision.categoryId, subcategoryId: decision.kind === "existing" ? decision.subcategoryId : "" });
+      const chosen = decision.kind === "existing" ? { categoryId: decision.categoryId, subcategoryId: decision.subcategoryId } : { categoryId: decision.categoryId };
+      if (!await ports.types.isActive(chosen)) throw new AdvertiserProfileAccessError("not-found");
       let area: Area;
       let typeName: string | undefined;
       if (decision.kind === "create") {

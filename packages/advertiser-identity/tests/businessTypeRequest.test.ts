@@ -62,6 +62,7 @@ function setupDecision(areas: { categoryId: string; subcategoryId: string }[]) {
         return boats;
       },
       nameOf: async () => "Passeios",
+      isActive: async ({ subcategoryId }) => subcategoryId !== "retired",
       addName: async (_, name) => {
         log.push(`name:${name}`);
       },
@@ -110,4 +111,16 @@ test("removes none of several types, and creates nothing for a page with no room
   const full = setupDecision([cakes, tours, { categoryId: "food", subcategoryId: "sweets" }]);
   await expect(full.requests.decide({ businessId: "boat", decision: { kind: "create", categoryId: "leisure", name: "Barco" } })).rejects.toThrow();
   expect(full.log).toEqual([]);
+});
+
+test("a page with three types takes an answer that is one of them", async () => {
+  const { log, requests } = setupDecision([cakes, tours, { categoryId: "food", subcategoryId: "sweets" }]);
+  await requests.decide({ businessId: "boat", decision: { kind: "existing", ...tours, keepName: false } });
+  expect(log).toEqual(["closed", "mail:Passeios:unchanged"]);
+});
+
+test("moves no page to an inactive type", async () => {
+  const { log, requests } = setupDecision([cakes]);
+  await expect(requests.decide({ businessId: "boat", decision: { kind: "existing", categoryId: "leisure", subcategoryId: "retired", keepName: true } })).rejects.toThrow();
+  expect(log).toEqual([]);
 });

@@ -54,16 +54,17 @@ test("records a landing only when the address carries a referral", () => {
 });
 
 test.each([
-  [0, "Publicou o primeiro produto (pendente)Montar catálogo"],
-  [2, "Publicou o primeiro produto (concluído)Publicar anúncio"],
-])("with %i catalog items the first product step leads to or counts the catalog", (items, step) => {
+  [0, 0, "Publicou o primeiro produto (pendente)Montar catálogo"],
+  [1, 0, "Publicou o primeiro produto (pendente)Ver catálogo"],
+  [2, 2, "Publicou o primeiro produto (concluído)Publicar anúncio"],
+])("with %i catalog items, %i visible, the first product step leads to or counts the catalog", (items, published, step) => {
   render(
     <IdentityProvider integrations={integrations(vi.fn())}>
       <BusinessReferralProgress
         business={{ id: `doces-${items}`, title: `Doces ${items}` }}
         progress={{ businessId: "doces", hasWhatsapp: true, hasPublishedAd: false, validReferrals: 0, points: 0 }}
         source="account"
-        catalog={{ href: "/minha-conta/negocios/doces/catalogo", items }}
+        catalog={{ href: "/minha-conta/negocios/doces/catalogo", items, published }}
       />
     </IdentityProvider>,
   );

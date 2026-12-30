@@ -8,11 +8,16 @@ vi.mock("@/features/authentication/actions/getCurrentUser", () => ({ getCurrentU
 
 beforeEach(() => {
   offerings.available.mockResolvedValue("enabled");
-  offerings.readManagement.mockResolvedValue({ items: [{ id: "a" }, { id: "b" }] });
+  offerings.readManagement.mockResolvedValue({ withdrawn: false, items: [{ id: "a", visible: true }, { id: "b", visible: false }] });
 });
 
-test("leads the owner to the catalog with the number of items registered", async () => {
-  await expect(ownerCatalog("oficina")).resolves.toEqual({ href: "/minha-conta/negocios/oficina/catalogo", items: 2 });
+test("leads the owner to the catalog with registered and visible item counts", async () => {
+  await expect(ownerCatalog("oficina")).resolves.toEqual({ href: "/minha-conta/negocios/oficina/catalogo", items: 2, published: 1 });
+});
+
+test("counts nothing as published while the catalog is withdrawn", async () => {
+  offerings.readManagement.mockResolvedValue({ withdrawn: true, items: [{ id: "a", visible: true }] });
+  await expect(ownerCatalog("oficina")).resolves.toMatchObject({ items: 1, published: 0 });
 });
 
 test("still leads there when the items cannot be read", async () => {

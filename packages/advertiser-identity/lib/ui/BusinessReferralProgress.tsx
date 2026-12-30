@@ -22,12 +22,12 @@ export function BusinessReferralProgress({ business, progress, source, catalog }
   progress: Progress;
   source: "completion" | "account";
   /** Present when the owner has the offering catalog; a product listed there counts as published. */
-  catalog?: { href: string; items?: number | undefined } | undefined;
+  catalog?: { href: string; items?: number | undefined; published?: number | undefined } | undefined;
 }) {
   const { capture, Link, origin } = useIdentityIntegrations();
-  const hasProduct = progress.hasPublishedAd || Boolean(catalog?.items);
+  const hasProduct = progress.hasPublishedAd || Boolean(catalog?.published);
   // A referral counts only with a published Ad, so that prompt stays after the catalog has items.
-  const firstProduct = catalog && !hasProduct ? { href: catalog.href, action: "Montar catálogo" } : { href: "/publicar", action: "Publicar anúncio" };
+  const firstProduct = catalog && !hasProduct ? { href: catalog.href, action: catalog.items ? "Ver catálogo" : "Montar catálogo" } : { href: "/publicar", action: "Publicar anúncio" };
   const steps = [
     { label: "Criou a página", done: true },
     { label: "Pôs o WhatsApp", done: progress.hasWhatsapp },

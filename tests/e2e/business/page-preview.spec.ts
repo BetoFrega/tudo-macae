@@ -233,3 +233,31 @@ test("visitante monta a página em quatro perguntas, cria a conta e publica sem 
   await deleteProfileFixture(ownerless.id);
   await deleteCategoryFixture({ id: food.categoryId });
 });
+
+test("quem cadastra ou edita um negócio pede um tipo que a lista não tem (TDM-074 v1, TDM-076 v1)", async ({
+  page, userCredentials, authentication, profilePage,
+}, testInfo) => {
+  const title = `Passeios da Tainá ${makeRandomString()}`;
+  const requestedType = `passeio de barco ${makeRandomString().toLowerCase()}`;
+  await page.setViewportSize(phone);
+  await authentication.login(userCredentials);
+  await page.goto("/minha-conta/perfis/novo");
+  await waitForHydration(profilePage.titleInput);
+  await profilePage.fillProfileTitle(title);
+  await profilePage.contactAt(0).fill("22999999992");
+  await profilePage.identityTypeChoice("Um negócio").check();
+  const field = pageObject(page).getByLabel("Não achou o seu tipo? Diga qual é (opcional)");
+  await field.fill(requestedType);
+  await expectEnlargedTextFits(page, [320, 390]);
+  await field.scrollIntoViewIfNeeded();
+  await capture(page, testInfo, "18-cadastro-pedido");
+  await profilePage.submit();
+  await expect(page).toHaveURL(/\/minha-conta\/perfis$/);
+
+  const card = pageObject(page).getByRole("article", { name: title });
+  await click(card.getByRole("link", { name: /^(Editar|Completar cadastro):/u }));
+  await expect(profilePage.editHeading).toBeVisible();
+  await expect(field).toHaveValue("");
+  await field.scrollIntoViewIfNeeded();
+  await capture(page, testInfo, "19-edicao-pedido");
+});

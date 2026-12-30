@@ -3,7 +3,7 @@ import type { RefObject } from "react";
 
 import { useIdentityIntegrations } from "./context";
 
-export type ProfileOperationError = "technical" | "conflict" | "already_created" | "personal_exists";
+export type ProfileOperationError = "technical" | "conflict" | "already_created" | "personal_exists" | "type_request";
 
 interface AdvertiserProfileFormAlertsProps {
   invalidFields: string[];
@@ -70,9 +70,13 @@ export function AdvertiserProfileFormAlerts({
                 ? (
                     <p>Sua conta já tem um perfil pessoal. Seus dados continuam aqui; escolha “Um negócio” para criar outro perfil.</p>
                   )
-                : (
-                    <p>Não foi possível salvar agora. Seus dados continuam aqui. Tente salvar novamente.</p>
-                  ))}
+                : operationError === "type_request"
+                  ? (
+                      <p>A página foi salva, mas o pedido de tipo não foi enviado. Salve de novo para enviar ou apague o campo do tipo.</p>
+                    )
+                  : (
+                      <p>Não foi possível salvar agora. Seus dados continuam aqui. Tente salvar novamente.</p>
+                    ))}
         </div>
       )}
     </>

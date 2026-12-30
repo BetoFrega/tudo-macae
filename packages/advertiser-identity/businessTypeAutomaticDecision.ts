@@ -21,10 +21,11 @@ export interface BusinessTypeJudgment {
  */
 const cutoff = { forbidden: 0.5, badName: 0.4, specific: 0.5, closest: 0.6, same: 0.5, different: 0.2 };
 
-/** `undefined` leaves the request waiting for an administrator. */
-export function decideBusinessTypeAutomatically(text: string, judgment: BusinessTypeJudgment): BusinessTypeDecision | undefined {
+/** `undefined` leaves the request waiting for an administrator; `"forbidden"` also asks one to look at the page. */
+export function decideBusinessTypeAutomatically(text: string, judgment: BusinessTypeJudgment): BusinessTypeDecision | "forbidden" | undefined {
   const { closest: { probability, ...area }, sameActivity, forbidden, specific, badName, categoryId } = judgment;
-  if (forbidden >= cutoff.forbidden || badName >= cutoff.badName) return undefined;
+  if (forbidden >= cutoff.forbidden) return "forbidden";
+  if (badName >= cutoff.badName) return undefined;
   const near = probability >= cutoff.closest;
   // A request only one business would use takes the broader type, and its word is not kept.
   if (specific >= cutoff.specific) return near ? { kind: "existing", ...area, keepName: false } : undefined;

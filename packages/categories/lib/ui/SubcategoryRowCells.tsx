@@ -70,6 +70,7 @@ export function SubcategoryReadCells({
         </Link>
       </TableCell>
       <TableCell>{sub.slug}</TableCell>
+      <TableCell className="whitespace-normal">{sub.otherNames?.join(", ")}</TableCell>
       <TableCell>{sub.order}</TableCell>
       <TableCell>{sub.businessOrder ?? "Padrão"}</TableCell>
       <TableCell>

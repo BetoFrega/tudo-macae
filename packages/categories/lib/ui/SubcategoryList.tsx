@@ -32,6 +32,7 @@ const subSchema = z.object({
   order: z.number().finite(),
   businessOrder: z.number().finite().optional(),
   isActive: z.boolean(),
+  otherNames: z.string(),
 });
 
 type SubcategoryFormValues = z.infer<typeof subSchema>;
@@ -53,6 +54,7 @@ export function SubcategoryList({
       slug: "",
       order: 0,
       isActive: true,
+      otherNames: "",
     },
   });
 
@@ -67,6 +69,7 @@ export function SubcategoryList({
       order: sub.order,
       businessOrder: sub.businessOrder,
       isActive: sub.isActive,
+      otherNames: sub.otherNames?.join(", ") ?? "",
     });
   };
 
@@ -78,6 +81,7 @@ export function SubcategoryList({
       slug: "",
       order: 0,
       isActive: true,
+      otherNames: "",
     });
   };
 
@@ -87,7 +91,8 @@ export function SubcategoryList({
     form.reset();
   };
 
-  const save = async (values: SubcategoryFormValues) => {
+  const save = async (fields: SubcategoryFormValues) => {
+    const values = { ...fields, otherNames: fields.otherNames.split(",").map(name => name.trim()).filter(Boolean) };
     try {
       if (isCreating) {
         const result = await createSubcategory({ categoryId, ...values });
@@ -144,6 +149,7 @@ export function SubcategoryList({
             <TableRow>
               <TableHead>Nome</TableHead>
               <TableHead>Slug</TableHead>
+              <TableHead>Outros nomes</TableHead>
               <TableHead>Ordem</TableHead>
               <TableHead>Ordem em Negócios</TableHead>
               <TableHead>Ativo</TableHead>
@@ -226,6 +232,9 @@ function SubcategoryFormCells({
       </TableCell>
       <TableCell>
         <Input {...form.register("slug")} placeholder={withPlaceholders ? "Slug" : undefined} />
+      </TableCell>
+      <TableCell>
+        <Input {...form.register("otherNames")} aria-label="Outros nomes, separados por vírgula" placeholder="bolo, torta" />
       </TableCell>
       <TableCell>
         <Input

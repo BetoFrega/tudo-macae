@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 const textSchema = z.string().trim().min(1).max(100);
+const otherNamesSchema = z.array(textSchema).max(50);
 const rankSchema = z.number().finite();
 const preferredLayerSchema = z.enum(["ads", "businesses"]);
 const optionalIconSchema = z.string().trim().transform(value => value || undefined).optional();
@@ -30,6 +31,7 @@ export const createSubcategoryInputSchema = z.strictObject({
   order: rankSchema.optional(),
   businessOrder: rankSchema.optional(),
   isActive: z.boolean(),
+  otherNames: otherNamesSchema.optional(),
   idempotencyKey: z.string().trim().min(1),
 });
 export const updateCategoryInputSchema = z.strictObject({
@@ -62,6 +64,8 @@ export interface SubcategoryRecord {
   order: number;
   businessOrder?: number;
   isActive: boolean;
+  /** Words people use for this type besides its name; the type choice searches them. */
+  otherNames?: string[];
 }
 
 export interface CategoryPage<T> {
@@ -181,6 +185,7 @@ export function createCategoryManagement(dependencies: {
         ...(value.order !== undefined ? { order: value.order } : {}),
         ...(value.businessOrder !== undefined ? { businessOrder: value.businessOrder } : {}),
         isActive: value.isActive,
+        ...(value.otherNames ? { otherNames: value.otherNames } : {}),
         idempotencyKey: value.idempotencyKey,
       }));
     },

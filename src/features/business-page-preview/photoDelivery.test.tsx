@@ -38,7 +38,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 test("while a tab sends the photo, another one offers neither to skip nor to send it, and then shows the page", async () => {
   const { publishing, other } = await publishWithSlowPhoto();
-  expect(publishing.getByRole("button")).toHaveTextContent("Publicando…");
+  expect(publishing.getByRole("button", { name: "Publicando…" })).toBeDisabled();
   expect(other.queryByRole("button")).not.toBeInTheDocument();
 
   await act(async () => answerUpload({ success: true }));

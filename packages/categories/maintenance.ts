@@ -21,10 +21,11 @@ export function createCategoryMaintenance(dependencies: {
 }) {
   return {
     async updateSubcategory(input: unknown): Promise<void> {
-      const { categoryId, subcategoryId, businessOrder, ...data } = updateSubcategorySchema.parse(input);
+      const { categoryId, subcategoryId, businessOrder, otherNames, ...data } = updateSubcategorySchema.parse(input);
       await dependencies.subcategories.update(categoryId, subcategoryId, {
         ...data,
         ...(businessOrder !== undefined ? { businessOrder } : {}),
+        ...(otherNames !== undefined ? { otherNames } : {}),
         slug: dependencies.slugify(data.slug),
       });
     },

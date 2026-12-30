@@ -184,6 +184,7 @@ function PublicationForm({ categories, draft, answersToPublish, publish }: Publi
       <fieldset className="min-w-0 space-y-6" disabled={publishing}>
         <BusinessTypeField
           categories={categories}
+          description={draft.description ?? ""}
           area={area}
           refused={problem === "area"}
           choose={(chosen) => {

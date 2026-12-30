@@ -9,7 +9,7 @@ const categorySchema = z.object({
   id: z.string(), name: z.string(), slug: z.string(), order: z.number().finite(), isActive: z.boolean(),
   businessOrder: z.number().optional(), preferredLayer: z.enum(["ads", "businesses"]).optional(), icon: z.string().optional(),
 });
-const subcategorySchema = categorySchema.omit({ icon: true, preferredLayer: true }).extend({ categoryId: z.string() });
+const subcategorySchema = categorySchema.omit({ icon: true, preferredLayer: true }).extend({ categoryId: z.string(), otherNames: z.array(z.string()).optional() });
 const refusedSchema = z.object({ status: z.enum(["duplicate", "parentNotFound", "parentDeleting"]) });
 const categoryResultSchema = z.discriminatedUnion("status", [z.object({ status: z.literal("created"), record: categorySchema }), refusedSchema]);
 const subcategoryResultSchema = z.discriminatedUnion("status", [z.object({ status: z.literal("created"), record: subcategorySchema }), refusedSchema]);

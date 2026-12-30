@@ -82,10 +82,17 @@ function ItemRow({ item, admin, errors, onSubmit }: {
     </article>
   );
 }
-/** An edit that was saved leaves its form closed; a new item keeps the form ready for the next one. */
-function closeSavedEditor(form: FormData, submitted: HTMLFormElement | null) {
-  if (form.get("operation") === "save" && form.get("itemId"))
-    submitted?.closest("details")?.removeAttribute("open");
+/**
+ * Closes a saved edit and names what takes focus back once the fieldset is enabled again.
+ * Without an answer, the status does: a saved new item remounts its form, button included.
+ */
+function focusAfterSave(form: FormData, submitted: HTMLFormElement, saved: boolean) {
+  const button = submitted.querySelector<HTMLElement>("button:not([type=button])");
+  if (!saved || form.get("operation") !== "save") return button;
+  if (!form.get("itemId")) return null;
+  const editor = submitted.closest("details");
+  editor?.removeAttribute("open");
+  return editor?.querySelector("summary") ?? null;
 }
 function Enablement({ withdrawn, admin, pending, onSubmit }: {
   withdrawn: boolean;
@@ -133,12 +140,11 @@ export function OfferingCatalogManager({ businessId, initial, admin }: {
   const [pending, startTransition] = useTransition();
   const tracked = useRef(false);
   const status = useRef<HTMLParagraphElement>(null);
-  const focusStatus = useRef(false);
-  const submitted = useRef<HTMLFormElement>(null);
+  const focusNext = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
-    if (focusStatus.current && !pending) {
-      focusStatus.current = false;
-      status.current?.focus();
+    if (focusNext.current && !pending) {
+      focusNext.current.focus();
+      focusNext.current = null;
     }
   }, [state, message, pending]);
   useEffect(() => {
@@ -150,19 +156,18 @@ export function OfferingCatalogManager({ businessId, initial, admin }: {
   // A form `action` resets the fields after every attempt, erasing what a failed save must keep.
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    submitted.current = event.currentTarget;
+    const submitted = event.currentTarget;
+    const form = new FormData(submitted);
     setMessage("Salvando alterações…");
     setFieldErrors(null);
     startTransition(async () => {
       const result = await changeOfferingCatalog(businessId, state.revision, form)
         .catch(() => ({ error: "Não foi possível salvar. Confira sua conexão e tente novamente." }));
-      // The disabled fieldset drops focus during the save; the status takes it back.
-      focusStatus.current = true;
+      // The disabled fieldset drops focus during the save.
+      focusNext.current = focusAfterSave(form, submitted, "state" in result) ?? status.current;
       if ("state" in result) {
         if (state.items.length === 0 && result.state.items.length > 0)
           capture("business_offering_first_item_saved", { source: admin ? "administration" : "account" });
-        closeSavedEditor(form, submitted.current);
         setState(result.state);
         setMessage(savedMessage(form, result.state.withdrawn));
       }
@@ -194,8 +199,10 @@ export function OfferingCatalogManager({ businessId, initial, admin }: {
       {(admin || state.withdrawn) && <Enablement withdrawn={state.withdrawn} admin={admin} pending={pending} onSubmit={submit} />}
       <fieldset
         disabled={pending}
+        // The margin keeps a focused control clear of the status stuck to the bottom of the screen.
         className="
           grid min-w-0 gap-10
+          **:scroll-mb-28
           lg:grid-cols-2
         "
       >

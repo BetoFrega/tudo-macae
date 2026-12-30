@@ -14,12 +14,10 @@ async function registeredItems(businessId: string) {
   return items.length;
 }
 
-/** What an owner's screens need to lead to the catalog. A failed read leaves them as they are without it. */
+/** What an owner's screens need to lead to the catalog; nothing while the flag does not answer "enabled". */
 export async function ownerCatalog(businessId: string): Promise<OwnerCatalog | undefined> {
-  const [available, items] = await Promise.all([
-    offeringCatalogAvailable(businessId).catch(() => "unavailable" as const),
-    registeredItems(businessId).catch(() => undefined),
-  ]);
+  const available = await offeringCatalogAvailable(businessId).catch(() => "unavailable" as const);
   if (available !== "enabled") return undefined;
+  const items = await registeredItems(businessId).catch(() => undefined);
   return { href: `/minha-conta/negocios/${businessId}/catalogo`, items };
 }

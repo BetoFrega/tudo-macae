@@ -55,7 +55,7 @@ test("records a landing only when the address carries a referral", () => {
 
 test.each([
   [0, "Publicou o primeiro produto (pendente)Montar catálogo"],
-  [2, "Publicou o primeiro produto (concluído)"],
+  [2, "Publicou o primeiro produto (concluído)Publicar anúncio"],
 ])("with %i catalog items the first product step leads to or counts the catalog", (items, step) => {
   render(
     <IdentityProvider integrations={integrations(vi.fn())}>

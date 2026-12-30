@@ -26,11 +26,12 @@ export function BusinessReferralProgress({ business, progress, source, catalog }
 }) {
   const { capture, Link, origin } = useIdentityIntegrations();
   const hasProduct = progress.hasPublishedAd || Boolean(catalog?.items);
-  const firstProduct = catalog ? { href: catalog.href, action: "Montar catálogo" } : { href: "/publicar", action: "Publicar anúncio" };
+  // A referral counts only with a published Ad, so that prompt stays after the catalog has items.
+  const firstProduct = catalog && !hasProduct ? { href: catalog.href, action: "Montar catálogo" } : { href: "/publicar", action: "Publicar anúncio" };
   const steps = [
     { label: "Criou a página", done: true },
     { label: "Pôs o WhatsApp", done: progress.hasWhatsapp },
-    { label: "Publicou o primeiro produto", done: hasProduct, ...(hasProduct ? {} : firstProduct) },
+    { label: "Publicou o primeiro produto", done: hasProduct, ...(progress.hasPublishedAd ? {} : firstProduct) },
     { label: "1ª indicação", done: progress.validReferrals >= 1 },
     { label: "2ª indicação", done: progress.validReferrals >= 2 },
   ];

@@ -88,7 +88,7 @@ test("visitante chega pelo convite de um negócio, cria o seu e recebe o próxim
       const progress = pageObject(page).getByRole("region", { name: `Próximos passos de ${businessName}` });
       await expect(progress.getByRole("progressbar", { name: "Passos concluídos" })).toHaveAttribute("aria-valuetext", "2 de 5");
       await expect(progress.getByText("10 pontos", { exact: true })).toBeVisible();
-      await expect(progress.getByRole("link", { name: "Publicar anúncio" })).toHaveAttribute("href", "/publicar");
+      await expect(progress.getByRole("link", { name: "Montar catálogo" })).toHaveAttribute("href", `/minha-conta/negocios/${created[0]}/catalogo`);
       const invite = progress.getByRole("link", { name: "Convidar pelo WhatsApp" });
       const message = new URL((await invite.getAttribute("href"))!).searchParams.get("text")!;
       expect(message).toContain(`/negocios?indicacao=${created[0]}&utm_source=whatsapp&utm_medium=indicacao&utm_campaign=convite-negocio`);

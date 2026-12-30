@@ -10,7 +10,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
-test("revocation clears a mounted section within the polling interval without repeated pageview events", async () => {
+test("revocation clears a mounted section within the polling interval without repeated pageview events (TDM-090 v1)", async () => {
   vi.useFakeTimers();
   const fetcher = vi.fn(async () => new Response("null", { status: 404 }));
   vi.stubGlobal("fetch", fetcher);
@@ -126,4 +126,23 @@ test("a Business without WhatsApp only lists its items", () => {
   const initial = { items: [{ id: "a", name: "Bolo", description: "", price: { mode: "on_request" as const } }] };
   render(<PublicOfferingCatalog businessId="business" pagePath="/negocio/business" initial={initial} />);
   expect(screen.queryByRole("button", { name: "Adicionar um: Bolo" })).not.toBeInTheDocument();
+});
+
+test.each([
+  ["a read that never arrives", () => Promise.reject(new DOMException("timeout", "TimeoutError"))],
+  ["a server failure", async () => new Response("null", { status: 503 })],
+])("%s keeps the list and the visitor's selection (TDM-090 v1)", async (_case, answer) => {
+  vi.useFakeTimers();
+  const fetcher = vi.fn(answer);
+  vi.stubGlobal("fetch", fetcher);
+  const initial = { items: [{ id: "a", name: "Bolo", description: "", price: { mode: "on_request" as const } }] };
+  render(<PublicOfferingCatalog businessId="business" pagePath="/negocio/business" whatsapp="22999990000" initial={initial} />);
+  fireEvent.click(screen.getByRole("button", { name: "Adicionar um: Bolo" }));
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(15000);
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(screen.getByRole("button", { name: "Tirar um: Bolo" })).toBeEnabled();
+  expect(screen.getByRole("status")).toBeEmptyDOMElement();
 });

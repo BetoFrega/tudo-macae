@@ -124,7 +124,7 @@
     "vinext": "^1.4.9",
     "vite": "^8.4.6",
     "vitest": "^5.1.2",
-    "wrangler": "^4.176.2",
+    "wrangler": "^4.177.0",
     "yaml": "^2.9.1"
   },
   "type": "module",

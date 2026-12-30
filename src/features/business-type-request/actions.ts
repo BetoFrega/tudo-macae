@@ -1,6 +1,8 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import type { BusinessTypeDecision } from "@tudomacae/advertiser-identity/businessTypeRequest";
+import { invalidateActivityAreaAdvertisers } from "@/features/advertiser-profile/actions/invalidateActivityAreaAdvertisers";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { requireAdministrator } from "@/features/authentication/requireAdministrator";
 import { businessTypeRequestVisible } from "@/integrations/advertiser-identity/businessTypeRequestVisibility";
@@ -23,4 +25,32 @@ export async function closeBusinessTypeRequest(businessId: string) {
   await requireAdministrator();
   await businessTypeRequests.close(businessId);
   revalidatePath("/admin/categorias");
+}
+
+/** The admin form names a new type, or picks one that exists as `category:subcategory`. */
+function decisionFrom(form: FormData): BusinessTypeDecision {
+  const text = (key: string) => {
+    const value = form.get(key);
+    return typeof value === "string" ? value : "";
+  };
+  if (form.get("kind") === "create") return { kind: "create", categoryId: text("categoryId"), name: text("name") };
+  const [categoryId = "", subcategoryId = ""] = text("area").split(":");
+  return { kind: "existing", categoryId, subcategoryId, keepName: form.get("keepName") === "on" };
+}
+
+export async function decideBusinessTypeRequest(businessId: string, _: { error?: string }, form: FormData): Promise<{ error?: string }> {
+  await requireAdministrator();
+  try {
+    const { previous, current } = await businessTypeRequests.decide(businessId, decisionFrom(form));
+    invalidateActivityAreaAdvertisers([...previous, ...current]);
+  }
+  catch (error) {
+    console.error(JSON.stringify({ severity: "ERROR", event: "business_type_decision_failed", businessId, error: error instanceof Error ? error.name : "unknown" }));
+    return { error: "Não deu para mudar o tipo. Se o nome já existe, escolha o tipo na lista. Se a página já tem três tipos, tire um antes." };
+  }
+  // A decision may create a type or give one another name, so the public taxonomy changes too.
+  updateTag("categories");
+  updateTag(`advertiser-profile-${businessId}`);
+  revalidatePath("/admin/categorias");
+  return {};
 }

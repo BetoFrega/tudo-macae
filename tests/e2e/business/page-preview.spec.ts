@@ -43,7 +43,7 @@ async function expectContinueAboveKeyboard(page: Page, type = async () => {}) {
   await page.setViewportSize(phone);
 }
 
-async function expectAdministratorToSeeRequest(browser: Browser, text: string, businessName: string, testInfo: TestInfo) {
+async function expectAdministratorToAnswerRequest(browser: Browser, text: string, businessName: string, categoryId: string, testInfo: TestInfo) {
   const administrator = await registerTestUser({ claims: { admin: true } });
   const context = await browser.newContext({ baseURL: playwrightTarget().origin, viewport: phone });
   try {
@@ -55,9 +55,15 @@ async function expectAdministratorToSeeRequest(browser: Browser, text: string, b
     await expectEnlargedTextFits(page, [320, 390]);
     await request.scrollIntoViewIfNeeded();
     await capture(page, testInfo, "15-admin-pedido");
-    const resolve = request.getByRole("button", { name: "Marcar como resolvido" });
-    await waitForHydration(resolve);
-    await click(resolve);
+    const create = request.getByText("Criar o tipo", { exact: true });
+    await click(create);
+    await click(request.getByText("Usar um tipo que existe", { exact: true }));
+    await expectEnlargedTextFits(page, [320, 390]);
+    await capture(page, testInfo, "16-admin-decidir");
+    await request.getByLabel("Categoria").selectOption(categoryId);
+    const decide = request.getByRole("button", { name: "Criar e mudar a página" });
+    await waitForHydration(decide);
+    await click(decide);
     await expect(request).toHaveCount(0);
   }
   finally {
@@ -215,11 +221,15 @@ test("visitante monta a página em quatro perguntas, cria a conta e publica sem 
   await expect(pageObject(page).getByRole("main").getByText(offerText, { exact: true })).toBeVisible();
   await expect(pageObject(page).getByRole("img", { name: title, exact: true })).toBeVisible();
   await capture(page, testInfo, "14-pagina-publica");
+  const publicPage = page.url();
 
   await page.goto("/crie-sua-pagina");
   await waitForHydration(name);
   await expect(name).toHaveValue("");
-  await expectAdministratorToSeeRequest(browser, requestedType, title, testInfo);
+  await expectAdministratorToAnswerRequest(browser, requestedType, title, food.categoryId, testInfo);
+  await page.goto(publicPage);
+  await expect(pageObject(page).getByRole("main")).toContainText(requestedType);
+  await capture(page, testInfo, "17-pagina-com-tipo-novo");
   await deleteProfileFixture(ownerless.id);
   await deleteCategoryFixture({ id: food.categoryId });
 });

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { createBusinessTypeRequests, type BusinessTypeRequestStore } from "../businessTypeRequest";
+import { createBusinessTypeRequests, type BusinessTypeDecisionPorts, type BusinessTypeRequestStore } from "../businessTypeRequest";
 
 function setup() {
   const saved: Parameters<BusinessTypeRequestStore["save"]>[0][] = [];
@@ -7,6 +7,7 @@ function setup() {
     businessOwner: async id => id === "boat" ? "taina" : undefined,
     save: async request => saved.push(request) === 1,
     pending: async () => [],
+    waiting: async () => undefined,
     close: async () => undefined,
   };
   const notified: string[] = [];
@@ -36,4 +37,77 @@ test("refuses a request for a page of another account or without a name", async 
   await expect(requests.request({ userId: "taina", businessId: "boat", text: " a " })).rejects.toThrow();
   await expect(requests.request({ userId: "taina", businessId: "boat", text: "x".repeat(61) })).rejects.toThrow();
   expect(saved).toEqual([]);
+});
+
+const boats = { categoryId: "leisure", subcategoryId: "boats" };
+const cakes = { categoryId: "food", subcategoryId: "cakes" };
+const tours = { categoryId: "leisure", subcategoryId: "tours" };
+
+function setupDecision(areas: { categoryId: string; subcategoryId: string }[]) {
+  const log: unknown[] = [];
+  let current = areas;
+  const store: BusinessTypeRequestStore = {
+    businessOwner: async () => "taina",
+    save: async () => true,
+    pending: async () => [],
+    waiting: async () => ({ businessId: "boat", ownerId: "taina", businessName: "Barco da Tainá", activityAreas: areas, text: "passeio de barco", requestedAt: 10 }),
+    close: async () => {
+      log.push("closed");
+    },
+  };
+  const decision: BusinessTypeDecisionPorts = {
+    types: {
+      create: async (input) => {
+        log.push(input);
+        return boats;
+      },
+      nameOf: async () => "Passeios",
+      addName: async (_, name) => {
+        log.push(`name:${name}`);
+      },
+    },
+    changeAreas: async (_, change) => {
+      current = change(current);
+    },
+    notifyOwner: async (notice) => {
+      log.push(`mail:${notice.typeName}`);
+    },
+  };
+  return { log, areas: () => current, requests: createBusinessTypeRequests({ store, now: () => 20, decision }) };
+}
+
+test("a type the administrator creates replaces the provisional one and the owner is told (TDM-081 v1, TDM-089 v1)", async () => {
+  const { log, areas, requests } = setupDecision([cakes]);
+  await requests.decide({ businessId: "boat", decision: { kind: "create", categoryId: "leisure", name: "Passeio de barco" } });
+  expect(areas()).toEqual([boats]);
+  expect(log).toEqual([{ categoryId: "leisure", name: "Passeio de barco", key: "type-request:boat:10:leisure:Passeio de barco" }, "closed", "mail:Passeio de barco"]);
+});
+
+test("a type that exists keeps the requested word as another name (TDM-077 v1)", async () => {
+  const { log, areas, requests } = setupDecision([cakes]);
+  await requests.decide({ businessId: "boat", decision: { kind: "existing", ...tours, keepName: true } });
+  expect(areas()).toEqual([tours]);
+  expect(log).toEqual(["name:passeio de barco", "closed", "mail:Passeios"]);
+});
+
+test("a broader type takes the page without the requested word (TDM-078 v1)", async () => {
+  const { log, requests } = setupDecision([cakes]);
+  await requests.decide({ businessId: "boat", decision: { kind: "existing", ...tours, keepName: false } });
+  expect(log).toEqual(["closed", "mail:Passeios"]);
+});
+
+test("sends nothing when the page already has the decided type (TDM-089 v1)", async () => {
+  const { log, requests } = setupDecision([tours]);
+  await requests.decide({ businessId: "boat", decision: { kind: "existing", ...tours, keepName: false } });
+  expect(log).toEqual(["closed"]);
+});
+
+test("removes none of several types, and creates nothing for a page with no room", async () => {
+  const two = setupDecision([cakes, tours]);
+  await two.requests.decide({ businessId: "boat", decision: { kind: "create", categoryId: "leisure", name: "Barco" } });
+  expect(two.areas()).toEqual([cakes, tours, boats]);
+
+  const full = setupDecision([cakes, tours, { categoryId: "food", subcategoryId: "sweets" }]);
+  await expect(full.requests.decide({ businessId: "boat", decision: { kind: "create", categoryId: "leisure", name: "Barco" } })).rejects.toThrow();
+  expect(full.log).toEqual([]);
 });

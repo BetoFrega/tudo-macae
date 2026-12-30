@@ -1,3 +1,4 @@
+import type { ModerationAccounts } from "../lib/classifiedsModeration";
 import { z } from "zod";
 import { createClassifiedsPersistence, createClassifiedsCapabilities } from "../classifieds";
 import { classifiedsReadOperations, classifiedsWriteOperations } from "@tudomacae/classifieds-client/protocol";
@@ -50,7 +51,7 @@ async function runCapability({ input, store, env }: FixtureContext) {
     return result;
   }) };
   const mails: unknown[] = [];
-  const mail = input.captureMail ? { sendMail: async (message: unknown) => void mails.push(message), publicOrigin: "https://site.test", administratorEmails: async () => ["admin@site.test"] } : {};
+  const mail = input.captureMail ? { sendMail: async (message: unknown) => void mails.push(message), publicOrigin: "https://site.test", administratorEmails: async () => ["admin@site.test"], moderationAccounts: { find: async (ids: string[]) => new Map(ids.map(id => [id, { email: `${id}@site.test` }])) } as unknown as ModerationAccounts } : {};
   const capability = createClassifiedsCapabilities({ ...mail, persistence: guarded, actor: input.actor, correlationId: input.correlationId ?? crypto.randomUUID(), now: () => input.now, database: env.CLASSIFIEDS_DB, referralProgramReleased: async () => input.referralProgramReleased, photoUrl: path => `https://photos.test/${encodeURIComponent(path)}` });
   const operation = input.operation!;
   const value = (classifiedsReadOperations as readonly string[]).includes(operation)

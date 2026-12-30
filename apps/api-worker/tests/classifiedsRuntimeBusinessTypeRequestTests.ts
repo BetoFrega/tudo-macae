@@ -46,3 +46,29 @@ test("e-mails once while the request waits, and hides a page sent to the trash (
   await save({ ...business("barco"), body: { ...business("barco").body, trashedAt: now } });
   expect((await capability("businessTypeRequests.pending", null)).value).toEqual([]);
 });
+
+test("an administrator's answer creates the type, moves the page and e-mails the owner (TDM-081 v1)", async () => {
+  expect((await call({ action: "importRecords", records: [category("category"), business("barco")] })).error).toBeUndefined();
+  await capability("businessTypeRequests.request", { id: "barco", text: "passeio de barco" }, owner);
+  const decision = { kind: "create", categoryId: "category", name: "Passeio de barco" };
+
+  expect((await capability("businessTypeRequests.decide", { id: "barco", decision }, owner)).error).toBe("AdvertiserProfileAccessError");
+  const answer = await capability("businessTypeRequests.decide", { id: "barco", decision });
+  expect(answer.error, answer.message).toBeUndefined();
+
+  expect(answer.value).toMatchObject({ previous: [{ subcategoryId: "subcategory" }], current: [{ categoryId: "category", subcategoryId: expect.any(String) }] });
+  expect((await capability("businessTypeRequests.pending", null)).value).toEqual([]);
+  expect((await capability("categories.catalog", null)).value).toEqual(expect.arrayContaining([expect.objectContaining({ id: "category", subcategories: expect.arrayContaining([expect.objectContaining({ name: "Passeio de barco" })]) })]));
+});
+
+test("an existing type keeps the requested word and the owner's e-mail says why (TDM-077 v1, TDM-089 v1)", async () => {
+  expect((await call({ action: "importRecords", records: [category("category"), business("barco")] })).error).toBeUndefined();
+  await capability("businessTypeRequests.request", { id: "barco", text: "passeio de barco" }, owner);
+  const decision = { kind: "existing", categoryId: "category", subcategoryId: "tours", keepName: true };
+  await call({ action: "importRecords", records: [{ kind: "subcategory", id: "tours", namespace: "category", body: { name: "Passeios", slug: "passeios", order: 1, isActive: true, categoryId: "category" } }] });
+
+  const mails = await capability("businessTypeRequests.decide", { id: "barco", decision }, { captureMail: true });
+
+  expect(mails.value, mails.message).toEqual([expect.objectContaining({ to: "owner@site.test", text: expect.stringContaining("Passeios") })]);
+  expect((await capability("categories.catalog", null)).value).toEqual(expect.arrayContaining([expect.objectContaining({ subcategories: expect.arrayContaining([expect.objectContaining({ name: "Passeios", otherNames: ["passeio de barco"] })]) })]));
+});

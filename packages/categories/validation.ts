@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 // Base schemas
-export const subcategoryRecordSchema = z.object({
+const subcategoryRecordSchema = z.object({
   name: z
     .string()
     .min(1, "Name is required")
@@ -19,37 +19,19 @@ export const subcategoryRecordSchema = z.object({
   isActive: z.boolean(),
 });
 
-export const categoryRecordSchema = subcategoryRecordSchema.extend({
-  preferredLayer: z.enum(["ads", "businesses"]).optional(),
-  icon: z.string().optional(),
-});
-
 // Extended schemas for use-cases
-const otherNames = z.array(z.string().trim().min(1).max(100)).max(50).optional();
-
-export const createSubcategorySchema = subcategoryRecordSchema.extend({
-  categoryId: z.string().min(1, "Category ID is required"),
-  otherNames,
-});
-
 export const updateSubcategorySchema = subcategoryRecordSchema.extend({
   categoryId: z.string().min(1, "Category ID is required"),
   subcategoryId: z.string().min(1, "Subcategory ID is required"),
-  otherNames,
-});
-
-export const deleteCategorySchema = z.object({
-  id: z.string().min(1, "Category ID is required"),
-});
-
-export const deleteSubcategorySchema = z.object({
-  categoryId: z.string().min(1, "Category ID is required"),
-  subcategoryId: z.string().min(1, "Subcategory ID is required"),
+  otherNames: z.array(z.string().trim().min(1).max(100)).max(50).optional(),
 });
 
 // Type exports
-export type CreateCategoryInput = z.infer<typeof categoryRecordSchema>;
-export type CreateSubcategoryInput = z.infer<typeof createSubcategorySchema>;
+export type CreateCategoryInput = z.infer<typeof subcategoryRecordSchema> & {
+  preferredLayer?: "ads" | "businesses" | undefined;
+  icon?: string | undefined;
+};
 export type UpdateSubcategoryInput = z.infer<typeof updateSubcategorySchema>;
-export type DeleteCategoryInput = z.infer<typeof deleteCategorySchema>;
-export type DeleteSubcategoryInput = z.infer<typeof deleteSubcategorySchema>;
+export type CreateSubcategoryInput = Omit<UpdateSubcategoryInput, "subcategoryId">;
+export type DeleteCategoryInput = { id: string };
+export type DeleteSubcategoryInput = { categoryId: string; subcategoryId: string };

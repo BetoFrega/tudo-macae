@@ -29,16 +29,16 @@ import { createCategoryLifecycle } from "@tudomacae/categories/categoryLifecycle
 import { createSubcategoryLifecycle } from "@tudomacae/categories/subcategoryLifecycle";
 import initialCategories from "@tudomacae/categories/initialCategories";
 import { createAdvertiserProfiles, AdvertiserProfileAccessError } from "@tudomacae/advertiser-identity/advertiserProfiles";
-import { createAdvertiserProfileAdministration } from "@tudomacae/advertiser-identity/administration";
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import type { ClassifiedsReadOperation, ClassifiedsWriteOperation } from "@tudomacae/classifieds-client/protocol";
 import { createClassifiedsCategoryStores } from "./db/classifiedsCategories";
 import { createClassifiedsProfileStore } from "./db/classifiedsProfiles";
-import { createClassifiedsAdministrationStore } from "./db/classifiedsAdministration";
+import { createClassifiedsProfileAdministration } from "./classifiedsProfileAdministration";
 import { activityAreaActive } from "./db/classifiedsSupport";
 import { createClassifiedsBusinessCatalogStore, readBusinessCatalogSnapshot } from "./db/classifiedsBusinessCatalog";
 import { createClassifiedsBusinessReferrals } from "./db/classifiedsBusinessReferrals";
 import { createClassifiedsFavorites } from "./classifiedsFavorites";
+import { createClassifiedsBusinessTypeRequests } from "./classifiedsBusinessTypeRequests";
 
 /** `mcp` marks an administrator acting through the OAuth-protected MCP endpoint. */
 export type ClassifiedsChannel = "administration" | "mcp";
@@ -110,6 +110,7 @@ export function createClassifiedsCapabilities(dependencies: {
   const ads = createClassifiedsAds({ ...dependencies, moderationReleased, now, newId, recordOfferEvent, notifyModeration, recordIdentityCreated, referrerOf: profiles.referrerOf });
   const { progress: referralProgress, partners: referralPartners } = createClassifiedsBusinessReferrals(persistence);
   const favorites = createClassifiedsFavorites({ persistence, database: dependencies.database, photoUrl: dependencies.photoUrl, now, released: dependencies.referralProgramReleased });
+  const typeRequests = createClassifiedsBusinessTypeRequests({ ...dependencies, now, authenticated, administrator });
   const identityDeletion = createAdvertiserIdentityDeletion({
     store: createClassifiedsIdentityDeletionStore({ persistence, now, noticesReleased: moderationReleased }), digest, ownsImagePath: isAdImagePath, now,
     reportImageCleanupSkipped: value => console.info(JSON.stringify({ event: "identity_deletion_shared_images_preserved", service: "api-worker", environment: dependencies.environment ?? "qualification", release: dependencies.release ?? "unknown", outcome: "preserved", correlationId: value.correlationId, count: value.count })),
@@ -128,7 +129,7 @@ export function createClassifiedsCapabilities(dependencies: {
       warn: (event, details) => console.warn(JSON.stringify({ severity: "WARNING", event, service: "api-worker", environment: dependencies.environment ?? "unknown", release: dependencies.release ?? "unknown", correlationId: dependencies.correlationId, outcome: "failed", ...details })) }) });
   const subcategories = createSubcategoryLifecycle({ subcategories: taxonomy.subcategories, activityAreas: { removeAll: profiles.removeActivityArea } });
   const categories = createCategoryLifecycle({ categories: taxonomy.categories, subcategories });
-  const administration = createAdvertiserProfileAdministration({ store: createClassifiedsAdministrationStore({ persistence, now, newId, digest, photoUrl: dependencies.photoUrl }), now, digestConfirmationEvidence: digest });
+  const administration = createClassifiedsProfileAdministration({ persistence, now, newId, digest, photoUrl: dependencies.photoUrl, administrator, adminInput });
   function authenticated() {
     if (!actor) throw new AdvertiserProfileAccessError("forbidden");
     return actor;
@@ -188,6 +189,7 @@ export function createClassifiedsCapabilities(dependencies: {
     },
     "profiles.mine": () => profiles.listForUser(authenticated().uid),
     ...identityTrash.reads,
+    ...typeRequests.reads,
     "profiles.forOwner": (input) => {
       authenticated();
       const { userId } = z.object({ userId: z.string().min(1).max(128) }).parse(input);
@@ -204,18 +206,7 @@ export function createClassifiedsCapabilities(dependencies: {
       return authenticated().admin ? profiles.read(value) : profiles.verifyOwnership({ ...value, userId: authenticated().uid });
     },
     "profiles.identity.preview": input => identityDeletion.preview(adminInput(input)),
-    "profiles.admin.list": (input) => {
-      administrator();
-      return administration.list(input ?? {});
-    },
-    "profiles.admin.get": (input) => {
-      administrator();
-      return administration.get(input);
-    },
-    "profiles.admin.duplicates": (input) => {
-      administrator();
-      return administration.findDuplicates(input);
-    },
+    ...administration.reads,
   };
   const writeHandlers: Partial<Record<ClassifiedsWriteOperation, (input: unknown) => unknown>> = {
     "profiles.create": (input) => {
@@ -234,9 +225,7 @@ export function createClassifiedsCapabilities(dependencies: {
     },
     "profiles.identity.delete": input => notifyingIdentityDeletion({ persistence, moderationReleased, notify: notifyModeration, remove: identityDeletion.delete }, adminInput(input)),
     ...identityTrash.writes,
-    "profiles.admin.create": input => administration.create(adminInput(input)),
-    "profiles.admin.update": input => administration.update(adminInput(input)),
-    "profiles.admin.delete": input => administration.delete(adminInput(input)),
+    ...administration.writes,
     "categories.create": (input) => {
       administrator();
       return management.createCategory(input);
@@ -245,6 +234,7 @@ export function createClassifiedsCapabilities(dependencies: {
       administrator();
       return management.createSubcategory(input);
     },
+    ...typeRequests.writes,
   };
   /** Taxonomy maintenance requires a human administrator before the operation is resolved. */
   const maintenanceHandlers: Partial<Record<ClassifiedsWriteOperation, (input: unknown) => unknown>> = {

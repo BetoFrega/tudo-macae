@@ -5,6 +5,7 @@ import posthog from "@/integrations/analytics/posthog";
 import { useState } from "react";
 import { businessPagePreviewEvent } from "@tudomacae/advertiser-identity/businessAnalytics";
 import type { BusinessCreationSurface } from "@tudomacae/advertiser-identity/discovery";
+import { requestBusinessType } from "@/features/business-type-request/actions";
 import { createAdvertiserProfile } from "@/features/advertiser-profile/actions/createAdvertiserProfile";
 import { getAdvertiserProfile } from "@/features/advertiser-profile/actions/getAdvertiserProfile";
 import { uploadProfilePhoto } from "@/features/advertiser-profile/actions/uploadProfilePhoto";
@@ -16,7 +17,7 @@ import { reportPublicationFailure } from "./reportPublicationFailure";
 /** A draft that can be published. */
 export type NamedDraft = NewPageDraft & { title: string; id: string };
 type Published = NonNullable<NewPageDraft["published"]>;
-type CreatedPage = Pick<Published, "profileId" | "withEarlierAnswers">;
+type CreatedPage = Pick<Published, "profileId" | "withEarlierAnswers" | "typeNotRequested">;
 
 /**
  * A page starts at this revision. The photo is first sent to it, whatever the page's revision is by then: an earlier attempt,
@@ -28,6 +29,16 @@ export type TypeSuggestion = "accepted" | "changed" | "none";
 const photoNotSent = "A foto não foi enviada. Tente de novo.";
 const earlierAnswersNotice = "Ela foi publicada na tentativa anterior, com as respostas daquela hora. Abra para mudar o que for preciso.";
 
+/** What the person still has to know about a page that exists, before leaving this screen. */
+function publicationNotice({ withEarlierAnswers, typeNotRequested }: Published, photoProblem?: string) {
+  const notices = [
+    withEarlierAnswers ? earlierAnswersNotice : undefined,
+    typeNotRequested ? `Não recebemos o pedido do tipo “${typeNotRequested}”. A sua página está no ar.` : undefined,
+    photoProblem,
+  ].filter(Boolean);
+  return notices.length ? notices.join(" ") : undefined;
+}
+
 function namedDraft(draft: NewPageDraft | null): NamedDraft | undefined {
   return draft?.id && draft.title && isNamed(draft.title) ? { ...draft, title: draft.title.trim(), id: draft.id } : undefined;
 }
@@ -35,7 +46,7 @@ function namedDraft(draft: NewPageDraft | null): NamedDraft | undefined {
 /** The draft being, or already, published. It holds the screen after the kept one is erased, here or by another tab that sent the photo. */
 function useHeldDraft(kept: NamedDraft | undefined) {
   // `photoNotice` is about the photo still to send and goes away with it.
-  const [held, setHeld] = useState<{ draft: NamedDraft; notice?: string; photoNotice?: string }>();
+  const [held, setHeld] = useState<{ draft: NamedDraft; notice?: string; photoNotice?: string | undefined }>();
   if (kept?.published && held?.draft.id !== kept.id) setHeld({ draft: kept });
   if (!held || (kept && kept.id !== held.draft.id)) return { draft: kept, notice: undefined, setHeld };
   // The photo is always the kept one: a photo erased in another tab must be neither offered nor sent here.
@@ -62,7 +73,8 @@ export function usePublication(surface: BusinessCreationSurface) {
   }
 
   function finish(finished: NamedDraft, published: Published) {
-    if (published.withEarlierAnswers) return settle(finished, published, earlierAnswersNotice);
+    const notice = publicationNotice(published);
+    if (notice) return settle(finished, published, notice);
     settle(finished, published);
     router.push(`/minha-conta/perfis/${published.profileId}/concluido?origem=previa`);
   }
@@ -96,8 +108,9 @@ export function usePublication(surface: BusinessCreationSurface) {
     // Another tab may have moved on to a new revision and upload since this one showed the page.
     const { published, result } = await deliverPhoto(sent, keptOf(sent.id)?.published ?? shown);
     if (result.outcome === "sent" || result.outcome === "nothing_to_send") return finish(sent, published);
-    if (result.outcome === "refused") return settle(sent, published, published.withEarlierAnswers ? `${earlierAnswersNotice} ${result.reason}` : result.reason);
-    setHeld({ draft: { ...sent, published }, photoNotice: result.reason, ...(published.withEarlierAnswers ? { notice: earlierAnswersNotice } : {}) });
+    if (result.outcome === "refused") return settle(sent, published, publicationNotice(published, result.reason));
+    const notice = publicationNotice(published);
+    setHeld({ draft: { ...sent, published }, photoNotice: publicationNotice(published, result.reason), ...(notice ? { notice } : {}) });
   }
 
   /** The same publication answers in every tab that sent it; only the first one to record it reports it. */
@@ -119,15 +132,18 @@ export function usePublication(surface: BusinessCreationSurface) {
     return kept?.published ? undefined : kept;
   }
 
-  async function publish(sent: NamedDraft, form: FormData, typeSuggestion: TypeSuggestion) {
+  async function publish(sent: NamedDraft, form: FormData, typeSuggestion: TypeSuggestion, requestedType?: string) {
     setHeld({ draft: sent });
     const page = await createPage(form).catch((error: unknown) => {
       setHeld(undefined);
       throw error;
     });
     notifyAccountReminderChanged();
+    // The page exists by now, so a request that fails is told to the person and does not undo it.
+    const requested = !requestedType || await requestBusinessType(page.profileId, requestedType).catch(() => false);
+    const created = requested ? page : { ...page, typeNotRequested: requestedType };
     // Recording tells the other tabs that the page exists; by then they must also see that its photo is on the way.
-    await whenPhotoDeliveryIsFree(sent.id, () => sendPhoto(sent, record(sent, page, typeSuggestion)));
+    await whenPhotoDeliveryIsFree(sent.id, () => sendPhoto(sent, record(sent, created, typeSuggestion)));
   }
 
   return { draft, answersToPublish, notice, publish, sendPhoto, finish };

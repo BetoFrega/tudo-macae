@@ -5,7 +5,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { browserLocks } from "./browserLocksFixture";
 import { PublishNewPage } from "./PublishNewPage";
 
-const mocks = vi.hoisted(() => ({ push: vi.fn(), create: vi.fn(), upload: vi.fn(), read: vi.fn() }));
+const mocks = vi.hoisted(() => ({ push: vi.fn(), create: vi.fn(), upload: vi.fn(), read: vi.fn(), requestType: vi.fn() }));
+vi.mock("@/features/business-type-request/actions", () => ({ requestBusinessType: mocks.requestType }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock("@/integrations/analytics/posthog", () => ({ default: { capture: vi.fn() } }));
 vi.mock("@/features/advertiser-profile/actions/createAdvertiserProfile", () => ({ createAdvertiserProfile: mocks.create }));
@@ -93,4 +94,16 @@ test.each([
   expect(other.getByText(expected)).toHaveFocus();
   await act(async () => answerUpload({ success: true }));
   expect(other.getByText(expected)).toHaveFocus();
+});
+
+test("says the type request was lost on the screen that still waits for the photo", async () => {
+  mocks.requestType.mockResolvedValue(false);
+  mocks.upload.mockResolvedValue({ success: false, error: "Sem conexão." });
+  window.localStorage.setItem(draftKey, JSON.stringify({ id: "draft", ready: true, title: "Bolos da Ana", contacts: [{ number: "22999998888", isWhatsapp: true }], photo: `data:image/jpeg;base64,${btoa("foto")}` }));
+  render(<PublishNewPage categories={categories} surface="home" chosenDraftId="draft" canRequestType />);
+  await userEvent.selectOptions(screen.getByLabelText("Que tipo de negócio é o seu?"), "Bolos");
+  await userEvent.type(screen.getByLabelText("Não achou o seu tipo? Diga qual é (opcional)"), "trufas");
+  await userEvent.click(screen.getByRole("button", { name: "Publicar minha página" }));
+
+  expect(await screen.findByText(/Não recebemos o pedido do tipo “trufas”.*Sem conexão\./u)).toBeVisible();
 });

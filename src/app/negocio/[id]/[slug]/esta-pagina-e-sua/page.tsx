@@ -95,7 +95,7 @@ function BeforeTheClaim({ photosEnabled }: { photosEnabled: boolean }) {
         </li>
         <li>As informações da página de hoje vieram de fontes públicas.</li>
         <li>
-          Quem responde pelo Tudo Macaé é Roberto Ritzmann Frega. Para pedir a correção ou a retirada da página, escreva para
+          Para pedir a correção ou a retirada da página, escreva para
           {" "}
           <a
             href="mailto:privacidade@tudomacae.com.br"

@@ -23,7 +23,7 @@ export function BusinessTypeField({ categories, suggestions, area, refused, choo
   const described = suggested ? undefined : "tipo-dica";
   return (
     <div className="space-y-3">
-      <h1 className="text-3xl font-semibold tracking-tight">{suggested ? "Que tipo de negócio é o seu?" : <label htmlFor="tipo">Que tipo de negócio é o seu?</label>}</h1>
+      <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight">{suggested ? "Que tipo de negócio é o seu?" : <label htmlFor="tipo">Que tipo de negócio é o seu?</label>}</h1>
       {suggested
         ? (
             <>

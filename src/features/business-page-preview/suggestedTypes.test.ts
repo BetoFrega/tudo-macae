@@ -16,6 +16,10 @@ test.each([
   ["Bolos, DOCINHOS e tortas", ["Doces"]],
   ["sou encanador", ["Domésticos", "Manutenção"]],
   ["venda de bolos e aulas", ["Doces"]],
+  ["hambúrgueres artesanais", ["Lanches"]],
+  // Words that also belong to everyday phrases do not count on their own.
+  ["faço bolo, chama no meu celular", ["Doces"]],
+  ["entrego rápido e seguro, na porta da escola", []],
   ["faço de tudo um pouco", []],
   ["", []],
 ])("finds the types of %j (TDM-071 v2)", (text, found) => {

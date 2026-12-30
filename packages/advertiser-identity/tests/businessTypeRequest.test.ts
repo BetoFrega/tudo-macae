@@ -5,7 +5,7 @@ function setup() {
   const saved: Parameters<BusinessTypeRequestStore["save"]>[0][] = [];
   const store: BusinessTypeRequestStore = {
     businessOwner: async id => id === "boat" ? "taina" : undefined,
-    save: async (request) => { saved.push(request); },
+    save: async request => saved.push(request) === 1,
     pending: async () => [],
     close: async () => undefined,
   };
@@ -21,6 +21,13 @@ test("keeps the type the owner of a page asks for (TDM-074 v1)", async () => {
   await requests.request({ userId: "taina", businessId: "boat", text: "  passeio   de barco " });
   expect(saved).toEqual([{ businessId: "boat", text: "passeio de barco", requestedAt: 10 }]);
   expect(notified).toEqual(["passeio de barco"]);
+});
+
+test("announces a request once while it waits", async () => {
+  const { notified, requests } = setup();
+  await requests.request({ userId: "taina", businessId: "boat", text: "passeio" });
+  await requests.request({ userId: "taina", businessId: "boat", text: "escuna" });
+  expect(notified).toEqual(["passeio"]);
 });
 
 test("refuses a request for a page of another account or without a name", async () => {

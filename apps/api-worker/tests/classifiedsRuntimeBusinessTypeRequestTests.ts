@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { call, capability, category, classifiedsDatabase, now, ownerActor, profile } from "./classifiedsRuntimeHarness";
+import { call, capability, category, classifiedsDatabase, now, ownerActor, profile, save } from "./classifiedsRuntimeHarness";
 
 const business = (id: string) => ({ ...profile(id), body: { ...profile(id).body, identityType: "business" } });
 const owner = { actor: ownerActor };
@@ -32,4 +32,17 @@ test("e-mails each administrator about a request that waits, without markup from
 
   expect(sent.value).toMatchObject([{ to: "admin@site.test", subject: "Pedido de tipo novo: passeio <b>", html: expect.stringContaining("passeio &lt;b&gt;") }]);
   expect(sent.value).toMatchObject([{ text: expect.stringContaining("https://site.test/admin/categorias") }]);
+});
+
+test("e-mails once while the request waits, and hides a page sent to the trash (TDM-081 v1)", async () => {
+  expect((await call({ action: "importRecords", records: [category("category"), business("barco")] })).error).toBeUndefined();
+  const ask = async (text: string) => (await capability("businessTypeRequests.request", { id: "barco", text }, { ...owner, captureMail: true })).value;
+
+  expect(await ask("passeio")).toHaveLength(1);
+  expect(await ask("escuna")).toEqual([]);
+  await capability("businessTypeRequests.close", { id: "barco" });
+  expect(await ask("lancha")).toHaveLength(1);
+
+  await save({ ...business("barco"), body: { ...business("barco").body, trashedAt: now } });
+  expect((await capability("businessTypeRequests.pending", null)).value).toEqual([]);
 });

@@ -30,11 +30,11 @@ const photoNotSent = "A foto não foi enviada. Tente de novo.";
 const earlierAnswersNotice = "Ela foi publicada na tentativa anterior, com as respostas daquela hora. Abra para mudar o que for preciso.";
 
 /** What the person still has to know about a page that exists, before leaving this screen. */
-function publicationNotice({ withEarlierAnswers, typeNotRequested }: Published, photoRefusal?: string) {
+function publicationNotice({ withEarlierAnswers, typeNotRequested }: Published, photoProblem?: string) {
   const notices = [
     withEarlierAnswers ? earlierAnswersNotice : undefined,
     typeNotRequested ? `Não recebemos o pedido do tipo “${typeNotRequested}”. A sua página está no ar.` : undefined,
-    photoRefusal,
+    photoProblem,
   ].filter(Boolean);
   return notices.length ? notices.join(" ") : undefined;
 }
@@ -46,7 +46,7 @@ function namedDraft(draft: NewPageDraft | null): NamedDraft | undefined {
 /** The draft being, or already, published. It holds the screen after the kept one is erased, here or by another tab that sent the photo. */
 function useHeldDraft(kept: NamedDraft | undefined) {
   // `photoNotice` is about the photo still to send and goes away with it.
-  const [held, setHeld] = useState<{ draft: NamedDraft; notice?: string; photoNotice?: string }>();
+  const [held, setHeld] = useState<{ draft: NamedDraft; notice?: string; photoNotice?: string | undefined }>();
   if (kept?.published && held?.draft.id !== kept.id) setHeld({ draft: kept });
   if (!held || (kept && kept.id !== held.draft.id)) return { draft: kept, notice: undefined, setHeld };
   // The photo is always the kept one: a photo erased in another tab must be neither offered nor sent here.
@@ -109,7 +109,8 @@ export function usePublication(surface: BusinessCreationSurface) {
     const { published, result } = await deliverPhoto(sent, keptOf(sent.id)?.published ?? shown);
     if (result.outcome === "sent" || result.outcome === "nothing_to_send") return finish(sent, published);
     if (result.outcome === "refused") return settle(sent, published, publicationNotice(published, result.reason));
-    setHeld({ draft: { ...sent, published }, photoNotice: result.reason, ...(published.withEarlierAnswers ? { notice: earlierAnswersNotice } : {}) });
+    const notice = publicationNotice(published);
+    setHeld({ draft: { ...sent, published }, photoNotice: publicationNotice(published, result.reason), ...(notice ? { notice } : {}) });
   }
 
   /** The same publication answers in every tab that sent it; only the first one to record it reports it. */

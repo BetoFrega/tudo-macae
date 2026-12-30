@@ -14,13 +14,19 @@ export function createClassifiedsBusinessTypeRequestStore(dependencies: { databa
     },
     async save({ businessId, text, requestedAt }) {
       // One statement, so a page deleted after `businessOwner` leaves no request behind.
-      await database.prepare(`INSERT INTO classifieds_business_type_requests (profile_id, text, requested_at) SELECT ?, ?, ? WHERE EXISTS (${storedProfile})
-        ON CONFLICT (profile_id) DO UPDATE SET text = excluded.text, requested_at = excluded.requested_at, closed_at = NULL`).bind(businessId, text, requestedAt, businessId).run();
+      // A batch is one transaction: the answer is about the row this write replaced.
+      const [waiting, saved] = await database.batch([
+        database.prepare("SELECT 1 FROM classifieds_business_type_requests WHERE profile_id = ? AND closed_at IS NULL").bind(businessId),
+        database.prepare(`INSERT INTO classifieds_business_type_requests (profile_id, text, requested_at) SELECT ?, ?, ? WHERE EXISTS (${storedProfile})
+        ON CONFLICT (profile_id) DO UPDATE SET text = excluded.text, requested_at = excluded.requested_at, closed_at = NULL`).bind(businessId, text, requestedAt, businessId),
+      ]);
+      return !waiting!.results.length && saved!.meta.changes > 0;
     },
     async pending(limit) {
       const { results } = await database.prepare(`SELECT records.id, records.body, records.version, requests.text, requests.requested_at FROM classifieds_business_type_requests requests
         JOIN classifieds_records records ON records.kind = 'profile' AND records.namespace = '' AND records.id = requests.profile_id
-        WHERE requests.closed_at IS NULL ORDER BY requests.requested_at, requests.profile_id LIMIT ?`).bind(limit)
+        WHERE requests.closed_at IS NULL AND json_extract(records.body, '$.trashedAt') IS NULL
+        ORDER BY requests.requested_at, requests.profile_id LIMIT ?`).bind(limit)
         .all<{ id: string; body: string; version: string; text: string; requested_at: number }>();
       return results.map((row) => {
         const profile = profileData({ kind: "profile", id: row.id, body: JSON.parse(row.body), version: row.version });

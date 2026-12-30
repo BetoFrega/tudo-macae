@@ -18,8 +18,11 @@ export interface PendingBusinessTypeRequest {
 export interface BusinessTypeRequestStore {
   /** The account that owns a Business page, or none when there is no such page. */
   businessOwner(businessId: string): Promise<string | undefined>;
-  /** One request per page: a new one replaces the text and waits again. Stores nothing once the page is gone. */
-  save(request: { businessId: string; text: string; requestedAt: number }): Promise<void>;
+  /**
+   * One request per page: a new one replaces the text and waits again. Stores nothing once the page is gone.
+   * `true` when the page had no request waiting.
+   */
+  save(request: { businessId: string; text: string; requestedAt: number }): Promise<boolean>;
   /** The oldest waiting requests, with their pages, in one read. */
   pending(limit: number): Promise<PendingBusinessTypeRequest[]>;
   close(request: { businessId: string; closedAt: number }): Promise<void>;
@@ -39,8 +42,9 @@ export function createBusinessTypeRequests(dependencies: {
     async request(input: { userId: string; businessId: string; text: string }) {
       const text = requestedName.parse(input.text);
       if (await store.businessOwner(input.businessId) !== input.userId) throw new AdvertiserProfileAccessError("not-found");
-      await store.save({ businessId: input.businessId, text, requestedAt: dependencies.now() });
-      await dependencies.notify?.(text);
+      const started = await store.save({ businessId: input.businessId, text, requestedAt: dependencies.now() });
+      // A request already waiting was announced: asking again must not fill the administrators' inboxes.
+      if (started) await dependencies.notify?.(text);
       return { requested: true };
     },
     listPending: () => store.pending(listLimit),

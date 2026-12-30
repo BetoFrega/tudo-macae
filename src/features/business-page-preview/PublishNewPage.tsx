@@ -14,7 +14,7 @@ import type { PageDraftContact } from "@/features/business-claim/pageDraft";
 import { CreatedPage } from "./CreatedPage";
 import type { NewPageDraft } from "./newPageDraft";
 import { phoneAnswer } from "./phoneAnswer";
-import { BusinessTypeField, ContactFields } from "./PublicationFields";
+import { BusinessTypeField, ContactFields, TypeRequestField } from "./PublicationFields";
 import { photoSentElsewhere, usePhotoDelivery } from "./photoDelivery";
 import { reportPublicationFailure } from "./reportPublicationFailure";
 import { suggestedTypes } from "./suggestedTypes";
@@ -26,6 +26,8 @@ interface PublishNewPageProps {
   surface: BusinessCreationSurface;
   /** The draft the person chose to publish. Another tab may have put a different one in its place. */
   chosenDraftId: string | undefined;
+  /** The `business-type-request` release: the form also takes the name of a missing type. */
+  canRequestType?: boolean | undefined;
 }
 
 const neverChanges = () => () => undefined;
@@ -62,7 +64,7 @@ function KeptPage(props: PublishNewPageProps) {
   const { published, photo } = draft;
   if (!published && !(draft.id === props.chosenDraftId && draft.ready)) return <SeeBeforePublishing title={draft.title} surface={props.surface} />;
   // Each draft starts its own form.
-  if (!published) return <PublicationForm key={draft.id} categories={props.categories} draft={draft} answersToPublish={answersToPublish} publish={publish} />;
+  if (!published) return <PublicationForm key={draft.id} categories={props.categories} canRequestType={props.canRequestType} draft={draft} answersToPublish={answersToPublish} publish={publish} />;
   return (
     <PublishedPage
       key={draft.id}
@@ -101,11 +103,13 @@ function publicationData(draft: NamedDraft, { area, contact }: { area: string; c
   return form;
 }
 
-type PublicationFormProps = Pick<PublishNewPageProps, "categories"> & Pick<ReturnType<typeof usePublication>, "answersToPublish" | "publish"> & { draft: NamedDraft };
+type PublicationFormProps = Pick<PublishNewPageProps, "categories" | "canRequestType"> & Pick<ReturnType<typeof usePublication>, "answersToPublish" | "publish"> & { draft: NamedDraft };
 
-function PublicationForm({ categories, draft, answersToPublish, publish }: PublicationFormProps) {
+function PublicationForm({ categories, canRequestType, draft, answersToPublish, publish }: PublicationFormProps) {
   const kept = keptContact(draft);
   const [area, setArea] = useState("");
+  /** The name of a missing type. It leaves the device only with the publication. */
+  const [requestedType, setRequestedType] = useState("");
   const suggestions = suggestedTypes(draft.description ?? "", categories);
   const router = useRouter();
   const existingBusiness = useExistingBusinessCheck({
@@ -153,7 +157,7 @@ function PublicationForm({ categories, draft, answersToPublish, publish }: Publi
       // A name changed meanwhile has not been checked: the person sees it before publishing.
       if (!ready || ready.answers.title !== draft.title) return;
       const taken: TypeSuggestion = suggestions.includes(area) ? "accepted" : "changed";
-      await publish(ready.answers, publicationData(ready.answers, { area, contact: ready.contact }), suggestions.length ? taken : "none");
+      await publish(ready.answers, publicationData(ready.answers, { area, contact: ready.contact }), suggestions.length ? taken : "none", requestedType.trim() || undefined);
     }
     catch (error) {
       reportPublicationFailure(error, "create_page", { operationId: draft.id });
@@ -195,6 +199,7 @@ function PublicationForm({ categories, draft, answersToPublish, publish }: Publi
             setProblem(undefined);
           }}
         />
+        {canRequestType && <TypeRequestField value={requestedType} change={setRequestedType} />}
         {!kept && <ContactFields contact={contactOf(draft)} refused={problem === "contact"} change={setTyped} />}
       </fieldset>
       {problem === "technical" && (

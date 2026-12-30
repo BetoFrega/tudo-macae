@@ -1,0 +1,26 @@
+import { expect, test } from "vitest";
+import { call, capability, category, classifiedsDatabase, now, ownerActor, profile } from "./classifiedsRuntimeHarness";
+
+const business = (id: string) => ({ ...profile(id), body: { ...profile(id).body, identityType: "business" } });
+const owner = { actor: ownerActor };
+const rows = async () => (await (await classifiedsDatabase()).prepare("SELECT profile_id, text, closed_at FROM classifieds_business_type_requests ORDER BY profile_id").all()).results;
+
+test("keeps one request per page in D1 for an administrator to answer, and deletes it with the page (TDM-081 v1)", async () => {
+  expect((await call({ action: "importRecords", records: [category("category"), business("barco"), business("doces")] })).error).toBeUndefined();
+
+  expect((await capability("businessTypeRequests.request", { id: "barco", text: "passeio" }, { actor: { ...ownerActor, uid: "paulo" } })).error).toBe("AdvertiserProfileAccessError");
+  expect((await capability("businessTypeRequests.request", { id: "barco", text: "passeio de barco" }, owner)).error).toBeUndefined();
+  expect((await capability("businessTypeRequests.pending", null, owner)).error).toBe("AdvertiserProfileAccessError");
+  expect((await capability("businessTypeRequests.pending", null)).value).toMatchObject([{ businessId: "barco", businessName: "Negócio", text: "passeio de barco", requestedAt: now }]);
+
+  expect((await capability("businessTypeRequests.close", { id: "barco" }, owner)).error).toBe("AdvertiserProfileAccessError");
+  expect((await capability("businessTypeRequests.close", { id: "barco" })).error).toBeUndefined();
+  expect((await capability("businessTypeRequests.pending", null)).value).toEqual([]);
+  // Asking again reopens the request.
+  await capability("businessTypeRequests.request", { id: "barco", text: "escuna" }, owner);
+  await capability("businessTypeRequests.request", { id: "doces", text: "trufas" }, owner);
+  expect(await rows()).toEqual([{ profile_id: "barco", text: "escuna", closed_at: null }, { profile_id: "doces", text: "trufas", closed_at: null }]);
+
+  expect((await call({ action: "transaction", remove: [{ kind: "profile", id: "barco" }] })).error).toBeUndefined();
+  expect(await rows()).toEqual([{ profile_id: "doces", text: "trufas", closed_at: null }]);
+});

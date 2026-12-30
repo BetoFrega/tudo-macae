@@ -5,6 +5,8 @@ import { Badge } from "@tudomacae/react-primitives/badge";
 import { Button } from "@tudomacae/react-primitives/button";
 import { getCategoriesLive } from "@/features/categories/actions/getCategories";
 import { CompleteCategoriesButton, SeedCategoriesButton } from "@tudomacae/categories/ui";
+import { PendingTypeRequests } from "@/features/business-type-request/PendingTypeRequests";
+import { businessTypeRequests } from "@/packages/classifieds-api/businessTypeRequests";
 
 export const metadata: Metadata = { title: "Categorias na administração | Tudo Macaé" };
 
@@ -12,7 +14,7 @@ export default async function AdminCategoriesPage() {
   // The admin panel must always reflect live data, so it reads the
   // persistence uncached. That requires opting out of prerendering.
   await connection();
-  const categories = await getCategoriesLive();
+  const [categories, typeRequests] = await Promise.all([getCategoriesLive(), businessTypeRequests.pending()]);
 
   return (
     <div className="space-y-6">
@@ -26,6 +28,8 @@ export default async function AdminCategoriesPage() {
           </Button>
         </div>
       </div>
+
+      <PendingTypeRequests requests={typeRequests} categories={categories} />
 
       <div className="grid gap-4">
         {categories.map(category => (

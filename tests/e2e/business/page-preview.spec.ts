@@ -1,7 +1,9 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import type { Page, TestInfo } from "@playwright/test";
+import type { Browser, Page, TestInfo } from "@playwright/test";
 import { repositoryRoot } from "../../../bin/appPorts";
+import { playwrightTarget } from "../../../bin/playwrightTarget";
+import { deleteUser, loginUser, registerTestUser } from "../_helpers/auth/helpers/authentication";
 import { e2eRenderer } from "../../../bin/e2eStack";
 import { expect, test } from "../_helpers/fixtures";
 import { click, waitForHydration } from "../_helpers/click";
@@ -41,6 +43,29 @@ async function expectContinueAboveKeyboard(page: Page, type = async () => {}) {
   await page.setViewportSize(phone);
 }
 
+async function expectAdministratorToSeeRequest(browser: Browser, text: string, businessName: string, testInfo: TestInfo) {
+  const administrator = await registerTestUser({ claims: { admin: true } });
+  const context = await browser.newContext({ baseURL: playwrightTarget().origin, viewport: phone });
+  try {
+    const page = await context.newPage();
+    await loginUser(page, administrator);
+    await page.goto("/admin/categorias");
+    const request = pageObject(page).getByRole("listitem").filter({ hasText: text });
+    await expect(request.getByRole("link", { name: businessName })).toBeVisible();
+    await expectEnlargedTextFits(page, [320, 390]);
+    await request.scrollIntoViewIfNeeded();
+    await capture(page, testInfo, "15-admin-pedido");
+    const resolve = request.getByRole("button", { name: "Marcar como resolvido" });
+    await waitForHydration(resolve);
+    await click(resolve);
+    await expect(request).toHaveCount(0);
+  }
+  finally {
+    await context.close();
+    await deleteUser(administrator.uid);
+  }
+}
+
 const offerText = "Bolos caseiros por encomenda para festas, com entrega no Centro e nos Cavaleiros de terça a sábado.";
 
 /** The card cuts what does not fit, which leaves the page width unchanged. */
@@ -65,10 +90,11 @@ async function expectAccountFormReachable(page: Page) {
   await expect(lastControl).toBeInViewport({ ratio: 1 });
 }
 
-test.beforeAll(() => setLocalFlag("business-page-preview", "on"));
-test.afterAll(() => setLocalFlag("business-page-preview", "off"));
+const previewFlags = ["business-page-preview", "business-type-request"];
+test.beforeAll(() => previewFlags.forEach(flag => setLocalFlag(flag, "on")));
+test.afterAll(() => previewFlags.forEach(flag => setLocalFlag(flag, "off")));
 
-test("visitante monta a página em quatro perguntas, cria a conta e publica sem digitar de novo (TDM-011 v1, TDM-050 v1, TDM-051 v1, TDM-071 v2, TDM-072 v1, TDM-073 v1)", async ({
+test("visitante monta a página em quatro perguntas, cria a conta e publica sem digitar de novo (TDM-011 v1, TDM-050 v1, TDM-051 v1, TDM-071 v2, TDM-072 v1, TDM-073 v1, TDM-074 v1, TDM-076 v1)", async ({
   page, browser, unregisteredCredentials, registrationPage, categoryFixture,
 }, testInfo) => {
   // The digits do not break by themselves, so every screen that shows the name has to break them.
@@ -163,6 +189,10 @@ test("visitante monta a página em quatro perguntas, cria a conta e publica sem 
   await capture(page, testInfo, "11-tipo-sugerido");
   await expectEnlargedTextFits(page, [320, 390]);
   await suggestion.check();
+  const requestedType = `bolos de pote ${suffix}`;
+  const typeRequest = pageObject(page).getByLabel("Não achou o seu tipo? Diga qual é (opcional)");
+  await typeRequest.fill(requestedType);
+  await capture(page, testInfo, "11b-pedido-de-tipo");
   const warning = pageObject(page).getByRole("heading", { name: "Este negócio já tem página aqui?" });
   await expect(warning).toHaveCount(0);
   expect(sent.filter(request => /Bolos|998887777|caseiros/u.test(request))).toEqual([]);
@@ -189,6 +219,7 @@ test("visitante monta a página em quatro perguntas, cria a conta e publica sem 
   await page.goto("/crie-sua-pagina");
   await waitForHydration(name);
   await expect(name).toHaveValue("");
+  await expectAdministratorToSeeRequest(browser, requestedType, title, testInfo);
   await deleteProfileFixture(ownerless.id);
   await deleteCategoryFixture({ id: food.categoryId });
 });

@@ -8,7 +8,7 @@ import { changePageDraft, discardPageDraft, erasePageDraftIfExpired, readPageDra
 export interface NewPageDraft extends PageDraft, DraftProgress {
   title?: string;
   /** The page exists; the draft stays only until its photo arrives or the person gives up on it. An earlier attempt, whose answer was lost, may have created it with other answers. */
-  published?: { profileId: string; revision: number; uploadId: string; withEarlierAnswers?: boolean };
+  published?: { profileId: string; revision: number; uploadId: string; withEarlierAnswers?: boolean; typeNotRequested?: string };
 }
 
 const nameMinLength = 3;

@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { Badge } from "@tudomacae/react-primitives/badge";
 import { Button } from "@tudomacae/react-primitives/button";
 import { getCategoriesLive } from "@/features/categories/actions/getCategories";
-import { SeedCategoriesButton } from "@tudomacae/categories/ui";
+import { CompleteCategoriesButton, SeedCategoriesButton } from "@tudomacae/categories/ui";
 
 export const metadata: Metadata = { title: "Categorias na administração | Tudo Macaé" };
 
@@ -19,6 +19,7 @@ export default async function AdminCategoriesPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="min-w-0 text-2xl font-bold wrap-break-word">Categorias</h2>
         <div className="flex flex-wrap gap-2">
+          <CompleteCategoriesButton />
           <SeedCategoriesButton />
           <Button asChild wrap>
             <Link href="/admin/categorias/novo">Nova Categoria</Link>

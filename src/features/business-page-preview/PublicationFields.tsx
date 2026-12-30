@@ -14,6 +14,7 @@ import { typeWords } from "./suggestedTypes";
 function TypeSearch({ types, area, choose }: { types: SearchableBusinessType[]; area: string; choose: (area: string) => void }) {
   const [query, setQuery] = useState("");
   const found = searchBusinessTypes(types, query);
+  const notFound = query.trim() !== "" && found.length === 0;
   return (
     <div className="space-y-2">
       <Label htmlFor="busca-tipo">Procure pelo que você faz</Label>
@@ -26,10 +27,11 @@ function TypeSearch({ types, area, choose }: { types: SearchableBusinessType[]; 
         // Enter here searches; it must not publish the page.
         onKeyDown={event => event.key === "Enter" && event.preventDefault()}
       />
-      {/* Only this sentence is live: a live region around the buttons would read the whole list on every key. */}
-      <p role="status" className="sr-only">
+      {/* Only this sentence is live, and it stays mounted: a screen reader can miss a region that arrives with its text. */}
+      <p role="status" className={notFound ? "text-sm" : "sr-only"}>
         {found.length === 1 && "1 tipo encontrado"}
         {found.length > 1 && `${found.length} tipos encontrados`}
+        {notFound && "Não achamos por essa palavra. Veja a lista completa abaixo."}
       </p>
       {found.length > 0 && (
         <div
@@ -51,14 +53,6 @@ function TypeSearch({ types, area, choose }: { types: SearchableBusinessType[]; 
             </Button>
           ))}
         </div>
-      )}
-      {query.trim() !== "" && found.length === 0 && (
-        <p
-          role="status"
-          className="text-sm"
-        >
-          Não achamos por essa palavra. Veja a lista completa abaixo.
-        </p>
       )}
     </div>
   );

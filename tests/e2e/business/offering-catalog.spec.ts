@@ -16,7 +16,10 @@ test("o dono adiciona um item, o visitante monta a mensagem e o administrador re
   try {
     await page.setViewportSize({ width: 390, height: 844 });
     await authentication.login(userCredentials);
-    await page.goto(management);
+    await page.goto("/minha-conta/perfis");
+    await capture(page, "00-meus-negocios");
+    await click(pageObject(page).getByRole("link", { name: `Montar catálogo: ${adProfileFixture.title}`, exact: true }));
+    await expect(page).toHaveURL(management);
     await waitForHydration(pageObject(page).getByLabel("Nome do item", { exact: true }));
     await capture(page, "01-dono-sem-itens");
     await pageObject(page).getByLabel("Nome do item", { exact: true }).fill("Bolo de cenoura");
@@ -24,6 +27,7 @@ test("o dono adiciona um item, o visitante monta a mensagem e o administrador re
     await pageObject(page).getByLabel("Valor em reais", { exact: true }).fill("45,00");
     await click(pageObject(page).getByRole("button", { name: "Adicionar item", exact: true }));
     await expect(pageObject(page).getByRole("status")).toHaveText("Item salvo.");
+    await expect(pageObject(page).getByRole("status")).toBeInViewport();
     await capture(page, "02-dono-com-item");
 
     await publicPage.goto(`${canonical}#catalogo`);

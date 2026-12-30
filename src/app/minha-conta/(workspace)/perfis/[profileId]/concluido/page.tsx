@@ -15,6 +15,8 @@ import { promotedBusiness } from "@tudomacae/advertiser-identity/businessPromoti
 import { businessCanonicalPath, businessMissingRequirements } from "@tudomacae/advertiser-identity/businessPresentation";
 import { SendPageLink } from "@/features/business-claim/SendPageLink";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
+import { ownerCatalog, type OwnerCatalog } from "@/features/business-offering-catalog/ownerCatalog";
+import { OwnerCatalogButton } from "@/features/business-offering-catalog/OwnerCatalogButton";
 import { CompletionHeading } from "./CompletionHeading";
 import { PreviewCompletion } from "./PreviewCompletion";
 
@@ -49,11 +51,12 @@ async function BusinessCompletion({
   const profile = await getAdvertiserProfile(profileId);
   if (!profile) notFound();
 
-  const [readiness, referral] = await Promise.all([
+  const [readiness, referral, catalog] = await Promise.all([
     assessBusinessUseCase(profile),
     businessReferralProgramVisible().then(async visible => visible ? (await assessBusinessReferralsUseCase([profile]))[0] : undefined),
+    ownerCatalog(profile.id),
   ]);
-  const promotion = <Promotion profile={profile} referral={referral} listed={Boolean(readiness.business)} />;
+  const promotion = <Promotion profile={profile} referral={referral} listed={Boolean(readiness.business)} catalog={catalog} />;
   // A page that did not reach the catalog says what is missing, as after the registration form.
   if (origem === "previa" && readiness.business) {
     const user = await getCurrentUser();
@@ -101,17 +104,18 @@ async function BusinessCompletion({
   );
 }
 
-/** The referral program's part of the screen, when the program is on. */
-function Promotion({ profile, referral, listed }: {
+/** The way to the catalog, then the referral program's part of the screen when the program is on. */
+function Promotion({ profile, referral, listed, catalog }: {
   profile: NonNullable<Awaited<ReturnType<typeof getAdvertiserProfile>>>;
   referral: Awaited<ReturnType<typeof assessBusinessReferralsUseCase>>[number] | undefined;
   listed: boolean;
+  catalog: OwnerCatalog | undefined;
 }) {
-  if (!referral) return null;
   return (
     <>
-      <BusinessReferralProgress business={profile} progress={referral} source="completion" />
-      {listed && <BusinessPromotionKit business={promotedBusiness(profile)} points={referral.points} />}
+      <OwnerCatalogButton catalog={catalog} title={profile.title} />
+      {referral && <BusinessReferralProgress business={profile} progress={referral} source="completion" catalog={catalog} />}
+      {referral && listed && <BusinessPromotionKit business={promotedBusiness(profile)} points={referral.points} />}
     </>
   );
 }

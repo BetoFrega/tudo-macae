@@ -17,16 +17,20 @@ function inviteHref(origin: string, business: { id: string; title: string }) {
   return whatsapp.href;
 }
 
-export function BusinessReferralProgress({ business, progress, source }: {
+export function BusinessReferralProgress({ business, progress, source, catalog }: {
   business: { id: string; title: string };
   progress: Progress;
   source: "completion" | "account";
+  /** Present when the owner has the offering catalog; a product listed there counts as published. */
+  catalog?: { href: string; items?: number | undefined } | undefined;
 }) {
   const { capture, Link, origin } = useIdentityIntegrations();
+  const hasProduct = progress.hasPublishedAd || Boolean(catalog?.items);
+  const firstProduct = catalog ? { href: catalog.href, action: "Montar catálogo" } : { href: "/publicar", action: "Publicar anúncio" };
   const steps = [
     { label: "Criou a página", done: true },
     { label: "Pôs o WhatsApp", done: progress.hasWhatsapp },
-    { label: "Publicou o primeiro produto", done: progress.hasPublishedAd, href: progress.hasPublishedAd ? undefined : "/publicar" },
+    { label: "Publicou o primeiro produto", done: hasProduct, ...(hasProduct ? {} : firstProduct) },
     { label: "1ª indicação", done: progress.validReferrals >= 1 },
     { label: "2ª indicação", done: progress.validReferrals >= 2 },
   ];
@@ -82,7 +86,7 @@ export function BusinessReferralProgress({ business, progress, source }: {
                   ml-auto font-medium text-primary underline underline-offset-4
                 "
               >
-                Publicar anúncio
+                {step.action}
               </Link>
             )}
           </li>

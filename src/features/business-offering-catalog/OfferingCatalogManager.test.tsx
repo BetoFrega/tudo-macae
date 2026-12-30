@@ -55,3 +55,20 @@ test.each([
   await waitFor(() => expect(screen.getByRole("group", { name: "Itens do catálogo" })).toBeEnabled());
   expect(screen.getByLabelText("Nome do item")).toHaveValue("Consulta");
 });
+
+test("saving an edit closes its form and hands focus to the confirmation", async () => {
+  const state = { withdrawn: false, revision: 1, items: [{ id: "consultation", name: "Consulta", description: "", price: { mode: "on_request" as const }, visible: true }] };
+  vi.mocked(changeOfferingCatalog).mockResolvedValue({ state: { ...state, revision: 2 } });
+  render(<OfferingCatalogManager businessId="business" initial={state} admin={false} />);
+  fireEvent.click(screen.getByText("Editar item"));
+  fireEvent.click(screen.getByRole("button", { name: "Salvar item" }));
+  await waitFor(() => expect(screen.getByRole("status")).toHaveFocus());
+  expect(screen.getByRole("status")).toHaveTextContent("Item salvo.");
+  expect(screen.getByRole("button", { name: "Salvar item", hidden: true })).not.toBeVisible();
+});
+
+test("an owner with items jumps straight to the new item form", () => {
+  render(<OfferingCatalogManager businessId="business" initial={{ withdrawn: false, revision: 1, items: [{ id: "a", name: "Consulta", description: "", price: { mode: "on_request" }, visible: true }] }} admin={false} />);
+  fireEvent.click(screen.getByRole("button", { name: "Ir para novo item" }));
+  expect(screen.getByLabelText("Nome do item", { selector: "#new-name" })).toHaveFocus();
+});

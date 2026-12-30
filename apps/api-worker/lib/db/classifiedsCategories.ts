@@ -3,7 +3,7 @@ import { CategoryManagementError, type CategoryManagementStore, type CategoryRec
 import type { CategoryCatalogStore } from "@tudomacae/categories/categoryCatalog";
 import type { ClassifiedsPersistence, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import { IdempotencyConflict, PersistenceConflict } from "@tudomacae/classifieds-persistence";
-import { allRecords, jsonValue, parseStored, publicPage } from "./classifiedsSupport";
+import { activityAreaActive, allRecords, jsonValue, parseStored, publicPage } from "./classifiedsSupport";
 
 const categorySchema = z.object({
   id: z.string(), name: z.string(), slug: z.string(), order: z.number().finite(), isActive: z.boolean(),
@@ -194,5 +194,26 @@ export function createClassifiedsCategoryStores(dependencies: {
       };
     },
   };
-  return { management, catalog, categories, subcategories };
+  /** What answering a business type request needs of the taxonomy. */
+  const answers = {
+    async isActive({ categoryId, subcategoryId }: { categoryId: string; subcategoryId?: string }) {
+      if (subcategoryId) return activityAreaActive(store, { categoryId, subcategoryId });
+      const category = await store.read("category", categoryId);
+      return category?.body.isActive === true && category.body.deleting !== true;
+    },
+    /** `change` sees the names read in the write transaction, so two answers keep both words. */
+    async changeOtherNames({ categoryId, subcategoryId }: { categoryId: string; subcategoryId: string }, change: (current: { name: string; otherNames: string[] }) => string[]) {
+      const now = dependencies.now();
+      await store.transact(null, async (tx) => {
+        const current = await tx.read("subcategory", subcategoryId, categoryId);
+        if (!current) throw new TypeError("Subcategoria não encontrada.");
+        const type = parseStored(subcategorySchema, { ...current.body, id: subcategoryId });
+        const names = type.otherNames ?? [];
+        const otherNames = change({ name: type.name, otherNames: names });
+        if (JSON.stringify(otherNames) !== JSON.stringify(names)) tx.put({ ...current, body: { ...current.body, otherNames, updatedAt: now } });
+        return null;
+      });
+    },
+  };
+  return { management, catalog, categories, subcategories, answers };
 }

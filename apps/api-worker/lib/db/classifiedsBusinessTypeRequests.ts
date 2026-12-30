@@ -33,8 +33,18 @@ export function createClassifiedsBusinessTypeRequestStore(dependencies: { databa
         return { businessId: row.id, businessName: profile.title, activityAreas: profile.activityAreas ?? [], text: row.text, requestedAt: row.requested_at };
       });
     },
-    async close({ businessId, closedAt }) {
-      await database.prepare("UPDATE classifieds_business_type_requests SET closed_at = ? WHERE profile_id = ? AND closed_at IS NULL").bind(closedAt, businessId).run();
+    async waiting(businessId) {
+      const [record, row] = await Promise.all([
+        dependencies.persistence.read("profile", businessId),
+        database.prepare("SELECT text, requested_at FROM classifieds_business_type_requests WHERE profile_id = ? AND closed_at IS NULL").bind(businessId).first<{ text: string; requested_at: number }>(),
+      ]);
+      const profile = record ? profileData(record) : null;
+      if (!row || !profile?.userId || profile.trashedAt !== undefined) return undefined;
+      return { businessId, ownerId: profile.userId, businessName: profile.title, activityAreas: profile.activityAreas ?? [], text: row.text, requestedAt: row.requested_at };
+    },
+    async close({ businessId, closedAt, requestedAt }) {
+      await database.prepare("UPDATE classifieds_business_type_requests SET closed_at = ?1 WHERE profile_id = ?2 AND closed_at IS NULL AND (?3 IS NULL OR requested_at = ?3)")
+        .bind(closedAt, businessId, requestedAt ?? null).run();
     },
   };
 }

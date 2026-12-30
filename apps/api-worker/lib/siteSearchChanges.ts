@@ -38,11 +38,11 @@ const businessOperations = new Set<ClassifiedsWriteOperation>([
 const adOperations = new Set<ClassifiedsWriteOperation>([
   "ads.create", "ads.update", "ads.status", "ads.delete", "publications.publish", "publications.delete", "publications.photos",
 ]);
-// Renaming or retiring a Category changes every page labelled with it. Identity deletion
+// Creating, renaming or retiring a Category changes the taxonomy pages and every page labelled with it. Identity deletion
 // leaves no Ads to list; a rebuild drops every page without an entity.
 const rebuildOperations = new Set<ClassifiedsWriteOperation>(["profiles.identity.delete",
   "categories.create", "categories.update", "categories.delete", "categories.seed",
-  "subcategories.create", "subcategories.update", "subcategories.delete",
+  "subcategories.create", "subcategories.update", "subcategories.delete", "businessTypeRequests.decide",
 ]);
 const queueBatch = 100;
 

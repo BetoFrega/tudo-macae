@@ -26,30 +26,40 @@ function TypeSearch({ types, area, choose }: { types: SearchableBusinessType[]; 
         // Enter here searches; it must not publish the page.
         onKeyDown={event => event.key === "Enter" && event.preventDefault()}
       />
-      <div aria-live="polite">
-        {found.length > 0 && (
-          <div
-            role="group"
-            aria-label="Tipos encontrados"
-            className="flex flex-wrap gap-2"
-          >
-            {found.map(type => (
-              <Button
-                key={type.id}
-                type="button"
-                wrap
-                variant={type.id === area ? "default" : "outline"}
-                aria-pressed={type.id === area}
-                className="min-h-11"
-                onClick={() => choose(type.id)}
-              >
-                {type.name}
-              </Button>
-            ))}
-          </div>
-        )}
-        {query.trim() !== "" && found.length === 0 && <p className="text-sm">Não achamos por essa palavra. Veja a lista completa abaixo.</p>}
-      </div>
+      {/* Only this sentence is live: a live region around the buttons would read the whole list on every key. */}
+      <p role="status" className="sr-only">
+        {found.length === 1 && "1 tipo encontrado"}
+        {found.length > 1 && `${found.length} tipos encontrados`}
+      </p>
+      {found.length > 0 && (
+        <div
+          role="group"
+          aria-label="Tipos encontrados"
+          className="flex flex-wrap gap-2"
+        >
+          {found.map(type => (
+            <Button
+              key={type.id}
+              type="button"
+              wrap
+              variant={type.id === area ? "default" : "outline"}
+              aria-pressed={type.id === area}
+              className="min-h-11"
+              onClick={() => choose(type.id)}
+            >
+              {type.name}
+            </Button>
+          ))}
+        </div>
+      )}
+      {query.trim() !== "" && found.length === 0 && (
+        <p
+          role="status"
+          className="text-sm"
+        >
+          Não achamos por essa palavra. Veja a lista completa abaixo.
+        </p>
+      )}
     </div>
   );
 }

@@ -32,6 +32,7 @@ test("finds a type by the word the person types, without publishing on Enter (TD
   open({ contacts: [whatsapp] });
   await userEvent.type(screen.getByLabelText("Procure pelo que você faz"), "bol{Enter}");
   expect(mocks.create).not.toHaveBeenCalled();
+  expect(screen.getByText("1 tipo encontrado")).toHaveAttribute("role", "status");
   await userEvent.click(screen.getByRole("button", { name: "Bolos" }));
   expect(screen.getByLabelText("Que tipo de negócio é o seu?")).toHaveValue("food:cakes");
 });

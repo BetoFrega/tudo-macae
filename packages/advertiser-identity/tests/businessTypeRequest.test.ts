@@ -23,7 +23,7 @@ test("keeps the type the owner of a page asks for (TDM-074 v1)", async () => {
   expect(notified).toEqual(["passeio de barco"]);
 });
 
-test("announces a request once while it waits", async () => {
+test("announces a request once while it waits (TDM-087 v1)", async () => {
   const { notified, requests } = setup();
   await requests.request({ userId: "taina", businessId: "boat", text: "passeio" });
   await requests.request({ userId: "taina", businessId: "boat", text: "escuna" });

@@ -62,7 +62,7 @@ export function usePublication(surface: BusinessCreationSurface) {
   function finish(finished: NamedDraft, published: Published) {
     if (published.withEarlierAnswers) return settle(finished, published, earlierAnswersNotice);
     settle(finished, published);
-    router.push(`/minha-conta/perfis/${published.profileId}/concluido`);
+    router.push(`/minha-conta/perfis/${published.profileId}/concluido?origem=previa`);
   }
 
   /** The person may have changed the page before sending the photo again. One that already has a photo keeps it. */

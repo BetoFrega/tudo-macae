@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
-export function CompletionHeading({ title }: { title: string }) {
+export function CompletionHeading({ children }: { children: ReactNode }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -15,9 +15,7 @@ export function CompletionHeading({ title }: { title: string }) {
       tabIndex={-1}
       className="text-2xl font-semibold wrap-anywhere"
     >
-      Negócio salvo:
-      {" "}
-      {title}
+      {children}
     </h1>
   );
 }

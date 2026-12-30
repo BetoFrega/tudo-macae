@@ -57,8 +57,9 @@ at 07:17 BRT on an iPhone 13 viewport in Chromium: a visitor searches and reache
 Business's contact; an owner opens a seeded Business's claim page, creates the account
 there, confirms it through the mailed link and sends the claim; the same account
 publishes an Anúncio; a newcomer opens the seeded Business's referral invite, creates a
-second account (`jornada+<run>-convite@`), registers a Business, sees the 10 welcome
-points and downloads the story art. The seeded Business refers instead of a real one,
+Business through the page preview, creating a second account (`jornada+<run>-convite@`)
+on the way, taps the suggested type with nothing sent before publishing, sees the 10
+welcome points and downloads the story art. The seeded Business refers instead of a real one,
 whose public page would list the test Business as a partner. When the run ends, passed or
 failed, it deletes the seeded Business and both accounts through the cleanup endpoint.
 Headless Chromium has no native share sheet, so the art arrives as a download; only a

@@ -3,10 +3,9 @@ import { createBusinessTypeRequests, type BusinessTypeDecision, type BusinessTyp
 import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPresentation";
 import type { createCategoryCatalog } from "@tudomacae/categories/categoryCatalog";
 import type { createCategoryManagement } from "@tudomacae/categories/categoryManagement";
-import type { createCategoryMaintenance } from "@tudomacae/categories/maintenance";
 import type { ModerationAccounts } from "./classifiedsModeration";
 import { createClassifiedsProfileStore } from "./db/classifiedsProfiles";
-import { activityAreaActive } from "./db/classifiedsSupport";
+import type { createClassifiedsCategoryStores } from "./db/classifiedsCategories";
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import { createClassifiedsBusinessTypeRequestStore } from "./db/classifiedsBusinessTypeRequests";
 import type { ClassifiedsActor } from "./classifiedsCapabilities";
@@ -36,7 +35,7 @@ export function createClassifiedsBusinessTypeRequests(dependencies: {
   actor?: ClassifiedsActor; correlationId: string;
   sendMail?: (mail: BusinessClaimMail) => Promise<void>; publicOrigin?: string; administratorEmails?: () => Promise<string[]>;
   moderationAccounts?: ModerationAccounts; newId(): string; photoUrl?: (path: string) => string;
-  catalog: ReturnType<typeof createCategoryCatalog>; management: ReturnType<typeof createCategoryManagement>; maintenance: ReturnType<typeof createCategoryMaintenance>;
+  catalog: ReturnType<typeof createCategoryCatalog>; management: ReturnType<typeof createCategoryManagement>; answers: ReturnType<typeof createClassifiedsCategoryStores>["answers"];
 }) {
   const warn = (event: string) => console.warn(JSON.stringify({ severity: "WARNING", event, service: "api-worker", outcome: "failed", correlationId: dependencies.correlationId }));
   const typeOf = async ({ categoryId, subcategoryId }: { categoryId: string; subcategoryId: string }) =>
@@ -64,18 +63,9 @@ export function createClassifiedsBusinessTypeRequests(dependencies: {
           const created = await dependencies.management.createSubcategory({ categoryId, name, isActive: true, idempotencyKey: key });
           return { categoryId, subcategoryId: created.record.id };
         },
-        async isActive({ categoryId, subcategoryId }) {
-          if (subcategoryId) return activityAreaActive(persistence, { categoryId, subcategoryId });
-          const category = await persistence.read("category", categoryId);
-          return category?.body.isActive === true && category.body.deleting !== true;
-        },
+        isActive: area => dependencies.answers.isActive(area),
         nameOf: async area => (await typeOf(area))?.name,
-        async addName(area, name) {
-          const type = await typeOf(area);
-          if (!type || [type.name, ...type.otherNames ?? []].some(known => known.toLocaleLowerCase("pt-BR") === name.toLocaleLowerCase("pt-BR"))) return;
-          const { id, ...record } = type;
-          await dependencies.maintenance.updateSubcategory({ ...record, id, categoryId: area.categoryId, subcategoryId: id, otherNames: [...type.otherNames ?? [], name] });
-        },
+        addName: (area, name) => dependencies.answers.addName(area, name),
       },
       changeAreas: (businessId, change) => pages.updateActivityAreas(businessId, change),
       notifyOwner,

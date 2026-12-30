@@ -72,3 +72,16 @@ test("an existing type keeps the requested word and the owner's e-mail says why 
   expect(mails.value, mails.message).toEqual([expect.objectContaining({ to: "owner@site.test", text: expect.stringContaining("Passeios") })]);
   expect((await capability("categories.catalog", null)).value).toEqual(expect.arrayContaining([expect.objectContaining({ subcategories: expect.arrayContaining([expect.objectContaining({ name: "Passeios", otherNames: ["passeio de barco"] })]) })]));
 });
+
+test("keeps both words when two answers give one type another name at once", async () => {
+  expect((await call({ action: "importRecords", records: [category("category"), business("barco"), business("doces"), { kind: "subcategory", id: "tours", namespace: "category", body: { name: "Passeios", slug: "passeios", order: 1, isActive: true, categoryId: "category" } }] })).error).toBeUndefined();
+  const decision = { kind: "existing", categoryId: "category", subcategoryId: "tours", keepName: true };
+  await capability("businessTypeRequests.request", { id: "barco", text: "escuna" }, owner);
+  await capability("businessTypeRequests.request", { id: "doces", text: "lancha" }, owner);
+
+  await Promise.all(["barco", "doces"].map(id => capability("businessTypeRequests.decide", { id, decision })));
+
+  const catalog = JSON.stringify((await capability("categories.catalog", null)).value);
+  expect(catalog).toContain("escuna");
+  expect(catalog).toContain("lancha");
+});

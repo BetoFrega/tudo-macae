@@ -12,8 +12,8 @@ interface Category { id: string; name: string; subcategories: { id: string; name
 const selectClass = "min-h-11 w-full rounded-md border bg-background px-3";
 
 /** The two answers that move the page: a new type, or one that exists. */
-export function TypeDecision({ businessId, businessName, requested, categories }: { businessId: string; businessName: string; requested: string; categories: Category[] }) {
-  const [state, decide, deciding] = useActionState(decideBusinessTypeRequest.bind(null, businessId), {});
+export function TypeDecision({ businessId, requestedAt, businessName, requested, categories }: { businessId: string; requestedAt: number; businessName: string; requested: string; categories: Category[] }) {
+  const [state, decide, deciding] = useActionState(decideBusinessTypeRequest.bind(null, businessId, requestedAt), {});
   const id = useId();
   return (
     <div className="space-y-2">

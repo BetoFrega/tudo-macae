@@ -38,15 +38,15 @@ function decisionFrom(form: FormData): BusinessTypeDecision {
   return { kind: "existing", categoryId, subcategoryId, keepName: form.get("keepName") === "on" };
 }
 
-export async function decideBusinessTypeRequest(businessId: string, _: { error?: string }, form: FormData): Promise<{ error?: string }> {
+export async function decideBusinessTypeRequest(businessId: string, requestedAt: number, _: { error?: string }, form: FormData): Promise<{ error?: string }> {
   await requireAdministrator();
   try {
-    const { previous, current } = await businessTypeRequests.decide(businessId, decisionFrom(form));
+    const { previous, current } = await businessTypeRequests.decide(businessId, requestedAt, decisionFrom(form));
     invalidateActivityAreaAdvertisers([...previous, ...current]);
   }
   catch (error) {
     console.error(JSON.stringify({ severity: "ERROR", event: "business_type_decision_failed", businessId, error: error instanceof Error ? error.name : "unknown" }));
-    return { error: "Não deu para mudar o tipo. Se o nome já existe, escolha o tipo na lista. Se a página já tem três tipos, tire um antes." };
+    return { error: "Não deu para mudar o tipo. Se o pedido mudou, recarregue a página. Se o nome já existe, escolha o tipo na lista. Se a página já tem três tipos, tire um antes." };
   }
   // A decision may create a type or give one another name, so the public taxonomy changes too.
   updateTag("categories");

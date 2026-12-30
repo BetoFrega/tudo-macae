@@ -49,7 +49,7 @@ const form = (values: Record<string, string>) => {
 
 test("decides no request when the account is not an administrator (TDM-082 v1)", async () => {
   vi.mocked(requireAdministrator).mockRejectedValue(new Error("authorization failed"));
-  await expect(decideBusinessTypeRequest("barco", {}, form({ kind: "create" }))).rejects.toThrow("authorization failed");
+  await expect(decideBusinessTypeRequest("barco", 10, {}, form({ kind: "create" }))).rejects.toThrow("authorization failed");
   expect(businessTypeRequests.decide).not.toHaveBeenCalled();
 });
 
@@ -57,8 +57,8 @@ test("sends the chosen type and refreshes what the page leaves and joins", async
   const previous = [{ categoryId: "food", subcategoryId: "cakes" }];
   const current = [{ categoryId: "leisure", subcategoryId: "tours" }];
   vi.mocked(businessTypeRequests.decide).mockResolvedValue({ previous, current });
-  expect(await decideBusinessTypeRequest("barco", {}, form({ kind: "existing", area: "leisure:tours", keepName: "on" }))).toEqual({});
-  expect(businessTypeRequests.decide).toHaveBeenCalledWith("barco", { kind: "existing", categoryId: "leisure", subcategoryId: "tours", keepName: true });
+  expect(await decideBusinessTypeRequest("barco", 10, {}, form({ kind: "existing", area: "leisure:tours", keepName: "on" }))).toEqual({});
+  expect(businessTypeRequests.decide).toHaveBeenCalledWith("barco", 10, { kind: "existing", categoryId: "leisure", subcategoryId: "tours", keepName: true });
   expect(invalidateActivityAreaAdvertisers).toHaveBeenCalledWith([...previous, ...current]);
   expect(updateTag).toHaveBeenCalledWith("advertiser-profile-barco");
 });
@@ -66,6 +66,6 @@ test("sends the chosen type and refreshes what the page leaves and joins", async
 test("tells the administrator when the type did not change", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.mocked(businessTypeRequests.decide).mockRejectedValue(new Error("duplicate"));
-  expect(await decideBusinessTypeRequest("barco", {}, form({ kind: "create", categoryId: "leisure", name: "Passeios" }))).toEqual({ error: expect.stringContaining("Não deu para mudar o tipo") });
+  expect(await decideBusinessTypeRequest("barco", 10, {}, form({ kind: "create", categoryId: "leisure", name: "Passeios" }))).toEqual({ error: expect.stringContaining("Não deu para mudar o tipo") });
   expect(updateTag).not.toHaveBeenCalled();
 });

@@ -105,8 +105,8 @@ export function createClassifiedsBusinessTypeRequests(dependencies: {
       },
       "businessTypeRequests.decide": (input: unknown) => {
         dependencies.administrator();
-        const value = business.extend({ decision: z.record(z.string(), z.unknown()) }).parse(input);
-        return requests().decide({ businessId: value.id, decision: value.decision as BusinessTypeDecision });
+        const value = business.extend({ requestedAt: z.number().int(), decision: z.record(z.string(), z.unknown()) }).parse(input);
+        return requests().decide({ businessId: value.id, requestedAt: value.requestedAt, decision: value.decision as BusinessTypeDecision });
       },
       "businessTypeRequests.close": (input: unknown) => {
         dependencies.administrator();

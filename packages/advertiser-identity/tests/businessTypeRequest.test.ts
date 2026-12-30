@@ -79,48 +79,54 @@ function setupDecision(areas: { categoryId: string; subcategoryId: string }[]) {
 
 test("a type the administrator creates replaces the provisional one and the owner is told (TDM-081 v1, TDM-089 v1)", async () => {
   const { log, areas, requests } = setupDecision([cakes]);
-  await requests.decide({ businessId: "boat", decision: { kind: "create", categoryId: "leisure", name: "Passeio de barco" } });
+  await requests.decide({ businessId: "boat", requestedAt: 10, decision: { kind: "create", categoryId: "leisure", name: "Passeio de barco" } });
   expect(areas()).toEqual([boats]);
   expect(log).toEqual([{ categoryId: "leisure", name: "Passeio de barco", key: "type-request:boat:10:leisure:Passeio de barco" }, "closed", "mail:Passeio de barco"]);
 });
 
 test("a type that exists keeps the requested word as another name (TDM-077 v1)", async () => {
   const { log, areas, requests } = setupDecision([cakes]);
-  await requests.decide({ businessId: "boat", decision: { kind: "existing", ...tours, keepName: true } });
+  await requests.decide({ businessId: "boat", requestedAt: 10, decision: { kind: "existing", ...tours, keepName: true } });
   expect(areas()).toEqual([tours]);
   expect(log).toEqual(["name:passeio de barco", "closed", "mail:Passeios"]);
 });
 
 test("a broader type takes the page without the requested word (TDM-078 v1)", async () => {
   const { log, requests } = setupDecision([cakes]);
-  await requests.decide({ businessId: "boat", decision: { kind: "existing", ...tours, keepName: false } });
+  await requests.decide({ businessId: "boat", requestedAt: 10, decision: { kind: "existing", ...tours, keepName: false } });
   expect(log).toEqual(["closed", "mail:Passeios"]);
 });
 
 test("tells the owner when the page already has the decided type (TDM-089 v1)", async () => {
   const { log, requests } = setupDecision([tours]);
-  await requests.decide({ businessId: "boat", decision: { kind: "existing", ...tours, keepName: false } });
+  await requests.decide({ businessId: "boat", requestedAt: 10, decision: { kind: "existing", ...tours, keepName: false } });
   expect(log).toEqual(["closed", "mail:Passeios:unchanged"]);
 });
 
 test("removes none of several types, and creates nothing for a page with no room", async () => {
   const two = setupDecision([cakes, tours]);
-  await two.requests.decide({ businessId: "boat", decision: { kind: "create", categoryId: "leisure", name: "Barco" } });
+  await two.requests.decide({ businessId: "boat", requestedAt: 10, decision: { kind: "create", categoryId: "leisure", name: "Barco" } });
   expect(two.areas()).toEqual([cakes, tours, boats]);
 
   const full = setupDecision([cakes, tours, { categoryId: "food", subcategoryId: "sweets" }]);
-  await expect(full.requests.decide({ businessId: "boat", decision: { kind: "create", categoryId: "leisure", name: "Barco" } })).rejects.toThrow();
+  await expect(full.requests.decide({ businessId: "boat", requestedAt: 10, decision: { kind: "create", categoryId: "leisure", name: "Barco" } })).rejects.toThrow();
   expect(full.log).toEqual([]);
 });
 
 test("a page with three types takes an answer that is one of them", async () => {
   const { log, requests } = setupDecision([cakes, tours, { categoryId: "food", subcategoryId: "sweets" }]);
-  await requests.decide({ businessId: "boat", decision: { kind: "existing", ...tours, keepName: false } });
+  await requests.decide({ businessId: "boat", requestedAt: 10, decision: { kind: "existing", ...tours, keepName: false } });
   expect(log).toEqual(["closed", "mail:Passeios:unchanged"]);
 });
 
 test("moves no page to an inactive type", async () => {
   const { log, requests } = setupDecision([cakes]);
-  await expect(requests.decide({ businessId: "boat", decision: { kind: "existing", categoryId: "leisure", subcategoryId: "retired", keepName: true } })).rejects.toThrow();
+  await expect(requests.decide({ businessId: "boat", requestedAt: 10, decision: { kind: "existing", categoryId: "leisure", subcategoryId: "retired", keepName: true } })).rejects.toThrow();
+  expect(log).toEqual([]);
+});
+
+test("answers no request the owner replaced since the administrator read it", async () => {
+  const { log, requests } = setupDecision([cakes]);
+  await expect(requests.decide({ businessId: "boat", requestedAt: 9, decision: { kind: "existing", ...tours, keepName: true } })).rejects.toThrow();
   expect(log).toEqual([]);
 });

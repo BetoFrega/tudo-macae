@@ -39,7 +39,7 @@ export function PendingTypeRequests({ requests, categories }: { requests: Pendin
                 {`, hoje em ${request.activityAreas.map(typeName).filter(Boolean).join(", ") || "nenhum tipo"}`}
               </p>
             </div>
-            <TypeDecision businessId={request.businessId} businessName={request.businessName} requested={request.text} categories={choices} />
+            <TypeDecision businessId={request.businessId} requestedAt={request.requestedAt} businessName={request.businessName} requested={request.text} categories={choices} />
             <form action={closeBusinessTypeRequest.bind(null, request.businessId)}>
               <Button type="submit" variant="outline" wrap className="min-h-11" aria-label={`Marcar como resolvido o pedido de ${request.businessName}`}>Marcar como resolvido</Button>
             </form>

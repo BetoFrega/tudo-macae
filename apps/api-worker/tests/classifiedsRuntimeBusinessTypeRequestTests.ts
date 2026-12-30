@@ -52,8 +52,8 @@ test("an administrator's answer creates the type, moves the page and e-mails the
   await capability("businessTypeRequests.request", { id: "barco", text: "passeio de barco" }, owner);
   const decision = { kind: "create", categoryId: "category", name: "Passeio de barco" };
 
-  expect((await capability("businessTypeRequests.decide", { id: "barco", decision }, owner)).error).toBe("AdvertiserProfileAccessError");
-  const answer = await capability("businessTypeRequests.decide", { id: "barco", decision });
+  expect((await capability("businessTypeRequests.decide", { id: "barco", requestedAt: now, decision }, owner)).error).toBe("AdvertiserProfileAccessError");
+  const answer = await capability("businessTypeRequests.decide", { id: "barco", requestedAt: now, decision });
   expect(answer.error, answer.message).toBeUndefined();
 
   expect(answer.value).toMatchObject({ previous: [{ subcategoryId: "subcategory" }], current: [{ categoryId: "category", subcategoryId: expect.any(String) }] });
@@ -67,7 +67,7 @@ test("an existing type keeps the requested word and the owner's e-mail says why 
   const decision = { kind: "existing", categoryId: "category", subcategoryId: "tours", keepName: true };
   await call({ action: "importRecords", records: [{ kind: "subcategory", id: "tours", namespace: "category", body: { name: "Passeios", slug: "passeios", order: 1, isActive: true, categoryId: "category" } }] });
 
-  const mails = await capability("businessTypeRequests.decide", { id: "barco", decision }, { captureMail: true });
+  const mails = await capability("businessTypeRequests.decide", { id: "barco", requestedAt: now, decision }, { captureMail: true });
 
   expect(mails.value, mails.message).toEqual([expect.objectContaining({ to: "owner@site.test", text: expect.stringContaining("Passeios") })]);
   expect((await capability("categories.catalog", null)).value).toEqual(expect.arrayContaining([expect.objectContaining({ subcategories: expect.arrayContaining([expect.objectContaining({ name: "Passeios", otherNames: ["passeio de barco"] })]) })]));
@@ -79,7 +79,7 @@ test("keeps both words when two answers give one type another name at once", asy
   await capability("businessTypeRequests.request", { id: "barco", text: "escuna" }, owner);
   await capability("businessTypeRequests.request", { id: "doces", text: "lancha" }, owner);
 
-  await Promise.all(["barco", "doces"].map(id => capability("businessTypeRequests.decide", { id, decision })));
+  await Promise.all(["barco", "doces"].map(id => capability("businessTypeRequests.decide", { id, requestedAt: now, decision })));
 
   const catalog = JSON.stringify((await capability("categories.catalog", null)).value);
   expect(catalog).toContain("escuna");

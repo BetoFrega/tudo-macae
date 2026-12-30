@@ -66,7 +66,8 @@ export interface BusinessTypeRequestStore {
   pending(limit: number): Promise<PendingBusinessTypeRequest[]>;
   /** The request a page has waiting, with the account that owns the page. */
   waiting(businessId: string): Promise<WaitingBusinessTypeRequest | undefined>;
-  close(request: { businessId: string; closedAt: number }): Promise<void>;
+  /** With `requestedAt`, a request the owner replaced since then stays open. */
+  close(request: { businessId: string; closedAt: number; requestedAt?: number }): Promise<void>;
 }
 
 /** An administrator answers at most this many at a time; answering them shows the next ones. */
@@ -91,12 +92,12 @@ export function createBusinessTypeRequests(dependencies: {
     },
     listPending: () => store.pending(listLimit),
     /** An administrator answers a request: the page takes a new type or one that exists. Returns the types before and after. */
-    async decide(input: { businessId: string; decision: BusinessTypeDecision }) {
+    async decide(input: { businessId: string; requestedAt: number; decision: BusinessTypeDecision }) {
       const decision = decisionSchema.parse(input.decision);
       const ports = dependencies.decision;
       if (!ports) throw new Error("Deciding a business type request needs its ports.");
       const request = await store.waiting(input.businessId);
-      if (!request) throw new AdvertiserProfileAccessError("not-found");
+      if (request?.requestedAt !== input.requestedAt) throw new AdvertiserProfileAccessError("not-found");
       // Both refusals come before anything is created or renamed.
       areasWith(request.activityAreas, { categoryId: decision.categoryId, subcategoryId: decision.kind === "existing" ? decision.subcategoryId : "" });
       const chosen = decision.kind === "existing" ? { categoryId: decision.categoryId, subcategoryId: decision.subcategoryId } : { categoryId: decision.categoryId };
@@ -120,7 +121,7 @@ export function createBusinessTypeRequests(dependencies: {
         after = areasWith(current, area);
         return after;
       });
-      await store.close({ businessId: request.businessId, closedAt: dependencies.now() });
+      await store.close({ businessId: request.businessId, closedAt: dependencies.now(), requestedAt: request.requestedAt });
       await ports.notifyOwner({ ownerId: request.ownerId, businessId: request.businessId, businessName: request.businessName, typeName, requested: request.text, changed: after !== before });
       return { previous: before, current: after };
     },

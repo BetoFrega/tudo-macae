@@ -12,7 +12,7 @@ const categories = [{ id: "leisure", name: "Lazer", subcategories: [{ id: "tours
 test("keeps the requested word by default and shows why the page did not change (TDM-077 v1)", async () => {
   vi.mocked(decideBusinessTypeRequest).mockResolvedValue({ error: "Não deu para mudar o tipo." });
   const user = userEvent.setup();
-  render(<TypeDecision businessId="barco" businessName="Barco da Tainá" requested="passeio de barco" categories={categories} />);
+  render(<TypeDecision businessId="barco" requestedAt={10} businessName="Barco da Tainá" requested="passeio de barco" categories={categories} />);
 
   await user.click(screen.getByText("Usar um tipo que existe"));
   expect(screen.getByRole("checkbox", { name: "Guardar “passeio de barco” como outro nome desse tipo" })).toBeChecked();
@@ -20,6 +20,6 @@ test("keeps the requested word by default and shows why the page did not change 
   await user.click(screen.getByRole("button", { name: "Mudar a página para este tipo" }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Não deu para mudar o tipo.");
-  const sent = vi.mocked(decideBusinessTypeRequest).mock.calls[0]?.[2];
+  const sent = vi.mocked(decideBusinessTypeRequest).mock.calls[0]?.[3];
   expect(sent?.get("area")).toBe("leisure:tours");
 });

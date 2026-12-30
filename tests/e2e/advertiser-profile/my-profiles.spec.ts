@@ -25,6 +25,7 @@ test("Meus negócios reflows long content and keeps catalogue and edit actions k
   const createLink = surface.getByRole("link", { name: "Criar negócio", exact: true });
   const completeLink = incompleteCard.getByRole("link", { name: `Completar cadastro: ${longTitle}`, exact: true });
   const publicLink = completeCard.getByRole("link", { name: `Ver negócio: ${adProfileFixture.title}`, exact: true });
+  const catalogLink = completeCard.getByRole("link", { name: `Montar catálogo: ${adProfileFixture.title}`, exact: true });
   await expect(completeCard.getByText("Visível no catálogo", { exact: true })).toBeVisible();
   await expect(incompleteCard.getByRole("heading", { name: longTitle, level: 2, exact: true })).toBeVisible();
   await expect(completeLink).toHaveAttribute("href", `/minha-conta/perfis/${incompleteId}/editar`);
@@ -32,7 +33,7 @@ test("Meus negócios reflows long content and keeps catalogue and edit actions k
   for (const width of [1280, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    for (const link of [createLink, publicLink, completeLink]) {
+    for (const link of [createLink, publicLink, catalogLink, completeLink]) {
       const box = await link.boundingBox();
       expect(box).not.toBeNull();
       expect(box!.height).toBeGreaterThanOrEqual(44);
@@ -52,6 +53,8 @@ test("Meus negócios reflows long content and keeps catalogue and edit actions k
   });
   await waitForHydration(publicLink);
   await publicLink.focus();
+  await page.keyboard.press("Tab");
+  await expect(catalogLink).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(completeCard.getByRole("link", { name: `Editar: ${adProfileFixture.title}`, exact: true })).toBeFocused();
   await completeLink.focus();

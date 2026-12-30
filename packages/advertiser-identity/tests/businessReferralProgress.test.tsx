@@ -57,7 +57,7 @@ test.each([
   [0, 0, "Publicou o primeiro produto (pendente)Montar catálogo"],
   [1, 0, "Publicou o primeiro produto (pendente)Ver catálogo"],
   [2, 2, "Publicou o primeiro produto (concluído)Publicar anúncio"],
-])("with %i catalog items, %i visible, the first product step leads to or counts the catalog", (items, published, step) => {
+])("with %i catalog items, %i visible, the first product step leads to or counts the catalog (TDM-091 v1)", (items, published, step) => {
   render(
     <IdentityProvider integrations={integrations(vi.fn())}>
       <BusinessReferralProgress

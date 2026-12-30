@@ -15,7 +15,7 @@ test("leads the owner to the catalog with registered and visible item counts", a
   await expect(ownerCatalog("oficina")).resolves.toEqual({ href: "/minha-conta/negocios/oficina/catalogo", items: 2, published: 1 });
 });
 
-test("counts nothing as published while the catalog is withdrawn", async () => {
+test("counts nothing as published while the catalog is withdrawn (TDM-091 v1)", async () => {
   offerings.readManagement.mockResolvedValue({ withdrawn: true, items: [{ id: "a", visible: true }] });
   await expect(ownerCatalog("oficina")).resolves.toMatchObject({ items: 1, published: 0 });
 });

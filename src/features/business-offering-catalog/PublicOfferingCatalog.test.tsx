@@ -10,7 +10,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
-test("revocation clears a mounted section within the polling interval without repeated pageview events", async () => {
+test("revocation clears a mounted section within the polling interval without repeated pageview events (TDM-090 v1)", async () => {
   vi.useFakeTimers();
   const fetcher = vi.fn(async () => new Response("null", { status: 404 }));
   vi.stubGlobal("fetch", fetcher);
@@ -131,7 +131,7 @@ test("a Business without WhatsApp only lists its items", () => {
 test.each([
   ["a read that never arrives", () => Promise.reject(new DOMException("timeout", "TimeoutError"))],
   ["a server failure", async () => new Response("null", { status: 503 })],
-])("%s keeps the list and the visitor's selection", async (_case, answer) => {
+])("%s keeps the list and the visitor's selection (TDM-090 v1)", async (_case, answer) => {
   vi.useFakeTimers();
   const fetcher = vi.fn(answer);
   vi.stubGlobal("fetch", fetcher);

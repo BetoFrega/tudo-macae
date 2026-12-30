@@ -24,3 +24,12 @@ test("keeps one request per page in D1 for an administrator to answer, and delet
   expect((await call({ action: "transaction", remove: [{ kind: "profile", id: "barco" }] })).error).toBeUndefined();
   expect(await rows()).toEqual([{ profile_id: "doces", text: "trufas", closed_at: null }]);
 });
+
+test("e-mails each administrator about a request that waits, without markup from the person (TDM-081 v1)", async () => {
+  expect((await call({ action: "importRecords", records: [category("category"), business("barco")] })).error).toBeUndefined();
+
+  const sent = await capability("businessTypeRequests.request", { id: "barco", text: "passeio <b>" }, { ...owner, captureMail: true });
+
+  expect(sent.value).toMatchObject([{ to: "admin@site.test", subject: "Pedido de tipo novo: passeio <b>", html: expect.stringContaining("passeio &lt;b&gt;") }]);
+  expect(sent.value).toMatchObject([{ text: expect.stringContaining("https://site.test/admin/categorias") }]);
+});

@@ -28,7 +28,11 @@ export interface BusinessTypeRequestStore {
 /** An administrator answers at most this many at a time; answering them shows the next ones. */
 const listLimit = 100;
 
-export function createBusinessTypeRequests(dependencies: { store: BusinessTypeRequestStore; now(): number }) {
+export function createBusinessTypeRequests(dependencies: {
+  store: BusinessTypeRequestStore; now(): number;
+  /** Tells the administrators that a request waits. It owns its failures: the request is kept either way. */
+  notify?: (text: string) => Promise<void>;
+}) {
   const { store } = dependencies;
   return {
     /** Only the owner of a page asks for its type. */
@@ -36,6 +40,7 @@ export function createBusinessTypeRequests(dependencies: { store: BusinessTypeRe
       const text = requestedName.parse(input.text);
       if (await store.businessOwner(input.businessId) !== input.userId) throw new AdvertiserProfileAccessError("not-found");
       await store.save({ businessId: input.businessId, text, requestedAt: dependencies.now() });
+      await dependencies.notify?.(text);
       return { requested: true };
     },
     listPending: () => store.pending(listLimit),

@@ -9,13 +9,18 @@ function setup() {
     pending: async () => [],
     close: async () => undefined,
   };
-  return { saved, requests: createBusinessTypeRequests({ store, now: () => 10 }) };
+  const notified: string[] = [];
+  const notify = async (text: string) => {
+    notified.push(text);
+  };
+  return { saved, notified, requests: createBusinessTypeRequests({ store, now: () => 10, notify }) };
 }
 
 test("keeps the type the owner of a page asks for (TDM-074 v1)", async () => {
-  const { saved, requests } = setup();
+  const { saved, notified, requests } = setup();
   await requests.request({ userId: "taina", businessId: "boat", text: "  passeio   de barco " });
   expect(saved).toEqual([{ businessId: "boat", text: "passeio de barco", requestedAt: 10 }]);
+  expect(notified).toEqual(["passeio de barco"]);
 });
 
 test("refuses a request for a page of another account or without a name", async () => {

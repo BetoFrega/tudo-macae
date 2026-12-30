@@ -6,7 +6,7 @@ import { Button } from "@tudomacae/react-primitives/button";
 import { getCategoriesLive } from "@/features/categories/actions/getCategories";
 import { CompleteCategoriesButton, SeedCategoriesButton } from "@tudomacae/categories/ui";
 import { PendingTypeRequests } from "@/features/business-type-request/PendingTypeRequests";
-import { businessTypeRequests } from "@/packages/classifieds-api/businessTypeRequests";
+import { readPendingTypeRequests } from "@/features/business-type-request/pendingTypeRequests";
 
 export const metadata: Metadata = { title: "Categorias na administração | Tudo Macaé" };
 
@@ -14,7 +14,7 @@ export default async function AdminCategoriesPage() {
   // The admin panel must always reflect live data, so it reads the
   // persistence uncached. That requires opting out of prerendering.
   await connection();
-  const [categories, typeRequests] = await Promise.all([getCategoriesLive(), businessTypeRequests.pending()]);
+  const [categories, typeRequests] = await Promise.all([getCategoriesLive(), readPendingTypeRequests()]);
 
   return (
     <div className="space-y-6">

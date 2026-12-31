@@ -95,6 +95,8 @@
   },
   // Release flags; locally the binding reads Wrangler's empty local flag store, so every flag stays off.
   "flagship": [{ "binding": "FLAGS", "app_id": "bbf7fbfb-4575-410d-b948-bb1c47ef30ff" }],
+  // The decision model for requested business types; `business-type-automatic` keeps it unused.
+  "ai": { "binding": "AI" },
   "send_email": [
     {
       "name": "EMAIL",

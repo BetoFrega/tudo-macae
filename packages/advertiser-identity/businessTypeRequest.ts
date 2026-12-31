@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { decideBusinessTypeAutomatically, type BusinessTypeJudgment } from "./businessTypeAutomaticDecision";
 import { AdvertiserProfileAccessError } from "./lib/advertiserProfileRules";
 
 export const businessTypeNameLength = { min: 2, max: 60 };
@@ -69,6 +70,17 @@ export interface BusinessTypeDecisionPorts {
   notifyOwner(notice: { ownerId: string; businessId: string; businessName: string; typeName: string; requested: string; changed: boolean }): Promise<void>;
 }
 
+/** The site's own answer to a request, before any administrator hears of it. */
+export interface AutomaticBusinessTypePorts {
+  released(): Promise<boolean>;
+  judge(text: string): Promise<BusinessTypeJudgment>;
+  /** Runs `work` after the answer to the owner is sent. */
+  defer(work: () => Promise<void>): Promise<void> | void;
+  decided(): Promise<void>;
+  /** The request stays waiting; the failure is only reported. */
+  failed(error: unknown): void;
+}
+
 export interface BusinessTypeRequestStore {
   /** The account that owns a Business page, or none when there is no such page. */
   businessOwner(businessId: string): Promise<string | undefined>;
@@ -90,19 +102,46 @@ const listLimit = 100;
 
 export function createBusinessTypeRequests(dependencies: {
   store: BusinessTypeRequestStore; now(): number;
-  /** Tells the administrators that a request waits. It owns its failures: the request is kept either way. */
-  notify?: (text: string) => Promise<void>;
+  /**
+   * Tells the administrators that a request waits; `forbidden` asks them to look at the page.
+   * It owns its failures: the request is kept either way.
+   */
+  notify?: (text: string, forbidden?: boolean) => Promise<void>;
+  automatic?: AutomaticBusinessTypePorts;
   decision?: BusinessTypeDecisionPorts;
 }) {
   const { store } = dependencies;
-  return {
+
+  /** A request the site cannot answer waits for an administrator, who hears of it once unless it is forbidden. */
+  async function answerAutomatically(automatic: AutomaticBusinessTypePorts, input: { businessId: string; text: string; requestedAt: number; started: boolean }) {
+    let forbidden = false;
+    try {
+      const decision = decideBusinessTypeAutomatically(input.text, await automatic.judge(input.text));
+      if (decision === "forbidden") forbidden = true;
+      else if (decision) {
+        await requests.decide({ businessId: input.businessId, requestedAt: input.requestedAt, decision });
+        // Answered: a failure from here on must not tell anyone the request still waits.
+        await automatic.decided().catch(automatic.failed);
+        return;
+      }
+    }
+    catch (error) {
+      automatic.failed(error);
+    }
+    if (input.started || forbidden) await dependencies.notify?.(input.text, forbidden);
+  }
+
+  const requests = {
     /** Only the owner of a page asks for its type. */
     async request(input: { userId: string; businessId: string; text: string }) {
       const text = requestedName.parse(input.text);
       if (await store.businessOwner(input.businessId) !== input.userId) throw new AdvertiserProfileAccessError("not-found");
-      const started = await store.save({ businessId: input.businessId, text, requestedAt: dependencies.now() });
+      const requestedAt = dependencies.now();
+      const started = await store.save({ businessId: input.businessId, text, requestedAt });
+      const automatic = dependencies.automatic;
+      if (automatic && await automatic.released()) await automatic.defer(() => answerAutomatically(automatic, { businessId: input.businessId, text, requestedAt, started }));
       // A request already waiting was announced: asking again must not fill the administrators' inboxes.
-      if (started) await dependencies.notify?.(text);
+      else if (started) await dependencies.notify?.(text);
       return { requested: true };
     },
     listPending: () => store.pending(listLimit),
@@ -145,4 +184,5 @@ export function createBusinessTypeRequests(dependencies: {
       return { closed: true };
     },
   };
+  return requests;
 }

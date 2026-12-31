@@ -8,6 +8,7 @@ interface __BaseEnv_Env {
 	EDITORIAL_DB: D1Database;
 	EMAIL: SendEmail;
 	FLAGS: Flagship;
+	AI: Ai;
 	IMAGES: ImagesBinding;
 	CF_VERSION_METADATA: WorkerVersionMetadata;
 	PUBLIC_APP_ORIGIN: string;

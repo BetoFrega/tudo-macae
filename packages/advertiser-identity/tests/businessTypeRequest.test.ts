@@ -138,3 +138,76 @@ test("changes nothing when the type has no room for the requested word", async (
   expect(areas()).toEqual([cakes]);
   expect(log).toEqual([]);
 });
+
+const unrelated = { closest: { ...cakes, probability: 0.1 }, sameActivity: 0.05, forbidden: 0, specific: 0, badName: 0, categoryId: "leisure" };
+
+function setupAutomatic(judge: () => Promise<typeof unrelated>, released = true) {
+  const log: string[] = [];
+  let waiting: Parameters<BusinessTypeRequestStore["save"]>[0] | undefined;
+  const store: BusinessTypeRequestStore = {
+    businessOwner: async () => "taina",
+    save: async (request) => {
+      waiting = request;
+      return true;
+    },
+    pending: async () => [],
+    waiting: async () => waiting && { ...waiting, ownerId: "taina", businessName: "Barco da Tainá", activityAreas: [cakes] },
+    close: async () => {
+      log.push("closed");
+    },
+  };
+  const requests = createBusinessTypeRequests({
+    store, now: () => 10,
+    notify: async (text, forbidden) => {
+      log.push(`admins:${text}${forbidden ? ":forbidden" : ""}`);
+    },
+    decision: {
+      types: { create: async ({ name }) => (log.push(`create:${name}`), boats), nameOf: async () => "Doces", isActive: async () => true, changeOtherNames: async () => {} },
+      changeAreas: async (_, change) => {
+        change([cakes]);
+      },
+      notifyOwner: async () => {
+        log.push("owner");
+      },
+    },
+    automatic: {
+      released: async () => released, judge,
+      defer: work => work(),
+      decided: async () => {
+        log.push("decided");
+      },
+      failed: () => log.push("failed"),
+    },
+  });
+  return { log, request: () => requests.request({ userId: "taina", businessId: "boat", text: "passeio de barco" }) };
+}
+
+test("answers a request without an administrator and tells the owner (TDM-075 v1)", async () => {
+  const { log, request } = setupAutomatic(async () => unrelated);
+  await request();
+  expect(log).toEqual(["create:passeio de barco", "closed", "owner", "decided"]);
+});
+
+test("asks an administrator to look at the page of a forbidden request (TDM-079 v1)", async () => {
+  const { log, request } = setupAutomatic(async () => ({ ...unrelated, forbidden: 0.9 }));
+  await request();
+  expect(log).toEqual(["admins:passeio de barco:forbidden"]);
+});
+
+test("leaves a doubtful request to an administrator (TDM-081 v1)", async () => {
+  const { log, request } = setupAutomatic(async () => ({ ...unrelated, sameActivity: 0.5 }));
+  await request();
+  expect(log).toEqual(["admins:passeio de barco"]);
+});
+
+test("leaves the request to an administrator when the model fails", async () => {
+  const { log, request } = setupAutomatic(async () => Promise.reject(new Error("unavailable")));
+  await request();
+  expect(log).toEqual(["failed", "admins:passeio de barco"]);
+});
+
+test("asks no model while the release is off", async () => {
+  const { log, request } = setupAutomatic(async () => unrelated, false);
+  await request();
+  expect(log).toEqual(["admins:passeio de barco"]);
+});

@@ -26,6 +26,8 @@ async function signInAgain(page: Page, credentials: Credentials) {
   await dialog.getByLabel("Senha", { exact: true }).fill(credentials.password);
   await dialog.getByLabel("Senha", { exact: true }).press("Enter");
   await expect(view.getByRole("heading", { name: "Envie a mensagem para confirmar" })).toBeVisible();
+  // The dialog moves focus when it leaves the page, and the page takes clicks while it is still closing.
+  await expect(dialog).toHaveCount(0);
 }
 
 /** Publishes a claimable Negócio in `area` and has the signed-in person take it from its WhatsApp. */

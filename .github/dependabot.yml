@@ -10,6 +10,12 @@ updates:
     schedule:
       interval: "daily"
     groups:
+      # Radix packages share a dismissable-layer copy. Bumping one alone can
+      # leave a menu and a dialog on separate copies, and the page then keeps
+      # `pointer-events: none` after the dialog closes.
+      radix:
+        patterns:
+          - "@radix-ui/*"
       react-deps:
         patterns:
           - "react"

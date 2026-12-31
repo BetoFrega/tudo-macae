@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@better-auth/oauth-provider": "1.7.31",
-    "@trpc/server": "^11.36.15",
+    "@trpc/server": "^11.37.2",
     "@tudomacae/ads": "workspace:*",
     "@tudomacae/advertiser-identity": "workspace:*",
     "@tudomacae/authentication": "workspace:*",

@@ -43,7 +43,7 @@ test("an activation followed by a pause before the referral is assessed still cr
   const held = new Proxy(persistence, { get(target, key, receiver) {
     if (key !== "page") return Reflect.get(target, key, receiver);
     return async (...args: Parameters<typeof persistence.page>) => {
-      if (args[0].referredProfilesOf && !paused) {
+      if (args[0].profileIds && !paused) {
         paused = true;
         const pause = await call({ action: "transaction", records: [pao("paused")] });
         expect(pause.error, pause.message).toBeUndefined();

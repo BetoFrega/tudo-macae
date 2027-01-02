@@ -16,3 +16,5 @@ overrides:
   "satori>fflate": 0.7.5
   "@tailwindcss/typography>postcss-selector-parser": 7.1.8
   "micromark-extension-math>katex": 0.19.0
+  "miniflare>ws": 8.23.4
+  "@cloudflare/vite-plugin>ws": 8.23.4

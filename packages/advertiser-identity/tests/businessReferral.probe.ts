@@ -5,10 +5,10 @@ export async function run(module: { createBusinessReferralProgress: typeof creat
   const progress = module.createBusinessReferralProgress({ now: () => 1, store: {
     referredBusinesses: async () => [{ profile: { ...business, id: "referred", referredBy: "business" }, version: "1" }],
     referredBusiness: async () => null,
-    hasPublishedAd: async () => true,
-    referredWithPublishedAd: async () => new Set(["referred"]),
-    credit: async ({ referred }) => referred.length,
-    spentPoints: async () => 0,
+    withPublishedAd: async ids => new Set(ids),
+    withPublicAd: async ids => new Set(ids),
+    credit: async ({ referred }) => new Map([["business", referred.length]]),
+    spentPoints: async () => new Map(),
   } });
   assert.equal((await progress.assess([business]))[0]?.points, 10);
 }

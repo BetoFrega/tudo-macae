@@ -22,7 +22,7 @@ const schema = z.object({
 const reportOf = (record: StoredRecord): StoredContentReport => ({ ...parseStored(schema, record.body), id: record.id });
 
 /** The closed reports stay until their `expiresAt`, so each read asks only for those it needs. */
-async function reports(persistence: Pick<Transaction, "page">, filter: Pick<RecordQuery, "openReports" | "auditedContent">) {
+async function reports(persistence: Pick<Transaction, "page">, filter: Pick<RecordQuery, "openReports" | "auditedContent" | "reportedBy">) {
   return (await readBusinessCatalogSnapshot(() => allRecords(persistence, { kind: "audit", namespace, ...filter }))).items.map(reportOf);
 }
 export const readOpenReports = (persistence: Pick<ClassifiedsPersistence, "page">) => reports(persistence, { openReports: true });
@@ -37,7 +37,7 @@ const closeLimit = persistenceLimits.commands - 2;
 const photoCommands = persistenceLimits.commands - 2;
 const chunks = (sources: PhotoSource[], size: number) => Array.from({ length: Math.ceil(sources.length / size) }, (_, index) => sources.slice(index * size, (index + 1) * size));
 /** What decides which photos a report still takes off, read under the protection of the commit that takes them. */
-const judgedIn = (tx: Transaction): JudgedReads => ({ ofTarget: ref => reports(tx, { auditedContent: ref }), restoredPhotos: (ref, since) => restoredPhotos(tx, ref, since) });
+const judgedIn = (tx: Transaction): JudgedReads => ({ byReporter: accountId => reports(tx, { reportedBy: accountId }), restoredPhotos: since => restoredPhotos(tx, since) });
 const preserving = (reports: StoredContentReport[]) => reports.filter(report => reportCategories[report.category].preserves).map(report => report.id);
 
 async function settleCopies(tx: Transaction, ref: { kind: ModerationTargetKind }, content: StoredRecord | null, release: OfferingRelease, closed: StoredContentReport[]) {
@@ -90,7 +90,8 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
       return value && { ...parseStored(schema, value), id };
     },
     ofTarget: ref => reports(persistence, { auditedContent: ref }),
-    restoredPhotos: (ref, since) => restoredPhotos(persistence, ref, since),
+    byReporter: accountId => reports(persistence, { reportedBy: accountId }),
+    restoredPhotos: since => restoredPhotos(persistence, since),
     photos: uploaded,
     withheld: offSite,
     async withhold(reportId, choose, audit, at) {

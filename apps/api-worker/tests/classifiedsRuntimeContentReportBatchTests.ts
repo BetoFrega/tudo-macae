@@ -99,3 +99,25 @@ test("a photo that a decision removed and the CDN still serves is purged again b
   await runAfter(10);
   expect(purged).toEqual([[photo(0)], [photo(0)]]);
 });
+
+test("a photo that an administrator kept or restored stays judged when the same account reports the ad and then the Negócio (TDM-021 v3)", async () => {
+  const { reader, admin, runAfter } = await business(1);
+  const onAd = { kind: "ad" as const, id: "ad-0" };
+  await reader.write("reports.submitIdentified", { ...report("intimate", [photo(0)]), ...onAd });
+  await runAfter(105);
+  await admin.write("reports.restorePhotos", { ...content, photos: [photo(0)], reason: "Era outra pessoa" });
+  await reader.write("reports.submitIdentified", { ...report("intimate", [photo(0)]), ...onAd });
+  await reader.write("reports.submitIdentified", report("intimate", [photo(0)]));
+  expect(await runAfter(105)).toBe(0);
+  expect(await admin.read("reports.withheld", content)).toEqual([]);
+});
+
+test("the restricted copy stays when a photo left the site after the child safety report (TDM-049 v1)", async () => {
+  const { reader, admin, runAfter, persistence } = await business(1);
+  const child = report("child_safety", []);
+  await reader.write("reports.submitIdentified", child);
+  await reader.write("reports.submitIdentified", report("intimate", [photo(0)]));
+  await runAfter(105);
+  await admin.write("reports.close", { ...content, state: "visible", reports: [child.submissionId], reason: "Sem indício" });
+  expect(await persistence.read("audit", child.submissionId, "content_preserved")).not.toBeNull();
+});

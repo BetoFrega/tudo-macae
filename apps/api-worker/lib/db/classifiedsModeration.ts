@@ -126,8 +126,8 @@ const showing = (audit: ModerationAudit, photos: string[]) => (audit.operation =
 const photoList = z.array(z.string()).catch([]);
 
 /** The photos that an administrator put back on the site at or after `since`, with hidden content or one by one. */
-export async function restoredPhotos(persistence: Pick<ClassifiedsPersistence, "page">, ref: { kind: ModerationTargetKind; id: string }, since: number) {
-  const { items } = await readBusinessCatalogSnapshot(() => allRecords(persistence, { kind: "audit", namespace: moderationAuditNamespace, auditedContent: { kind: ref.kind, id: ref.id }, restoredSince: since }));
+export async function restoredPhotos(persistence: Pick<ClassifiedsPersistence, "page">, since: number) {
+  const { items } = await readBusinessCatalogSnapshot(() => allRecords(persistence, { kind: "audit", namespace: moderationAuditNamespace, restoredSince: since }));
   return items.flatMap(({ body }) => photoList.parse(body.photos ?? []));
 }
 

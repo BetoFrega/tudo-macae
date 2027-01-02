@@ -42,12 +42,16 @@ function addHistoryFilter(filter: Filter, query: RecordQuery) {
   filter.where.push(administrativeHistory);
 }
 
-function addAuditFilters(filter: Filter, { kind, namespace, auditedContent, openReports, restoredSince }: RecordQuery) {
+function addAuditFilters(filter: Filter, { kind, namespace, auditedContent, openReports, restoredSince, reportedBy }: RecordQuery) {
   const before = filter.where.length;
   if (openReports) filter.where.push("json_type(body, '$.closed') IS NULL");
   if (auditedContent) {
     filter.where.push("json_extract(body, '$.targetKind') = ? AND json_extract(body, '$.targetId') = ?");
     filter.bindings.push(auditedContent.kind, identifier(auditedContent.id));
+  }
+  if (reportedBy !== undefined) {
+    filter.where.push("json_extract(body, '$.reporter.accountId') = ?");
+    filter.bindings.push(identifier(reportedBy));
   }
   if (restoredSince !== undefined) {
     filter.where.push("json_extract(body, '$.operation') IN ('restore', 'restore_photos') AND json_extract(body, '$.createdAt') >= ?");

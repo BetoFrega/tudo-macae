@@ -41,6 +41,8 @@ export interface RecordQuery {
   auditedContent?: { kind: "business" | "ad"; id: string };
   /** Decisions that put hidden content back on the site at this time or later. */
   restoredSince?: number;
+  /** Audits of the content reports that this account identified itself in. */
+  reportedBy?: string;
   /** Content reports without a decision. */
   openReports?: true;
   normalizedTitle?: string;

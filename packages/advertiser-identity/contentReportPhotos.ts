@@ -30,11 +30,14 @@ export async function purgeRemoved(store: PhotoPurgeQueue, purge: (photos: strin
   if (causes.length === 0) await store.purgeDone(ref, photos);
 }
 
-/** The photos that a new intimate report of this account no longer takes off the site: an administrator kept or restored them. */
-export async function judgedPhotos(store: JudgedReads, ref: Reference, accountId: string) {
-  const own = (await store.ofTarget(ref)).filter(report => report.category === "intimate" && report.reporter?.accountId === accountId);
+/**
+ * The photos that a new intimate report of this account no longer takes off the site: an administrator kept or restored
+ * them. A Negócio and its ads share photos, so a decision on either counts.
+ */
+export async function judgedPhotos(store: JudgedReads, accountId: string) {
+  const own = (await store.byReporter(accountId)).filter(report => report.category === "intimate");
   if (own.length === 0) return new Set<string>();
-  const restored = await store.restoredPhotos(ref, Math.min(...own.map(({ createdAt }) => createdAt)));
+  const restored = await store.restoredPhotos(Math.min(...own.map(({ createdAt }) => createdAt)));
   return new Set([...restored, ...own.flatMap(({ closed }) => closed?.kept ?? [])]);
 }
 
@@ -59,7 +62,7 @@ export function createDuePhotoRemoval(dependencies: {
   async function apply({ report }: { report: ContentReport & { id: string } }) {
     const ref = { kind: report.targetKind, id: report.targetId };
     const unjudged = async (reads: JudgedReads, photos: string[]) => {
-      const judged = await judgedPhotos(reads, ref, report.reporter!.accountId);
+      const judged = await judgedPhotos(reads, report.reporter!.accountId);
       return photos.filter(photo => !judged.has(photo));
     };
     let taken: number | undefined;

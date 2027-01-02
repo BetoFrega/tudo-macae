@@ -12,6 +12,16 @@ import { createPhotoPurgeQueue } from "./classifiedsPhotoPurgeQueue";
 import { preserveContent, preservedContentChanges, settlePreservedContent, type OfferingRelease } from "./classifiedsPreservedContent";
 import { allRecords, jsonValue, parseStored } from "./classifiedsSupport";
 
+/** A content that still holds one of the photos, for a removal whose reported content was deleted. */
+async function holding(sources: PhotoSource[], photos: string[], tx: Pick<Transaction, "read">) {
+  for (const source of sources.filter(found => found.photos.some(photo => photos.includes(photo)))) {
+    const about = { kind: source.kind === "ad" ? "ad" as const : "business" as const, id: source.id };
+    const content = await readModerationTarget(about, tx);
+    if (content) return { about, target: content.target };
+  }
+  return null;
+}
+
 /** An audit, so the hourly expiry deletes a closed report once its `expiresAt` passes. */
 const namespace = contentReportNamespace;
 const schema = z.object({
@@ -120,14 +130,16 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
       const held = await sources({ kind, id });
       return committing(async (tx) => {
         const [stored, content] = await Promise.all([reportIn(tx, reportId), readModerationTarget({ kind, id }, tx)]);
-        if (!stored || stored.report.closed || stored.report.withheldAt !== undefined || !content) return null;
+        if (!stored || stored.report.closed || stored.report.withheldAt !== undefined) return null;
+        const found = content ? { about: { kind, id }, target: content.target } : await holding(held, stored.report.marked ?? [], tx);
+        if (!found) return null;
         const photos = await choose(judgedReads(persistence, tx), held.flatMap(source => source.withheld));
         if (photos.length === 0) return null;
         const [first = [], ...later] = chunks(sourcesToChange(held, photos, []), photoCommands);
         await changeWithheld(tx, first, photos, []);
         const pending = photos.filter(photo => later.flat().some(source => source.photos.includes(photo)));
         tx.put({ ...stored.record, body: asBody(jsonValue({ ...stored.report, withheldAt: at, pending })) });
-        return { target: content.target, photos, auditId: await recordModerationAudit(tx, audit(content.target, photos)) };
+        return { ...found, photos, auditId: await recordModerationAudit(tx, audit(found.about, found.target, photos)) };
       });
     },
     async withholdPending(reportId, choose) {

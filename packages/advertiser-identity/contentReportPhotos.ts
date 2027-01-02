@@ -90,14 +90,14 @@ export function createDuePhotoRemoval(dependencies: {
     };
     let taken: number | undefined;
     if (report.withheldAt === undefined) {
-      const done = await store.withhold(report.id, (reads, off) => unjudged(reads, report.marked!.filter(photo => !off.includes(photo))), (target, photos) => ({
-        operation: "hide_photos", actorId: reportActorId, targetKind: ref.kind, targetId: ref.id, title: target.title,
+      const done = await store.withhold(report.id, (reads, off) => unjudged(reads, report.marked!.filter(photo => !off.includes(photo))), (about, target, photos) => ({
+        operation: "hide_photos", actorId: reportActorId, targetKind: about.kind, targetId: about.id, title: target.title,
         reason: precautionReason, photos, ownerNotified: target.ownerId !== undefined, at: now(),
       }), now());
       if (!done) return 0;
       taken = done.photos.length;
       const { ownerId, title } = done.target;
-      if (ownerId) await dependencies.notifyOwner([{ audience: "owner", event: "photos_removed", ownerId, title, reason: precautionReason, auditId: done.auditId, ...ref }]);
+      if (ownerId) await dependencies.notifyOwner([{ audience: "owner", event: "photos_removed", ownerId, title, reason: precautionReason, auditId: done.auditId, ...done.about }]);
     }
     await store.withholdPending(report.id, unjudged);
     const off = await store.withheld(ref);

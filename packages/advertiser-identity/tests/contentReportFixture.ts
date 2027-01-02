@@ -45,7 +45,8 @@ export function contentReportFixture() {
       if (photos.length === 0) return null;
       change(photos, []);
       replace({ ...report, withheldAt: at });
-      return { target: state.target!, photos, auditId: audited(audit(state.target!, photos)) };
+      const about = { kind: report.targetKind, id: report.targetId };
+      return { about, target: state.target!, photos, auditId: audited(audit(about, state.target!, photos)) };
     },
     // One commit fits every photo here.
     async withholdPending() {},

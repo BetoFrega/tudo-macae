@@ -100,8 +100,12 @@ export interface ContentReportStore extends PhotoPurgeQueue, JudgedReads {
   openReports(): Promise<StoredContentReport[]>;
   /** Every open report, with what its content is now. */
   open(): Promise<({ report: StoredContentReport } & ReportedContent)[]>;
-  /** Takes off the site the photos that `choose` leaves of those already off, for one open report, with its `withheldAt` and an audit. Resolves with `null` when the report was decided or already did it. */
-  withhold(reportId: string, choose: (reads: JudgedReads, off: string[]) => Promise<string[]>, audit: (target: ModerationTarget, photos: string[]) => ModerationAudit, at: number): Promise<{ target: ModerationTarget; photos: string[]; auditId: string } | null>;
+  /**
+   * Takes off the site the photos that `choose` leaves of those already off, for one open report, with its `withheldAt`
+   * and an audit. `about` is the reported content, or one that still holds a marked photo once that content is deleted.
+   * Resolves with `null` when the report was decided or already did it, or when nothing holds the photos.
+   */
+  withhold(reportId: string, choose: (reads: JudgedReads, off: string[]) => Promise<string[]>, audit: (about: Reference, target: ModerationTarget, photos: string[]) => ModerationAudit, at: number): Promise<{ about: Reference; target: ModerationTarget; photos: string[]; auditId: string } | null>;
   /** Takes off what one commit of `withhold` did not fit; `choose` drops what was judged meanwhile. */
   withholdPending(reportId: string, choose: (reads: JudgedReads, pending: string[]) => Promise<string[]>): Promise<void>;
   markPurged(reportId: string, at: number): Promise<void>;

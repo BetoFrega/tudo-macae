@@ -198,3 +198,18 @@ test("a marked photo leaves, and returns, after its ad moved to another Negócio
   await admin.write("reports.close", closeAll(await admin.read("reports.open", null) as Queue, []));
   expect(await admin.read("reports.withheld", { kind: "ad", id: "ad-0" })).toEqual([]);
 });
+
+test("the marked photo of who advertises leaves after the reported ad is deleted (TDM-020 v3)", async () => {
+  const { reader, admin, runAfter, persistence, mails } = await business(1);
+  const portrait = "profile-photos/profile/photo.jpg";
+  await reader.write("reports.submitIdentified", { ...report("intimate", [portrait]), kind: "ad", id: "ad-0" });
+  await persistence.transact(null, async (tx) => {
+    await tx.read("ad", "ad-0");
+    tx.remove("ad", "ad-0");
+    return null;
+  });
+  mails.length = 0;
+  expect(await runAfter(105)).toBe(1);
+  expect(await admin.read("reports.withheld", content)).toEqual([portrait]);
+  expect(mails.some(mail => mail.to === "dono@example.com")).toBe(true);
+});

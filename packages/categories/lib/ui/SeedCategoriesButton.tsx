@@ -14,15 +14,58 @@ import {
 } from "@tudomacae/react-primitives/dialog";
 import { useCategoryUI } from "./context";
 
+interface SeedCopy {
+  trigger: string;
+  title: string;
+  description: string;
+  confirm: string;
+  pending: string;
+  failed: string;
+  done: string;
+  destructive: boolean;
+}
+
+const restoreCopy: SeedCopy = {
+  trigger: "Recriar categorias iniciais",
+  title: "Recriar as categorias iniciais?",
+  description: "As categorias e subcategorias com o slug de uma inicial voltam ao nome, à ordem e à situação originais, perdem os outros nomes que você acrescentou, mesmo as que você criou. O que você mudou nelas se perde. As iniciais que foram excluídas ou tiveram o slug trocado são criadas de novo. As outras não mudam.",
+  confirm: "Recriar categorias",
+  pending: "Recriando…",
+  failed: "Não foi possível recriar todas as categorias. Tente novamente.",
+  done: "As categorias iniciais foram recriadas.",
+  destructive: true,
+};
+
+const completionCopy: SeedCopy = {
+  trigger: "Acrescentar o que falta",
+  title: "Acrescentar o que falta das categorias iniciais?",
+  description: "Cria as categorias e subcategorias iniciais que não existem, inclusive as que você excluiu. O que já existe não muda. O que for criado aparece para o público na hora.",
+  confirm: "Acrescentar",
+  pending: "Acrescentando…",
+  failed: "Não foi possível acrescentar tudo. Tente novamente.",
+  done: "Pronto. O que faltava foi acrescentado.",
+  destructive: false,
+};
+
 /** Seeding overwrites what administrators changed in the initial categories, so it waits for a confirmation. */
 export function SeedCategoriesButton() {
   const { seedCategories } = useCategoryUI();
+  return <ConfirmedSeed copy={restoreCopy} run={seedCategories} />;
+}
+
+/** Publishes the missing initial categories, so it also waits for a confirmation. */
+export function CompleteCategoriesButton() {
+  const { completeCategories } = useCategoryUI();
+  return <ConfirmedSeed copy={completionCopy} run={completeCategories} />;
+}
+
+function ConfirmedSeed({ copy, run }: { copy: SeedCopy; run: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<"idle" | "seeding" | "done" | "failed">("idle");
   const handleSeed = async () => {
     setState("seeding");
     try {
-      await seedCategories();
+      await run();
       setState("done");
     }
     catch (error) {
@@ -41,34 +84,32 @@ export function SeedCategoriesButton() {
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="outline" wrap>Recriar categorias iniciais</Button>
+        <Button variant="outline" wrap>{copy.trigger}</Button>
       </DialogTrigger>
       <DialogContent
         className="max-h-[85vh] overflow-y-auto wrap-anywhere"
         startAtTop
       >
         <DialogHeader>
-          <DialogTitle>Recriar as categorias iniciais?</DialogTitle>
-          <DialogDescription>
-            As categorias e subcategorias com o slug de uma inicial voltam ao nome, à ordem e à situação originais, mesmo as que você criou. O que você mudou nelas se perde. As iniciais que foram excluídas ou tiveram o slug trocado são criadas de novo. As outras não mudam.
-          </DialogDescription>
+          <DialogTitle>{copy.title}</DialogTitle>
+          <DialogDescription>{copy.description}</DialogDescription>
         </DialogHeader>
         {state === "failed" && (
           <p
             role="alert"
             className="text-sm text-destructive"
           >
-            Não foi possível recriar todas as categorias. Tente novamente.
+            {copy.failed}
           </p>
         )}
-        {state === "done" && <p role="status" className="text-sm font-medium">As categorias iniciais foram recriadas.</p>}
+        {state === "done" && <p role="status" className="text-sm font-medium">{copy.done}</p>}
         <DialogFooter>
           <DialogClose asChild>
             <Button variant="outline" wrap disabled={state === "seeding"}>{state === "done" ? "Fechar" : "Cancelar"}</Button>
           </DialogClose>
           {state !== "done" && (
-            <Button variant="destructive" wrap disabled={state === "seeding"} onClick={handleSeed}>
-              {state === "seeding" ? "Recriando…" : "Recriar categorias"}
+            <Button variant={copy.destructive ? "destructive" : "default"} wrap disabled={state === "seeding"} onClick={handleSeed}>
+              {state === "seeding" ? copy.pending : copy.confirm}
             </Button>
           )}
         </DialogFooter>

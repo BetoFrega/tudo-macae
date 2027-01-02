@@ -8,6 +8,7 @@ import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser
 import { PublishNewPage } from "@/features/business-page-preview/PublishNewPage";
 import { getCategoriesLive } from "@/features/categories/actions/getCategories";
 import { businessPagePreviewVisible } from "@/integrations/advertiser-identity/businessPagePreviewVisibility";
+import { businessTypeRequestVisible } from "@/integrations/advertiser-identity/businessTypeRequestVisibility";
 
 export const metadata: Metadata = {
   title: "Publicar sua página | Tudo Macaé",
@@ -29,5 +30,5 @@ async function Publication({ searchParams }: Pick<PageProps<"/crie-sua-pagina/pu
   const surface = businessCreationSurface(entrada);
   // The draft stays in the browser, so whoever lost the session goes on from the page they made.
   if (!await getCurrentUser()) redirect(businessPagePreviewPath(surface));
-  return <PublishNewPage categories={await getCategoriesLive()} surface={surface} chosenDraftId={typeof rascunho === "string" ? rascunho : undefined} />;
+  return <PublishNewPage categories={await getCategoriesLive()} surface={surface} chosenDraftId={typeof rascunho === "string" ? rascunho : undefined} canRequestType={await businessTypeRequestVisible()} />;
 }

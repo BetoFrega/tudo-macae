@@ -8,7 +8,7 @@ export const classifiedsReadOperations = [
   "profiles.public", "profiles.owned", "profiles.mine", "profiles.trashed", "profiles.forOwner", "profiles.all", "profiles.private", "profiles.area",
   "profiles.admin.list", "profiles.admin.get", "profiles.admin.duplicates",
   "business.read", "business.list", "business.sitemap", "business.preview", "business.areas", "business.claimableByName", "business.assessOwned", "business.referralProgress", "business.referralPartners", "profiles.identity.preview", "offerings.public", "offerings.management", "offerings.available", "claims.own", "claims.contestable", "claims.pending", "claims.photo", "claims.whatsapp", "claims.whatsapp.offered",
-  "favorites.status", "favorites.mine", "moderation.history", "reports.open", "reports.count",
+  "favorites.status", "favorites.mine", "businessTypeRequests.pending", "moderation.history", "reports.open", "reports.count",
   "ads.read", "ads.page", "ads.sitemap", "ads.owned", "ads.all", "ads.forOwner", "ads.forProfile", "publications.read", "publications.mine",
 ] as const;
 export const classifiedsWriteOperations = [
@@ -16,7 +16,7 @@ export const classifiedsWriteOperations = [
   "subcategories.create", "subcategories.update", "subcategories.delete",
   "profiles.create", "profiles.update", "profiles.classify", "profiles.admin.create", "profiles.admin.update", "profiles.admin.delete",
   "profiles.identity.delete", "profiles.trash", "profiles.restore", "offerings.save", "offerings.visibility", "offerings.enablement", "claims.submit", "claims.review", "claims.whatsapp.start", "invitations.unsubscribe",
-  "favorites.add", "favorites.remove", "moderation.hide", "moderation.restore", "moderation.keep", "moderation.clearPhotos", "moderation.requestReview",
+  "favorites.add", "favorites.remove", "businessTypeRequests.request", "businessTypeRequests.close", "businessTypeRequests.decide", "moderation.hide", "moderation.restore", "moderation.keep", "moderation.clearPhotos", "moderation.requestReview",
   "reports.submitAnonymous", "reports.submitIdentified", "reports.close",
   "ads.create", "ads.update", "ads.status", "ads.delete", "publications.save", "publications.profile", "publications.photos", "publications.publish", "publications.delete",
 ] as const;

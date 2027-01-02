@@ -41,7 +41,9 @@
       { "name": "Consultoria empresarial", "slug": "consultoria-empresarial", "order": 9, "isActive": true },
       { "name": "Seguros", "slug": "seguros", "order": 10, "isActive": true },
       { "name": "Hospedagem", "slug": "hospedagem", "order": 11, "isActive": true },
-      { "name": "Academias", "slug": "academias", "order": 12, "isActive": true }
+      { "name": "Academias", "slug": "academias", "order": 12, "isActive": true },
+      { "name": "Elétrica", "slug": "eletrica", "order": 13, "isActive": true },
+      { "name": "Hidráulica", "slug": "hidraulica", "order": 14, "isActive": true }
     ]
   },
   {

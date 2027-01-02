@@ -25,6 +25,7 @@ vi.mock("@/features/advertiser-profile/identityTypeChoices", () => ({
   withCurrentIdentityType: (choices: { personalAvailable: boolean }) => choices,
 }));
 vi.mock("@/integrations/advertiser-identity/contentModerationVisibility", () => ({ contentModerationVisible: async () => false }));
+vi.mock("@/integrations/advertiser-identity/businessTypeRequestVisibility", () => ({ businessTypeRequestVisible: () => new Promise(() => {}) }));
 // The flag provider never answers, as when PostHog hangs until its timeout.
 vi.mock("@/packages/classifieds-api/offerings", () => ({ offeringCatalogAvailable: () => new Promise(() => {}) }));
 
@@ -46,7 +47,7 @@ async function shellWhileFlagPending(page: ReactNode) {
 test.each([
   ["owner", () => EditAdvertiserProfilePage({ params: Promise.resolve({ profileId: profile.id }), searchParams: Promise.resolve({}) })],
   ["administrator", () => AdminEditAdvertiserProfilePage({ params: Promise.resolve({ id: profile.id }) })],
-])("the %s profile editor renders its form while the offering catalog flag is pending", async (_, page) => {
+])("the %s profile editor renders its form while the offering catalog and type request flags are pending", async (_, page) => {
   await shellWhileFlagPending(await page());
   expect(screen.getByRole("textbox", { name: "Nome" })).toHaveValue(profile.title);
   expect(screen.queryByRole("link", { name: "Gerenciar catálogo do negócio" })).not.toBeInTheDocument();

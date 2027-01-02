@@ -68,6 +68,14 @@ export function SubcategoryReadCells({
         >
           {sub.name}
         </Link>
+        {!!sub.otherNames?.length && (
+          <p className="
+            max-w-64 text-sm whitespace-normal text-muted-foreground
+          "
+          >
+            {`Outros nomes: ${sub.otherNames.join(", ")}`}
+          </p>
+        )}
       </TableCell>
       <TableCell>{sub.slug}</TableCell>
       <TableCell>{sub.order}</TableCell>

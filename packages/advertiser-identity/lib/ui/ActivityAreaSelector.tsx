@@ -10,7 +10,7 @@ export interface ActivityAreaCategory {
   id: string;
   name: string;
   isActive: boolean;
-  subcategories: { id: string; name: string; isActive: boolean }[];
+  subcategories: { id: string; name: string; isActive: boolean; otherNames?: string[] }[];
 }
 
 export function hasUnavailableActivityAreas(

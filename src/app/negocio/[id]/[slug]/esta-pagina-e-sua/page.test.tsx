@@ -43,11 +43,9 @@ test.each([
   expect(screen.getByRole("link", { name: "Política de Privacidade" })).toHaveAttribute("href", "/politica-de-privacidade");
 });
 
-test("names the same responsible person and address as the Privacy Policy", async () => {
+test("asks for correction or removal at the address the Privacy Policy gives", async () => {
   render(await page());
-  const responsible = screen.getByText(/^Quem responde pelo Tudo Macaé é/u).textContent.match(/Macaé é ([^.]+)\. Para/u)?.[1];
   const policy = readFileSync("src/content/privacy-policy.md", "utf8");
-  expect(policy).toContain(`**Responsável:** ${responsible},`);
   expect(policy).toContain(`(${screen.getByRole("link", { name: "privacidade@tudomacae.com.br" }).getAttribute("href")})`);
 });
 

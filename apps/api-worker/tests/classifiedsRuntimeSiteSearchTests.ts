@@ -71,6 +71,7 @@ test("each kind of write names the search pages it may change, from its real inp
   expect(searchChangesOf("profiles.admin.create", {}, { profileId: "claimable" })).toEqual([{ kind: "business", id: "claimable" }]);
   expect(searchChangesOf("publications.profile", { id: "draft" }, "chosen")).toEqual([{ kind: "business", id: "draft" }, { kind: "business", id: "chosen" }]);
   expect(searchChangesOf("ads.create", { id: "created" }, { id: "created", slug: "bolo" })).toEqual([{ kind: "ad", id: "created" }]);
+  expect(searchChangesOf("businessTypeRequests.decide", { id: "bakery" }, { previous: [], current: [] })).toEqual([{ kind: "all" }]);
   expect(searchChangesOf("claims.submit", { businessId: "bakery" }, null)).toEqual([]);
 });
 

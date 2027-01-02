@@ -1,3 +1,4 @@
+import type { ModerationAccounts } from "../lib/classifiedsModeration";
 import { z } from "zod";
 import { createClassifiedsPersistence, createClassifiedsCapabilities } from "../classifieds";
 import { classifiedsReadOperations, classifiedsWriteOperations } from "@tudomacae/classifieds-client/protocol";
@@ -15,6 +16,7 @@ const inputSchema = z.object({
   action: z.enum(["read", "page", "transaction", "manifest", "delete", "import", "export", "seed", "expireAudits", "capability", "importRecords", "saveMany"]),
   operation: z.enum([...classifiedsReadOperations, ...classifiedsWriteOperations]).optional(), input: z.json().optional(),
   actor: z.object({ uid: z.string(), admin: z.boolean(), editor: z.boolean(), emailVerified: z.boolean().optional(), channel: z.literal("administration") }).optional(),
+  captureMail: z.boolean().default(false),
   kind: z.enum(recordKinds).optional(), id: z.string().optional(), namespace: z.string().optional(), query: querySchema.optional(), version: z.number().optional(),
   now: z.number().default(1_800_000_000_000), records: z.array(z.unknown()).default([]),
   remove: z.array(z.object({ kind: z.enum(recordKinds), id: z.string(), namespace: z.string().optional() })).default([]),
@@ -24,6 +26,7 @@ const inputSchema = z.object({
   barrier: z.string().optional(), barrierEveryAttempt: z.boolean().default(false), fail: z.boolean().default(false), lostResponse: z.boolean().default(false),
   merge: z.boolean().default(false), result: z.json().default({ outcome: "saved" }), item: z.unknown().optional(),
   count: z.number().int().min(0).max(10_000).default(0), referralProgramReleased: z.boolean().default(true),
+  modelAnswers: z.array(z.record(z.string(), z.json())).optional(),
 });
 
 type FixtureInput = z.infer<typeof inputSchema>;
@@ -48,11 +51,16 @@ async function runCapability({ input, store, env }: FixtureContext) {
     if (input.barrier && attempts++ === 0) await env.GATE!.fetch(`http://gate/${input.barrier}`);
     return result;
   }) };
-  const capability = createClassifiedsCapabilities({ persistence: guarded, actor: input.actor, correlationId: input.correlationId ?? crypto.randomUUID(), now: () => input.now, database: env.CLASSIFIEDS_DB, referralProgramReleased: async () => input.referralProgramReleased, photoUrl: path => `https://photos.test/${encodeURIComponent(path)}` });
+  const mails: unknown[] = [];
+  const mail = input.captureMail ? { sendMail: async (message: unknown) => void mails.push(message), publicOrigin: "https://site.test", administratorEmails: async () => ["admin@site.test"], moderationAccounts: { find: async (ids: string[]) => new Map(ids.map(id => [id, { email: `${id}@site.test` }])) } as unknown as ModerationAccounts } : {};
+  const answers = [...input.modelAnswers ?? []];
+  const automaticTypes = input.modelAnswers ? { ai: { run: async () => ({ answers: answers.shift() }) }, released: async () => true, changed: async () => {} } : undefined;
+  const capability = createClassifiedsCapabilities({ ...mail, automaticTypes, persistence: guarded, actor: input.actor, correlationId: input.correlationId ?? crypto.randomUUID(), now: () => input.now, database: env.CLASSIFIEDS_DB, referralProgramReleased: async () => input.referralProgramReleased, photoUrl: path => `https://photos.test/${encodeURIComponent(path)}` });
   const operation = input.operation!;
-  return (classifiedsReadOperations as readonly string[]).includes(operation)
+  const value = (classifiedsReadOperations as readonly string[]).includes(operation)
     ? await capability.read(z.enum(classifiedsReadOperations).parse(operation), input.input ?? null)
     : await capability.write(z.enum(classifiedsWriteOperations).parse(operation), input.input ?? null);
+  return input.captureMail ? mails : value;
 }
 
 async function importRecords({ input, store }: FixtureContext) {

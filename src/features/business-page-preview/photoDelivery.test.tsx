@@ -5,7 +5,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { browserLocks } from "./browserLocksFixture";
 import { PublishNewPage } from "./PublishNewPage";
 
-const mocks = vi.hoisted(() => ({ push: vi.fn(), create: vi.fn(), upload: vi.fn(), read: vi.fn() }));
+const mocks = vi.hoisted(() => ({ push: vi.fn(), create: vi.fn(), upload: vi.fn(), read: vi.fn(), requestType: vi.fn() }));
+vi.mock("@/features/business-type-request/actions", () => ({ requestBusinessType: mocks.requestType }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock("@/integrations/analytics/posthog", () => ({ default: { capture: vi.fn() } }));
 vi.mock("@/features/advertiser-profile/actions/createAdvertiserProfile", () => ({ createAdvertiserProfile: mocks.create }));
@@ -30,6 +31,7 @@ async function publishWithSlowPhoto() {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubGlobal("navigator", Object.assign(Object.create(navigator) as Navigator, { locks: browserLocks() }));
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json([])));
   mocks.create.mockResolvedValue({ success: true, profileId: "profile", revision: 1 });
   mocks.upload.mockImplementation(() => new Promise(resolve => answerUpload = resolve));
 });
@@ -37,7 +39,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 test("while a tab sends the photo, another one offers neither to skip nor to send it, and then shows the page", async () => {
   const { publishing, other } = await publishWithSlowPhoto();
-  expect(publishing.getByRole("button")).toHaveTextContent("Publicando…");
+  expect(publishing.getByRole("button", { name: "Publicando…" })).toBeDisabled();
   expect(other.queryByRole("button")).not.toBeInTheDocument();
 
   await act(async () => answerUpload({ success: true }));
@@ -62,7 +64,7 @@ test("when the photo does not arrive, the other tab can skip it, but not while i
   await act(async () => answerUpload({ success: false, error: "Sem conexão." }));
   await userEvent.click(await other.findByRole("button", { name: "Deixar sem foto" }));
   expect(window.localStorage.getItem(draftKey)).toBeNull();
-  expect(mocks.push).toHaveBeenCalledWith("/minha-conta/perfis/profile/concluido");
+  expect(mocks.push).toHaveBeenCalledWith("/minha-conta/perfis/profile/concluido?origem=previa");
   expect(screen.queryByRole("button", { name: "Enviar a foto" })).not.toBeInTheDocument();
 });
 
@@ -92,4 +94,16 @@ test.each([
   expect(other.getByText(expected)).toHaveFocus();
   await act(async () => answerUpload({ success: true }));
   expect(other.getByText(expected)).toHaveFocus();
+});
+
+test("says the type request was lost on the screen that still waits for the photo", async () => {
+  mocks.requestType.mockResolvedValue(false);
+  mocks.upload.mockResolvedValue({ success: false, error: "Sem conexão." });
+  window.localStorage.setItem(draftKey, JSON.stringify({ id: "draft", ready: true, title: "Bolos da Ana", contacts: [{ number: "22999998888", isWhatsapp: true }], photo: `data:image/jpeg;base64,${btoa("foto")}` }));
+  render(<PublishNewPage categories={categories} surface="home" chosenDraftId="draft" canRequestType />);
+  await userEvent.selectOptions(screen.getByLabelText("Que tipo de negócio é o seu?"), "Bolos");
+  await userEvent.type(screen.getByLabelText("Não achou o seu tipo? Diga qual é (opcional)"), "trufas");
+  await userEvent.click(screen.getByRole("button", { name: "Publicar minha página" }));
+
+  expect(await screen.findByText(/Não recebemos o pedido do tipo “trufas”.*Sem conexão\./u)).toBeVisible();
 });

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { AreaNavigation } from "@/components/ui/area-navigation";
 import { PageLoading } from "@/components/ui/loading";
 import { PendingClaimCount } from "@/features/business-claim/PendingClaimCount";
+import { PendingTypeRequestCount } from "@/features/business-type-request/PendingTypeRequestCount";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { OpenReportCount } from "@/features/content-report/OpenReportCount";
 import { countOpenReports } from "@/features/content-report/openReports";
@@ -18,7 +19,11 @@ const adminNavigationItems = [
     label: "Pedidos de negócios",
     badge: <Suspense fallback={null}><PendingClaimCount /></Suspense>,
   },
-  { href: "/admin/categorias", label: "Categorias" },
+  {
+    href: "/admin/categorias",
+    label: "Categorias",
+    badge: <Suspense fallback={null}><PendingTypeRequestCount /></Suspense>,
+  },
   { href: "/admin/usuarios", label: "Usuários" },
   { href: "/admin/anuncios", label: "Anúncios" },
   { href: "/admin/perfis", label: "Perfis de Anunciantes" },

@@ -14,11 +14,11 @@
     "@tudomacae/site-search": "workspace:*"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261223.1",
+    "@cloudflare/workers-types": "^5.20261225.1",
     "@types/node": "^26",
     "miniflare": "^5.20261217.1",
     "typescript": "^6",
     "vitest": "^5.1.2",
-    "wrangler": "^4.176.2"
+    "wrangler": "^4.177.0"
   }
 }

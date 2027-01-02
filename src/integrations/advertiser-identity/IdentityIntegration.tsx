@@ -27,7 +27,9 @@ const integrations: IdentityIntegrations = {
   },
   async readPublicOfferings(id, signal) {
     const response = await fetch(`/api/negocios/${encodeURIComponent(id)}/catalogo`, { cache: "no-store", signal });
-    if (!response.ok) return null;
+    // Only 404 says the catalog is not public; any other failure is unknown.
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error("Falha ao atualizar o catálogo");
     return response.json();
   },
 };

@@ -63,6 +63,10 @@ export const glossaryCoverageGeneral = [
   { glossaryTerm: "Categoria ativa", enforcedBy: [["categoria", "Category"]] },
   { glossaryTerm: "Subcategoria", enforcedBy: [["subcategoria", "Subcategory"]] },
   { glossaryTerm: "Subcategoria ativa", enforcedBy: [["subcategoria", "Subcategory"]] },
+  {
+    glossaryTerm: "Pedido de tipo de negócio",
+    excludedBecause: "The compound maps to BusinessTypeRequest; pedido and tipo are general words that also name claims and other kinds.",
+  },
   { glossaryTerm: "Área de atuação", enforcedBy: [["atuacao", "ActivityArea"]] },
   { glossaryTerm: "Anúncio ativo", enforcedBy: [["anuncio", "Ad"]] },
   { glossaryTerm: "Anúncio pausado", enforcedBy: [["anuncio", "Ad"]] },

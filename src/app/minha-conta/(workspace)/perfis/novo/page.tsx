@@ -6,6 +6,7 @@ import { getCategoriesLive } from "@/features/categories/actions/getCategories";
 import { Loading } from "@/components/ui/loading";
 import { connection } from "next/server";
 import { identityTypeChoices } from "@/features/advertiser-profile/identityTypeChoices";
+import { businessTypeRequestVisible } from "@/integrations/advertiser-identity/businessTypeRequestVisibility";
 
 export const metadata: Metadata = { title: "Criar negócio ou perfil | Tudo Macaé" };
 
@@ -30,6 +31,7 @@ async function CreateAdvertiserProfile({ searchParams }: CreateAdvertiserProfile
       <AdvertiserProfileForm
         categories={categories}
         identityTypes={identityTypes}
+        typeRequestRelease={businessTypeRequestVisible()}
         {...(title ? { initialData: { title } } : {})}
         {...(params.origem === "catalogo" ? { creationSource: "catalog" as const, entrySurface: businessCreationSurface(params.entrada) } : {})}
       />

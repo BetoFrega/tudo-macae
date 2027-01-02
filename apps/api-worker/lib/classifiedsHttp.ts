@@ -6,6 +6,8 @@ import { businessReferralProgramReleased } from "./businessReferralRelease";
 import { reportLimits } from "@tudomacae/advertiser-identity/contentReport";
 import { contentReportsReleased } from "./contentReportsRelease";
 import { authenticationRateLimitStorage } from "./db/rateLimits";
+import type { AutomaticBusinessTypes } from "./classifiedsBusinessTypeRequests";
+import { flagReleasedOrClosed } from "./flagRelease";
 import type { PurgeCachedPhotos } from "./classifiedsModeration";
 import { contentModerationReleased } from "./contentModerationRelease";
 import { createR2BusinessClaimPhotoStore } from "./storage/businessClaimPhotos";
@@ -135,6 +137,21 @@ export async function admitReport({ accounts, env, request }: Pick<CapabilityDep
   return (await authenticationRateLimitStorage(accounts, env.BETTER_AUTH_SECRET, Date.now).consume(key, rule)).allowed;
 }
 
+/** A type decided after the response changes the taxonomy and the page, so the search index is rebuilt. */
+function automaticBusinessTypes(env: Env, dependencies: CapabilityDependencies, correlationId: string | null): AutomaticBusinessTypes | undefined {
+  const { waitUntil, searchChanges } = dependencies;
+  // Local and qualification runs have no model bound.
+  const ai = (env as { AI?: AutomaticBusinessTypes["ai"] }).AI;
+  if (!ai) return undefined;
+  return {
+    ai, waitUntil,
+    released: () => flagReleasedOrClosed(env, "business-type-automatic", correlationId),
+    changed: async () => {
+      await searchChanges?.sendBatch([{ body: { kind: "all", ...(correlationId ? { correlationId } : {}) } }]);
+    },
+  };
+}
+
 /** Composes Classifieds for an actor the caller already established; `classifiedsContext` derives it from the session. */
 export function classifiedsCapabilitiesFor(actor: ClassifiedsActor | undefined, dependencies: CapabilityDependencies) {
   const { request, env } = dependencies;
@@ -160,6 +177,7 @@ export function classifiedsCapabilitiesFor(actor: ClassifiedsActor | undefined, 
     moderationReleased: () => contentModerationReleased(env, request.headers.get("x-request-id")),
     reportsReleased: () => contentReportsReleased(env, request.headers.get("x-request-id")),
     admitReport: accountId => admitReport(dependencies, accountId),
+    automaticTypes: automaticBusinessTypes(env, dependencies, request.headers.get("x-request-id")),
   }), request, dependencies.canonicalCache, (operation, count) => console.error(JSON.stringify({ event: "classifieds_canonical_purge", ...event, operation, outcome: "failed", count }))),
   dependencies.searchChanges, request.headers.get("x-request-id") ?? undefined, (operation, count, error) => console.error(JSON.stringify({ event: "site_search_change_publish", ...event, operation, outcome: "failed", count, errorName: error instanceof Error ? error.name : "unknown" })));
 }

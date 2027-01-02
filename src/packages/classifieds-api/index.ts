@@ -57,7 +57,7 @@ export const updateManagedCategoryUseCase = route<Categories["updateCategory"]>(
 export const updateSubcategoryUseCase = route<Maintenance["updateSubcategory"]>("subcategories.update", first, true);
 export const deleteCategoryUseCase = route<ReturnType<typeof createCategoryLifecycle>["delete"]>("categories.delete", first, true);
 export const deleteSubcategoryUseCase = route<ReturnType<typeof createSubcategoryLifecycle>["delete"]>("subcategories.delete", first, true);
-export const seedCategoriesUseCase = route<() => Promise<void>>("categories.seed", () => null, true);
+export const seedCategoriesUseCase = route<(mode?: "onlyMissing") => Promise<void>>("categories.seed", mode => mode ?? null, true);
 export const createAdvertiserProfileUseCase = route<Profiles["create"]>("profiles.create", input => ({ ...input, operationId: input.operationId ?? crypto.randomUUID() }), true);
 export const updateAdvertiserProfileUseCase = route<Profiles["update"]>("profiles.update", first, true);
 export const classifyAdvertiserProfileUseCase = route<Profiles["classify"]>("profiles.classify", input => ({ id: input.id, identityType: input.identityType }), true);

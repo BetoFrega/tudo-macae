@@ -26,7 +26,7 @@ export function BeforePublishing({ draftId, preparingPhoto, proceed }: { draftId
       </ol>
       <p className="font-semibold">Criar e manter a página básica no ar é grátis.</p>
       <p className="text-sm/6 text-muted-foreground">
-        Quem responde pelo Tudo Macaé é Roberto Ritzmann Frega. Veja como cuidamos dos seus dados na
+        Veja como cuidamos dos seus dados na
         {" "}
         <Link
           href="/politica-de-privacidade"

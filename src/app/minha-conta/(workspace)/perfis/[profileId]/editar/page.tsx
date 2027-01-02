@@ -10,6 +10,7 @@ import { getCategoriesLive } from "@/features/categories/actions/getCategories";
 import { removeUndefinedFields } from "@/lib/utils";
 import { connection } from "next/server";
 import { identityTypeChoices, withCurrentIdentityType } from "@/features/advertiser-profile/identityTypeChoices";
+import { businessTypeRequestVisible } from "@/integrations/advertiser-identity/businessTypeRequestVisibility";
 
 export const metadata: Metadata = { title: "Editar cadastro | Tudo Macaé" };
 
@@ -67,6 +68,7 @@ const AsyncComponent: React.FC<{
         })}
         categories={categories}
         identityTypes={identityTypes}
+        typeRequestRelease={businessTypeRequestVisible()}
       />
     </main>
   );

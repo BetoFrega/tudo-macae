@@ -96,6 +96,10 @@ apresentação possa variar por superfície.
 Classificação mais específica subordinada a uma Categoria. Identifica o tipo de
 Anúncio e funciona como Área de atuação declarada de uma Identidade anunciante.
 
+**Pedido de tipo de negócio / Business type request**:
+Nome que o responsável por um Negócio escreve quando não acha, entre as Subcategorias, o que faz. Não é uma Subcategoria: a página é publicada com uma que já existe, e um Administrador responde ao pedido.
+_Evitar_: Sugestão de categoria, Subcategoria pendente
+
 **Categoria ativa / Active Category**:
 Categoria disponível para organizar novos Anúncios e para descoberta pública de
 Identidades anunciantes. Uma Categoria inativa torna suas Subcategorias indisponíveis sem alterar o

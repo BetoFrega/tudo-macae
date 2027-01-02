@@ -57,8 +57,8 @@ export interface PhotoStore {
   /** Coherent metadata snapshot; retries perform no writes or external effects. */
   read<T>(decide: (reader: PhotoReader) => Promise<T>): Promise<T>;
   transact<T>(decide: (tx: PhotoTransaction) => Promise<T>): Promise<T>;
-  /** Whether a report requires the original to outlive the content that showed it. */
-  preserved(path: string): Promise<boolean>;
+  /** Which of these photos a report requires to outlive the content that showed them. One read for the whole batch. */
+  preserved(paths: string[]): Promise<Set<string>>;
   due(now: number, limit: number): Promise<PhotoRecord[]>;
   deletions(now: number, limit: number): Promise<{ kind: "adCleanup" | "photoCleanup"; id: string; path: string }[]>;
   deferDeletion(kind: "adCleanup" | "photoCleanup", id: string, retryAt: number): Promise<void>;

@@ -26,14 +26,24 @@ function observeRetireFailure(observe: Observe, error: unknown, layer: "metadata
 
 export function buildPhotoSweep(d: PhotoDependencies, observe: Observe, retireUnlinked: (path: string) => Promise<unknown>) {
   async function deferDeletionIntents(deletions: DeletionIntent[]) {
+    let preserved = new Set<string>();
+    try {
+      preserved = await d.store.preserved(deletions.map(intent => intent.path));
+    }
+    catch {
+      observe({ operation: "cleanup", outcome: "failure", cause: "deletion_intent", operationId: deletions[0]!.id });
+    }
     for (const intent of deletions) {
+      // A preserved photo cannot leave before its record's own retry.
+      let retryMs = preserved.has(intent.path) ? preservedRetryMs : photoLeaseMs;
       try {
         await retireUnlinked(intent.path);
       }
       catch {
+        retryMs = photoLeaseMs;
         observe({ operation: "cleanup", outcome: "failure", cause: "deletion_intent", operationId: intent.id });
       }
-      await d.store.deferDeletion(intent.kind, intent.id, d.now() + photoLeaseMs);
+      await d.store.deferDeletion(intent.kind, intent.id, d.now() + retryMs);
     }
   }
   async function claim(candidate: PhotoRecord, token: string) {
@@ -71,7 +81,7 @@ export function buildPhotoSweep(d: PhotoDependencies, observe: Observe, retireUn
       await d.purge.prepare(record);
       layer = "object";
       // Read after the claim: no later report can name a photo that already left its content.
-      const preserved = await d.store.preserved(record.path);
+      const preserved = (await d.store.preserved([record.path])).has(record.path);
       if (!preserved) await d.objects.retire(record);
       layer = "visibility";
       const purge = await d.purge.verify(record);

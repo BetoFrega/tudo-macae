@@ -143,7 +143,9 @@ export function settlePreservedContent(tx: Transaction, copy: StoredRecord, unti
   else tx.put({ ...copy, body: { ...copy.body, expiresAt: until } });
 }
 
-export async function isPhotoPreserved(database: D1Database, path: string) {
-  return await database.prepare(`SELECT 1 FROM classifieds_records, json_each(classifieds_records.body, '$.photos') photo
-    WHERE classifieds_records.kind = 'audit' AND classifieds_records.namespace = '${namespace}' AND photo.value = ? LIMIT 1`).bind(path).first() !== null;
+export async function preservedPhotos(database: D1Database, paths: string[]) {
+  if (paths.length === 0) return new Set<string>();
+  const { results } = await database.prepare(`SELECT DISTINCT photo.value AS path FROM classifieds_records, json_each(classifieds_records.body, '$.photos') photo
+    WHERE classifieds_records.kind = 'audit' AND classifieds_records.namespace = '${namespace}' AND photo.value IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(paths)).all<{ path: string }>();
+  return new Set(results.map(row => row.path));
 }

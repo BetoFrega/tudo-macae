@@ -126,3 +126,31 @@ test("a preserved photo leaves every reader at once, and its bytes go only after
   expect(await f.lifecycle.sweep()).toMatchObject({ completed: 1 });
   expect(f.bytes.has(photo.path)).toBe(false);
 });
+test("the deletion request of a preserved photo comes back with the photo's own retry, a day later", async () => {
+  const f = fixture();
+  f.owner("ad");
+  const photo = await f.lifecycle.upload(actor, upload());
+  const deferred: number[] = [];
+  f.dependencies.store.deferDeletion = async (_kind, _id, retryAt) => void deferred.push(retryAt - f.dependencies.now());
+  f.jobs.push({ kind: "adCleanup", id: "delete", path: photo.path });
+  f.owners.delete("ad:ad");
+  f.preserved.add(photo.path);
+  await f.lifecycle.sweep();
+  f.preserved.clear();
+  await f.lifecycle.sweep();
+  expect(deferred).toEqual([24 * 60 * 60_000, photoLeaseMs]);
+});
+test("one read tells which of the deletion requests name preserved photos", async () => {
+  const f = fixture();
+  const lookups: string[][] = [];
+  const deferred: [string, number][] = [];
+  f.dependencies.store.preserved = async (paths) => {
+    lookups.push(paths);
+    return new Set(["ads/kept.png"]);
+  };
+  f.dependencies.store.deferDeletion = async (_kind, id, retryAt) => void deferred.push([id, retryAt - f.dependencies.now()]);
+  f.jobs.push({ kind: "adCleanup", id: "kept", path: "ads/kept.png" }, { kind: "adCleanup", id: "gone", path: "ads/gone.png" });
+  await f.lifecycle.sweep();
+  expect(lookups).toEqual([["ads/kept.png", "ads/gone.png"]]);
+  expect(deferred).toEqual([["kept", 24 * 60 * 60_000], ["gone", photoLeaseMs]]);
+});

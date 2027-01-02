@@ -243,7 +243,7 @@ test("dono com 20 pontos cria a arte para story e imprime etiquetas e cardápio 
   }
 });
 
-test("dono avisa quem favoritou e aceitou ofertas por 10 pontos, e a pessoa para de receber pelo link", async ({
+test("dono avisa quem favoritou e aceitou ofertas por 10 pontos, e a pessoa para de receber pelo link (TDM-098 v1)", async ({
   page, browser, userCredentials, verifiedUserCredentials, unregisteredCredentials, categoryFixture,
 }, testInfo) => {
   const { referrerId, ownerId, invitedId, owner } = await seedNoticeBusinesses(userCredentials, verifiedUserCredentials, categoryFixture);

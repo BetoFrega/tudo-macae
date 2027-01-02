@@ -146,7 +146,7 @@ describe("new-ad notice", () => {
     expect(await module.send({ adId: novo.id, ownerId: "ana", idempotencyKey: "press-4" })).toMatchObject({ outcome: "sending", balance: 10 });
   });
 
-  test("announces only a new Ad: one published in the last 7 days and never announced before (#709)", async () => {
+  test("announces only a new Ad: one published in the last 7 days and never announced before (TDM-094 v1, TDM-095 v1)", async () => {
     const { module, spends } = notices();
     expect(await module.quote({ adId: "old", ownerId: "ana" })).toMatchObject({ refusal: "not-new" });
     expect(await module.send({ adId: "old", ownerId: "ana", idempotencyKey: "old" })).toMatchObject({ outcome: "refused", quote: { refusal: "not-new" } });
@@ -176,7 +176,7 @@ describe("new-ad notice", () => {
     expect(await module.quote({ adId: novo.id, ownerId: "ana" })).toMatchObject({ balance: 10, refusal: "weekly-limit" });
   });
 
-  test("a consent revoked while the spend was written stops that message, and with nobody left the points and week return (#736)", async () => {
+  test("a consent revoked while the spend was written stops that message, and with nobody left the points and week return (TDM-097 v1)", async () => {
     const one = notices({ revokedWhileSpending: ["bia"] });
     expect(await one.module.send({ ...owner, idempotencyKey: "k" })).toMatchObject({ outcome: "sending", recipients: 2 });
     expect(await one.delivered()).toEqual([expect.objectContaining({ accepted: 1 })]);
@@ -251,7 +251,7 @@ describe("new-ad notice", () => {
     expect(spends.size).toBe(0);
   });
 
-  test("refuses a Business the public catalog no longer shows, as Favoritos does, before charging or sending", async () => {
+  test("refuses a Business the public catalog no longer shows, as Favoritos does, before charging or sending (TDM-096 v1)", async () => {
     const { module, sent, spends } = notices({ favoriters: [consented("bia")], business: { ...bolos, contacts: [] } });
     expect(await module.quote({ adId: ad.id, ownerId: "ana" })).toMatchObject({ refusal: "unavailable", recipients: 0 });
     expect(await module.send({ adId: ad.id, ownerId: "ana", idempotencyKey: "k" })).toEqual({ outcome: "refused", quote: expect.objectContaining({ refusal: "unavailable" }) });

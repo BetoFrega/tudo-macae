@@ -41,8 +41,10 @@ export interface RecordQuery {
   claimable?: boolean;
   /** Profiles created through this Business's referral link. */
   referredBy?: string;
-  /** Ads of profiles created through this Business's referral link, in one statement. */
-  referredProfilesOf?: string;
+  /** Profiles created through the referral link of any of these Businesses. */
+  referredByAny?: string[];
+  /** Ads of any of these profiles. */
+  profileIds?: string[];
   activityArea?: { categoryId: string; subcategoryId: string };
   /** `title` orders profiles by normalized title, then ID: the public Business catalog order. */
   order?: "rank" | "rankDesc" | "createdDesc" | "title";

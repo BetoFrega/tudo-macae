@@ -46,15 +46,15 @@ describe("referral progress", () => {
   function progressFor(referred: AdvertiserProfileData[], adsOf: string[], spent = 0, hiddenFromPublic: string[] = []) {
     const credits = new Map<string, number>();
     const progress = createBusinessReferralProgress({ now: () => 1_000, store: {
-      referredBusinesses: async referrerId => referred.filter(profile => profile.referredBy === referrerId).map(profile => ({ profile, version: "1" })),
+      referredBusinesses: async referrerIds => referred.filter(profile => referrerIds.includes(profile.referredBy!)).map(profile => ({ profile, version: "1" })),
       referredBusiness: async id => referred.filter(profile => profile.id === id).map(profile => ({ profile, version: "1" }))[0] ?? null,
-      hasPublishedAd: async profileId => adsOf.includes(profileId),
-      referredWithPublishedAd: async referrerId => new Set(referred.filter(profile => profile.referredBy === referrerId && adsOf.includes(profile.id) && !hiddenFromPublic.includes(profile.id)).map(profile => profile.id)),
-      credit: async ({ referrerId, referred: assessed, creditedAt }) => {
-        for (const { id } of assessed) if (!credits.has(`${referrerId}/${id}`)) credits.set(`${referrerId}/${id}`, creditedAt);
-        return [...credits.keys()].filter(key => key.startsWith(`${referrerId}/`)).length;
+      withPublishedAd: async ids => new Set(ids.filter(id => adsOf.includes(id))),
+      withPublicAd: async ids => new Set(ids.filter(id => adsOf.includes(id) && !hiddenFromPublic.includes(id))),
+      credit: async ({ referrerIds, referred: assessed, creditedAt }) => {
+        for (const { referrerId, id } of assessed) if (!credits.has(`${referrerId}/${id}`)) credits.set(`${referrerId}/${id}`, creditedAt);
+        return new Map(referrerIds.map(referrerId => [referrerId, [...credits.keys()].filter(key => key.startsWith(`${referrerId}/`)).length]));
       },
-      spentPoints: async () => spent,
+      spentPoints: async ids => new Map(ids.map(id => [id, spent])),
     } });
     return { progress, credits };
   }
@@ -69,7 +69,7 @@ describe("referral progress", () => {
     process.on("unhandledRejection", onUnhandled);
     try {
       const progress = createBusinessReferralProgress({ now: () => 1, store: {
-        hasPublishedAd: async () => {
+        withPublishedAd: async () => {
           throw new Error("ads unavailable");
         },
         referredBusinesses: async () => {
@@ -77,9 +77,9 @@ describe("referral progress", () => {
           return [];
         },
         referredBusiness: async () => null,
-        referredWithPublishedAd: async () => new Set(),
-        credit: async () => 0,
-        spentPoints: async () => 0,
+        withPublicAd: async () => new Set(),
+        credit: async () => new Map(),
+        spentPoints: async () => new Map(),
       } });
       const outcome = progress.assess([business("ana")]).then(() => "resolved", (error: Error) => error.message);
       await new Promise(resolve => setTimeout(resolve, 0));

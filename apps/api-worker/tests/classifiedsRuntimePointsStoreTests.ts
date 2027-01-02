@@ -16,7 +16,7 @@ const accounts = [
 const day = 24 * 60 * 60 * 1000;
 
 /** "bolos" belongs to `owner`, arrived through "trilhas" and referred "paes", which published: 20 points. */
-async function seedStore() {
+export async function seedStore() {
   const subcategory = { kind: "subcategory", id: "subcategory", namespace: "category", body: { name: "Bolos", slug: "bolos", order: 1, isActive: true, categoryId: "category" } };
   const bolos = { ...profile("bolos"), body: { ...profile("bolos").body, title: "Bolos da Ana", referredBy: "trilhas" } };
   const paes = { ...profile("paes"), body: { ...profile("paes").body, userId: "other", referredBy: "bolos" } };
@@ -60,7 +60,7 @@ test("a notice the mail service refused entirely returns its points and week in 
   await seedStore();
   const refused = await capability("offerNotices.send", { adId: "bolo", idempotencyKey: crypto.randomUUID() }, { ...owner, accounts, refusedMail: ["bia@example.test"] });
   expect(refused.value).toEqual({ outcome: "sending", recipients: 1, balance: 10 });
-  expect(refused.logs!.filter(log => log.event === "business_offer_notice")).toEqual([expect.objectContaining({ severity: "ERROR", outcome: "failed", businessId: "bolos", candidates: 1, accepted: 0, uncertain: 0, failed: 1, causeCode: "send_failed" })]);
+  expect(refused.logs!.filter(log => log.event === "business_offer_notice")).toEqual([expect.objectContaining({ severity: "ERROR", outcome: "failed", businessId: "bolos", candidates: 1, accepted: 0, uncertain: 0, failed: 1, causeCode: "E_RECIPIENT_SUPPRESSED" })]);
   expect(refused.events).toEqual([]);
   expect(await (await classifiedsDatabase()).prepare("SELECT count(*) AS spends FROM classifieds_point_spends").first()).toEqual({ spends: 0 });
   expect(quote.parse((await capability("offerNotices.quote", { adId: "bolo" }, { ...owner, accounts })).value))
@@ -73,7 +73,7 @@ test("a notice that only part of the mail service accepted logs how many failed 
   const sent = await capability("offerNotices.send", { adId: "bolo", idempotencyKey: crypto.randomUUID() }, { ...owner, accounts: confirmed, refusedMail: ["caio@example.test"] });
   expect(sent.value).toEqual({ outcome: "sending", recipients: 2, balance: 10 });
   const notice = sent.logs!.filter(log => log.event === "business_offer_notice");
-  expect(notice).toEqual([expect.objectContaining({ severity: "WARNING", outcome: "partially_sent", businessId: "bolos", candidates: 2, accepted: 1, uncertain: 0, failed: 1, causeCode: "send_failed" })]);
+  expect(notice).toEqual([expect.objectContaining({ severity: "WARNING", outcome: "partially_sent", businessId: "bolos", candidates: 2, accepted: 1, uncertain: 0, failed: 1, causeCode: "E_RECIPIENT_SUPPRESSED" })]);
   expect(JSON.stringify(notice)).not.toContain("@example.test");
 });
 
@@ -197,7 +197,7 @@ test("a referral whose WhatsApp and published Ad never held together earns no pe
   const interleaved = new Proxy(persistence, { get(target, key, receiver) {
     if (key !== "page") return Reflect.get(target, key, receiver);
     return async (...args: Parameters<typeof persistence.page>) => {
-      if (args[0].referredProfilesOf && !edited) {
+      if (args[0].publiclyVisible && !edited) {
         edited = true;
         const edit = await call({ action: "transaction", records: [paes(false), pao("active")] });
         expect(edit.error, edit.message).toBeUndefined();

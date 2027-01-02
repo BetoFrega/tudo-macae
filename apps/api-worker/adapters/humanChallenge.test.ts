@@ -24,6 +24,22 @@ test.each([
   expect(await admit(async () => verdict)).toEqual({ admitted: false, unavailable: [] });
 });
 
+test("logs why it refused, without the token or what siteverify echoes", async () => {
+  const log = vi.spyOn(console, "info").mockImplementation(() => {});
+  const headers = new Headers({ "x-turnstile-token": "token", "x-request-id": "request" });
+  await admit(async () => ({ "success": false, "error-codes": ["timeout-or-duplicate"] }), "/report-content", headers);
+  await admit(async () => ({ success: true, action: "report", hostname: "localhost" }), "/report-content", headers);
+  await admit(vi.fn(), "/report-content", new Headers());
+  const events = log.mock.calls.map(([line]) => JSON.parse(line as string) as Record<string, unknown>);
+  log.mockRestore();
+  expect(events).toMatchObject([
+    { event: "human_challenge.refused", outcome: "refused", route: "/report-content", reason: "rejected", errorCodes: ["timeout-or-duplicate"], correlationId: "request" },
+    { reason: "hostname", errorCodes: [] },
+    { reason: "missing_token" },
+  ]);
+  expect(JSON.stringify(events)).not.toMatch(/localhost|secret|"token"/);
+});
+
 test("refuses a missing or oversized token without asking the verifier", async () => {
   const verify = vi.fn<HumanChallengeVerifier>();
   expect((await admit(verify, "/sign-in/email", new Headers())).admitted).toBe(false);

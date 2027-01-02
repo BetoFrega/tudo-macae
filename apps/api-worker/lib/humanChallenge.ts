@@ -1,3 +1,5 @@
+import { eventOrigin } from "./eventOrigin";
+
 const humanChallengeHeader = "x-turnstile-token";
 
 const maximumTokenLength = 2048;
@@ -61,7 +63,7 @@ export class HumanChallengeVerificationUnavailable extends Error {
   }
 }
 
-export type HumanChallengeVerdict = { success: boolean; action?: string; hostname?: string };
+export type HumanChallengeVerdict = { "success": boolean; "action"?: string; "hostname"?: string; "error-codes"?: string[] };
 /** Judges a token with the provider; throws HumanChallengeVerificationUnavailable when it cannot. */
 export type HumanChallengeVerifier = (secret: string, token: string) => Promise<HumanChallengeVerdict>;
 
@@ -70,31 +72,47 @@ function presentedToken(headers: Headers) {
   return token && token.length <= maximumTokenLength ? token : undefined;
 }
 
+type RefusalEnv = Pick<HumanChallengeEnv, "WORKERS_ENVIRONMENT" | "CF_VERSION_METADATA">;
+
+/** Without this event a broken widget shows only as missing submissions. Never the token, the person or the values siteverify echoes back. */
+function logRefusal(env: RefusalEnv, route: string, headers: Headers, reason: string, errorCodes: string[] = []) {
+  console.info(JSON.stringify({ event: "human_challenge.refused", ...eventOrigin(env), outcome: "refused", route, reason, errorCodes, correlationId: headers.get("x-request-id") }));
+}
+
+function mismatch(result: HumanChallengeVerdict, action: string, hostname: string) {
+  if (!result.success) return "rejected";
+  if (result.action !== action) return "action";
+  return result.hostname === hostname ? undefined : "hostname";
+}
+
 /**
  * Admits a challenged path only with a Turnstile token whose action and
  * hostname match. TURNSTILE_ENFORCEMENT=off is the emergency switch; any other value,
  * including absence, enforces, and a missing secret or verifier, or a verifier that
  * cannot decide, refuses. Refusals that block every person, not just bots, go to
  * reportUnavailable. A token solved for another action or host (e.g. localhost, also a
- * widget domain) is an ordinary refusal.
+ * widget domain) is an ordinary refusal, which is logged.
  */
 export async function admitsHumanChallenge(
   path: string,
   headers: Headers,
-  env: Pick<HumanChallengeEnv, "TURNSTILE_ENFORCEMENT" | "TURNSTILE_SECRET" | "PUBLIC_APP_ORIGIN">,
+  env: Pick<HumanChallengeEnv, "TURNSTILE_ENFORCEMENT" | "TURNSTILE_SECRET" | "PUBLIC_APP_ORIGIN"> & RefusalEnv,
   verify: HumanChallengeVerifier | undefined,
   reportUnavailable: (category: HumanChallengeUnavailable, status?: number) => void,
 ) {
   const expectedAction = challengedActions.get(path);
   if (expectedAction === undefined || env.TURNSTILE_ENFORCEMENT === "off") return true;
   const token = presentedToken(headers);
-  if (!token) return false;
+  if (!token) {
+    logRefusal(env, path, headers, "missing_token");
+    return false;
+  }
   try {
     if (!env.TURNSTILE_SECRET || !verify) throw new HumanChallengeVerificationUnavailable("configuration");
     const result = await verify(env.TURNSTILE_SECRET, token);
-    return result.success
-      && result.action === expectedAction
-      && result.hostname === new URL(env.PUBLIC_APP_ORIGIN).hostname;
+    const reason = mismatch(result, expectedAction, new URL(env.PUBLIC_APP_ORIGIN).hostname);
+    if (reason) logRefusal(env, path, headers, reason, result["error-codes"]);
+    return !reason;
   }
   catch (error) {
     if (error instanceof HumanChallengeVerificationUnavailable) reportUnavailable(error.category, error.status);

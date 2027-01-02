@@ -142,8 +142,11 @@ export async function admitReport({ accounts, env, request }: Pick<CapabilityDep
 }
 
 /** The report form passes the same Turnstile check as sign-up, with an action of its own. */
-const humanReporter = ({ env, verifyHumanChallenge, reportHumanChallengeUnavailable }: CapabilityDependencies) => (token: string | undefined) =>
-  admitsHumanChallenge("/report-content", new Headers(token ? { "x-turnstile-token": token } : {}), env, verifyHumanChallenge, (category, status) => reportHumanChallengeUnavailable?.(category, status));
+const humanReporter = ({ env, request, verifyHumanChallenge, reportHumanChallengeUnavailable }: CapabilityDependencies) => (token: string | undefined) => {
+  const headers = new Headers({ "x-request-id": request.headers.get("x-request-id") ?? "" });
+  if (token) headers.set("x-turnstile-token", token);
+  return admitsHumanChallenge("/report-content", headers, env, verifyHumanChallenge, (category, status) => reportHumanChallengeUnavailable?.(category, status));
+};
 
 /** A type decided after the response changes the taxonomy and the page, so the search index is rebuilt. */
 function automaticBusinessTypes(env: Env, dependencies: CapabilityDependencies, correlationId: string | null): AutomaticBusinessTypes | undefined {

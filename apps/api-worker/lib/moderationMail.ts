@@ -26,7 +26,11 @@ function ownerMail(notice: OwnerNotice, to: string, publicOrigin: string): Busin
       notice.kind === "ad" ? `Ocultamos ${what}. Ele não aparece mais para quem visita o site.` : `Ocultamos ${what} e os anúncios dele. Eles não aparecem mais para quem visita o site.`,
       ...why, "Você ainda pode ver e editar tudo na sua conta. A publicação só volta quando a nossa equipe liberar.", contest] },
     kept: { title: `Mantivemos ${what} oculto no Tudo Macaé`, lines: [`Analisamos seu pedido de revisão e mantivemos ${what} oculto.`, ...why, contest] },
-    confirmed: { title: `Mantivemos ${what} oculto no Tudo Macaé`, lines: [`Nossa equipe analisou ${what} e decidiu manter a ocultação.`, ...why, contest] },
+    photos_removed: { title: `Retiramos fotos d${what} no Tudo Macaé`, lines: [
+      `Retiramos do site uma ou mais fotos d${what}. O texto e o contato continuam publicados.`, ...why,
+      `Se você não concorda, peça a revisão escrevendo para ${contestAddress}.`] },
+    photos_restored: { title: `Devolvemos fotos d${what} no Tudo Macaé`, lines: [
+      `Devolvemos ao site uma ou mais fotos d${what}.`, `Motivo: ${notice.reason}`, `Veja na sua conta: ${url}`] },
     restored: restoredMail(what, notice, url),
     deleted: { title: `Excluímos ${what} do Tudo Macaé`, lines: [
       notice.kind === "ad" ? `Excluímos ${what}. Essa exclusão é definitiva.` : `Excluímos ${what} e os anúncios dele. Essa exclusão é definitiva.`,

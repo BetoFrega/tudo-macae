@@ -19,6 +19,8 @@ function Report({ report, readAt }: { report: OpenReportGroup["reports"][number]
         </p>
       )}
       <p className="whitespace-pre-line">{report.text}</p>
+      {report.marked.length > 0 && <p className="text-sm">{report.marked.length === 1 ? "1 foto marcada" : `${report.marked.length} fotos marcadas`}</p>}
+      {report.removesAt !== undefined && <p className="font-medium">{`Sem decisão, saem do site sozinhas depois de ${formatSaoPauloDateTime(report.removesAt)}`}</p>}
       <p className="text-sm text-muted-foreground">
         {`${report.reporter ? [report.reporter.name, report.reporter.email].filter(Boolean).join(", ") : "Sem identificação"} · ${formatElapsedTime(report.createdAt, readAt)}`}
       </p>
@@ -31,7 +33,7 @@ function ChildSafetySteps() {
     <div className="space-y-2 rounded-md bg-muted px-3 py-2">
       <p className="font-medium">Se houver sinal de exploração ou abuso:</p>
       <ol className="list-decimal space-y-1 pl-5">
-        <li>Oculte o conteúdo e marque “Não avisar o dono”. Se ele já saiu do site por precaução, a opção está na decisão abaixo.</li>
+        <li>Oculte o conteúdo e marque “Não avisar o dono”.</li>
         <li>Não copie, baixe nem envie o material a ninguém.</li>
         <li>
           Comunique a Polícia Federal pelo serviço Comunica PF, em
@@ -84,14 +86,11 @@ export function OpenReportList({ groups, readAt }: { groups: OpenReportGroup[]; 
               </Button>
             )}
             <CloseReportsForm
-              // New reports or another state change what the decision covers.
-              key={`${group.state}:${group.reports.length}`}
-              kind={group.kind}
-              id={group.id}
+              // New reports, another state or a photo that left change what the decision covers.
+              key={`${group.state}:${group.reports.length}:${group.withheld.length}`}
+              group={group}
               title={title}
-              state={group.state}
-              preventive={group.preventive}
-              reports={group.reports.map(report => report.id)}
+              marked={[...new Set(group.reports.flatMap(report => report.marked))]}
               answers={group.reports.some(report => report.reporter)}
             />
           </li>

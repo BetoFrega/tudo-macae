@@ -31,8 +31,8 @@ export interface RecordQuery {
   id?: string;
   /** Ads neither hidden by an administrator nor under a hidden Negócio. */
   publiclyVisible?: true;
-  /** Ads by their own hide, whether or not their Negócio is hidden: those without one, or those that a report hid as a precaution. */
-  ownHide?: "none" | "precaution";
+  /** Ads without a hide of their own, whether or not their Negócio is hidden. */
+  withoutOwnHide?: true;
   /** Ads with a body of only `createdAt` and the `path` of each uploaded photo, so that no text takes the room of a photo. */
   photosOnly?: true;
   /** Audits of moderation, claim reviews and deletions; every other audit stays out. */
@@ -41,8 +41,6 @@ export interface RecordQuery {
   auditedContent?: { kind: "business" | "ad"; id: string };
   /** Decisions that put hidden content back on the site at this time or later. */
   restoredSince?: number;
-  /** Intimate-content reports of this account that an administrator closed keeping the content on the site. */
-  keptIntimateReportsOf?: string;
   /** Content reports without a decision. */
   openReports?: true;
   normalizedTitle?: string;

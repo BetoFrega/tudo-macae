@@ -13,6 +13,7 @@ export const adSchema = z.looseObject({
   /** Present while the ad's profile is in the trash: the status a restore returns it to. The ad itself stays paused. */
   trashRestoreStatus: z.enum(["active", "paused"]).optional(),
   moderation: moderationSchema.optional(),
+  withheldPhotos: z.array(z.string()).optional(),
   images: z.array(z.looseObject({ id: z.string(), path: z.string(), order: z.number(), title: z.string().optional(), description: z.string().optional(), pending: z.boolean().optional() })).default([]),
   pendingImageCleanupPaths: z.array(z.string()).optional(), pendingImageCleanupClaims: z.array(z.string()).optional(),
   pendingImageUploadReservations: z.array(z.object({ path: z.string(), expiresAt: z.number().optional() })).optional(),

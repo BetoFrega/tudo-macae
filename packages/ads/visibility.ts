@@ -17,8 +17,10 @@ export function canDiscoverAd(record: { publicationState?: string; status: strin
   return hasCompletedPublication(record) && record.status === "active" && !record.deleting && record.moderation === undefined && record.testFixture !== true;
 }
 
-export function visibleAdImages(images: unknown): AdImage[] {
-  return Array.isArray(images) ? images.filter((image: AdImage) => image.pending !== true) : [];
+/** `withheld` lists, by path, the photos that a report or an administrator took off the site. */
+export function visibleAdImages(images: unknown, withheld?: unknown): AdImage[] {
+  const off = Array.isArray(withheld) ? withheld : [];
+  return Array.isArray(images) ? images.filter((image: AdImage) => image.pending !== true && !off.includes(image.path)) : [];
 }
 
 /** Construction for the domain seam probe; callers import the functions directly. */

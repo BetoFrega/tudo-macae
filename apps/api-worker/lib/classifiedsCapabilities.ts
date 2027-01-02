@@ -87,7 +87,7 @@ export function createClassifiedsCapabilities(dependencies: {
   const moderationReleased = decidedOnce(dependencies.moderationReleased);
   const notifyModeration = createModerationNotifier({ ...dependencies, now });
   const moderation = createClassifiedsModeration({ ...dependencies, moderationReleased, now, notify: notifyModeration });
-  const contentReports = createClassifiedsContentReports({ ...dependencies, moderationReleased, now, hide: moderation.hide, notifyOwner: notifyModeration });
+  const contentReports = createClassifiedsContentReports({ ...dependencies, moderationReleased, now, notifyOwner: notifyModeration });
   const taxonomy = createClassifiedsCategoryStores({ persistence, actorId: actor?.uid ?? "", now, newId });
   const management = createCategoryManagement({ store: taxonomy.management, slugify, isSupportedIcon: name => icons.has(name) });
   const catalog = createCategoryCatalog(taxonomy.catalog);

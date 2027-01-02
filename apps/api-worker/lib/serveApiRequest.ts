@@ -110,7 +110,7 @@ function serveTrpc(request: Request, env: Env, dependencies: RequestDependencies
         ...(dependencies.editorialImagePurge ? { purge: dependencies.editorialImagePurge(env) } : {}),
         context: { environment: env.WORKERS_ENVIRONMENT, release: env.CF_VERSION_METADATA?.id ?? "unknown" } }),
       classifieds: () => classifiedsContext({ request, env, accounts: dependencies.authenticationDatabase, persistence: dependencies.classifiedsPersistence?.(env), database: dependencies.classifiedsDatabase?.(env), photoUrl: dependencies.classifiedsPhotoUrl, offeringFlag: dependencies.classifiedsOfferingFlag?.(env), photos: dependencies.classifiedsPhotos?.(env), purgeCachedPhotos: dependencies.classifiedsCachedPhotoPurge?.(env), waitUntil: dependencies.waitUntil, recordOfferEvent: dependencies.offerEvents?.(env), canonicalCache: colocationCache(), searchChanges: dependencies.siteSearchChanges?.(env), session: () => auth.api.getSession({ headers: request.headers }),
-        sendMail: claimMailSender(env, dependencies) }),
+        sendMail: claimMailSender(env, dependencies), verifyHumanChallenge: dependencies.verifyHumanChallenge, reportHumanChallengeUnavailable: dependencies.reportHumanChallengeUnavailable }),
       supportInbox: () => releasedSupportInbox(env, { accounts: dependencies.authenticationDatabase, correlationId: request.headers.get("x-request-id"), sendMail: claimMailSender(env, dependencies), waitUntil: dependencies.waitUntil, whatsappRequest: dependencies.whatsappRequest }),
       sendMail: (mail, delivery) =>
         dependencies.sendMail

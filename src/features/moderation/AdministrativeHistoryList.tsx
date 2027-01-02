@@ -12,6 +12,8 @@ const operations: Record<Exclude<AdministrativeOperation, "roles_changed">, stri
   delete_ad: "Excluiu o anúncio",
   delete_profile: "Excluiu o perfil",
   close_reports: "Decidiu denúncias sobre",
+  hide_photos: "Retirou fotos de",
+  restore_photos: "Devolveu fotos de",
   claim_approved: "Aprovou o pedido para assumir",
   claim_rejected: "Recusou o pedido para assumir",
 };

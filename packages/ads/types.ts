@@ -14,8 +14,6 @@ export interface ModerationHide {
   reason: string;
   /** The law forbids telling the owner, so owner reads omit this whole object. */
   noticeWithheld?: true | undefined;
-  /** Hidden by a report, before any administrator decided. */
-  preventive?: true | undefined;
   review?: ModerationReviewRequest | undefined;
   /** Set with the hide and removed once the image CDN holds none of its photos; until then a direct address may still open one. */
   photoPurge?: { startedAt: number; failed?: true | undefined } | undefined;

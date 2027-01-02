@@ -15,7 +15,7 @@ import { createHostedMediaBytes } from "./lib/storage/editorialMediaBytes";
 import { createSupplySnapshotExport } from "@tudomacae/advertiser-identity/supplySnapshot";
 import { createClassifiedsSupplySnapshotStore } from "./lib/db/classifiedsSupplySnapshot";
 import { createR2SupplySnapshotDestination } from "./lib/storage/classifiedsSupplySnapshots";
-import { readAdministratorEmails, readInternalAccountIds } from "./lib/db/identityAccounts";
+import { readAccountNames, readAdministratorEmails, readInternalAccountIds } from "./lib/db/identityAccounts";
 import { createAdministratorDigest } from "@tudomacae/advertiser-identity/administratorDigest";
 import { createClassifiedsAdministratorDigestStore } from "./lib/db/classifiedsAdministratorDigest";
 import { administratorDigestMail } from "./lib/administratorDigestMail";
@@ -23,6 +23,10 @@ import { createClassifiedsBusinessClaimReminders } from "./lib/classifiedsBusine
 import { createD1RequestUsage, type D1RequestUsage } from "./lib/d1RequestUsage";
 import { eventOrigin } from "./lib/eventOrigin";
 import { offeringCatalogFlag } from "./lib/offeringCatalogRelease";
+import { createRoleChangeHistory } from "./lib/db/roles";
+import type { BusinessClaimMail } from "./lib/businessClaimMail";
+import { removeDueReportedPhotos } from "./lib/classifiedsContentReports";
+import { createModerationNotifier } from "./lib/classifiedsModeration";
 
 /** Media over the editorial D1 and Hosted Images; absent until the deployment binds EDITORIAL_DB. */
 function createProductionEditorialMedia(env: Env, send: typeof fetch, d1Usage: D1RequestUsage): EditorialMediaService | undefined {
@@ -75,6 +79,16 @@ export function createProductionClassifiedsDependencies(env: Env & { PUBLIC_IMAG
       internalAccounts: () => readInternalAccountIds(env.AUTHENTICATION_DB),
       send: (to, digest) => env.EMAIL.send({ ...administratorDigestMail(to, digest, env.PUBLIC_APP_ORIGIN), from: env.EMAIL_FROM }).then(() => undefined),
     }),
+    reportedPhotoRemoval: () => {
+      const dependencies = {
+        persistence: persistence(), now: Date.now, offeringFlag: offeringCatalogFlag(env.FLAGS),
+        correlationId: crypto.randomUUID(), environment: env.WORKERS_ENVIRONMENT, release: env.CF_VERSION_METADATA?.id,
+        publicOrigin: env.PUBLIC_APP_ORIGIN, sendMail: (mail: BusinessClaimMail) => env.EMAIL.send({ ...mail, from: env.EMAIL_FROM }).then(() => undefined),
+        moderationAccounts: { find: (ids: string[]) => readAccountNames(env.AUTHENTICATION_DB, ids), roleChanges: createRoleChangeHistory(env.AUTHENTICATION_DB) },
+        purgeCachedPhotos: createCachedPhotoPurge({ adapter: imagePurge(), classifiedsOrigin: env.API_ORIGIN, wait }),
+      };
+      return removeDueReportedPhotos({ ...dependencies, notifyOwner: createModerationNotifier(dependencies) });
+    },
     classifiedsBusinessClaimReminders: (_, now) => createClassifiedsBusinessClaimReminders({
       persistence: persistence(), now, publicOrigin: env.PUBLIC_APP_ORIGIN,
       administratorEmails: () => readAdministratorEmails(env.AUTHENTICATION_DB),

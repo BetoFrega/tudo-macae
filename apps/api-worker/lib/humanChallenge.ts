@@ -7,6 +7,8 @@ const challengedActions = new Map([
   ["/sign-up/email", "signup"],
   ["/sign-in/email", "login"],
   ["/request-password-reset", "password-reset"],
+  // Not an authentication route: the report form checks the same way.
+  ["/report-content", "report"],
 ]);
 
 export type HumanChallengeEnv = Env & {
@@ -69,7 +71,7 @@ function presentedToken(headers: Headers) {
 }
 
 /**
- * Admits a challenged authentication path only with a Turnstile token whose action and
+ * Admits a challenged path only with a Turnstile token whose action and
  * hostname match. TURNSTILE_ENFORCEMENT=off is the emergency switch; any other value,
  * including absence, enforces, and a missing secret or verifier, or a verifier that
  * cannot decide, refuses. Refusals that block every person, not just bots, go to

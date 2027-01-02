@@ -5,7 +5,6 @@ import { identifier, type D1Statements } from "./classifiedsD1Statements";
 export type Filter = { where: string[]; bindings: (string | number)[] };
 
 const withoutOwnHide = "json_type(body, '$.moderation') IS NULL";
-const ownHides = { none: withoutOwnHide, precaution: "json_type(body, '$.moderation.preventive') = 'true'" };
 /** INDEXED BY fails the statement instead of silently scanning every profile. */
 export const publiclyVisibleAd = `${withoutOwnHide} AND (profile_id IS NULL OR profile_id NOT IN (
   SELECT id FROM classifieds_records INDEXED BY classifieds_hidden_profile WHERE kind = 'profile' AND json_type(body, '$.moderation') IS NOT NULL
@@ -22,7 +21,7 @@ const administrativeHistory = `json_type(body, '$.createdAt') IS NOT NULL AND (n
   AND coalesce(json_extract(body, '$.actorId'), '') <> '${syntheticJourneyActorId}'`;
 
 function addVisibilityFilters(filter: Filter, query: RecordQuery) {
-  if (query.id !== undefined || query.publiclyVisible || query.ownHide) {
+  if (query.id !== undefined || query.publiclyVisible || query.withoutOwnHide) {
     if (query.kind !== "ad") throw new TypeError("Filtro de anúncio inválido.");
   }
   if (query.id !== undefined) {
@@ -30,7 +29,7 @@ function addVisibilityFilters(filter: Filter, query: RecordQuery) {
     filter.bindings.push(identifier(query.id));
   }
   if (query.publiclyVisible) filter.where.push(publiclyVisibleAd);
-  if (query.ownHide) filter.where.push(ownHides[query.ownHide]);
+  if (query.withoutOwnHide) filter.where.push(withoutOwnHide);
 }
 
 function assertPhotosOnly({ photosOnly, kind, advertiserOwnerId }: RecordQuery) {
@@ -43,19 +42,15 @@ function addHistoryFilter(filter: Filter, query: RecordQuery) {
   filter.where.push(administrativeHistory);
 }
 
-function addAuditFilters(filter: Filter, { kind, namespace, auditedContent, openReports, keptIntimateReportsOf, restoredSince }: RecordQuery) {
+function addAuditFilters(filter: Filter, { kind, namespace, auditedContent, openReports, restoredSince }: RecordQuery) {
   const before = filter.where.length;
   if (openReports) filter.where.push("json_type(body, '$.closed') IS NULL");
   if (auditedContent) {
     filter.where.push("json_extract(body, '$.targetKind') = ? AND json_extract(body, '$.targetId') = ?");
     filter.bindings.push(auditedContent.kind, identifier(auditedContent.id));
   }
-  if (keptIntimateReportsOf !== undefined) {
-    filter.where.push("json_extract(body, '$.category') = 'intimate' AND json_extract(body, '$.closed.outcome') = 'kept' AND json_extract(body, '$.reporter.accountId') = ?");
-    filter.bindings.push(keptIntimateReportsOf);
-  }
   if (restoredSince !== undefined) {
-    filter.where.push("json_extract(body, '$.operation') = 'restore' AND json_extract(body, '$.createdAt') >= ?");
+    filter.where.push("json_extract(body, '$.operation') IN ('restore', 'restore_photos') AND json_extract(body, '$.createdAt') >= ?");
     filter.bindings.push(restoredSince);
   }
   if (filter.where.length > before && (kind !== "audit" || namespace === undefined)) throw new TypeError("Filtro de auditoria inválido.");

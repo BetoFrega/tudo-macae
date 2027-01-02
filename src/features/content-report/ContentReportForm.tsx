@@ -1,9 +1,8 @@
 "use client";
 
 import { unstable_rethrow } from "next/navigation";
-import { startTransition, useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { reportTextLimit } from "@tudomacae/advertiser-identity/contentReport";
-import { reportCategories } from "@tudomacae/advertiser-identity/reportCategories";
 import type { ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
 import { Button } from "@tudomacae/react-primitives/button";
 import { Input } from "@tudomacae/react-primitives/input";
@@ -11,10 +10,10 @@ import { Label } from "@tudomacae/react-primitives/label";
 import { Textarea } from "@tudomacae/react-primitives/textarea";
 import { submitAnonymousReport, submitIdentifiedReport } from "./actions";
 import { CategoryGuidance, CategoryOptions, ModeOptions, ReportAccountStep, type ReportAccount } from "./ContentReportFields";
-import { keepReportDraft, takeReportDraft, type ReportAnswers } from "./reportDraft";
-
-type Field = "category" | "mode" | "name" | "text";
-const messages: Record<Field, string> = { category: "Escolha o que aconteceu.", mode: "Escolha como enviar.", name: "Informe seu nome.", text: "Conte o que aconteceu." };
+import { PhotoChoices } from "./PhotoChoices";
+import { keepReportDraft, missingField, missingMessages, type ReportField } from "./reportDraft";
+import { useReportAnswers } from "./useReportAnswers";
+import { useReportChallenge } from "./useReportChallenge";
 
 function FieldError({ id, message }: { id: string; message: string | undefined }) {
   return message ? <p id={id} role="alert" className="text-sm text-destructive">{message}</p> : null;
@@ -55,38 +54,26 @@ function TextField({ id, value, error, onChange, ownership }: TextInputProps & {
   );
 }
 
-function missingField({ category, mode, name, text }: ReportAnswers): Field | undefined {
-  if (!category) return "category";
-  if (!mode) return "mode";
-  if (mode === "identified" && !name.trim()) return "name";
-  return text.trim() ? undefined : "text";
+function ReportedPhotos({ id, photos, chosen, error, onChange }: { id: string; photos: string[]; chosen: string[]; error: string | undefined; onChange: (chosen: string[]) => void }) {
+  if (photos.length === 0) return null;
+  return (
+    <div className="space-y-2">
+      <PhotoChoices legend="Quais fotos?" action="Marcar" photos={photos} chosen={chosen} onChange={onChange} />
+      <FieldError id={id} message={error} />
+    </div>
+  );
 }
 
-export function ContentReportForm({ kind, id, account }: { kind: ModerationTargetKind; id: string; account: ReportAccount | null }) {
+export function ContentReportForm({ kind, id, account, photos: uploaded }: { kind: ModerationTargetKind; id: string; account: ReportAccount | null; photos: string[] }) {
   const fieldId = useId();
-  const [given, setAnswers] = useState<ReportAnswers>({ category: undefined, mode: undefined, name: "", text: "" });
-  const ownership = given.category !== undefined && reportCategories[given.category].ownership === true;
-  // The choice made for another reason waits, in case the person goes back to it.
-  const answers: ReportAnswers = ownership ? { ...given, mode: "identified" } : given;
+  const { answers, ownership, photos, invalid, setInvalid, answer } = useReportAnswers(kind, id, uploaded);
   const { category, mode, name, text } = answers;
-  const [invalid, setInvalid] = useState<Field>();
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
   const attempt = useRef<{ id: string; report: string }>(undefined);
   const form = useRef<HTMLFormElement>(null);
+  const challenge = useReportChallenge();
   const blocked = mode === "identified" && account?.emailVerified !== true;
-
-  // The server cannot see the draft, so it returns after the first render.
-  useEffect(() => {
-    const draft = takeReportDraft(kind, id);
-    if (draft) startTransition(() => setAnswers(draft));
-  }, [kind, id]);
-
-  /** A corrected answer takes its message away. */
-  const answer = <Name extends Field>(field: Name) => (value: ReportAnswers[Name]) => {
-    setAnswers(current => ({ ...current, [field]: value }));
-    setInvalid(current => (current === field ? undefined : current));
-  };
 
   /** The same answers repeat their submission, which the server stores once; corrected answers are another report. */
   function submissionIdOf(report: object) {
@@ -96,7 +83,7 @@ export function ContentReportForm({ kind, id, account }: { kind: ModerationTarge
   }
 
   async function send() {
-    const missing = missingField(answers);
+    const missing = missingField(answers, uploaded);
     setInvalid(missing);
     setError("");
     if (missing) {
@@ -104,7 +91,7 @@ export function ContentReportForm({ kind, id, account }: { kind: ModerationTarge
       return;
     }
     setSending(true);
-    const report = { submissionId: submissionIdOf(answers), kind, id, category, text };
+    const report = { submissionId: submissionIdOf(answers), kind, id, category, text, photos, challengeToken: challenge.token };
     // The router keeps this page, so whoever comes back after sending finds the button ready again.
     const result = await (mode === "identified" ? submitIdentifiedReport({ ...report, name }) : submitAnonymousReport(report))
       .catch((failure: unknown) => {
@@ -115,10 +102,11 @@ export function ContentReportForm({ kind, id, account }: { kind: ModerationTarge
     // A report that was accepted leaves for the confirmation page and returns nothing.
     if (!result || result.success) return;
     setError(result.error);
+    challenge.renew();
   }
 
-  const errorOf = (field: Field) => (invalid === field ? messages[field] : undefined);
-  const described = (field: Field) => (invalid === field ? `${fieldId}-${field}-error` : undefined);
+  const errorOf = (field: ReportField) => (invalid === field ? missingMessages[field] : undefined);
+  const described = (field: ReportField) => (invalid === field ? `${fieldId}-${field}-error` : undefined);
 
   return (
     <form
@@ -133,6 +121,7 @@ export function ContentReportForm({ kind, id, account }: { kind: ModerationTarge
       <CategoryOptions kind={kind} value={category} onChange={answer("category")} describedBy={described("category")} />
       <FieldError id={`${fieldId}-category-error`} message={errorOf("category")} />
       <CategoryGuidance category={category} />
+      {category === "intimate" && <ReportedPhotos id={`${fieldId}-photos-error`} photos={uploaded} chosen={photos} error={errorOf("photos")} onChange={answer("photos")} />}
       {!ownership && <ModeOptions value={mode} onChange={answer("mode")} describedBy={described("mode")} />}
       <FieldError id={`${fieldId}-mode-error`} message={errorOf("mode")} />
       {blocked
@@ -141,8 +130,9 @@ export function ContentReportForm({ kind, id, account }: { kind: ModerationTarge
             <>
               {mode === "identified" && <NameField id={`${fieldId}-name`} value={name} error={errorOf("name")} onChange={answer("name")} />}
               <TextField ownership={ownership} id={`${fieldId}-text`} value={text} error={errorOf("text")} onChange={answer("text")} />
+              {challenge.widget}
               {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-              <Button type="submit" wrap className="min-h-11" disabled={sending}>{sending ? "Enviando…" : "Enviar denúncia"}</Button>
+              <Button type="submit" wrap className="min-h-11" disabled={sending || challenge.pending}>{sending ? "Enviando…" : "Enviar denúncia"}</Button>
             </>
           )}
     </form>

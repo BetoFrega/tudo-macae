@@ -37,7 +37,7 @@ function linkUpload(tx: PhotoTransaction, owner: PhotoOwner, record: PhotoRecord
   return result;
 }
 function publiclyVisible(owner: PhotoOwner | null, record: PhotoRecord, path: string) {
-  return !owner?.hidden && published(owner, record, path);
+  return !owner?.hidden && !owner?.withheld?.includes(path) && published(owner, record, path);
 }
 function published(owner: PhotoOwner | null, record: PhotoRecord, path: string) {
   if (record.ownerKind !== "ad") return true;

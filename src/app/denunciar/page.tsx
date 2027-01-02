@@ -12,6 +12,7 @@ import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser
 import { ContentReportForm } from "@/features/content-report/ContentReportForm";
 import { contentReportsVisible } from "@/integrations/advertiser-identity/contentReportVisibility";
 import { getBusinessUseCase } from "@/packages/classifieds-api";
+import { contentReports } from "@/packages/classifieds-api/contentReports";
 
 export const metadata: Metadata = { title: "Denunciar | Tudo Macaé", robots: { index: false, follow: false } };
 
@@ -39,6 +40,7 @@ async function ReportContent({ searchParams }: ReportPageProps) {
   await connection();
   if (!await contentReportsVisible()) notFound();
   const [content, user] = await Promise.all([searchParams.then(reportedContent), getCurrentUser()]);
+  const photos = await contentReports.listPhotos({ kind: content.kind, id: content.id });
   return (
     <main className="
       container mx-auto max-w-2xl px-4 py-8
@@ -62,7 +64,7 @@ async function ReportContent({ searchParams }: ReportPageProps) {
       <p className="mt-4 text-lg/8 text-muted-foreground">
         Nossa equipe analisa cada denúncia. Quem publicou o conteúdo não recebe seu nome, seu contato nem o seu texto.
       </p>
-      <ContentReportForm kind={content.kind} id={content.id} account={user ? { emailVerified: user.emailVerified === true } : null} />
+      <ContentReportForm kind={content.kind} id={content.id} account={user ? { emailVerified: user.emailVerified === true } : null} photos={photos} />
     </main>
   );
 }

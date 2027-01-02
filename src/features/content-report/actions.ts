@@ -3,11 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { forbidden, redirect, unauthorized } from "next/navigation";
 import { anonymousReportSchema, closeReportsSchema, identifiedReportSchema } from "@tudomacae/advertiser-identity/contentReport";
-import { ModerationError, type ModerationResult } from "@tudomacae/advertiser-identity/moderation";
+import { restorePhotosSchema } from "@tudomacae/advertiser-identity/contentReportPhotos";
+import { ModerationError } from "@tudomacae/advertiser-identity/moderation";
+import { z } from "zod";
 import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import type { ModerationOutcome } from "@/features/moderation/moderationOutcome";
-import { refreshPublicPages } from "@/features/moderation/refreshPublicPages";
 import { operationalContext } from "@/lib/operationalContext";
 import { contentReports } from "@/packages/classifieds-api/contentReports";
 
@@ -28,8 +29,11 @@ async function run<Result>(operation: string, execute: () => Promise<Result>, af
   }
 }
 
+const challengeOf = (input: unknown) => challenged.safeParse(input).data?.challengeToken;
+const challenged = z.object({ challengeToken: z.string().max(2048).optional() });
+
 /** The reported page may be gone already, so the confirmation has an address of its own. */
-function confirm(outcome: ModerationOutcome, mode: "anonima" | "identificada" | "identificada-no-ar") {
+function confirm(outcome: ModerationOutcome, mode: "anonima" | "identificada" | "identificada-fotos" | "identificada-julgadas") {
   if (outcome.success) redirect(`/denunciar/enviada?forma=${mode}`);
   return outcome;
 }
@@ -37,27 +41,38 @@ function confirm(outcome: ModerationOutcome, mode: "anonima" | "identificada" | 
 export async function submitAnonymousReport(input: unknown): Promise<ModerationOutcome> {
   const value = anonymousReportSchema.safeParse(input);
   if (!value.success) return { success: false, error: value.error.issues[0]!.message };
-  return confirm(await run("submit_anonymous", () => contentReports.submitAnonymous(value.data), () => undefined), "anonima");
+  const report = { ...value.data, challengeToken: challengeOf(input) };
+  return confirm(await run("submit_anonymous", () => contentReports.submitAnonymous(report), () => undefined), "anonima");
 }
 
 export async function submitIdentifiedReport(input: unknown): Promise<ModerationOutcome> {
   if (!await getCurrentUser()) return unauthorized();
   const value = identifiedReportSchema.safeParse(input);
   if (!value.success) return { success: false, error: value.error.issues[0]!.message };
-  let hidden: ModerationResult | null = null;
-  const outcome = await run("submit_identified", () => contentReports.submitIdentified(value.data), (result) => {
-    hidden = result.hidden;
-    if (hidden) refreshPublicPages(hidden);
+  let scheduled = false;
+  const report = { ...value.data, challengeToken: challengeOf(input) };
+  const outcome = await run("submit_identified", () => contentReports.submitIdentified(report), (result) => {
+    scheduled = result.scheduled;
   });
-  // The form promised that an intimate image leaves at once, so the person must hear when it did not.
-  return confirm(outcome, value.data.category === "intimate" && !hidden ? "identificada-no-ar" : "identificada");
+  // The form promised that marked photos leave in time, so the person must hear when an earlier decision keeps them.
+  const judged = value.data.category === "intimate" && value.data.photos.length > 0;
+  return confirm(outcome, scheduled ? "identificada-fotos" : judged ? "identificada-julgadas" : "identificada");
 }
 
-export async function closeReports(input: unknown): Promise<ModerationOutcome> {
+async function administering<Value>(schema: z.ZodType<Value>, input: unknown, operation: string, execute: (value: Value) => Promise<unknown>): Promise<ModerationOutcome> {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
   if (!user.isAdmin) return forbidden();
-  const value = closeReportsSchema.safeParse(input);
+  const value = schema.safeParse(input);
   if (!value.success) return { success: false, error: value.error.issues[0]!.message };
-  return run("close", () => contentReports.close(value.data), () => revalidatePath("/admin", "layout"));
+  // A photo leaves or returns on the page of its Anúncio, its Negócio and every listing that shows it; these decisions are rare enough to refresh all of them.
+  return run(operation, () => execute(value.data), () => revalidatePath("/", "layout"));
+}
+
+export async function closeReports(input: unknown) {
+  return administering(closeReportsSchema, input, "close", contentReports.close);
+}
+
+export async function restorePhotos(input: unknown) {
+  return administering(restorePhotosSchema, input, "restore_photos", contentReports.restorePhotos);
 }

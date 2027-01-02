@@ -6,6 +6,7 @@ import { contestAddress } from "./moderationMail";
 const nounOf = (notice: ContentReportNotice) => `${notice.kind === "ad" ? "o anúncio" : "o negócio"} “${notice.title.trim() || "sem título"}”`;
 const outcomes: Record<ReportOutcome, (what: string) => string> = {
   kept: what => `Analisamos sua denúncia sobre ${what} e decidimos manter o conteúdo no site.`,
+  photos: what => `Analisamos sua denúncia sobre ${what} e retiramos fotos do site. O restante continua publicado.`,
   hidden: what => `Analisamos sua denúncia sobre ${what} e ocultamos o conteúdo do site.`,
   removed: what => `Analisamos sua denúncia sobre ${what}. O conteúdo não está mais no site.`,
 };
@@ -14,11 +15,11 @@ function content(notice: ContentReportNotice, publicOrigin: string): { title: st
   const what = nounOf(notice);
   if (notice.event === "urgent") return { title: `Denúncia urgente no Tudo Macaé: ${reportCategories[notice.category].label}`, lines: [
     `Chegou uma denúncia sobre ${what}.`,
-    ...(notice.hidden ? ["O conteúdo já saiu do site até você decidir."] : []),
-    ...(notice.hideFailed ? ["O conteúdo continua no site, porque a ocultação automática falhou. Confira agora."] : []),
+    ...(notice.scheduled ? ["As fotos marcadas saem do site sozinhas em 1h45, se ninguém decidir antes."] : []),
     `Leia e decida: ${new URL("/admin/denuncias", publicOrigin).href}`] };
   if (notice.event === "received") return { title: "Recebemos sua denúncia no Tudo Macaé", lines: [
-    `Recebemos sua denúncia sobre ${what}.`, "Nossa equipe vai analisar. Você recebe a decisão neste e-mail.", "Quem publicou o conteúdo não recebe seu nome, seu contato nem o seu texto."] };
+    `Recebemos sua denúncia sobre ${what}.`, "Nossa equipe vai analisar. Você recebe a decisão neste e-mail.",
+    ...(notice.scheduled ? ["As fotos que você marcou saem do site em até 2 horas, mesmo antes da decisão."] : []), "Quem publicou o conteúdo não recebe seu nome, seu contato nem o seu texto."] };
   return { title: "Decidimos sobre sua denúncia no Tudo Macaé", lines: [
     outcomes[notice.outcome](what), `Motivo: ${notice.reason}`, `Se você não concorda, escreva para ${contestAddress}.`] };
 }

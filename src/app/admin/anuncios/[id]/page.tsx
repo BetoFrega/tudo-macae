@@ -9,10 +9,12 @@ import { formatSaoPauloDate } from "@tudomacae/civil-time";
 import { Button } from "@tudomacae/react-primitives/button";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
 import { DeleteAdButton } from "@/features/ads/components/DeleteAdButton";
+import { WithheldPhotos } from "@/features/content-report/WithheldPhotos";
 import { ModerationPanel } from "@/features/moderation/ModerationPanel";
 import { contentModerationVisible } from "@/integrations/advertiser-identity/contentModerationVisibility";
 import { verifyAdOwnershipUseCase } from "@/integrations/ads/use-cases/verifyAdOwnershipUseCase";
 import { getAdvertiserProfileUseCase } from "@/packages/classifieds-api";
+import { contentReports } from "@/packages/classifieds-api/contentReports";
 
 export const metadata: Metadata = { title: "Moderar anúncio | Tudo Macaé" };
 
@@ -21,6 +23,7 @@ export default async function AdminAdPage({ params }: { params: Promise<{ id: st
   await connection();
   const [{ id }, user, canHide] = await Promise.all([params, getCurrentUser(), contentModerationVisible()]);
   if (!user) return unauthorized();
+  const withheld = await contentReports.listWithheld({ kind: "ad", id });
   const ad = await verifyAdOwnershipUseCase({ id, userId: user.uid, isAdmin: user.isAdmin }).catch((error: unknown) => {
     if (error instanceof AdOperationError && error.code === "not-found") return null;
     throw error;
@@ -36,6 +39,7 @@ export default async function AdminAdPage({ params }: { params: Promise<{ id: st
       </div>
       <AdDetails ad={ad} profile={profile} />
       <ModerationPanel kind="ad" id={ad.id} moderation={ad.moderation} canHide={canHide} hasOwner={Boolean(ownerId)} businessModeration={profile?.moderation} />
+      <WithheldPhotos kind="ad" id={ad.id} photos={withheld} />
     </div>
   );
 }

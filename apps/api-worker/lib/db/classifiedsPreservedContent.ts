@@ -61,44 +61,36 @@ const ownerOf = ({ body: { userId } }: StoredRecord) => (typeof userId === "stri
 type Reader = Pick<Transaction, "read" | "page">;
 type PreservedAd = { id: string; ownerId?: string; body: Body };
 interface PublicContent { ownerId?: string; content: Body; advertiser?: Body; catalog?: { items: ReturnType<typeof publicOfferings> }; ads: PreservedAd[]; /** More ads were left unread. */ partial?: true; photos: string[] }
-type AdSelection = { ownHide: "none" | "precaution"; most: number };
-type Purpose = { selections: AdSelection[]; whenUnknown: boolean };
-/** The first page of ads as the site shows it, and beside it those that a report took off the site and no administrator has decided on: they never take the place of a public one. */
-const copying: Purpose = { selections: [{ ownHide: "none", most: PUBLIC_AD_PAGE_SIZE }, { ownHide: "precaution", most: PUBLIC_AD_PAGE_SIZE }], whenUnknown: true };
+type Purpose = { most: number; whenUnknown: boolean };
+/** The first page of ads as the site shows it. */
+const copying: Purpose = { most: PUBLIC_AD_PAGE_SIZE, whenUnknown: true };
 /** Room for every copied ad, since a restored one is public again and pushes others out of the first page. */
-const comparing: Purpose = { selections: [{ ownHide: "none", most: 2 * PUBLIC_AD_PAGE_SIZE }], whenUnknown: false };
+const comparing: Purpose = { most: 2 * PUBLIC_AD_PAGE_SIZE, whenUnknown: false };
 
 const activeAdsOf = (profileId: string) => ({ kind: "ad", profileId, status: "active", completedPublication: true, order: "createdDesc" }) as const;
 const newestFirst = (left: { body: Body }, right: { body: Body }) => Number(right.body.createdAt) - Number(left.body.createdAt);
 
 /** Read apart from the texts, which `readBytes` may leave out: the cleanup spares only the photos that the copy names. */
 async function copiedAdPhotos(tx: Transaction, profileId: string) {
-  const pages = await Promise.all(copying.selections.map(({ ownHide, most }) => allRecords(tx, { ...activeAdsOf(profileId), ownHide, photosOnly: true }, undefined, most)));
-  return pages.flatMap(page => page.items).sort(newestFirst).flatMap(photosOf);
+  const { items } = await allRecords(tx, { ...activeAdsOf(profileId), withoutOwnHide: true, photosOnly: true }, undefined, copying.most);
+  return items.sort(newestFirst).flatMap(photosOf);
 }
 
-async function activeAds(reader: Reader, profileId: string, selections: AdSelection[], alreadyRead: number) {
+async function activeAds(reader: Reader, profileId: string, most: number, alreadyRead: number) {
   const ads: PreservedAd[] = [];
   let bytes = alreadyRead;
-  let partial = false;
-  for (const { ownHide, most } of selections) {
-    if (bytes >= readBytes && ads.length > 0) return { ads, partial: true };
-    let taken = 0;
-    let after: string | undefined;
-    do {
-      const page = await reader.page({ ...activeAdsOf(profileId), ownHide, limit: Math.min(persistenceLimits.pageItems, most - taken), ...(after ? { after } : {}) });
-      ads.push(...page.items.map(ad => ({ id: ad.id, ...ownerOf(ad), body: shownAd(ad) })));
-      taken += page.items.length;
-      bytes += byteLength(JSON.stringify(page.items));
-      after = page.next;
-    } while (after && taken < most && bytes < readBytes);
-    if (after && taken < most) partial = true;
-  }
-  return { ads: ads.sort(newestFirst), partial };
+  let after: string | undefined;
+  do {
+    const page = await reader.page({ ...activeAdsOf(profileId), withoutOwnHide: true, limit: Math.min(persistenceLimits.pageItems, most - ads.length), ...(after ? { after } : {}) });
+    ads.push(...page.items.map(ad => ({ id: ad.id, ...ownerOf(ad), body: shownAd(ad) })));
+    bytes += byteLength(JSON.stringify(page.items));
+    after = page.next;
+  } while (after && ads.length < most && bytes < readBytes);
+  return { ads: ads.sort(newestFirst), partial: after !== undefined && ads.length < most };
 }
 
-/** What the page of the content shows. An Anúncio takes along who advertises it. A Negócio takes its offering catalog and active ads along, newest first, even while it is hidden: a corrected report may arrive after the first one hid it. */
-async function publicContent(reader: Reader, kind: ModerationTargetKind, content: StoredRecord, release: OfferingRelease, { selections, whenUnknown }: Purpose): Promise<PublicContent> {
+/** What the page of the content shows. An Anúncio takes along who advertises it. A Negócio takes its offering catalog and active ads along, newest first. */
+async function publicContent(reader: Reader, kind: ModerationTargetKind, content: StoredRecord, release: OfferingRelease, { most, whenUnknown }: Purpose): Promise<PublicContent> {
   if (kind === "ad") {
     const profile = typeof content.body.advertiserProfileId === "string" ? await reader.read("profile", content.body.advertiserProfileId) : null;
     const advertiser = profile && advertiserOf(profile);
@@ -108,7 +100,7 @@ async function publicContent(reader: Reader, kind: ModerationTargetKind, content
   const stored = await reader.read("catalog", content.id);
   const [catalog, { ads, partial }] = await Promise.all([
     publicCatalog(reader, content, stored, release, whenUnknown),
-    activeAds(reader, content.id, selections, byteLength(JSON.stringify([content, stored]))),
+    activeAds(reader, content.id, most, byteLength(JSON.stringify([content, stored]))),
   ]);
   const business = shownBusiness(content);
   return { ...ownerOf(content), content: business, ...catalog, ads, ...(partial ? { partial } : {}), photos: photosOf({ body: business }) };

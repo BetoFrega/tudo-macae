@@ -1,0 +1,103 @@
+import { z } from "zod";
+import type { ContentReport, ContentReportStore } from "./contentReport";
+import { ModerationError, moderationDecisionSchema, type ModerationNotice, type ModerationTargetKind } from "./moderation";
+
+/** Law 15.211/2025 gives two hours; the scheduled run that applies this comes every five minutes. */
+export const autoRemovalDelayMs = 105 * 60 * 1000;
+export const reportPhotoSchema = z.string().min(1).max(512);
+export const restorePhotosSchema = moderationDecisionSchema.extend({ photos: z.array(reportPhotoSchema).min(1).max(1000) });
+/** Named in the history when a report takes photos off the site; no account carries it. */
+export const reportActorId = "content-report";
+/** The owner reads this, so it says neither who reported nor what. */
+export const precautionReason = "Retiramos por precaução enquanto a nossa equipe analisa um aviso sobre as fotos.";
+
+export type RestorePhotosInput = z.input<typeof restorePhotosSchema>;
+type Reference = { kind: ModerationTargetKind; id: string };
+export const removesOnItsOwn = (report: Pick<ContentReport, "category" | "reporter" | "marked" | "closed">) =>
+  report.category === "intimate" && report.reporter !== undefined && (report.marked?.length ?? 0) > 0 && !report.closed;
+
+/** The photos that a new intimate report of this account no longer takes off the site: an administrator kept or restored them. */
+export async function judgedPhotos(store: Pick<ContentReportStore, "ofTarget" | "restoredPhotos">, ref: Reference, accountId: string) {
+  const own = (await store.ofTarget(ref)).filter(report => report.category === "intimate" && report.reporter?.accountId === accountId);
+  if (own.length === 0) return new Set<string>();
+  const restored = await store.restoredPhotos(ref, Math.min(...own.map(({ createdAt }) => createdAt)));
+  return new Set([...restored, ...own.flatMap(({ closed }) => closed?.kept ?? [])]);
+}
+
+/** What the owner hears about a decision on photos; `undefined` when none left or returned. */
+export function photoNotice(ref: Reference, { title, ownerId, reason, remove, show }: { title: string; ownerId: string; reason: string; remove: string[]; show: string[] }): ModerationNotice | undefined {
+  if (remove.length === 0 && show.length === 0) return undefined;
+  return { audience: "owner", event: remove.length > 0 ? "photos_removed" : "photos_restored", ownerId, title, reason, ...ref };
+}
+
+/**
+ * Takes off the site the marked photos of identified intimate reports that nobody decided in time, and retries what the
+ * CDN kept. One report's failure never holds back the others; the first one is thrown at the end.
+ */
+export function createDuePhotoRemoval(dependencies: {
+  store: ContentReportStore;
+  now(): number;
+  notifyOwner(notices: ModerationNotice[]): Promise<void>;
+  purge(photos: string[]): Promise<string[]>;
+}) {
+  const { store, now } = dependencies;
+
+  async function apply({ report, withheld }: { report: ContentReport & { id: string }; withheld: string[] }) {
+    const ref = { kind: report.targetKind, id: report.targetId };
+    let photos = report.marked!;
+    if (report.withheldAt === undefined) {
+      const judged = await judgedPhotos(store, ref, report.reporter!.accountId);
+      photos = photos.filter(photo => !judged.has(photo) && !withheld.includes(photo));
+      if (photos.length === 0) return 0;
+      const done = await store.withhold(report.id, photos, target => ({
+        operation: "hide_photos", actorId: reportActorId, targetKind: ref.kind, targetId: ref.id, title: target.title,
+        reason: precautionReason, photos, ownerNotified: target.ownerId !== undefined, at: now(),
+      }), now());
+      if (!done) return 0;
+      const { ownerId, title } = done.target;
+      if (ownerId) await dependencies.notifyOwner([{ audience: "owner", event: "photos_removed", ownerId, title, reason: precautionReason, auditId: done.auditId, ...ref }]);
+    }
+    else photos = photos.filter(photo => withheld.includes(photo));
+    const causes = await dependencies.purge(photos);
+    if (causes.length > 0) throw Object.assign(new Error("The CDN still serves a removed photo"), { name: "PhotoPurgeFailed" });
+    await store.markPurged(report.id, now());
+    return photos.length;
+  }
+
+  return async function removeDuePhotos() {
+    const due = (await store.open()).filter(({ report }) => removesOnItsOwn(report) && report.purgedAt === undefined && now() - report.createdAt >= autoRemovalDelayMs);
+    let removed = 0;
+    let failure: unknown;
+    // One at a time: two reports of one content would otherwise race for the same record.
+    for (const entry of due) {
+      try {
+        removed += await apply(entry);
+      }
+      catch (error) {
+        failure ??= error;
+      }
+    }
+    if (failure) throw failure;
+    return removed;
+  };
+}
+
+/** The administrator puts removed photos back, which also counts as having judged them. */
+export function createPhotoRestoration(dependencies: {
+  store: Pick<ContentReportStore, "show">;
+  now(): number;
+  notifyOwner(notices: ModerationNotice[]): Promise<void>;
+}) {
+  return async function restorePhotos(actor: { uid: string; admin: boolean }, input: unknown) {
+    if (!actor.admin) throw new ModerationError("forbidden");
+    const { kind, id, photos, reason } = restorePhotosSchema.parse(input);
+    const done = await dependencies.store.show({ kind, id }, photos, (target, shown) => ({
+      operation: "restore_photos", actorId: actor.uid, targetKind: kind, targetId: id, title: target.title,
+      reason, photos: shown, ownerNotified: target.ownerId !== undefined, at: dependencies.now(),
+    }));
+    if (!done) throw new ModerationError("changed");
+    const { ownerId, title } = done.target;
+    if (ownerId) await dependencies.notifyOwner([{ audience: "owner", event: "photos_restored", ownerId, title, reason, auditId: done.auditId, kind, id }]);
+    return { restored: true };
+  };
+}

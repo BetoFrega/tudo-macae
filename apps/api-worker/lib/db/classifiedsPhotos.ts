@@ -16,7 +16,7 @@ function stored<T>(parse: () => T): T {
 const namespace = "classifieds_photos";
 const ownerSchema = z.looseObject({
   userId: z.string().optional(), advertiserProfileId: z.string().optional(), revision: z.number().int().positive().default(1),
-  deleting: z.boolean().optional(), trashedAt: z.number().optional(), moderation: z.unknown().optional(), publicationState: z.string().optional(), photoPath: z.string().optional(),
+  deleting: z.boolean().optional(), trashedAt: z.number().optional(), moderation: z.unknown().optional(), withheldPhotos: z.array(z.string()).optional(), publicationState: z.string().optional(), photoPath: z.string().optional(),
   images: z.array(z.looseObject({ id: z.string().default(""), path: z.string(), order: z.number().default(0), pending: z.boolean().optional(), title: z.string().optional(), description: z.string().optional() })).default([]),
   pendingImageUploadReservations: z.array(z.object({ path: z.string(), expiresAt: z.number().optional() })).default([]),
 });
@@ -40,7 +40,7 @@ export function createD1PhotoStore(database: D1Database, persistence: Classified
           hidden ||= identity.trashedAt !== undefined || identity.moderation !== undefined;
         }
         const owner: PhotoOwner = { id, kind, revision: body.revision, userId, deleting, hidden,
-          publicationState: body.publicationState, photoPath: body.photoPath, images: body.images, reservations: body.pendingImageUploadReservations };
+          publicationState: body.publicationState, photoPath: body.photoPath, withheld: body.withheldPhotos, images: body.images, reservations: body.pendingImageUploadReservations };
         return owner;
       },
       async photo(path) {

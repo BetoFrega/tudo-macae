@@ -14,7 +14,7 @@ export default function ReportSentPage(props: ReportSentPageProps) {
 
 async function Confirmation({ searchParams }: ReportSentPageProps) {
   const mode = (await searchParams)["forma"];
-  const identified = mode === "identificada" || mode === "identificada-no-ar";
+  const identified = typeof mode === "string" && mode.startsWith("identificada");
   return (
     <main className="
       container mx-auto max-w-2xl px-4 py-8
@@ -27,9 +27,14 @@ async function Confirmation({ searchParams }: ReportSentPageProps) {
           ? "Enviamos uma confirmação para o seu e-mail. A decisão chega no mesmo endereço."
           : "Obrigado por avisar. Como o envio foi anônimo, não temos como responder a você."}
       </p>
-      {mode === "identificada-no-ar" && (
+      {mode === "identificada-fotos" && (
         <p className="mt-4 rounded-md bg-muted px-3 py-2 font-medium">
-          Este envio não tirou o conteúdo do site. A nossa equipe vai analisar e decidir.
+          Se a nossa equipe não decidir antes, as fotos que você marcou saem do site em até 2 horas.
+        </p>
+      )}
+      {mode === "identificada-julgadas" && (
+        <p className="mt-4 rounded-md bg-muted px-3 py-2 font-medium">
+          Já analisamos essas fotos antes, então elas continuam no site até a nossa equipe decidir de novo.
         </p>
       )}
       <Button asChild wrap variant="outline" className="mt-6 min-h-11"><Link href="/">Ir para a página inicial</Link></Button>

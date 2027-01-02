@@ -38,6 +38,8 @@ export interface PhotoOwner {
   id: string; kind: "ad" | "profile"; userId?: string | undefined; revision: number; deleting?: boolean | undefined;
   /** In the trash or hidden by an administrator, itself or through its identity: photos leave public delivery with the pages. */
   hidden?: boolean | undefined;
+  /** Paths that a report or an administrator took off public delivery, while the content stays. */
+  withheld?: string[] | undefined;
   publicationState?: string | undefined; photoPath?: string | undefined; images: { id: string; path: string; order: number; pending?: boolean | undefined; title?: string | undefined; description?: string | undefined }[];
   reservations: { path: string; expiresAt?: number | undefined }[];
 }

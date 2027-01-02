@@ -2,13 +2,14 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { AdministrativeHistoryRecord, HistorySource } from "@tudomacae/advertiser-identity/administrativeHistory";
 import { identityTypeOf } from "@tudomacae/advertiser-identity/model";
-import { decidedWithoutNewPhoto, ModerationError, type PreventiveHide, type ModerationAudit, type ModerationStore, type ModerationTarget, type ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
+import { type ModerationAudit, type ModerationStore, type ModerationTarget, type ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
 import type { ModerationHide } from "@tudomacae/ads/types";
 import { hasCompletedPublication, visibleAdImages } from "@tudomacae/ads/visibility";
 import type { ClassifiedsPersistence, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import { asBody } from "@tudomacae/classifieds-persistence/records";
 import { data } from "./classifiedsAdsRecords";
 import { identityDeletionAuditId } from "./classifiedsD1IdentityDeletion";
+import { withheldOf } from "./classifiedsReportPhotos";
 import { allRecords, jsonValue, moderationSchema, parseStored, profileData } from "./classifiedsSupport";
 
 export const contentReportNamespace = "content_report";
@@ -100,7 +101,7 @@ export function createClassifiedsModerationStore(persistence: ClassifiedsPersist
     return [...first.items, ...rest].map(record => record.id);
   }
   return {
-    async change(ref, movesPages, decide, preventive) {
+    async change(ref, movesPages, decide) {
       // Hides and restorations move pages. The photos are read outside the transaction, whose read limits a Negócio with many ads would exceed.
       const photos = movesPages ? await publicPhotoPathsOf(persistence, ref) : [];
       const committed = await persistence.transact(null, async (tx) => {
@@ -108,7 +109,6 @@ export function createClassifiedsModerationStore(persistence: ClassifiedsPersist
           readModerationTarget(ref, tx),
           !movesPages ? [] : ref.kind === "ad" ? [ref.id] : adsOf(tx, ref.id),
         ]);
-        if (preventive && await decidedAgainst(tx, ref, preventive, photos)) throw new ModerationError("changed");
         const change = decide(found?.target ?? null, ads);
         if (!found || !change) return null;
         const { record } = found;
@@ -122,31 +122,22 @@ export function createClassifiedsModerationStore(persistence: ClassifiedsPersist
 }
 
 const showing = (audit: ModerationAudit, photos: string[]) => (audit.operation === "restore" ? { ...audit, photos } : audit);
-const photoList = z.array(z.string()).optional().catch(undefined);
+const photoList = z.array(z.string()).catch([]);
 
-/** For each restoration of the content at or after `since`, the photos it showed. */
-export async function restorations(persistence: Pick<ClassifiedsPersistence, "page">, ref: { kind: ModerationTargetKind; id: string }, since: number) {
+/** The photos that an administrator put back on the site at or after `since`, with hidden content or one by one. */
+export async function restoredPhotos(persistence: Pick<ClassifiedsPersistence, "page">, ref: { kind: ModerationTargetKind; id: string }, since: number) {
   const { items } = await persistence.page({ kind: "audit", namespace: moderationAuditNamespace, auditedContent: { kind: ref.kind, id: ref.id }, restoredSince: since });
-  return items.map(({ body }) => photoList.parse(body.photos));
-}
-
-async function decidedAgainst(tx: Transaction, { kind, id }: { kind: ModerationTargetKind; id: string }, { accountId, unlessRestoredSince }: PreventiveHide, photos: string[]) {
-  const [kept, restored] = await Promise.all([
-    tx.page({ kind: "audit", namespace: contentReportNamespace, auditedContent: { kind, id }, keptIntimateReportsOf: accountId }),
-    restorations(tx, { kind, id }, unlessRestoredSince),
-  ]);
-  const seenByKeeping = kept.items.map(({ body }) => photoList.parse((body.closed as { photos?: unknown }).photos));
-  return decidedWithoutNewPhoto(photos, [...seenByKeeping, ...restored]);
+  return items.flatMap(({ body }) => photoList.parse(body.photos ?? []));
 }
 
 /** The path of every photo the public could open while the target was visible; a Negócio's include those of its ads. */
 export async function publicPhotoPathsOf(persistence: ClassifiedsPersistence, { kind, id }: { kind: "business" | "ad"; id: string }) {
-  const adPhotos = (records: StoredRecord[]) => records.flatMap(record => visibleAdImages(record.body.images).map(({ path }) => path));
+  const adPhotos = (records: StoredRecord[]) => records.flatMap(record => visibleAdImages(record.body.images, record.body.withheldPhotos).map(({ path }) => path));
   const record = await persistence.read(kind === "ad" ? "ad" : "profile", id);
   if (!record) return [];
   if (kind === "ad") return adPhotos([record]);
   const { photoPath } = record.body;
-  return [...(typeof photoPath === "string" ? [photoPath] : []), ...adPhotos((await allRecords(persistence, { kind: "ad", profileId: id })).items)];
+  return [...(typeof photoPath === "string" && !withheldOf(record).includes(photoPath) ? [photoPath] : []), ...adPhotos((await allRecords(persistence, { kind: "ad", profileId: id })).items)];
 }
 
 const recordKey = ({ kind, id }: { kind: "business" | "ad"; id: string }) => [kind === "ad" ? "ad" : "profile", id] as const;
@@ -172,7 +163,7 @@ export async function setPhotoPurge(persistence: ClassifiedsPersistence, target:
 }
 
 const moderationAudit = z.object({
-  operation: z.enum(["hide", "restore", "keep", "request_review", "delete", "close_reports"]), actorId: z.string(), targetKind: z.enum(["business", "ad"]),
+  operation: z.enum(["hide", "restore", "keep", "request_review", "delete", "close_reports", "hide_photos", "restore_photos"]), actorId: z.string(), targetKind: z.enum(["business", "ad"]),
   targetId: z.string(), title: z.string(), reason: z.string(), rule: moderationSchema.shape.rule.optional(), ownerNotified: z.boolean(), noticeWithheld: z.literal(true).optional(), noticeFailed: z.literal(true).optional(), createdAt: z.number(),
 });
 const claimAudit = z.object({ actorId: z.string(), businessId: z.string(), title: z.string().optional(), outcome: z.enum(["approved", "rejected"]), reason: z.string().optional(), createdAt: z.number() });

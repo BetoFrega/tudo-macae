@@ -30,6 +30,7 @@
     "./identityTrash": "./identityTrash.ts",
     "./moderation": "./moderation.ts",
     "./contentReport": "./contentReport.ts",
+    "./contentReportPhotos": "./contentReportPhotos.ts",
     "./reportCategories": "./reportCategories.ts",
     "./administrativeHistory": "./administrativeHistory.ts",
     "./supplySnapshot": "./supplySnapshot.ts",

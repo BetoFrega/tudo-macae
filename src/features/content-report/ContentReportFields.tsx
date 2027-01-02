@@ -60,7 +60,7 @@ export function CategoryOptions({ kind, value, onChange, describedBy }: { kind: 
 
 const guidance: Partial<Record<ReportCategory, ReactNode>> = {
   ownership: "Este motivo pede seu nome e uma conta com e-mail confirmado, para a nossa equipe responder. O envio não passa a página para você. Se a página oferecer a opção de assumir, faça o pedido por lá.",
-  intimate: "Para o conteúdo sair do site na hora, envie com identificação. Ele fica fora do ar até a nossa equipe decidir.",
+  intimate: "Marque as fotos. Se você enviar com identificação e a nossa equipe não decidir antes, elas saem do site em até 2 horas. O restante da página continua publicado.",
   violence_against_women: (
     <>
       A Central de Atendimento à Mulher atende de graça, 24 horas por dia, pelo telefone

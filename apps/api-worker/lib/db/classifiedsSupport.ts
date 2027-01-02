@@ -19,7 +19,7 @@ export function jsonValue(value: unknown): Json {
 }
 
 export const moderationSchema = z.object({
-  hiddenAt: z.number(), rule: moderationHideSchema.shape.rule, reason: z.string(), noticeWithheld: z.literal(true).optional(), preventive: z.literal(true).optional(),
+  hiddenAt: z.number(), rule: moderationHideSchema.shape.rule, reason: z.string(), noticeWithheld: z.literal(true).optional(),
   review: z.object({ requestedAt: z.number(), message: z.string() }).optional(), photoPurge: z.object({ startedAt: z.number(), failed: z.literal(true).optional() }).optional(),
 });
 
@@ -37,7 +37,7 @@ export function profileData(record: StoredRecord, photoUrl?: (path: string) => s
   const value = parseStored(profileSchema, { ...record.body, id: record.id });
   return {
     ...value, updatedAt: value.updatedAt ?? value.createdAt,
-    ...(value.photoPath && photoUrl ? { photoURL: photoUrl(value.photoPath) } : {}),
+    ...(value.photoPath && photoUrl && !(record.body.withheldPhotos as string[] | undefined)?.includes(value.photoPath) ? { photoURL: photoUrl(value.photoPath) } : {}),
   };
 }
 

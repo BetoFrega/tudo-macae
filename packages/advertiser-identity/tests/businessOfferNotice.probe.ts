@@ -18,6 +18,7 @@ export async function run(module: { createBusinessOfferNotices: typeof createBus
     store: {
       ad: async () => ad,
       business: async () => business,
+      confirmedAddress: async () => "owner@example.test",
       favoriters: async () => [{ userId: "fan", email: "fan@example.test", emailVerified: true, consent: { granted: true, unsubscribeToken: "t" } }],
       lastSpentAt: async () => undefined,
       findSpend: async () => null,
@@ -29,5 +30,5 @@ export async function run(module: { createBusinessOfferNotices: typeof createBus
   });
   assert.equal((await notices.quote({ adId: "ad", ownerId: "owner" })).recipients, 1);
   assert.equal((await notices.send({ adId: "ad", ownerId: "owner", idempotencyKey: "k" })).outcome, "sending");
-  assert.deepEqual(sent, ["fan@example.test"]);
+  assert.deepEqual(sent, ["fan@example.test", "owner@example.test"]);
 }

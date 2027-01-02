@@ -9,7 +9,7 @@ const bolos: AdvertiserProfileData = { id: "bolos", userId: "ana", title: "Bolos
 const ad = { id: "bolo-de-pote", title: "Bolo de pote", slug: "bolo-de-pote", businessId: "bolos", published: true, hidden: false, photoPath: "ad-images/bolo.jpg" };
 const consented = (userId: string, email = `${userId}@example.test`): OfferNoticeCandidate => ({ userId, email, emailVerified: true, consent: { granted: true, unsubscribeToken: `token-${userId}` } });
 
-function notices(options: { earned?: number; favoriters?: OfferNoticeCandidate[]; failing?: string[]; late?: string[]; stalled?: boolean; raced?: boolean; accountsDown?: boolean } = {}) {
+function notices(options: { noOwnerAddress?: boolean; earned?: number; favoriters?: OfferNoticeCandidate[]; failing?: string[]; late?: string[]; stalled?: boolean; raced?: boolean; accountsDown?: boolean } = {}) {
   const spends = new Map<string, OfferNoticeSpend>();
   const sent: OfferNoticeMessage[] = [];
   // Like `waitUntil`: the press answers before delivery ends.
@@ -38,6 +38,7 @@ function notices(options: { earned?: number; favoriters?: OfferNoticeCandidate[]
     store: {
       ad: async id => (id === ad.id ? ad : id === "paused" ? { ...ad, id, published: false } : id === "hidden" ? { ...ad, id, hidden: true } : null),
       business: async id => (id === "bolos" ? bolos : null),
+      confirmedAddress: async userId => (options.noOwnerAddress ? undefined : `${userId}@example.test`),
       favoriters: async () => {
         if (options.accountsDown) throw new Error("account database unavailable");
         return options.favoriters ?? [consented("bia"), consented("caio")];
@@ -88,8 +89,31 @@ describe("new-ad notice", () => {
     ] });
     expect(await module.send({ ...owner, idempotencyKey: "press-1" })).toEqual({ outcome: "sending", recipients: 1, balance: 10 });
     expect(await delivered()).toEqual([{ businessId: "bolos", adId: ad.id, ownerId: "ana", accepted: 1, uncertain: 0, refusals: [] }]);
-    expect(sent).toEqual([{ to: "bia@example.test", unsubscribeToken: "token-bia", businessTitle: "Bolos da Ana", ad: { id: ad.id, title: "Bolo de pote", slug: "bolo-de-pote", photoPath: "ad-images/bolo.jpg" } }]);
+    expect(sent).toEqual([{ to: "bia@example.test", unsubscribeToken: "token-bia", businessTitle: "Bolos da Ana", ad: { id: ad.id, title: "Bolo de pote", slug: "bolo-de-pote", photoPath: "ad-images/bolo.jpg" } }, expect.objectContaining({ to: "ana@example.test" })]);
     expect([...spends.values()]).toEqual([{ id: "press-1", businessId: "bolos", adId: ad.id, points: 10, recipients: 1, spentAt: start, deliveredAt: start }]);
+  });
+
+  test("the owner gets a copy that costs nothing and is not counted among the recipients (TDM-059 v1)", async () => {
+    const { module, sent, spends, delivered } = notices({ favoriters: [consented("bia"), consented("caio"), consented("duda")] });
+    expect(await module.send({ adId: ad.id, ownerId: "ana", idempotencyKey: "press" })).toMatchObject({ outcome: "sending", recipients: 3 });
+    await delivered();
+    expect(sent.map(message => message.to).sort()).toEqual(["ana@example.test", "bia@example.test", "caio@example.test", "duda@example.test"]);
+    expect(sent.find(message => message.to === "ana@example.test")).not.toHaveProperty("unsubscribeToken");
+    expect([...spends.values()]).toEqual([expect.objectContaining({ points: 10, recipients: 3 })]);
+  });
+
+  test("an owner who favorited their own Business receives only the copy (TDM-059 v1)", async () => {
+    const { module, sent, delivered } = notices({ favoriters: [consented("ana"), consented("bia")] });
+    expect(await module.send({ adId: ad.id, ownerId: "ana", idempotencyKey: "press" })).toMatchObject({ recipients: 1 });
+    await delivered();
+    expect(sent.filter(message => message.to === "ana@example.test")).toEqual([expect.not.objectContaining({ unsubscribeToken: expect.anything() })]);
+  });
+
+  test("a notice the mail service refused entirely sends the owner no copy", async () => {
+    const { module, sent, delivered } = notices({ failing: ["bia@example.test", "caio@example.test"] });
+    await module.send({ ...owner, idempotencyKey: "press" });
+    await delivered();
+    expect(sent).toEqual([]);
   });
 
   test("repeating the same press neither charges nor writes again", async () => {
@@ -97,7 +121,7 @@ describe("new-ad notice", () => {
     await module.send({ ...owner, idempotencyKey: "press-1" });
     await delivered();
     expect(await module.send({ ...owner, idempotencyKey: "press-1" })).toEqual({ outcome: "sent", recipients: 2, balance: 10 });
-    expect(sent).toHaveLength(2);
+    expect(sent).toHaveLength(3);
     expect(spends.size).toBe(1);
   });
 
@@ -177,7 +201,7 @@ describe("new-ad notice", () => {
     expect(await module.quote(owner)).toMatchObject({ recipients: 100 });
     expect(await module.send({ ...owner, idempotencyKey: "k" })).toMatchObject({ outcome: "sending", recipients: 100 });
     await delivered();
-    expect(sent.map(message => message.to)).toEqual(favoriters.slice(0, 100).map(fan => fan.email));
+    expect(sent.map(message => message.to)).toEqual([...favoriters.slice(0, 100).map(fan => fan.email), "ana@example.test"]);
   });
 
   test("hides the notice of an Ad that is paused or owned by someone else", async () => {

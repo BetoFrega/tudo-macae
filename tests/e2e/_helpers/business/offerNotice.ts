@@ -169,6 +169,17 @@ export async function readNoticeMail(page: Page, email: string, subject: string,
   return mail.unsubscribe;
 }
 
+/** The owner's own copy of the notice: marked as a copy and with no "parar de receber" link. */
+export async function readOwnerCopy(page: Page, email: string, subject: string, screenshotPath: string) {
+  const copy = `Cópia: ${subject}`;
+  let mail: { subject: string; text: string; html: string } | null = null;
+  await expect.poll(async () => (mail = await workerFixture<typeof mail>("/mail", { email, subject: copy }))?.subject).toBe(copy);
+  expect(mail!.text).toContain("Esta é a sua cópia do aviso enviado a quem favoritou");
+  expect(mail!.text).not.toContain("/ofertas/parar/");
+  await page.setContent(`<main style="font-family:sans-serif;max-width:40rem;margin:1rem"><h1 style="font-size:1.1rem;overflow-wrap:anywhere">${copy}</h1>${mail!.html}</main>`);
+  await page.screenshot({ path: screenshotPath, fullPage: true });
+}
+
 /** With the store closed, Preferências stays open only so an account that consented can still revoke. */
 export async function preferencesWithStoreClosed(page: Page, granted: boolean) {
   setLocalFlag("business-points-store", "off");

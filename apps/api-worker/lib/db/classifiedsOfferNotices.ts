@@ -50,6 +50,10 @@ export function createClassifiedsOfferNoticeStore(dependencies: { persistence: C
         };
       });
     },
+    async confirmedAddress(userId) {
+      const account = (await dependencies.accounts([userId])).get(userId);
+      return account?.emailVerified ? account.email : undefined;
+    },
     async lastSpentAt(businessId) {
       const row = await database.prepare("SELECT max(spent_at) AS spent_at FROM classifieds_point_spends WHERE business_id = ?").bind(businessId).first<{ spent_at: number | null }>();
       return row?.spent_at ?? undefined;

@@ -38,7 +38,7 @@ test("a notice charges 10 points once per press, reaches only consenting confirm
   const key = crypto.randomUUID();
   const sent = await capability("offerNotices.send", { adId: "bolo", idempotencyKey: key }, { ...owner, accounts });
   expect(sent.value).toEqual({ outcome: "sending", recipients: 1, balance: 10 });
-  expect(sent.mails).toEqual([expect.objectContaining({ to: "bia@example.test", subject: "Novidade de Bolos da Ana: Bolo de pote" })]);
+  expect(sent.mails).toEqual([expect.objectContaining({ to: "bia@example.test", subject: "Novidade de Bolos da Ana: Bolo de pote" }), expect.objectContaining({ to: "owner@example.test", subject: "Cópia: Novidade de Bolos da Ana: Bolo de pote" })]);
   expect(String(sent.mails![0]!.text)).toContain("https://www.tudomacae.test/anuncio/bolo/bolo-de-pote?utm_source=aviso-favoritos&utm_medium=email");
   expect(String(sent.mails![0]!.html)).toContain("https://www.tudomacae.test/api/classifieds/photos/public/ad-images%2Fbolo%2Fphoto.jpg?w=640");
   expect(sent.events).toEqual([{ name: "business_offer_notice_sent", actorId: "owner", businessId: "bolos", adId: "bolo", recipients: 1 }]);

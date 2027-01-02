@@ -71,7 +71,8 @@ export function createClassifiedsOfferNotices(dependencies: {
     release: dependencies.release ?? "unknown", correlationId: dependencies.correlationId, ...fields,
   }));
 
-  function delivered({ businessId, adId, ownerId, accepted, uncertain, refusals }: OfferNoticeDelivery) {
+  function delivered({ businessId, adId, ownerId, accepted, uncertain, refusals, copyFailure }: OfferNoticeDelivery) {
+    if (copyFailure !== undefined) report({ severity: "WARNING", outcome: "copy_failed", businessId, causeCode: noticeCause([copyFailure]) }, console.warn);
     const refused = refusals.length;
     const counts = { businessId, candidates: accepted + uncertain + refused, accepted, uncertain, failed: refused, ...(refused > 0 ? { causeCode: noticeCause(refusals) } : {}) };
     // Every message refused: the spend was returned, so the owner can try again.

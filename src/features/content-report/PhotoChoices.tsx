@@ -11,9 +11,9 @@ export function PhotoChoices({ legend, hint, action, photos, chosen, onChange }:
     <fieldset className="space-y-2">
       <legend className="mb-2 font-semibold">{legend}</legend>
       {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
+      {/* The minimum is in rem, so enlarged text leaves one column. */}
       <ul className="
-        grid grid-cols-2 gap-3
-        sm:grid-cols-3
+        grid grid-cols-[repeat(auto-fill,minmax(min(100%,8rem),1fr))] gap-3
       "
       >
         {photos.map((path, index) => (

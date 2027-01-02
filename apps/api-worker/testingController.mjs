@@ -203,6 +203,25 @@ async function backdatePost({ editorialDatabase }, input) {
   return { success: true };
 }
 
+/** Writes photo references on a record; the photo import then stores their bytes. */
+async function setPhotos({ classifiedsDatabase }, input) {
+  const path = { profile: "$.photoPath", ad: "$.images" }[input.kind];
+  if (!path || !fixtureId.test(input.id)) throw new Error("Invalid fixture ID");
+  await classifiedsDatabase.prepare(`UPDATE classifieds_records SET version=?, body=json_set(body, '${path}', json(?)) WHERE kind=? AND namespace='' AND id=?`)
+    .bind(randomUUID(), JSON.stringify(input.photos), input.kind, input.id).run();
+  return { success: true };
+}
+
+/** Ages the open reports by `minutes` and runs the schedule off the hour, as the clock would. */
+async function runReportSchedule({ runtime, classifiedsDatabase }, input) {
+  if (!Number.isSafeInteger(input.minutes)) throw new Error("Invalid fixture input");
+  await classifiedsDatabase.prepare("UPDATE classifieds_records SET version=?, body=json_set(body, '$.createdAt', json_extract(body, '$.createdAt') - ?) WHERE kind='audit' AND namespace='content_report' AND json_extract(body, '$.closed') IS NULL")
+    .bind(randomUUID(), input.minutes * 60_000).run();
+  const worker = await runtime.getWorker("authentication-e2e");
+  await worker.scheduled({ cron: "*/5 * * * *", scheduledTime: new Date(new Date().setUTCMinutes(5)) });
+  return { success: true };
+}
+
 function fixtureRoutes(fixture) {
   const routes = new Map([
     ["/create", input => input.migrated === true ? createMigratedAccount(fixture, input) : createAccount(fixture, input)],
@@ -220,6 +239,8 @@ function fixtureRoutes(fixture) {
   routes.set("/delete-profile", input => deleteProfile(fixture, input));
   routes.set("/delete-demo-records", input => deleteDemoRecords(fixture, input));
   routes.set("/backdate", input => backdateRecord(fixture, input));
+  routes.set("/set-photos", input => setPhotos(fixture, input));
+  routes.set("/run-report-schedule", input => runReportSchedule(fixture, input));
   return routes;
 }
 

@@ -7,6 +7,10 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { createApiWorker } from "../index";
 import { createSiteverify } from "../lib/siteverify";
+import { removeDueReportedPhotos } from "../lib/classifiedsContentReports";
+import { createModerationNotifier } from "../lib/classifiedsModeration";
+import { readAccountNames } from "../lib/db/identityAccounts";
+import { createRoleChangeHistory } from "../lib/db/roles";
 import type { AuthenticationDiagnosticEvent } from "@tudomacae/authentication/diagnostics";
 const capturedDiagnostics: AuthenticationDiagnosticEvent[] = [];
 import { createHostedImagesFake, createHostedPhotoFixture, offlineImagesProcessing } from "./hostedPhotoFixture";
@@ -40,6 +44,21 @@ function editorialMedia(env: FixtureEnv) {
   });
   return { persistence, bytes, media: createEditorialMedia({ persistence, bytes }) };
 }
+async function sendToMailbox(env: FixtureEnv, mail: unknown) {
+  const response = await env.MAILBOX.fetch("https://mailbox.test/send", { method: "POST", body: JSON.stringify(mail) });
+  if (!response.ok) throw new Error("Email delivery unavailable");
+}
+
+/** The reported photos that leave on their own, wired like the production composition. */
+function reportedPhotoRemoval(env: FixtureEnv) {
+  const dependencies = {
+    persistence: createClassifiedsPersistence({ database: env.CLASSIFIEDS_DB }), now: Date.now, offeringFlag: offeringCatalogFlag(releasedFlags),
+    correlationId: crypto.randomUUID(), publicOrigin: env.PUBLIC_APP_ORIGIN, sendMail: (mail: unknown) => sendToMailbox(env, mail),
+    moderationAccounts: { find: (ids: string[]) => readAccountNames(env.AUTHENTICATION_DB, ids), roleChanges: createRoleChangeHistory(env.AUTHENTICATION_DB) },
+  };
+  return removeDueReportedPhotos({ ...dependencies, notifyOwner: createModerationNotifier(dependencies) });
+}
+
 function isFixtureServiceCall(request: Request, env: FixtureEnv) {
   return Boolean(env.TEST_SERVICE_TOKEN) && request.headers.get("authorization") === `Bearer ${env.TEST_SERVICE_TOKEN}`;
 }
@@ -80,19 +99,14 @@ const fixtureWorker = {
       classifiedsOfferingFlag: () => offeringCatalogFlag(releasedFlags),
       classifiedsPhotoUrl: path => `/api/classifieds/photos/public/${encodeURIComponent(path)}`,
       whatsappRequest: (input, init) => env.WHATSAPP_API.fetch(input as string, init),
-      async sendMail(mail) {
-        const response = await env.MAILBOX.fetch("https://mailbox.test/send", {
-          method: "POST",
-          body: JSON.stringify(mail),
-        });
-        if (!response.ok) throw new Error("Email delivery unavailable");
-      },
+      sendMail: mail => sendToMailbox(env, mail),
     }).fetch(request, { ...env, CLASSIFIEDS_DB: database, FLAGS: releasedFlags }, execution);
   },
-  /** Runs Media and authentication maintenance, the Blog index reconciliation, audit expiry, the identity trash purge and synthetic journey expiry. The other Classifieds tasks have their own fixture. */
+  /** Removes the reported photos that are due; on the hour, runs Media and authentication maintenance, the Blog index reconciliation, audit expiry, the identity trash purge and synthetic journey expiry. The other Classifieds tasks have their own fixture. */
   async scheduled(controller: ScheduledController, env: FixtureEnv) {
     await createApiWorker({ editorialMedia: () => editorialMedia(env), expireAuthentication: (_, now) => runAuthenticationMaintenance(env.AUTHENTICATION_DB, env.WORKERS_ENVIRONMENT, now),
-      classifiedsPersistence: () => createClassifiedsPersistence({ database: env.CLASSIFIEDS_DB }), classifiedsDatabase: () => env.CLASSIFIEDS_DB, journeyAccounts: () => env.AUTHENTICATION_DB }).scheduled(controller, env);
+      classifiedsPersistence: () => createClassifiedsPersistence({ database: env.CLASSIFIEDS_DB }), classifiedsDatabase: () => env.CLASSIFIEDS_DB, journeyAccounts: () => env.AUTHENTICATION_DB,
+      reportedPhotoRemoval: () => reportedPhotoRemoval(env) }).scheduled(controller, env);
   },
 };
 

@@ -1,6 +1,5 @@
 "use client";
 
-import { Checkbox } from "@tudomacae/react-primitives/checkbox";
 import { PublicImage } from "@/integrations/public-images/PublicImage";
 
 /** The public address serves a photo off the site only to who manages its content. */
@@ -39,7 +38,13 @@ export function PhotoChoices({ legend, hint, action, photos, chosen, onChange }:
                 />
               </span>
               <span className="flex min-h-11 items-center gap-2">
-                <Checkbox name="photos" checked={chosen.includes(path)} onCheckedChange={checked => onChange(checked === true ? [...chosen, path] : chosen.filter(photo => photo !== path))} />
+                <input
+                  type="checkbox"
+                  name="photos"
+                  className="size-4 shrink-0 accent-primary"
+                  checked={chosen.includes(path)}
+                  onChange={event => onChange(event.target.checked ? [...chosen, path] : chosen.filter(photo => photo !== path))}
+                />
                 <span className="text-sm">{`${action} a foto ${index + 1}`}</span>
               </span>
             </label>

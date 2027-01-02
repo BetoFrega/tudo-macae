@@ -6,13 +6,14 @@ import { ContentReportForm } from "./ContentReportForm";
 
 const actions = vi.hoisted(() => ({ submitAnonymousReport: vi.fn(), submitIdentifiedReport: vi.fn() }));
 vi.mock("./actions", () => actions);
+vi.mock("@/integrations/public-images/PublicImage", () => ({ PublicImage: () => null }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }), unstable_rethrow: vi.fn() }));
 beforeEach(() => {
   vi.clearAllMocks();
   sessionStorage.clear();
 });
 
-const form = (account: { emailVerified: boolean } | null) => <ContentReportForm kind="ad" id="bike" account={account} />;
+const form = (account: { emailVerified: boolean } | null, photos: string[] = []) => <ContentReportForm kind="ad" id="bike" account={account} photos={photos} />;
 const send = () => screen.getByRole("button", { name: "Enviar denúncia" });
 
 test("each missing answer is named and focused, and a refusal keeps what was written", async () => {
@@ -35,7 +36,7 @@ test("each missing answer is named and focused, and a refusal keeps what was wri
   await user.click(send());
   const [[sent], [repeated]] = actions.submitAnonymousReport.mock.calls as [[{ submissionId: string }], [{ submissionId: string }]];
   expect(repeated.submissionId).toBe(sent.submissionId);
-  expect(actions.submitAnonymousReport).toHaveBeenLastCalledWith({ submissionId: expect.any(String) as string, kind: "ad", id: "bike", category: "fraud", text: "Pediu depósito" });
+  expect(actions.submitAnonymousReport).toHaveBeenLastCalledWith({ submissionId: expect.any(String) as string, kind: "ad", id: "bike", category: "fraud", text: "Pediu depósito", photos: [] });
 });
 
 test("sending with identification needs an account with a confirmed address, and the answers wait for it", async () => {
@@ -53,7 +54,7 @@ test("sending with identification needs an account with a confirmed address, and
   await user.type(screen.getByLabelText("Seu nome"), "Ana");
   await user.type(screen.getByLabelText("O que está errado?"), "Sou eu");
   await user.click(send());
-  expect(actions.submitIdentifiedReport).toHaveBeenCalledWith({ submissionId: expect.any(String) as string, kind: "ad", id: "bike", category: "intimate", text: "Sou eu", name: "Ana" });
+  expect(actions.submitIdentifiedReport).toHaveBeenCalledWith({ submissionId: expect.any(String) as string, kind: "ad", id: "bike", category: "intimate", text: "Sou eu", name: "Ana", photos: [] });
 });
 
 test("answers corrected after a failed attempt are sent as another report", async () => {
@@ -111,7 +112,7 @@ test("claiming a Negócio always identifies the person, and an Anúncio does not
   const ad = render(form(null));
   expect(screen.queryByRole("radio", { name: "Esse negócio é meu" })).toBeNull();
   ad.unmount();
-  const claim = (account: { emailVerified: boolean } | null) => <ContentReportForm kind="business" id="padaria" account={account} />;
+  const claim = (account: { emailVerified: boolean } | null) => <ContentReportForm photos={[]} kind="business" id="padaria" account={account} />;
   const view = render(claim(null));
   await user.click(screen.getByRole("radio", { name: /Sem me identificar/u }));
   await user.click(screen.getByRole("radio", { name: "Esse negócio é meu" }));
@@ -123,6 +124,23 @@ test("claiming a Negócio always identifies the person, and an Anúncio does not
   await user.type(screen.getByLabelText("Seu nome"), "Ana");
   await user.type(screen.getByLabelText("Qual é a sua ligação com o negócio?"), "Sou a dona");
   await user.click(send());
-  expect(actions.submitIdentifiedReport).toHaveBeenCalledWith({ submissionId: expect.any(String) as string, kind: "business", id: "padaria", category: "ownership", text: "Sou a dona", name: "Ana" });
+  expect(actions.submitIdentifiedReport).toHaveBeenCalledWith({ submissionId: expect.any(String) as string, kind: "business", id: "padaria", category: "ownership", text: "Sou a dona", name: "Ana", photos: [] });
   expect(actions.submitAnonymousReport).not.toHaveBeenCalled();
+});
+
+test("an identified report of an intimate image marks at least one photo and sends the marked ones (TDM-020 v3)", async () => {
+  const user = userEvent.setup();
+  actions.submitIdentifiedReport.mockResolvedValue(undefined);
+  render(form({ emailVerified: true }, ["front", "back"]));
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  await user.click(screen.getByRole("radio", { name: "Imagem íntima publicada sem autorização" }));
+  await user.click(screen.getByRole("radio", { name: /Com meu nome e e-mail/u }));
+  await user.type(screen.getByLabelText("Seu nome"), "Ana");
+  await user.type(screen.getByLabelText("O que está errado?"), "Sou eu");
+  await user.click(send());
+  expect(screen.getByRole("alert")).toHaveTextContent("Marque pelo menos uma foto.");
+  expect(screen.getByRole("checkbox", { name: "Marcar a foto 1" })).toHaveFocus();
+  await user.click(screen.getByRole("checkbox", { name: "Marcar a foto 2" }));
+  await user.click(send());
+  expect(actions.submitIdentifiedReport).toHaveBeenCalledWith(expect.objectContaining({ photos: ["back"] }));
 });

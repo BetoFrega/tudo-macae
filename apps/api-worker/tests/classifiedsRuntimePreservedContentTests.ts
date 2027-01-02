@@ -1,8 +1,10 @@
 import { expect, test } from "vitest";
 import { createClassifiedsPersistence } from "../classifieds";
-import { isPhotoPreserved } from "../lib/db/classifiedsPreservedContent";
+import { preservedPhotos } from "../lib/db/classifiedsPreservedContent";
 import { compose, content, day, reader, type Queue } from "./contentReportHarness";
 import { now, profile, category, subcategory, save, classifiedsDatabase } from "./classifiedsRuntimeHarness";
+
+const isPreserved = async (database: D1Database, path: string) => (await preservedPhotos(database, [path])).has(path);
 
 test("content reported for child abuse outlives its owner's deletion, for as long as the decision asks (TDM-025 v1, TDM-047 v1, TDM-048 v1)", async () => {
   const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase(), observe: () => undefined });
@@ -26,10 +28,10 @@ test("content reported for child abuse outlives its owner's deletion, for as lon
   expect(await copies()).toEqual([]);
 
   const unfounded = await report(target, "child_safety");
-  expect(await isPhotoPreserved(database, "ads/photo.png")).toBe(true);
+  expect(await isPreserved(database, "ads/photo.png")).toBe(true);
   await admin.write("reports.close", { ...target, state: "visible", reports: [fraud, unfounded], reason: "Nada encontrado" });
   expect(await copies()).toEqual([]);
-  expect(await isPhotoPreserved(database, "ads/photo.png")).toBe(false);
+  expect(await isPreserved(database, "ads/photo.png")).toBe(false);
 
   const founded = await report(content, "child_safety");
   const [copy, ...others] = await copies();
@@ -52,7 +54,7 @@ test("content reported for child abuse outlives its owner's deletion, for as lon
   await persistence.expireAudits(now + 180 * day);
   expect(await storedReports()).toBe(0);
   await persistence.expireAudits(now + 184 * day - 1);
-  expect(await isPhotoPreserved(database, "ads/photo.png")).toBe(true);
+  expect(await isPreserved(database, "ads/photo.png")).toBe(true);
   await persistence.expireAudits(now + 184 * day);
   expect(await copies()).toEqual([]);
 });
@@ -77,7 +79,7 @@ test("keeping content on the site spares the copy whenever the administrator cou
   await save(ad("ads/second.png"));
   expect((await queue()).changed).toBe(true);
   await keep(target, swapped);
-  expect(await isPhotoPreserved(database, "ads/first.png")).toBe(true);
+  expect(await isPreserved(database, "ads/first.png")).toBe(true);
 
   const catalog = { kind: "catalog" as const, id: "profile", body: { revision: 1, items: [{ id: "item", name: "Oferta", description: "", visible: true, price: { mode: "on_request" } }] } };
   await save(catalog);
@@ -106,12 +108,13 @@ test("keeping content on the site spares the copy whenever the administrator cou
   await keep(content, crowded);
 
   const elsewhere = await report(content);
-  expect(await isPhotoPreserved(database, "ads/draft.png")).toBe(false);
+  expect(await isPreserved(database, "ads/draft.png")).toBe(false);
   await admin.write("moderation.hide", { ...target, rule: "illegal", reason: "Abuso", withholdNotice: true });
   await keep(content, elsewhere);
-  expect(await isPhotoPreserved(database, "ads/second.png")).toBe(true);
+  expect(await isPreserved(database, "ads/second.png")).toBe(true);
+  expect(await preservedPhotos(database, ["ads/second.png", "ads/draft.png", "ads/second.png"])).toEqual(new Set(["ads/second.png"]));
   await persistence.expireAudits(now + 184 * day);
-  expect(await isPhotoPreserved(database, "ads/second.png")).toBe(false);
+  expect(await isPreserved(database, "ads/second.png")).toBe(false);
 });
 
 test("photos that a report took off the site stay in the copy of a later child abuse report", async () => {
@@ -124,7 +127,7 @@ test("photos that a report took off the site stay in the copy of a later child a
   const submissionId = crypto.randomUUID();
   await person.write("reports.submitIdentified", { submissionId, ...content, category: "child_safety", name: "Ana", text: "Foto de criança" });
   expect((await persistence.read("audit", submissionId, "content_preserved"))?.body).toMatchObject({ ads: [{ id: "ad" }], photos: ["profile-photos/profile/photo.jpg", "ads/photo.png"] });
-  expect(await isPhotoPreserved(database, "ads/photo.png")).toBe(true);
+  expect(await isPreserved(database, "ads/photo.png")).toBe(true);
   const group = (await admin.read("reports.open", null) as (Queue[number] & { changed?: true })[])[0]!;
   expect(group.changed).toBeUndefined();
 });
@@ -156,5 +159,5 @@ test("a report about an Anúncio keeps what its page shows, the advertiser inclu
   await save({ ...shown, body: { ...shown.body, photoPath: "profile-photos/profile/other.jpg" } });
   expect(await changed()).toBe(true);
   await admin.write("reports.close", { ...target, state: "visible", reports: [submissionId], reason: "Nada encontrado" });
-  expect(await isPhotoPreserved(database, "profile-photos/profile/photo.jpg")).toBe(true);
+  expect(await isPreserved(database, "profile-photos/profile/photo.jpg")).toBe(true);
 });

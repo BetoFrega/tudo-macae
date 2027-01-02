@@ -37,7 +37,7 @@ export function fixture() {
       return result;
     },
     due: async (time, limit) => [...records.values()].filter(record => ["reserved", "retiring"].includes(record.status) && record.retryAt <= time && (record.claimUntil ?? 0) <= time).slice(0, limit),
-    preserved: async path => preserved.has(path),
+    preserved: async paths => new Set(paths.filter(path => preserved.has(path))),
     deletions: async () => [...jobs],
     deferDeletion: async () => {},
     completeDeletion: async (_kind, id) => { jobs.splice(jobs.findIndex(item => item.id === id), 1); },

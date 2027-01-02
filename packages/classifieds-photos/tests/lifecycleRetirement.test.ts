@@ -140,3 +140,17 @@ test("the deletion request of a preserved photo comes back with the photo's own 
   await f.lifecycle.sweep();
   expect(deferred).toEqual([24 * 60 * 60_000, photoLeaseMs]);
 });
+test("one read tells which of the deletion requests name preserved photos", async () => {
+  const f = fixture();
+  const lookups: string[][] = [];
+  const deferred: [string, number][] = [];
+  f.dependencies.store.preserved = async (paths) => {
+    lookups.push(paths);
+    return new Set(["ads/kept.png"]);
+  };
+  f.dependencies.store.deferDeletion = async (_kind, id, retryAt) => void deferred.push([id, retryAt - f.dependencies.now()]);
+  f.jobs.push({ kind: "adCleanup", id: "kept", path: "ads/kept.png" }, { kind: "adCleanup", id: "gone", path: "ads/gone.png" });
+  await f.lifecycle.sweep();
+  expect(lookups).toEqual([["ads/kept.png", "ads/gone.png"]]);
+  expect(deferred).toEqual([["kept", 24 * 60 * 60_000], ["gone", photoLeaseMs]]);
+});

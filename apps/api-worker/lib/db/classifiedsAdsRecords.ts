@@ -10,6 +10,8 @@ export const adSchema = z.looseObject({
   categoryId: z.string(), subcategoryId: z.string(), advertiserProfileId: z.string().optional(),
   status: z.enum(["active", "paused"]), createdAt: z.number(), updatedAt: z.number().optional(),
   revision: z.number().int().positive().default(1), publicationState: z.string().optional(), deleting: z.boolean().optional(), testFixture: z.literal(true).optional(),
+  /** Set when a publication completes; a record without it counts from its creation. */
+  publishedAt: z.unknown().optional(),
   /** Present while the ad's profile is in the trash: the status a restore returns it to. The ad itself stays paused. */
   trashRestoreStatus: z.enum(["active", "paused"]).optional(),
   moderation: moderationSchema.optional(),

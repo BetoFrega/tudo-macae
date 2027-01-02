@@ -8,7 +8,7 @@ test("favoriters come back in a drawn order, so a notice above its limit does no
   const fans = ["ana", "bia", "caio", "duda", "edu", "fabi"];
   const database = await classifiedsDatabase();
   await database.batch(fans.map(uid => database.prepare("INSERT INTO classifieds_favorites (user_id, profile_id, created_at) VALUES (?, 'bolos', 0)").bind(uid)));
-  const store = createClassifiedsOfferNoticeStore({ persistence: createClassifiedsPersistence(database), database, accounts: async () => new Map() });
+  const store = createClassifiedsOfferNoticeStore({ persistence: createClassifiedsPersistence({ database }), database, accounts: async () => new Map() });
 
   const orders = new Set<string>();
   for (let read = 0; read < 10; read++) {

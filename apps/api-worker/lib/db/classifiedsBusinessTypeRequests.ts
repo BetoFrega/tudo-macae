@@ -1,4 +1,4 @@
-import type { BusinessTypeRequestStore } from "@tudomacae/advertiser-identity/businessTypeRequest";
+import type { AutomaticBusinessTypePorts, BusinessTypeRequestStore } from "@tudomacae/advertiser-identity/businessTypeRequest";
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import { profileData } from "./classifiedsSupport";
 
@@ -45,6 +45,27 @@ export function createClassifiedsBusinessTypeRequestStore(dependencies: { databa
     async close({ businessId, closedAt, requestedAt }) {
       await database.prepare("UPDATE classifieds_business_type_requests SET closed_at = ?1 WHERE profile_id = ?2 AND closed_at IS NULL AND (?3 IS NULL OR requested_at = ?3)")
         .bind(closedAt, businessId, requestedAt ?? null).run();
+    },
+  };
+}
+
+/** A claim without a type is one whose creation is still running or was not recorded. */
+export function createClassifiedsCreatedTypeStore(database: D1Database): AutomaticBusinessTypePorts["createdTypes"] {
+  return {
+    async has(businessId) {
+      return await database.prepare("SELECT 1 FROM classifieds_business_type_created WHERE profile_id = ?").bind(businessId).first() !== null;
+    },
+    async claim({ businessId, text, createdAt }) {
+      const { meta } = await database.prepare(`INSERT OR IGNORE INTO classifieds_business_type_created (profile_id, text, created_at) SELECT ?, ?, ? WHERE EXISTS (${storedProfile})`)
+        .bind(businessId, text, createdAt, businessId).run();
+      return meta.changes > 0;
+    },
+    async keep(businessId, { area, previousAreas }) {
+      await database.prepare("UPDATE classifieds_business_type_created SET category_id = ?, subcategory_id = ?, previous_areas = ? WHERE profile_id = ?")
+        .bind(area.categoryId, area.subcategoryId, JSON.stringify(previousAreas), businessId).run();
+    },
+    async release(businessId) {
+      await database.prepare("DELETE FROM classifieds_business_type_created WHERE profile_id = ?").bind(businessId).run();
     },
   };
 }

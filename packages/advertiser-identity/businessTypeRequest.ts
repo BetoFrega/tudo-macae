@@ -79,6 +79,14 @@ export interface AutomaticBusinessTypePorts {
   decided(): Promise<void>;
   /** The request stays waiting; the failure is only reported. */
   failed(error: unknown): void;
+  /** The one type each page may have created without an administrator, and what it replaced. */
+  createdTypes: {
+    has(businessId: string): Promise<boolean>;
+    /** `false` when the page already has one: of two requests at once, one takes it. */
+    claim(claim: { businessId: string; text: string; createdAt: number }): Promise<boolean>;
+    keep(businessId: string, created: { area: Area; previousAreas: Area[] }): Promise<void>;
+    release(businessId: string): Promise<void>;
+  };
 }
 
 export interface BusinessTypeRequestStore {
@@ -112,18 +120,38 @@ export function createBusinessTypeRequests(dependencies: {
 }) {
   const { store } = dependencies;
 
+  /**
+   * Answers the request as an administrator would. `false` leaves it waiting: the page already had its type
+   * created this way.
+   */
+  async function answerAs(automatic: AutomaticBusinessTypePorts, request: { businessId: string; text: string; requestedAt: number }, decision: BusinessTypeDecision) {
+    const { createdTypes } = automatic;
+    if (await createdTypes.has(request.businessId)) return false;
+    const creates = decision.kind === "create";
+    if (creates && !await createdTypes.claim({ businessId: request.businessId, text: request.text, createdAt: dependencies.now() })) return false;
+    let answered;
+    try {
+      answered = await requests.decide({ businessId: request.businessId, requestedAt: request.requestedAt, decision });
+    }
+    catch (error) {
+      if (creates) await createdTypes.release(request.businessId);
+      throw error;
+    }
+    // Answered: a failure from here on must not tell anyone the request still waits.
+    const { previous, current } = answered;
+    const area = current.find(type => !previous.some(known => known.categoryId === type.categoryId && known.subcategoryId === type.subcategoryId));
+    if (creates && area) await createdTypes.keep(request.businessId, { area, previousAreas: previous }).catch(automatic.failed);
+    await automatic.decided().catch(automatic.failed);
+    return true;
+  }
+
   /** A request the site cannot answer waits for an administrator, who hears of it once unless it is forbidden. */
   async function answerAutomatically(automatic: AutomaticBusinessTypePorts, input: { businessId: string; text: string; requestedAt: number; started: boolean }) {
     let forbidden = false;
     try {
       const decision = decideBusinessTypeAutomatically(input.text, await automatic.judge(input.text));
       if (decision === "forbidden") forbidden = true;
-      else if (decision) {
-        await requests.decide({ businessId: input.businessId, requestedAt: input.requestedAt, decision });
-        // Answered: a failure from here on must not tell anyone the request still waits.
-        await automatic.decided().catch(automatic.failed);
-        return;
-      }
+      else if (decision && await answerAs(automatic, input, decision)) return;
     }
     catch (error) {
       automatic.failed(error);

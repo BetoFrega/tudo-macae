@@ -109,4 +109,7 @@ test("creates the type of an unrelated request in D1 on the owner's own request 
   const again = await capability("businessTypeRequests.request", { id: "barco", text: "afinação de piano" }, { ...owner, captureMail: true, modelAnswers });
   expect(again.value, again.message).toEqual([expect.objectContaining({ to: "admin@site.test" })]);
   expect((await capability("businessTypeRequests.pending", null)).value).toMatchObject([{ text: "afinação de piano" }]);
+
+  expect((await call({ action: "transaction", remove: [{ kind: "profile", id: "barco" }] })).error).toBeUndefined();
+  expect(await history()).toEqual([]);
 });

@@ -196,9 +196,9 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
         const changed = [...copies.values()].some(copy => copy.changed);
         const held = await reached(ref, group.map(({ id }) => marking.get(id)!));
         const withheld = offSite(held);
-        // Deleted content leaves the administrator only the marked photos that another record still holds.
+        // A decision refuses a photo that no record holds, so a deleted one is not offered.
         const surviving = new Set(held.flatMap(({ photos }) => photos));
-        const decidable = (report: StoredContentReport) => (content || !report.marked ? report : { ...report, marked: report.marked.filter(photo => surviving.has(photo)) });
+        const decidable = (report: StoredContentReport) => (!report.marked ? report : { ...report, marked: report.marked.filter(photo => surviving.has(photo)) });
         const heir = content ? null : await holding(held, [...surviving].filter(photo => group.some(report => report.marked?.includes(photo))), persistence);
         const heard = reportedContent(content?.target ?? null);
         return group.map(report => ({ report: decidable(report), ...heard, canNotify: heard.canNotify || Boolean(heir?.target.ownerId), withheld, ...(changed ? { changed: true as const } : {}) }));
@@ -224,7 +224,8 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
         const batch = await committing(async (tx) => {
           const { change, changing, room } = await decided(tx);
           const waiting = changing.filter(source => !done.has(source.id));
-          const fitting = waiting.length <= room ? [] : waiting.slice(0, photoCommands);
+          // The decision's commit keeps one: after a failure, sending it again still finds a photo to change and tells the owner.
+          const fitting = waiting.length <= room ? [] : waiting.slice(0, Math.min(photoCommands, waiting.length - 1));
           await changeWithheld(tx, fitting, change.remove, change.show);
           return fitting.map(source => source.id);
         });

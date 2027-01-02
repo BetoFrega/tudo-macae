@@ -238,3 +238,32 @@ test("a photo kept after the reported ad is deleted stays, and who published hea
   expect(await runAfter(105)).toBe(0);
   expect(await admin.read("reports.withheld", content)).toEqual([]);
 });
+
+test("a decision that fails after its first commits still tells the owner when sent again (TDM-021 v3)", async () => {
+  const { reader, admin, persistence, mails } = await business(14);
+  // Each report takes room from the decision's commit, so these photos fit a first commit but not the last one.
+  for (let index = 0; index < 10; index++) await reader.write("reports.submitIdentified", report("fraud", []));
+  const decision = closeAll(await admin.read("reports.open", null) as Queue, photos.slice(0, 14));
+  const transact = persistence.transact.bind(persistence);
+  let commits = 0;
+  persistence.transact = async (...commit) => {
+    if (++commits === 2) throw new Error("lost");
+    return transact(...commit);
+  };
+  await expect(admin.write("reports.close", decision)).rejects.toThrow();
+  persistence.transact = transact;
+  expect(await admin.read("reports.withheld", content)).toHaveLength(13);
+  mails.length = 0;
+  await admin.write("reports.close", decision);
+  expect(mails.some(mail => mail.to === "dono@example.com")).toBe(true);
+});
+
+test("a marked photo that the owner deleted is not offered to the decision (TDM-021 v3)", async () => {
+  const { reader, admin } = await business(2);
+  await reader.write("reports.submitIdentified", report("intimate", [photo(0), photo(1)]));
+  await save({ ...ad(0), body: { ...ad(0).body, images: [] } });
+  const [group] = await admin.read("reports.open", null) as Queue;
+  expect(group).toMatchObject({ reports: [{ marked: [photo(1)] }] });
+  await admin.write("reports.close", closeAll([group!], [photo(1)]));
+  expect(await admin.read("reports.withheld", content)).toEqual([photo(1)]);
+});

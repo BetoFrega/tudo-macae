@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { preservedUntil, reportedContent, type ContentReportStore, type StoredContentReport } from "@tudomacae/advertiser-identity/contentReport";
+import { preservedUntil, reportedContent, type ContentReportStore, type JudgedReads, type ReportClosure, type StoredContentReport } from "@tudomacae/advertiser-identity/contentReport";
 import { reportCategories, reportCategorySchema } from "@tudomacae/advertiser-identity/reportCategories";
 import type { ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
 import type { ClassifiedsPersistence, RecordQuery, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import { asBody, persistenceLimits } from "@tudomacae/classifieds-persistence/records";
 import { readBusinessCatalogSnapshot } from "./classifiedsBusinessCatalog";
 import { contentReportNamespace, readModerationTarget, recordModerationAudit, restoredPhotos } from "./classifiedsModeration";
-import { changeWithheld, photoSources } from "./classifiedsReportPhotos";
+import { changeWithheld, photoSources, sourcesToChange, type PhotoSource } from "./classifiedsReportPhotos";
 import { preserveContent, preservedContentChanges, settlePreservedContent, type OfferingRelease } from "./classifiedsPreservedContent";
 import { allRecords, jsonValue, parseStored } from "./classifiedsSupport";
 
@@ -15,13 +15,13 @@ const namespace = contentReportNamespace;
 const schema = z.object({
   targetKind: z.enum(["business", "ad"]), targetId: z.string(), title: z.string(), category: reportCategorySchema,
   text: z.string(), createdAt: z.number(), reporter: z.object({ accountId: z.string(), name: z.string() }).optional(),
-  marked: z.array(z.string()).optional(), withheldAt: z.number().optional(), purgedAt: z.number().optional(),
+  marked: z.array(z.string()).optional(), pending: z.array(z.string()).optional(), withheldAt: z.number().optional(), purgedAt: z.number().optional(),
   closed: z.object({ at: z.number(), outcome: z.enum(["kept", "photos", "hidden", "removed"]), kept: z.array(z.string()).optional() }).optional(), expiresAt: z.number().optional(),
 });
 const reportOf = (record: StoredRecord): StoredContentReport => ({ ...parseStored(schema, record.body), id: record.id });
 
 /** The closed reports stay until their `expiresAt`, so each read asks only for those it needs. */
-async function reports(persistence: Pick<ClassifiedsPersistence, "page">, filter: Pick<RecordQuery, "openReports" | "auditedContent">) {
+async function reports(persistence: Pick<Transaction, "page">, filter: Pick<RecordQuery, "openReports" | "auditedContent">) {
   return (await readBusinessCatalogSnapshot(() => allRecords(persistence, { kind: "audit", namespace, ...filter }))).items.map(reportOf);
 }
 export const readOpenReports = (persistence: Pick<ClassifiedsPersistence, "page">) => reports(persistence, { openReports: true });
@@ -32,6 +32,11 @@ async function reportsAbout(ref: { kind: ModerationTargetKind; id: string }, ids
 }
 
 const closeLimit = persistenceLimits.commands - 2;
+/** The records of photos that one commit changes beside a report and an audit; the rest go in further commits. */
+const photoCommands = persistenceLimits.commands - 2;
+const chunks = (sources: PhotoSource[], size: number) => Array.from({ length: Math.ceil(sources.length / size) }, (_, index) => sources.slice(index * size, (index + 1) * size));
+/** What decides which photos a report still takes off, read under the protection of the commit that takes them. */
+const judgedIn = (tx: Transaction): JudgedReads => ({ ofTarget: ref => reports(tx, { auditedContent: ref }), restoredPhotos: (ref, since) => restoredPhotos(tx, ref, since) });
 const preserving = (reports: StoredContentReport[]) => reports.filter(report => reportCategories[report.category].preserves).map(report => report.id);
 
 async function settleCopies(tx: Transaction, ref: { kind: ModerationTargetKind }, content: StoredRecord | null, release: OfferingRelease, closed: StoredContentReport[]) {
@@ -87,7 +92,7 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
     restoredPhotos: (ref, since) => restoredPhotos(persistence, ref, since),
     photos: uploaded,
     withheld: offSite,
-    async withhold(reportId, photos, audit, at) {
+    async withhold(reportId, choose, audit, at) {
       const found = await persistence.read("audit", reportId, namespace);
       if (!found) return null;
       const { targetKind: kind, targetId: id } = parseStored(schema, found.body);
@@ -95,9 +100,30 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
       return committing(async (tx) => {
         const [stored, content] = await Promise.all([reportIn(tx, reportId), readModerationTarget({ kind, id }, tx)]);
         if (!stored || stored.report.closed || stored.report.withheldAt !== undefined || !content) return null;
-        await changeWithheld(tx, held, photos, []);
-        tx.put({ ...stored.record, body: asBody(jsonValue({ ...stored.report, withheldAt: at })) });
-        return { target: content.target, auditId: await recordModerationAudit(tx, audit(content.target)) };
+        const photos = await choose(judgedIn(tx), held.flatMap(source => source.withheld));
+        if (photos.length === 0) return null;
+        const [first = [], ...later] = chunks(sourcesToChange(held, photos, []), photoCommands);
+        await changeWithheld(tx, first, photos, []);
+        const pending = photos.filter(photo => later.flat().some(source => source.photos.includes(photo)));
+        tx.put({ ...stored.record, body: asBody(jsonValue({ ...stored.report, withheldAt: at, pending })) });
+        return { target: content.target, photos, auditId: await recordModerationAudit(tx, audit(content.target, photos)) };
+      });
+    },
+    async withholdPending(reportId, choose) {
+      const found = await persistence.read("audit", reportId, namespace);
+      if (!found) return;
+      const { targetKind: kind, targetId: id } = parseStored(schema, found.body);
+      const held = await sources({ kind, id });
+      let more = true;
+      while (more) more = await committing(async (tx) => {
+        const stored = await reportIn(tx, reportId);
+        if (!stored?.report.pending?.length || stored.report.closed) return false;
+        const photos = await choose(judgedIn(tx), stored.report.pending);
+        const [next = [], ...later] = chunks(sourcesToChange(held, photos, []), photoCommands);
+        await changeWithheld(tx, next, photos, []);
+        const pending = photos.filter(photo => later.flat().some(source => source.photos.includes(photo)));
+        tx.put({ ...stored.record, body: asBody(jsonValue({ ...stored.report, pending })) });
+        return pending.length > 0;
       });
     },
     async markPurged(reportId, at) {
@@ -112,12 +138,16 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
       const off = new Set(held.flatMap(({ withheld }) => withheld));
       const shown = photos.filter(photo => off.has(photo));
       if (shown.length === 0) return null;
-      return committing(async (tx) => {
+      const [first = [], ...later] = chunks(sourcesToChange(held, [], shown), photoCommands);
+      // The audit goes first, so every photo that returns counts as judged even when a later commit fails.
+      const done = await committing(async (tx) => {
         const content = await readModerationTarget(ref, tx);
         if (!content) return null;
-        await changeWithheld(tx, held, [], shown);
+        await changeWithheld(tx, first, [], shown);
         return { target: content.target, auditId: await recordModerationAudit(tx, audit(content.target, shown)) };
       });
+      if (done) for (const batch of later) await committing(tx => changeWithheld(tx, batch, [], shown));
+      return done;
     },
     countOpen: () => persistence.countAudits({ namespace, openReports: true }),
     async open() {
@@ -133,13 +163,32 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
     },
     async close(ref, ids, decide) {
       const held = await sources(ref);
-      return (await persistence.transact(null, async (tx) => {
+      /** The decision as the transaction reads it; `decide` refuses it when the content or the reports changed. */
+      async function decided(tx: Transaction) {
         const content = await readModerationTarget(ref, tx);
         const records = await reportsAbout(ref, ids, tx);
-        const change = decide(content?.target ?? null, records.map(reportOf));
+        const change: ReportClosure = decide(content?.target ?? null, records.map(reportOf));
+        const changing = sourcesToChange(held, change.remove, change.show);
+        const room = persistenceLimits.commands - change.reports.length - preserving(change.reports).length - (change.audit ? 1 : 0);
+        return { content, records, change, changing, room };
+      }
+      // Photos beyond what the decision's commit fits go first, so a failure leaves the reports open.
+      const done = new Set<string>();
+      let more = true;
+      while (more) more = await committing(async (tx) => {
+        const { change, changing, room } = await decided(tx);
+        const waiting = changing.filter(source => !done.has(source.id));
+        if (waiting.length <= room) return false;
+        const batch = waiting.slice(0, photoCommands);
+        await changeWithheld(tx, batch, change.remove, change.show);
+        for (const source of batch) done.add(source.id);
+        return true;
+      });
+      return (await persistence.transact(null, async (tx) => {
+        const { content, records, change, changing } = await decided(tx);
         for (const { id, ...body } of change.reports) tx.put({ ...records.find(record => record.id === id)!, body: asBody(jsonValue(body)) });
         await settleCopies(tx, ref, content?.record ?? null, release, change.reports);
-        await changeWithheld(tx, held, change.remove, change.show);
+        await changeWithheld(tx, changing.filter(source => !done.has(source.id)), change.remove, change.show);
         return change.audit ? await recordModerationAudit(tx, change.audit) : null;
       })).value;
     },

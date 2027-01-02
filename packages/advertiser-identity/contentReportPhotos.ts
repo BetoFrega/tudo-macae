@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ContentReport, ContentReportStore } from "./contentReport";
+import type { ContentReport, ContentReportStore, JudgedReads } from "./contentReport";
 import { ModerationError, moderationDecisionSchema, type ModerationNotice, type ModerationTargetKind } from "./moderation";
 
 /** Law 15.211/2025 gives two hours; the scheduled run that applies this comes every five minutes. */
@@ -17,7 +17,7 @@ export const removesOnItsOwn = (report: Pick<ContentReport, "category" | "report
   report.category === "intimate" && report.reporter !== undefined && (report.marked?.length ?? 0) > 0 && !report.closed;
 
 /** The photos that a new intimate report of this account no longer takes off the site: an administrator kept or restored them. */
-export async function judgedPhotos(store: Pick<ContentReportStore, "ofTarget" | "restoredPhotos">, ref: Reference, accountId: string) {
+export async function judgedPhotos(store: JudgedReads, ref: Reference, accountId: string) {
   const own = (await store.ofTarget(ref)).filter(report => report.category === "intimate" && report.reporter?.accountId === accountId);
   if (own.length === 0) return new Set<string>();
   const restored = await store.restoredPhotos(ref, Math.min(...own.map(({ createdAt }) => createdAt)));
@@ -42,26 +42,30 @@ export function createDuePhotoRemoval(dependencies: {
 }) {
   const { store, now } = dependencies;
 
-  async function apply({ report, withheld }: { report: ContentReport & { id: string }; withheld: string[] }) {
+  async function apply({ report }: { report: ContentReport & { id: string } }) {
     const ref = { kind: report.targetKind, id: report.targetId };
-    let photos = report.marked!;
+    const unjudged = async (reads: JudgedReads, photos: string[]) => {
+      const judged = await judgedPhotos(reads, ref, report.reporter!.accountId);
+      return photos.filter(photo => !judged.has(photo));
+    };
+    let taken: number | undefined;
     if (report.withheldAt === undefined) {
-      const judged = await judgedPhotos(store, ref, report.reporter!.accountId);
-      photos = photos.filter(photo => !judged.has(photo) && !withheld.includes(photo));
-      if (photos.length === 0) return 0;
-      const done = await store.withhold(report.id, photos, target => ({
+      const done = await store.withhold(report.id, (reads, off) => unjudged(reads, report.marked!.filter(photo => !off.includes(photo))), (target, photos) => ({
         operation: "hide_photos", actorId: reportActorId, targetKind: ref.kind, targetId: ref.id, title: target.title,
         reason: precautionReason, photos, ownerNotified: target.ownerId !== undefined, at: now(),
       }), now());
       if (!done) return 0;
+      taken = done.photos.length;
       const { ownerId, title } = done.target;
       if (ownerId) await dependencies.notifyOwner([{ audience: "owner", event: "photos_removed", ownerId, title, reason: precautionReason, auditId: done.auditId, ...ref }]);
     }
-    else photos = photos.filter(photo => withheld.includes(photo));
+    await store.withholdPending(report.id, unjudged);
+    const off = await store.withheld(ref);
+    const photos = report.marked!.filter(photo => off.includes(photo));
     const causes = await dependencies.purge(photos);
     if (causes.length > 0) throw Object.assign(new Error("The CDN still serves a removed photo"), { name: "PhotoPurgeFailed" });
     await store.markPurged(report.id, now());
-    return photos.length;
+    return taken ?? photos.length;
   }
 
   return async function removeDuePhotos() {

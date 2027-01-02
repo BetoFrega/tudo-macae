@@ -23,10 +23,16 @@ export async function photoSources(persistence: ClassifiedsPersistence, { kind, 
 }
 export type PhotoSource = Awaited<ReturnType<typeof photoSources>>[number];
 
-/** Rewrites the records that hold these photos, inside the caller's transaction; every other field stays. */
+const isOff = (source: PhotoSource, photo: string) => source.withheld.includes(photo);
+
+/** The records that still have to change for these photos to leave or return; one commit may not fit them all. */
+export function sourcesToChange(sources: PhotoSource[], remove: string[], show: string[]) {
+  return sources.filter(source => source.photos.some(photo => (remove.includes(photo) && !isOff(source, photo)) || (show.includes(photo) && isOff(source, photo))));
+}
+
+/** Rewrites these records, inside the caller's transaction; every other field stays. */
 export async function changeWithheld(tx: Transaction, sources: PhotoSource[], remove: string[], show: string[]) {
-  const affected = sources.filter(source => source.photos.some(photo => remove.includes(photo) || show.includes(photo)));
-  await Promise.all(affected.map(async ({ kind, id, photos }) => {
+  await Promise.all(sources.map(async ({ kind, id, photos }) => {
     const record = await tx.read(kind, id);
     if (!record) return;
     const withheld = [...new Set([...withheldOf(record), ...remove.filter(photo => photos.includes(photo))])].filter(photo => !show.includes(photo));

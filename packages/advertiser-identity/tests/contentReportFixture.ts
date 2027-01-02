@@ -31,13 +31,17 @@ export function contentReportFixture() {
     ofTarget: async ({ id }) => state.reports.filter(report => report.targetId === id),
     countOpen: async () => state.reports.filter(report => !report.closed).length,
     open: async () => state.reports.filter(report => !report.closed).map(report => ({ report, ...reportedContent(state.target), withheld: state.withheld })),
-    async withhold(reportId, photos, audit, at) {
+    async withhold(reportId, choose, audit, at) {
       const report = state.reports.find(({ id }) => id === reportId)!;
       if (report.closed || report.withheldAt !== undefined) return null;
+      const photos = await choose(store, state.withheld);
+      if (photos.length === 0) return null;
       change(photos, []);
       replace({ ...report, withheldAt: at });
-      return { target: state.target!, auditId: audited(audit(state.target!)) };
+      return { target: state.target!, photos, auditId: audited(audit(state.target!, photos)) };
     },
+    // One commit fits every photo here.
+    async withholdPending() {},
     async markPurged(reportId, at) {
       replace({ ...state.reports.find(({ id }) => id === reportId)!, purgedAt: at });
     },

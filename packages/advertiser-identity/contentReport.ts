@@ -84,6 +84,8 @@ export const reportedContent = (target: ModerationTarget | null): Omit<ReportedC
 
 /** `remove` and `show` are the photos that leave or return with this commit. */
 export interface ReportClosure { reports: StoredContentReport[]; remove: string[]; show: string[]; audit?: ModerationAudit }
+/** What tells whether an administrator already judged a photo. */
+export type JudgedReads = Pick<ContentReportStore, "ofTarget" | "restoredPhotos">;
 export interface ContentReportStore {
   /** Reads the content and stores the report in one commit, with a copy of the content when the category `preserves` it. Resolves with the report already stored under `id`, if any, and then changes nothing. */
   submit(ref: Reference, id: string, create: (target: ModerationTarget | null) => ContentReport): Promise<StoredContentReport | null>;
@@ -98,8 +100,10 @@ export interface ContentReportStore {
   countOpen(): Promise<number>;
   /** Every open report; without `ref`, of every content. */
   open(): Promise<({ report: StoredContentReport } & ReportedContent)[]>;
-  /** Takes the photos of one open report off the site, with its `withheldAt` and an audit, in one commit. Resolves with `null` when the report was decided or already did it. */
-  withhold(reportId: string, photos: string[], audit: (target: ModerationTarget) => ModerationAudit, at: number): Promise<{ target: ModerationTarget; auditId: string } | null>;
+  /** Takes off the site the photos that `choose` leaves of those already off, for one open report, with its `withheldAt` and an audit. Resolves with `null` when the report was decided or already did it. */
+  withhold(reportId: string, choose: (reads: JudgedReads, off: string[]) => Promise<string[]>, audit: (target: ModerationTarget, photos: string[]) => ModerationAudit, at: number): Promise<{ target: ModerationTarget; photos: string[]; auditId: string } | null>;
+  /** Takes off what one commit of `withhold` did not fit; `choose` drops what was judged meanwhile. */
+  withholdPending(reportId: string, choose: (reads: JudgedReads, pending: string[]) => Promise<string[]>): Promise<void>;
   markPurged(reportId: string, at: number): Promise<void>;
   /** Puts photos back on the site, with an audit, in one commit. Resolves with `null` when none of them was off it. */
   show(ref: Reference, photos: string[], audit: (target: ModerationTarget, shown: string[]) => ModerationAudit): Promise<{ target: ModerationTarget; auditId: string } | null>;
@@ -248,6 +252,7 @@ export function createContentReports(dependencies: {
       if (removePhotos.some(photo => !photos.includes(photo))) throw new ModerationError("changed");
       const told = new Map<string, ContentReportNotice>();
       const ownerNotices: ModerationNotice[] = [];
+      const marked = new Set<string>();
 
       /** What one commit changes; the first one carries the photos, the audit and the owner's notice. */
       function closure(target: ModerationTarget | null, reports: StoredContentReport[], expected: number, first: boolean) {
@@ -257,7 +262,7 @@ export function createContentReports(dependencies: {
         const accounts = reports.flatMap(report => (report.reporter ? [report.reporter.accountId] : []));
         const closedReports = reports.map(report => closed(report, at, outcome, removed));
         if (!first) return { accounts, title, ownerNotice: undefined, change: { reports: closedReports, remove: [], show: [] } };
-        const marked = new Set(reports.flatMap(report => report.marked ?? []));
+        reports.forEach(report => report.marked?.forEach(photo => marked.add(photo)));
         const show = off.filter(photo => marked.has(photo) && !removed.has(photo));
         const remove = removePhotos.filter(photo => !off.includes(photo));
         const ownerNotice = target?.ownerId && !withholdNotice ? photoNotice(ref, { title, ownerId: target.ownerId, reason, remove, show }) : undefined;
@@ -277,7 +282,10 @@ export function createContentReports(dependencies: {
         if (ownerNotice) ownerNotices.push({ ...ownerNotice, ...(auditId ? { auditId } : {}) });
       }
       try {
-        for (const [index, batch] of (await store.closeBatches(ref, ids)).entries()) await closeSome(batch, index === 0);
+        const batches = await store.closeBatches(ref, ids);
+        // Only the first commit returns photos, so several commits need what any of their reports marked.
+        if (batches.length > 1) for (const report of await store.ofTarget(ref)) if (ids.includes(report.id)) report.marked?.forEach(photo => marked.add(photo));
+        for (const [index, batch] of batches.entries()) await closeSome(batch, index === 0);
       }
       finally {
         await Promise.all([dependencies.notify([...told.values()]), dependencies.notifyOwner(ownerNotices), ...(removed.size ? [dependencies.purge(removePhotos)] : [])]);

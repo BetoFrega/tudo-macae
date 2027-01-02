@@ -15,6 +15,7 @@ const consented = (userId: string, email = `${userId}@example.test`): OfferNotic
 function notices(options: { noOwnerAddress?: boolean; earned?: number; favoriters?: OfferNoticeCandidate[]; failing?: string[]; late?: string[]; stalled?: boolean; raced?: boolean; accountsDown?: boolean; revokedWhileSpending?: string[]; redrawn?: boolean; business?: AdvertiserProfileData } = {}) {
   let reads = 0;
   const spends = new Map<string, OfferNoticeSpend>();
+  const releasedAds = new Set<string>();
   const sent: OfferNoticeMessage[] = [];
   // Like `waitUntil`: the press answers before delivery ends.
   const deliveries: Promise<OfferNoticeDelivery>[] = [];
@@ -52,7 +53,7 @@ function notices(options: { noOwnerAddress?: boolean; earned?: number; favoriter
         return drawn.map(candidate => (revoked.has(candidate.userId) ? { ...candidate, consent: { ...candidate.consent!, granted: false } } : candidate));
       },
       lastSpentAt: async () => Math.max(...[...spends.values()].map(spend => spend.spentAt)) || undefined,
-      announced: async adId => [...spends.values()].some(spend => spend.adId === adId),
+      announced: async adId => releasedAds.has(adId) || [...spends.values()].some(spend => spend.adId === adId),
       findSpend: async id => spends.get(id) ?? null,
       spend: async (spend, guard) => {
         // The revocation finishes while the spend is being written, after the quote read the consents.
@@ -74,7 +75,7 @@ function notices(options: { noOwnerAddress?: boolean; earned?: number; favoriter
       },
       releaseUnfinished: async (businessId, staleBefore) => {
         const stale = [...spends.values()].filter(spend => spend.businessId === businessId && spend.deliveredAt === undefined && spend.spentAt <= staleBefore);
-        for (const spend of stale) spends.delete(spend.id);
+        for (const spend of stale) spends.delete(releasedAds.add(spend.adId) && spend.id);
         return stale.length;
       },
     },
@@ -219,12 +220,13 @@ describe("new-ad notice", () => {
     expect(released).toEqual([{ businessId: "bolos", spends: 1 }]);
   });
 
-  test("a delivery that never finished holds neither the points nor the week for a new press (TDM-069 v1)", async () => {
+  test("a delivery that never finished holds neither the points nor the week for another Ad, and its own stays announced (TDM-069 v1, TDM-095 v1)", async () => {
     const stalled = notices({ stalled: true });
     await stalled.module.send({ ...owner, idempotencyKey: "lost" });
     expect(await stalled.module.quote({ adId: novo.id, ownerId: "ana" })).toMatchObject({ balance: 10, refusal: "weekly-limit" });
     stalled.later(offerNoticeDeliveryWindow);
-    expect(await stalled.module.quote(owner)).toEqual({ businessId: "bolos", businessTitle: "Bolos da Ana", adId: ad.id, adTitle: "Bolo de pote", price: 10, balance: 20, recipients: 2 });
+    expect(await stalled.module.quote({ adId: novo.id, ownerId: "ana" })).toEqual({ businessId: "bolos", businessTitle: "Bolos da Ana", adId: novo.id, adTitle: "Brigadeiro", price: 10, balance: 20, recipients: 2 });
+    expect(await stalled.module.quote(owner)).toMatchObject({ refusal: "already-announced" });
     expect(stalled.released).toEqual([{ businessId: "bolos", spends: 1 }]);
   });
 

@@ -95,7 +95,7 @@ test("two different presses racing in the same week charge once", async () => {
   expect((await (await classifiedsDatabase()).prepare("SELECT count(*) AS spends FROM classifieds_point_spends").first())).toEqual({ spends: 1 });
 });
 
-test("a press whose delivery never finished is never reported as sent, and after a minute gives its points and week back", async () => {
+test("a press whose delivery never finished is never reported as sent, and after a minute gives its points and week back for another Ad (TDM-069 v1, TDM-095 v1)", async () => {
   await seedStore();
   const database = await classifiedsDatabase();
   const [replayed, abandoned] = [crypto.randomUUID(), crypto.randomUUID()];
@@ -111,8 +111,8 @@ test("a press whose delivery never finished is never reported as sent, and after
   expect(undelivered.mails).toEqual([]);
   expect(undelivered.logs!.filter(log => log.event === "business_offer_notice")).toEqual([expect.objectContaining({ severity: "WARNING", outcome: "released", businessId: "bolos", spends: 2 })]);
   expect(quote.parse((await capability("offerNotices.quote", { adId: "bolo" }, { ...owner, accounts, now: now + minute })).value))
-    .toEqual({ businessId: "bolos", businessTitle: "Bolos da Ana", adId: "bolo", adTitle: "Bolo de pote", price: 10, balance: 20, recipients: 1 });
-  expect(await database.prepare("SELECT count(*) AS spends FROM classifieds_point_spends").first()).toEqual({ spends: 0 });
+    .toEqual({ businessId: "bolos", businessTitle: "Bolos da Ana", adId: "bolo", adTitle: "Bolo de pote", price: 10, balance: 20, recipients: 1, refusal: "already-announced" });
+  expect(quote.parse((await capability("offerNotices.quote", { adId: "brigadeiro" }, { ...owner, accounts, now: now + minute })).value).refusal).toBeUndefined();
 });
 
 test("the points store is closed with its flag off, to visitors and to other accounts, while a consent already given can still be read and revoked", async () => {

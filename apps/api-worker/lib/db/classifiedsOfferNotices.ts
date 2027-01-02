@@ -56,22 +56,22 @@ export function createClassifiedsOfferNoticeStore(dependencies: { persistence: C
       return account?.emailVerified ? account.email : undefined;
     },
     async lastSpentAt(businessId) {
-      const row = await database.prepare("SELECT max(spent_at) AS spent_at FROM classifieds_point_spends WHERE business_id = ?").bind(businessId).first<{ spent_at: number | null }>();
+      const row = await database.prepare("SELECT max(spent_at) AS spent_at FROM classifieds_point_spends WHERE business_id = ? AND released_at IS NULL").bind(businessId).first<{ spent_at: number | null }>();
       return row?.spent_at ?? undefined;
     },
     async announced(adId) {
       return await database.prepare("SELECT 1 FROM classifieds_point_spends WHERE ad_id = ? LIMIT 1").bind(adId).first() !== null;
     },
     async findSpend(id) {
-      const row = await database.prepare("SELECT id, business_id, ad_id, points, recipients, spent_at, delivered_at FROM classifieds_point_spends WHERE id = ?").bind(id).first<SpendRow>();
+      const row = await database.prepare("SELECT id, business_id, ad_id, points, recipients, spent_at, delivered_at FROM classifieds_point_spends WHERE id = ? AND released_at IS NULL").bind(id).first<SpendRow>();
       return row && spend(row);
     },
     async spend(value, guard) {
       // One statement: two presses that race cannot both pass the balance, weekly and once-per-Ad checks.
       const result = await database.prepare(`INSERT INTO classifieds_point_spends (id, business_id, ad_id, points, recipients, spent_at)
         SELECT ?1, ?2, ?3, ?4, ?5, ?6
-        WHERE ?7 - (SELECT coalesce(sum(points), 0) FROM classifieds_point_spends WHERE business_id = ?2) >= ?4
-          AND NOT EXISTS (SELECT 1 FROM classifieds_point_spends WHERE business_id = ?2 AND spent_at > ?8)
+        WHERE ?7 - (SELECT coalesce(sum(points), 0) FROM classifieds_point_spends WHERE business_id = ?2 AND released_at IS NULL) >= ?4
+          AND NOT EXISTS (SELECT 1 FROM classifieds_point_spends WHERE business_id = ?2 AND released_at IS NULL AND spent_at > ?8)
           AND NOT EXISTS (SELECT 1 FROM classifieds_point_spends WHERE ad_id = ?3)
         ON CONFLICT (id) DO NOTHING`)
         .bind(value.id, value.businessId, value.adId, value.points, value.recipients, value.spentAt, guard.earned, guard.notBefore).run();
@@ -81,10 +81,11 @@ export function createClassifiedsOfferNoticeStore(dependencies: { persistence: C
       await database.prepare("DELETE FROM classifieds_point_spends WHERE id = ?").bind(id).run();
     },
     async finish(id, delivery) {
-      await database.prepare("UPDATE classifieds_point_spends SET recipients = ?, delivered_at = ? WHERE id = ?").bind(delivery.recipients, delivery.deliveredAt, id).run();
+      await database.prepare("UPDATE classifieds_point_spends SET recipients = ?, delivered_at = ? WHERE id = ? AND released_at IS NULL").bind(delivery.recipients, delivery.deliveredAt, id).run();
     },
     async releaseUnfinished(businessId, staleBefore) {
-      const { results } = await database.prepare("DELETE FROM classifieds_point_spends WHERE business_id = ? AND delivered_at IS NULL AND spent_at <= ? RETURNING id").bind(businessId, staleBefore).all();
+      // The row stays as the mark that its Ad was announced; `released_at` takes it out of every sum and of the week.
+      const { results } = await database.prepare("UPDATE classifieds_point_spends SET released_at = ?2 WHERE business_id = ?1 AND released_at IS NULL AND delivered_at IS NULL AND spent_at <= ?2 RETURNING id").bind(businessId, staleBefore).all();
       return results.length;
     },
   };

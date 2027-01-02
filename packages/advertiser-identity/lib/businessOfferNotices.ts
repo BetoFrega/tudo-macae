@@ -77,7 +77,10 @@ export interface BusinessOfferNoticeStore {
   refund(id: string): Promise<void>;
   /** Marks the delivery finished, keeping how many messages may have left, so a repeated press reports that count. */
   finish(id: string, delivery: { recipients: number; deliveredAt: number }): Promise<void>;
-  /** Removes the Business's spends whose delivery never finished and that were recorded at or before `staleBefore`, answering how many it removed. */
+  /**
+   * Gives back the points and the week of the Business's spends whose delivery never finished and that were recorded at or
+   * before `staleBefore`, keeping their Ads announced; answers how many it gave back.
+   */
   releaseUnfinished(businessId: string, staleBefore: number): Promise<number>;
 }
 

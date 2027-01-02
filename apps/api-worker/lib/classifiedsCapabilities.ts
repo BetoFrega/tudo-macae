@@ -38,7 +38,7 @@ import { activityAreaActive } from "./db/classifiedsSupport";
 import { createClassifiedsBusinessCatalogStore, readBusinessCatalogSnapshot } from "./db/classifiedsBusinessCatalog";
 import { createClassifiedsBusinessReferrals } from "./db/classifiedsBusinessReferrals";
 import { createClassifiedsFavorites } from "./classifiedsFavorites";
-import { createClassifiedsBusinessTypeRequests } from "./classifiedsBusinessTypeRequests";
+import { createClassifiedsBusinessTypeRequests, type AutomaticBusinessTypes } from "./classifiedsBusinessTypeRequests";
 
 /** `mcp` marks an administrator acting through the OAuth-protected MCP endpoint. */
 export type ClassifiedsChannel = "administration" | "mcp";
@@ -83,6 +83,7 @@ export function createClassifiedsCapabilities(dependencies: {
   whatsappReceiver?: () => Promise<string | undefined>;
   /** The `content-moderation` release decision; absent keeps new hides and deletion notices closed. */
   moderationReleased?: () => Promise<boolean>;
+  automaticTypes?: AutomaticBusinessTypes | undefined;
 }) {
   const { actor, persistence } = dependencies;
   const unsubscribeInput = z.strictObject({ token: z.string().min(1).max(100) });

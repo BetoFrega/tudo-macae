@@ -85,3 +85,17 @@ test("keeps both words when two answers give one type another name at once", asy
   expect(catalog).toContain("escuna");
   expect(catalog).toContain("lancha");
 });
+
+test("creates the type of an unrelated request in D1 on the owner's own request and e-mails them (TDM-075 v1, TDM-089 v2)", async () => {
+  expect((await call({ action: "importRecords", records: [category("category"), business("barco"), { kind: "subcategory", id: "cakes", namespace: "category", body: { name: "Bolos", slug: "bolos", order: 1, isActive: true, categoryId: "category" } }] })).error).toBeUndefined();
+  const modelAnswers = [
+    { match: { probabilities: { t0: 0.1, none: 0.9 } }, category: { probabilities: { c0: 0.9, none: 0.1 } } },
+    { same: { noul: 0.05 }, forbidden: { noul: 0 }, specific: { noul: 0 }, badName: { noul: 0 } },
+  ];
+
+  const mails = await capability("businessTypeRequests.request", { id: "barco", text: "passeio de barco" }, { ...owner, captureMail: true, modelAnswers });
+
+  expect(mails.value, mails.message).toEqual([expect.objectContaining({ to: "owner@site.test", text: expect.stringContaining("passeio de barco") })]);
+  expect((await capability("businessTypeRequests.pending", null)).value).toEqual([]);
+  expect((await capability("categories.catalog", null)).value).toEqual(expect.arrayContaining([expect.objectContaining({ id: "category", subcategories: expect.arrayContaining([expect.objectContaining({ name: "passeio de barco" })]) })]));
+});

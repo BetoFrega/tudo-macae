@@ -16,7 +16,7 @@ const accounts = [
 const day = 24 * 60 * 60 * 1000;
 
 /** "bolos" belongs to `owner`, arrived through "trilhas" and referred "paes", which published: 20 points. */
-async function seedStore() {
+export async function seedStore() {
   const subcategory = { kind: "subcategory", id: "subcategory", namespace: "category", body: { name: "Bolos", slug: "bolos", order: 1, isActive: true, categoryId: "category" } };
   const bolos = { ...profile("bolos"), body: { ...profile("bolos").body, title: "Bolos da Ana", referredBy: "trilhas" } };
   const paes = { ...profile("paes"), body: { ...profile("paes").body, userId: "other", referredBy: "bolos" } };
@@ -197,7 +197,7 @@ test("a referral whose WhatsApp and published Ad never held together earns no pe
   const interleaved = new Proxy(persistence, { get(target, key, receiver) {
     if (key !== "page") return Reflect.get(target, key, receiver);
     return async (...args: Parameters<typeof persistence.page>) => {
-      if (args[0].referredProfilesOf && !edited) {
+      if (args[0].publiclyVisible && !edited) {
         edited = true;
         const edit = await call({ action: "transaction", records: [paes(false), pao("active")] });
         expect(edit.error, edit.message).toBeUndefined();

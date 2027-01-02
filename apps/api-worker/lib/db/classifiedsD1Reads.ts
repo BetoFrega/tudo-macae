@@ -113,20 +113,21 @@ function addProfileFilters(filter: Filter, query: RecordQuery) {
   }
 }
 
-function addReferralFilter(filter: Filter, query: RecordQuery) {
-  if (query.referredBy === undefined) return;
-  if (query.kind !== "profile") throw new TypeError("Indicação exige perfil.");
-  filter.where.push("json_extract(body, '$.referredBy') = ?");
-  filter.bindings.push(identifier(query.referredBy));
+function addListFilter(filter: Filter, expression: string, values: string[] | undefined) {
+  if (values === undefined) return;
+  filter.where.push(`${expression} IN (SELECT value FROM json_each(?))`);
+  filter.bindings.push(JSON.stringify(values.map(identifier)));
 }
 
-function addReferredAdsFilter(filter: Filter, query: RecordQuery) {
-  if (query.referredProfilesOf === undefined) return;
-  if (query.kind !== "ad" || query.profileId !== undefined) throw new TypeError("Anúncios de indicados exigem anúncio sem perfil.");
-  filter.where.push(`profile_id IN (
-    SELECT id FROM classifieds_records WHERE kind = 'profile' AND namespace = '' AND json_extract(body, '$.referredBy') = ?
-  )`);
-  filter.bindings.push(identifier(query.referredProfilesOf));
+function addLinkFilters(filter: Filter, query: RecordQuery) {
+  if ((query.referredBy ?? query.referredByAny) !== undefined && query.kind !== "profile") throw new TypeError("Indicação exige perfil.");
+  if (query.profileIds !== undefined && (query.kind !== "ad" || query.profileId !== undefined)) throw new TypeError("Anúncios por perfis exigem anúncio sem perfil único.");
+  if (query.referredBy !== undefined) {
+    filter.where.push("json_extract(body, '$.referredBy') = ?");
+    filter.bindings.push(identifier(query.referredBy));
+  }
+  addListFilter(filter, "json_extract(body, '$.referredBy')", query.referredByAny);
+  addListFilter(filter, "profile_id", query.profileIds);
 }
 
 function advertiserCandidates(predicate: string, sort: string, filters: Binding[], ownerId: string, limit: number): Candidates {
@@ -221,8 +222,7 @@ export function createD1Reads({ sql, epochSql, batch, readTogether }: D1Statemen
     addAdFilters(filter, query);
     addModerationFilters(filter, query);
     addProfileFilters(filter, query);
-    addReferralFilter(filter, query);
-    addReferredAdsFilter(filter, query);
+    addLinkFilters(filter, query);
     const candidates = pageCandidates(query, ordering.sort, filter, limit + 1);
     const scope = pageScope(query);
     const { sort } = ordering;

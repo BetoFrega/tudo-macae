@@ -8,7 +8,7 @@ import type { ModerationAccounts } from "./classifiedsModeration";
 import { createClassifiedsProfileStore } from "./db/classifiedsProfiles";
 import type { createClassifiedsCategoryStores } from "./db/classifiedsCategories";
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
-import { createClassifiedsBusinessTypeRequestStore } from "./db/classifiedsBusinessTypeRequests";
+import { createClassifiedsBusinessTypeRequestStore, createClassifiedsBusinessTypeAnswerStore } from "./db/classifiedsBusinessTypeRequests";
 import type { ClassifiedsActor } from "./classifiedsCapabilities";
 import { escapeHtml, type BusinessClaimMail } from "./businessClaimMail";
 import { isSyntheticJourneyEmail } from "./humanChallenge";
@@ -82,6 +82,14 @@ export function createClassifiedsBusinessTypeRequests(dependencies: {
       },
       changeAreas: (businessId, change) => pages.updateActivityAreas(businessId, change),
       notifyOwner,
+      async record(answer) {
+        try {
+          await createClassifiedsBusinessTypeAnswerStore(dependencies.database!).record(answer);
+        }
+        catch {
+          warn("business_type_answer_record_failed");
+        }
+      },
     };
   }
 
@@ -98,9 +106,10 @@ export function createClassifiedsBusinessTypeRequests(dependencies: {
       warn("business_type_request_notice_failed");
     }
   }
-  function automaticPorts(automatic: AutomaticBusinessTypes): AutomaticBusinessTypePorts {
+  function automaticPorts(automatic: AutomaticBusinessTypes, database: D1Database): AutomaticBusinessTypePorts {
     return {
       released: automatic.released,
+      createdTypes: createClassifiedsBusinessTypeAnswerStore(database).createdTypes,
       judge: createBusinessTypeJudge(automatic.ai, () => dependencies.catalog.list()),
       // Without `waitUntil` the owner waits for the model, and the answer is the same.
       defer: (work) => {
@@ -116,7 +125,7 @@ export function createClassifiedsBusinessTypeRequests(dependencies: {
     const { persistence, database } = dependencies;
     if (!database) throw new Error("Business type requests need the Classifieds database.");
     const automatic = dependencies.automaticTypes;
-    return createBusinessTypeRequests({ store: createClassifiedsBusinessTypeRequestStore({ database, persistence }), now: dependencies.now, notify, decision: decisionPorts(), ...(automatic ? { automatic: automaticPorts(automatic) } : {}) });
+    return createBusinessTypeRequests({ store: createClassifiedsBusinessTypeRequestStore({ database, persistence }), now: dependencies.now, notify, decision: decisionPorts(), ...(automatic ? { automatic: automaticPorts(automatic, database) } : {}) });
   }
   return {
     reads: {

@@ -86,7 +86,7 @@ test("keeps both words when two answers give one type another name at once", asy
   expect(catalog).toContain("lancha");
 });
 
-test("creates the type of an unrelated request in D1 on the owner's own request and e-mails them (TDM-075 v1, TDM-089 v1)", async () => {
+test("creates the type of an unrelated request in D1 on the owner's own request and e-mails them (TDM-075 v1, TDM-089 v2)", async () => {
   expect((await call({ action: "importRecords", records: [category("category"), business("barco"), { kind: "subcategory", id: "cakes", namespace: "category", body: { name: "Bolos", slug: "bolos", order: 1, isActive: true, categoryId: "category" } }] })).error).toBeUndefined();
   const modelAnswers = [
     { match: { probabilities: { t0: 0.1, none: 0.9 } }, category: { probabilities: { c0: 0.9, none: 0.1 } } },

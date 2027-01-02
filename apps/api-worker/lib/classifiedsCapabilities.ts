@@ -188,6 +188,8 @@ export function createClassifiedsCapabilities(dependencies: ClassifiedsCapabilit
     ...administration.reads,
   };
   const writeHandlers: Partial<Record<ClassifiedsWriteOperation, (input: unknown) => unknown>> = {
+    "offerNotices.send": input => offerNotices.write("offerNotices.send", input, authenticated),
+    "offersConsent.change": input => offerNotices.write("offersConsent.change", input, authenticated),
     "profiles.create": (input) => {
       authenticated();
       const value = fields.parse(input);
@@ -224,14 +226,13 @@ export function createClassifiedsCapabilities(dependencies: ClassifiedsCapabilit
     "categories.seed": input => maintenance.seed(initialCategories, { onlyMissing: input === "onlyMissing" }),
     "subcategories.update": input => maintenance.updateSubcategory(input),
     "subcategories.delete": input => subcategories.delete(area.parse(input)),
-    "offerNotices.send": input => offerNotices.write("offerNotices.send", input, authenticated),
-    "offersConsent.change": input => offerNotices.write("offersConsent.change", input, authenticated),
-    "offersConsent.revoke": input => offerNotices.write("offersConsent.revoke", input, authenticated),
   };
   /** Writes that need no account. */
   const openHandlers: Partial<Record<ClassifiedsWriteOperation, (input: unknown) => unknown>> = {
     // The unsubscribe token is the recipient's only credential; it can do nothing but stop invitations.
     "invitations.unsubscribe": async input => ({ unsubscribed: await unsubscribeFromBusinessInvitations(persistence, unsubscribeInput.parse(input).token, now()) }),
+    // Its token stands for the account, as the one above.
+    "offersConsent.revoke": input => offerNotices.write("offersConsent.revoke", input, authenticated),
     // Never receives the actor, so nothing ties the report to a session the browser may have.
     "reports.submitAnonymous": input => contentReports.submitAnonymous(input),
   };

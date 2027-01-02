@@ -102,7 +102,7 @@ const fixtureWorker = {
       sendMail: mail => sendToMailbox(env, mail),
     }).fetch(request, { ...env, CLASSIFIEDS_DB: database, FLAGS: releasedFlags }, execution);
   },
-  /** Removes the reported photos that are due; on the hour, runs Media and authentication maintenance, the Blog index reconciliation, audit expiry, the identity trash purge and synthetic journey expiry. The other Classifieds tasks have their own fixture. */
+  /** Removes the reported photos on their own trigger; on any other, runs Media and authentication maintenance, the Blog index reconciliation, audit expiry, the identity trash purge and synthetic journey expiry. The other Classifieds tasks have their own fixture. */
   async scheduled(controller: ScheduledController, env: FixtureEnv) {
     await createApiWorker({ editorialMedia: () => editorialMedia(env), expireAuthentication: (_, now) => runAuthenticationMaintenance(env.AUTHENTICATION_DB, env.WORKERS_ENVIRONMENT, now),
       classifiedsPersistence: () => createClassifiedsPersistence({ database: env.CLASSIFIEDS_DB }), classifiedsDatabase: () => env.CLASSIFIEDS_DB, journeyAccounts: () => env.AUTHENTICATION_DB,

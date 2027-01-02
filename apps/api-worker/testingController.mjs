@@ -212,13 +212,13 @@ async function setPhotos({ classifiedsDatabase }, input) {
   return { success: true };
 }
 
-/** Ages the open reports by `minutes` and runs the schedule off the hour, as the clock would. */
+/** Ages the open reports by `minutes` and runs the removal trigger, as the clock would. */
 async function runReportSchedule({ runtime, classifiedsDatabase }, input) {
   if (!Number.isSafeInteger(input.minutes)) throw new Error("Invalid fixture input");
   await classifiedsDatabase.prepare("UPDATE classifieds_records SET version=?, body=json_set(body, '$.createdAt', json_extract(body, '$.createdAt') - ?) WHERE kind='audit' AND namespace='content_report' AND json_extract(body, '$.closed') IS NULL")
     .bind(randomUUID(), input.minutes * 60_000).run();
   const worker = await runtime.getWorker("authentication-e2e");
-  await worker.scheduled({ cron: "*/5 * * * *", scheduledTime: new Date(new Date().setUTCMinutes(5)) });
+  await worker.scheduled({ cron: "*/5 * * * *", scheduledTime: new Date() });
   return { success: true };
 }
 

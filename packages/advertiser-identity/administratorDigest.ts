@@ -46,7 +46,9 @@ export interface ModerationNoticeFailure {
 
 /** A receipt or decision that did not reach who reported, or an urgent report that did not reach an administrator. */
 export interface ReportNoticeFailure {
-  reported: { kind: ModerationTargetKind; title: string };
+  /** A failure stored without `id` and `moment` cannot point to its case. */
+  reported: { kind: ModerationTargetKind; id?: string | undefined; title: string };
+  moment?: "received" | "decided" | undefined;
   audience: "administrators" | "reporter";
   at: number;
 }

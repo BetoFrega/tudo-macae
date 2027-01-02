@@ -144,10 +144,12 @@ test("a receipt that fails reaches the administrators through the daily digest",
   }
   expect(mails).toEqual([]);
   const { noticeFailures } = await createClassifiedsAdministratorDigestStore(persistence).readSince(now - 1);
-  expect(noticeFailures).toEqual([{ reported: { kind: "business", title: "Negócio" }, audience: "reporter", at: now }]);
+  expect(noticeFailures).toEqual([{ reported: { kind: "business", id: "profile", title: "Negócio" }, moment: "received", audience: "reporter", at: now }]);
   const { text } = administratorDigestMail("admin@example.com", { businesses: [], ads: [], noticeFailures: [...noticeFailures, { reported: { kind: "ad", title: "Bicicleta" }, audience: "administrators", at: now }], openReports: [] }, "https://tudomacae.test");
   expect(text).toContain("O aviso de uma denúncia urgente sobre Bicicleta não chegou a algum administrador.\n  https://tudomacae.test/admin/denuncias");
-  expect(text).toContain("Um aviso sobre a denúncia de Negócio não chegou a quem denunciou.");
+  expect(text).toContain("O aviso de recebimento da denúncia de Negócio não chegou a quem denunciou.\n  https://tudomacae.test/admin/denuncias");
+  const decided = administratorDigestMail("admin@example.com", { businesses: [], ads: [], noticeFailures: [{ reported: { kind: "ad", id: "bike", title: "Bicicleta" }, moment: "decided", audience: "reporter", at: now }], openReports: [] }, "https://tudomacae.test");
+  expect(decided.text).toContain("O aviso da decisão sobre a denúncia de Bicicleta não chegou a quem denunciou.\n  https://tudomacae.test/admin/historico#denuncia-ad-bike");
 });
 
 test("the queue takes the same D1 round trips however much content it lists, and the menu count reads none of it", async () => {

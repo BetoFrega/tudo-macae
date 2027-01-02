@@ -16,7 +16,7 @@ const digestSchema = z.object({ checkedThrough: z.number() });
 const failureSchema = z.union([
   z.object({ businessId: z.string(), businessTitle: z.string(), audience: z.enum(["administrators", "claimant", "owner"]), at: z.number() }),
   z.object({ moderated: z.object({ kind: z.enum(["business", "ad"]), title: z.string() }), audience: z.enum(["administrators", "owner"]), at: z.number() }),
-  z.object({ reported: z.object({ kind: z.enum(["business", "ad"]), title: z.string() }), audience: z.enum(["administrators", "reporter"]), at: z.number() }),
+  z.object({ reported: z.object({ kind: z.enum(["business", "ad"]), id: z.string().optional(), title: z.string() }), moment: z.enum(["received", "decided"]).optional(), audience: z.enum(["administrators", "reporter"]), at: z.number() }),
 ]);
 const adSchema = z.object({
   title: z.string().default(""), slug: z.string().default(""), createdAt: z.number(), publishedAt: z.number().optional(),

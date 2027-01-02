@@ -28,3 +28,17 @@ test("says when a decision reached nobody and why", () => {
   expect(closed).not.toHaveTextContent(/avisad|entregue/u);
   expect(delivered).not.toHaveTextContent(/avisad|entregue/u);
 });
+
+test("the newest report decision of each content carries the anchor that the daily digest links to", () => {
+  render(
+    <AdministrativeHistoryList
+      items={[
+        { ...decision, id: "later", operation: "hide" },
+        { ...decision, id: "newest", operation: "close_reports" },
+        { ...decision, id: "older", operation: "close_reports" },
+        { ...decision, id: "other", operation: "close_reports", target: { kind: "ad", id: "bike" } },
+      ]}
+    />,
+  );
+  expect(screen.getAllByRole("listitem").map(item => item.id)).toEqual(["", "denuncia-business-oficina", "", "denuncia-ad-bike"]);
+});

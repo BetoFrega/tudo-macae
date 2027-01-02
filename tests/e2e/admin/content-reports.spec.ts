@@ -160,6 +160,15 @@ test("a notificação de imagem íntima tira só as fotos marcadas depois do pra
     await adminPage.goto("/admin/historico");
     await expect(pageObject(adminPage).getByRole("main")).toContainText("Retirou fotos de");
     await capture(adminPage, testInfo, "15-historico");
+    // The link in the daily digest, opened as its own page load.
+    const fromDigest = await admin.newPage();
+    for (const size of [{ width: 390, height: 664 }, { width: 1280, height: 500 }]) {
+      await fromDigest.setViewportSize(size);
+      await fromDigest.goto("about:blank");
+      await fromDigest.goto(`/admin/historico#denuncia-business-${adProfileFixture.id}`);
+      await expect(pageObject(fromDigest).locator("li:focus")).toContainText("Decidiu denúncias sobre");
+      await expect(pageObject(fromDigest).locator("li:focus")).toBeInViewport({ ratio: 0.9 });
+    }
     await expectEnlargedTextFits(adminPage, [320, 390]);
   }
   finally {

@@ -1,9 +1,9 @@
 "use client";
 import { useState } from "react";
-import { Image as ImageIcon, Lock, Printer } from "lucide-react";
+import { Image as ImageIcon, Lock, Mail, Printer } from "lucide-react";
 import { Button } from "@tudomacae/react-primitives/button";
 import { businessPromotionMaterialCreatedEvent } from "../../businessAnalytics";
-import { businessPromotionUrl, promotionMaterials, promotionMaterialUnlocked } from "../../businessPromotion";
+import { businessPromotionUrl, offerNoticePrice, promotionMaterials, promotionMaterialUnlocked } from "../../businessPromotion";
 import { drawStoryArt, storySize } from "./storyArt";
 import { useIdentityIntegrations } from "./context";
 
@@ -48,7 +48,34 @@ async function deliver(file: File): Promise<"share" | "download"> {
   return "download";
 }
 
-export function BusinessPromotionKit({ business, points }: { business: PromotedBusiness; points: number }) {
+const countPoints = (points: number) => `${points} ${points === 1 ? "ponto" : "pontos"}`;
+
+/** The points store: present only while its release is open. Spending lowers the balance, never the earned total or the levels above. */
+function PointsStore({ earned, balance }: { earned: number; balance: number }) {
+  const { Link } = useIdentityIntegrations();
+  return (
+    <div className="space-y-2 border-t pt-3 text-sm">
+      <p className="flex items-center gap-2 font-semibold">
+        <Mail aria-hidden="true" className="size-4 shrink-0 text-primary" />
+        {`Saldo: ${countPoints(balance)}`}
+      </p>
+      <p className="text-muted-foreground">{`Conquistados: ${countPoints(earned)}`}</p>
+      <p className="text-sm/relaxed">
+        {`Avise por e-mail quem favoritou seu negócio quando você publicar um anúncio. Cada aviso custa ${offerNoticePrice} pontos, 1 por semana. Gastar pontos não bloqueia o material já liberado.`}
+      </p>
+      <Button
+        asChild
+        wrap
+        variant="outline"
+        className="min-h-11 w-full"
+      >
+        <Link href="/minha-conta/anuncios">Escolher anúncio para avisar</Link>
+      </Button>
+    </div>
+  );
+}
+
+export function BusinessPromotionKit({ business, points, balance }: { business: PromotedBusiness; points: number; balance?: number | undefined }) {
   const { capture, Link, origin } = useIdentityIntegrations();
   const [notice, setNotice] = useState("");
   const storyUnlocked = promotionMaterialUnlocked("story", points);
@@ -129,6 +156,7 @@ export function BusinessPromotionKit({ business, points }: { business: PromotedB
           );
         })}
       </ul>
+      {balance !== undefined && <PointsStore earned={points} balance={balance} />}
       <p
         role="status"
         aria-live="polite"

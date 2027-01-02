@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { reportTextLimit } from "@tudomacae/advertiser-identity/contentReport";
@@ -64,7 +65,24 @@ function ReportedPhotos({ id, photos, chosen, error, onChange }: { id: string; p
   );
 }
 
-export function ContentReportForm({ kind, id, account, photos: uploaded }: { kind: ModerationTargetKind; id: string; account: ReportAccount | null; photos: string[] }) {
+function ClaimLink({ shown, href }: { shown: boolean; href: string | undefined }) {
+  if (!shown || !href) return null;
+  return (
+    <p>
+      <Link
+        href={href}
+        className="
+          inline-flex min-h-11 items-center font-medium text-primary underline
+          underline-offset-4
+        "
+      >
+        Assumir esta página
+      </Link>
+    </p>
+  );
+}
+
+export function ContentReportForm({ kind, id, account, photos: uploaded, claimHref }: { kind: ModerationTargetKind; id: string; account: ReportAccount | null; photos: string[]; /** Present while the page can be assumed or contested. */ claimHref?: string | undefined }) {
   const fieldId = useId();
   const { answers, ownership, photos, invalid, setInvalid, answer } = useReportAnswers(kind, id, uploaded);
   const { category, mode, name, text } = answers;
@@ -121,6 +139,7 @@ export function ContentReportForm({ kind, id, account, photos: uploaded }: { kin
       <CategoryOptions kind={kind} value={category} onChange={answer("category")} describedBy={described("category")} />
       <FieldError id={`${fieldId}-category-error`} message={errorOf("category")} />
       <CategoryGuidance category={category} />
+      <ClaimLink shown={ownership} href={claimHref} />
       {category === "intimate" && <ReportedPhotos id={`${fieldId}-photos-error`} photos={uploaded} chosen={photos} error={errorOf("photos")} onChange={answer("photos")} />}
       {!ownership && <ModeOptions value={mode} onChange={answer("mode")} describedBy={described("mode")} />}
       <FieldError id={`${fieldId}-mode-error`} message={errorOf("mode")} />

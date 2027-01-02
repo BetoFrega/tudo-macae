@@ -8,6 +8,7 @@ import { getPendingPublication } from "@/features/ads/actions/publication";
 import { AdFormProvider } from "@/features/ads/contexts/AdFormContext";
 import { getUserAdvertiserProfiles } from "@/features/advertiser-profile/actions/getUserAdvertiserProfiles";
 import { getCategoriesLive } from "@/features/categories/actions/getCategories";
+import { businessPointsStoreVisible } from "@/integrations/advertiser-identity/businessPointsStoreVisibility";
 
 export const metadata: Metadata = { title: "Publicar anúncio | Tudo Macaé" };
 
@@ -39,16 +40,17 @@ async function PublishPageContent({ searchParams }: { searchParams: Promise<{ pu
   await connection();
   const { publication } = await searchParams;
   if (publication && !await getCurrentUser()) return <PublicationRecoveryLogin />;
-  const [categories, profiles, initial] = await Promise.all([
+  const [categories, profiles, initial, offerNotice] = await Promise.all([
     getCategoriesLive(),
     getUserAdvertiserProfiles(),
     publication ? getPendingPublication(publication) : null,
+    businessPointsStoreVisible(),
   ]);
 
   if (publication && !initial) return <p role="alert">Publicação não encontrada nesta conta.</p>;
   return (
     <AdFormProvider categories={categories} profiles={profiles} profileManagementHref="/minha-conta/perfis">
-      <PublicationJourney initial={initial ?? undefined} />
+      <PublicationJourney initial={initial ?? undefined} offerNotice={offerNotice} />
     </AdFormProvider>
   );
 }

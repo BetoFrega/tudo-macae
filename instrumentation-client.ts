@@ -30,6 +30,14 @@ function sanitizePrivateUrl(value: unknown): unknown {
   if (typeof value !== "string") return value;
   try {
     const url = new URL(value, window.location.origin);
+    // These tokens unsubscribe on their own; a referrer must not carry them.
+    const unsubscribe = /^\/(ofertas\/parar|convites\/descadastrar)\/[^/]+\/?$/u.exec(url.pathname);
+    if (unsubscribe) {
+      url.pathname = `/${unsubscribe[1]}/[token]`;
+      url.search = "";
+      url.hash = "";
+      return url.toString();
+    }
     if (/^\/minha-conta\/perfis\/[^/]+\/concluido\/?$/u.test(url.pathname)) {
       url.pathname = "/minha-conta/perfis/[profileId]/concluido";
       url.search = "";
@@ -216,8 +224,9 @@ else if (!host) {
     );
   }
 }
-// Credential action URLs must not initialize browser capture.
-else if (window.location.pathname !== "/minha-conta/acao") {
+// Credential URLs must not initialize browser capture: the account action link, and the unsubscribe
+// links of offers and business invitations, whose token alone unsubscribes the recipient.
+else if (window.location.pathname !== "/minha-conta/acao" && !["/ofertas/parar/", "/convites/descadastrar/"].some(prefix => window.location.pathname.startsWith(prefix))) {
   posthog.init(projectToken, {
     api_host: host,
     cross_subdomain_cookie: true,

@@ -144,3 +144,15 @@ test("an identified report of an intimate image marks at least one photo and sen
   await user.click(send());
   expect(actions.submitIdentifiedReport).toHaveBeenCalledWith(expect.objectContaining({ photos: ["back"] }));
 });
+
+test("the reason \u201cEsse negócio é meu\u201d offers the page to take only when there is one, and still sends (TDM-093 v1)", async () => {
+  const user = userEvent.setup();
+  const form = (claimHref?: string) => <ContentReportForm kind="business" id="padaria" account={{ emailVerified: true }} photos={[]} claimHref={claimHref} />;
+  const { rerender } = render(form("/negocio/padaria/assumir"));
+  expect(screen.queryByRole("link", { name: "Assumir esta página" })).toBeNull();
+  await user.click(screen.getByRole("radio", { name: "Esse negócio é meu" }));
+  expect(screen.getByRole("link", { name: "Assumir esta página" }).getAttribute("href")).toBe("/negocio/padaria/assumir");
+  expect(screen.getByRole("button", { name: "Enviar denúncia" })).toBeTruthy();
+  rerender(form());
+  expect(screen.queryByRole("link", { name: "Assumir esta página" })).toBeNull();
+});

@@ -39,6 +39,8 @@
     "./businessClaimWhatsapp": "./businessClaimWhatsapp.ts",
     "./businessReferral": "./businessReferral.ts",
     "./businessFavorite": "./businessFavorite.ts",
+    "./businessOfferNotice": "./businessOfferNotice.ts",
+    "./offersConsent": "./offersConsent.ts",
     "./businessTypeAutomaticDecision": "./businessTypeAutomaticDecision.ts",
     "./businessTypeRequest": "./businessTypeRequest.ts",
     "./businessPromotion": "./businessPromotion.ts",

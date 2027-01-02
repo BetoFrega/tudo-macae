@@ -31,7 +31,7 @@ export function createClassifiedsFavoriteStore(dependencies: { database: D1Datab
   };
 }
 
-/** Business deletion removes its favorites through the `classifieds_profile_favorites` trigger; account deletion calls this. */
+/** Business deletion removes its favorites through the `classifieds_profile_favorites` trigger; the manual account deletion in `docs/agents/account-deletion.md` runs this statement. */
 export async function deleteAccountFavorites(database: D1Database, userId: string) {
   await database.prepare("DELETE FROM classifieds_favorites WHERE user_id = ?").bind(userId).run();
 }

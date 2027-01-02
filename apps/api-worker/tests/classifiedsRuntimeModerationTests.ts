@@ -20,7 +20,7 @@ async function compose(moderationReleased = async () => true) {
   const persistence = createClassifiedsPersistence({ database, observe: (entry) => {
     metrics.push(entry);
   } });
-  const as = (actor?: typeof owner) => createClassifiedsCapabilities({ persistence, ...(actor ? { actor } : {}), correlationId: crypto.randomUUID(), now: () => at++, offeringFlag: async () => "enabled" as const,
+  const as = (actor?: typeof owner) => createClassifiedsCapabilities({ persistence, database, ...(actor ? { actor } : {}), correlationId: crypto.randomUUID(), now: () => at++, offeringFlag: async () => "enabled" as const,
     sendMail: async mail => void mails.push(mail), publicOrigin: "https://tudomacae.test", administratorEmails: async () => ["admin@example.com"], moderationReleased,
     moderationAccounts: { find: async ids => new Map([...accounts].filter(([id]) => ids.includes(id))), roleChanges: { read: async () => ({ items: [], more: false }) } } });
   return { persistence, photos: createD1PhotoStore(database, persistence), metrics, mails, titular: as(owner), visitor: as(), admin: as({ ...adminActor, emailVerified: true }) };

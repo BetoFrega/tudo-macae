@@ -5,7 +5,7 @@ import { AdImage } from "./AdImage";
 import { Edit, MoreVertical, Pause, Play, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Badge } from "@tudomacae/react-primitives/badge";
 import { Button } from "@tudomacae/react-primitives/button";
 import { Card, CardContent, CardHeader } from "@tudomacae/react-primitives/card";
@@ -34,6 +34,8 @@ interface UserAdCardProps {
   status: AdStatus;
   createdAt: number;
   imageUrl?: string | undefined;
+  /** Rendered under the card's text, such as the new-ad notice of an active Ad. */
+  action?: ReactNode;
   moderation?: ModerationHide | undefined;
   businessHidden?: boolean | undefined;
 }
@@ -91,6 +93,7 @@ export function UserAdCard({
   status,
   createdAt,
   imageUrl,
+  action,
   moderation,
   businessHidden,
 }: UserAdCardProps) {
@@ -238,6 +241,7 @@ export function UserAdCard({
             </div>
           )}
           {statusConfirmation && <UserAdStatusConfirmation message={statusConfirmation} href={`/anuncio/${id}/${slug}`} hidden={hidden} />}
+          {action}
         </CardContent>
       </Card>
 

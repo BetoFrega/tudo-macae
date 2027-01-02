@@ -7,6 +7,9 @@ import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
 import { showAdministratorMail } from "../_helpers/business/administratorMail";
 import { passTheRemovalDeadline, seedPhotos } from "../_helpers/moderation/reportedPhotos";
 import { click, waitForHydration } from "../_helpers/click";
+import { deleteProfileFixture } from "../../_helpers/auth/db/deleteFixtureDocuments";
+import { createClaimableProfileFixture } from "../_helpers/advertiser-profile/profileFixtures";
+import type { CategorySubcategoryFixture } from "../_helpers/categories/categories-test-utils";
 
 async function capture(page: Page, testInfo: TestInfo, name: string) {
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -36,6 +39,25 @@ async function expectMarkedPhotoGone(page: Page, path: string) {
   }, { timeout: 150_000, intervals: [15_000] }).toBe(false);
 }
 
+async function expectClaimLink(page: Page, testInfo: TestInfo, { category, subcategory }: CategorySubcategoryFixture) {
+  const { id } = await createClaimableProfileFixture({
+    title: `Padaria sem dono ${Date.now()}`, description: "Pães e cafés no centro de Macaé.", contacts: [{ number: "22997110001", isWhatsapp: true }],
+    activityAreas: [{ categoryId: category.id, subcategoryId: subcategory.id }], sourceUrl: "https://example.com/padaria",
+  });
+  try {
+    await page.goto(`/denunciar?negocio=${id}`);
+    await (await waitForHydration(pageObject(page).getByRole("radio", { name: "Esse negócio é meu" }))).check();
+    await expect(pageObject(page).getByRole("link", { name: "Assumir esta página" })).toBeVisible();
+    await expect(pageObject(page).getByRole("button", { name: "Enviar denúncia" })).toBeVisible();
+    await capture(page, testInfo, "03b-assumir-esta-pagina");
+    await expectEnlargedTextFits(page, [320, 390]);
+    await page.setViewportSize({ width: 390, height: 844 });
+  }
+  finally {
+    await deleteProfileFixture(id);
+  }
+}
+
 // Signing in must not become a trace or video artifact.
 test.use({ trace: "off", video: "off" });
 test.setTimeout(420_000);
@@ -43,7 +65,7 @@ test.setTimeout(420_000);
 test.skip(process.env.E2E_RENDERER !== "vinext", "A moderação e a denúncia dependem de flags.");
 
 test("a notificação de imagem íntima tira só as fotos marcadas depois do prazo, e o administrador decide foto a foto (TDM-020 v3, TDM-021 v3, TDM-053 v2)", async ({
-  browser, page, userCredentials, adminUserCredentials, adProfileFixture, adFixture,
+  browser, page, userCredentials, adminUserCredentials, adProfileFixture, adFixture, categoryFixture,
 }, testInfo) => {
   const businessPath = businessCanonicalPath({ id: adProfileFixture.id, title: adProfileFixture.title });
   const adPath = `/anuncio/${adFixture.id}/${adFixture.slug}`;
@@ -65,7 +87,11 @@ test("a notificação de imagem íntima tira só as fotos marcadas depois do pra
     await showAdministratorMail(page, adminUserCredentials.email, "Denúncia urgente no Tudo Macaé: Suspeita de golpe", () => capture(page, testInfo, "03-email-do-administrador"), "/admin/denuncias");
 
     await signInVerified(page, userCredentials);
+    await expectClaimLink(page, testInfo, categoryFixture);
     await openReport(page, businessPath);
+    await (await waitForHydration(pageObject(page).getByRole("radio", { name: "Esse negócio é meu" }))).check();
+    // A page that its own business administers has nothing to assume.
+    await expect(pageObject(page).getByRole("link", { name: "Assumir esta página" })).toHaveCount(0);
     await (await waitForHydration(pageObject(page).getByRole("radio", { name: "Imagem íntima publicada sem autorização" }))).check();
     await pageObject(page).getByRole("radio", { name: /Com meu nome e e-mail/u }).check();
     await pageObject(page).getByLabel("Seu nome").fill("Ana Souza");

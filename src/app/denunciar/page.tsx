@@ -9,6 +9,7 @@ import { isModerationTargetId } from "@tudomacae/advertiser-identity/moderation"
 import { Loading } from "@/components/ui/loading";
 import { getAd } from "@/features/ads/actions/getAd";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
+import { claimHref } from "@/features/content-report/claimHref";
 import { ContentReportForm } from "@/features/content-report/ContentReportForm";
 import { contentReportsVisible } from "@/integrations/advertiser-identity/contentReportVisibility";
 import { getBusinessUseCase } from "@/packages/classifieds-api";
@@ -27,7 +28,7 @@ async function reportedContent(query: Awaited<ReportPageProps["searchParams"]>) 
   }
   if (isModerationTargetId("business", businessId)) {
     const business = await getBusinessUseCase({ id: businessId });
-    if (business) return { kind: "business" as const, id: business.id, title: business.title, path: businessCanonicalPath(business) };
+    if (business) return { kind: "business" as const, id: business.id, title: business.title, path: businessCanonicalPath(business), business };
   }
   return notFound();
 }
@@ -40,7 +41,7 @@ async function ReportContent({ searchParams }: ReportPageProps) {
   await connection();
   if (!await contentReportsVisible()) notFound();
   const [content, user] = await Promise.all([searchParams.then(reportedContent), getCurrentUser()]);
-  const photos = await contentReports.listPhotos({ kind: content.kind, id: content.id });
+  const [photos, claim] = await Promise.all([contentReports.listPhotos({ kind: content.kind, id: content.id }), content.business && claimHref(content.business)]);
   return (
     <main className="
       container mx-auto max-w-2xl px-4 py-8
@@ -64,7 +65,7 @@ async function ReportContent({ searchParams }: ReportPageProps) {
       <p className="mt-4 text-lg/8 text-muted-foreground">
         Nossa equipe analisa cada denúncia. Quem publicou o conteúdo não recebe seu nome, seu contato nem o seu texto.
       </p>
-      <ContentReportForm kind={content.kind} id={content.id} account={user ? { emailVerified: user.emailVerified === true } : null} photos={photos} />
+      <ContentReportForm kind={content.kind} id={content.id} account={user ? { emailVerified: user.emailVerified === true } : null} photos={photos} claimHref={claim} />
     </main>
   );
 }

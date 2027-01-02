@@ -2,7 +2,7 @@ import { getIP } from "better-auth/api";
 import type { MailDelivery } from "./afterResponse";
 import { businessClaimContestsReleased, businessClaimPhotosReleased } from "./businessClaimRelease";
 import { releasedWhatsappReceiver } from "./whatsappWebhook";
-import { businessReferralProgramReleased } from "./businessReferralRelease";
+import { businessPointsStoreReleased, businessReferralProgramReleased } from "./businessReferralRelease";
 import { reportLimits } from "@tudomacae/advertiser-identity/contentReport";
 import { contentReportsReleased } from "./contentReportsRelease";
 import { authenticationRateLimitStorage } from "./db/rateLimits";
@@ -33,7 +33,7 @@ import { purgingCanonicalAnswers } from "./classifiedsCanonical";
 import { publishingSearchChanges, type SiteSearchChangeQueue } from "./siteSearchChanges";
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import { createRoleChangeHistory } from "./db/roles";
-import { readAccountNames, readAdministratorEmails, readIdentityAccount } from "./db/identityAccounts";
+import { readAccountNames, readAdministratorEmails, readContactableAccounts, readIdentityAccount } from "./db/identityAccounts";
 import { StoredClassifiedsDataError } from "./db/classifiedsSupport";
 import { persistenceFor } from "./db/testFixtures";
 import { validationDiagnostic } from "@tudomacae/classifieds-client/validationDiagnostic";
@@ -175,6 +175,8 @@ export function classifiedsCapabilitiesFor(actor: ClassifiedsActor | undefined, 
     ...(dependencies.sendMail ? { sendMail: dependencies.sendMail, publicOrigin: env.PUBLIC_APP_ORIGIN, administratorEmails: () => readAdministratorEmails(dependencies.accounts) } : {}),
     moderationAccounts: { find: ids => readAccountNames(dependencies.accounts, ids), roleChanges: createRoleChangeHistory(dependencies.accounts) },
     referralProgramReleased: () => businessReferralProgramReleased(env.FLAGS),
+    pointsStoreReleased: () => businessPointsStoreReleased(env, request.headers.get("x-request-id")),
+    contactableAccounts: ids => readContactableAccounts(dependencies.accounts, ids),
     // Deployments without BUSINESS_CLAIM_PHOTOS_BUCKET drop the binding, so the declared type overstates its presence.
     ...(env.BUSINESS_CLAIM_PHOTOS as R2Bucket | undefined ? { claimPhotos: createR2BusinessClaimPhotoStore(env.BUSINESS_CLAIM_PHOTOS) } : {}),
     claimPhotosReleased: () => businessClaimPhotosReleased(env.FLAGS),

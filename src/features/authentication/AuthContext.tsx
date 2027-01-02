@@ -18,6 +18,7 @@ import { register } from "./actions/register";
 import { requestPasswordResetEmail } from "./actions/requestPasswordResetEmail";
 import { resetPassword } from "./actions/resetPassword";
 import { applyEmailVerification } from "./actions/emailVerification";
+import { changeOffersConsent } from "@/features/offers-consent/actions";
 import { loginWithPasswordRequest } from "./passwordLoginRequest";
 import { reportBrowserFailure } from "./reportBrowserFailure";
 import { TurnstileChallenge } from "./components/TurnstileChallenge";
@@ -124,6 +125,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       reportSessionFailure,
       reportSessionWaitExpired,
+      offersConsent: {
+        offered: async () => {
+          const response = await fetch("/api/autenticacao/ofertas", { cache: "no-store" });
+          return response.ok && (await response.json() as { offered?: unknown }).offered === true;
+        },
+        grant: async () => (await changeOffersConsent(true, "signup")).status === "saved",
+      },
       ...(turnstileSiteKey ? { renderHumanChallenge } : {}),
       ...(isTestEnv() ? { installTestLogin } : {}),
     }),

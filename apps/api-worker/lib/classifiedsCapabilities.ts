@@ -10,7 +10,7 @@ import { unsubscribeFromBusinessInvitations } from "./db/classifiedsBusinessInvi
 import { createBusinessClaimNotifier } from "./businessClaimNotifier";
 import { createClassifiedsModeration, createModerationNotifier, notifyingIdentityDeletion } from "./classifiedsModeration";
 import { withoutWithheldModeration } from "@tudomacae/advertiser-identity/moderation";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createClassifiedsAds } from "./classifiedsAds";
 import { decidedOnce } from "./flagRelease";
@@ -35,6 +35,7 @@ import { createClassifiedsFavorites } from "./classifiedsFavorites";
 import { createClassifiedsOfferNotices } from "./classifiedsOfferNotices";
 import type { ClassifiedsCapabilityDependencies } from "./classifiedsCapabilityDependencies";
 import { createClassifiedsBusinessTypeRequests } from "./classifiedsBusinessTypeRequests";
+import { sha256 } from "./sha256";
 
 /** `mcp` marks an administrator acting through the OAuth-protected MCP endpoint. */
 export type ClassifiedsChannel = "administration" | "mcp";
@@ -61,7 +62,6 @@ export function createClassifiedsCapabilities(dependencies: ClassifiedsCapabilit
   const moderationReleased = decidedOnce(dependencies.moderationReleased);
   const notifyModeration = createModerationNotifier({ ...dependencies, now });
   const moderation = createClassifiedsModeration({ ...dependencies, moderationReleased, now, notify: notifyModeration });
-  const digest = (value: string) => createHash("sha256").update(value).digest("hex");
   const taxonomy = createClassifiedsCategoryStores({ persistence, actorId: actor?.uid ?? "", now, newId });
   const management = createCategoryManagement({ store: taxonomy.management, slugify, isSupportedIcon: name => icons.has(name) });
   const catalog = createCategoryCatalog(taxonomy.catalog);
@@ -73,7 +73,7 @@ export function createClassifiedsCapabilities(dependencies: ClassifiedsCapabilit
   const profiles = createAdvertiserProfiles({
     store: createClassifiedsProfileStore({ persistence, actorId: actor?.uid ?? "", admin: actor?.admin === true, now, newId, photoUrl: dependencies.photoUrl }),
     activityAreaCatalog: { isActive: value => activityAreaActive(persistence, value) },
-    now, digest, recordIdentityCreated,
+    now, digest: sha256, recordIdentityCreated,
     referralIgnored: ({ reason }) => console.info(JSON.stringify({ event: "business_referral_ignored", service: "api-worker", environment: dependencies.environment ?? "qualification", release: dependencies.release ?? "unknown", outcome: "ignored", correlationId: dependencies.correlationId, reason })),
   });
   const ads = createClassifiedsAds({ ...dependencies, moderationReleased, now, newId, recordOfferEvent, notifyModeration, recordIdentityCreated, referrerOf: profiles.referrerOf });
@@ -82,7 +82,7 @@ export function createClassifiedsCapabilities(dependencies: ClassifiedsCapabilit
   const favorites = createClassifiedsFavorites({ persistence, database: dependencies.database, photoUrl: dependencies.photoUrl, now, released: dependencies.referralProgramReleased });
   const typeRequests = createClassifiedsBusinessTypeRequests({ ...dependencies, now, newId, authenticated, administrator, catalog, management, answers: taxonomy.answers });
   const identityDeletion = createAdvertiserIdentityDeletion({
-    store: createClassifiedsIdentityDeletionStore({ persistence, now, noticesReleased: moderationReleased }), digest, ownsImagePath: isAdImagePath, now,
+    store: createClassifiedsIdentityDeletionStore({ persistence, now, noticesReleased: moderationReleased }), digest: sha256, ownsImagePath: isAdImagePath, now,
     reportImageCleanupSkipped: value => console.info(JSON.stringify({ event: "identity_deletion_shared_images_preserved", service: "api-worker", environment: dependencies.environment ?? "qualification", release: dependencies.release ?? "unknown", outcome: "preserved", correlationId: value.correlationId, count: value.count })),
   });
   const identityTrash = createClassifiedsIdentityTrashOperations({ persistence, now, titular: () => authenticated().uid, profiles });
@@ -99,7 +99,7 @@ export function createClassifiedsCapabilities(dependencies: ClassifiedsCapabilit
       warn: (event, details) => console.warn(JSON.stringify({ severity: "WARNING", event, service: "api-worker", environment: dependencies.environment ?? "unknown", release: dependencies.release ?? "unknown", correlationId: dependencies.correlationId, outcome: "failed", ...details })) }) });
   const subcategories = createSubcategoryLifecycle({ subcategories: taxonomy.subcategories, activityAreas: { removeAll: profiles.removeActivityArea } });
   const categories = createCategoryLifecycle({ categories: taxonomy.categories, subcategories });
-  const administration = createClassifiedsProfileAdministration({ persistence, now, newId, digest, photoUrl: dependencies.photoUrl, administrator, adminInput });
+  const administration = createClassifiedsProfileAdministration({ persistence, now, newId, digest: sha256, photoUrl: dependencies.photoUrl, administrator, adminInput });
   function authenticated() {
     if (!actor) throw new AdvertiserProfileAccessError("forbidden");
     return actor;

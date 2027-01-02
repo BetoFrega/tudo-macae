@@ -126,3 +126,17 @@ test("a preserved photo leaves every reader at once, and its bytes go only after
   expect(await f.lifecycle.sweep()).toMatchObject({ completed: 1 });
   expect(f.bytes.has(photo.path)).toBe(false);
 });
+test("the deletion request of a preserved photo comes back with the photo's own retry, a day later", async () => {
+  const f = fixture();
+  f.owner("ad");
+  const photo = await f.lifecycle.upload(actor, upload());
+  const deferred: number[] = [];
+  f.dependencies.store.deferDeletion = async (_kind, _id, retryAt) => void deferred.push(retryAt - f.dependencies.now());
+  f.jobs.push({ kind: "adCleanup", id: "delete", path: photo.path });
+  f.owners.delete("ad:ad");
+  f.preserved.add(photo.path);
+  await f.lifecycle.sweep();
+  f.preserved.clear();
+  await f.lifecycle.sweep();
+  expect(deferred).toEqual([24 * 60 * 60_000, photoLeaseMs]);
+});

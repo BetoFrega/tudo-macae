@@ -27,13 +27,16 @@ function observeRetireFailure(observe: Observe, error: unknown, layer: "metadata
 export function buildPhotoSweep(d: PhotoDependencies, observe: Observe, retireUnlinked: (path: string) => Promise<unknown>) {
   async function deferDeletionIntents(deletions: DeletionIntent[]) {
     for (const intent of deletions) {
+      let retryMs = photoLeaseMs;
       try {
         await retireUnlinked(intent.path);
+        // A preserved photo cannot leave before its record's own retry.
+        if (await d.store.preserved(intent.path)) retryMs = preservedRetryMs;
       }
       catch {
         observe({ operation: "cleanup", outcome: "failure", cause: "deletion_intent", operationId: intent.id });
       }
-      await d.store.deferDeletion(intent.kind, intent.id, d.now() + photoLeaseMs);
+      await d.store.deferDeletion(intent.kind, intent.id, d.now() + retryMs);
     }
   }
   async function claim(candidate: PhotoRecord, token: string) {

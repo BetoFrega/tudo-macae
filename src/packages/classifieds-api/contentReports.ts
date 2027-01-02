@@ -5,7 +5,7 @@ import { route } from "./route";
 
 /** The form's Turnstile token, which the Worker checks and drops. */
 type Challenge = { challengeToken?: string | undefined };
-type Submitted = { scheduled: boolean };
+type Submitted = { scheduled: boolean; /** Numbers, on the form, of the marked photos that stay. */ staying?: number[] };
 type Reference = { kind: ModerationTargetKind; id: string };
 
 /** The Worker resolves the actor from the session. An anonymous report travels without one. */

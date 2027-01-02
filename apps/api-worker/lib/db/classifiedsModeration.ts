@@ -142,16 +142,6 @@ export async function publicPhotoPathsOf(persistence: ClassifiedsPersistence, { 
   return [...(typeof photoPath === "string" && !withheldOf(record).includes(photoPath) ? [photoPath] : []), ...adPhotos((await allRecords(persistence, { kind: "ad", profileId: id })).items)];
 }
 
-/** What a report of the content may mark: an Anúncio's page also shows the photo of who advertises. */
-export async function reportablePhotoPathsOf(persistence: ClassifiedsPersistence, ref: { kind: "business" | "ad"; id: string }) {
-  const shown = await publicPhotoPathsOf(persistence, ref);
-  if (ref.kind !== "ad") return shown;
-  const advertiser = (await persistence.read("ad", ref.id))?.body.advertiserProfileId;
-  const profile = typeof advertiser === "string" ? await persistence.read("profile", advertiser) : null;
-  const photo = profile?.body.photoPath;
-  return typeof photo === "string" && !withheldOf(profile!).includes(photo) ? [...shown, photo] : shown;
-}
-
 const recordKey = ({ kind, id }: { kind: "business" | "ad"; id: string }) => [kind === "ad" ? "ad" : "profile", id] as const;
 
 /** Names the pending purge that the current hide or retry recorded. */

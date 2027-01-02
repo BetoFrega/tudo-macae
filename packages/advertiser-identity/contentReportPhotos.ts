@@ -51,6 +51,19 @@ export async function judgedPhotos(store: JudgedReads, accountId: string, photos
   return new Set([...kept, ...restored]);
 }
 
+/**
+ * What the person hears about the marked photos right after sending: whether any leaves on its own, and which stay
+ * because an administrator already judged them, numbered as the form that offered them.
+ */
+export async function removalOutlook(store: ContentReportStore, ref: Reference, report: Pick<ContentReport, "category" | "reporter" | "marked" | "closed">) {
+  if (!removesOnItsOwn(report)) return { scheduled: false, staying: [] };
+  const marked = report.marked!;
+  const [judged, uploaded, off] = await Promise.all([judgedPhotos(store, report.reporter!.accountId, marked), store.reportablePhotos(ref), store.withheld(ref)]);
+  const offered = uploaded.filter(photo => !off.includes(photo));
+  const staying = offered.flatMap((path, index) => (marked.includes(path) && judged.has(path) ? [{ number: index + 1, path }] : []));
+  return { scheduled: marked.some(photo => !judged.has(photo)), staying };
+}
+
 /** What the owner hears about a decision on photos; `undefined` when none left or returned. */
 export function photoNotice(ref: Reference, { title, ownerId, reason, remove, show }: { title: string; ownerId: string; reason: string; remove: string[]; show: string[] }): ModerationNotice | undefined {
   if (remove.length === 0 && show.length === 0) return undefined;
@@ -69,7 +82,7 @@ export function createDuePhotoRemoval(dependencies: {
 }) {
   const { store, now } = dependencies;
 
-  async function apply({ report }: { report: ContentReport & { id: string } }) {
+  async function apply(report: ContentReport & { id: string }) {
     const ref = { kind: report.targetKind, id: report.targetId };
     const unjudged = async (reads: JudgedReads, photos: string[]) => {
       const judged = await judgedPhotos(reads, report.reporter!.accountId, photos);
@@ -95,26 +108,36 @@ export function createDuePhotoRemoval(dependencies: {
     return taken ?? photos.length;
   }
 
+  async function retryPurge(ref: Reference, photos: string[]) {
+    // A photo back on the site owes no purge.
+    const off = await store.withheld(ref);
+    const still = photos.filter(photo => off.includes(photo));
+    const causes = still.length ? await dependencies.purge(still) : [];
+    if (causes.length > 0) throw Object.assign(new Error("The CDN still serves a removed photo"), { name: "PhotoPurgeFailed" });
+    await store.purgeDone(ref, photos);
+  }
+
   return async function removeDuePhotos() {
-    const due = (await store.open()).filter(({ report }) => removesOnItsOwn(report) && report.purgedAt === undefined && now() - report.createdAt >= autoRemovalDelayMs);
+    // Only the reports are read here: a content that cannot be read must not hold back the removal of another.
+    const due = (await store.openReports()).filter(report => removesOnItsOwn(report) && report.purgedAt === undefined && now() - report.createdAt >= autoRemovalDelayMs);
     let removed = 0;
     let failure: unknown;
     // One at a time: two reports of one content would otherwise race for the same record.
-    for (const entry of due) {
+    for (const report of due) {
       try {
-        removed += await apply(entry);
+        removed += await apply(report);
       }
       catch (error) {
         failure ??= error;
       }
     }
     for (const { photos, ...ref } of await store.queuedPurges()) {
-      // A photo back on the site owes no purge.
-      const off = await store.withheld(ref);
-      const still = photos.filter(photo => off.includes(photo));
-      const causes = still.length ? await dependencies.purge(still) : [];
-      if (causes.length === 0) await store.purgeDone(ref, photos);
-      else failure ??= Object.assign(new Error("The CDN still serves a removed photo"), { name: "PhotoPurgeFailed" });
+      try {
+        await retryPurge(ref, photos);
+      }
+      catch (error) {
+        failure ??= error;
+      }
     }
     if (failure) throw failure;
     return removed;

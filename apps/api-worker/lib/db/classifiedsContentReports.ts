@@ -104,6 +104,7 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
     ofTarget: ref => reports(persistence, { auditedContent: ref }),
     ...judgedReads(persistence, persistence),
     photos: uploaded,
+    reportablePhotos: async ref => (await sources(ref)).filter(source => source.public).flatMap(source => source.photos),
     withheld: offSite,
     async withhold(reportId, choose, audit, at) {
       const found = await persistence.read("audit", reportId, namespace);
@@ -163,6 +164,7 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
       return done;
     },
     ...createPhotoPurgeQueue(persistence),
+    openReports: () => readOpenReports(persistence),
     countOpen: () => persistence.countAudits({ namespace, openReports: true }),
     async open() {
       const groups = Map.groupBy(await readOpenReports(persistence), ({ targetKind, targetId }) => `${targetKind}:${targetId}`);

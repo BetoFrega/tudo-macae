@@ -29,11 +29,13 @@ export function contentReportFixture() {
     keptPhotos: async accountId => state.reports.filter(report => report.reporter?.accountId === accountId && report.category === "intimate").flatMap(report => report.closed?.kept ?? []),
     restoredPhotos: async since => state.restored.filter(({ at }) => at >= since).flatMap(({ photos }) => photos),
     photos: async () => state.photos,
+    reportablePhotos: async () => state.photos,
     withheld: async () => state.withheld,
     ofTarget: async ({ id }) => state.reports.filter(report => report.targetId === id),
     queuePurge: async () => {},
     purgeDone: async () => {},
     queuedPurges: async () => [],
+    openReports: async () => state.reports.filter(report => !report.closed),
     countOpen: async () => state.reports.filter(report => !report.closed).length,
     open: async () => state.reports.filter(report => !report.closed).map(report => ({ report, ...reportedContent(state.target), withheld: state.withheld })),
     async withhold(reportId, choose, audit, at) {

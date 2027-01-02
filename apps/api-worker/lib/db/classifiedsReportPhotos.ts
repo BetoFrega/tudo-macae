@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
-import { visibleAdImages } from "@tudomacae/ads/visibility";
+import { canDiscoverAd, hasCompletedPublication, visibleAdImages } from "@tudomacae/ads/visibility";
 import type { ClassifiedsPersistence, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
 import { allRecords } from "./classifiedsSupport";
 
@@ -12,6 +12,17 @@ function photosOf(record: StoredRecord) {
   const { photoPath, images } = record.body;
   if (record.kind === "ad") return visibleAdImages(images).map(({ path }) => path);
   return typeof photoPath === "string" ? [photoPath] : [];
+}
+
+/**
+ * Whether a report of the content may reach the photos of this record. A Negócio's page lists only the ads that the
+ * public listing shows; an Anúncio's own page answers while it is paused too, and shows nothing of a draft or a hidden one.
+ */
+function isPublic({ kind, body }: StoredRecord, reported: Reference["kind"]) {
+  if (kind !== "ad") return true;
+  const ad = body as { publicationState?: string; status: string; deleting?: boolean; testFixture?: unknown; moderation?: unknown };
+  if (reported === "business") return canDiscoverAd(ad);
+  return hasCompletedPublication(ad) && !ad.deleting && !body.trashRestoreStatus && ad.moderation === undefined;
 }
 
 /** A Negócio's page shows the photos of its ads, and an Anúncio's page shows the photo of who advertises. */
@@ -26,7 +37,7 @@ async function related(persistence: ClassifiedsPersistence, record: StoredRecord
 export async function photoSources(persistence: ClassifiedsPersistence, { kind, id }: Reference) {
   const record = await persistence.read(kind === "ad" ? "ad" : "profile", id);
   if (!record) return [];
-  return [record, ...await related(persistence, record)].map(source => ({ kind: source.kind, id: source.id, photos: photosOf(source), withheld: withheldOf(source) }));
+  return [record, ...await related(persistence, record)].map(source => ({ kind: source.kind, id: source.id, photos: photosOf(source), withheld: withheldOf(source), public: isPublic(source, kind) }));
 }
 export type PhotoSource = Awaited<ReturnType<typeof photoSources>>[number];
 

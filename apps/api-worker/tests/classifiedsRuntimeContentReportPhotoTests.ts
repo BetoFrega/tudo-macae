@@ -55,7 +55,7 @@ test("the decision takes off and puts back photo by photo, and an administrator 
   expect((await shown()).ad).toEqual([seen, other]);
   expect((await admin.read("moderation.history", {}) as { items: { operation: string }[] }).items.map(item => item.operation)).toContain("restore_photos");
 
-  expect(await reader.write("reports.submitIdentified", intimate([own, seen]))).toEqual({ scheduled: false });
+  expect(await reader.write("reports.submitIdentified", intimate([own, seen]))).toEqual({ scheduled: false, staying: [1, 2] });
   expect(await runAfter(1000)).toBe(0);
   expect((await shown()).ad).toEqual([seen, other]);
 });

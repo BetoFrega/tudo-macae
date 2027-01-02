@@ -1,4 +1,4 @@
-import { createContentReports, type ContentReportNotice } from "@tudomacae/advertiser-identity/contentReport";
+import { reportedContentState, createContentReports, type ContentReportNotice } from "@tudomacae/advertiser-identity/contentReport";
 import { createDuePhotoRemoval, createPhotoRestoration } from "@tudomacae/advertiser-identity/contentReportPhotos";
 import { ModerationError, moderationTargetSchema, type ModerationNotice } from "@tudomacae/advertiser-identity/moderation";
 import type { ClassifiedsReadOperation, ClassifiedsWriteOperation } from "@tudomacae/classifieds-client/protocol";
@@ -9,7 +9,7 @@ import type { ModerationAccounts, PurgeCachedPhotos } from "./classifiedsModerat
 import { contentReportMails } from "./contentReportMail";
 import { recordNoticeFailures } from "./db/classifiedsAdministratorDigest";
 import { createClassifiedsContentReportStore } from "./db/classifiedsContentReports";
-import { reportablePhotoPathsOf } from "./db/classifiedsModeration";
+import { readModerationTarget } from "./db/classifiedsModeration";
 import type { OfferingRelease } from "./db/classifiedsPreservedContent";
 import { createNoticeDelivery, operationWarning, type NoticeDeliveryDependencies } from "./noticeDelivery";
 
@@ -83,6 +83,13 @@ export function createClassifiedsContentReports(dependencies: Dependencies) {
     // Without a limiter nothing holds back anonymous abuse, so the anonymous form stays closed.
     admit: async () => await dependencies.admitReport?.() === true,
   });
+  /** What the public finds of the content and may mark, never a photo of what is off its pages. */
+  async function offered(ref: Parameters<typeof store.reportablePhotos>[0]) {
+    const content = await readModerationTarget(ref, persistence);
+    if (!content || content.target.personal || reportedContentState(content.target) !== "visible") return [];
+    const [photos, off] = await Promise.all([store.reportablePhotos(ref), store.withheld(ref)]);
+    return photos.filter(photo => !off.includes(photo));
+  }
   /** A stored report or decision must reach its notices even when the web client stops waiting for the answer. */
   function outliveRequest<Result>(work: Promise<Result>) {
     dependencies.waitUntil?.(work.catch(() => undefined));
@@ -96,7 +103,7 @@ export function createClassifiedsContentReports(dependencies: Dependencies) {
     /** Reads for an administrator; `authorize` throws for anyone else. */
     reads: (authorize: () => unknown): Partial<Record<ClassifiedsReadOperation, (input: unknown) => unknown>> => ({
       /** What the report form offers to mark: public photos only, so anyone may read them. */
-      "reports.photos": async input => await released() ? reportablePhotoPathsOf(persistence, moderationTargetSchema.parse(input)) : [],
+      "reports.photos": async input => await released() ? offered(moderationTargetSchema.parse(input)) : [],
       "reports.withheld": (input) => {
         authorize();
         return store.withheld(moderationTargetSchema.parse(input));

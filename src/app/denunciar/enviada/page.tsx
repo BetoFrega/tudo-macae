@@ -12,8 +12,16 @@ export default function ReportSentPage(props: ReportSentPageProps) {
   return <Suspense fallback={<Loading className="min-h-96" />}><Confirmation {...props} /></Suspense>;
 }
 
+/** The photos that stay, by their number on the form: "a foto 2" or "as fotos 1, 3 e 4". */
+function stayingPhotos(value: string | string[] | undefined) {
+  const numbers = typeof value === "string" && /^\d{1,3}(,\d{1,3}){0,99}$/.test(value) ? value.split(",") : [];
+  if (numbers.length < 2) return numbers.length ? `a foto ${numbers[0]}` : undefined;
+  return `as fotos ${numbers.slice(0, -1).join(", ")} e ${numbers.at(-1)}`;
+}
+
 async function Confirmation({ searchParams }: ReportSentPageProps) {
-  const mode = (await searchParams)["forma"];
+  const { forma: mode, ficam } = await searchParams;
+  const staying = stayingPhotos(ficam);
   const identified = typeof mode === "string" && mode.startsWith("identificada");
   return (
     <main className="
@@ -29,7 +37,9 @@ async function Confirmation({ searchParams }: ReportSentPageProps) {
       </p>
       {mode === "identificada-fotos" && (
         <p className="mt-4 rounded-md bg-muted px-3 py-2 font-medium">
-          Se a nossa equipe não decidir antes, as fotos que você marcou saem do site em até 2 horas.
+          {staying
+            ? `Já analisamos antes ${staying}. ${staying.startsWith("as") ? "Elas continuam" : "Ela continua"} no site até a nossa equipe decidir de novo. As outras fotos que você marcou saem em até 2 horas.`
+            : "Se a nossa equipe não decidir antes, as fotos que você marcou saem do site em até 2 horas."}
         </p>
       )}
       {mode === "identificada-julgadas" && (

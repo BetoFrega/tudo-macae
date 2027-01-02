@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { compose, content, type Queue } from "./contentReportHarness";
-import { profile, category, subcategory, save, now } from "./classifiedsRuntimeHarness";
+import { profile, category, subcategory, save, now, classifiedsDatabase } from "./classifiedsRuntimeHarness";
+import { createClassifiedsOfferNoticeStore } from "../lib/db/classifiedsOfferNotices";
 
 const photo = (index: number) => `ad-images/ad-${index}/photo.webp`;
 /** More records than one commit writes. */
@@ -136,4 +137,52 @@ test("the advertiser photo that an ad shows can be marked in a report of the ad,
 
   await admin.write("reports.restorePhotos", { ...onAd, photos: [advertiser], reason: "Era outra pessoa" });
   expect(await admin.read("reports.withheld", content)).toEqual([]);
+});
+
+test("a report offers and accepts only photos that a page shows: none of a draft or a hidden ad (TDM-018 v1)", async () => {
+  const { visitor, reader } = await business(1);
+  const draft = { ...ad(1), body: { ...ad(1).body, publicationState: "pending" } };
+  const hidden = { ...ad(2), body: { ...ad(2).body, moderation: { reason: "Oculto", rule: "illegal", hiddenAt: now } } };
+  const paused = { ...ad(3), body: { ...ad(3).body, status: "paused" } };
+  await save(draft, hidden, paused);
+  expect(await visitor.read("reports.photos", content)).toEqual(["profile-photos/profile/photo.jpg", photo(0)]);
+  expect(await visitor.read("reports.photos", { kind: "ad", id: "ad-2" })).toEqual([]);
+  // The page of a paused ad answers to who has its address, with its report link.
+  expect(await visitor.read("reports.photos", { kind: "ad", id: "ad-3" })).toEqual([photo(3), "profile-photos/profile/photo.jpg"]);
+  for (const unseen of [photo(1), photo(2), photo(3)]) await expect(reader.write("reports.submitIdentified", report("intimate", [unseen]))).rejects.toThrow();
+});
+
+test("a content that cannot be read holds back no removal of another (TDM-020 v3)", async () => {
+  const { reader, admin, runAfter, persistence } = await business(1);
+  await reader.write("reports.submitIdentified", report("intimate", [photo(0)]));
+  const broken = { targetKind: "business", targetId: "broken", title: "Outro", category: "fraud", text: "Golpe", createdAt: now };
+  await save({ kind: "audit", namespace: "content_report", id: "other", body: broken });
+  const read = persistence.read.bind(persistence);
+  persistence.read = async (kind, id, namespace) => {
+    if (id === "broken") throw new Error("unreadable");
+    return read(kind, id, namespace);
+  };
+  expect(await runAfter(105)).toBe(1);
+  expect(await admin.read("reports.withheld", content)).toEqual([photo(0)]);
+});
+
+test("a person who marks a photo already judged beside a new one hears which stays (TDM-021 v3)", async () => {
+  const { reader, admin, runAfter, mails } = await business(2);
+  await reader.write("reports.submitIdentified", report("intimate", [photo(0)]));
+  await admin.write("reports.close", closeAll(await admin.read("reports.open", null) as Queue, []));
+  mails.length = 0;
+  expect(await reader.write("reports.submitIdentified", report("intimate", [photo(0), photo(1)]))).toEqual({ scheduled: true, staying: [2] });
+  const received = mails.find(mail => mail.to === "leitora@example.com")!.text;
+  expect(received).toContain("As outras fotos que você marcou saem do site em até 2 horas");
+  expect(received).toContain(encodeURIComponent(photo(0)));
+  expect(received).not.toContain(encodeURIComponent(photo(1)));
+  expect(await runAfter(105)).toBe(1);
+});
+
+test("the notice to who favorited carries no photo that left the site (TDM-020 v3)", async () => {
+  const { reader, runAfter, persistence } = await business(1);
+  await reader.write("reports.submitIdentified", { ...report("intimate", [photo(0)]), kind: "ad", id: "ad-0" });
+  await runAfter(105);
+  const notices = createClassifiedsOfferNoticeStore({ persistence, database: await classifiedsDatabase(), accounts: async () => new Map() });
+  expect(await notices.ad("ad-0")).not.toHaveProperty("photoPath", photo(0));
 });

@@ -58,10 +58,10 @@ test.each(["kept", "restored"])("a photo that an administrator %s stays when the
     await restore(admin, { ...ad, photos: ["front"], reason: "Conferimos" });
     await reports.close(admin, { ...ad, reports: [first], state: "visible", reason: "Conferimos" });
   }
-  expect(await reports.submitIdentified(reader, { ...intimate, submissionId: second })).toEqual({ scheduled: false });
+  expect(await reports.submitIdentified(reader, { ...intimate, submissionId: second })).toEqual({ scheduled: false, staying: [1] });
   wait(105);
   expect(await removeDue()).toBe(0);
-  expect(await reports.submitIdentified(reader, { ...intimate, submissionId: third, photos: ["front", "back"] })).toEqual({ scheduled: true });
+  expect(await reports.submitIdentified(reader, { ...intimate, submissionId: third, photos: ["front", "back"] })).toEqual({ scheduled: true, staying: [1] });
   wait(105);
   await removeDue();
   expect(state.withheld).toEqual(["back"]);

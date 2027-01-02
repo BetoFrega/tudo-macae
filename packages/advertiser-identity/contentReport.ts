@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ModerationError, moderationDecisionSchema, moderationTargetSchema, type ModerationAudit, type ModerationNotice, type ModerationTarget, type ModerationTargetKind } from "./moderation";
-import { purgeRemoved, type JudgedReads, type PhotoPurgeQueue, autoRemovalDelayMs, judgedPhotos, photoNotice, removesOnItsOwn, reportPhotoSchema } from "./contentReportPhotos";
+import { purgeRemoved, type JudgedReads, type PhotoPurgeQueue, autoRemovalDelayMs, removalOutlook, photoNotice, removesOnItsOwn, reportPhotoSchema } from "./contentReportPhotos";
 import { reportCategories, reportCategorySchema, type ReportCategory } from "./reportCategories";
 
 const day = 24 * 60 * 60 * 1000;
@@ -91,10 +91,14 @@ export interface ContentReportStore extends PhotoPurgeQueue, JudgedReads {
   ofTarget(ref: Reference): Promise<StoredContentReport[]>;
   /** The paths of the uploaded photos of the content, whether on the site or taken off it; a Negócio's include those of its ads. */
   photos(ref: Reference): Promise<string[]>;
+  /** Those of them that a page shows or would show, were they not taken off: all that a report may mark. */
+  reportablePhotos(ref: Reference): Promise<string[]>;
   /** Which of these photos are off the site. */
   withheld(ref: Reference): Promise<string[]>;
   countOpen(): Promise<number>;
-  /** Every open report; without `ref`, of every content. */
+  /** Every open report, without reading any content. */
+  openReports(): Promise<StoredContentReport[]>;
+  /** Every open report, with what its content is now. */
   open(): Promise<({ report: StoredContentReport } & ReportedContent)[]>;
   /** Takes off the site the photos that `choose` leaves of those already off, for one open report, with its `withheldAt` and an audit. Resolves with `null` when the report was decided or already did it. */
   withhold(reportId: string, choose: (reads: JudgedReads, off: string[]) => Promise<string[]>, audit: (target: ModerationTarget, photos: string[]) => ModerationAudit, at: number): Promise<{ target: ModerationTarget; photos: string[]; auditId: string } | null>;
@@ -110,7 +114,7 @@ export interface ContentReportStore extends PhotoPurgeQueue, JudgedReads {
 }
 export type ContentReportNotice = Reference & { title: string } & (
   | { event: "urgent"; category: ReportCategory; /** Marked photos leave on their own if nobody decides. */ scheduled: boolean }
-  | { event: "received"; accountId: string; scheduled: boolean }
+  | { event: "received"; accountId: string; scheduled: boolean; /** Marked photos that an earlier decision keeps on the site. */ staying: string[] }
   | { event: "decided"; accountId: string; outcome: ReportOutcome; reason: string }
 );
 export interface OpenReportGroup extends Reference, ReportedContent {
@@ -146,10 +150,10 @@ function groupOpen(entries: Awaited<ReturnType<ContentReportStore["open"]>>, ema
   return [...groups.values()].sort((left, right) => (deadline(left) === deadline(right) ? 0 : deadline(left) - deadline(right)));
 }
 
-function receivedNotices(content: Reference & { title: string }, category: ReportCategory, accountId: string | undefined, scheduled: boolean): ContentReportNotice[] {
+function receivedNotices(content: Reference & { title: string }, category: ReportCategory, accountId: string | undefined, scheduled: boolean, staying: string[]): ContentReportNotice[] {
   return [
     ...(reportCategories[category].urgent ? [{ ...content, event: "urgent" as const, category, scheduled }] : []),
-    ...(accountId ? [{ ...content, event: "received" as const, accountId, scheduled }] : []),
+    ...(accountId ? [{ ...content, event: "received" as const, accountId, scheduled, staying }] : []),
   ];
 }
 
@@ -197,18 +201,13 @@ export function createContentReports(dependencies: {
 }) {
   const { store, now } = dependencies;
 
-  async function anyUnjudged(accountId: string, marked: string[]) {
-    const judged = await judgedPhotos(store, accountId, marked);
-    return marked.some(photo => !judged.has(photo));
-  }
-
-  async function submit(value: z.output<typeof anonymousReportSchema>, reporter?: { accountId: string; name: string }): Promise<{ scheduled: boolean }> {
+  async function submit(value: z.output<typeof anonymousReportSchema>, reporter?: { accountId: string; name: string }): Promise<{ scheduled: boolean; staying?: number[] }> {
     const { category, text, kind, id, submissionId } = value;
     const ref = { kind, id };
     const accountId = reporter?.accountId;
     if (!await dependencies.released()) throw new ModerationError("unavailable");
     if (!accountId && !await dependencies.admit()) throw new ModerationError("limit");
-    const marked = marks(value.photos, await store.photos(ref), reporter !== undefined && category === "intimate");
+    const marked = marks(value.photos, await store.reportablePhotos(ref), reporter !== undefined && category === "intimate");
     let created: ContentReport | undefined;
     const repeated = await store.submit(ref, submissionId, (target) => {
       if (!target || target.personal || reportedContentState(target) !== "visible") throw new ModerationError("not-found");
@@ -216,10 +215,10 @@ export function createContentReports(dependencies: {
     });
     if (repeated && !isSameReport(repeated, value, accountId)) throw new ModerationError("changed");
     const report = repeated ?? created!;
-    const scheduled = removesOnItsOwn(report) && await anyUnjudged(report.reporter!.accountId, marked);
+    const { scheduled, staying } = await removalOutlook(store, ref, report);
     // A repeat means that the first answer never arrived, and its notices may have been lost with it: a second e-mail costs less than none.
-    await dependencies.notify(receivedNotices({ ...ref, title: report.title }, category, accountId, scheduled));
-    return { scheduled };
+    await dependencies.notify(receivedNotices({ ...ref, title: report.title }, category, accountId, scheduled, staying.map(({ path }) => path)));
+    return { scheduled, ...(staying.length ? { staying: staying.map(({ number }) => number) } : {}) };
   }
 
   return {

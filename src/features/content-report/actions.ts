@@ -33,8 +33,8 @@ const challengeOf = (input: unknown) => challenged.safeParse(input).data?.challe
 const challenged = z.object({ challengeToken: z.string().max(2048).optional() });
 
 /** The reported page may be gone already, so the confirmation has an address of its own. */
-function confirm(outcome: ModerationOutcome, mode: "anonima" | "identificada" | "identificada-fotos" | "identificada-julgadas") {
-  if (outcome.success) redirect(`/denunciar/enviada?forma=${mode}`);
+function confirm(outcome: ModerationOutcome, mode: "anonima" | "identificada" | "identificada-fotos" | "identificada-julgadas", staying: number[] = []) {
+  if (outcome.success) redirect(`/denunciar/enviada?forma=${mode}${staying.length ? `&ficam=${staying.join(",")}` : ""}`);
   return outcome;
 }
 
@@ -50,13 +50,15 @@ export async function submitIdentifiedReport(input: unknown): Promise<Moderation
   const value = identifiedReportSchema.safeParse(input);
   if (!value.success) return { success: false, error: value.error.issues[0]!.message };
   let scheduled = false;
+  let staying: number[] = [];
   const report = { ...value.data, challengeToken: challengeOf(input) };
   const outcome = await run("submit_identified", () => contentReports.submitIdentified(report), (result) => {
     scheduled = result.scheduled;
+    staying = result.staying ?? [];
   });
   // The form promised that marked photos leave in time, so the person must hear when an earlier decision keeps them.
   const judged = value.data.category === "intimate" && value.data.photos.length > 0;
-  return confirm(outcome, scheduled ? "identificada-fotos" : judged ? "identificada-julgadas" : "identificada");
+  return confirm(outcome, scheduled ? "identificada-fotos" : judged ? "identificada-julgadas" : "identificada", scheduled ? staying : []);
 }
 
 async function administering<Value>(schema: z.ZodType<Value>, input: unknown, operation: string, execute: (value: Value) => Promise<unknown>): Promise<ModerationOutcome> {

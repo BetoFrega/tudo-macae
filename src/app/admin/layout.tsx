@@ -1,11 +1,10 @@
 import Link from "next/link";
-import { forbidden, unauthorized } from "next/navigation";
 import { Suspense } from "react";
 import { AreaNavigation } from "@/components/ui/area-navigation";
 import { PageLoading } from "@/components/ui/loading";
 import { PendingClaimCount } from "@/features/business-claim/PendingClaimCount";
 import { PendingTypeRequestCount } from "@/features/business-type-request/PendingTypeRequestCount";
-import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
+import { requireAdministrator } from "@/features/authentication/requireAdministrator";
 import { OpenReportCount } from "@/features/content-report/OpenReportCount";
 import { countOpenReports } from "@/features/content-report/openReports";
 import { contentReportsVisible } from "@/integrations/advertiser-identity/contentReportVisibility";
@@ -63,9 +62,7 @@ async function OpenReportsNavigation({ items }: { items: NavigationItems }) {
 }
 
 export async function AdminLayoutContent({ children }: { children: React.ReactNode }) {
-  const user = await getCurrentUser();
-  if (!user) return unauthorized();
-  if (!user.isAdmin) return forbidden();
+  await requireAdministrator();
   const [history, messages, reports] = await Promise.all([contentModerationVisible(), supportInboxAvailable(), contentReportsVisible()]);
   const items = [...(messages ? [messagesNavigationItem] : []), ...adminNavigationItems, ...(history ? [historyNavigationItem] : [])];
 

@@ -42,7 +42,7 @@ rg -n 'event.outcome|writeDataPoint' apps/www-origin/adapters/analytics.ts apps/
 rg -n 'head_sampling_rate|invocation_logs' apps/www-origin/wrangler.jsonc
 rg -n 'next.request.error|rsc|prefetch|traceId' src/requestErrorDiagnostics.ts
 rg -n 'server-tracing|TraceIdRatioBasedSampler|attributes|events' src/posthogTracing.ts
-rg -n 'getCurrentUser|unauthorized|forbidden' src/app/redacao/layout.tsx src/app/admin/layout.tsx
+rg -n 'getCurrentUser|requireAdministrator|unauthorized|forbidden' src/app/redacao/layout.tsx src/app/admin/layout.tsx
 rg -n 'getDigestForWellKnownError|isNextRouterError' node_modules/next/dist/server/app-render/create-error-handler.js
 ```
 

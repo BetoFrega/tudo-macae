@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { forbidden, notFound, unauthorized } from "next/navigation";
+import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Button } from "@tudomacae/react-primitives/button";
-import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
+import { requireAdministrator } from "@/features/authentication/requireAdministrator";
 import { AdministrativeHistoryList } from "@/features/moderation/AdministrativeHistoryList";
 import { contentModerationVisible } from "@/integrations/advertiser-identity/contentModerationVisibility";
 import { moderation } from "@/packages/classifieds-api/moderation";
@@ -14,9 +14,7 @@ export const metadata: Metadata = { title: "Histórico da administração | Tudo
 export default async function AdministrativeHistoryPage({ searchParams }: { searchParams: Promise<{ antes?: string | string[] }> }) {
   await connection();
   if (!await contentModerationVisible()) notFound();
-  const user = await getCurrentUser();
-  if (!user) return unauthorized();
-  if (!user.isAdmin) return forbidden();
+  await requireAdministrator();
   const { antes } = await searchParams;
   const cursor = typeof antes === "string" ? antes : undefined;
   const { items, nextCursor } = await moderation.history(cursor ? { cursor } : {});

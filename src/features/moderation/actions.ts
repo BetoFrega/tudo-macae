@@ -1,13 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { forbidden, unauthorized } from "next/navigation";
+import { unauthorized } from "next/navigation";
 import type { ZodType } from "zod";
 import { ModerationError, moderationDecisionSchema, moderationHideSchema, moderationReviewSchema, moderationTargetSchema, type ModerationResult } from "@tudomacae/advertiser-identity/moderation";
 import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
 import type { ModerationOutcome } from "./moderationOutcome";
 import { refreshPublicPages } from "./refreshPublicPages";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
+import { requireAdministrator } from "@/features/authentication/requireAdministrator";
 import { operationalContext } from "@/lib/operationalContext";
 import { moderation } from "@/packages/classifieds-api/moderation";
 
@@ -60,18 +61,14 @@ const decisions = {
 };
 
 export async function moderate(decision: ModerationDecision, input: unknown): Promise<ModerationOutcome> {
-  const user = await getCurrentUser();
-  if (!user) return unauthorized();
-  if (!user.isAdmin) return forbidden();
+  await requireAdministrator();
   if (!Object.hasOwn(decisions, decision)) return { success: false, error: "Decisão inválida." };
   return decisions[decision](input);
 }
 
 /** Starts again the removal of the photos a hide left in the image CDN; the hide says when it ends. */
 export async function clearHiddenPhotos(input: unknown): Promise<ModerationOutcome> {
-  const user = await getCurrentUser();
-  if (!user) return unauthorized();
-  if (!user.isAdmin) return forbidden();
+  await requireAdministrator();
   const value = moderationTargetSchema.safeParse(input);
   if (!value.success) return { success: false, error: "Publicação não encontrada. Atualize a página." };
   return guarded("clear_photos", async () => {

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ModerationError, moderationDecisionSchema, moderationTargetSchema, type ModerationAudit, type ModerationNotice, type ModerationTarget, type ModerationTargetKind } from "./moderation";
-import { purgeRemoved, type JudgedReads, type PhotoPurgeQueue, autoRemovalDelayMs, removalOutlook, holderNotice, removesOnItsOwn, reportPhotoSchema } from "./contentReportPhotos";
+import { purgeRemoved, type JudgedReads, type PhotoPurgeQueue, autoRemovalDelayMs, removalOutlook, holderNotice, removesOnItsOwn, reportPhotoSchema, removalsSince } from "./contentReportPhotos";
 import { reportCategories, reportCategorySchema, type ReportCategory } from "./reportCategories";
 
 const day = 24 * 60 * 60 * 1000;
@@ -54,6 +54,7 @@ export interface ContentReport {
   /** When the marked photos left the site because nobody had decided, and when the CDN stopped serving them. */
   withheldAt?: number | undefined;
   purgedAt?: number | undefined;
+  pending?: string[] | undefined;
   /** `kept`: the marked photos that the administrator left on the site. */
   closed?: { at: number; outcome: ReportOutcome; kept?: string[] | undefined };
   /** Set by the decision: an open report never expires. */
@@ -109,8 +110,8 @@ export interface ContentReportStore extends PhotoPurgeQueue, JudgedReads {
   markPurged(reportId: string, at: number): Promise<void>;
   /** Puts photos back on the site, with an audit, in one commit. Resolves with `null` when none of them was off it. */
   show(ref: Reference, photos: string[], audit: (target: ModerationTarget, shown: string[]) => ModerationAudit): Promise<{ target: ModerationTarget; auditId: string } | null>;
-  /** Splits the reports into what one `close` accepts each. */
-  closeBatches(ref: Reference, ids: string[]): Promise<string[][]>;
+  /** One batch per `close`, and every report of the content. */
+  closeBatches(ref: Reference, ids: string[]): Promise<{ batches: string[][]; reports: StoredContentReport[] }>;
   /** Replaces the named reports, settles their copies as `preservedUntil` says, and changes the photos and writes the audit when given, in one commit. Resolves with the audit's history id. */
   close(ref: Reference, ids: string[], decide: (target: ModerationTarget | null, reports: StoredContentReport[], heir?: Holding) => ReportClosure): Promise<string | null>;
 }
@@ -245,6 +246,9 @@ export function createContentReports(dependencies: {
       const at = now();
       const removed = new Set(removePhotos);
       const outcome = outcomeOf(shown, removed);
+      // Reports before `off`: a removal in between is seen.
+      const { batches, reports: before } = await store.closeBatches(ref, ids);
+      const removedSince = removalsSince(before);
       const [photos, off] = await Promise.all([store.photos(ref), store.withheld(ref)]);
       if (removePhotos.some(photo => !photos.includes(photo))) throw new ModerationError("changed");
       const told = new Map<string, ContentReportNotice>();
@@ -254,7 +258,7 @@ export function createContentReports(dependencies: {
       /** What one commit changes; the first one carries the photos, the audit and the owner's notice. */
       function closure(target: ModerationTarget | null, reports: StoredContentReport[], expected: number, first: boolean, heir?: Holding) {
         const open = reports.filter(report => !report.closed);
-        if (reportedContentState(target) !== shown || open.length !== expected) throw new ModerationError("changed");
+        if (reportedContentState(target) !== shown || open.length !== expected || removedSince(open)) throw new ModerationError("changed");
         const title = target?.title ?? reports[0]!.title;
         const accounts = reports.flatMap(report => (report.reporter ? [report.reporter.accountId] : []));
         const closedReports = reports.map(report => closed(report, at, outcome, removed));
@@ -279,9 +283,8 @@ export function createContentReports(dependencies: {
         if (ownerNotice) ownerNotices.push({ ...ownerNotice, ...(auditId ? { auditId } : {}) });
       }
       try {
-        const batches = await store.closeBatches(ref, ids);
         // Only the first commit returns photos, so several commits need what any of their reports marked.
-        if (batches.length > 1) for (const report of await store.ofTarget(ref)) if (ids.includes(report.id)) report.marked?.forEach(photo => marked.add(photo));
+        if (batches.length > 1) for (const report of before) if (ids.includes(report.id)) report.marked?.forEach(photo => marked.add(photo));
         for (const [index, batch] of batches.entries()) await closeSome(batch, index === 0);
       }
       finally {

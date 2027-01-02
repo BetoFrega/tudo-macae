@@ -60,7 +60,10 @@ export function contentReportFixture() {
       state.restored.push({ photos: shown, at: state.at });
       return { target: state.target!, auditId: audited(audit(state.target!, shown)) };
     },
-    closeBatches: async (_ref, ids) => Array.from({ length: Math.ceil(ids.length / 2) }, (_, index) => ids.slice(index * 2, index * 2 + 2)),
+    closeBatches: async ({ id }, ids) => ({
+      batches: Array.from({ length: Math.ceil(ids.length / 2) }, (_, index) => ids.slice(index * 2, index * 2 + 2)),
+      reports: state.reports.filter(report => report.targetId === id),
+    }),
     async close(_ref, ids, decide) {
       const { reports, remove, show, audit } = decide(state.target, state.reports.filter(report => ids.includes(report.id)));
       reports.forEach(replace);

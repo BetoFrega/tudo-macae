@@ -238,3 +238,19 @@ test("a photo kept after the reported ad is deleted stays, and who published hea
   expect(await runAfter(105)).toBe(0);
   expect(await admin.read("reports.withheld", content)).toEqual([]);
 });
+
+test("a decision taken before the scheduled run removed a photo is refused, and deciding again returns it (TDM-021 v3)", async () => {
+  const { reader, admin, runAfter, persistence } = await business(1);
+  await reader.write("reports.submitIdentified", report("intimate", [photo(0)]));
+  const decision = closeAll(await admin.read("reports.open", null) as Queue, []);
+  const transact = persistence.transact.bind(persistence);
+  persistence.transact = async (...commit) => {
+    persistence.transact = transact;
+    await runAfter(105);
+    return transact(...commit);
+  };
+  await expect(admin.write("reports.close", decision)).rejects.toThrow();
+  expect(await admin.read("reports.withheld", content)).toEqual([photo(0)]);
+  await admin.write("reports.close", decision);
+  expect(await admin.read("reports.withheld", content)).toEqual([]);
+});

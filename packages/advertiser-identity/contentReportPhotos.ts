@@ -16,6 +16,13 @@ type Reference = { kind: ModerationTargetKind; id: string };
 export const removesOnItsOwn = (report: Pick<ContentReport, "category" | "reporter" | "marked" | "closed">) =>
   report.category === "intimate" && report.reporter !== undefined && (report.marked?.length ?? 0) > 0 && !report.closed;
 
+/** Tells whether the scheduled run took photos off for one of these reports since `before` was read. */
+export function removalsSince(before: (ContentReport & { id: string })[]) {
+  const state = ({ withheldAt, pending }: ContentReport) => `${withheldAt}:${pending?.length ?? 0}`;
+  const seen = new Map(before.map(report => [report.id, state(report)]));
+  return (reports: (ContentReport & { id: string })[]) => reports.some(report => state(report) !== seen.get(report.id));
+}
+
 /** Removed photos whose purge is still owed, apart from the reports, which a decision closes. */
 export interface PhotoPurgeQueue {
   queuePurge(ref: Reference, photos: string[]): Promise<void>;

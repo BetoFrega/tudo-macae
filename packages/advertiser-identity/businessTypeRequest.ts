@@ -68,6 +68,19 @@ export interface BusinessTypeDecisionPorts {
   changeAreas(businessId: string, change: (current: Area[]) => Area[]): Promise<void>;
   /** Tells the owner the type that answers the request. It owns its failures: the answer stands either way. */
   notifyOwner(notice: { ownerId: string; businessId: string; businessName: string; typeName: string; requested: string; changed: boolean }): Promise<void>;
+  /** Keeps who answered a request, with what, and what the page had. It owns its failures: the answer stands either way. */
+  record(answer: BusinessTypeAnswer): Promise<void>;
+}
+
+export interface BusinessTypeAnswer {
+  businessId: string;
+  requestedAt: number;
+  answeredAt: number;
+  answeredBy: "site" | "administrator";
+  text: string;
+  area: Area;
+  createdType: boolean;
+  previousAreas: Area[];
 }
 
 /** The site's own answer to a request, before any administrator hears of it. */
@@ -79,15 +92,16 @@ export interface AutomaticBusinessTypePorts {
   decided(): Promise<void>;
   /** The request stays waiting; the failure is only reported. */
   failed(error: unknown): void;
-  /** The one type each page may have created without an administrator, and what it replaced. */
+  /** The one type each page may have created without an administrator. */
   createdTypes: {
     has(businessId: string): Promise<boolean>;
     /** `false` when the page already has one: of two requests at once, one takes it. */
-    claim(claim: { businessId: string; text: string; createdAt: number }): Promise<boolean>;
-    keep(businessId: string, created: { area: Area; previousAreas: Area[] }): Promise<void>;
-    release(businessId: string): Promise<void>;
+    claim(creation: BusinessTypeCreation): Promise<boolean>;
+    release(creation: BusinessTypeCreation): Promise<void>;
   };
 }
+
+export interface BusinessTypeCreation { businessId: string; requestedAt: number; text: string; at: number }
 
 export interface BusinessTypeRequestStore {
   /** The account that owns a Business page, or none when there is no such page. */
@@ -127,20 +141,16 @@ export function createBusinessTypeRequests(dependencies: {
   async function answerAs(automatic: AutomaticBusinessTypePorts, request: { businessId: string; text: string; requestedAt: number }, decision: BusinessTypeDecision) {
     const { createdTypes } = automatic;
     if (await createdTypes.has(request.businessId)) return false;
-    const creates = decision.kind === "create";
-    if (creates && !await createdTypes.claim({ businessId: request.businessId, text: request.text, createdAt: dependencies.now() })) return false;
-    let answered;
+    const creation = decision.kind === "create" ? { businessId: request.businessId, requestedAt: request.requestedAt, text: request.text, at: dependencies.now() } : undefined;
+    if (creation && !await createdTypes.claim(creation)) return false;
     try {
-      answered = await requests.decide({ businessId: request.businessId, requestedAt: request.requestedAt, decision });
+      await answer({ businessId: request.businessId, requestedAt: request.requestedAt, decision }, "site");
     }
     catch (error) {
-      if (creates) await createdTypes.release(request.businessId);
+      if (creation) await createdTypes.release(creation);
       throw error;
     }
     // Answered: a failure from here on must not tell anyone the request still waits.
-    const { previous, current } = answered;
-    const area = current.find(type => !previous.some(known => known.categoryId === type.categoryId && known.subcategoryId === type.subcategoryId));
-    if (creates && area) await createdTypes.keep(request.businessId, { area, previousAreas: previous }).catch(automatic.failed);
     await automatic.decided().catch(automatic.failed);
     return true;
   }
@@ -159,6 +169,43 @@ export function createBusinessTypeRequests(dependencies: {
     if (input.started || forbidden) await dependencies.notify?.(input.text, forbidden);
   }
 
+  /** The page takes a new type or one that exists. Returns the types before and after. */
+  async function answer(input: { businessId: string; requestedAt: number; decision: BusinessTypeDecision }, answeredBy: BusinessTypeAnswer["answeredBy"]) {
+    const decision = decisionSchema.parse(input.decision);
+    const ports = dependencies.decision;
+    if (!ports) throw new Error("Deciding a business type request needs its ports.");
+    const request = await store.waiting(input.businessId);
+    if (request?.requestedAt !== input.requestedAt) throw new AdvertiserProfileAccessError("not-found");
+    // Both refusals come before anything is created or renamed.
+    areasWith(request.activityAreas, { categoryId: decision.categoryId, subcategoryId: decision.kind === "existing" ? decision.subcategoryId : "" });
+    const chosen = decision.kind === "existing" ? { categoryId: decision.categoryId, subcategoryId: decision.subcategoryId } : { categoryId: decision.categoryId };
+    if (!await ports.types.isActive(chosen)) throw new AdvertiserProfileAccessError("not-found");
+    let area: Area;
+    let typeName: string | undefined;
+    if (decision.kind === "create") {
+      area = await ports.types.create({ categoryId: decision.categoryId, name: decision.name, key: `type-request:${request.businessId}:${request.requestedAt}:${decision.categoryId}:${decision.name}` });
+      typeName = decision.name;
+    }
+    else {
+      area = { categoryId: decision.categoryId, subcategoryId: decision.subcategoryId };
+      typeName = await ports.types.nameOf(area);
+      if (!typeName) throw new AdvertiserProfileAccessError("not-found");
+      if (decision.keepName) await ports.types.changeOtherNames(area, current => namesWith(current, request.text));
+    }
+    let before = request.activityAreas;
+    let after = before;
+    await ports.changeAreas(request.businessId, (current) => {
+      before = current;
+      after = areasWith(current, area);
+      return after;
+    });
+    const answeredAt = dependencies.now();
+    await store.close({ businessId: request.businessId, closedAt: answeredAt, requestedAt: request.requestedAt });
+    await ports.record({ businessId: request.businessId, requestedAt: request.requestedAt, answeredAt, answeredBy, text: request.text, area, createdType: decision.kind === "create", previousAreas: before });
+    await ports.notifyOwner({ ownerId: request.ownerId, businessId: request.businessId, businessName: request.businessName, typeName, requested: request.text, changed: after !== before });
+    return { previous: before, current: after };
+  }
+
   const requests = {
     /** Only the owner of a page asks for its type. */
     async request(input: { userId: string; businessId: string; text: string }) {
@@ -173,40 +220,8 @@ export function createBusinessTypeRequests(dependencies: {
       return { requested: true };
     },
     listPending: () => store.pending(listLimit),
-    /** An administrator answers a request: the page takes a new type or one that exists. Returns the types before and after. */
-    async decide(input: { businessId: string; requestedAt: number; decision: BusinessTypeDecision }) {
-      const decision = decisionSchema.parse(input.decision);
-      const ports = dependencies.decision;
-      if (!ports) throw new Error("Deciding a business type request needs its ports.");
-      const request = await store.waiting(input.businessId);
-      if (request?.requestedAt !== input.requestedAt) throw new AdvertiserProfileAccessError("not-found");
-      // Both refusals come before anything is created or renamed.
-      areasWith(request.activityAreas, { categoryId: decision.categoryId, subcategoryId: decision.kind === "existing" ? decision.subcategoryId : "" });
-      const chosen = decision.kind === "existing" ? { categoryId: decision.categoryId, subcategoryId: decision.subcategoryId } : { categoryId: decision.categoryId };
-      if (!await ports.types.isActive(chosen)) throw new AdvertiserProfileAccessError("not-found");
-      let area: Area;
-      let typeName: string | undefined;
-      if (decision.kind === "create") {
-        area = await ports.types.create({ categoryId: decision.categoryId, name: decision.name, key: `type-request:${request.businessId}:${request.requestedAt}:${decision.categoryId}:${decision.name}` });
-        typeName = decision.name;
-      }
-      else {
-        area = { categoryId: decision.categoryId, subcategoryId: decision.subcategoryId };
-        typeName = await ports.types.nameOf(area);
-        if (!typeName) throw new AdvertiserProfileAccessError("not-found");
-        if (decision.keepName) await ports.types.changeOtherNames(area, current => namesWith(current, request.text));
-      }
-      let before = request.activityAreas;
-      let after = before;
-      await ports.changeAreas(request.businessId, (current) => {
-        before = current;
-        after = areasWith(current, area);
-        return after;
-      });
-      await store.close({ businessId: request.businessId, closedAt: dependencies.now(), requestedAt: request.requestedAt });
-      await ports.notifyOwner({ ownerId: request.ownerId, businessId: request.businessId, businessName: request.businessName, typeName, requested: request.text, changed: after !== before });
-      return { previous: before, current: after };
-    },
+    /** An administrator answers a request. */
+    decide: (input: { businessId: string; requestedAt: number; decision: BusinessTypeDecision }) => answer(input, "administrator"),
     async close(input: { businessId: string }) {
       await store.close({ businessId: input.businessId, closedAt: dependencies.now() });
       return { closed: true };

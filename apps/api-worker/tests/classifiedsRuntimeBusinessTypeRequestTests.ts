@@ -99,6 +99,11 @@ test("creates the type of an unrelated request in D1 on the owner's own request 
   expect((await capability("businessTypeRequests.pending", null)).value).toEqual([]);
   expect((await capability("categories.catalog", null)).value).toEqual(expect.arrayContaining([expect.objectContaining({ id: "category", subcategories: expect.arrayContaining([expect.objectContaining({ name: "passeio de barco" })]) })]));
 
+  const history = async () => (await (await classifiedsDatabase()).prepare("SELECT event, answered_by, created_type, previous_areas FROM classifieds_business_type_answers ORDER BY rowid").all()).results;
+  expect(await history()).toEqual([
+    { event: "creating", answered_by: "site", created_type: null, previous_areas: null },
+    { event: "answered", answered_by: "site", created_type: 1, previous_areas: expect.stringContaining("subcategory") },
+  ]);
   // The page had its one type: the same answers now leave the request to an administrator.
   const again = await capability("businessTypeRequests.request", { id: "barco", text: "afinação de piano" }, { ...owner, captureMail: true, modelAnswers });
   expect(again.value, again.message).toEqual([expect.objectContaining({ to: "admin@site.test" })]);

@@ -8,7 +8,7 @@ import type { ModerationAccounts } from "./classifiedsModeration";
 import { createClassifiedsProfileStore } from "./db/classifiedsProfiles";
 import type { createClassifiedsCategoryStores } from "./db/classifiedsCategories";
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
-import { createClassifiedsBusinessTypeRequestStore, createClassifiedsCreatedTypeStore } from "./db/classifiedsBusinessTypeRequests";
+import { createClassifiedsBusinessTypeRequestStore, createClassifiedsBusinessTypeAnswerStore } from "./db/classifiedsBusinessTypeRequests";
 import type { ClassifiedsActor } from "./classifiedsCapabilities";
 import { escapeHtml, type BusinessClaimMail } from "./businessClaimMail";
 import { isSyntheticJourneyEmail } from "./humanChallenge";
@@ -82,6 +82,14 @@ export function createClassifiedsBusinessTypeRequests(dependencies: {
       },
       changeAreas: (businessId, change) => pages.updateActivityAreas(businessId, change),
       notifyOwner,
+      async record(answer) {
+        try {
+          await createClassifiedsBusinessTypeAnswerStore(dependencies.database!).record(answer);
+        }
+        catch {
+          warn("business_type_answer_record_failed");
+        }
+      },
     };
   }
 
@@ -101,7 +109,7 @@ export function createClassifiedsBusinessTypeRequests(dependencies: {
   function automaticPorts(automatic: AutomaticBusinessTypes, database: D1Database): AutomaticBusinessTypePorts {
     return {
       released: automatic.released,
-      createdTypes: createClassifiedsCreatedTypeStore(database),
+      createdTypes: createClassifiedsBusinessTypeAnswerStore(database).createdTypes,
       judge: createBusinessTypeJudge(automatic.ai, () => dependencies.catalog.list()),
       // Without `waitUntil` the owner waits for the model, and the answer is the same.
       defer: (work) => {

@@ -1,4 +1,4 @@
-import type { AutomaticBusinessTypePorts, BusinessTypeRequestStore } from "@tudomacae/advertiser-identity/businessTypeRequest";
+import type { AutomaticBusinessTypePorts, BusinessTypeDecisionPorts, BusinessTypeRequestStore } from "@tudomacae/advertiser-identity/businessTypeRequest";
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import { profileData } from "./classifiedsSupport";
 
@@ -49,23 +49,29 @@ export function createClassifiedsBusinessTypeRequestStore(dependencies: { databa
   };
 }
 
-/** A claim without a type is one whose creation is still running or was not recorded. */
-export function createClassifiedsCreatedTypeStore(database: D1Database): AutomaticBusinessTypePorts["createdTypes"] {
+/** Appends to the history of answers; nothing here changes or removes a row. */
+export function createClassifiedsBusinessTypeAnswerStore(database: D1Database): { createdTypes: AutomaticBusinessTypePorts["createdTypes"]; record: BusinessTypeDecisionPorts["record"] } {
+  // A page has a created type while it has more claims than claims given up.
+  const claims = "SELECT total(event = 'creating') - total(event = 'failed') FROM classifieds_business_type_answers WHERE profile_id = ?1";
+  const add = "INSERT INTO classifieds_business_type_answers (profile_id, requested_at, event, at, text, answered_by, category_id, subcategory_id, created_type, previous_areas)";
   return {
-    async has(businessId) {
-      return await database.prepare("SELECT 1 FROM classifieds_business_type_created WHERE profile_id = ?").bind(businessId).first() !== null;
+    createdTypes: {
+      async has(businessId) {
+        return (await database.prepare(`SELECT (${claims}) AS held`).bind(businessId).first<{ held: number }>())!.held > 0;
+      },
+      async claim({ businessId, requestedAt, text, at }) {
+        // One statement: D1 serializes writes, so two requests at once cannot both find the page free.
+        const { meta } = await database.prepare(`${add} SELECT ?1, ?2, 'creating', ?3, ?4, 'site', NULL, NULL, NULL, NULL WHERE (${claims}) = 0 AND EXISTS (SELECT 1 FROM classifieds_records WHERE kind = 'profile' AND namespace = '' AND id = ?1)`)
+          .bind(businessId, requestedAt, at, text).run();
+        return meta.changes > 0;
+      },
+      async release({ businessId, requestedAt, text, at }) {
+        await database.prepare(`${add} VALUES (?, ?, 'failed', ?, ?, 'site', NULL, NULL, NULL, NULL)`).bind(businessId, requestedAt, at, text).run();
+      },
     },
-    async claim({ businessId, text, createdAt }) {
-      const { meta } = await database.prepare(`INSERT OR IGNORE INTO classifieds_business_type_created (profile_id, text, created_at) SELECT ?, ?, ? WHERE EXISTS (${storedProfile})`)
-        .bind(businessId, text, createdAt, businessId).run();
-      return meta.changes > 0;
-    },
-    async keep(businessId, { area, previousAreas }) {
-      await database.prepare("UPDATE classifieds_business_type_created SET category_id = ?, subcategory_id = ?, previous_areas = ? WHERE profile_id = ?")
-        .bind(area.categoryId, area.subcategoryId, JSON.stringify(previousAreas), businessId).run();
-    },
-    async release(businessId) {
-      await database.prepare("DELETE FROM classifieds_business_type_created WHERE profile_id = ?").bind(businessId).run();
+    async record({ businessId, requestedAt, answeredAt, answeredBy, text, area, createdType, previousAreas }) {
+      await database.prepare(`${add} SELECT ?1, ?2, 'answered', ?3, ?4, ?5, ?6, ?7, ?8, ?9 WHERE EXISTS (SELECT 1 FROM classifieds_records WHERE kind = 'profile' AND namespace = '' AND id = ?1)`)
+        .bind(businessId, requestedAt, answeredAt, text, answeredBy, area.categoryId, area.subcategoryId, createdType ? 1 : 0, JSON.stringify(previousAreas)).run();
     },
   };
 }

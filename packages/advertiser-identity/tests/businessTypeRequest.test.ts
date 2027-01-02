@@ -45,6 +45,7 @@ const tours = { categoryId: "leisure", subcategoryId: "tours" };
 
 function setupDecision(areas: { categoryId: string; subcategoryId: string }[]) {
   const log: unknown[] = [];
+  const recorded: unknown[] = [];
   let current = areas;
   const store: BusinessTypeRequestStore = {
     businessOwner: async () => "taina",
@@ -74,8 +75,11 @@ function setupDecision(areas: { categoryId: string; subcategoryId: string }[]) {
     notifyOwner: async (notice) => {
       log.push(`mail:${notice.typeName}${notice.changed ? "" : ":unchanged"}`);
     },
+    record: async (answer) => {
+      recorded.push(answer);
+    },
   };
-  return { log, areas: () => current, requests: createBusinessTypeRequests({ store, now: () => 20, decision }) };
+  return { log, recorded, areas: () => current, requests: createBusinessTypeRequests({ store, now: () => 20, decision }) };
 }
 
 test("a type the administrator creates replaces the provisional one and the owner is told (TDM-081 v1, TDM-089 v1)", async () => {
@@ -170,6 +174,7 @@ function setupAutomatic(judge: () => Promise<typeof unrelated>, released = true)
       notifyOwner: async () => {
         log.push("owner");
       },
+      record: async () => {},
     },
     automatic: {
       released: async () => released, judge,
@@ -181,9 +186,8 @@ function setupAutomatic(judge: () => Promise<typeof unrelated>, released = true)
       createdTypes: {
         has: async id => claimed.has(id),
         claim: async ({ businessId }) => claimed.size < claimed.add(businessId).size,
-        keep: async () => {},
-        release: async (id) => {
-          claimed.delete(id);
+        release: async ({ businessId }) => {
+          claimed.delete(businessId);
         },
       },
     },
@@ -227,4 +231,10 @@ test("creates one type per page without an administrator, then leaves its reques
   log.length = 0;
   await request();
   expect(log).toEqual(["admins:passeio de barco"]);
+});
+
+test("keeps who answered, with what, and what the page had", async () => {
+  const { recorded, requests } = setupDecision([cakes]);
+  await requests.decide({ businessId: "boat", requestedAt: 10, decision: { kind: "create", categoryId: "leisure", name: "Passeio de barco" } });
+  expect(recorded).toEqual([{ businessId: "boat", requestedAt: 10, answeredAt: 20, answeredBy: "administrator", text: "passeio de barco", area: boats, createdType: true, previousAreas: [cakes] }]);
 });

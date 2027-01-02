@@ -47,7 +47,7 @@ test("announces the attempt limit and preserves values until a later successful 
 test("registration announces the attempt limit while preserving credentials and consent", async () => {
   login.mockResolvedValue({ success: false, error: "Muitas tentativas. Aguarde 10 segundos e tente novamente." });
   const user = userEvent.setup();
-  render(<RegisterForm email="ana@example.com" onEmailChange={vi.fn()} onSuccess={vi.fn()} onSwitchToLogin={vi.fn()} />);
+  render(<RegisterForm offersOffered={false} email="ana@example.com" onEmailChange={vi.fn()} onSuccess={vi.fn()} onSwitchToLogin={vi.fn()} />);
   await user.type(screen.getByLabelText("Senha"), "safe-fixture-password");
   await user.click(screen.getByRole("checkbox"));
   await user.click(screen.getByRole("button", { name: "Criar conta" }));
@@ -60,7 +60,7 @@ test("registration requires accepting the terms before creating the account", as
   login.mockResolvedValue({ success: true });
   const user = userEvent.setup();
   const onSuccess = vi.fn();
-  render(<RegisterForm email="ana@example.com" onEmailChange={vi.fn()} onSuccess={onSuccess} onSwitchToLogin={vi.fn()} />);
+  render(<RegisterForm offersOffered={false} email="ana@example.com" onEmailChange={vi.fn()} onSuccess={onSuccess} onSwitchToLogin={vi.fn()} />);
   await user.type(screen.getByLabelText("Senha"), "safe-fixture-password");
   await user.click(screen.getByRole("button", { name: "Criar conta" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Você precisa concordar com os Termos de Uso e Política de Privacidade.");

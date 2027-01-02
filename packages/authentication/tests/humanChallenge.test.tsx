@@ -63,7 +63,7 @@ test("login waits for a challenge token, sends it once and requires a fresh one 
 test("registration sends the signup challenge token", async () => {
   login.mockResolvedValue({ success: true });
   const user = userEvent.setup();
-  renderWithChallenge(<RegisterForm email="ana@example.com" onEmailChange={vi.fn()} onSuccess={vi.fn()} onSwitchToLogin={vi.fn()} />);
+  renderWithChallenge(<RegisterForm offersOffered={false} email="ana@example.com" onEmailChange={vi.fn()} onSuccess={vi.fn()} onSwitchToLogin={vi.fn()} />);
   await user.type(screen.getByLabelText("Senha"), "safe-fixture-password");
   await user.click(screen.getByRole("checkbox"));
   expect(screen.getByRole("button", { name: "Criar conta" })).toBeDisabled();

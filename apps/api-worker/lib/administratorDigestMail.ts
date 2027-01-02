@@ -1,4 +1,5 @@
 import type { AdministratorDigest, ClaimNoticeFailure, ModerationNoticeFailure, NoticeFailure, ReportNoticeFailure } from "@tudomacae/advertiser-identity/administratorDigest";
+import { reportDecisionAnchor } from "@tudomacae/advertiser-identity/reportDecisionAnchor";
 import { reportCategories } from "@tudomacae/advertiser-identity/reportCategories";
 import { escapeHtml, type BusinessClaimMail } from "./businessClaimMail";
 
@@ -25,6 +26,12 @@ const undeliveredReport: Record<ReportNoticeFailure["audience"], (title: string)
   administrators: title => `O aviso de uma denúncia urgente sobre ${title} não chegou a algum administrador.`,
   reporter: title => `Um aviso sobre a denúncia de ${title} não chegou a quem denunciou.`,
 };
+/** A receipt points to the queue; a decision, to its record in the history. */
+function reporterFailureLine({ reported, moment }: ReportNoticeFailure, title: string): Line {
+  if (moment === "received") return { text: `O aviso de recebimento da denúncia de ${title} não chegou a quem denunciou.`, path: reports.path };
+  if (moment === "decided" && reported.id) return { text: `O aviso da decisão sobre a denúncia de ${title} não chegou a quem denunciou.`, path: `${history.path}#${reportDecisionAnchor(reported.kind, reported.id)}` };
+  return { text: undeliveredReport.reporter(title), path: history.path };
+}
 const claims = { text: "Ver os pedidos", path: "/admin/reivindicacoes" };
 const reports = { text: "Ver as denúncias", path: "/admin/denuncias" };
 const history = { text: "Ver o histórico", path: "/admin/historico" };
@@ -32,7 +39,10 @@ const history = { text: "Ver o histórico", path: "/admin/historico" };
 function failureLine(failure: NoticeFailure): Line {
   const named = ({ kind, title }: { kind: "business" | "ad"; title: string }) => oneLine(title, kind === "ad" ? "um anúncio" : "um negócio");
   if ("moderated" in failure) return { text: undeliveredModeration[failure.audience](named(failure.moderated)), path: history.path };
-  if ("reported" in failure) return { text: undeliveredReport[failure.audience](named(failure.reported)), path: failure.audience === "administrators" ? reports.path : history.path };
+  if ("reported" in failure) {
+    const title = named(failure.reported);
+    return failure.audience === "administrators" ? { text: undeliveredReport.administrators(title), path: reports.path } : reporterFailureLine(failure, title);
+  }
   return { text: undelivered[failure.audience](oneLine(failure.businessTitle, "um negócio")), path: `/admin/perfis/${encodeURIComponent(failure.businessId)}` };
 }
 

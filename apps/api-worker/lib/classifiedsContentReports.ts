@@ -70,7 +70,7 @@ export function createClassifiedsContentReports(dependencies: Dependencies) {
       };
     },
     /** The digest says that a notice is missing, never whose. */
-    record: notices => recordNoticeFailures(persistence, notices.map(({ kind, title, event }) => ({ reported: { kind, title }, audience: event === "urgent" ? "administrators" : "reporter", at: now() })), () => crypto.randomUUID()),
+    record: notices => recordNoticeFailures(persistence, notices.map(({ kind, id, title, event }) => ({ reported: { kind, id, title }, ...(event === "urgent" ? { audience: "administrators" as const } : { audience: "reporter" as const, moment: event }), at: now() })), () => crypto.randomUUID()),
   });
   const store = createClassifiedsContentReportStore(persistence, offeringRelease(dependencies.offeringFlag));
   const restorePhotos = createPhotoRestoration({ store, now, notifyOwner: dependencies.notifyOwner });

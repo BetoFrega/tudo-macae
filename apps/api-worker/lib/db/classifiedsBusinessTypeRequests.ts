@@ -49,7 +49,22 @@ export function createClassifiedsBusinessTypeRequestStore(dependencies: { databa
   };
 }
 
-/** Appends to the history of answers; nothing here changes or removes a row. */
+/**
+ * Deletes the history older than the 12 months published in section 6 of the Privacy Policy. A claim that was not given up
+ * stays while the page exists: it is what `claim` counts. A claim given up leaves with its `failed` row in this one
+ * statement, and only once both are old, so the count never loses just one of them.
+ */
+export async function purgeBusinessTypeAnswers(database: D1Database, now: number) {
+  const cutoff = new Date(now);
+  cutoff.setUTCFullYear(cutoff.getUTCFullYear() - 1);
+  const key = "FROM classifieds_business_type_answers k WHERE k.profile_id = a.profile_id AND k.requested_at = a.requested_at";
+  const { meta } = await database.prepare(`DELETE FROM classifieds_business_type_answers AS a WHERE a.at < ?1 AND (a.event IN ('answered', 'created')
+    OR (EXISTS (SELECT 1 ${key} AND k.event = 'failed') AND (SELECT max(k.at) ${key} AND k.event IN ('creating', 'failed')) < ?1))`)
+    .bind(cutoff.getTime()).run();
+  return meta.changes;
+}
+
+/** Appends to the history of answers; only `purgeBusinessTypeAnswers` and the deletion of the page remove rows. */
 export function createClassifiedsBusinessTypeAnswerStore(database: D1Database): { createdTypes: AutomaticBusinessTypePorts["createdTypes"]; record: BusinessTypeDecisionPorts["record"] } {
   const storedPage = "EXISTS (SELECT 1 FROM classifieds_records WHERE kind = 'profile' AND namespace = '' AND id = ?1)";
   // A page has a created type while it has more claims than claims given up.

@@ -1,6 +1,7 @@
 import { classifiedsFailureCause } from "../diagnostics";
 import type { WorkerDependencies } from "./workerDependencies";
 import { purgeWhatsappClaimRequests } from "./db/classifiedsWhatsappClaims";
+import { purgeBusinessTypeAnswers } from "./db/classifiedsBusinessTypeRequests";
 import { purgeTrashedIdentities } from "./identityTrashPurge";
 import { eventOrigin } from "./eventOrigin";
 
@@ -92,10 +93,20 @@ function purgeWhatsappClaims(dependencies: WorkerDependencies, env: Env, operati
   });
 }
 
+/** Applies the history's retention whether or not automatic answers are on, since administrators write to it too. */
+function purgeTypeAnswers(dependencies: WorkerDependencies, env: Env, operationId: string, now: number) {
+  const database = dependencies.classifiedsDatabase;
+  if (!database) return;
+  return runTask(env, "classifieds.business_type_answers.purge", operationId, async () => {
+    const purged = await purgeBusinessTypeAnswers(database(env), now);
+    return purged ? { purged } : undefined;
+  });
+}
+
 /** One hourly trigger runs every task under one operation id; a failure in one never skips the others. */
 export async function runClassifiedsMaintenance(dependencies: WorkerDependencies, env: Env, now: number) {
   const operationId = crypto.randomUUID();
-  const failure = (await Promise.allSettled([sweepPhotos(dependencies, env, operationId), expireAudits(dependencies, env, operationId, now), exportSupplySnapshot(dependencies, env, operationId, now), sendBusinessClaimReminders(dependencies, env, operationId, now), sendAdministratorDigest(dependencies, env, operationId, now), purgeTrash(dependencies, env, operationId, now), purgeWhatsappClaims(dependencies, env, operationId, now)]))
+  const failure = (await Promise.allSettled([sweepPhotos(dependencies, env, operationId), expireAudits(dependencies, env, operationId, now), exportSupplySnapshot(dependencies, env, operationId, now), sendBusinessClaimReminders(dependencies, env, operationId, now), sendAdministratorDigest(dependencies, env, operationId, now), purgeTrash(dependencies, env, operationId, now), purgeWhatsappClaims(dependencies, env, operationId, now), purgeTypeAnswers(dependencies, env, operationId, now)]))
     .find(result => result.status === "rejected");
   if (failure) throw failure.reason;
 }

@@ -1,4 +1,6 @@
 import { expect, test } from "vitest";
+import { runClassifiedsMaintenance } from "../lib/classifiedsMaintenance";
+import { createProductionClassifiedsDependencies } from "../production";
 import { call, capability, category, classifiedsDatabase, now, ownerActor, profile, save } from "./classifiedsRuntimeHarness";
 
 const business = (id: string) => ({ ...profile(id), body: { ...profile(id).body, identityType: "business" } });
@@ -109,6 +111,17 @@ test("creates the type of an unrelated request in D1 on the owner's own request 
   const again = await capability("businessTypeRequests.request", { id: "barco", text: "afinação de piano" }, { ...owner, captureMail: true, modelAnswers });
   expect(again.value, again.message).toEqual([expect.objectContaining({ to: "admin@site.test" })]);
   expect((await capability("businessTypeRequests.pending", null)).value).toMatchObject([{ text: "afinação de piano" }]);
+
+  // A claim given up, beside the one that created the type (TDM-099 v1).
+  await (await classifiedsDatabase()).prepare("INSERT INTO classifieds_business_type_answers (profile_id, requested_at, event, at) VALUES ('barco', 1, 'creating', ?1), ('barco', 1, 'failed', ?1)").bind(now).run();
+  const yearLater = new Date(now);
+  yearLater.setUTCFullYear(yearLater.getUTCFullYear() + 1);
+  const env = { CLASSIFIEDS_DB: await classifiedsDatabase() } as unknown as Env;
+  const maintain = (at: number) => runClassifiedsMaintenance({ ...createProductionClassifiedsDependencies(env), classifiedsPhotos: undefined, administratorDigest: undefined, classifiedsBusinessClaimReminders: undefined }, env, at);
+  await maintain(yearLater.getTime());
+  expect(await history()).toHaveLength(5);
+  await maintain(yearLater.getTime() + 86_400_000);
+  expect(await history()).toEqual([{ event: "creating", answered_by: "site", created_type: null, previous_areas: null }]);
 
   expect((await call({ action: "transaction", remove: [{ kind: "profile", id: "barco" }] })).error).toBeUndefined();
   expect(await history()).toEqual([]);

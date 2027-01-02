@@ -24,6 +24,13 @@ test("sends data through the proxy while keeping PostHog links on its dashboard"
   }));
 });
 
+test.each(["/ofertas/parar/2f0c1d9e-token", "/convites/descadastrar/7a1b-token"])("never starts capture on an unsubscribe link, whose token alone unsubscribes: %s", async (path) => {
+  window.history.replaceState(null, "", path);
+  await import("../instrumentation-client");
+
+  expect(init).not.toHaveBeenCalled();
+});
+
 test("removes raw business searches from automatic URL properties", async () => {
   await import("../instrumentation-client");
   const config = init.mock.calls[0]?.[1];
@@ -55,6 +62,19 @@ test("removes raw business searches from automatic URL properties", async () => 
       $initial_referrer: "https://www.tudomacae.com.br/negocios",
       $session_entry_referrer: "https://www.tudomacae.com.br/negocios",
     }),
+  }));
+});
+
+test("removes unsubscribe tokens from automatic URL properties", async () => {
+  await import("../instrumentation-client");
+  const beforeSend = init.mock.calls[0]?.[1]?.before_send;
+  expect(beforeSend?.({
+    event: "$pageview",
+    properties: { $referrer: "https://www.tudomacae.com.br/ofertas/parar/abc-123", $current_url: "https://www.tudomacae.com.br/negocios" },
+    $set_once: { $initial_referrer: "https://www.tudomacae.com.br/convites/descadastrar/xyz?x=1" },
+  })).toEqual(expect.objectContaining({
+    properties: expect.objectContaining({ $referrer: "https://www.tudomacae.com.br/ofertas/parar/[token]" }),
+    $set_once: expect.objectContaining({ $initial_referrer: "https://www.tudomacae.com.br/convites/descadastrar/[token]" }),
   }));
 });
 

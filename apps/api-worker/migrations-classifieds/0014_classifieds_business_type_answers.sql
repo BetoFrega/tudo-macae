@@ -1,0 +1,4 @@
+/* Rows are only ever added: the site claims the creation of a type, says it created it or gives the claim up, or a request is answered. */ CREATE TABLE classifieds_business_type_answers ( profile_id TEXT NOT NULL, requested_at INTEGER NOT NULL, event TEXT NOT NULL CHECK (event IN ('creating','created','failed','answered')), at INTEGER NOT NULL, text TEXT NOT NULL, answered_by TEXT CHECK (answered_by IN ('site','administrator')), category_id TEXT, subcategory_id TEXT, created_type INTEGER, previous_areas TEXT );
+CREATE INDEX classifieds_business_type_answers_page ON classifieds_business_type_answers (profile_id, event);
+CREATE INDEX classifieds_business_type_answers_answered ON classifieds_business_type_answers (at) WHERE event = 'answered';
+CREATE TRIGGER classifieds_profile_business_type_answers AFTER DELETE ON classifieds_records WHEN OLD.kind = 'profile' BEGIN DELETE FROM classifieds_business_type_answers WHERE profile_id = OLD.id; END;

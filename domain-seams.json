@@ -870,6 +870,29 @@
     "remainingOperations": []
   },
   {
+    "id": "business-offer-notices",
+    "entry": "packages/advertiser-identity/businessOfferNotice.ts",
+    "factory": "createBusinessOfferNotices",
+    "operations": [
+      "quote",
+      "send"
+    ],
+    "probe": "packages/advertiser-identity/tests/businessOfferNotice.probe.ts",
+    "remainingOperations": []
+  },
+  {
+    "id": "offers-consent",
+    "entry": "packages/advertiser-identity/offersConsent.ts",
+    "factory": "createOffersConsent",
+    "operations": [
+      "read",
+      "change",
+      "revoke"
+    ],
+    "probe": "packages/advertiser-identity/tests/offersConsent.probe.ts",
+    "remainingOperations": []
+  },
+  {
     "id": "workspace-editorial-blog",
     "entry": "packages/editorial-blog/blog.ts",
     "factory": "createBlog",

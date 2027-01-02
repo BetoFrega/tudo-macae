@@ -13,6 +13,7 @@ vi.mock("@/integrations/ads/use-cases/listAdsByUserUseCase", () => ({ listAdsByU
 vi.mock("@/integrations/ads/publication", () => ({ listPublications: async () => [] }));
 vi.mock("@/features/advertiser-profile/actions/getUserAdvertiserProfiles", () => ({ getUserAdvertiserProfiles: async () => [] }));
 vi.mock("./UserAdListClient", () => ({ UserAdListClient: () => null }));
+vi.mock("@/integrations/advertiser-identity/businessPointsStoreVisibility", () => ({ businessPointsStoreVisible: async () => false }));
 
 import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
 import UserAdList from "./UserAdList";

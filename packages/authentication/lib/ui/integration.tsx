@@ -44,6 +44,8 @@ export interface AuthenticationIntegration {
   reportSessionWaitExpired(operationId: string): void;
   renderHumanChallenge?: (props: HumanChallengeProps) => ReactNode;
   installTestLogin?: (login: (email: string, password: string) => Promise<void>) => () => void;
+  /** Present where signup may offer the opt-in to offers by e-mail; `offered` says whether it does now, `grant` records a yes for the account just created. */
+  offersConsent?: { offered(): Promise<boolean>; grant(): Promise<boolean> };
 }
 const IntegrationContext = createContext<AuthenticationIntegration | null>(null);
 export function AuthenticationUIProvider({ integration, children }: { integration: AuthenticationIntegration; children: ReactNode }) {
@@ -53,6 +55,9 @@ export function useAuthenticationIntegration() {
   const value = useContext(IntegrationContext);
   if (!value) throw new Error("AuthenticationUIProvider is required");
   return value;
+}
+export function useOffersConsentIntegration() {
+  return useContext(IntegrationContext)?.offersConsent;
 }
 // Forms also render outside the provider (standalone pages, tests); they then send no token.
 export function useHumanChallengeRenderer() {

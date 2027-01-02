@@ -145,7 +145,7 @@ test("changes nothing when the type has no room for the requested word", async (
 
 const unrelated = { closest: { ...cakes, probability: 0.1 }, sameActivity: 0.05, forbidden: 0, specific: 0, badName: 0, categoryId: "leisure" };
 
-function setupAutomatic(judge: () => Promise<typeof unrelated>, released = true) {
+function setupAutomatic(judge: () => Promise<typeof unrelated>, released = true, failing: { areas?: boolean } = {}) {
   const log: string[] = [];
   const claimed = new Set<string>();
   let waiting: Parameters<BusinessTypeRequestStore["save"]>[0] | undefined;
@@ -169,6 +169,7 @@ function setupAutomatic(judge: () => Promise<typeof unrelated>, released = true)
     decision: {
       types: { create: async ({ name }) => (log.push(`create:${name}`), boats), nameOf: async () => "Doces", isActive: async () => true, changeOtherNames: async () => {} },
       changeAreas: async (_, change) => {
+        if (failing.areas) throw new Error("unavailable");
         change([cakes]);
       },
       notifyOwner: async () => {
@@ -186,6 +187,7 @@ function setupAutomatic(judge: () => Promise<typeof unrelated>, released = true)
       createdTypes: {
         has: async id => claimed.has(id),
         claim: async ({ businessId }) => claimed.size < claimed.add(businessId).size,
+        created: async () => {},
         release: async ({ businessId }) => {
           claimed.delete(businessId);
         },
@@ -237,4 +239,14 @@ test("keeps who answered, with what, and what the page had", async () => {
   const { recorded, requests } = setupDecision([cakes]);
   await requests.decide({ businessId: "boat", requestedAt: 10, decision: { kind: "create", categoryId: "leisure", name: "Passeio de barco" } });
   expect(recorded).toEqual([{ businessId: "boat", requestedAt: 10, answeredAt: 20, answeredBy: "administrator", text: "passeio de barco", area: boats, createdType: true, previousAreas: [cakes] }]);
+});
+
+test("keeps the page's one creation when the answer fails after the type exists (TDM-092 v1)", async () => {
+  const failing = { areas: true };
+  const { log, request } = setupAutomatic(async () => unrelated, true, failing);
+  await request();
+  failing.areas = false;
+  log.length = 0;
+  await request();
+  expect(log).toEqual(["admins:passeio de barco"]);
 });

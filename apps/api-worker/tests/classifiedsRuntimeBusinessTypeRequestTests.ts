@@ -102,6 +102,7 @@ test("creates the type of an unrelated request in D1 on the owner's own request 
   const history = async () => (await (await classifiedsDatabase()).prepare("SELECT event, answered_by, created_type, previous_areas FROM classifieds_business_type_answers ORDER BY rowid").all()).results;
   expect(await history()).toEqual([
     { event: "creating", answered_by: "site", created_type: null, previous_areas: null },
+    { event: "created", answered_by: "site", created_type: 1, previous_areas: null },
     { event: "answered", answered_by: "site", created_type: 1, previous_areas: expect.stringContaining("subcategory") },
   ]);
   // The page had its one type: the same answers now leave the request to an administrator.

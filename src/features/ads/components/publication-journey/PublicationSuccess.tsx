@@ -1,8 +1,9 @@
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Mail } from "lucide-react";
 import Link from "next/link";
+import { offerNoticePrice } from "@tudomacae/advertiser-identity/businessPromotion";
 import { Button } from "@tudomacae/react-primitives/button";
 
-export function PublicationSuccess({ published, title }: { published: { adId: string; slug: string }; title: string | undefined }) {
+export function PublicationSuccess({ published, title, offerNotice = false }: { published: { adId: string; slug: string }; title: string | undefined; offerNotice?: boolean }) {
   return (
     <section className="
       space-y-5 p-[min(1.25rem,20px)]
@@ -19,6 +20,18 @@ export function PublicationSuccess({ published, title }: { published: { adId: st
       </h2>
       <p className="wrap-break-word">{title}</p>
       <Button asChild wrap><Link href={`/anuncio/${published.adId}/${published.slug}`}>Ver anúncio</Link></Button>
+      {offerNotice && (
+        <div className="space-y-3 rounded-lg border bg-secondary/40 p-4">
+          <p className="flex items-center gap-2 font-semibold">
+            <Mail aria-hidden="true" className="size-4 text-primary" />
+            Conte para quem favoritou seu negócio
+          </p>
+          <p className="text-sm/relaxed">{`Mande um e-mail com este anúncio para quem favoritou você. Custa ${offerNoticePrice} pontos, 1 aviso por semana.`}</p>
+          <Button asChild wrap variant="outline" className="min-h-11 w-full">
+            <Link href={`/minha-conta/anuncios/${published.adId}/avisar`}>Avisar quem favoritou</Link>
+          </Button>
+        </div>
+      )}
       <nav
         aria-label="Depois da publicação"
         className="flex flex-wrap gap-5 text-sm text-primary"

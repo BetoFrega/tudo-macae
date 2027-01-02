@@ -51,6 +51,7 @@ export function createClassifiedsBusinessTypeRequestStore(dependencies: { databa
 
 /** Appends to the history of answers; nothing here changes or removes a row. */
 export function createClassifiedsBusinessTypeAnswerStore(database: D1Database): { createdTypes: AutomaticBusinessTypePorts["createdTypes"]; record: BusinessTypeDecisionPorts["record"] } {
+  const storedPage = "EXISTS (SELECT 1 FROM classifieds_records WHERE kind = 'profile' AND namespace = '' AND id = ?1)";
   // A page has a created type while it has more claims than claims given up.
   const claims = "SELECT total(event = 'creating') - total(event = 'failed') FROM classifieds_business_type_answers WHERE profile_id = ?1";
   const add = "INSERT INTO classifieds_business_type_answers (profile_id, requested_at, event, at, text, answered_by, category_id, subcategory_id, created_type, previous_areas)";
@@ -61,16 +62,22 @@ export function createClassifiedsBusinessTypeAnswerStore(database: D1Database): 
       },
       async claim({ businessId, requestedAt, text, at }) {
         // One statement: D1 serializes writes, so two requests at once cannot both find the page free.
-        const { meta } = await database.prepare(`${add} SELECT ?1, ?2, 'creating', ?3, ?4, 'site', NULL, NULL, NULL, NULL WHERE (${claims}) = 0 AND EXISTS (SELECT 1 FROM classifieds_records WHERE kind = 'profile' AND namespace = '' AND id = ?1)`)
+        const { meta } = await database.prepare(`${add} SELECT ?1, ?2, 'creating', ?3, ?4, 'site', NULL, NULL, NULL, NULL WHERE (${claims}) = 0 AND ${storedPage}`)
           .bind(businessId, requestedAt, at, text).run();
         return meta.changes > 0;
       },
+      async created({ businessId, requestedAt, text, at }, area) {
+        await database.prepare(`${add} SELECT ?1, ?2, 'created', ?3, ?4, 'site', ?5, ?6, 1, NULL WHERE ${storedPage}`)
+          .bind(businessId, requestedAt, at, text, area.categoryId, area.subcategoryId).run();
+      },
       async release({ businessId, requestedAt, text, at }) {
-        await database.prepare(`${add} VALUES (?, ?, 'failed', ?, ?, 'site', NULL, NULL, NULL, NULL)`).bind(businessId, requestedAt, at, text).run();
+        // A page deleted since the claim keeps nothing of what its owner wrote.
+        await database.prepare(`${add} SELECT ?1, ?2, 'failed', ?3, ?4, 'site', NULL, NULL, NULL, NULL WHERE ${storedPage}`)
+          .bind(businessId, requestedAt, at, text).run();
       },
     },
     async record({ businessId, requestedAt, answeredAt, answeredBy, text, area, createdType, previousAreas }) {
-      await database.prepare(`${add} SELECT ?1, ?2, 'answered', ?3, ?4, ?5, ?6, ?7, ?8, ?9 WHERE EXISTS (SELECT 1 FROM classifieds_records WHERE kind = 'profile' AND namespace = '' AND id = ?1)`)
+      await database.prepare(`${add} SELECT ?1, ?2, 'answered', ?3, ?4, ?5, ?6, ?7, ?8, ?9 WHERE ${storedPage}`)
         .bind(businessId, requestedAt, answeredAt, text, answeredBy, area.categoryId, area.subcategoryId, createdType ? 1 : 0, JSON.stringify(previousAreas)).run();
     },
   };

@@ -63,7 +63,7 @@ async function runCapability({ input, store, env, mails, events }: FixtureContex
   const capability = createClassifiedsCapabilities({ ...claimMail, automaticTypes, persistence: guarded, actor: input.actor, correlationId: input.correlationId ?? crypto.randomUUID(), now: () => input.now, database: env.CLASSIFIEDS_DB, referralProgramReleased: async () => input.referralProgramReleased, photoUrl: path => `https://photos.test/${encodeURIComponent(path)}`,
     pointsStoreReleased: async () => input.pointsStoreReleased, publicOrigin: input.captureMail ? "https://site.test" : "https://www.tudomacae.test", recordOfferEvent: event => events.push(event),
     sendMail: async (mail) => {
-      if (input.refusedMail.includes(mail.to)) throw new Error("fixture-mail-refused");
+      if (input.refusedMail.includes(mail.to)) throw Object.assign(new Error("fixture-mail-refused"), { code: "E_RECIPIENT_SUPPRESSED" });
       if (input.lateMail.includes(mail.to)) throw new MailDeliveryDeadline();
       mails.push(mail);
     },

@@ -194,8 +194,12 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
         const content = await readModerationTarget(ref, persistence);
         const copies = await readBusinessCatalogSnapshot(() => preservedContentChanges(persistence, ref.kind, content?.record ?? null, release, preserving(group)));
         const changed = [...copies.values()].some(copy => copy.changed);
-        const withheld = offSite(await reached(ref, group.map(({ id }) => marking.get(id)!)));
-        return group.map(report => ({ report, ...reportedContent(content?.target ?? null), withheld, ...(changed ? { changed: true as const } : {}) }));
+        const held = await reached(ref, group.map(({ id }) => marking.get(id)!));
+        const withheld = offSite(held);
+        // Deleted content leaves the administrator only the marked photos that another record still holds.
+        const surviving = new Set(held.flatMap(({ photos }) => photos));
+        const decidable = (report: StoredContentReport) => (content || !report.marked ? report : { ...report, marked: report.marked.filter(photo => surviving.has(photo)) });
+        return group.map(report => ({ report: decidable(report), ...reportedContent(content?.target ?? null), withheld, ...(changed ? { changed: true as const } : {}) }));
       }))).flat();
     },
     async close(ref, ids, decide) {

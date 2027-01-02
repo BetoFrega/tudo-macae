@@ -212,4 +212,9 @@ test("the marked photo of who advertises leaves after the reported ad is deleted
   expect(await runAfter(105)).toBe(1);
   expect(await admin.read("reports.withheld", content)).toEqual([portrait]);
   expect(mails.some(mail => mail.to === "dono@example.com")).toBe(true);
+  // The administrator still sees the photo, and it stays off unless they put it back.
+  const [group] = await admin.read("reports.open", null) as Queue;
+  expect(group).toMatchObject({ state: "removed", withheld: [portrait], reports: [{ marked: [portrait] }] });
+  await admin.write("reports.close", { kind: "ad", id: "ad-0", state: "removed", reports: group!.reports.map(({ id }) => id), reason: "Conferido", removePhotos: [portrait] });
+  expect(await admin.read("reports.withheld", content)).toEqual([portrait]);
 });

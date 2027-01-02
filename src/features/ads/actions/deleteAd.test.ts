@@ -70,8 +70,8 @@ describe("deleteAd", () => {
     expect(revalidateTag).not.toHaveBeenCalled();
     expect(vi.mocked(updateTag).mock.calls.map(([tag]) => tag)).toEqual([
       "ads",
-      "ads-by-profile-profile-1",
       "ad-ad-1",
+      "ads-by-profile-profile-1",
       "ads-category-category-1",
       "ads-subcategory-subcategory-1",
     ]);

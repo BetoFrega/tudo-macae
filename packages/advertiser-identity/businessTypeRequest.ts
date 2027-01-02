@@ -77,7 +77,6 @@ export interface BusinessTypeAnswer {
   requestedAt: number;
   answeredAt: number;
   answeredBy: "site" | "administrator";
-  text: string;
   area: Area;
   createdType: boolean;
   previousAreas: Area[];
@@ -118,7 +117,7 @@ export interface AutomaticBusinessTypePorts {
   };
 }
 
-export interface BusinessTypeCreation { businessId: string; requestedAt: number; text: string; at: number }
+export interface BusinessTypeCreation { businessId: string; requestedAt: number; at: number }
 
 export interface BusinessTypeRequestStore {
   /** The account that owns a Business page, or none when there is no such page. */
@@ -155,10 +154,10 @@ export function createBusinessTypeRequests(dependencies: {
    * Answers the request as an administrator would. `false` leaves it waiting: the page already had its type
    * created this way.
    */
-  async function answerAs(automatic: AutomaticBusinessTypePorts, request: { businessId: string; text: string; requestedAt: number }, decision: BusinessTypeDecision) {
+  async function answerAs(automatic: AutomaticBusinessTypePorts, request: { businessId: string; requestedAt: number }, decision: BusinessTypeDecision) {
     const { createdTypes } = automatic;
     if (await createdTypes.has(request.businessId)) return false;
-    const creation = decision.kind === "create" ? { businessId: request.businessId, requestedAt: request.requestedAt, text: request.text, at: dependencies.now() } : undefined;
+    const creation = decision.kind === "create" ? { businessId: request.businessId, requestedAt: request.requestedAt, at: dependencies.now() } : undefined;
     if (creation && !await createdTypes.claim(creation)) return false;
     let created = false;
     try {
@@ -211,7 +210,7 @@ export function createBusinessTypeRequests(dependencies: {
     });
     const answeredAt = dependencies.now();
     await store.close({ businessId: request.businessId, closedAt: answeredAt, requestedAt: request.requestedAt });
-    await ports.record({ businessId: request.businessId, requestedAt: request.requestedAt, answeredAt, answeredBy, text: request.text, area, createdType: decision.kind === "create", previousAreas: before });
+    await ports.record({ businessId: request.businessId, requestedAt: request.requestedAt, answeredAt, answeredBy, area, createdType: decision.kind === "create", previousAreas: before });
     await ports.notifyOwner({ ownerId: request.ownerId, businessId: request.businessId, businessName: request.businessName, typeName, requested: request.text, changed: after !== before });
     return { previous: before, current: after };
   }

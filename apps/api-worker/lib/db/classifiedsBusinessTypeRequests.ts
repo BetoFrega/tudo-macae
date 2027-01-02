@@ -54,31 +54,31 @@ export function createClassifiedsBusinessTypeAnswerStore(database: D1Database): 
   const storedPage = "EXISTS (SELECT 1 FROM classifieds_records WHERE kind = 'profile' AND namespace = '' AND id = ?1)";
   // A page has a created type while it has more claims than claims given up.
   const claims = "SELECT total(event = 'creating') - total(event = 'failed') FROM classifieds_business_type_answers WHERE profile_id = ?1";
-  const add = "INSERT INTO classifieds_business_type_answers (profile_id, requested_at, event, at, text, answered_by, category_id, subcategory_id, created_type, previous_areas)";
+  const add = "INSERT INTO classifieds_business_type_answers (profile_id, requested_at, event, at, answered_by, category_id, subcategory_id, created_type, previous_areas)";
   return {
     createdTypes: {
       async has(businessId) {
         return (await database.prepare(`SELECT (${claims}) AS held`).bind(businessId).first<{ held: number }>())!.held > 0;
       },
-      async claim({ businessId, requestedAt, text, at }) {
+      async claim({ businessId, requestedAt, at }) {
         // One statement: D1 serializes writes, so two requests at once cannot both find the page free.
-        const { meta } = await database.prepare(`${add} SELECT ?1, ?2, 'creating', ?3, ?4, 'site', NULL, NULL, NULL, NULL WHERE (${claims}) = 0 AND ${storedPage}`)
-          .bind(businessId, requestedAt, at, text).run();
+        const { meta } = await database.prepare(`${add} SELECT ?1, ?2, 'creating', ?3, 'site', NULL, NULL, NULL, NULL WHERE (${claims}) = 0 AND ${storedPage}`)
+          .bind(businessId, requestedAt, at).run();
         return meta.changes > 0;
       },
-      async created({ businessId, requestedAt, text, at }, area) {
-        await database.prepare(`${add} SELECT ?1, ?2, 'created', ?3, ?4, 'site', ?5, ?6, 1, NULL WHERE ${storedPage}`)
-          .bind(businessId, requestedAt, at, text, area.categoryId, area.subcategoryId).run();
+      async created({ businessId, requestedAt, at }, area) {
+        await database.prepare(`${add} SELECT ?1, ?2, 'created', ?3, 'site', ?4, ?5, 1, NULL WHERE ${storedPage}`)
+          .bind(businessId, requestedAt, at, area.categoryId, area.subcategoryId).run();
       },
-      async release({ businessId, requestedAt, text, at }) {
-        // A page deleted since the claim keeps nothing of what its owner wrote.
-        await database.prepare(`${add} SELECT ?1, ?2, 'failed', ?3, ?4, 'site', NULL, NULL, NULL, NULL WHERE ${storedPage}`)
-          .bind(businessId, requestedAt, at, text).run();
+      async release({ businessId, requestedAt, at }) {
+        // A page deleted since the claim gets no row back.
+        await database.prepare(`${add} SELECT ?1, ?2, 'failed', ?3, 'site', NULL, NULL, NULL, NULL WHERE ${storedPage}`)
+          .bind(businessId, requestedAt, at).run();
       },
     },
-    async record({ businessId, requestedAt, answeredAt, answeredBy, text, area, createdType, previousAreas }) {
-      await database.prepare(`${add} SELECT ?1, ?2, 'answered', ?3, ?4, ?5, ?6, ?7, ?8, ?9 WHERE ${storedPage}`)
-        .bind(businessId, requestedAt, answeredAt, text, answeredBy, area.categoryId, area.subcategoryId, createdType ? 1 : 0, JSON.stringify(previousAreas)).run();
+    async record({ businessId, requestedAt, answeredAt, answeredBy, area, createdType, previousAreas }) {
+      await database.prepare(`${add} SELECT ?1, ?2, 'answered', ?3, ?4, ?5, ?6, ?7, ?8 WHERE ${storedPage}`)
+        .bind(businessId, requestedAt, answeredAt, answeredBy, area.categoryId, area.subcategoryId, createdType ? 1 : 0, JSON.stringify(previousAreas)).run();
     },
   };
 }

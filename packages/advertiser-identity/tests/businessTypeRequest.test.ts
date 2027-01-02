@@ -238,7 +238,7 @@ test("creates one type per page without an administrator, then leaves its reques
 test("keeps who answered, with what, and what the page had", async () => {
   const { recorded, requests } = setupDecision([cakes]);
   await requests.decide({ businessId: "boat", requestedAt: 10, decision: { kind: "create", categoryId: "leisure", name: "Passeio de barco" } });
-  expect(recorded).toEqual([{ businessId: "boat", requestedAt: 10, answeredAt: 20, answeredBy: "administrator", text: "passeio de barco", area: boats, createdType: true, previousAreas: [cakes] }]);
+  expect(recorded).toEqual([{ businessId: "boat", requestedAt: 10, answeredAt: 20, answeredBy: "administrator", area: boats, createdType: true, previousAreas: [cakes] }]);
 });
 
 test("keeps the page's one creation when the answer fails after the type exists (TDM-092 v1)", async () => {

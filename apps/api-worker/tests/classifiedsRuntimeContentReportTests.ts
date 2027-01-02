@@ -54,7 +54,8 @@ test("decided reports and reports of other content cost no extra read", async ()
   expect(await admin.read("reports.open", null)).toMatchObject([{ reports: [{ id: submissionId }] }]);
   expect(pages).toBe(1);
   await admin.write("reports.close", { ...content, state: "visible", reports: [submissionId], reason: "Sem indício" });
-  expect(pages).toBe(2);
+  // The split into commits, then the marked records before and inside the decision.
+  expect(pages).toBe(5);
 });
 
 test("an ad follows its Negócio: hidden with it, gone while it is in the trash, and closed to new reports in both", async () => {

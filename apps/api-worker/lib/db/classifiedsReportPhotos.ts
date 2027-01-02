@@ -33,11 +33,22 @@ async function related(persistence: ClassifiedsPersistence, record: StoredRecord
   return advertiser ? [advertiser] : [];
 }
 
-/** The records that hold the photos that the page of the content shows. */
-export async function photoSources(persistence: ClassifiedsPersistence, { kind, id }: Reference) {
+export const holderSchema = z.object({ kind: z.enum(["ad", "profile"]), id: z.string() });
+export type Holder = z.infer<typeof holderSchema>;
+const keyOf = ({ kind, id }: { kind: string; id: string }) => `${kind}:${id}`;
+
+/**
+ * The records that hold the photos that the page of the content shows, then `held`: those that a report marked and that
+ * the page no longer reaches, such as an ad that its owner moved to another Negócio. A new report marks none of these.
+ */
+export async function photoSources(persistence: ClassifiedsPersistence, { kind, id }: Reference, held: Holder[] = []) {
   const record = await persistence.read(kind === "ad" ? "ad" : "profile", id);
-  if (!record) return [];
-  return [record, ...await related(persistence, record)].map(source => ({ kind: source.kind, id: source.id, photos: photosOf(source), withheld: withheldOf(source), public: isPublic(source, kind) }));
+  const current = record ? [record, ...await related(persistence, record)] : [];
+  const reached = new Set(current.map(keyOf));
+  const apart = new Map(held.filter(holder => !reached.has(keyOf(holder))).map(holder => [keyOf(holder), holder]));
+  const moved = (await Promise.all([...apart.values()].map(holder => persistence.read(holder.kind, holder.id)))).filter(found => found !== null);
+  const source = (found: StoredRecord, shown: boolean) => ({ kind: found.kind, id: found.id, photos: photosOf(found), withheld: withheldOf(found), public: shown });
+  return [...current.map(found => source(found, isPublic(found, kind))), ...moved.map(found => source(found, false))];
 }
 export type PhotoSource = Awaited<ReturnType<typeof photoSources>>[number];
 

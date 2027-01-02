@@ -186,3 +186,15 @@ test("the notice to who favorited carries no photo that left the site (TDM-020 v
   const notices = createClassifiedsOfferNoticeStore({ persistence, database: await classifiedsDatabase(), accounts: async () => new Map() });
   expect(await notices.ad("ad-0")).not.toHaveProperty("photoPath", photo(0));
 });
+
+test("a marked photo leaves, and returns, after its ad moved to another Negócio (TDM-020 v3)", async () => {
+  const { reader, admin, runAfter } = await business(1);
+  await reader.write("reports.submitIdentified", report("intimate", [photo(0)]));
+  const other = { ...profile(), id: "other" };
+  await save(other, { ...ad(0), body: { ...ad(0).body, advertiserProfileId: "other" } });
+  expect(await runAfter(105)).toBe(1);
+  expect(await admin.read("reports.withheld", { kind: "ad", id: "ad-0" })).toEqual([photo(0)]);
+  expect(await admin.read("reports.withheld", content)).toEqual([photo(0)]);
+  await admin.write("reports.close", closeAll(await admin.read("reports.open", null) as Queue, []));
+  expect(await admin.read("reports.withheld", { kind: "ad", id: "ad-0" })).toEqual([]);
+});

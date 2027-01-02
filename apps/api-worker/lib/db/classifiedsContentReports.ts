@@ -7,7 +7,7 @@ import type { ClassifiedsPersistence, RecordQuery, StoredRecord, Transaction } f
 import { asBody, persistenceLimits } from "@tudomacae/classifieds-persistence/records";
 import { readBusinessCatalogSnapshot } from "./classifiedsBusinessCatalog";
 import { contentReportNamespace, readModerationTarget, recordModerationAudit, restoredPhotos } from "./classifiedsModeration";
-import { changeWithheld, photoSources, sourcesToChange, type PhotoSource } from "./classifiedsReportPhotos";
+import { changeWithheld, holderSchema, photoSources, sourcesToChange, type Holder, type PhotoSource } from "./classifiedsReportPhotos";
 import { createPhotoPurgeQueue } from "./classifiedsPhotoPurgeQueue";
 import { preserveContent, preservedContentChanges, settlePreservedContent, type OfferingRelease } from "./classifiedsPreservedContent";
 import { allRecords, jsonValue, parseStored } from "./classifiedsSupport";
@@ -19,8 +19,10 @@ const schema = z.object({
   text: z.string(), createdAt: z.number(), reporter: z.object({ accountId: z.string(), name: z.string() }).optional(),
   marked: z.array(z.string()).optional(), pending: z.array(z.string()).optional(), withheldAt: z.number().optional(), purgedAt: z.number().optional(),
   closed: z.object({ at: z.number(), outcome: z.enum(["kept", "photos", "hidden", "removed"]), kept: z.array(z.string()).optional() }).optional(), expiresAt: z.number().optional(),
+  /** The records that held the marked photos when the report arrived; they may leave the content afterwards. */
+  holders: z.array(holderSchema).optional(),
 });
-const reportOf = (record: StoredRecord): StoredContentReport => ({ ...parseStored(schema, record.body), id: record.id });
+const reportOf = (record: StoredRecord): StoredContentReport & Pick<z.infer<typeof schema>, "holders"> => ({ ...parseStored(schema, record.body), id: record.id });
 
 /** The closed reports stay until their `expiresAt`, so each read asks only for those it needs. */
 async function reports(persistence: Pick<Transaction, "page">, filter: Pick<RecordQuery, "openReports" | "auditedContent" | "reportedBy" | "keptAnyOf">) {
@@ -61,9 +63,12 @@ async function settleCopies(tx: Transaction, ref: { kind: ModerationTargetKind }
 }
 
 export function createClassifiedsContentReportStore(persistence: ClassifiedsPersistence, release: OfferingRelease): ContentReportStore {
-  const sources = (ref: { kind: ModerationTargetKind; id: string }) => readBusinessCatalogSnapshot(() => photoSources(persistence, ref));
+  const reached = (ref: { kind: ModerationTargetKind; id: string }, marking: { holders?: Holder[] }[] = []) =>
+    readBusinessCatalogSnapshot(() => photoSources(persistence, ref, marking.flatMap(({ holders }) => holders ?? [])));
+  /** What the page reaches, and what any report of it marked and an owner moved away since. */
+  const sources = async (ref: { kind: ModerationTargetKind; id: string }) => reached(ref, await reports(persistence, { auditedContent: ref }));
   const uploaded = async (ref: { kind: ModerationTargetKind; id: string }) => (await sources(ref)).flatMap(source => source.photos);
-  const offSite = async (ref: { kind: ModerationTargetKind; id: string }) => (await sources(ref)).flatMap(({ photos, withheld }) => photos.filter(photo => withheld.includes(photo)));
+  const offSite = (found: PhotoSource[]) => found.flatMap(({ photos, withheld }) => photos.filter(photo => withheld.includes(photo)));
   /** Commits what `change` wrote and resolves with what it decided, which need not be stored data. */
   async function committing<Result>(change: (tx: Transaction) => Promise<Result>) {
     let outcome: { value: Result } | undefined;
@@ -90,13 +95,15 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
       ];
     },
     async submit(ref, id, create) {
+      const current = await reached(ref);
+      const holding = (marked: string[]) => current.filter(source => source.photos.some(photo => marked.includes(photo))).map(({ kind, id }) => holderSchema.parse({ kind, id }));
       const { value } = await persistence.transact(null, async (tx) => {
         const stored = await tx.read("audit", id, namespace);
         if (stored) return stored.body;
         const content = await readModerationTarget(ref, tx);
         const report = create(content?.target ?? null);
         if (content && reportCategories[report.category].preserves) await preserveContent(tx, id, ref.kind, content.record, release, report.createdAt);
-        tx.put({ kind: "audit", namespace, id, body: asBody(jsonValue(report)) });
+        tx.put({ kind: "audit", namespace, id, body: asBody(jsonValue({ ...report, ...(report.marked ? { holders: holding(report.marked) } : {}) })) });
         return null;
       });
       return value && { ...parseStored(schema, value), id };
@@ -104,8 +111,8 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
     ofTarget: ref => reports(persistence, { auditedContent: ref }),
     ...judgedReads(persistence, persistence),
     photos: uploaded,
-    reportablePhotos: async ref => (await sources(ref)).filter(source => source.public).flatMap(source => source.photos),
-    withheld: offSite,
+    reportablePhotos: async ref => (await reached(ref)).filter(source => source.public).flatMap(source => source.photos),
+    withheld: async ref => offSite(await sources(ref)),
     async withhold(reportId, choose, audit, at) {
       const found = await persistence.read("audit", reportId, namespace);
       if (!found) return null;
@@ -167,13 +174,15 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
     openReports: () => readOpenReports(persistence),
     countOpen: () => persistence.countAudits({ namespace, openReports: true }),
     async open() {
-      const groups = Map.groupBy(await readOpenReports(persistence), ({ targetKind, targetId }) => `${targetKind}:${targetId}`);
+      const waiting = await reports(persistence, { openReports: true });
+      const marking = new Map(waiting.map(report => [report.id, report]));
+      const groups = Map.groupBy(waiting, ({ targetKind, targetId }) => `${targetKind}:${targetId}`);
       return (await Promise.all([...groups.values()].map(async (group) => {
         const ref = { kind: group[0]!.targetKind, id: group[0]!.targetId };
         const content = await readModerationTarget(ref, persistence);
         const copies = await readBusinessCatalogSnapshot(() => preservedContentChanges(persistence, ref.kind, content?.record ?? null, release, preserving(group)));
         const changed = [...copies.values()].some(copy => copy.changed);
-        const withheld = await offSite(ref);
+        const withheld = offSite(await reached(ref, group.map(({ id }) => marking.get(id)!)));
         return group.map(report => ({ report, ...reportedContent(content?.target ?? null), withheld, ...(changed ? { changed: true as const } : {}) }));
       }))).flat();
     },

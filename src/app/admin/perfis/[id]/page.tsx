@@ -9,7 +9,9 @@ import { adminGetAdvertiserProfile } from "@/features/advertiser-profile/actions
 import AdminAdvertiserProfileForm from "@/features/advertiser-profile/components/AdminAdvertiserProfileForm";
 import { getCategoriesLive } from "@/features/categories/actions/getCategories";
 import { removeUndefinedFields } from "@/lib/utils";
+import { WithheldPhotos } from "@/features/content-report/WithheldPhotos";
 import { ModerationPanel } from "@/features/moderation/ModerationPanel";
+import { contentReports } from "@/packages/classifieds-api/contentReports";
 import { contentModerationVisible } from "@/integrations/advertiser-identity/contentModerationVisibility";
 import { identityTypeOf, isClaimableAdvertiserProfile } from "@tudomacae/advertiser-identity/model";
 import { connection } from "next/server";
@@ -35,10 +37,11 @@ const AsyncComponent: React.FC<{
 }> = async ({ params }) => {
   await connection();
   const { id } = await params;
-  const [profile, categories, canHide] = await Promise.all([
+  const [profile, categories, canHide, withheld] = await Promise.all([
     adminGetAdvertiserProfile(id),
     getCategoriesLive(),
     contentModerationVisible(),
+    contentReports.listWithheld({ kind: "business", id }),
   ]);
 
   if (!profile) {
@@ -64,6 +67,7 @@ const AsyncComponent: React.FC<{
       {canHide && !profile.moderation && identityTypeOf(profile) === "personal"
         ? <p className="rounded-md bg-muted px-3 py-2 text-sm">Um perfil pessoal não pode ser ocultado. Oculte os anúncios dele um a um.</p>
         : <ModerationPanel kind="business" id={profile.id} moderation={profile.moderation} canHide={canHide} hasOwner={Boolean(profile.userId)} />}
+      <WithheldPhotos kind="business" id={profile.id} photos={withheld} />
       <AdminAdvertiserProfileForm
         profileId={profile.id}
         ownerReceivesReason={canHide && Boolean(profile.userId) && !profile.moderation?.noticeWithheld}

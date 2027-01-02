@@ -6,7 +6,7 @@ import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPr
 import { formatPhoneNumber } from "@tudomacae/advertiser-identity/phonePresentation";
 import type { PendingBusinessClaims } from "@tudomacae/advertiser-identity/businessClaim";
 import { readPendingClaims } from "@/features/business-claim/pendingClaims";
-import { BusinessClaimDecisions } from "@/features/business-claim/BusinessClaimDecisions";
+import { QueueDecisions } from "@/components/admin-list/QueueDecisions";
 import { BusinessClaimReviewForm } from "@/features/business-claim/BusinessClaimReviewForm";
 
 export const metadata: Metadata = { title: "Pedidos para assumir negócios | Tudo Macaé" };
@@ -67,7 +67,7 @@ export default async function BusinessClaimReviewPage({ searchParams }: { search
           </p>
         </details>
       </div>
-      <BusinessClaimDecisions>
+      <QueueDecisions>
         {pedido && !found && <p role="status">O pedido deste link não está mais em análise.</p>}
         {queue.length === 0 && <p role="status">Nenhum pedido em análise.</p>}
         {queue.map(entry => (
@@ -211,7 +211,7 @@ export default async function BusinessClaimReviewPage({ searchParams }: { search
             </ul>
           </section>
         ))}
-      </BusinessClaimDecisions>
+      </QueueDecisions>
     </div>
   );
 }

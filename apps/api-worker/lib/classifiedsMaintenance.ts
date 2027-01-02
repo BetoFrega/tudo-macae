@@ -92,7 +92,17 @@ function purgeWhatsappClaims(dependencies: WorkerDependencies, env: Env, operati
   });
 }
 
-/** One hourly trigger runs every task under one operation id; a failure in one never skips the others. */
+/** Every run, not only the hourly ones: an intimate report has hours, not a day. */
+export function removeReportedPhotos(dependencies: WorkerDependencies, env: Env, operationId: string) {
+  const remove = dependencies.reportedPhotoRemoval;
+  if (!remove) return;
+  return runTask(env, "classifieds.content_reports.remove_photos", operationId, async () => {
+    const removed = await remove(env);
+    return removed ? { removed } : undefined;
+  });
+}
+
+/** One hourly run executes every task under one operation id; a failure in one never skips the others. */
 export async function runClassifiedsMaintenance(dependencies: WorkerDependencies, env: Env, now: number) {
   const operationId = crypto.randomUUID();
   const failure = (await Promise.allSettled([sweepPhotos(dependencies, env, operationId), expireAudits(dependencies, env, operationId, now), exportSupplySnapshot(dependencies, env, operationId, now), sendBusinessClaimReminders(dependencies, env, operationId, now), sendAdministratorDigest(dependencies, env, operationId, now), purgeTrash(dependencies, env, operationId, now), purgeWhatsappClaims(dependencies, env, operationId, now)]))

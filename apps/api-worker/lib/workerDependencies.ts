@@ -48,6 +48,8 @@ export type WorkerDependencies = {
   siteSearchChanges?: (env: Env) => SiteSearchChangeQueue | undefined;
   /** The daily e-mail to administrators; absent never sends it. */
   administratorDigest?: (env: Env) => ReturnType<typeof createAdministratorDigest>;
+  /** Takes off the site the photos of intimate reports that nobody decided in time; resolves with how many. */
+  reportedPhotoRemoval?: (env: Env) => Promise<number>;
   /** Absent never reminds administrators of undecided Business requests; `now` dates the ages the message shows. */
   classifiedsBusinessClaimReminders?: (env: Env, now: number) => ReturnType<typeof createBusinessClaimReminders>;
   /** Absent while the Worker has no EDITORIAL_DB; Media routes then answer 404. */

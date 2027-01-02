@@ -16,9 +16,9 @@ const AUTOMATIC_PATHNAME_PROPERTIES = [
   "$prev_pageview_pathname",
 ] as const;
 
-/** Typed searches (the business catalog name filter, the administrative lists and the site search query) and the draft being published. */
+/** Typed searches (the business catalog name filter, the administrative lists and the site search query), the content someone is reporting and the draft being published. */
 function privateSearchParameters(url: URL) {
-  return ["nome", "busca", "rascunho", ...(/^\/busca\/?$/u.test(url.pathname) ? ["q"] : [])];
+  return ["nome", "busca", "report", "rascunho", ...(/^\/busca\/?$/u.test(url.pathname) ? ["q"] : [])];
 }
 
 /** The page preview names the draft after the step, as in `#pagina:<id>`. */
@@ -65,6 +65,18 @@ function isPrivateCompletionUrl(value: string): boolean {
   }
 }
 
+const REPORT_PAGE = /(?:^|[\s"'(]|:\/\/[^/\s"]+)\/denunciar(?![\w-])/u;
+
+/** An anonymous report must not lead to an account, and events carry the account: nothing about the report pages leaves the browser. */
+const isAboutReportPage = (value: unknown) => REPORT_PAGE.test(typeof value === "string" ? value : JSON.stringify(value) ?? "");
+
+const isReportPageEvent = ({ properties }: CaptureResult) =>
+  isAboutReportPage(window.location.pathname) || isAboutReportPage(properties?.$current_url) || isAboutReportPage(properties?.$pathname);
+
+function withoutReportPages(input: Properties): Properties {
+  return Object.fromEntries(Object.entries(input).filter(([, value]) => !isAboutReportPage(value)));
+}
+
 /** Heatmaps group their points by the address where they happened. */
 function sanitizeHeatmap(pointsByUrl: Record<string, unknown[]>) {
   const sanitized: Record<string, unknown[]> = {};
@@ -85,7 +97,7 @@ function sanitizeNestedUrls(properties: Properties) {
 }
 
 function sanitizeAutomaticUrlProperties(input: Properties): Properties {
-  const properties: Properties = { ...input };
+  const properties: Properties = withoutReportPages(input);
   for (const key of AUTOMATIC_URL_PROPERTIES) {
     properties[key] = sanitizePrivateUrl(properties[key]);
   }
@@ -188,6 +200,7 @@ function automaticUrlEvent(event: CaptureResult): CaptureResult {
 
 export const sanitizeAnalyticsEvent: BeforeSendFn = (event) => {
   if (!event) return event;
+  if (isReportPageEvent(event)) return null;
   if (qualification) return qualificationFailureEvent(event);
   if (event.event === "admin_render_failed") return adminRenderFailureEvent(event);
   if (OFFERING_EVENTS.includes(event.event)) return offeringEvent(event);

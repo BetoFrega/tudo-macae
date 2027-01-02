@@ -10,9 +10,10 @@ import type { OfferEvent } from "./offerEvents";
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import type { createClassifiedsOfferings } from "./classifiedsOfferings";
 import type { ClassifiedsActor } from "./classifiedsCapabilities";
+import type { ContentReportGates } from "./classifiedsContentReports";
 
 /** What the Classifieds capabilities receive from their HTTP or synthetic-journey composition. */
-export interface ClassifiedsCapabilityDependencies {
+export interface ClassifiedsCapabilityDependencies extends ContentReportGates {
   persistence: ClassifiedsPersistence; actor?: ClassifiedsActor; correlationId: string;
   now?: () => number; newId?: () => string; photoUrl?: (path: string) => string; photos?: ClassifiedsPhotos; database?: D1Database;
   observeOffering?: Parameters<typeof createClassifiedsOfferings>[0]["observe"];

@@ -43,7 +43,7 @@ function loadTurnstile() {
 }
 
 /** Mounts one Turnstile widget; the form remounts it to obtain a fresh single-use token. */
-export function TurnstileChallenge({ siteKey, action, onToken, onUnavailable }: HumanChallengeProps & { siteKey: string }) {
+export function TurnstileChallenge({ siteKey, action, onToken, onUnavailable }: Omit<HumanChallengeProps, "action"> & { siteKey: string; action: HumanChallengeProps["action"] | "report" }) {
   const container = useRef<HTMLDivElement>(null);
   const [unavailable, setUnavailable] = useState(false);
   // The widget has a fixed width, so crossing the breakpoint after mount (resize, zoom,

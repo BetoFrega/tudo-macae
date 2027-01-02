@@ -1,4 +1,4 @@
-import { headers } from "next/headers";
+import { headers } from "next/headers.js";
 import z from "zod";
 
 export async function authenticationNetworkHeaders(incoming?: Headers) {

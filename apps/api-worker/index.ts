@@ -160,7 +160,7 @@ export type { AuthenticationMail, WorkerDependencies } from "./lib/workerDepende
 export function createApiWorker(dependencies: WorkerDependencies = {}) {
   return {
     async scheduled(controller: ScheduledController, env: Env) {
-      await runScheduledMaintenance(dependencies, env, controller.scheduledTime);
+      await runScheduledMaintenance(dependencies, env, controller);
     },
     async fetch(request: Request, env: Env, execution?: ExecutionContext): Promise<Response> {
       const startedAt = Date.now();

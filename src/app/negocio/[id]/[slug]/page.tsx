@@ -19,6 +19,7 @@ import { AdvertiserContactList } from "@/features/advertiser-profile/components/
 import { BusinessNavigationFocusHeading } from "@/features/business/BusinessNavigationFocus";
 import { BusinessClaimNotice } from "@/features/business-claim/BusinessClaimNotice";
 import { BusinessContestLink } from "@/features/business-claim/BusinessContestLink";
+import { ReportLink } from "@/features/content-report/ReportLink";
 import { BusinessFavorite } from "@/features/business-favorite/BusinessFavorite";
 import { releasedClaimEntryPath } from "@/features/business-claim/releasedClaimEntryPath";
 import { businessReferralProgramVisible } from "@/integrations/advertiser-identity/businessReferralVisibility";
@@ -187,6 +188,7 @@ export async function BusinessContent({ params, searchParams }: BusinessPageProp
         <Suspense fallback={null}><BusinessPartners businessId={id} /></Suspense>
 
         <Suspense fallback={null}><BusinessContestLink business={business} /></Suspense>
+        <Suspense fallback={null}><ReportLink kind="business" id={business.id} /></Suspense>
       </article>
     </main>
   );
@@ -291,10 +293,6 @@ async function BusinessOfferings({ businessId, contacts, pagePath, area }: { bus
 
 async function BusinessPartners({ businessId }: { businessId: string }) {
   if (!await businessReferralProgramVisible()) return null;
-  let partners;
-  try {
-    partners = await getBusinessReferralPartnersUseCase({ id: businessId });
-  }
-  catch { return null; }
-  return <BusinessReferralPartners partners={partners} Link={IdentityAppLink} />;
+  const partners = await getBusinessReferralPartnersUseCase({ id: businessId }).catch(() => null);
+  return partners && <BusinessReferralPartners partners={partners} Link={IdentityAppLink} />;
 }

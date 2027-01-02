@@ -1,6 +1,6 @@
 # Termos de Uso e Condições Gerais
 
-**Revisão:** 1.1.0
+**Revisão:** 1.2.0
 
 **Em vigor desde:** a data de publicação desta revisão no site.
 
@@ -47,11 +47,15 @@ O que você põe no perfil e no Anúncio fica público. Se você publicar um tel
 
 ## 5. Conteúdo que viola estes Termos
 
-Para avisar sobre um Anúncio ou perfil que viola estes Termos, use os contatos da Política de Privacidade.
+**Como avisar.** Se a página do Anúncio ou do Negócio mostrar a opção “Denunciar”, use essa opção. Se ela não aparecer, use os contatos da Política de Privacidade. Pela opção “Denunciar”, você pode enviar um aviso anônimo ou uma notificação identificada de conteúdo criminoso ou ilícito. Só a notificação identificada recebe resposta com a decisão. Avisos falsos ou repetidos para prejudicar alguém podem ser limitados. Para avisar sobre um perfil de Pessoa, use os contatos da Política de Privacidade.
 
-**Como decidimos.** A administração analisa o conteúdo e o contexto. Ela pode manter o conteúdo, ocultá-lo ou, em casos graves, excluí-lo. Ocultar um Negócio também oculta os seus Anúncios.
+**Conteúdo íntimo e violência contra a mulher.** A opção “Denunciar” tem um motivo próprio e urgente para esses casos. Na notificação identificada, você marca as fotos. Se a administração não decidir antes, as fotos marcadas saem do site em até 2 horas, e o restante da página continua publicado. Uma foto que a administração manteve ou devolveu ao site não sai sozinha por uma nova notificação da mesma conta. Se a opção não aparecer, use os contatos da Política de Privacidade. A Central de Atendimento à Mulher atende pelo Ligue 180.
 
-**Aviso e contestação.** Quem publicou recebe a decisão, o motivo e o caminho para contestar, salvo quando a lei proibir o aviso. O pedido de revisão pode ser feito em até 90 dias. Depois disso, aceitamos pedidos por correção, erro relevante ou fato novo. Pedir revisão não devolve o conteúdo ao site automaticamente. Esses prazos não limitam o seu direito de procurar a Justiça.
+**Como decidimos.** A administração analisa o conteúdo e o contexto. Ela pode manter o conteúdo, retirar fotos, ocultá-lo ou, em casos graves, excluí-lo. Ocultar um Negócio também oculta os seus Anúncios.
+
+**Aviso e contestação.** Quem publicou recebe a decisão, o motivo e o caminho para contestar, salvo quando a lei proibir o aviso. Quem publicou também é avisado quando uma foto sai do site antes da decisão. O pedido de revisão pode ser feito em até 90 dias. Depois disso, aceitamos pedidos por correção, erro relevante ou fato novo. Pedir revisão não devolve o conteúdo ao site automaticamente. Esses prazos não limitam o seu direito de procurar a Justiça.
+
+Quem notificou com identificação também pode contestar a decisão de manter o conteúdo.
 
 ## 6. Seu conteúdo
 

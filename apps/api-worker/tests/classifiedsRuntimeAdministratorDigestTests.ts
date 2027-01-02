@@ -47,7 +47,7 @@ test("the daily digest reports new Businesses, new Ads and the claim notices tha
     send: async (to, value) => void mails.push(administratorDigestMail(to, value, "https://tudomacae.test")),
   });
   // Two administrators missed one notice: one line, not two.
-  expect(await digest.run(eight)).toEqual({ due: true, businesses: 1, ads: 1, noticeFailures: 1, sent: 2, failed: 0 });
+  expect(await digest.run(eight)).toEqual({ due: true, businesses: 1, ads: 1, noticeFailures: 1, openReports: 0, sent: 2, failed: 0 });
   expect(mails.map(mail => [mail.to, mail.subject])).toEqual(administrators.map(to => [to, "Resumo do Tudo Macaé: 1 Negócio novo, 1 Anúncio novo, 1 aviso não enviado"]));
   const { text, html } = mails[0]!;
   expect(text).toContain("- Café <Arte> (reivindicável)\n  https://tudomacae.test/admin/perfis/cafe");

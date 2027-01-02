@@ -21,7 +21,8 @@ export function AreaNavigation({ items, label }: { items: AreaNavigationItem[]; 
     <nav
       aria-label={label}
       className={`
-        grid grid-cols-[repeat(auto-fill,minmax(max(8.5rem,50%-0.25rem),1fr))]
+        grid
+        grid-cols-[repeat(auto-fill,minmax(min(100%,max(8.5rem,50%-0.25rem)),1fr))]
         gap-2
         @min-[40rem]:grid-cols-3
         @3xl:flex @3xl:flex-col

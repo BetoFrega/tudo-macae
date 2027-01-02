@@ -4,6 +4,7 @@ import { asBody } from "@tudomacae/classifieds-persistence/records";
 import { photoRecordSchema, photoUploadQuotaSchema, type PhotoStore, type PhotoOwner, type PhotoReader } from "@tudomacae/classifieds-photos";
 import type { ClassifiedsPersistence, StoredRecord } from "@tudomacae/classifieds-persistence";
 import { scheduleAdPhotoCleanup } from "./classifiedsAdCleanupJobs";
+import { isPhotoPreserved } from "./classifiedsPreservedContent";
 import { photoPaths } from "./photoPaths";
 
 function stored<T>(parse: () => T): T {
@@ -15,7 +16,7 @@ function stored<T>(parse: () => T): T {
 const namespace = "classifieds_photos";
 const ownerSchema = z.looseObject({
   userId: z.string().optional(), advertiserProfileId: z.string().optional(), revision: z.number().int().positive().default(1),
-  deleting: z.boolean().optional(), trashedAt: z.number().optional(), moderation: z.unknown().optional(), publicationState: z.string().optional(), photoPath: z.string().optional(),
+  deleting: z.boolean().optional(), trashedAt: z.number().optional(), moderation: z.unknown().optional(), withheldPhotos: z.array(z.string()).optional(), publicationState: z.string().optional(), photoPath: z.string().optional(),
   images: z.array(z.looseObject({ id: z.string().default(""), path: z.string(), order: z.number().default(0), pending: z.boolean().optional(), title: z.string().optional(), description: z.string().optional() })).default([]),
   pendingImageUploadReservations: z.array(z.object({ path: z.string(), expiresAt: z.number().optional() })).default([]),
 });
@@ -39,7 +40,7 @@ export function createD1PhotoStore(database: D1Database, persistence: Classified
           hidden ||= identity.trashedAt !== undefined || identity.moderation !== undefined;
         }
         const owner: PhotoOwner = { id, kind, revision: body.revision, userId, deleting, hidden,
-          publicationState: body.publicationState, photoPath: body.photoPath, images: body.images, reservations: body.pendingImageUploadReservations };
+          publicationState: body.publicationState, photoPath: body.photoPath, withheld: body.withheldPhotos, images: body.images, reservations: body.pendingImageUploadReservations };
         return owner;
       },
       async photo(path) {
@@ -122,6 +123,7 @@ export function createD1PhotoStore(database: D1Database, persistence: Classified
         return null;
       });
     },
+    preserved: path => isPhotoPreserved(database, path),
     async due(now, limit) {
       const rows = await database.prepare(`SELECT body FROM classifieds_records WHERE kind = 'retirement' AND namespace = 'classifieds_photos'
         AND json_extract(body, '$.status') IN ('reserved', 'retiring') AND json_extract(body, '$.retryAt') <= ?

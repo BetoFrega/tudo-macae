@@ -25,15 +25,13 @@ function isAllowedRequestUrl(request: Request, url: URL, configuration: PublicIm
 }
 
 function parseRoute(pathname: string) {
-  const match = /^\/v1\/(remaining\/)?(ad|profile|editorial)\/([a-z]+)\/(\d+)\/(.+)$/.exec(pathname);
+  const match = /^\/v1\/(ad|profile|editorial)\/([a-z]+)\/(\d+)\/(.+)$/.exec(pathname);
   if (!match) return null;
-  const remaining = !!match[1];
-  const imageClass = match[2] as PublicImageClass;
-  const preset = match[3] as PublicImagePreset;
-  const width = Number(match[4]);
+  const imageClass = match[1] as PublicImageClass;
+  const preset = match[2] as PublicImagePreset;
+  const width = Number(match[3]);
   if (!allowedWidths[imageClass][preset]?.includes(width)) return null;
-  if (remaining && (imageClass !== "profile" || preset !== "avatar")) return null;
-  return { remaining, imageClass, preset, width, encodedKey: match[5] };
+  return { imageClass, preset, width, encodedKey: match[4] };
 }
 
 function decodedKey(encodedKey: string): string | null {
@@ -64,7 +62,6 @@ export function parseRequest(
   if (route.imageClass === "editorial" && !editorialImageSourceUrl(key, configuration.editorialOrigin ?? "")) return null;
 
   return {
-    remaining: route.remaining,
     imageClass: route.imageClass,
     preset: route.preset,
     width: route.width,
@@ -74,11 +71,7 @@ export function parseRequest(
 }
 
 export function publicImageRouteTemplate(pathname: string): PublicImageRouteTemplate | undefined {
-  const match = /^\/v1\/(remaining\/)?[^/]+\/[^/]+\/[^/]+\/.+$/.exec(pathname);
-  if (!match) return undefined;
-  return match[1]
-    ? "/v1/remaining/:class/:preset/:width/:key"
-    : "/v1/:class/:preset/:width/:key";
+  return /^\/v1\/[^/]+\/[^/]+\/[^/]+\/.+$/.test(pathname) ? "/v1/:class/:preset/:width/:key" : undefined;
 }
 
 export function invalidPublicImageRequestEvent(routeTemplate: PublicImageRouteTemplate): InvalidPublicImageRequestLogEvent {

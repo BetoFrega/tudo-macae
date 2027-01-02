@@ -34,7 +34,6 @@ test.each([
 test.each([
   ["Ad", "/v1/ad/card/750/ad-images%2Fad-1%2Fphoto.webp", "ad", "card"],
   ["Profile", "/v1/profile/avatar/128/profile-photos%2Fp-1%2Fphoto.webp", "profile", "avatar"],
-  ["historical Profile", "/v1/remaining/profile/avatar/128/profile-photos%2Fp-1%2Fphoto.webp", "profile", "avatar"],
 ] as const)("%s photos without a valid Classifieds origin fail as configuration before any cache or origin access", async (_name, path, imageClass, preset) => {
   for (const classifiedsOrigin of [undefined, "http://api.tudomacae.com.br", "https://api.tudomacae.com.br/base"]) {
     for (const headers of [{}, { [editorialCacheProbeHeader]: "1" }]) {

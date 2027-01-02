@@ -13,6 +13,7 @@ export interface CategoryUIIntegrations {
   deleteSubcategory(input: DeleteSubcategoryInput): Promise<MutationResult>;
   deleteCategory(input: DeleteCategoryInput): Promise<MutationResult>;
   seedCategories(): Promise<void>;
+  completeCategories(): Promise<void>;
 }
 const Context = createContext<CategoryUIIntegrations | null>(null);
 export function CategoryUIProvider({ integrations, children }: { integrations: CategoryUIIntegrations; children: ReactNode }) {

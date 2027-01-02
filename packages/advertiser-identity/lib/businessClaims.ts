@@ -89,6 +89,8 @@ export function assertIdentifiers(...values: unknown[]) {
 export interface OwnBusinessClaim {
   status: BusinessClaim["status"];
   submittedAt: number;
+  /** The submission that opened the request, repeated or not: another one that met it under review reads a different id. */
+  operationId?: string;
   reason?: string;
 }
 
@@ -96,6 +98,7 @@ function ownView(claim: BusinessClaim | undefined): OwnBusinessClaim | null {
   if (!claim) return null;
   return {
     status: claim.status, submittedAt: claim.submittedAt,
+    ...(claim.operationId ? { operationId: claim.operationId } : {}),
     ...(claim.status === "rejected" && claim.review?.reason ? { reason: claim.review.reason } : {}),
   };
 }
@@ -144,8 +147,8 @@ export function createBusinessClaims(dependencies: {
       const { ledger, business } = await dependencies.store.read(input.businessId);
       return { contestable: Boolean(owningClaim(ledger, business)) };
     },
-    async submit(input: { businessId: string; actor: BusinessClaimActor; responsibleName: unknown; cnpj?: unknown; photos?: unknown; note?: unknown }) {
-      assertIdentifiers(input.businessId, input.actor.id);
+    async submit(input: { businessId: string; operationId: string; actor: BusinessClaimActor; responsibleName: unknown; cnpj?: unknown; photos?: unknown; note?: unknown }) {
+      assertIdentifiers(input.businessId, input.operationId, input.actor.id);
       const value = parseSubmission(input);
       if (input.actor.emailVerified !== true || !input.actor.email) throw new BusinessClaimError("unverified_email");
       const claimantEmail = input.actor.email;
@@ -163,7 +166,7 @@ export function createBusinessClaims(dependencies: {
       let notices: BusinessClaimNotice[] = [];
       const contestsOpen = await released(dependencies.contestsReleased);
       const claim: BusinessClaim = {
-        id: claimId, claimantId: input.actor.id, claimantEmail, status: "pending",
+        id: claimId, claimantId: input.actor.id, operationId: input.operationId, claimantEmail, status: "pending",
         responsibleName: value.responsibleName, evidence,
         ...(value.note ? { note: value.note } : {}), submittedAt: dependencies.now(),
       };

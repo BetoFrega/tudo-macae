@@ -4,7 +4,9 @@ import { connection } from "next/server";
 import { Badge } from "@tudomacae/react-primitives/badge";
 import { Button } from "@tudomacae/react-primitives/button";
 import { getCategoriesLive } from "@/features/categories/actions/getCategories";
-import { SeedCategoriesButton } from "@tudomacae/categories/ui";
+import { CompleteCategoriesButton, SeedCategoriesButton } from "@tudomacae/categories/ui";
+import { PendingTypeRequests } from "@/features/business-type-request/PendingTypeRequests";
+import { readPendingTypeRequests } from "@/features/business-type-request/pendingTypeRequests";
 
 export const metadata: Metadata = { title: "Categorias na administração | Tudo Macaé" };
 
@@ -12,19 +14,22 @@ export default async function AdminCategoriesPage() {
   // The admin panel must always reflect live data, so it reads the
   // persistence uncached. That requires opting out of prerendering.
   await connection();
-  const categories = await getCategoriesLive();
+  const [categories, typeRequests] = await Promise.all([getCategoriesLive(), readPendingTypeRequests()]);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="min-w-0 text-2xl font-bold wrap-break-word">Categorias</h2>
         <div className="flex flex-wrap gap-2">
+          <CompleteCategoriesButton />
           <SeedCategoriesButton />
           <Button asChild wrap>
             <Link href="/admin/categorias/novo">Nova Categoria</Link>
           </Button>
         </div>
       </div>
+
+      <PendingTypeRequests requests={typeRequests} categories={categories} />
 
       <div className="grid gap-4">
         {categories.map(category => (

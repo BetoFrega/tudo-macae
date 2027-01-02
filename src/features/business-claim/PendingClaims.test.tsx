@@ -48,7 +48,7 @@ test("the menu counts requests, not Businesses, and stays quiet without a count"
   const { container } = render(await PendingClaimCount());
   expect(container).toHaveTextContent("3 pedidos esperando decisão");
   listPending.mockResolvedValue([]);
-  expect(await PendingClaimCount()).toBeNull();
+  expect(render(await PendingClaimCount()).container).toBeEmptyDOMElement();
   listPending.mockRejectedValue(new Error("unavailable"));
-  expect(await PendingClaimCount()).toBeNull();
+  expect(render(await PendingClaimCount()).container).toBeEmptyDOMElement();
 });

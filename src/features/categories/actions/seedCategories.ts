@@ -10,3 +10,11 @@ export async function seedCategories() {
   await seedCategoriesUseCase();
   updateTag("categories");
 }
+
+/** Creates the initial categories that are missing, and changes no field an administrator set. */
+export async function completeCategories() {
+  await requireAdministrator();
+
+  await seedCategoriesUseCase("onlyMissing");
+  updateTag("categories");
+}

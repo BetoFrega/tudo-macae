@@ -1,3 +1,4 @@
+import type { ModerationAccounts } from "../lib/classifiedsModeration";
 import { z } from "zod";
 import { createClassifiedsPersistence, createClassifiedsCapabilities } from "../classifieds";
 import { classifiedsReadOperations, classifiedsWriteOperations } from "@tudomacae/classifieds-client/protocol";
@@ -16,6 +17,7 @@ const inputSchema = z.object({
   action: z.enum(["read", "page", "transaction", "manifest", "delete", "import", "export", "seed", "expireAudits", "capability", "importRecords", "saveMany"]),
   operation: z.enum([...classifiedsReadOperations, ...classifiedsWriteOperations]).optional(), input: z.json().optional(),
   actor: z.object({ uid: z.string(), admin: z.boolean(), editor: z.boolean(), emailVerified: z.boolean().optional(), channel: z.literal("administration") }).optional(),
+  captureMail: z.boolean().default(false),
   kind: z.enum(recordKinds).optional(), id: z.string().optional(), namespace: z.string().optional(), query: querySchema.optional(), version: z.number().optional(),
   now: z.number().default(1_800_000_000_000), records: z.array(z.unknown()).default([]),
   remove: z.array(z.object({ kind: z.enum(recordKinds), id: z.string(), namespace: z.string().optional() })).default([]),
@@ -30,6 +32,7 @@ const inputSchema = z.object({
   refusedMail: z.array(z.string()).default([]),
   /** Addresses whose send the Worker abandons at its deadline. */
   lateMail: z.array(z.string()).default([]),
+  modelAnswers: z.array(z.record(z.string(), z.json())).optional(),
 });
 
 type FixtureInput = z.infer<typeof inputSchema>;
@@ -54,8 +57,11 @@ async function runCapability({ input, store, env, mails, events }: FixtureContex
     if (input.barrier && attempts++ === 0) await env.GATE!.fetch(`http://gate/${input.barrier}`);
     return result;
   }) };
-  const capability = createClassifiedsCapabilities({ persistence: guarded, actor: input.actor, correlationId: input.correlationId ?? crypto.randomUUID(), now: () => input.now, database: env.CLASSIFIEDS_DB, referralProgramReleased: async () => input.referralProgramReleased, photoUrl: path => `https://photos.test/${encodeURIComponent(path)}`,
-    pointsStoreReleased: async () => input.pointsStoreReleased, publicOrigin: "https://www.tudomacae.test", recordOfferEvent: event => events.push(event),
+  const answers = [...input.modelAnswers ?? []];
+  const automaticTypes = input.modelAnswers ? { ai: { run: async () => ({ answers: answers.shift() }) }, released: async () => true, changed: async () => {} } : undefined;
+  const claimMail = input.captureMail ? { administratorEmails: async () => ["admin@site.test"], moderationAccounts: { find: async (ids: string[]) => new Map(ids.map(id => [id, { email: `${id}@site.test` }])) } as unknown as ModerationAccounts } : {};
+  const capability = createClassifiedsCapabilities({ ...claimMail, automaticTypes, persistence: guarded, actor: input.actor, correlationId: input.correlationId ?? crypto.randomUUID(), now: () => input.now, database: env.CLASSIFIEDS_DB, referralProgramReleased: async () => input.referralProgramReleased, photoUrl: path => `https://photos.test/${encodeURIComponent(path)}`,
+    pointsStoreReleased: async () => input.pointsStoreReleased, publicOrigin: input.captureMail ? "https://site.test" : "https://www.tudomacae.test", recordOfferEvent: event => events.push(event),
     sendMail: async (mail) => {
       if (input.refusedMail.includes(mail.to)) throw new Error("fixture-mail-refused");
       if (input.lateMail.includes(mail.to)) throw new MailDeliveryDeadline();
@@ -63,9 +69,10 @@ async function runCapability({ input, store, env, mails, events }: FixtureContex
     },
     contactableAccounts: async ids => new Map(input.accounts.filter(account => ids.includes(account.uid)).map(account => [account.uid, account])) });
   const operation = input.operation!;
-  return (classifiedsReadOperations as readonly string[]).includes(operation)
+  const value = (classifiedsReadOperations as readonly string[]).includes(operation)
     ? await capability.read(z.enum(classifiedsReadOperations).parse(operation), input.input ?? null)
     : await capability.write(z.enum(classifiedsWriteOperations).parse(operation), input.input ?? null);
+  return input.captureMail ? mails : value;
 }
 
 async function importRecords({ input, store }: FixtureContext) {

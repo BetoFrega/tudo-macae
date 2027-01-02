@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useWatch, type Control } from "react-hook-form";
 import type { BusinessPublicData } from "../../business";
 import { businessExistingPageCheckFailedEvent, businessExistingPageNoticeEvent } from "../../businessAnalytics";
-import type { FormValues } from "./advertiserProfileFormValues";
 import { minimumNameLength } from "../validation";
 import { useIdentityIntegrations } from "./context";
 
@@ -30,9 +28,14 @@ function focusBelowHeader(notice: HTMLElement) {
 }
 
 /** Warns that pages without an owner may already describe the Business being registered. A failed check never blocks. */
-export function useExistingBusinessCheck({ control, enabled, source }: { control: Control<FormValues>; enabled: boolean; source: string }) {
+export function useExistingBusinessCheck({ title, enabled, source, checkWhileTyping = true }: {
+  title: string;
+  enabled: boolean;
+  source: string;
+  /** When false, the name leaves the device only when `confirm` is called. */
+  checkWhileTyping?: boolean;
+}) {
   const { capture, readClaimableBusinesses } = useIdentityIntegrations();
-  const title = useWatch({ control, name: "title" });
   const name = title.trim();
   // The form counts the spaces around the name, so a name it accepts is always checked.
   const checkable = enabled && name !== "" && title.length >= minimumNameLength;
@@ -64,14 +67,14 @@ export function useExistingBusinessCheck({ control, enabled, source }: { control
   }, [readClaimableBusinesses, setAnswer]);
 
   useEffect(() => {
-    if (!checkable) return;
+    if (!checkable || !checkWhileTyping) return;
     typingTimer.current = setTimeout(() => void check(name).catch(() => undefined), typingPauseMs);
     return () => {
       clearTimeout(typingTimer.current);
       runningCheck.current = null;
       setAnswer(null);
     };
-  }, [check, checkable, name]);
+  }, [check, checkWhileTyping, checkable, name]);
 
   useEffect(() => {
     if (!visibleIds || shownIds.current === visibleIds) return;

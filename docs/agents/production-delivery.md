@@ -18,7 +18,7 @@ renderer; a last step repeats one journey per capability a vinext shim or bindin
 break with `E2E_RENDERER=vinext` (list in `.github/workflows/deploy.yml`). Test jobs
 receive no production secrets.
 
-After the deliveries, the `rulark` job sends [Rulark](https://rulark.frega.workers.dev) the merged
+After the deliveries, the `rulark` job sends [Rulark](https://rulark.frega.dev) the merged
 pull requests, the latest production deployment and the JSON report of each test step, which
 become the Merged, Deployed and Tested marks of the product's Rules (prefix TDM). A step
 that runs tests writes its report to `TEST_JSON_REPORT`, and the job lists that file. A skipped

@@ -52,3 +52,22 @@ test("records a landing only when the address carries a referral", () => {
   render(<IdentityProvider integrations={integrations(capture)}><BusinessReferralLanding /></IdentityProvider>);
   expect(capture).toHaveBeenCalledExactlyOnceWith("business_referral_landed", { referrer_id: "bolos-01" });
 });
+
+test.each([
+  [0, 0, "Publicou o primeiro produto (pendente)Montar catálogo"],
+  [1, 0, "Publicou o primeiro produto (pendente)Ver catálogo"],
+  [2, 2, "Publicou o primeiro produto (concluído)Publicar anúncio"],
+])("with %i catalog items, %i visible, the first product step leads to or counts the catalog (TDM-091 v1)", (items, published, step) => {
+  render(
+    <IdentityProvider integrations={integrations(vi.fn())}>
+      <BusinessReferralProgress
+        business={{ id: `doces-${items}`, title: `Doces ${items}` }}
+        progress={{ businessId: "doces", hasWhatsapp: true, hasPublishedAd: false, validReferrals: 0, points: 0, balance: 0 }}
+        source="account"
+        catalog={{ href: "/minha-conta/negocios/doces/catalogo", items, published }}
+      />
+    </IdentityProvider>,
+  );
+  const section = screen.getByRole("region", { name: `Próximos passos de Doces ${items}` });
+  expect(within(section).getAllByRole("listitem")[2]).toHaveTextContent(step, { normalizeWhitespace: false });
+});

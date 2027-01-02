@@ -18,6 +18,8 @@ import { businessPointsStoreVisible } from "@/integrations/advertiser-identity/b
 import { BusinessReferralProgress } from "@/features/business/BusinessReferral";
 import { BusinessPromotionKit } from "@/features/business/BusinessPromotion";
 import { promotedBusiness } from "@tudomacae/advertiser-identity/businessPromotion";
+import { ownerCatalog, type OwnerCatalog } from "@/features/business-offering-catalog/ownerCatalog";
+import { OwnerCatalogButton } from "@/features/business-offering-catalog/OwnerCatalogButton";
 import { presentAdText } from "@tudomacae/ads/adText";
 import { businessCanonicalPath, businessMissingRequirements } from "@tudomacae/advertiser-identity/businessPresentation";
 
@@ -84,9 +86,10 @@ export default function AdvertiserProfilesPage({ searchParams }: PageProps<"/min
 
 const UserProfiles = async () => {
   const profiles = await getUserAdvertiserProfiles();
-  const [readiness, referrals, store] = await Promise.all([
+  const [readiness, referrals, catalogs, store] = await Promise.all([
     assessBusinessesUseCase(profiles),
     businessReferralProgramVisible().then(visible => visible ? assessBusinessReferralsUseCase(profiles) : []),
+    Promise.all(profiles.map(profile => ownerCatalog(profile.id))),
     businessPointsStoreVisible(),
   ]);
   return (
@@ -104,6 +107,7 @@ const UserProfiles = async () => {
           missing={readiness[index]?.missing ?? []}
           referral={referrals[index]}
           balance={store ? referrals[index]?.balance : undefined}
+          catalog={catalogs[index]}
         />
       ))}
       {profiles.length === 0 && (
@@ -184,11 +188,12 @@ type BusinessReadiness = Awaited<ReturnType<typeof assessBusinessesUseCase>>[num
 type CatalogBusiness = NonNullable<BusinessReadiness["business"]>;
 type ReferralProgress = Awaited<ReturnType<typeof assessBusinessReferralsUseCase>>[number];
 
-function ProfileCard({ profile, business, missing, referral, balance }: {
+function ProfileCard({ profile, business, missing, referral, catalog, balance }: {
   profile: AdvertiserProfile;
   business: BusinessReadiness["business"] | undefined;
   missing: Parameters<typeof businessMissingRequirements>[0];
   referral: ReferralProgress | undefined;
+  catalog: OwnerCatalog | undefined;
   /** Present only with the points store on. */
   balance: number | undefined;
 }) {
@@ -228,7 +233,7 @@ function ProfileCard({ profile, business, missing, referral, balance }: {
         >
           {presentAdText(profile.description || "Sem descrição")}
         </p>
-        {referral && <BusinessReferralProgress business={{ id: profile.id, title }} progress={referral} source="account" />}
+        {referral && <BusinessReferralProgress business={{ id: profile.id, title }} progress={referral} source="account" catalog={catalog} />}
         {referral && business && <BusinessPromotionKit business={promotedBusiness({ ...profile, title })} points={referral.points} balance={balance} />}
       </CardContent>
       <CardFooter className="
@@ -236,6 +241,7 @@ function ProfileCard({ profile, business, missing, referral, balance }: {
       "
       >
         {business && <BusinessLink business={business} title={title} />}
+        <OwnerCatalogButton catalog={catalog} title={title} />
         <EditProfileLink profileId={profile.id} title={title} listed={missing.length === 0 || Boolean(profile.moderation)} />
         <TrashProfileButton profileId={profile.id} title={title} />
       </CardFooter>

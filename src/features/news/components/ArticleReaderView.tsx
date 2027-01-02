@@ -1,3 +1,4 @@
+import { articlePhotoSizes } from "./articlePhotoSizes";
 import styles from "./ArticleReading.module.css";
 import { EditorialImage } from "@/integrations/public-images/EditorialImage";
 import { ArticleBodyRenderer } from "./ArticleBodyRenderer";
@@ -142,7 +143,7 @@ export function ArticleReaderView({
               alt={item.alt}
               width={960}
               height={640}
-              sizes="(min-width: 1024px) 960px, 100vw"
+              sizes={articlePhotoSizes}
               unoptimized
               referrerPolicy="no-referrer"
               className={styles.image}

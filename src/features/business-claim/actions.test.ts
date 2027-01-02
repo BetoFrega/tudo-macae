@@ -14,13 +14,14 @@ beforeEach(() => vi.resetAllMocks());
 function submission() {
   const form = new FormData();
   form.set("accountId", "ana");
+  form.set("operationId", "op-1");
   return submitBusinessClaim("cafe", { status: "idle" }, form);
 }
 
 test.each([["nobody", null], ["another account", { uid: "bia" }]])("with %s signed in, a page rendered for an account opens and sends nothing", async (_case, user) => {
   session.user = user;
 
-  expect(await startWhatsappClaim("cafe", "ana")).toEqual({ status: "other_session" });
+  expect(await startWhatsappClaim("cafe", "ana", "envio")).toEqual({ status: "other_session" });
   expect(await submission()).toMatchObject({ status: "error" });
   expect([claims.startWhatsapp.mock.calls, claims.submit.mock.calls]).toEqual([[], []]);
 });
@@ -28,14 +29,15 @@ test.each([["nobody", null], ["another account", { uid: "bia" }]])("with %s sign
 test("the account of the page opens and sends its requests, and learns when the path closed", async () => {
   session.user = { uid: "ana" };
   claims.startWhatsapp.mockResolvedValue(null);
+  claims.submit.mockResolvedValue({ status: "pending", operationId: "op-1" });
 
-  expect(await startWhatsappClaim("cafe", "ana")).toEqual({ status: "answered", claim: null });
-  expect(await submission()).toEqual({ status: "submitted" });
+  expect(await startWhatsappClaim("cafe", "ana", "envio")).toEqual({ status: "answered", claim: null });
+  expect(await submission()).toEqual({ status: "submitted", opened: true });
 });
 
 test.each(["not_claimable", "owner"] as const)("a start refused as %s tells that the page is closed", async (outcome) => {
   session.user = { uid: "ana" };
   claims.startWhatsapp.mockRejectedValue(new BusinessClaimError(outcome));
 
-  expect(await startWhatsappClaim("cafe", "ana")).toEqual({ status: "closed", owner: outcome === "owner" });
+  expect(await startWhatsappClaim("cafe", "ana", "envio")).toEqual({ status: "closed", owner: outcome === "owner" });
 });

@@ -3,6 +3,7 @@ import { e2eRenderer } from "../../../bin/e2eStack";
 import { expect, test } from "../_helpers/fixtures";
 import { click, waitForHydration } from "../_helpers/click";
 import { setLocalFlag } from "../_helpers/flagship";
+import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { confirmDisposableEmail } from "../../_helpers/auth/helpers/verificationAccounts";
 import { CreateAdPage } from "../_helpers/ads/POMs/CreateAdPage";
@@ -23,10 +24,7 @@ test.beforeAll(() => {
   setLocalFlag("business-referral-program", "on");
   setLocalFlag("business-points-store", "on");
 });
-test.afterAll(() => {
-  setLocalFlag("business-referral-program", "off");
-  setLocalFlag("business-points-store", "off");
-});
+test.afterAll(() => ["business-referral-program", "business-points-store"].forEach(flag => setLocalFlag(flag, "off")));
 
 test("visitante chega pelo convite de um negócio, cria o seu e recebe o próximo passo com os pontos de boas-vindas", async ({
   page, request, userCredentials, verifiedUserCredentials, categoryFixture,
@@ -61,11 +59,15 @@ test("visitante chega pelo convite de um negócio, cria o seu e recebe o próxim
       const progress = pageObject(page).getByRole("region", { name: `Próximos passos de ${businessName}` });
       await expect(progress.getByRole("progressbar", { name: "Passos concluídos" })).toHaveAttribute("aria-valuetext", "2 de 5");
       await expect(progress.getByText("10 pontos", { exact: true })).toBeVisible();
-      await expect(progress.getByRole("link", { name: "Publicar anúncio" })).toHaveAttribute("href", "/publicar");
+      await expect(progress.getByRole("link", { name: "Montar catálogo" })).toHaveAttribute("href", `/minha-conta/negocios/${created[0]}/catalogo`);
       const invite = progress.getByRole("link", { name: "Convidar pelo WhatsApp" });
       const message = new URL((await invite.getAttribute("href"))!).searchParams.get("text")!;
       expect(message).toContain(`/negocios?indicacao=${created[0]}&utm_source=whatsapp&utm_medium=indicacao&utm_campaign=convite-negocio`);
       await capture(page, testInfo, "02-pagina-de-sucesso-com-a-barra");
+      await expectEnlargedTextFits(page, [320, 390], async (width) => {
+        await expect.poll(() => invite.evaluate(link => link.scrollWidth - link.clientWidth)).toBeLessThanOrEqual(0);
+        await capture(page, testInfo, `02-pagina-de-sucesso-${width}px-texto-a-200`);
+      });
       await invite.evaluate(link => link.scrollIntoView({ block: "center" }));
       await page.screenshot({ path: testInfo.outputPath("journey/03-convite-pelo-whatsapp.png") });
       writeFileSync(testInfo.outputPath("journey/03-convite-pelo-whatsapp.txt"), `${await invite.getAttribute("href")}\n\n${message}\n`);
@@ -217,8 +219,9 @@ test("dono com 20 pontos cria a arte para story e imprime etiquetas e cardápio 
       await kit.scrollIntoViewIfNeeded();
       await page.screenshot({ path: `${journey}/10-material-liberado.png` });
 
+      const createStory = await waitForHydration(kit.getByRole("button", { name: "Criar arte para story" }));
       const download = page.waitForEvent("download");
-      await click(kit.getByRole("button", { name: "Criar arte para story" }));
+      await click(createStory);
       const story = await download;
       await story.saveAs(`${journey}/11-arte-para-story.png`);
       await expect(kit.getByRole("status")).toContainText("Arte pronta");

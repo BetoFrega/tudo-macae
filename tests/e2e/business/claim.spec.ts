@@ -14,7 +14,7 @@ import { readDisposableSignUpLink } from "../../_helpers/auth/helpers/verificati
 import { takeOverByWhatsapp } from "../_helpers/business/takeOverByWhatsapp";
 import { captureJourney as capture } from "../_helpers/business/captureJourney";
 import { showAdministratorMail } from "../_helpers/business/administratorMail";
-import { draftDescription, findOwnPage, openImprovedPage } from "./claimPreviewSteps";
+import { draftDescription, draftPhoto, expectNoInvitationInSiteSearch, fillRequest, findOwnPage, openImprovedPage, openRequestElsewhere, publishDraft, searchSiteFor } from "./claimPreviewSteps";
 
 test.skip(e2eRenderer() !== "vinext", "The claim photo and contest flags are read only through the web Worker's Flagship binding.");
 // The sign-up journey follows a native verification link, which must not become a trace or video artifact.
@@ -24,7 +24,7 @@ const reviewFlags = ["business-claim-photo", "business-claim-contest"];
 test.beforeAll(() => reviewFlags.forEach(flag => setLocalFlag(flag, "on")));
 test.afterAll(() => reviewFlags.forEach(flag => setLocalFlag(flag, "off")));
 
-test("dono pede a página, administrador aprova e o dono passa a administrar o Negócio", async ({
+test("dono pede a página, administrador aprova e o dono passa a administrar o Negócio (TDM-006 v1)", async ({
   browser, page, verifiedUserCredentials, adminUserCredentials, categoryFixture,
 }, testInfo) => {
   const title = `Padaria Reivindicada ${makeRandomString()}`;
@@ -38,6 +38,11 @@ test("dono pede a página, administrador aprova e o dono passa a administrar o N
   const publicPath = businessCanonicalPath({ id, title });
   const admin = await browser.newContext();
   try {
+    setLocalFlag("business-claim-preview", "on");
+    await findOwnPage(page, title);
+    await draftDescription(page, "Pães de fermentação natural.");
+    await draftPhoto(page, title);
+    setLocalFlag("business-claim-preview", "off");
     await page.goto(publicPath);
     const invite = pageObject(page).getByRole("link", { name: "Assumir esta página" });
     await expect(invite).toBeVisible();
@@ -49,15 +54,11 @@ test("dono pede a página, administrador aprova e o dono passa a administrar o N
     await click(pageObject(page).getByRole("link", { name: "Assumir esta página" }));
     await expect(pageObject(page).getByLabel("Seu nome")).toBeVisible();
     await capture(page, testInfo, "02-dono-abre-o-pedido");
-
-    // A value typed before React hydrates the controlled form is reset.
-    await waitForHydration(pageObject(page).getByLabel("Seu nome"));
-    await pageObject(page).getByLabel("Seu nome").fill("Ana Souza");
-    await pageObject(page).getByLabel("Pelo CNPJ do negócio").check();
-    await pageObject(page).getByLabel("CNPJ do negócio", { exact: true }).fill("11.222.333/0001-81");
+    await fillRequest(page, "Ana Souza");
     await pageObject(page).getByLabel("Mensagem para a equipe (opcional)").fill("Pode ligar de manhã.");
     await click(pageObject(page).getByRole("button", { name: "Enviar pedido" }));
     await expect(pageObject(page).getByRole("status").filter({ hasText: "Seu pedido está em análise" })).toBeVisible();
+    await expect(pageObject(page).getByText("continua guardado neste aparelho")).toBeVisible();
     await capture(page, testInfo, "03-pedido-em-analise");
 
     const adminPage = await admin.newPage();
@@ -78,11 +79,15 @@ test("dono pede a página, administrador aprova e o dono passa a administrar o N
     await page.goto(`/minha-conta/negocios/${id}/assumido`);
     await expect(pageObject(page).getByRole("heading", { name: `Agora você administra ${title}` })).toBeVisible();
     await capture(page, testInfo, "06-boas-vindas-do-novo-dono");
+    await publishDraft(page, publicPath, name => capture(page, testInfo, name));
 
     await page.goto(publicPath);
     await expect(pageObject(page).getByRole("heading", { name: title, level: 1 })).toBeVisible();
     await expect(pageObject(page).getByRole("link", { name: "Assumir esta página" })).toHaveCount(0);
+    await expect(pageObject(page).getByText("Pães de fermentação natural.")).toBeVisible();
+    await expect(pageObject(page).getByRole("img", { name: title, exact: true })).toBeVisible();
     await capture(page, testInfo, "07-pagina-sem-convite");
+    await expectNoInvitationInSiteSearch(page, { id, title });
   }
   finally {
     await admin.close();
@@ -90,8 +95,8 @@ test("dono pede a página, administrador aprova e o dono passa a administrar o N
   }
 });
 
-test("visitante acha a página, experimenta como ela pode ficar, cria a conta no pedido, confirma o e-mail pelo link e volta ao pedido para enviá-lo", async ({
-  page, unregisteredCredentials, registrationPage, categoryFixture,
+test("visitante acha a página, experimenta como ela pode ficar, cria a conta no pedido, confirma o e-mail pelo link e volta ao pedido para enviá-lo (TDM-005 v1)", async ({
+  browser, page, unregisteredCredentials, registrationPage, categoryFixture,
 }, testInfo) => {
   const title = `Hotel Reivindicado ${makeRandomString()}`;
   const { id } = await createClaimableProfileFixture({
@@ -103,7 +108,7 @@ test("visitante acha a página, experimenta como ela pode ficar, cria a conta no
   });
   setLocalFlag("business-claim-preview", "on");
   try {
-    await findOwnPage(page, title);
+    await (await searchSiteFor(page, { id, title })).press("Enter");
     await draftDescription(page, "Quartos com vista para o mar.");
     await click(pageObject(page).getByRole("link", { name: "É minha, quero assumir", exact: true }));
     const signUp = pageObject(page).getByRole("button", { name: "Criar conta ou entrar" });
@@ -120,25 +125,25 @@ test("visitante acha a página, experimenta como ela pode ficar, cria a conta no
     const link = await readDisposableSignUpLink(unregisteredCredentials.email);
     // Evaluate keeps the credential out of Playwright navigation step titles.
     await page.evaluate(url => window.location.assign(url), link);
-    await expect(pageObject(page).getByRole("heading", { name: "E-mail confirmado", exact: true }).filter({ visible: true })).toBeVisible();
+    await expect(pageObject(page).getByRole("heading", { name: "E-mail confirmado", exact: true })).toBeVisible();
     await expect(pageObject(page).getByText("Agora você já pode enviar o pedido da página.")).toBeVisible();
     await capture(page, testInfo, "20-email-confirmado-volta-ao-pedido");
-    await click(pageObject(page).getByRole("link", { name: "Continuar o pedido" }).filter({ visible: true }));
-    await click(pageObject(page).getByRole("link", { name: "Continuar o pedido" }).filter({ visible: true }));
+    await click(pageObject(page).getByRole("link", { name: "Continuar o pedido" }));
+    await click(pageObject(page).getByRole("link", { name: "Continuar o pedido" }));
 
     await expect(pageObject(page).getByRole("heading", { name: `Assumir a página de ${title}`, level: 1 })).toBeVisible();
-    await waitForHydration(pageObject(page).getByLabel("Seu nome"));
-    await pageObject(page).getByLabel("Seu nome").fill("Carla Dias");
-    await pageObject(page).getByLabel("Pelo CNPJ do negócio").check();
-    await pageObject(page).getByLabel("CNPJ do negócio", { exact: true }).fill("11.222.333/0001-81");
+    const sendElsewhere = await openRequestElsewhere(browser, page, businessCanonicalPath({ id, title }));
+    await fillRequest(page, "Carla Dias");
     await capture(page, testInfo, "21-pedido-pronto-para-enviar");
     await click(pageObject(page).getByRole("button", { name: "Enviar pedido" }));
     await expect(pageObject(page).getByRole("status").filter({ hasText: "Seu pedido está em análise" })).toBeVisible();
     await capture(page, testInfo, "22-pedido-enviado");
+    await expect(pageObject(page).getByText("continua guardado neste aparelho")).toBeVisible();
+    await sendElsewhere();
 
     await page.goto(businessCanonicalPath({ id, title }));
     await click(pageObject(page).getByRole("link", { name: "Assumir esta página", exact: true }));
-    await expect(await openImprovedPage(page)).toHaveValue("Quartos com vista para o mar.");
+    await expect(await openImprovedPage(page)).toHaveValue("Hospedagem no centro de Macaé.");
   }
   finally {
     setLocalFlag("business-claim-preview", "off");

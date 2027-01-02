@@ -58,16 +58,13 @@ export function PublicOfferingCatalog({ businessId, initial, whatsapp, pagePath,
           else withdraw("Este catálogo não está disponível agora.");
         }
       }
-      catch {
-        if (active && request === latestRefresh && !document.hidden) withdraw("Não foi possível atualizar o catálogo. Tente recarregar a página.");
-      }
+      // A failed or slow read says nothing about the catalog; the list and the selection stay until a read succeeds.
+      catch {}
     }
     const interval = window.setInterval(() => {
       if (!document.hidden) void refresh();
     }, 15000);
     function visibility() {
-      latestRefresh++;
-      withdraw("Verificando catálogo…");
       if (!document.hidden)
         void refresh();
     }

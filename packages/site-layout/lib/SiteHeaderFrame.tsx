@@ -15,6 +15,7 @@ export function SiteHeaderFrame({ brand, desktopNavigation, actions, contextRail
       className="
         relative top-0 z-50 border-b bg-background shadow-sm
         [@media(min-height:30rem)]:sticky
+        [body:has([data-registration-journey])_&]:static!
       "
     >
       <div className="

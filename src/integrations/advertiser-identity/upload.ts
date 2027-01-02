@@ -15,6 +15,7 @@ function validatePhotoFile(file: unknown) {
 
 function photoRefusal(error: PhotoError) {
   if (error.code === "invalid" || error.code === "retired") return { ...failed(error.message), reason: "invalid_photo" as const };
+  if (error.code === "conflict") return { ...failed(error.message), reason: "conflict" as const };
   return failed(error.message);
 }
 

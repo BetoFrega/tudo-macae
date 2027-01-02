@@ -74,9 +74,10 @@ export function LoginForm({
       </div>
 
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-x-2">
           <Label htmlFor="login-password">Senha</Label>
           <Button
+            wrap
             type="button"
             variant="link"
             className="h-auto px-0 text-xs text-muted-foreground"
@@ -100,11 +101,12 @@ export function LoginForm({
       )}
 
       <div className="flex flex-col gap-2 pt-2">
-        <Button type="submit" disabled={loading || !ready}>
+        <Button wrap type="submit" disabled={loading || !ready}>
           {loading ? "Entrando..." : "Entrar"}
         </Button>
 
         <Button
+          wrap
           type="button"
           variant="link"
           onClick={onSwitchToRegister}

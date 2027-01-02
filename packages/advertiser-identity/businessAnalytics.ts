@@ -10,6 +10,7 @@ const BUSINESS_SOURCES = new Set([
   "navigation",
   "business_profile",
   "claim_search",
+  "site_search",
 ]);
 
 export function normalizeBusinessAnalyticsSource(source: string | undefined) {
@@ -102,8 +103,8 @@ export function businessExistingPageNoticeEvent(input: SourceInput & { matchCoun
   } as const;
 }
 
-/** The steps of "Esta página é sua?": opened it, saw how the page can look, and went on to the claim. Never carries what the person wrote. */
-export function businessClaimPreviewEvent(input: SourceInput & { businessId: string; step: "opened" | "improved_viewed" } | SourceInput & { businessId: string; step: "claim_followed"; hasDraft: boolean }) {
+/** The steps of "Esta página é sua?": opened it, saw how the page can look, went on to the claim and, once approved, published the draft. Never carries what the person wrote. */
+export function businessClaimPreviewEvent(input: SourceInput & { businessId: string; step: "opened" | "improved_viewed" | "draft_published" } | SourceInput & { businessId: string; step: "claim_followed"; hasDraft: boolean }) {
   return {
     name: `business_claim_preview_${input.step}`,
     properties: {
@@ -111,6 +112,25 @@ export function businessClaimPreviewEvent(input: SourceInput & { businessId: str
       business_id: input.businessId,
       ...(input.step === "claim_followed" ? { has_draft: input.hasDraft } : {}),
     },
+  } as const;
+}
+
+/** The steps of the page preview before the account: answered the name, saw the page ready, asked to publish it and published it. Never carries what the person wrote. */
+export function businessPagePreviewEvent(input: SourceInput & { step: "started" | "ready_viewed" | "publish_followed" } | SourceInput & { step: "published"; businessId: string }) {
+  return {
+    name: `business_page_preview_${input.step}`,
+    properties: {
+      source_surface: input.source,
+      ...(input.step === "published" ? { business_id: input.businessId } : {}),
+    },
+  } as const;
+}
+
+/** The page of an approved request opened without the draft kept in this browser, because the check of whose draft it is did not answer. */
+export function businessClaimDraftCheckFailedEvent(input: { businessId: string; reason: "timeout" | "request" }) {
+  return {
+    name: "business_claim_draft_check_failed",
+    properties: { business_id: input.businessId, reason: input.reason },
   } as const;
 }
 

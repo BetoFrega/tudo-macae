@@ -48,15 +48,18 @@ async function deliver(file: File): Promise<"share" | "download"> {
   return "download";
 }
 
-/** The points store: present only while its release is open. Spending lowers the balance, never the levels above. */
-function PointsStore({ balance }: { balance: number }) {
+const countPoints = (points: number) => `${points} ${points === 1 ? "ponto" : "pontos"}`;
+
+/** The points store: present only while its release is open. Spending lowers the balance, never the earned total or the levels above. */
+function PointsStore({ earned, balance }: { earned: number; balance: number }) {
   const { Link } = useIdentityIntegrations();
   return (
     <div className="space-y-2 border-t pt-3 text-sm">
       <p className="flex items-center gap-2 font-semibold">
         <Mail aria-hidden="true" className="size-4 shrink-0 text-primary" />
-        {`Saldo: ${balance} ${balance === 1 ? "ponto" : "pontos"}`}
+        {`Saldo: ${countPoints(balance)}`}
       </p>
+      <p className="text-muted-foreground">{`Conquistados: ${countPoints(earned)}`}</p>
       <p className="text-sm/relaxed">
         {`Avise por e-mail quem favoritou seu negócio quando você publicar um anúncio. Cada aviso custa ${offerNoticePrice} pontos, 1 por semana. Gastar pontos não bloqueia o material já liberado.`}
       </p>
@@ -98,7 +101,7 @@ export function BusinessPromotionKit({ business, points, balance }: { business: 
   return (
     <section
       aria-label={`Divulgação de ${business.title}`}
-      className="space-y-3 rounded-md border p-4"
+      className="space-y-3 rounded-md border p-[min(1rem,5vw)]"
     >
       <p className="font-semibold">Material de divulgação</p>
       <ul className="space-y-3 text-sm">
@@ -106,7 +109,7 @@ export function BusinessPromotionKit({ business, points, balance }: { business: 
           const unlocked = material.key === "story" ? storyUnlocked : printUnlocked;
           return (
             <li key={material.key} className="space-y-2">
-              <p className="flex items-center gap-2">
+              <p className="flex flex-wrap items-center gap-2">
                 {unlocked
                   ? (material.key === "story"
                       ? (
@@ -127,7 +130,7 @@ export function BusinessPromotionKit({ business, points, balance }: { business: 
                         className="size-4 shrink-0 text-muted-foreground"
                       />
                     )}
-                <span>{material.label}</span>
+                <span className="min-w-0 flex-[1_1_4rem] wrap-anywhere">{material.label}</span>
                 {!unlocked && <span className="ml-auto text-muted-foreground">{`Libera com ${material.points} pontos`}</span>}
               </p>
               {unlocked && material.key === "story" && (
@@ -153,7 +156,7 @@ export function BusinessPromotionKit({ business, points, balance }: { business: 
           );
         })}
       </ul>
-      {balance !== undefined && <PointsStore balance={balance} />}
+      {balance !== undefined && <PointsStore earned={points} balance={balance} />}
       <p
         role="status"
         aria-live="polite"

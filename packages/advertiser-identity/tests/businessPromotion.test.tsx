@@ -118,3 +118,10 @@ test("the printed sheet has 12 labels and a menu, each QR pointing to the page a
   expect(print).toHaveBeenCalledOnce();
   expect(capture).toHaveBeenCalledWith("business_promotion_material_created", { business_id: "bolos-01", material: "cardapio", delivery: "print" });
 });
+
+test("the owner sees the earned total beside the available balance (TDM-088 v1)", () => {
+  renderWith(<BusinessPromotionKit business={business} points={30} balance={20} />);
+
+  expect(screen.getByText("Saldo: 20 pontos")).toBeVisible();
+  expect(screen.getByText("Conquistados: 30 pontos")).toBeVisible();
+});

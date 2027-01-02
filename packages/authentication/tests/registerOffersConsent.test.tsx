@@ -5,6 +5,8 @@ import { afterEach, expect, test, vi } from "vitest";
 import { AuthContext, RegisterForm } from "../ui";
 import { authContextFixture, integrationFixture, UI } from "./uiFixture";
 
+const initiallyWanted: (string | null)[] = [];
+
 afterEach(() => vi.unstubAllGlobals());
 
 async function register(grant: () => Promise<boolean>, login = vi.fn(async () => ({ success: true }))) {
@@ -24,7 +26,9 @@ async function register(grant: () => Promise<boolean>, login = vi.fn(async () =>
   );
   await user.type(screen.getByLabelText("Senha"), "safe-fixture-password");
   await user.click(screen.getByRole("checkbox", { name: /Concordo com os/u }));
-  await user.click(await screen.findByRole("checkbox", { name: "Desejo receber comunicações de ofertas e promoções" }));
+  const offers = await screen.findByRole("checkbox", { name: "Desejo receber comunicações de ofertas e promoções" });
+  initiallyWanted.push(offers.getAttribute("aria-checked"));
+  await user.click(offers);
   await user.click(screen.getByRole("button", { name: "Criar conta" }));
   return { onSuccess, user };
 }
@@ -37,6 +41,12 @@ test("tells the new account when its yes to offers was not recorded and points t
   expect(screen.getByRole("button", { name: "Continuar" })).toHaveFocus();
   await user.click(screen.getByRole("button", { name: "Continuar" }));
   expect(onSuccess).toHaveBeenCalledOnce();
+});
+
+test("the offers box starts unchecked at sign-up (TDM-033 v1)", async () => {
+  initiallyWanted.length = 0;
+  await register(async () => true);
+  expect(initiallyWanted).toEqual(["false"]);
 });
 
 test("goes straight on once the yes to offers is recorded", async () => {

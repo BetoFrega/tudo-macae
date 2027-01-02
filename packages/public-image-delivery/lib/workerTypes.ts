@@ -41,7 +41,7 @@ export interface InvalidPublicImageRequestLogEvent {
   cache: "uninspected";
   reason: "invalid_public_image_request";
   result: "rejected";
-  routeTemplate: "/v1/:class/:preset/:width/:key" | "/v1/remaining/:class/:preset/:width/:key";
+  routeTemplate: "/v1/:class/:preset/:width/:key";
   status: 400;
 }
 
@@ -59,7 +59,6 @@ export interface PublicImageWorkerDependencies {
 export type Defer = (promise: Promise<unknown>) => void;
 
 export interface ParsedImageRequest {
-  remaining: boolean;
   imageClass: PublicImageClass;
   preset: PublicImagePreset;
   width: number;

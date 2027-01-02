@@ -78,7 +78,7 @@ describe("new-ad notice", () => {
     expect(await module.quote(owner)).toEqual({ businessId: "bolos", businessTitle: "Bolos da Ana", adId: ad.id, adTitle: "Bolo de pote", price: 10, balance: 20, recipients: 2 });
   });
 
-  test("writes once to each account that agreed, confirmed its address and is not the owner, and charges 10 points", async () => {
+  test("writes once to each account that agreed, confirmed its address and is not the owner, and charges 10 points (TDM-029 v1, TDM-032 v1)", async () => {
     const { module, sent, spends, delivered } = notices({ favoriters: [
       consented("bia"),
       consented("ana"),
@@ -101,7 +101,7 @@ describe("new-ad notice", () => {
     expect(spends.size).toBe(1);
   });
 
-  test("allows one notice per 7 days and says when the next one opens", async () => {
+  test("allows one notice per 7 days and says when the next one opens (TDM-030 v1)", async () => {
     const { module, later } = notices({ earned: 30 });
     await module.send({ ...owner, idempotencyKey: "press-1" });
     later(6 * day);
@@ -110,7 +110,7 @@ describe("new-ad notice", () => {
     expect(await module.send({ ...owner, idempotencyKey: "press-3" })).toMatchObject({ outcome: "sending", balance: 10 });
   });
 
-  test("refuses without charging when the balance is short or nobody would receive it", async () => {
+  test("refuses without charging when the balance is short or nobody would receive it (TDM-056 v1)", async () => {
     expect(await notices({ earned: 0 }).module.send({ ...owner, idempotencyKey: "k" })).toEqual({ outcome: "refused", quote: expect.objectContaining({ refusal: "insufficient-points", balance: 0 }) });
     const empty = notices({ favoriters: [consented("ana")] });
     expect(await empty.module.quote(owner)).toMatchObject({ recipients: 0, refusal: "no-recipients" });
@@ -118,7 +118,7 @@ describe("new-ad notice", () => {
     expect(empty.spends.size).toBe(0);
   });
 
-  test("returns the points only when the mail service refused every message", async () => {
+  test("returns the points only when the mail service refused every message (TDM-057 v1)", async () => {
     const { module, spends, delivered } = notices({ favoriters: [consented("bia")], failing: ["bia@example.test"] });
     expect(await module.send({ ...owner, idempotencyKey: "k" })).toEqual({ outcome: "sending", recipients: 1, balance: 10 });
     expect(await delivered()).toEqual([expect.objectContaining({ accepted: 0, uncertain: 0, refusals: [new Error("refused")] })]);
@@ -162,7 +162,7 @@ describe("new-ad notice", () => {
     expect(released).toEqual([{ businessId: "bolos", spends: 1 }]);
   });
 
-  test("a delivery that never finished holds neither the points nor the week for a new press", async () => {
+  test("a delivery that never finished holds neither the points nor the week for a new press (TDM-069 v1)", async () => {
     const stalled = notices({ stalled: true });
     await stalled.module.send({ ...owner, idempotencyKey: "lost" });
     expect(await stalled.module.quote(owner)).toMatchObject({ balance: 10, refusal: "weekly-limit" });
@@ -171,7 +171,7 @@ describe("new-ad notice", () => {
     expect(stalled.released).toEqual([{ businessId: "bolos", spends: 1 }]);
   });
 
-  test("writes to at most 100 people in one notice, the limit the product owner chose to protect the mail quota", async () => {
+  test("writes to at most 100 people in one notice, the limit the product owner chose to protect the mail quota (TDM-031 v1)", async () => {
     const favoriters = Array.from({ length: offerNoticeRecipientLimit + 1 }, (_, index) => consented(`fan-${index}`));
     const { module, sent, delivered } = notices({ favoriters });
     expect(await module.quote(owner)).toMatchObject({ recipients: 100 });
@@ -186,7 +186,7 @@ describe("new-ad notice", () => {
     await expect(module.quote({ adId: ad.id, ownerId: "bia" })).rejects.toMatchObject({ reason: "not-found" });
   });
 
-  test("refuses an Ad hidden by moderation without saying why, before charging, writing or reading the account database", async () => {
+  test("refuses an Ad hidden by moderation without saying why, before charging, writing or reading the account database (TDM-058 v1)", async () => {
     const { module, sent, spends } = notices({ accountsDown: true });
     expect(await module.quote({ adId: "hidden", ownerId: "ana" })).toMatchObject({ adId: "hidden", refusal: "unavailable" });
     expect(await module.send({ adId: "hidden", ownerId: "ana", idempotencyKey: "k" })).toEqual({ outcome: "refused", quote: expect.objectContaining({ refusal: "unavailable" }) });
@@ -221,7 +221,7 @@ describe("offers consent", () => {
     expect(rows.get("bia")).toEqual({ userId: "bia", granted: true, source: "preferences", changedAt: start, unsubscribeToken: "token-1" });
   });
 
-  test("the e-mail link revokes by token, and an unknown token revokes nothing", async () => {
+  test("the e-mail link revokes by token, and an unknown token revokes nothing (TDM-034 v1)", async () => {
     const { module, rows } = consent();
     await module.change({ userId: "bia", granted: true, source: "signup" });
     expect(await module.revoke({ token: "token-1" })).toEqual({ revoked: true, userId: "bia" });

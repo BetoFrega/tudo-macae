@@ -66,7 +66,7 @@ test("shows revision conflict without losing edits and requires an explicit over
   await user.click(screen.getByRole("button", { name: "Salvar Alterações" }));
   expect(await screen.findByText(/Este negócio foi alterado em outra sessão/)).toBeVisible();
   expect(screen.getByRole("textbox", { name: "Nome do negócio" })).toHaveValue("Oficina renovada");
-  expect(screen.getByRole("link", { name: "Abrir versão atual em outra aba" })).toHaveAttribute("target", "_blank");
+  expect(screen.getByRole("link", { name: "Abrir versão atual em outra aba" })).toHaveAttribute("href", expect.stringMatching(/\/editar\?versao=atual$/u));
   await user.click(screen.getByRole("button", { name: "Salvar minhas alterações sobre a versão atual" }));
   await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(2));
   expect((mocks.update.mock.calls[1][1] as FormData).get("expectedRevision")).toBe("3");

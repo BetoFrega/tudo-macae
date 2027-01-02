@@ -1,9 +1,10 @@
 import type { AdvertiserIdentityType } from "@tudomacae/advertiser-identity/model";
+import { isSyntheticJourneyEmail } from "./humanChallenge";
 import type { WhatsappClaimReviewReason, WhatsappClaimSuspension } from "@tudomacae/advertiser-identity/businessClaimWhatsapp";
 
 /**
  * New Classifieds supply and the claims that lead to it, recorded after each write commits; `actorId` is the account `uid` that acted.
- * `internalActor` marks an admin or editor account: the events carry no person profile, so
+ * `internalActor` marks an admin, editor or production-journey account: the events carry no person profile, so
  * PostHog's internal-user filter can only exclude them through this event property.
  */
 export type OfferEvent = { actorId: string; identityType?: AdvertiserIdentityType; internalActor?: boolean } & (
@@ -80,8 +81,8 @@ export function createOfferEvents(dependencies: {
   };
 }
 
-/** Marks the events of admin and editor accounts, which PostHog's internal-user filter excludes. */
-export function actorOfferEvents(actor: { admin: boolean; editor: boolean } | undefined, record: ((event: OfferEvent) => void) | undefined) {
-  const internal = actor?.admin === true || actor?.editor === true ? { internalActor: true } : {};
+/** Marks the events of internal accounts (admin, editor, production journey), which PostHog's internal-user filter excludes. */
+export function actorOfferEvents(actor: { admin: boolean; editor: boolean; email?: string } | undefined, record: ((event: OfferEvent) => void) | undefined) {
+  const internal = actor?.admin === true || actor?.editor === true || isSyntheticJourneyEmail(actor?.email) ? { internalActor: true } : {};
   return (event: OfferEvent) => record?.({ ...event, ...internal });
 }

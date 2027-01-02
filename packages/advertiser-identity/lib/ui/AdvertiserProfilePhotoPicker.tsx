@@ -45,7 +45,7 @@ export function AdvertiserProfilePhotoPicker({
         </AvatarFallback>
       </Avatar>
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap justify-center gap-2">
         <Button
           type="button"
           variant="outline"

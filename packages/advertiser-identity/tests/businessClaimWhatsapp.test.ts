@@ -55,7 +55,7 @@ function fixture(contacts: string[] = ["(22) 99999-0000"]) {
   };
   return {
     claims, audits, events, notices, elsewhere, pendingClaim, ledger: () => ledger, business: () => business,
-    start: (actor = owner) => claims.start({ businessId, actor }),
+    start: (actor = owner, operationId?: string) => claims.start({ businessId, operationId, actor }),
     view: (actor = owner) => claims.readOwn({ businessId, actor }),
     send: (text: string, sender: string | undefined = "5522999990000") => claims.receive({ text, sender }),
     advance: (milliseconds: number) => { time += milliseconds; },
@@ -82,16 +82,16 @@ describe("confirming with the published WhatsApp", () => {
     expect(page.ledger().claims).toEqual([]);
   });
 
-  test("a message from the published number transfers the page once, with its place in the claim history", async () => {
+  test("a message from the published number transfers the page once, with its place in the claim history (TDM-006 v1, TDM-070 v1)", async () => {
     const page = fixture();
-    const message = messageOf(await page.start());
+    const message = messageOf(await page.start(owner, "start-1"));
 
     expect(await page.send(`${message}\n`)).toBe("confirmed");
     expect(await page.send(message)).toBe("unknown");
 
     expect(page.business()).toMatchObject({ claimable: false, ownerId: "owner" });
     expect(await page.view()).toEqual({ owner: true, claimable: false, numbers: [], request: null });
-    expect(page.ledger()).toMatchObject({ revision: 1, publishedPhones: ["(22) 99999-0000"], claims: [{ claimantId: "owner", status: "approved", evidence: { kind: "whatsapp" } }] });
+    expect(page.ledger()).toMatchObject({ revision: 1, publishedPhones: ["(22) 99999-0000"], claims: [{ claimantId: "owner", operationId: "start-1", status: "approved", evidence: { kind: "whatsapp" } }] });
     expect(page.audits).toEqual([expect.objectContaining({ outcome: "approved", verification: "published_whatsapp_message", actorId: "whatsapp-confirmation" })]);
     expect(page.notices).toEqual([expect.objectContaining({ claimantEmail: owner.email, outcome: "approved" })]);
     expect(page.events).toEqual([{ name: "started", businessId, claimantId: "owner" }, { name: "confirmed", businessId, claimantId: "owner" }]);

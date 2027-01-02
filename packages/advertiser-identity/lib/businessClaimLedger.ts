@@ -13,6 +13,8 @@ export interface BusinessClaimReview {
 export interface BusinessClaim {
   id: string;
   claimantId: string;
+  /** The submission that opened the claim; absent in claims stored without it. */
+  operationId?: string;
   /** The claimant's verified account e-mail when they asked, for the reviewer to compare with public records. */
   claimantEmail: string;
   status: "pending" | "approved" | "rejected";
@@ -196,7 +198,7 @@ const review = z.object({
 export const businessClaimLedgerSchema = z.object({
   revision: z.number().int().nonnegative(),
   claims: z.array(z.object({
-    id: z.string(), claimantId: z.string(), claimantEmail: z.string(), status: z.enum(["pending", "approved", "rejected"]),
+    id: z.string(), claimantId: z.string(), operationId: z.string().optional(), claimantEmail: z.string(), status: z.enum(["pending", "approved", "rejected"]),
     responsibleName: z.string().optional(), evidence: z.discriminatedUnion("kind", [
       z.object({ kind: z.literal("cnpj"), cnpj: z.string() }),
       z.object({ kind: z.literal("photos"), photos: z.array(z.object({ id: z.string(), mimeType: z.enum(businessClaimPhotoTypes) })) }),

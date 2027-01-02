@@ -43,7 +43,7 @@ test("warns while typing, shows every public phone and sends the owner to that p
   expect(within(region).getByText("Telefone (22) 3333-4444")).toBeVisible();
   expect(within(region).getByText("Pizzaria no Centro")).toBeVisible();
   expect(within(region).queryByText("Reparos")).not.toBeInTheDocument();
-  expect(screen.getByRole("status")).toHaveTextContent(`${heading} Confira abaixo do nome: Sol Pizza.`);
+  expect(screen.getByRole("status")).toHaveTextContent(`${heading} Confira: Sol Pizza.`);
 
   await user.click(within(region).getByRole("button", { name: "É o meu, quero assumir: Sol Pizza" }));
   expect(mocks.push).toHaveBeenCalledWith("/negocio/sol/sol-pizza/reivindicar");

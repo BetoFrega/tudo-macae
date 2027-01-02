@@ -105,7 +105,7 @@ describe("referral progress", () => {
     expect([...credits]).toEqual([["ana/valid", 1_000]]);
   });
 
-  test("keeps a referral credited after the referred Business pauses its Ad and drops WhatsApp", async () => {
+  test("keeps a referral credited after the referred Business pauses its Ad and drops WhatsApp (TDM-028 v1)", async () => {
     const referred = [business("valid", { referredBy: "ana" })];
     const ads = ["valid"];
     const { progress } = progressFor(referred, ads);
@@ -136,7 +136,7 @@ describe("referral progress", () => {
     expect([...credits]).toEqual([]);
   });
 
-  test("lowers the balance by the points spent and leaves the earned points that open levels", async () => {
+  test("lowers the balance by the points spent and leaves the earned points that open levels (TDM-055 v1)", async () => {
     const { progress } = progressFor([business("valid", { referredBy: "ana" })], ["valid"], 20);
     expect(await progress.assess([business("ana", { referredBy: "trilhas" })])).toEqual([
       { businessId: "ana", hasWhatsapp: true, hasPublishedAd: false, validReferrals: 1, points: 20, balance: 0 },

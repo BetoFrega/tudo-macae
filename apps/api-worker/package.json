@@ -9,8 +9,8 @@
     "deploy": "node deploy.mjs"
   },
   "dependencies": {
-    "@better-auth/oauth-provider": "1.7.31",
-    "@trpc/server": "^11.36.15",
+    "@better-auth/oauth-provider": "1.7.32",
+    "@trpc/server": "^11.37.2",
     "@tudomacae/ads": "workspace:*",
     "@tudomacae/advertiser-identity": "workspace:*",
     "@tudomacae/authentication": "workspace:*",
@@ -27,15 +27,15 @@
     "@tudomacae/support-inbox": "workspace:*",
     "@tudomacae/text-normalization": "workspace:*",
     "@tudomacae/www-origin-routing": "workspace:*",
-    "better-auth": "1.7.31",
+    "better-auth": "1.7.32",
     "jose": "^6.3.1",
-    "lucide-react": "^1.92.0",
+    "lucide-react": "^1.96.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261217.1",
+    "@cloudflare/workers-types": "^5.20261225.1",
     "typescript": "^6",
     "vitest": "^5.1.2",
-    "wrangler": "^4.176.2"
+    "wrangler": "^4.177.0"
   }
 }

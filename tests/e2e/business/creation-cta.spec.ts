@@ -1,9 +1,9 @@
 import { expect, test } from "../_helpers/fixtures";
 import { click, waitForHydration } from "../_helpers/click";
+import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
 import { pageObject } from "../_helpers/fixtures/POMs/pageObject";
 import { signInVerified } from "../_helpers/auth/helpers/authentication";
 import { createClaimableProfileFixture } from "../_helpers/advertiser-profile/profileFixtures";
-import { expectEnlargedTextFits } from "../_helpers/expectEnlargedTextFits";
 import { deleteProfileFixture } from "../../_helpers/auth/db/deleteFixtureDocuments";
 import { makeRandomString } from "../../_helpers/makeRandomString";
 
@@ -115,6 +115,7 @@ test("visitante encontra cadastro na home e menu e conclui o negócio", async ({
   await expect(pageObject(page).getByRole("link", { name: "Ver negócio", exact: true })).toBeVisible();
   await expect(pageObject(page).getByRole("link", { name: "Meus negócios", exact: true })).toBeVisible();
   await expect(pageObject(page).getByRole("link", { name: "Voltar ao catálogo", exact: true })).toBeVisible();
+  await expectEnlargedTextFits(page, [320, 390]);
   const publicLink = pageObject(page).getByRole("link", { name: "Ver negócio", exact: true });
   await publicLink.focus();
   await expect(publicLink).toBeFocused();
@@ -141,7 +142,7 @@ test("pessoa autenticada cria cadastro parcial e recebe caminhos para completar 
   expect(await catalogCta.evaluate(button => Boolean(button.closest("main > div > aside")))).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await catalogCta.evaluate(button => Boolean(button.compareDocumentPosition(document.querySelector("section[aria-label=\"Resultados\"]")!) & Node.DOCUMENT_POSITION_PRECEDING))).toBe(true);
-  await click(pageObject(page).getByRole("button", { name: "Minha conta", exact: true }).filter({ visible: true }));
+  await click(pageObject(page).getByRole("button", { name: "Minha conta", exact: true }));
   const account = pageObject(page).getByRole("dialog", { name: "Minha Conta", exact: true });
   const registration = account.getByRole("link", { name: "Cadastre seu negócio ou serviço", exact: true });
   await expect(registration).toBeFocused();

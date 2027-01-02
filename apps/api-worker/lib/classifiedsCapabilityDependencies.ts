@@ -1,4 +1,5 @@
 import type { MailDelivery } from "./afterResponse";
+import type { AutomaticBusinessTypes } from "./classifiedsBusinessTypeRequests";
 import type { BusinessClaimMail } from "./businessClaimMail";
 import type { BusinessClaimPhotoStore } from "@tudomacae/advertiser-identity/businessClaim";
 import type { CatalogFlagDecision } from "@tudomacae/advertiser-identity/offeringCatalog";
@@ -40,4 +41,5 @@ export interface ClassifiedsCapabilityDependencies {
   whatsappReceiver?: () => Promise<string | undefined>;
   /** The `content-moderation` release decision; absent keeps new hides and deletion notices closed. */
   moderationReleased?: () => Promise<boolean>;
+  automaticTypes?: AutomaticBusinessTypes | undefined;
 }

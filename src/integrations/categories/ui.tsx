@@ -7,7 +7,7 @@ import { createSubcategory } from "@/features/categories/actions/createSubcatego
 import { updateSubcategory } from "@/features/categories/actions/updateSubcategory";
 import { deleteSubcategory } from "@/features/categories/actions/deleteSubcategory";
 import { deleteCategory } from "@/features/categories/actions/deleteCategory";
-import { seedCategories } from "@/features/categories/actions/seedCategories";
+import { completeCategories, seedCategories } from "@/features/categories/actions/seedCategories";
 
 /** No prefetch: vinext prefetch renders the whole public page and caches its still-empty listings right after an area is created. */
 function PublicPageLink(props: Omit<ComponentProps<typeof Link>, "prefetch">) {
@@ -16,5 +16,5 @@ function PublicPageLink(props: Omit<ComponentProps<typeof Link>, "prefetch">) {
 
 export function CategoryUIComposition({ children }: { children: ReactNode }) {
   const router = useRouter();
-  return <CategoryUIProvider integrations={{ Link: PublicPageLink, refresh: router.refresh, navigate: router.push, createSubcategory, updateSubcategory, deleteSubcategory, deleteCategory, seedCategories }}>{children}</CategoryUIProvider>;
+  return <CategoryUIProvider integrations={{ Link: PublicPageLink, refresh: router.refresh, navigate: router.push, createSubcategory, updateSubcategory, deleteSubcategory, deleteCategory, seedCategories, completeCategories }}>{children}</CategoryUIProvider>;
 }

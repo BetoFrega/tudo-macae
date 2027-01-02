@@ -1,7 +1,7 @@
 import { ImagePlus, Phone, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 import { presentAdText } from "@tudomacae/ads/adText";
-import { businessCanonicalPath, businessMetadataDescription, type ResolvedBusinessActivity } from "@tudomacae/advertiser-identity/businessPresentation";
+import { businessMetadataDescription, businessShareMessage, type ResolvedBusinessActivity } from "@tudomacae/advertiser-identity/businessPresentation";
 import { formatPhoneNumber } from "@tudomacae/advertiser-identity/phonePresentation";
 import { BusinessAdministrationStatus } from "@tudomacae/advertiser-identity/presentation";
 import { WhatsAppIcon } from "@tudomacae/react-primitives/whatsapp-icon";
@@ -21,7 +21,7 @@ function Space({ children, className = "" }: { children: ReactNode; className?: 
   return (
     <p className={`
       rounded-lg border-2 border-dashed border-primary/40 bg-primary/5 p-3
-      text-sm/6 text-foreground
+      text-sm/6 wrap-anywhere text-foreground
       ${className}
     `}
     >
@@ -167,6 +167,7 @@ export function ImprovedPage({ business, activities }: { business: MockedBusines
 
 /** The card WhatsApp builds from the page's own link metadata. */
 export function WhatsAppLink({ business, origin }: { business: MockedBusiness; origin: string }) {
+  const { text, address } = businessShareMessage(business, origin);
   return (
     <>
       <div className="rounded-xl bg-[#efe7dd] p-4">
@@ -190,8 +191,8 @@ export function WhatsAppLink({ business, origin }: { business: MockedBusiness; o
             </div>
           </div>
           <p className="p-2 wrap-anywhere">
-            {`Conheça ${business.title} no Tudo Macaé: `}
-            <span className="text-[#075e9c] underline">{`${origin}${businessCanonicalPath(business)}`}</span>
+            {text}
+            <span className="text-[#075e9c] underline">{address}</span>
           </p>
         </div>
       </div>

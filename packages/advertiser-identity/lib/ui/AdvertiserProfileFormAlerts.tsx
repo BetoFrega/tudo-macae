@@ -3,7 +3,7 @@ import type { RefObject } from "react";
 
 import { useIdentityIntegrations } from "./context";
 
-export type ProfileOperationError = "technical" | "conflict" | "already_created" | "personal_exists";
+export type ProfileOperationError = "technical" | "conflict" | "already_created" | "personal_exists" | "type_request";
 
 interface AdvertiserProfileFormAlertsProps {
   invalidFields: string[];
@@ -47,7 +47,7 @@ export function AdvertiserProfileFormAlerts({
             ? (
                 <>
                   <p>Este negócio foi alterado em outra sessão. Seus dados continuam aqui. Compare a versão atual em outra aba antes de salvar suas alterações sobre ela.</p>
-                  {profileId && <Link className="underline" href={`/minha-conta/perfis/${profileId}/editar`} target="_blank" rel="noopener noreferrer">Abrir versão atual em outra aba</Link>}
+                  {profileId && <Link className="underline" href={`/minha-conta/perfis/${profileId}/editar?versao=atual`} target="_blank" rel="noopener noreferrer">Abrir versão atual em outra aba</Link>}
                 </>
               )
             : operationError === "already_created"
@@ -70,9 +70,13 @@ export function AdvertiserProfileFormAlerts({
                 ? (
                     <p>Sua conta já tem um perfil pessoal. Seus dados continuam aqui; escolha “Um negócio” para criar outro perfil.</p>
                   )
-                : (
-                    <p>Não foi possível salvar agora. Seus dados continuam aqui. Tente salvar novamente.</p>
-                  ))}
+                : operationError === "type_request"
+                  ? (
+                      <p>A página foi salva, mas o pedido de tipo não foi enviado. Salve de novo para enviar ou apague o campo do tipo.</p>
+                    )
+                  : (
+                      <p>Não foi possível salvar agora. Seus dados continuam aqui. Tente salvar novamente.</p>
+                    ))}
         </div>
       )}
     </>

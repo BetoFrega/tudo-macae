@@ -91,6 +91,33 @@ test("a terminal refusal drops the file and its intent so the next upload needs 
   expect(uploadPhoto.mock.calls[1]![2].get("uploadId")).not.toBe(uploadPhoto.mock.calls[0]![2].get("uploadId"));
 });
 
+test("a chosen photo waits for its preview, and removing it meanwhile leaves none", async () => {
+  const readers: { result: string; onloadend: (() => void) | null }[] = [];
+  vi.stubGlobal("FileReader", class {
+    result = "data:image/webp;base64,new";
+    onloadend: (() => void) | null = null;
+    readAsDataURL() {
+      readers.push(this);
+    }
+  });
+  const file = new File(["new"], "new.webp", { type: "image/webp" });
+  vi.mocked(validateImageFile).mockReturnValue({ isValid: true });
+  vi.mocked(processImage).mockResolvedValue(file);
+  const { result } = renderHook(() => useProfilePhoto("https://example.com/original.webp"), { wrapper });
+
+  act(() => void result.current.handlePhotoChange(change(file)));
+  await waitFor(() => expect(readers).toHaveLength(1));
+  expect(result.current).toMatchObject({ photoFile: null, preparingPhoto: true });
+  await act(async () => readers[0]!.onloadend!());
+  expect(result.current).toMatchObject({ photoFile: file, photoPreview: "data:image/webp;base64,new", preparingPhoto: false });
+
+  act(() => void result.current.handlePhotoChange(change(file)));
+  await waitFor(() => expect(readers).toHaveLength(2));
+  act(() => result.current.removePhoto());
+  await act(async () => readers[1]!.onloadend!());
+  expect(result.current).toMatchObject({ photoFile: null, preparingPhoto: false });
+});
+
 function wrapper({ children }: { children: React.ReactNode }) {
   const integrations: IdentityIntegrations = {
     Link: props => <a {...props} />, Image: props => <span role="img" aria-label={props.alt} />,

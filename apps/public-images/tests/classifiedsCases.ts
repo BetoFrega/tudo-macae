@@ -31,16 +31,16 @@ export function registerClassifiedsCases(): void {
     finally { await runtime.dispose(); }
   });
 
-  test("production serves the historical Profile alias from the Classifieds origin", async () => {
+  test("production serves a Profile photo from the Classifieds origin", async () => {
     const outbound: string[] = [];
     const runtime = startProductionRuntime(classifiedsOrigin, (request) => {
       outbound.push(request.url);
       return image();
     }, []);
     try {
-      const response = await runtime.dispatchFetch("https://images.tudomacae.com.br/v1/remaining/profile/avatar/128/profile-photos%2Fp-1%2Falias.webp");
+      const response = await runtime.dispatchFetch("https://images.tudomacae.com.br/v1/profile/avatar/128/profile-photos%2Fp-1%2Favatar.webp");
       expect(response.status).toBe(200);
-      expect(outbound.map(url => new URL(url).pathname)).toEqual(["/api/classifieds/photos/public/profile-photos%2Fp-1%2Falias.webp"]);
+      expect(outbound.map(url => new URL(url).pathname)).toEqual(["/api/classifieds/photos/public/profile-photos%2Fp-1%2Favatar.webp"]);
       expect(new URL(outbound[0]!).origin).toBe(classifiedsOrigin);
     }
     finally { await runtime.dispose(); }
@@ -49,7 +49,6 @@ export function registerClassifiedsCases(): void {
   test.each([
     ["Ad", "/v1/ad/card/750/ad-images%2Fad-1%2Fphoto.webp", "/v1/ad/:preset/:width/:key"],
     ["Profile", "/v1/profile/avatar/128/profile-photos%2Fp-1%2Fphoto.webp", "/v1/profile/:preset/:width/:key"],
-    ["historical Profile", "/v1/remaining/profile/avatar/128/profile-photos%2Fp-1%2Fphoto.webp", "/v1/profile/:preset/:width/:key"],
   ].flatMap(([name, path, route]) => ["production", "qualification"].map(environment => [name, path, route, environment] as const)))
   ("%s photos fail closed without a Classifieds origin in %s", async (_name, path, route, environment) => {
     const outbound: string[] = [];

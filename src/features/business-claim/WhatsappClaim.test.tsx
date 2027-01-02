@@ -93,7 +93,7 @@ test.each([
   await userEvent.click(screen.getByRole("button", { name: "Confirmar pelo WhatsApp" }));
 
   expect(await screen.findByRole("heading", { name: heading })).toBeVisible();
-  expect(start).toHaveBeenCalledWith("cafe", "ana");
+  expect(start).toHaveBeenCalledWith("cafe", "ana", expect.any(String));
   expect(screen.queryByRole("textbox")).toBeNull();
 });
 
@@ -200,7 +200,7 @@ test("a page that someone else took says so and asks for no proof", async () => 
 
   fireEvent(document, new Event("visibilitychange"));
 
-  expect(await screen.findByRole("heading", { name: "Esta página não pode mais ser assumida por aqui" })).toHaveFocus();
+  await waitFor(() => expect(screen.getByRole("heading", { name: "Esta página não pode mais ser assumida por aqui" })).toHaveFocus());
   expect(screen.queryByRole("form")).toBeNull();
 });
 

@@ -8,3 +8,6 @@ export type { AdvertiserProfileSharedValues } from "./lib/ui/AdvertiserProfileSh
 export { IdentityTypeChoiceField, useIdentityTypeChoice } from "./lib/ui/IdentityTypeField";
 export { BusinessPromotionKit } from "./lib/ui/BusinessPromotionKit";
 export { BusinessPrintMaterials } from "./lib/ui/BusinessPrintMaterials";
+export { ExistingBusinessNotice } from "./lib/ui/ExistingBusinessNotice";
+export { useExistingBusinessCheck } from "./lib/ui/useExistingBusinessCheck";
+export { TypeRequestField, type RequestBusinessType } from "./lib/ui/TypeRequestField";

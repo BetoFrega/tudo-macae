@@ -8,6 +8,7 @@ import {
 describe("business analytics privacy", () => {
   test("does not accept an arbitrary URL value as a source", () => {
     expect(normalizeBusinessAnalyticsSource("home")).toBe("home");
+    expect(normalizeBusinessAnalyticsSource("site_search")).toBe("site_search");
     expect(normalizeBusinessAnalyticsSource("telefone=22999999999")).toBe("direct");
   });
   test("records opening and contact without descriptive or contact content", () => {

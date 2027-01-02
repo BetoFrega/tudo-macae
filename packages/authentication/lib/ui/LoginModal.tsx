@@ -91,8 +91,9 @@ export function LoginModal({ isOpen, onClose, onSuccess, purpose, returnFocusTo 
   return (
     <Dialog open={isOpen} onOpenChange={open => !open && onClose()}>
       <DialogContent
+        // Enlarged text breaks inside the one column, and a form taller than the screen scrolls inside the dialog.
         className="
-          max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] overflow-y-auto
+          max-h-[calc(100dvh-2rem)] grid-cols-1 overflow-y-auto wrap-anywhere
           sm:max-w-[425px]
         "
         onCloseAutoFocus={(event) => {

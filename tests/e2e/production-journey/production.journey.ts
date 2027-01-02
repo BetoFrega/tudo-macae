@@ -95,10 +95,12 @@ test("visitante busca um negócio e encontra o contato", async ({ page }) => {
   const search = page.getByRole("searchbox").filter({ visible: true }).first();
   await search.fill("pizzaria");
   await search.press("Enter");
-  const result = page.locator("main [aria-labelledby='site-search-results-title'] a[href^='/negocio/']").filter({ visible: true }).first();
   const started = Date.now();
-  await expect(result).toBeVisible({ timeout: 30_000 });
+  // The home shows Businesses before any search, so only the heading says these are the search results.
+  await expect(page.getByRole("heading", { name: /negócios? para “pizzaria”/u })).toBeVisible({ timeout: 30_000 });
   test.info().annotations.push({ type: "busca (ms)", description: String(Date.now() - started) });
+  const result = page.locator("main [data-mural-plate] a[href^='/negocio/']").filter({ visible: true }).first();
+  await expect(result).toBeVisible();
   await shot(page, "visitante-02-resultados");
   await click(result);
   await expect(page).toHaveURL(/\/negocio\//u);
@@ -180,43 +182,61 @@ test("pessoa com a conta confirmada publica um Anúncio", async ({ page }) => {
   await shot(page, "anuncio-03-publicado");
 });
 
-test("convidado abre o convite, cadastra o negócio e cria a arte para story", async ({ page }) => {
+test("convidado abre o convite, publica o negócio pela prévia e cria a arte para story", async ({ page }) => {
   await isolate(page);
   await stubTurnstile(page);
   const referrer = await seededBusiness();
   await page.goto(`/negocios?indicacao=${referrer.id}&utm_source=whatsapp&utm_medium=indicacao&utm_campaign=convite-negocio`);
   await shot(page, "convite-01-chegada");
+  // Words only this run writes, to see that nothing leaves the device before the person publishes.
+  const marker = `zqx${run.replaceAll("-", "")}`;
+  const businessName = `Teste Convite ${run} ${marker} (não é um negócio real)`;
+  const sent: string[] = [];
+  page.on("request", request => sent.push(`${decodeURIComponent(request.url())} ${request.postData() ?? ""}`));
   await click(await waitForHydration(page.getByRole("banner").getByRole("button", { name: "Cadastrar negócio ou serviço", exact: true }).filter({ visible: true })));
+
+  const name = page.getByLabel("Qual é o nome do seu negócio, ou o seu?");
+  await waitForHydration(name);
+  await name.fill(businessName);
+  await name.press("Enter");
+  const whatsapp = page.getByLabel("Qual é o seu WhatsApp?");
+  await whatsapp.fill("2200000000");
+  await whatsapp.press("Enter");
+  await page.getByLabel("O que você vende ou faz?").fill(`Faço bolo por encomenda. Teste automático ${marker}, não é um negócio real.`);
+  await click(page.getByRole("button", { name: "Continuar", exact: true }));
+  await click(page.getByRole("button", { name: "Pular", exact: true }));
+  await expect(page.getByRole("heading", { name: "Esta é a sua página", exact: true })).toBeVisible();
+  await shot(page, "convite-02-pagina-pronta");
+  await click(page.getByRole("button", { name: "Gostei, quero publicar grátis" }));
+  await click(page.getByRole("button", { name: "Criar a conta ou entrar" }));
+
   const dialog = page.getByRole("dialog");
   await waitForHydration(dialog.getByRole("textbox", { name: "E-mail" }));
   await dialog.getByRole("textbox", { name: "E-mail" }).fill(invitedEmail);
   await dialog.getByRole("textbox", { name: "Senha" }).fill(password);
   await dialog.getByRole("checkbox").check();
-  await shot(page, "convite-02-criar-conta");
+  await shot(page, "convite-03-criar-conta");
   await click(dialog.getByRole("button", { name: "Criar conta", exact: true }));
 
-  const name = page.getByLabel("Nome do negócio", { exact: true }).filter({ visible: true });
-  await expect(name).toBeVisible();
-  await waitForHydration(name);
-  const businessName = `Teste Convite ${run} (não é um negócio real)`;
-  await name.fill(businessName);
-  await page.getByRole("textbox", { name: "Número de contato 1" }).filter({ visible: true }).fill("2200000000");
-  await page.getByLabel("Categoria da área de atuação", { exact: true }).filter({ visible: true }).selectOption({ label: "Serviços" });
-  await page.getByLabel("Subcategoria da área de atuação", { exact: true }).filter({ visible: true }).selectOption({ label: "Consultoria empresarial" });
-  await click(page.getByRole("button", { name: "Adicionar área", exact: true }).filter({ visible: true }));
-  await shot(page, "convite-03-cadastro-preenchido");
-  await click(page.getByRole("button", { name: "Criar negócio", exact: true }).filter({ visible: true }));
+  const suggestion = page.getByRole("radio", { name: "Doces" });
+  await waitForHydration(suggestion);
+  await expect(suggestion).not.toBeChecked();
+  await shot(page, "convite-04-tipo-sugerido");
+  expect(sent.filter(request => request.includes(marker))).toEqual([]);
+  await suggestion.check();
+  await click(page.getByRole("button", { name: "Publicar minha página" }));
 
-  await expect(page).toHaveURL(/\/minha-conta\/perfis\/[^/]+\/concluido$/u);
+  await expect(page).toHaveURL(/\/minha-conta\/perfis\/[^/]+\/concluido\?origem=previa$/u);
+  await expect(page.getByRole("heading", { name: "Sua página está no ar" }).filter({ visible: true })).toBeVisible();
   // Only the invite's cookie, read when the Business is created, gives the welcome points that open the art.
   const progress = page.getByRole("region", { name: `Próximos passos de ${businessName}` }).filter({ visible: true });
   await expect(progress.getByText("10 pontos", { exact: true })).toBeVisible();
-  await shot(page, "convite-04-pontos");
+  await shot(page, "convite-05-pontos");
   const kit = page.getByRole("region", { name: `Divulgação de ${businessName}` }).filter({ visible: true });
   await kit.scrollIntoViewIfNeeded();
   const download = page.waitForEvent("download");
   await click(kit.getByRole("button", { name: "Criar arte para story" }));
-  await (await download).saveAs(test.info().outputPath("convite-05-arte-para-story.png"));
+  await (await download).saveAs(test.info().outputPath("convite-06-arte-para-story.png"));
   await expect(kit.getByRole("status")).toContainText("Arte pronta");
-  await shot(page, "convite-06-arte-pronta");
+  await shot(page, "convite-07-arte-pronta");
 });

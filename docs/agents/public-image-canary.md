@@ -17,8 +17,7 @@ Every [production delivery](production-delivery.md) publishes the Worker and pro
 the closed route and the read from the API Worker. The delivery keeps the attached
 Worker route, so attaching or removing it is a separate, explicit operation.
 
-Anúncio and Perfil de anunciante requests, including the historical
-`/v1/remaining/profile/...` alias, read the negotiated variant from the Classifieds
+Anúncio and Perfil de anunciante requests read the negotiated variant from the Classifieds
 Worker at `CLASSIFIEDS_ORIGIN` + `/api/classifieds/photos/public/<key>?w=<width>&format=<format>`.
 The production Wrangler environment sets `CLASSIFIEDS_ORIGIN` to the API Worker that
 the web Worker reads. Hosted Images produces the variant, so the Worker

@@ -1,17 +1,15 @@
-import { afterResponse, type MailDelivery, type WaitUntil } from "./afterResponse";
+import { afterResponse } from "./afterResponse";
 import { createAdministrativeHistory, type HistoryAccount, type HistorySource } from "@tudomacae/advertiser-identity/administrativeHistory";
 import { deleteAdvertiserIdentitySchema, type createAdvertiserIdentityDeletion } from "@tudomacae/advertiser-identity/identityDeletion";
 import { z } from "zod";
 import { createModeration, ModerationError, moderationTargetSchema, type ModerationNotice, type ModerationTargetInput } from "@tudomacae/advertiser-identity/moderation";
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import type { ClassifiedsReadOperation, ClassifiedsWriteOperation } from "@tudomacae/classifieds-client/protocol";
-import type { BusinessClaimMail } from "./businessClaimMail";
 import type { ClassifiedsActor } from "./classifiedsCapabilities";
 import { recordNoticeFailures } from "./db/classifiedsAdministratorDigest";
 import { createClassifiedsHistorySource, createClassifiedsModerationStore, deletionHistoryId, isNoticeWithheld, markNoticesFailed, photoPurgeStart, publicPhotoPathsOf, setPhotoPurge } from "./db/classifiedsModeration";
-import { isSyntheticJourneyEmail } from "./humanChallenge";
 import { moderationMails } from "./moderationMail";
-import { noticeCause } from "./noticeCause";
+import { createNoticeDelivery, operationWarning, type NoticeDeliveryDependencies } from "./noticeDelivery";
 
 /** What moderation needs from the accounts database: whom to write to, whom to name, and the role changes it keeps. */
 export interface ModerationAccounts {
@@ -19,21 +17,16 @@ export interface ModerationAccounts {
   roleChanges: HistorySource;
 }
 export type PurgeCachedPhotos = (paths: string[]) => Promise<string[]>;
-type ModerationDependencies = {
-  /** Keeps the invocation alive for work that ends after the response; absent, the response waits. */
-  waitUntil?: WaitUntil | undefined;
+type ModerationDependencies = NoticeDeliveryDependencies & {
   purgeCachedPhotos?: PurgeCachedPhotos | undefined;
-  persistence: ClassifiedsPersistence; now(): number; correlationId: string; environment?: string | undefined; release?: string | undefined;
-  sendMail?: ((mail: BusinessClaimMail, delivery?: MailDelivery) => Promise<void>) | undefined; publicOrigin?: string | undefined;
+  persistence: ClassifiedsPersistence; now(): number;
   administratorEmails?: (() => Promise<string[]>) | undefined; moderationReleased?: (() => Promise<boolean>) | undefined; moderationAccounts?: ModerationAccounts | undefined;
 };
-
-const moderationWarning = (dependencies: ModerationDependencies) => (event: string, details: Record<string, unknown>) => console.warn(JSON.stringify({ severity: "WARNING", event, service: "api-worker", environment: dependencies.environment ?? "unknown", release: dependencies.release ?? "unknown", correlationId: dependencies.correlationId, outcome: "failed", ...details }));
 
 /** The origin already refuses the photos of hidden content; this clears what the CDN still holds. A failure is reported and kept on the hide, which already carries the pending purge. */
 async function purgeHiddenPhotos(dependencies: ModerationDependencies, target: ModerationTargetInput) {
   const { persistence, now, purgeCachedPhotos = async () => [] } = dependencies;
-  const warn = (event: string, causeCode: string) => moderationWarning(dependencies)(event, { targetKind: target.kind, targetId: target.id, causeCode });
+  const warn = (event: string, causeCode: string) => operationWarning(dependencies)(event, { targetKind: target.kind, targetId: target.id, causeCode });
   const causeOf = (error: unknown) => error instanceof Error ? error.name : "unknown";
   try {
     const startedAt = await photoPurgeStart(persistence, target);
@@ -47,46 +40,29 @@ async function purgeHiddenPhotos(dependencies: ModerationDependencies, target: M
   }
 }
 
-/** The decision already committed; a failed notice is reported, kept for the daily digest and marked in the history, never retried by repeating the decision. */
+/** A failed notice also goes to the daily digest and is marked in the history. */
 export function createModerationNotifier(dependencies: ModerationDependencies) {
-  const administratorEmails = async () => await dependencies.administratorEmails?.() ?? [];
-  async function recipients(notice: ModerationNotice) {
-    if (notice.audience === "administrators") return await administratorEmails();
-    const owner = (await dependencies.moderationAccounts?.find([notice.ownerId]))?.get(notice.ownerId);
-    if (!owner?.email) throw Object.assign(new Error("Owner has no reachable address"), { name: "OwnerUnreachable" });
-    return [owner.email];
-  }
-  const warn = moderationWarning(dependencies);
-  async function record(notices: ModerationNotice[]) {
-    const at = dependencies.now();
-    try {
-      await recordNoticeFailures(dependencies.persistence, notices.map(({ kind, title, audience }) => ({ moderated: { kind, title }, audience, at })), () => crypto.randomUUID());
-      await markNoticesFailed(dependencies.persistence, notices.flatMap(({ auditId }) => auditId ? [auditId] : []));
-    }
-    catch (error) {
-      warn("moderation_notice_failure_unrecorded", { causeCode: error instanceof Error ? error.name : "unknown" });
-    }
-  }
-  /** Resolves with what went wrong, one error per undelivered message. */
-  async function deliver(notice: ModerationNotice, sendMail: (mail: BusinessClaimMail, delivery?: MailDelivery) => Promise<void>, publicOrigin: string): Promise<unknown[]> {
-    try {
-      const mails = moderationMails(notice, publicOrigin, (await recipients(notice)).filter(email => !isSyntheticJourneyEmail(email)));
-      return (await Promise.allSettled(mails.map(mail => sendMail(mail, { afterResponse: dependencies.waitUntil !== undefined })))).flatMap(result => result.status === "rejected" ? [result.reason as unknown] : []);
-    }
-    catch (error) {
-      return [error];
-    }
-  }
-  async function deliverAll(notices: ModerationNotice[]) {
-    const { sendMail, publicOrigin } = dependencies;
-    if (!sendMail || !publicOrigin) return;
-    const failures = await Promise.all(notices.map(notice => deliver(notice, sendMail, publicOrigin)));
-    const errors = failures.flat();
-    if (errors.length === 0) return;
-    warn("moderation_notice_failed", { count: errors.length, causeCode: noticeCause(errors) });
-    await record(notices.filter((_, index) => failures[index]!.length > 0));
-  }
-  return (notices: ModerationNotice[]) => afterResponse(dependencies.waitUntil, deliverAll(notices));
+  const { persistence, now } = dependencies;
+  return createNoticeDelivery<ModerationNotice>(dependencies, {
+    event: "moderation_notice",
+    mails: moderationMails,
+    recipients(notices) {
+      const owners = [...new Set(notices.flatMap(notice => notice.audience === "administrators" ? [] : [notice.ownerId]))];
+      const administrators = notices.some(({ audience }) => audience === "administrators") ? dependencies.administratorEmails?.() : undefined;
+      const found = owners.length > 0 ? dependencies.moderationAccounts?.find(owners) : undefined;
+      return async (notice) => {
+        if (notice.audience === "administrators") return await administrators ?? [];
+        const email = (await found)?.get(notice.ownerId)?.email;
+        if (!email) throw Object.assign(new Error("Owner has no reachable address"), { name: "OwnerUnreachable" });
+        return [email];
+      };
+    },
+    async record(notices) {
+      const at = now();
+      await recordNoticeFailures(persistence, notices.map(({ kind, title, audience }) => ({ moderated: { kind, title }, audience, at })), () => crypto.randomUUID());
+      await markNoticesFailed(persistence, notices.flatMap(({ auditId }) => auditId ? [auditId] : []));
+    },
+  });
 }
 
 const { id, reason, confirmedTitle, idempotencyKey } = deleteAdvertiserIdentitySchema.shape;
@@ -121,6 +97,7 @@ export function createClassifiedsModeration(dependencies: ModerationDependencies
     accounts: async ids => moderationAccounts?.find(ids) ?? new Map<string, HistoryAccount>(),
   });
   return {
+    hide: moderation.hide,
     /** The caller has already required an administrator. */
     async read(operation: ClassifiedsReadOperation, input: unknown) {
       if (operation === "moderation.history") return history.read(input);

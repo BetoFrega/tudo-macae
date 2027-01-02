@@ -1,6 +1,7 @@
 import { moderationHideSchema } from "@tudomacae/advertiser-identity/moderation";
 import { z } from "zod";
 import type { ClassifiedsPersistence, Json, RecordQuery, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
+import { persistenceLimits } from "@tudomacae/classifieds-persistence/records";
 import type { AdvertiserProfileData } from "@tudomacae/advertiser-identity/model";
 
 export class StoredClassifiedsDataError extends Error {
@@ -36,21 +37,21 @@ export function profileData(record: StoredRecord, photoUrl?: (path: string) => s
   const value = parseStored(profileSchema, { ...record.body, id: record.id });
   return {
     ...value, updatedAt: value.updatedAt ?? value.createdAt,
-    ...(value.photoPath && photoUrl ? { photoURL: photoUrl(value.photoPath) } : {}),
+    ...(value.photoPath && photoUrl && !(record.body.withheldPhotos as string[] | undefined)?.includes(value.photoPath) ? { photoURL: photoUrl(value.photoPath) } : {}),
   };
 }
 
 /** Pages share one epoch, filtered queries included. */
-export async function allRecords(store: Pick<ClassifiedsPersistence | Transaction, "page">, query: RecordQuery, expectedVersion?: number) {
+export async function allRecords(store: Pick<ClassifiedsPersistence | Transaction, "page">, query: RecordQuery, expectedVersion?: number, most = Infinity) {
   const items: StoredRecord[] = [];
   let version = expectedVersion;
   let after: string | undefined;
   do {
-    const page = await store.page({ ...query, ...(after ? { after } : {}) }, version);
+    const page = await store.page({ ...query, ...(most < Infinity ? { limit: Math.min(persistenceLimits.pageItems, most - items.length) } : {}), ...(after ? { after } : {}) }, version);
     version ??= page.version;
     items.push(...page.items);
     after = page.next;
-  } while (after);
+  } while (after && items.length < most);
   return { items, version: version! };
 }
 

@@ -17,6 +17,7 @@ import {
 import { createTestLogSink } from "../../../bin/testLogBudget.ts";
 import { appPort, appUrl } from "../../../bin/appPorts.ts";
 import { spawnProcessGroup } from "../../../bin/processGroup.ts";
+import { setLocalFlag, stackFlags } from "../_helpers/flagship.ts";
 import { startSiteSearchFake } from "./siteSearchFake.ts";
 import { prepareTestLfsAssets } from "../../../bin/testLfsAssets.ts";
 
@@ -206,6 +207,13 @@ try {
   );
   if (!stopping) {
     writeFileSync(E2E_RENDERER_PATH, vinext ? "vinext" : "next");
+    if (vinext) {
+      // A signalled stack can end without reaching the `finally` below.
+      process.once("exit", () => {
+        for (const flag of stackFlags) setLocalFlag(flag, "off");
+      });
+      for (const flag of stackFlags) setLocalFlag(flag, "on");
+    }
     console.log(
       `\napp  ${appUrl()}  (bundle construído)\n`
       + `logs ${E2E_BUILD_LOG_PATH}, ${E2E_SERVER_LOG_PATH}\n`,

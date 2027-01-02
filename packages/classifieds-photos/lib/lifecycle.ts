@@ -37,7 +37,7 @@ function linkUpload(tx: PhotoTransaction, owner: PhotoOwner, record: PhotoRecord
   return result;
 }
 function publiclyVisible(owner: PhotoOwner | null, record: PhotoRecord, path: string) {
-  return !owner?.hidden && published(owner, record, path);
+  return !owner?.hidden && !owner?.withheld?.includes(path) && published(owner, record, path);
 }
 function published(owner: PhotoOwner | null, record: PhotoRecord, path: string) {
   if (record.ownerKind !== "ad") return true;
@@ -202,7 +202,8 @@ export function buildPhotoLifecycle(d: PhotoDependencies) {
       const owner = await tx.owner(record.ownerKind, record.ownerId);
       if (owner && record.status === "reserved" && record.expiresAt > d.now()) return "reserved" as const;
       if (linked(owner, record)) return "linked" as const;
-      if (record.status !== "retired") queueRetirement(tx, record, now);
+      // A photo already on its way out keeps its own retry time, which a preserved one counts in days.
+      if (record.status !== "retired" && record.status !== "retiring") queueRetirement(tx, record, now);
       return "scheduled" as const;
     });
   }

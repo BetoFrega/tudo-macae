@@ -7,10 +7,10 @@ const AnnounceDecision = createContext<(message: string) => void>(() => {});
 export const useAnnounceDecision = () => useContext(AnnounceDecision);
 
 /**
- * Holds the confirmation of the last decision above the queue. A decided request leaves the queue with its form,
+ * Holds the confirmation of the last decision above the queue. A decided item leaves the queue with its form,
  * so a message or focus kept inside the form would disappear with it.
  */
-export function BusinessClaimDecisions({ children }: { children: React.ReactNode }) {
+export function QueueDecisions({ children }: { children: React.ReactNode }) {
   const [decision, setDecision] = useState<{ message: string }>();
   const confirmation = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
@@ -22,7 +22,10 @@ export function BusinessClaimDecisions({ children }: { children: React.ReactNode
         <p
           ref={confirmation}
           tabIndex={-1}
-          className="rounded-lg border border-border bg-muted p-4 font-medium"
+          className="
+            rounded-lg border border-border bg-muted p-4 font-medium
+            wrap-anywhere
+          "
         >
           {decision.message}
         </p>

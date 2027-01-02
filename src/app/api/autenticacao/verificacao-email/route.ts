@@ -10,6 +10,7 @@ export async function GET(request: Request) {
       publication: params.get("publication") ?? undefined,
       ad: params.get("ad") ?? undefined,
       claim: params.get("claim") ?? undefined,
+      report: params.get("report") ?? undefined,
     }), { headers });
   }
   catch (error) {

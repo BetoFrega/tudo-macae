@@ -9,12 +9,13 @@ import { createClassifiedsWhatsappClaims } from "./classifiedsWhatsappClaims";
 import { unsubscribeFromBusinessInvitations } from "./db/classifiedsBusinessInvitations";
 import { createBusinessClaimNotifier } from "./businessClaimNotifier";
 import { createClassifiedsModeration, createModerationNotifier, notifyingIdentityDeletion } from "./classifiedsModeration";
+import { createClassifiedsContentReports } from "./classifiedsContentReports";
 import { withoutWithheldModeration } from "@tudomacae/advertiser-identity/moderation";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createClassifiedsAds } from "./classifiedsAds";
-import { decidedOnce } from "./flagRelease";
 import { actorOfferEvents } from "./offerEvents";
+import { decidedOnce } from "./flagRelease";
 import supportedIcons from "./supportedIcons.json";
 import { slugify } from "@tudomacae/text-normalization/slugify";
 import { createCategoryManagement } from "@tudomacae/categories/categoryManagement";
@@ -32,23 +33,16 @@ import { activityAreaActive } from "./db/classifiedsSupport";
 import { createClassifiedsBusinessCatalogStore, readBusinessCatalogSnapshot } from "./db/classifiedsBusinessCatalog";
 import { createClassifiedsBusinessReferrals } from "./db/classifiedsBusinessReferrals";
 import { createClassifiedsFavorites } from "./classifiedsFavorites";
+import { area, businessByName, businessList, businessPreview, ownedIds, reference } from "./classifiedsReadInputs";
 import { createClassifiedsOfferNotices } from "./classifiedsOfferNotices";
 import { createReferralCrediting } from "./classifiedsReferralCredits";
 import type { ClassifiedsCapabilityDependencies } from "./classifiedsCapabilityDependencies";
 import { createClassifiedsBusinessTypeRequests } from "./classifiedsBusinessTypeRequests";
+import { sha256 } from "./sha256";
 
 /** `mcp` marks an administrator acting through the OAuth-protected MCP endpoint. */
 export type ClassifiedsChannel = "administration" | "mcp";
 export type ClassifiedsActor = { uid: string; admin: boolean; editor: boolean; email?: string; emailVerified?: boolean; channel: ClassifiedsChannel };
-const reference = z.object({ id: z.string().min(1) });
-const area = z.object({ categoryId: z.string().min(1), subcategoryId: z.string().min(1), civilDate: z.string().optional() });
-const businessList = z.object({
-  namePrefix: z.string().max(100).optional(), categoryId: z.string().min(1).optional(), cursor: z.string().max(4096).optional(), limit: z.number().int().optional(),
-  activityArea: z.object({ categoryId: z.string().min(1), subcategoryId: z.string().min(1) }).optional(),
-});
-const businessByName = z.object({ name: z.string().max(100) });
-const businessPreview = z.object({ categoryId: z.string(), civilDate: z.string() });
-const ownedIds = z.object({ ids: z.array(z.string().min(1).max(128)).max(100) });
 const fields = z.record(z.string(), z.unknown());
 const icons = new Set(supportedIcons);
 
@@ -62,7 +56,7 @@ export function createClassifiedsCapabilities(dependencies: ClassifiedsCapabilit
   const moderationReleased = decidedOnce(dependencies.moderationReleased);
   const notifyModeration = createModerationNotifier({ ...dependencies, now });
   const moderation = createClassifiedsModeration({ ...dependencies, moderationReleased, now, notify: notifyModeration });
-  const digest = (value: string) => createHash("sha256").update(value).digest("hex");
+  const contentReports = createClassifiedsContentReports({ ...dependencies, moderationReleased, now, notifyOwner: notifyModeration });
   const taxonomy = createClassifiedsCategoryStores({ persistence, actorId: actor?.uid ?? "", now, newId });
   const management = createCategoryManagement({ store: taxonomy.management, slugify, isSupportedIcon: name => icons.has(name) });
   const catalog = createCategoryCatalog(taxonomy.catalog);
@@ -74,7 +68,7 @@ export function createClassifiedsCapabilities(dependencies: ClassifiedsCapabilit
   const profiles = createAdvertiserProfiles({
     store: createClassifiedsProfileStore({ persistence, actorId: actor?.uid ?? "", admin: actor?.admin === true, now, newId, photoUrl: dependencies.photoUrl }),
     activityAreaCatalog: { isActive: value => activityAreaActive(persistence, value) },
-    now, digest, recordIdentityCreated,
+    now, digest: sha256, recordIdentityCreated,
     referralIgnored: ({ reason }) => console.info(JSON.stringify({ event: "business_referral_ignored", service: "api-worker", environment: dependencies.environment ?? "qualification", release: dependencies.release ?? "unknown", outcome: "ignored", correlationId: dependencies.correlationId, reason })),
   });
   const ads = createClassifiedsAds({ ...dependencies, moderationReleased, now, newId, recordOfferEvent, notifyModeration, recordIdentityCreated, referrerOf: profiles.referrerOf });
@@ -83,7 +77,7 @@ export function createClassifiedsCapabilities(dependencies: ClassifiedsCapabilit
   const favorites = createClassifiedsFavorites({ persistence, database: dependencies.database, photoUrl: dependencies.photoUrl, now, released: dependencies.referralProgramReleased });
   const typeRequests = createClassifiedsBusinessTypeRequests({ ...dependencies, now, newId, authenticated, administrator, catalog, management, answers: taxonomy.answers });
   const identityDeletion = createAdvertiserIdentityDeletion({
-    store: createClassifiedsIdentityDeletionStore({ persistence, now, noticesReleased: moderationReleased }), digest, ownsImagePath: isAdImagePath, now,
+    store: createClassifiedsIdentityDeletionStore({ persistence, now, noticesReleased: moderationReleased }), digest: sha256, ownsImagePath: isAdImagePath, now,
     reportImageCleanupSkipped: value => console.info(JSON.stringify({ event: "identity_deletion_shared_images_preserved", service: "api-worker", environment: dependencies.environment ?? "qualification", release: dependencies.release ?? "unknown", outcome: "preserved", correlationId: value.correlationId, count: value.count })),
   });
   const identityTrash = createClassifiedsIdentityTrashOperations({ persistence, now, titular: () => authenticated().uid, profiles });
@@ -100,7 +94,7 @@ export function createClassifiedsCapabilities(dependencies: ClassifiedsCapabilit
       warn: (event, details) => console.warn(JSON.stringify({ severity: "WARNING", event, service: "api-worker", environment: dependencies.environment ?? "unknown", release: dependencies.release ?? "unknown", correlationId: dependencies.correlationId, outcome: "failed", ...details })) }) });
   const subcategories = createSubcategoryLifecycle({ subcategories: taxonomy.subcategories, activityAreas: { removeAll: profiles.removeActivityArea } });
   const categories = createCategoryLifecycle({ categories: taxonomy.categories, subcategories });
-  const administration = createClassifiedsProfileAdministration({ persistence, now, newId, digest, photoUrl: dependencies.photoUrl, administrator, adminInput });
+  const administration = createClassifiedsProfileAdministration({ persistence, now, newId, digest: sha256, photoUrl: dependencies.photoUrl, administrator, adminInput });
   function authenticated() {
     if (!actor) throw new AdvertiserProfileAccessError("forbidden");
     return actor;
@@ -133,7 +127,6 @@ export function createClassifiedsCapabilities(dependencies: ClassifiedsCapabilit
       release: dependencies.release ?? "unknown", outcome: "failed", correlationId: dependencies.correlationId, error: error instanceof Error ? error.name : "unknown",
     })),
   });
-  const isPointsStoreOperation = (operation: string) => operation.startsWith("offerNotices.") || operation.startsWith("offersConsent.");
   const readHandlers: Partial<Record<ClassifiedsReadOperation, (input: unknown) => unknown>> = {
     "offerNotices.quote": input => offerNotices.read("offerNotices.quote", input, authenticated),
     "offersConsent.mine": input => offerNotices.read("offersConsent.mine", input, authenticated),
@@ -170,6 +163,7 @@ export function createClassifiedsCapabilities(dependencies: ClassifiedsCapabilit
     },
     "profiles.mine": () => profiles.listForUser(authenticated().uid),
     ...identityTrash.reads,
+    ...contentReports.reads(administrator),
     ...typeRequests.reads,
     "profiles.forOwner": (input) => {
       authenticated();
@@ -190,6 +184,8 @@ export function createClassifiedsCapabilities(dependencies: ClassifiedsCapabilit
     ...administration.reads,
   };
   const writeHandlers: Partial<Record<ClassifiedsWriteOperation, (input: unknown) => unknown>> = {
+    "offerNotices.send": input => offerNotices.write("offerNotices.send", input, authenticated),
+    "offersConsent.change": input => offerNotices.write("offersConsent.change", input, authenticated),
     "profiles.create": (input) => {
       authenticated();
       const value = fields.parse(input);
@@ -227,6 +223,15 @@ export function createClassifiedsCapabilities(dependencies: ClassifiedsCapabilit
     "subcategories.update": input => maintenance.updateSubcategory(input),
     "subcategories.delete": input => subcategories.delete(area.parse(input)),
   };
+  /** Writes that need no account. */
+  const openHandlers: Partial<Record<ClassifiedsWriteOperation, (input: unknown) => unknown>> = {
+    // The unsubscribe token is the recipient's only credential; it can do nothing but stop invitations.
+    "invitations.unsubscribe": async input => ({ unsubscribed: await unsubscribeFromBusinessInvitations(persistence, unsubscribeInput.parse(input).token, now()) }),
+    // Its token stands for the account, as the one above.
+    "offersConsent.revoke": input => offerNotices.write("offersConsent.revoke", input, authenticated),
+    // Never receives the actor, so nothing ties the report to a session the browser may have.
+    "reports.submitAnonymous": input => contentReports.submitAnonymous(input),
+  };
   async function answer(operation: ClassifiedsReadOperation, input: unknown) {
     if (isAdOperation(operation)) return ads.read(operation, input);
     if (operation.startsWith("offerings.")) {
@@ -248,16 +253,15 @@ export function createClassifiedsCapabilities(dependencies: ClassifiedsCapabilit
       return actor?.admin ? value : withoutWithheldModeration(value);
     },
     async write(operation: ClassifiedsWriteOperation, input: unknown) {
-      // The unsubscribe token is the recipient's only credential; it can do nothing but stop invitations.
-      if (operation === "invitations.unsubscribe")
-        return { unsubscribed: await unsubscribeFromBusinessInvitations(persistence, unsubscribeInput.parse(input).token, now()) };
-      if (isPointsStoreOperation(operation)) return offerNotices.write(operation, input, authenticated);
+      const open = openHandlers[operation];
+      if (open) return open(input);
       authenticated();
       if (isAdOperation(operation)) return referralCredits.aroundAdWrite(operation, input, () => ads.write(operation, input));
       if (operation.startsWith("offerings.")) return offerings.write(operation, input, authenticated());
       if (operation.startsWith("claims.")) return businessClaims.write(operation, input, authenticated());
       if (operation.startsWith("favorites.")) return favorites.write(operation, input, authenticated());
       if (operation.startsWith("moderation.")) return moderation.write(operation, input, authenticated());
+      if (operation.startsWith("reports.")) return contentReports.write(operation, input, authenticated());
       const handler = writeHandlers[operation];
       if (handler) return handler(input);
       administrator();

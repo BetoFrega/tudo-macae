@@ -50,7 +50,8 @@ export function EmailVerificationAction({ code, continuation, confirmationMessag
   return (
     <section
       className="
-        mx-auto max-w-xl space-y-6 rounded-xl border bg-background p-6
+        mx-auto max-w-xl space-y-6 rounded-xl border bg-background
+        p-[min(1.5rem,24px)] wrap-anywhere
         sm:p-8
       "
       aria-labelledby="email-action-title"
@@ -77,7 +78,7 @@ export function EmailVerificationAction({ code, continuation, confirmationMessag
                     {sessionError}
                   </p>
                 )}
-                <Button asChild>
+                <Button asChild wrap className="min-h-11">
                   {sessionError
                     ? <a href={continuation.href}>{continuation.label}</a>
                     : <Link href={continuation.href}>{continuation.label}</Link>}
@@ -87,7 +88,7 @@ export function EmailVerificationAction({ code, continuation, confirmationMessag
           : (
               <>
                 <p role="alert" className="text-sm text-destructive">{result.error}</p>
-                <Button asChild><Link href={continuation.href}>Voltar à verificação</Link></Button>
+                <Button asChild wrap className="min-h-11"><Link href={continuation.href}>Voltar à verificação</Link></Button>
               </>
             )}
     </section>

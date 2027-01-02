@@ -22,7 +22,10 @@ app `tudo-macae` (decided by Beto on 2026-11-09). The web Worker reads them thro
 `FLAGS` binding in `cloudflare.config.ts`; `src/integrations/release-control/flagshipFlag.ts`
 is the app seam, and outside the Worker build it resolves every flag to its safe default.
 Wrangler's local flag store starts empty, so local runs and E2E see the safe default
-unless a test adds the flag with `wrangler flagship flags create --local`.
+unless a test adds the flag with `wrangler flagship flags create --local`. `stackFlags`
+in `tests/e2e/_helpers/flagship.ts` lists the flags that stay on while the vinext E2E
+server runs. Workers and reusing runs share the store, so prefer that list to switching
+a flag in a spec.
 
 No app flag reads PostHog anymore
 (`grep -rn "read: readFlagshipFlag" src` lists every release flag).

@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { renderToStaticMarkup } from "react-dom/server";
+import { prerender } from "react-dom/static";
 import AdminLayout, { AdminLayoutContent } from "./layout";
 
 /**
@@ -17,9 +17,12 @@ vi.mock("@/features/authentication/actions/getCurrentUser", () => ({
 }));
 
 vi.mock("@/components/ui/area-navigation", () => ({ AreaNavigation: ({ items }: { items: { href: string }[] }) => items.map(({ href }) => href).join(" ") }));
-const released = vi.hoisted(() => ({ value: false, messages: false }));
+const released = vi.hoisted(() => ({ history: false, reports: false, open: 0, messages: false }));
 vi.mock("@/features/support-inbox/supportInbox", () => ({ supportInboxAvailable: async () => released.messages }));
-vi.mock("@/integrations/advertiser-identity/contentModerationVisibility", () => ({ contentModerationVisible: async () => released.value }));
+vi.mock("@/integrations/advertiser-identity/contentModerationVisibility", () => ({ contentModerationVisible: async () => released.history }));
+vi.mock("@/integrations/advertiser-identity/contentReportVisibility", () => ({ contentReportsVisible: async () => released.reports }));
+vi.mock("@/features/content-report/openReports", () => ({ countOpenReports: async () => released.open }));
+vi.mock("@/features/content-report/OpenReportCount", () => ({ OpenReportCount: () => null }));
 
 vi.mock("next/navigation", () => ({
   unauthorized: () => {
@@ -58,18 +61,26 @@ describe("the admin gate", () => {
     await expect(renderContent()).resolves.toBeTruthy();
   });
 
-  test.each([[false, false], [true, true]])("with the moderation release %s the history link shows: %s", async (value, listed) => {
+  test.each([
+    { history: false, reports: false, open: 0, links: [false, false] },
+    { history: true, reports: false, open: 0, links: [true, false] },
+    { history: false, reports: true, open: 0, links: [false, true] },
+    { history: false, reports: false, open: 1, links: [false, true] },
+  ])("each release shows its own link, and open reports keep theirs: %o", async ({ links, ...state }) => {
     currentUser.value = { isAdmin: true, isEditor: false };
-    released.value = value;
+    Object.assign(released, state);
 
-    expect(renderToStaticMarkup(await renderContent()).includes("/admin/historico")).toBe(listed);
+    const { prelude } = await prerender(await renderContent());
+    const markup = await new Response(prelude).text();
+    expect([markup.includes("/admin/historico"), markup.includes("/admin/denuncias")]).toEqual(links);
   });
 
   test.each([[false, false], [true, true]])("with the messages release %s the messages link shows: %s", async (value, listed) => {
     currentUser.value = { isAdmin: true, isEditor: false };
     released.messages = value;
 
-    expect(renderToStaticMarkup(await renderContent()).includes("/admin/mensagens")).toBe(listed);
+    const { prelude } = await prerender(await renderContent());
+    expect((await new Response(prelude).text()).includes("/admin/mensagens")).toBe(listed);
   });
 
   test("wraps the guarded content so a slow session shows the loader", () => {

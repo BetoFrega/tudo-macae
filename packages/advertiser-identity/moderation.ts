@@ -1,9 +1,11 @@
 import type { ModerationHide, ModerationRule } from "@tudomacae/ads/types";
+import { isPublicAdProfileId } from "@tudomacae/ads/publicDiscovery";
+import { publicationIdentifier } from "@tudomacae/ads/validation";
 import { z } from "zod";
 import type { ActivityArea } from "./model";
 
 export type ModerationTargetKind = "business" | "ad";
-export const moderationOutcomes = ["forbidden", "not-found", "personal", "not-hidden", "review-pending", "changed", "unavailable"] as const;
+export const moderationOutcomes = ["forbidden", "not-found", "personal", "not-hidden", "review-pending", "changed", "unavailable", "unverified", "limit", "unmarked", "challenge"] as const;
 export type ModerationOutcome = typeof moderationOutcomes[number];
 
 export class ModerationError extends Error {
@@ -14,8 +16,12 @@ export class ModerationError extends Error {
       "personal": "Só Negócios e Anúncios podem ser ocultados. Oculte os anúncios deste perfil um a um.",
       "not-hidden": "Esta publicação não está mais oculta. Atualize a página.",
       "review-pending": "Seu pedido de revisão já está em análise.",
-      "unavailable": "Ocultar conteúdo não está disponível agora.",
-      "changed": "Outro administrador já decidiu. Atualize a página.",
+      "unavailable": "Esta função não está disponível agora.",
+      "unverified": "Confirme seu e-mail para enviar com identificação.",
+      "limit": "Chegaram muitas denúncias desta rede. Tente de novo mais tarde, ou entre na sua conta.",
+      "unmarked": "Marque pelo menos uma foto.",
+      "challenge": "Não confirmamos que você não é um robô. Tente enviar de novo.",
+      "changed": "Esta publicação mudou, ou outro administrador já decidiu. Atualize a página.",
     }[code]);
     this.name = "ModerationError";
   }
@@ -33,7 +39,11 @@ export const moderationRules: Record<ModerationRule, string> = {
 };
 export const moderationReasonLimit = 500;
 export const moderationReviewLimit = 1000;
-export const moderationTargetSchema = z.object({ kind: z.enum(["business", "ad"]), id: z.string().trim().min(1).max(128) });
+const targetIdentifiers: Record<ModerationTargetKind, z.ZodType<string>> = { ad: publicationIdentifier, business: z.string().refine(isPublicAdProfileId) };
+/** Each kind follows the identifier that its public page accepts: an Anúncio may have one that a Negócio may not. */
+export const isModerationTargetId = (kind: ModerationTargetKind, id: unknown): id is string => targetIdentifiers[kind].safeParse(id).success;
+/** Matches the identifier against either kind, because the schemas below extend this one; content that does not exist is refused when it is read. */
+export const moderationTargetSchema = z.object({ kind: z.enum(["business", "ad"]), id: z.string().refine(id => isModerationTargetId("ad", id) || isModerationTargetId("business", id), "Identificador inválido.") });
 export const moderationDecisionSchema = moderationTargetSchema.extend({
   reason: z.string().trim().min(1, "Informe o motivo.").max(moderationReasonLimit, `Use até ${moderationReasonLimit} caracteres no motivo.`),
 });
@@ -59,10 +69,12 @@ export interface ModerationTarget {
   profileId?: string;
   /** The hide of the Negócio an ad belongs to. Never copied to the ad: what it forbids telling ends with it. */
   businessModeration?: ModerationHide;
+  /** The owner keeps the Negócio, or the identity an ad belongs to, in the trash. */
+  trashed?: true;
   /** Where the public lists the target. */
   areas: ActivityArea[];
 }
-export type ModerationOperation = "hide" | "restore" | "keep" | "request_review" | "delete";
+export type ModerationOperation = "hide" | "restore" | "keep" | "request_review" | "delete" | "close_reports" | "hide_photos" | "restore_photos";
 export interface ModerationAudit {
   operation: ModerationOperation;
   actorId: string;
@@ -70,6 +82,8 @@ export interface ModerationAudit {
   targetId: string;
   title: string;
   reason: string;
+  /** The photos that the decision concerns; for a restoration, every public photo it showed. */
+  photos?: string[];
   /** The rule a hide applied. */
   rule?: ModerationRule;
   /** False when the content has no owner account or the law forbids telling the owner. */
@@ -83,12 +97,13 @@ export interface ModerationStore {
   /**
    * Applies the state and its audit in one commit and resolves with the audit's history id; repeats `decide` on a concurrent write. `null` changes nothing.
    * With `movesPages`, `ads` names every ad leaving or returning with the target, and an ad published before the commit repeats `decide`.
+   * A restoration's audit records the public photos.
    */
   change(ref: { kind: ModerationTargetKind; id: string }, movesPages: boolean, decide: (target: ModerationTarget | null, ads: string[]) => ModerationChange | null): Promise<string | null>;
 }
 /** Sent after the commit; a failed notice never undoes the decision. */
 export type ModerationNotice = { kind: ModerationTargetKind; id: string; title: string; /** The history entry that shows whether this notice arrived. */ auditId?: string } & (
-  | { audience: "owner"; ownerId: string; event: "hidden" | "restored" | "kept" | "deleted"; reason: string; rule?: ModerationRule; /** A restored ad stays off the site while its Negócio is hidden; `withheld` must not be told. */ businessHidden?: "told" | "withheld" }
+  | { audience: "owner"; ownerId: string; event: "hidden" | "restored" | "kept" | "deleted" | "photos_removed" | "photos_restored"; reason: string; rule?: ModerationRule; /** A restored ad stays off the site while its Negócio is hidden; `withheld` must not be told. */ businessHidden?: "told" | "withheld" }
   | { audience: "administrators"; event: "review_requested" }
 );
 export interface ModerationResult {

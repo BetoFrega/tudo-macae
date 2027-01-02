@@ -31,8 +31,24 @@ export interface RecordQuery {
   id?: string;
   /** Ads neither hidden by an administrator nor under a hidden Negócio. */
   publiclyVisible?: true;
+  /** Ads without a hide of their own, whether or not their Negócio is hidden. */
+  withoutOwnHide?: true;
+  /** Ads with a body of only `createdAt` and the `path` of each uploaded photo, so that no text takes the room of a photo. */
+  photosOnly?: true;
   /** Audits of moderation, claim reviews and deletions; every other audit stays out. */
   administrativeHistory?: true;
+  /** Moderation decisions or content reports about one Negócio or Anúncio. */
+  auditedContent?: { kind: "business" | "ad"; id: string };
+  /** Decisions that put hidden content back on the site at this time or later. */
+  restoredSince?: number;
+  /** Audits of the content reports that this account identified itself in. */
+  reportedBy?: string;
+  /** Content reports whose decision left one of these photos on the site. */
+  keptAnyOf?: string[];
+  /** Audits that name one of these photos. */
+  photosAnyOf?: string[];
+  /** Content reports without a decision. */
+  openReports?: true;
   normalizedTitle?: string;
   /** Profiles whose normalized title starts with this already-normalized prefix. */
   normalizedTitlePrefix?: string;
@@ -121,6 +137,8 @@ export interface ClassifiedsPersistence {
   read(kind: RecordKind, id: string, namespace?: string): Promise<StoredRecord | null>;
   /** Pin all pages to the first page's version; restart if it changes. */
   page(query: RecordQuery, expectedVersion?: number): Promise<RecordPage>;
+  /** Counts in the database, so no audit travels. */
+  countAudits(query: Pick<RecordQuery, "openReports" | "auditedContent"> & { namespace: string }): Promise<number>;
   /** Newest active, published, non-deleting Anúncios in one statement; `limit` is at most `AD_SITEMAP_READ_LIMIT`. */
   adSitemap(limit: number): Promise<AdSitemapRow[]>;
   /** Every Perfil in normalized-title order (optionally one Área's) and every active Área, in one batch. */

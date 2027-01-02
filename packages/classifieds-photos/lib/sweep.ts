@@ -4,6 +4,7 @@ import { changed, linked } from "./rules";
 
 type Observe = PhotoDependencies["observe"];
 type DeletionIntent = Awaited<ReturnType<PhotoDependencies["store"]["deletions"]>>[number];
+const preservedRetryMs = 24 * 60 * 60_000;
 type Tally = { completed: number; pending: number };
 
 function claimBlocked(live: PhotoRecord, now: () => number) {
@@ -55,11 +56,11 @@ export function buildPhotoSweep(d: PhotoDependencies, observe: Observe, retireUn
       return true;
     });
   }
-  async function releaseClaim(record: PhotoRecord, token: string) {
+  async function releaseClaim(record: PhotoRecord, token: string, retryMs = Math.min(60_000 * record.attempts, photoLeaseMs)) {
     try {
       await d.store.transact(async (tx) => {
         const live = await tx.photo(record.path);
-        if (live?.claimToken === token) tx.savePhoto({ ...live, claimUntil: 0, retryAt: d.now() + Math.min(60_000 * live.attempts, photoLeaseMs), updatedAt: d.now() });
+        if (live?.claimToken === token) tx.savePhoto({ ...live, claimUntil: 0, retryAt: d.now() + retryMs, updatedAt: d.now() });
       });
     }
     catch { observe({ operation: "cleanup", outcome: "failure", cause: "claim_confirmation", layer: "metadata", operationId: record.operationId }); }
@@ -69,11 +70,18 @@ export function buildPhotoSweep(d: PhotoDependencies, observe: Observe, retireUn
     try {
       await d.purge.prepare(record);
       layer = "object";
-      await d.objects.retire(record);
+      // Read after the claim: no later report can name a photo that already left its content.
+      const preserved = await d.store.preserved(record.path);
+      if (!preserved) await d.objects.retire(record);
       layer = "visibility";
       const purge = await d.purge.verify(record);
       if (!purge.success) throw new PhotoPurgeError(purge.failures);
       layer = "metadata";
+      if (preserved) {
+        tally.pending++;
+        await releaseClaim(record, token, preservedRetryMs);
+        return observe({ operation: "cleanup", outcome: "pending", cause: "preserved", operationId: record.operationId });
+      }
       const saved = await markRetired(record, token);
       if (saved) tally.completed++;
       observe({ operation: "cleanup", outcome: saved ? "success" : "pending", operationId: record.operationId });

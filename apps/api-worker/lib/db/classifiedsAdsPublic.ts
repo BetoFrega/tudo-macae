@@ -52,7 +52,7 @@ export function createPublicAdReads(context: ClassifiedsAdContext) {
       if (!record) return null;
       const value = data(record);
       if (!hasCompletedPublication(value) || value.deleting || value.trashRestoreStatus) return null;
-      return publicAd(value, await urls(id, visibleAdImages(value.images)));
+      return publicAd(value, await urls(id, visibleAdImages(value.images, value.withheldPhotos)));
     },
     async publicPage(input: PublicPageInput) {
       const { limit } = input;
@@ -64,7 +64,7 @@ export function createPublicAdReads(context: ClassifiedsAdContext) {
         ...(last ? { lastScanned: { id: last.id, createdAt: Number(last.body.createdAt) } } : {}),
         items: await Promise.all(selected.map(async (record) => {
           const value = data(record);
-          return publicAd(value, await urls(record.id, visibleAdImages(value.images).slice(0, 1)));
+          return publicAd(value, await urls(record.id, visibleAdImages(value.images, value.withheldPhotos).slice(0, 1)));
         })),
       };
     },

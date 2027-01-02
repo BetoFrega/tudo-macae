@@ -138,76 +138,36 @@ function AccountNavigation({
           </Link>
         </Button>
       </SheetClose>
-      <SheetClose asChild>
-        <Button
-          variant="ghost"
-          asChild
-          className="w-full justify-start gap-2"
-        >
-          <Link href="/publicar">
-            <Plus />
-            Criar anúncio
-          </Link>
-        </Button>
-      </SheetClose>
-      <SheetClose asChild>
-        <Button
-          variant="ghost"
-          asChild
-          className="w-full justify-start gap-2"
-        >
-          <Link href="/minha-conta/anuncios">
-            <List />
-            Meus anúncios
-          </Link>
-        </Button>
-      </SheetClose>
-      <SheetClose asChild>
-        <Button
-          variant="ghost"
-          asChild
-          className="w-full justify-start gap-2"
-        >
-          <Link href="/minha-conta/perfis">
-            <Briefcase />
-            Meus negócios
-          </Link>
-        </Button>
-      </SheetClose>
+      <AccountLink href="/publicar">
+        <Plus />
+        Criar anúncio
+      </AccountLink>
+      <AccountLink href="/minha-conta/anuncios">
+        <List />
+        Meus anúncios
+      </AccountLink>
+      <AccountLink href="/minha-conta/perfis">
+        <Briefcase />
+        Meus negócios
+      </AccountLink>
       {preferences}
       {showNewsroom && (
-        <SheetClose asChild>
-          <Button
-            variant="ghost"
-            asChild
-            className="w-full justify-start gap-2"
-          >
-            <Link href="/redacao">
-              <Newspaper />
-              Blog
-            </Link>
-          </Button>
-        </SheetClose>
+        <AccountLink href="/redacao">
+          <Newspaper />
+          Blog
+        </AccountLink>
       )}
       {showAdmin && (
-        <SheetClose asChild>
-          <Button
-            variant="ghost"
-            asChild
-            className="w-full justify-start gap-2"
-          >
-            <Link href="/admin">
-              <Shield />
-              Painel Admin
-            </Link>
-          </Button>
-        </SheetClose>
+        <AccountLink href="/admin">
+          <Shield />
+          Painel Admin
+        </AccountLink>
       )}
     </div>
   );
 }
 
-export function PreferencesLink() {
+function AccountLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <SheetClose asChild>
       <Button
@@ -215,12 +175,18 @@ export function PreferencesLink() {
         asChild
         className="w-full justify-start gap-2"
       >
-        <Link href="/minha-conta/preferencias">
-          <Settings />
-          Preferências
-        </Link>
+        <Link href={href}>{children}</Link>
       </Button>
     </SheetClose>
+  );
+}
+
+export function PreferencesLink() {
+  return (
+    <AccountLink href="/minha-conta/preferencias">
+      <Settings />
+      Preferências
+    </AccountLink>
   );
 }
 

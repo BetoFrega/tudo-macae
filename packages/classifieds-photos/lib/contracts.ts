@@ -38,6 +38,8 @@ export interface PhotoOwner {
   id: string; kind: "ad" | "profile"; userId?: string | undefined; revision: number; deleting?: boolean | undefined;
   /** In the trash or hidden by an administrator, itself or through its identity: photos leave public delivery with the pages. */
   hidden?: boolean | undefined;
+  /** Paths that a report or an administrator took off public delivery, while the content stays. */
+  withheld?: string[] | undefined;
   publicationState?: string | undefined; photoPath?: string | undefined; images: { id: string; path: string; order: number; pending?: boolean | undefined; title?: string | undefined; description?: string | undefined }[];
   reservations: { path: string; expiresAt?: number | undefined }[];
 }
@@ -55,6 +57,8 @@ export interface PhotoStore {
   /** Coherent metadata snapshot; retries perform no writes or external effects. */
   read<T>(decide: (reader: PhotoReader) => Promise<T>): Promise<T>;
   transact<T>(decide: (tx: PhotoTransaction) => Promise<T>): Promise<T>;
+  /** Whether a report requires the original to outlive the content that showed it. */
+  preserved(path: string): Promise<boolean>;
   due(now: number, limit: number): Promise<PhotoRecord[]>;
   deletions(now: number, limit: number): Promise<{ kind: "adCleanup" | "photoCleanup"; id: string; path: string }[]>;
   deferDeletion(kind: "adCleanup" | "photoCleanup", id: string, retryAt: number): Promise<void>;

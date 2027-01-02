@@ -1,7 +1,11 @@
+import { getIP } from "better-auth/api";
 import type { MailDelivery } from "./afterResponse";
 import { businessClaimContestsReleased, businessClaimPhotosReleased } from "./businessClaimRelease";
 import { releasedWhatsappReceiver } from "./whatsappWebhook";
 import { businessPointsStoreReleased, businessReferralProgramReleased } from "./businessReferralRelease";
+import { reportLimits } from "@tudomacae/advertiser-identity/contentReport";
+import { contentReportsReleased } from "./contentReportsRelease";
+import { authenticationRateLimitStorage } from "./db/rateLimits";
 import type { AutomaticBusinessTypes } from "./classifiedsBusinessTypeRequests";
 import { flagReleasedOrClosed } from "./flagRelease";
 import type { PurgeCachedPhotos } from "./classifiedsModeration";
@@ -34,6 +38,7 @@ import { StoredClassifiedsDataError } from "./db/classifiedsSupport";
 import { persistenceFor } from "./db/testFixtures";
 import { validationDiagnostic } from "@tudomacae/classifieds-client/validationDiagnostic";
 import { eventOrigin } from "./eventOrigin";
+import { admitsHumanChallenge, type HumanChallengeUnavailable, type HumanChallengeVerifier } from "./humanChallenge";
 
 type ClassifiedsErrorShape = z.infer<typeof classifiedsErrorSchema>;
 
@@ -113,6 +118,8 @@ type CapabilityDependencies = {
   canonicalCache?: Cache;
   searchChanges?: SiteSearchChangeQueue;
   sendMail?: (mail: BusinessClaimMail, delivery?: MailDelivery) => Promise<void>;
+  verifyHumanChallenge?: HumanChallengeVerifier | undefined;
+  reportHumanChallengeUnavailable?: ((category: HumanChallengeUnavailable, status?: number) => void) | undefined;
 };
 
 export async function classifiedsContext(dependencies: Omit<CapabilityDependencies, "persistence"> & {
@@ -124,6 +131,19 @@ export async function classifiedsContext(dependencies: Omit<CapabilityDependenci
   if (!persistence) throw new TRPCError({ code: "NOT_FOUND" });
   return classifiedsCapabilitiesFor(await classifiedsActor(dependencies), { ...dependencies, persistence });
 }
+
+/** The stored key is an HMAC that expires with the window, apart from the report, so it never leads from an anonymous report to its author. One IPv6 connection receives a whole /64, so `getIP` counts it as one network, as sign-in does. */
+export async function admitReport({ accounts, env, request }: Pick<CapabilityDependencies, "accounts" | "env" | "request">) {
+  const rule = reportLimits.network;
+  const subject = `content-report:network:${getIP(request, { advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } } }) ?? "unknown"}`;
+  // The storage renews its expiry on every admission; naming the window in the key ends the count with the window.
+  const key = `${subject}:${Math.floor(Date.now() / (rule.window * 1000))}`;
+  return (await authenticationRateLimitStorage(accounts, env.BETTER_AUTH_SECRET, Date.now).consume(key, rule)).allowed;
+}
+
+/** The report form passes the same Turnstile check as sign-up, with an action of its own. */
+const humanReporter = ({ env, verifyHumanChallenge, reportHumanChallengeUnavailable }: CapabilityDependencies) => (token: string | undefined) =>
+  admitsHumanChallenge("/report-content", new Headers(token ? { "x-turnstile-token": token } : {}), env, verifyHumanChallenge, (category, status) => reportHumanChallengeUnavailable?.(category, status));
 
 /** A type decided after the response changes the taxonomy and the page, so the search index is rebuilt. */
 function automaticBusinessTypes(env: Env, dependencies: CapabilityDependencies, correlationId: string | null): AutomaticBusinessTypes | undefined {
@@ -165,6 +185,9 @@ export function classifiedsCapabilitiesFor(actor: ClassifiedsActor | undefined, 
     ...(dependencies.purgeCachedPhotos ? { purgeCachedPhotos: dependencies.purgeCachedPhotos } : {}),
     ...(dependencies.waitUntil ? { waitUntil: dependencies.waitUntil } : {}),
     moderationReleased: () => contentModerationReleased(env, request.headers.get("x-request-id")),
+    reportsReleased: () => contentReportsReleased(env, request.headers.get("x-request-id")),
+    admitReport: () => admitReport(dependencies),
+    humanReporter: humanReporter(dependencies),
     automaticTypes: automaticBusinessTypes(env, dependencies, request.headers.get("x-request-id")),
   }), request, dependencies.canonicalCache, (operation, count) => console.error(JSON.stringify({ event: "classifieds_canonical_purge", ...event, operation, outcome: "failed", count }))),
   dependencies.searchChanges, request.headers.get("x-request-id") ?? undefined, (operation, count, error) => console.error(JSON.stringify({ event: "site_search_change_publish", ...event, operation, outcome: "failed", count, errorName: error instanceof Error ? error.name : "unknown" })));

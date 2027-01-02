@@ -20,7 +20,7 @@ async function register(grant: () => Promise<boolean>, login = vi.fn(async () =>
   render(
     <UI integration={integrationFixture({ offersConsent: { offered: async () => true, grant } })}>
       <AuthContext.Provider value={authContextFixture({ login })}>
-        <RegisterForm email="ana@example.com" onEmailChange={vi.fn()} onSuccess={onSuccess} onSwitchToLogin={vi.fn()} />
+        <RegisterForm offersOffered email="ana@example.com" onEmailChange={vi.fn()} onSuccess={onSuccess} onSwitchToLogin={vi.fn()} />
       </AuthContext.Provider>
     </UI>,
   );

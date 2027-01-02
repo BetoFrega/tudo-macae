@@ -1,8 +1,9 @@
 import { z } from "zod";
 import type { AdministratorDigestStore, NoticeFailure } from "@tudomacae/advertiser-identity/administratorDigest";
 import type { ClassifiedsPersistence, StoredRecord } from "@tudomacae/classifieds-persistence";
-import { asBody } from "@tudomacae/classifieds-persistence/records";
+import { asBody, persistenceLimits } from "@tudomacae/classifieds-persistence/records";
 import { readBusinessCatalogSnapshot } from "./classifiedsBusinessCatalog";
+import { readOpenReports } from "./classifiedsContentReports";
 import { allRecords, jsonValue, parseStored, profileData } from "./classifiedsSupport";
 
 const digestNamespace = "administrator_digest";
@@ -15,6 +16,7 @@ const digestSchema = z.object({ checkedThrough: z.number() });
 const failureSchema = z.union([
   z.object({ businessId: z.string(), businessTitle: z.string(), audience: z.enum(["administrators", "claimant", "owner"]), at: z.number() }),
   z.object({ moderated: z.object({ kind: z.enum(["business", "ad"]), title: z.string() }), audience: z.enum(["administrators", "owner"]), at: z.number() }),
+  z.object({ reported: z.object({ kind: z.enum(["business", "ad"]), title: z.string() }), audience: z.enum(["administrators", "reporter"]), at: z.number() }),
 ]);
 const adSchema = z.object({
   title: z.string().default(""), slug: z.string().default(""), createdAt: z.number(), publishedAt: z.number().optional(),
@@ -43,17 +45,19 @@ export function createClassifiedsAdministratorDigestStore(persistence: Classifie
       return record ? parseStored(digestSchema, record.body).checkedThrough : undefined;
     },
     async readSince(since) {
-      const [profiles, ads, failures] = await Promise.all([
+      const [profiles, ads, failures, openReports] = await Promise.all([
         readBusinessCatalogSnapshot(() => profilesSince(since)),
         // A draft may be published long after its creation, so creation order cannot bound this read.
         // The digest links to the public page, which a hidden Anúncio does not have.
         every({ kind: "ad", completedPublication: true, publiclyVisible: true }),
         every({ kind: "audit", namespace: failureNamespace }),
+        readOpenReports(persistence),
       ]);
       return {
         profiles,
         ads: ads.map(record => ({ id: record.id, ...parseStored(adSchema, record.body) })),
         noticeFailures: failures.map(record => parseStored(failureSchema, record.body)),
+        openReports: openReports.map(({ title, category, createdAt }) => ({ title, category, createdAt })),
       };
     },
     async saveCheckedThrough(at) {
@@ -68,8 +72,8 @@ export function createClassifiedsAdministratorDigestStore(persistence: Classifie
 
 /** Keeps the notices that failed for the next daily digest. No address is stored. */
 export async function recordNoticeFailures(persistence: ClassifiedsPersistence, failures: NoticeFailure[], newId: () => string) {
-  await persistence.transact(null, async (tx) => {
-    await Promise.all(failures.map(async (failure) => {
+  for (let start = 0; start < failures.length; start += persistenceLimits.commands) await persistence.transact(null, async (tx) => {
+    await Promise.all(failures.slice(start, start + persistenceLimits.commands).map(async (failure) => {
       const id = newId();
       await tx.read("audit", id, failureNamespace);
       tx.put({ kind: "audit", namespace: failureNamespace, id, body: asBody(jsonValue({ ...failure, createdAt: failure.at, expiresAt: failure.at + failureRetentionMs })) });

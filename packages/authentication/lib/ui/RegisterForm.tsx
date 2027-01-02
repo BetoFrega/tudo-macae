@@ -10,23 +10,44 @@ import { useAuth } from "./authState";
 import { useHumanChallenge } from "./humanChallenge";
 import { useOffersConsentIntegration } from "./integration";
 
-/** Offers the unchecked opt-in only once the release answers yes; the answer is recorded after the account exists. */
-function useOffersOptIn() {
+/** Longest the sign-up form waits for the release before it is drawn without the opt-in. */
+const releaseWaitMs = 1_000;
+
+/**
+ * Whether sign-up offers the opt-in, asked as the modal opens; undefined while unknown. The first answer
+ * stands, so the box never arrives in a form already drawn.
+ */
+export function useOffersRelease(isOpen: boolean) {
   const integration = useOffersConsentIntegration();
-  const [offered, setOffered] = useState(false);
-  const [wanted, setWanted] = useState(false);
+  const [offered, setOffered] = useState<boolean>();
   useEffect(() => {
-    let current = true;
-    integration?.offered().then(value => current && setOffered(value), () => undefined);
-    return () => {
-      current = false;
+    if (!isOpen || !integration) return;
+    let settled = false;
+    const settle = (value: boolean) => {
+      if (settled) return;
+      settled = true;
+      setOffered(value);
     };
-  }, [integration]);
+    const timer = setTimeout(settle, releaseWaitMs, false);
+    integration.offered().then(settle, () => settle(false));
+    return () => {
+      settled = true;
+      clearTimeout(timer);
+    };
+  }, [isOpen, integration]);
+  return integration ? offered : false;
+}
+
+/** The unchecked opt-in; the answer is recorded after the account exists. */
+function useOffersOptIn(offered: boolean) {
+  const integration = useOffersConsentIntegration();
+  const [wanted, setWanted] = useState(false);
   return { offered, wanted, setWanted, grant: () => (offered && wanted ? integration!.grant().catch(() => false) : Promise.resolve(true)) };
 }
 
 interface RegisterFormProps {
   email: string;
+  offersOffered: boolean;
   onEmailChange: (email: string) => void;
   onSuccess: () => void;
   onSwitchToLogin: () => void;
@@ -34,6 +55,7 @@ interface RegisterFormProps {
 
 export function RegisterForm({
   email,
+  offersOffered,
   onEmailChange,
   onSuccess,
   onSwitchToLogin,
@@ -44,7 +66,7 @@ export function RegisterForm({
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
   const { challenge, ready, challengeToken, renew } = useHumanChallenge("signup");
-  const offers = useOffersOptIn();
+  const offers = useOffersOptIn(offersOffered);
   const [offersNotRecorded, setOffersNotRecorded] = useState(false);
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

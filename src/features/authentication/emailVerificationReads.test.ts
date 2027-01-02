@@ -70,3 +70,16 @@ test("a failed claim lookup falls back to the account instead of failing the ver
   reads.business.mockRejectedValueOnce(new Error("Classifieds unavailable"));
   expect(await verificationDestination("owner", { claim: "AbCdEfGhIjKlMnOpQrSt" })).toBe("/minha-conta/anuncios");
 });
+test.each([
+  ["ad-AbCdEfGhIjKlMnOpQrSt", "/denunciar?anuncio=AbCdEfGhIjKlMnOpQrSt"],
+  ["ad-__legacy__", "/denunciar?anuncio=__legacy__"],
+  ["business-negócio 1", "/denunciar?negocio=neg%C3%B3cio%201"],
+  [`business-${"n".repeat(212)}`, `/denunciar?negocio=${"n".repeat(212)}`],
+])("verification returns to the report form the person was filling: %s", async (report, path) => {
+  vi.stubEnv("PUBLIC_APP_ORIGIN", "https://www.tudomacae.com.br");
+  const destination = await verificationDestination("owner", { report });
+  expect(destination).toBe(path);
+  expect(new URL(verificationContinueUrl(destination, { report })!).searchParams.get("report")).toBe(report);
+  for (const refused of ["blog-1", "business-__legacy__"]) expect(await verificationDestination("owner", { report: refused })).toBe("/minha-conta/anuncios");
+  vi.unstubAllEnvs();
+});

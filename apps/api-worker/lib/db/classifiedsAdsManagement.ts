@@ -64,7 +64,7 @@ export function createManagementStore(context: ClassifiedsAdContext): AdManageme
       if (!authority.canListForProfile(profile?.body ?? null)) return [];
       const ads = records.items.map(data)
         .filter(ad => hasCompletedPublication(ad) && ad.status === "active" && !ad.deleting && !ad.moderation)
-        .map(ad => publicAd(ad, visibleAdImages(ad.images)));
+        .map(ad => publicAd(ad, visibleAdImages(ad.images, ad.withheldPhotos)));
       return Promise.all(ads.map(async ad => ({ ...ad, images: await urls(ad.id, ad.images) })));
     },
     async delete(id, reason) {

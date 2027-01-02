@@ -55,7 +55,7 @@ export function administratorDigestMail(to: string, digest: AdministratorDigest,
   const sections = sectionsOf(digest).map(section => ({
     ...section, shown: section.lines.slice(0, itemsPerSection), hidden: Math.max(0, section.lines.length - itemsPerSection),
   }));
-  const introduction = "O que apareceu no Tudo Macaé desde o último resumo:";
+  const introduction = "Resumo do Tudo Macaé:";
   const more = (hidden: number) => `E mais ${hidden}.`;
   const link = ({ text, path }: Line) => `<a href="${escapeHtml(url(path))}">${escapeHtml(text)}</a>`;
   return {

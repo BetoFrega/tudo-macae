@@ -42,6 +42,7 @@ remova o override e a linha dele.
 | `satori` → `fflate@0.7.5` | GHSA-px8p-9vwx-vf98 | `satori@0.33.5` pina `fflate@0.7.3` | `satori` aceitar `fflate@>=0.7.5` e resolver uma versão sem advisories após remover o override |
 | `@tailwindcss/typography` → `postcss-selector-parser@7.1.8` | GHSA-rj75-hqrm-r3gf, GHSA-67xj-gfww-g738 | `@tailwindcss/typography@0.5.20` pina `postcss-selector-parser@6.0.10` | `@tailwindcss/typography` aceitar `postcss-selector-parser@>=7.1.8` e resolver uma versão sem advisories após remover o override |
 | `micromark-extension-math` → `katex@0.19.0` | GHSA-238p-pmpm-9mq7 | `micromark-extension-math@3.1.0` pede `katex@^0.16.0` | `micromark-extension-math` aceitar `katex@>=0.18.2` e resolver uma versão sem advisories após remover o override |
+| `miniflare`, `@cloudflare/vite-plugin` → `ws@8.23.4` | GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525 | Em 2027-01-02, `miniflare@5.20261217.1` e `@cloudflare/vite-plugin@2.2.3`, as últimas versões, pinam `ws@8.23.1`; a correção completa só existe na 8.23.4 | Todas as cópias dos dois pais pedirem `ws@>=8.23.4` e resolverem uma versão sem advisories após remover os overrides |
 
 ### Compatibilidade dos consumidores
 

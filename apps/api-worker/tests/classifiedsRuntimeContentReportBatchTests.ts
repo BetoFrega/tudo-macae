@@ -239,7 +239,7 @@ test("a photo kept after the reported ad is deleted stays, and who published hea
   expect(await admin.read("reports.withheld", content)).toEqual([]);
 });
 
-test("a decision that fails after its first commits still tells the owner when sent again (TDM-021 v3)", async () => {
+test("a decision that fails after its first commits still tells the owner when sent again", async () => {
   const { reader, admin, persistence, mails } = await business(14);
   // Each report takes room from the decision's commit, so these photos fit a first commit but not the last one.
   for (let index = 0; index < 10; index++) await reader.write("reports.submitIdentified", report("fraud", []));
@@ -258,7 +258,7 @@ test("a decision that fails after its first commits still tells the owner when s
   expect(mails.some(mail => mail.to === "dono@example.com")).toBe(true);
 });
 
-test("a marked photo that the owner deleted is not offered to the decision (TDM-021 v3)", async () => {
+test("a marked photo that the owner deleted is not offered to the decision", async () => {
   const { reader, admin } = await business(2);
   await reader.write("reports.submitIdentified", report("intimate", [photo(0), photo(1)]));
   await save({ ...ad(0), body: { ...ad(0).body, images: [] } });

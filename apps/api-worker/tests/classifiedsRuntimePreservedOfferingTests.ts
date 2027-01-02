@@ -87,16 +87,3 @@ test("the release of the offerings decides whether they are copied and whether t
   expect(await copyAfter("unavailable", "disabled")).toEqual({ copied: true, kept: true });
   expect(await copyAfter("disabled", "disabled")).toEqual({ copied: false, kept: false });
 });
-
-test("ads hidden as a precaution never take the room of a public photo, and theirs are kept too", async () => {
-  const persistence = createClassifiedsPersistence({ database: await classifiedsDatabase(), observe: () => undefined });
-  const { visitor } = await compose();
-  await save(profile(), category("category"), subcategory);
-  const ad = (id: string, createdAt: number, extra: object = {}, description = "") => save({ kind: "ad", id, body: { userId: "owner", advertiserProfileId: "profile", title: "Anúncio", text: "Texto", slug: "anuncio", categoryId: "category", subcategoryId: "subcategory", status: "active", publicationState: "published", createdAt, images: [{ id: "photo", path: `ads/${id}.png`, order: 0, description }, { id: "upload", path: `ads/${id}-upload.png`, order: 1, pending: true }], ...extra } });
-  for (let n = 0; n < 3; n += 1) await ad(`hidden-${n}`, now - n, { moderation: { rule: "adult", reason: "Cautela", hiddenAt: now, preventive: true } }, "d".repeat(850_000));
-  await ad("public", now - 10);
-  const submissionId = crypto.randomUUID();
-  await visitor.write("reports.submitAnonymous", { submissionId, ...content, category: "child_safety", text: "Foto de criança" });
-  const copy = (await persistence.read("audit", submissionId, "content_preserved"))!.body;
-  expect(copy).toMatchObject({ partial: true, photos: ["profile-photos/profile/photo.jpg", "ads/hidden-0.png", "ads/hidden-1.png", "ads/hidden-2.png", "ads/public.png"] });
-});

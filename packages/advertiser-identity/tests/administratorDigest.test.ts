@@ -105,7 +105,7 @@ test("repeats the same window on the next run while no administrator received it
   expect(await digest.run(eight + 2 * hour)).toEqual({ due: false });
 });
 
-test("open reports go out every day until an administrator decides, oldest first", async () => {
+test("open reports go out every day until an administrator decides, oldest first (TDM-041 v1)", async () => {
   const report = (title: string, createdAt: number) => ({ title, category: "spam" as const, createdAt });
   const { digest, state } = fixture({ openReports: [report("Nova", eight), report("Antiga", eight - 90 * hour)] }, { checked: eight - 24 * hour });
   expect(await digest.run(eight)).toMatchObject({ due: true, openReports: 2, sent: 2 });

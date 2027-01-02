@@ -70,7 +70,8 @@
     { "binding": "PDM_EXPORTS", "bucket_name": "tudo-macae-pdm-exports", "jurisdiction": "eu" },
     { "binding": "BUSINESS_CLAIM_PHOTOS", "bucket_name": "tudo-macae-business-claim-photos" },
   ],
-  // On the hour, so the administrators' daily digest leaves at 8h in Macaé.
+  // Every 5 minutes, for the reported photos that leave on their own. The other tasks run on the hour,
+  // so the administrators' daily digest leaves at 8h in Macaé.
   "triggers": { "crons": ["*/5 * * * *"] },
   "images": { "binding": "IMAGES" },
   // The Blog distributes to the public article index through its bound writer entrypoint.

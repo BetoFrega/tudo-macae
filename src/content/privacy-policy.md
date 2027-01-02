@@ -45,7 +45,7 @@ Quando você abre o WhatsApp ou outro link externo, passa a usar um serviço de 
 
 ### Quando você denuncia um conteúdo
 
-Quem publicou o conteúdo não recebe seu nome, seu contato nem o texto que você escreveu. Essa pessoa recebe a decisão e o motivo, escritos pela administração.
+Quem publicou o conteúdo não recebe seu nome, seu contato nem o texto que você escreveu. Quando um conteúdo ou uma foto sai do site, essa pessoa é avisada e recebe o motivo.
 
 No aviso anônimo, não guardamos a sua conta nem o seu contato junto com o relato, e não temos como responder a você. O que você escrever ainda pode identificar você. Não inclua dados pessoais que não sejam necessários. Registros técnicos gerais do site existem em separado e podem ser entregues por ordem judicial.
 

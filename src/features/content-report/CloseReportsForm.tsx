@@ -22,7 +22,9 @@ function hintOf(answers: boolean, tellsOwner: boolean) {
   return answers ? "Quem se identificou recebe este motivo por e-mail. Não cite outras denúncias." : "O motivo fica no histórico.";
 }
 
-function wording(state: State, removing: number) {
+function wording(state: State, removing: number, marked: number) {
+  // Deleting the reported content leaves its marked photos where another record holds them.
+  if (state === "removed" && marked > 0) return { label: labels[state], outcome: `O conteúdo denunciado foi apagado. ${removing > 0 ? `${photosCount(removing)} fora do site.` : "As fotos marcadas ficam no site."}` };
   if (state === "visible" && removing > 0) return { label: `Encerrar e tirar ${photosCount(removing)}`, outcome: `${photosCount(removing)} fora do site; o restante continua publicado.` };
   return { label: labels[state], outcome: decided[state] };
 }
@@ -56,7 +58,7 @@ export function CloseReportsForm({ group, title, marked, answers }: { group: Ope
   const [invalid, setInvalid] = useState(false);
   const announce = useAnnounceDecision();
   const { pending, error, submit } = useModerationForm();
-  const { label, outcome } = wording(state, removePhotos.length);
+  const { label, outcome } = wording(state, removePhotos.length, marked.length);
 
   async function close() {
     setInvalid(!reason.trim());

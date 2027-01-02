@@ -218,3 +218,23 @@ test("the marked photo of who advertises leaves after the reported ad is deleted
   await admin.write("reports.close", { kind: "ad", id: "ad-0", state: "removed", reports: group!.reports.map(({ id }) => id), reason: "Conferido", removePhotos: [portrait] });
   expect(await admin.read("reports.withheld", content)).toEqual([portrait]);
 });
+
+test("a photo kept after the reported ad is deleted stays, and who published hears it (TDM-021 v3)", async () => {
+  const { reader, admin, runAfter, persistence, mails } = await business(2);
+  const portrait = "profile-photos/profile/photo.jpg";
+  await reader.write("reports.submitIdentified", { ...report("intimate", [portrait]), kind: "ad", id: "ad-0" });
+  await runAfter(105);
+  await persistence.transact(null, async (tx) => {
+    await tx.read("ad", "ad-0");
+    tx.remove("ad", "ad-0");
+    return null;
+  });
+  const [group] = await admin.read("reports.open", null) as Queue;
+  expect(group).toMatchObject({ state: "removed", canNotify: true });
+  mails.length = 0;
+  await admin.write("reports.close", { kind: "ad", id: "ad-0", state: "removed", reports: group!.reports.map(({ id }) => id), reason: "Conferido", removePhotos: [] });
+  expect(mails.some(mail => mail.to === "dono@example.com")).toBe(true);
+  expect(await reader.write("reports.submitIdentified", { ...report("intimate", [portrait]), kind: "ad", id: "ad-1" })).toMatchObject({ scheduled: false });
+  expect(await runAfter(105)).toBe(0);
+  expect(await admin.read("reports.withheld", content)).toEqual([]);
+});

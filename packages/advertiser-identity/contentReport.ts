@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ModerationError, moderationDecisionSchema, moderationTargetSchema, type ModerationAudit, type ModerationNotice, type ModerationTarget, type ModerationTargetKind } from "./moderation";
-import { purgeRemoved, type JudgedReads, type PhotoPurgeQueue, autoRemovalDelayMs, removalOutlook, photoNotice, removesOnItsOwn, reportPhotoSchema } from "./contentReportPhotos";
+import { purgeRemoved, type JudgedReads, type PhotoPurgeQueue, autoRemovalDelayMs, removalOutlook, holderNotice, removesOnItsOwn, reportPhotoSchema } from "./contentReportPhotos";
 import { reportCategories, reportCategorySchema, type ReportCategory } from "./reportCategories";
 
 const day = 24 * 60 * 60 * 1000;
@@ -84,6 +84,8 @@ export const reportedContent = (target: ModerationTarget | null): Omit<ReportedC
 
 /** `remove` and `show` are the photos that leave or return with this commit. */
 export interface ReportClosure { reports: StoredContentReport[]; remove: string[]; show: string[]; audit?: ModerationAudit }
+/** A content that stands for the reported one once that one is deleted, because it still holds a marked photo. */
+export interface Holding { about: Reference; target: ModerationTarget }
 export interface ContentReportStore extends PhotoPurgeQueue, JudgedReads {
   /** Reads the content and stores the report in one commit, with a copy of the content when the category `preserves` it. Resolves with the report already stored under `id`, if any, and then changes nothing. */
   submit(ref: Reference, id: string, create: (target: ModerationTarget | null) => ContentReport): Promise<StoredContentReport | null>;
@@ -100,12 +102,8 @@ export interface ContentReportStore extends PhotoPurgeQueue, JudgedReads {
   openReports(): Promise<StoredContentReport[]>;
   /** Every open report, with what its content is now. */
   open(): Promise<({ report: StoredContentReport } & ReportedContent)[]>;
-  /**
-   * Takes off the site the photos that `choose` leaves of those already off, for one open report, with its `withheldAt`
-   * and an audit. `about` is the reported content, or one that still holds a marked photo once that content is deleted.
-   * Resolves with `null` when the report was decided or already did it, or when nothing holds the photos.
-   */
-  withhold(reportId: string, choose: (reads: JudgedReads, off: string[]) => Promise<string[]>, audit: (about: Reference, target: ModerationTarget, photos: string[]) => ModerationAudit, at: number): Promise<{ about: Reference; target: ModerationTarget; photos: string[]; auditId: string } | null>;
+  /** Takes off the site what `choose` leaves, for one open report, with its `withheldAt` and an audit. Resolves with `null` when it was decided, already did it, or nothing holds the photos. */
+  withhold(reportId: string, choose: (reads: JudgedReads, off: string[]) => Promise<string[]>, audit: (about: Reference, target: ModerationTarget, photos: string[]) => ModerationAudit, at: number): Promise<(Holding & { photos: string[]; auditId: string }) | null>;
   /** Takes off what one commit of `withhold` did not fit; `choose` drops what was judged meanwhile. */
   withholdPending(reportId: string, choose: (reads: JudgedReads, pending: string[]) => Promise<string[]>): Promise<void>;
   markPurged(reportId: string, at: number): Promise<void>;
@@ -114,7 +112,7 @@ export interface ContentReportStore extends PhotoPurgeQueue, JudgedReads {
   /** Splits the reports into what one `close` accepts each. */
   closeBatches(ref: Reference, ids: string[]): Promise<string[][]>;
   /** Replaces the named reports, settles their copies as `preservedUntil` says, and changes the photos and writes the audit when given, in one commit. Resolves with the audit's history id. */
-  close(ref: Reference, ids: string[], decide: (target: ModerationTarget | null, reports: StoredContentReport[]) => ReportClosure): Promise<string | null>;
+  close(ref: Reference, ids: string[], decide: (target: ModerationTarget | null, reports: StoredContentReport[], heir?: Holding) => ReportClosure): Promise<string | null>;
 }
 export type ContentReportNotice = Reference & { title: string } & (
   | { event: "urgent"; category: ReportCategory; /** Marked photos leave on their own if nobody decides. */ scheduled: boolean }
@@ -176,7 +174,7 @@ function marks(sent: string[], uploaded: string[], namesPhotos: boolean) {
 }
 
 const closed = (report: StoredContentReport, at: number, outcome: ReportOutcome, removed: Set<string>): StoredContentReport =>
-  ({ ...report, closed: { at, outcome, ...(report.marked && outcome !== "removed" ? { kept: report.marked.filter(photo => !removed.has(photo)) } : {}) }, expiresAt: at + reportRetentionMs });
+  ({ ...report, closed: { at, outcome, ...(report.marked ? { kept: report.marked.filter(photo => !removed.has(photo)) } : {}) }, expiresAt: at + reportRetentionMs });
 
 /** How long the copy of reported content outlives its decision. Only content found fit for the site and unchanged since the report keeps none: otherwise the administrator judged something else. */
 export const preservedUntil = (closed: NonNullable<ContentReport["closed"]>, changed: boolean) => (closed.outcome === "kept" && !changed ? undefined : closed.at + preservedCopyRetentionMs);
@@ -254,7 +252,7 @@ export function createContentReports(dependencies: {
       const marked = new Set<string>();
 
       /** What one commit changes; the first one carries the photos, the audit and the owner's notice. */
-      function closure(target: ModerationTarget | null, reports: StoredContentReport[], expected: number, first: boolean) {
+      function closure(target: ModerationTarget | null, reports: StoredContentReport[], expected: number, first: boolean, heir?: Holding) {
         const open = reports.filter(report => !report.closed);
         if (reportedContentState(target) !== shown || open.length !== expected) throw new ModerationError("changed");
         const title = target?.title ?? reports[0]!.title;
@@ -264,15 +262,15 @@ export function createContentReports(dependencies: {
         reports.forEach(report => report.marked?.forEach(photo => marked.add(photo)));
         const show = off.filter(photo => marked.has(photo) && !removed.has(photo));
         const remove = removePhotos.filter(photo => !off.includes(photo));
-        const ownerNotice = target?.ownerId && !withholdNotice ? photoNotice(ref, { title, ownerId: target.ownerId, reason, remove, show }) : undefined;
+        const ownerNotice = withholdNotice ? undefined : holderNotice(target ? { about: ref, target } : heir, { reason, remove, show });
         const audit: ModerationAudit = { operation: "close_reports", actorId: actor.uid, targetKind: kind, targetId: id, title, reason, ownerNotified: ownerNotice !== undefined, ...(withholdNotice ? { noticeWithheld: true } : {}), at };
         return { accounts, title, ownerNotice, change: { reports: closedReports, remove, show, audit } };
       }
 
       async function closeSome(some: string[], first: boolean) {
         let committed: { accounts: string[]; title: string; ownerNotice: ModerationNotice | undefined } | undefined;
-        const auditId = await store.close(ref, some, (target, reports) => {
-          const decision = closure(target, reports, some.length, first);
+        const auditId = await store.close(ref, some, (target, reports, heir) => {
+          const decision = closure(target, reports, some.length, first, heir);
           committed = decision;
           return decision.change;
         });

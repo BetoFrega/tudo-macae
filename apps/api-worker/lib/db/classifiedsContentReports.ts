@@ -199,7 +199,9 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
         // Deleted content leaves the administrator only the marked photos that another record still holds.
         const surviving = new Set(held.flatMap(({ photos }) => photos));
         const decidable = (report: StoredContentReport) => (content || !report.marked ? report : { ...report, marked: report.marked.filter(photo => surviving.has(photo)) });
-        return group.map(report => ({ report: decidable(report), ...reportedContent(content?.target ?? null), withheld, ...(changed ? { changed: true as const } : {}) }));
+        const heir = content ? null : await holding(held, [...surviving].filter(photo => group.some(report => report.marked?.includes(photo))), persistence);
+        const heard = reportedContent(content?.target ?? null);
+        return group.map(report => ({ report: decidable(report), ...heard, canNotify: heard.canNotify || Boolean(heir?.target.ownerId), withheld, ...(changed ? { changed: true as const } : {}) }));
       }))).flat();
     },
     async close(ref, ids, decide) {
@@ -208,7 +210,9 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
       async function decided(tx: Transaction) {
         const content = await readModerationTarget(ref, tx);
         const records = await reportsAbout(ref, ids, tx);
-        const change: ReportClosure = decide(content?.target ?? null, records.map(reportOf));
+        const found = records.map(reportOf);
+        const heir = content ? null : await holding(held, found.flatMap(report => report.marked ?? []), tx);
+        const change: ReportClosure = decide(content?.target ?? null, found, heir ?? undefined);
         const changing = sourcesToChange(held, change.remove, change.show);
         const room = persistenceLimits.commands - change.reports.length - preserving(change.reports).length - (change.audit ? 1 : 0);
         return { content, records, change, changing, room };

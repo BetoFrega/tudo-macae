@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ContentReport, ContentReportStore } from "./contentReport";
+import type { ContentReport, ContentReportStore, Holding } from "./contentReport";
 import { ModerationError, moderationDecisionSchema, type ModerationNotice, type ModerationTargetKind } from "./moderation";
 
 /** Law 15.211/2025 gives two hours; the scheduled run that applies this comes every five minutes. */
@@ -68,6 +68,11 @@ export async function removalOutlook(store: ContentReportStore, ref: Reference, 
 export function photoNotice(ref: Reference, { title, ownerId, reason, remove, show }: { title: string; ownerId: string; reason: string; remove: string[]; show: string[] }): ModerationNotice | undefined {
   if (remove.length === 0 && show.length === 0) return undefined;
   return { audience: "owner", event: remove.length > 0 ? "photos_removed" : "photos_restored", ownerId, title, reason, ...ref };
+}
+
+/** The notice to whoever publishes the content that holds the photos, when somebody can be told. */
+export function holderNotice(held: Holding | undefined, change: { reason: string; remove: string[]; show: string[] }) {
+  return held?.target.ownerId ? photoNotice(held.about, { title: held.target.title, ownerId: held.target.ownerId, ...change }) : undefined;
 }
 
 /**

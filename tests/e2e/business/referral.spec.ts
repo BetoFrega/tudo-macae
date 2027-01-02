@@ -15,7 +15,7 @@ import { businessCanonicalPath } from "@tudomacae/advertiser-identity/businessPr
 import type { AdvertiserProfileData } from "@tudomacae/advertiser-identity/model";
 import { arriveThroughInvite, bannerLeadsToSearchAndSignIn, invitationPreviewNamesReferrer, referrerSeesPoints } from "../_helpers/business/referralArrival";
 import { captureJourneyStep as capture } from "../_helpers/journeyCapture";
-import { confirmOfferNotice, noticeAdTitle, noticeWaitsForTheWeek, ownerOpensNotice, preferencesWithStoreClosed, publishNoticeAds, readNoticeMail, readOwnerCopy, seedNoticeBusinesses, signUpAcceptingOffersAndFavorite, unsubscribeThroughMailLink } from "../_helpers/business/offerNotice";
+import { confirmOfferNotice, noticeAdTitle, noticeHappensOncePerAd, ownerOpensNotice, preferencesWithStoreClosed, publishNoticeAds, readNoticeMail, readOwnerCopy, seedNoticeBusinesses, signUpAcceptingOffersAndFavorite, unsubscribeThroughMailLink } from "../_helpers/business/offerNotice";
 
 test.skip(e2eRenderer() !== "vinext", "The business-referral-program flag is read only through the web Worker's Flagship binding.");
 test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
@@ -279,7 +279,7 @@ test("dono avisa quem favoritou e aceitou ofertas por 10 pontos, e a pessoa para
     });
 
     await test.step("na mesma semana, mostra quando libera, e um anúncio que não é do dono não abre", async () => {
-      await noticeWaitsForTheWeek(ownerPage, name => capture(ownerPage, testInfo, name));
+      await noticeHappensOncePerAd(ownerPage, name => capture(ownerPage, testInfo, name));
     });
 
     let unsubscribe = "";

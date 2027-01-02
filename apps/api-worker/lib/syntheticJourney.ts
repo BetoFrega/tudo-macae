@@ -7,6 +7,7 @@ import type { ClassifiedsActor } from "./classifiedsCapabilities";
 import { classifiedsCapabilitiesFor } from "./classifiedsHttp";
 import { deleteSyntheticAccount, readExpiredSyntheticAccountIds, readSyntheticAccountId } from "./db/identityAccounts";
 import { deleteAccountFavorites } from "./db/classifiedsFavorites";
+import { deleteAccountOffersConsent } from "./db/classifiedsOffersConsents";
 import { createSyntheticJourneyFixtureStore } from "./db/syntheticJourneyFixtures";
 import { sameSecret, syntheticJourneyActorId, syntheticJourneyDomain, type HumanChallengeEnv } from "./humanChallenge";
 import type { WorkerDependencies } from "./workerDependencies";
@@ -119,6 +120,7 @@ async function deleteAccountData(composed: ComposedJourney, userId: string) {
   for (const profile of ownedProfiles.parse(await classifieds.read("profiles.forOwner", { userId }))) await deleteIdentity(classifieds, profile.id);
   for (const ad of ownedProfiles.parse(await classifieds.read("ads.forOwner", { userId }))) await classifieds.write("ads.delete", { id: ad.id, reason: "Fim da jornada de teste." });
   await deleteAccountFavorites(database, userId);
+  await deleteAccountOffersConsent(database, userId);
 }
 
 /** Runs every removal, logs each failure under its own target and fails the run if any failed. */

@@ -2,6 +2,8 @@
 import "./classifiedsRuntimeSitemapTests";
 import "./classifiedsRuntimeBusinessCatalogTests";
 import "./classifiedsRuntimeFavoriteTests";
+import "./classifiedsRuntimePointsStoreTests";
+import "./classifiedsRuntimePointsStoreDrawTests";
 import "./classifiedsRuntimeBusinessTypeRequestTests";
 import "./classifiedsRuntimeTaxonomyTests";
 import "./classifiedsRuntimeRoundTripTests";

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /** DejaVu Sans, cut down to the Latin characters: a wide font shows a cut that a narrow system font hides. */
 const wideFont = (["DejaVuSans", "DejaVuSans-Bold"] as const).map((file, index) => ({
@@ -35,6 +35,27 @@ export async function expectEnlargedTextFits(page: Page, widths: number[], check
     document.documentElement.style.removeProperty("font-size");
     document.getElementById("enlarged-text")!.remove();
     for (const face of [...document.fonts].filter(({ family }) => family.includes("Enlarged Text"))) document.fonts.delete(face);
+  });
+  await page.setViewportSize(desktop);
+}
+
+/** At 200% text, the open `dialog` stays inside the window at each width and scrolls its own content instead of spilling past its edges. `firstWidthScreenshot` saves the first width. */
+export async function expectDialogFitsEnlarged(page: Page, dialog: Locator, widths: number[], firstWidthScreenshot?: string) {
+  const desktop = page.viewportSize()!;
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect.poll(() => dialog.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      const outside = Math.max(0, -box.top, box.bottom - innerHeight, -box.left, box.right - innerWidth);
+      return outside + Math.max(0, node.scrollWidth - node.clientWidth);
+    }), `${width}px dialog`).toBeLessThanOrEqual(0);
+    if (firstWidthScreenshot && width === widths[0]) await page.screenshot({ path: firstWidthScreenshot });
+  }
+  await page.evaluate(() => {
+    document.documentElement.style.removeProperty("font-size");
   });
   await page.setViewportSize(desktop);
 }

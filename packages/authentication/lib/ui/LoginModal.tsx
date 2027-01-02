@@ -11,7 +11,7 @@ import {
 import { useAuth } from "./authState";
 import { ForgotPasswordForm } from "./ForgotPasswordForm";
 import { LoginForm } from "./LoginForm";
-import { RegisterForm } from "./RegisterForm";
+import { RegisterForm, useOffersRelease } from "./RegisterForm";
 import { useAuthenticationIntegration } from "./integration";
 
 interface LoginModalProps {
@@ -73,6 +73,7 @@ export function LoginModal({ isOpen, onClose, onSuccess, purpose, returnFocusTo 
   // The provider remounts the modal on every opening, so each opening starts here.
   const [mode, setMode] = useState<ModalMode>(() => opensOnRegistration?.(purpose) ? "register" : "login");
   const [email, setEmail] = useState("");
+  const offersOffered = useOffersRelease(isOpen);
 
   const { login } = useAuth();
   useEffect(() => installTestLogin?.(async (email, password) => {
@@ -124,8 +125,18 @@ export function LoginModal({ isOpen, onClose, onSuccess, purpose, returnFocusTo 
           />
         )}
 
-        {mode === "register" && (
+        {mode === "register" && offersOffered === undefined && (
+          <p
+            role="status"
+            className="py-4 text-sm text-muted-foreground"
+          >
+            Carregando…
+          </p>
+        )}
+
+        {mode === "register" && offersOffered !== undefined && (
           <RegisterForm
+            offersOffered={offersOffered}
             email={email}
             onEmailChange={setEmail}
             onSuccess={handleSuccess}

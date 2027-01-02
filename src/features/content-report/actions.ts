@@ -1,13 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { forbidden, redirect, unauthorized } from "next/navigation";
+import { redirect, unauthorized } from "next/navigation";
 import { anonymousReportSchema, closeReportsSchema, identifiedReportSchema } from "@tudomacae/advertiser-identity/contentReport";
 import { restorePhotosSchema } from "@tudomacae/advertiser-identity/contentReportPhotos";
 import { ModerationError } from "@tudomacae/advertiser-identity/moderation";
 import { z } from "zod";
 import { ClassifiedsRequestError } from "@tudomacae/classifieds-client/protocol";
 import { getCurrentUser } from "@/features/authentication/actions/getCurrentUser";
+import { requireAdministrator } from "@/features/authentication/requireAdministrator";
 import type { ModerationOutcome } from "@/features/moderation/moderationOutcome";
 import { operationalContext } from "@/lib/operationalContext";
 import { contentReports } from "@/packages/classifieds-api/contentReports";
@@ -62,9 +63,7 @@ export async function submitIdentifiedReport(input: unknown): Promise<Moderation
 }
 
 async function administering<Value>(schema: z.ZodType<Value>, input: unknown, operation: string, execute: (value: Value) => Promise<unknown>): Promise<ModerationOutcome> {
-  const user = await getCurrentUser();
-  if (!user) return unauthorized();
-  if (!user.isAdmin) return forbidden();
+  await requireAdministrator();
   const value = schema.safeParse(input);
   if (!value.success) return { success: false, error: value.error.issues[0]!.message };
   // A photo leaves or returns on the page of its Anúncio, its Negócio and every listing that shows it; these decisions are rare enough to refresh all of them.

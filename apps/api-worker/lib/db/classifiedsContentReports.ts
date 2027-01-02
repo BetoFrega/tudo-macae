@@ -95,14 +95,16 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
   }
   return {
     async closeBatches(ref, ids) {
-      const copied = new Set(preserving(await reports(persistence, { auditedContent: ref })));
+      const found = await reports(persistence, { auditedContent: ref });
+      const copied = new Set(preserving(found));
       const [large, small] = [ids.filter(id => copied.has(id)), ids.filter(id => !copied.has(id))];
-      return [
+      const batches = [
         // Two copies, the catalog and the ads could exceed the bytes that one commit may read.
         ...large.map(id => [id]),
         // The hide and the audit share the first commit with the reports.
         ...Array.from({ length: Math.ceil(small.length / closeLimit) }, (_, index) => small.slice(index * closeLimit, (index + 1) * closeLimit)),
       ];
+      return { batches, reports: found };
     },
     async submit(ref, id, create) {
       const current = await reached(ref);

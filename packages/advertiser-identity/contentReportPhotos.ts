@@ -122,14 +122,35 @@ export function createDuePhotoRemoval(dependencies: {
     await store.purgeDone(ref, photos);
   }
 
+  /**
+   * Whether each marked photo of a report that took nothing off is already gone. One read serves every report of a
+   * content, and `apply` drops it: reading per report would grow with the square of repeated reports.
+   */
+  function goneReader() {
+    const offByContent = new Map<string, string[]>();
+    const key = ({ targetKind, targetId }: ContentReport) => `${targetKind}:${targetId}`;
+    return {
+      async gone(report: ContentReport) {
+        if (report.withheldAt !== undefined) return false;
+        const off = offByContent.get(key(report)) ?? await store.withheld({ kind: report.targetKind, id: report.targetId });
+        offByContent.set(key(report), off);
+        return report.marked!.every(photo => off.includes(photo));
+      },
+      forget: (report: ContentReport) => offByContent.delete(key(report)),
+    };
+  }
+
   return async function removeDuePhotos() {
     // Only the reports are read here: a content that cannot be read must not hold back the removal of another.
     const due = (await store.openReports()).filter(report => removesOnItsOwn(report) && report.purgedAt === undefined && now() - report.createdAt >= autoRemovalDelayMs);
     let removed = 0;
     let failure: unknown;
+    const photos = goneReader();
     // One at a time: two reports of one content would otherwise race for the same record.
     for (const report of due) {
       try {
+        if (await photos.gone(report)) continue;
+        photos.forget(report);
         removed += await apply(report);
       }
       catch (error) {

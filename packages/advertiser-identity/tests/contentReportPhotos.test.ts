@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { createContentReports } from "../contentReport";
 import { createDuePhotoRemoval, createPhotoRestoration } from "../contentReportPhotos";
 import { admin } from "./moderationFixture";
@@ -73,6 +73,20 @@ test("another account's report still takes the kept photo off (TDM-021 v3)", asy
   await reports.close(admin, { ...ad, reports: [first], state: "visible", reason: "Conferimos" });
   await reports.submitIdentified({ ...reader, uid: "other" }, { ...intimate, submissionId: second });
   wait(105);
+  await removeDue();
+  expect(state.withheld).toEqual(["front"]);
+});
+
+test("repeated reports of photos already off cost one read per run, and still count when the photo returns (TDM-021 v3)", async () => {
+  const { state, dependencies, reports, removeDue, wait } = setup();
+  for (const [submissionId, uid] of [[first, "reader"], [second, "other"], [third, "third"]] as const) await reports.submitIdentified({ ...reader, uid }, { ...intimate, submissionId });
+  wait(105);
+  await removeDue();
+  const withhold = vi.spyOn(dependencies.store, "withhold");
+  const withheld = vi.spyOn(dependencies.store, "withheld");
+  expect(await removeDue()).toBe(0);
+  expect([withhold.mock.calls.length, withheld.mock.calls.length]).toEqual([0, 1]);
+  await reports.close(admin, { ...ad, reports: [first], state: "visible", reason: "Conferimos" });
   await removeDue();
   expect(state.withheld).toEqual(["front"]);
 });

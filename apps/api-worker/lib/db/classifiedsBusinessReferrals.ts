@@ -44,7 +44,7 @@ function createClassifiedsBusinessReferralStore(persistence: ClassifiedsPersiste
       return totals(results.at(-1)!.results as Total[]);
     },
     async spentPoints(businessIds) {
-      const rows = await points().prepare("SELECT business_id AS id, sum(points) AS total FROM classifieds_point_spends WHERE business_id IN (SELECT value FROM json_each(?)) GROUP BY business_id").bind(JSON.stringify(businessIds)).all<Total>();
+      const rows = await points().prepare("SELECT business_id AS id, sum(points) AS total FROM classifieds_point_spends WHERE released_at IS NULL AND business_id IN (SELECT value FROM json_each(?)) GROUP BY business_id").bind(JSON.stringify(businessIds)).all<Total>();
       return totals(rows.results);
     },
   };

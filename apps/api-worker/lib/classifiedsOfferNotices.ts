@@ -8,6 +8,7 @@ import type { AdvertiserProfileData } from "@tudomacae/advertiser-identity/model
 import type { ClassifiedsPersistence } from "@tudomacae/classifieds-persistence";
 import type { BusinessClaimMail } from "./businessClaimMail";
 import { offerNoticeMail } from "./businessOfferNoticeMail";
+import { activityAreaActive } from "./db/classifiedsSupport";
 import { afterResponse, type MailDelivery, type WaitUntil } from "./afterResponse";
 import type { ClassifiedsActor } from "./classifiedsCapabilities";
 import { createClassifiedsOfferNoticeStore, type ContactableAccounts } from "./db/classifiedsOfferNotices";
@@ -55,6 +56,7 @@ export function createClassifiedsOfferNotices(dependencies: {
     return createBusinessOfferNotices({
       store: createClassifiedsOfferNoticeStore({ persistence: dependencies.persistence, database: database(), accounts }),
       progress: dependencies.progress, now: dependencies.now,
+      activityAreas: { isActive: area => activityAreaActive(dependencies.persistence, area) },
       deliver: message => sendMail(offerNoticeMail(message, publicOrigin), { afterResponse: dependencies.waitUntil !== undefined }).then(
         () => "accepted" as const,
         (error: unknown) => (error instanceof MailDeliveryDeadline ? "uncertain" as const : Promise.reject(error)),
@@ -75,6 +77,8 @@ export function createClassifiedsOfferNotices(dependencies: {
     if (copyFailure !== undefined) report({ severity: "WARNING", outcome: "copy_failed", businessId, causeCode: noticeCause([copyFailure]) }, console.warn);
     const refused = refusals.length;
     const counts = { businessId, candidates: accepted + uncertain + refused, accepted, uncertain, failed: refused, ...(refused > 0 ? { causeCode: noticeCause(refusals) } : {}) };
+    // Every recipient revoked between the quote and the send: nothing failed.
+    if (counts.candidates === 0) return report({ outcome: "no_recipients", ...counts });
     // Every message refused: the spend was returned, so the owner can try again.
     if (accepted + uncertain === 0) return report({ severity: "ERROR", outcome: "failed", ...counts }, console.error);
     if (uncertain > 0) report({ severity: "WARNING", outcome: "uncertain", ...counts }, console.warn);

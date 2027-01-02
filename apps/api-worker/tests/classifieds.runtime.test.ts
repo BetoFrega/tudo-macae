@@ -6,6 +6,7 @@ import "./classifiedsRuntimePointsStoreTests";
 import "./classifiedsRuntimeReferralBatchTests";
 import "./classifiedsRuntimePointsStoreDrawTests";
 import "./classifiedsRuntimeBusinessTypeRequestTests";
+import "./classifiedsRuntimePointsStoreCatalogTests";
 import "./classifiedsRuntimeTaxonomyTests";
 import "./classifiedsRuntimeRoundTripTests";
 import "./classifiedsRuntimePersistenceTests";

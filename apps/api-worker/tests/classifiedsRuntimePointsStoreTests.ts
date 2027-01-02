@@ -5,9 +5,9 @@ import { createClassifiedsBusinessReferrals } from "../lib/db/classifiedsBusines
 import { profileData } from "../lib/db/classifiedsSupport";
 import { ad, call, capability, category, classifiedsDatabase, now, ownerActor, profile } from "./classifiedsRuntimeHarness";
 
-const owner = { actor: ownerActor };
+export const owner = { actor: ownerActor };
 const fan = (uid: string) => ({ actor: { ...ownerActor, uid } });
-const accounts = [
+export const accounts = [
   { uid: "bia", email: "bia@example.test", emailVerified: true },
   { uid: "caio", email: "caio@example.test", emailVerified: false },
   { uid: "duda", email: "duda@example.test", emailVerified: true },
@@ -15,19 +15,19 @@ const accounts = [
 ];
 const day = 24 * 60 * 60 * 1000;
 
-/** "bolos" belongs to `owner`, arrived through "trilhas" and referred "paes", which published: 20 points. */
+/** "bolos" belongs to `owner`, arrived through "trilhas" and referred "paes", which published: 20 points. It has two new Ads, "bolo" and "brigadeiro". */
 export async function seedStore() {
   const subcategory = { kind: "subcategory", id: "subcategory", namespace: "category", body: { name: "Bolos", slug: "bolos", order: 1, isActive: true, categoryId: "category" } };
   const bolos = { ...profile("bolos"), body: { ...profile("bolos").body, title: "Bolos da Ana", referredBy: "trilhas" } };
   const paes = { ...profile("paes"), body: { ...profile("paes").body, userId: "other", referredBy: "bolos" } };
   const published = (id: string, profileId: string, title: string) => ({ ...ad(id, profileId), body: { ...ad(id, profileId).body, title, slug: "bolo-de-pote", images: [{ id: "photo", path: `ad-images/${id}/photo.jpg`, order: 0 }], text: "Feito no dia.", categoryId: "category", subcategoryId: "subcategory", publicationState: "published" } });
-  const result = await call({ action: "importRecords", records: [category("category"), subcategory, profile("trilhas"), bolos, paes, published("bolo", "bolos", "Bolo de pote"), { ...published("pao", "paes", "Pão"), body: { ...published("pao", "paes", "Pão").body, userId: "other" } }] });
+  const result = await call({ action: "importRecords", records: [category("category"), subcategory, profile("trilhas"), bolos, paes, published("bolo", "bolos", "Bolo de pote"), published("brigadeiro", "bolos", "Brigadeiro"), { ...published("pao", "paes", "Pão"), body: { ...published("pao", "paes", "Pão").body, userId: "other" } }] });
   expect(result.error, result.message).toBeUndefined();
   for (const uid of ["bia", "caio", "duda", "owner"]) expect((await capability("favorites.add", { id: "bolos" }, fan(uid))).error).toBeUndefined();
   for (const uid of ["bia", "caio", "owner"]) await capability("offersConsent.change", { granted: true, source: "signup" }, fan(uid));
 }
 
-const quote = z.object({ recipients: z.number(), balance: z.number(), refusal: z.string().optional(), nextAvailableAt: z.number().optional() }).loose();
+export const quote = z.object({ recipients: z.number(), balance: z.number(), refusal: z.string().optional(), nextAvailableAt: z.number().optional() }).loose();
 
 test("a notice charges 10 points once per press, reaches only consenting confirmed favoriters other than the owner, and opens again after 7 days", async () => {
   await seedStore();
@@ -49,11 +49,11 @@ test("a notice charges 10 points once per press, reaches only consenting confirm
   expect((await (await classifiedsDatabase()).prepare("SELECT business_id, ad_id, points, recipients, spent_at, delivered_at FROM classifieds_point_spends").all()).results)
     .toEqual([{ business_id: "bolos", ad_id: "bolo", points: 10, recipients: 1, spent_at: now, delivered_at: now }]);
 
-  const blocked = await capability("offerNotices.send", { adId: "bolo", idempotencyKey: crypto.randomUUID() }, { ...owner, accounts, now: now + 6 * day });
+  const blocked = await capability("offerNotices.send", { adId: "brigadeiro", idempotencyKey: crypto.randomUUID() }, { ...owner, accounts, now: now + 6 * day });
   expect(blocked.value).toMatchObject({ outcome: "refused", quote: { refusal: "weekly-limit", nextAvailableAt: now + 7 * day, balance: 10 } });
   expect(blocked.mails).toEqual([]);
-  expect((await capability("offerNotices.send", { adId: "bolo", idempotencyKey: crypto.randomUUID() }, { ...owner, accounts, now: now + 7 * day })).value).toMatchObject({ outcome: "sending", balance: 0 });
-  expect(quote.parse((await capability("offerNotices.quote", { adId: "bolo" }, { ...owner, accounts, now: now + 15 * day })).value)).toMatchObject({ balance: 0, refusal: "insufficient-points" });
+  expect((await capability("offerNotices.send", { adId: "bolo", idempotencyKey: crypto.randomUUID() }, { ...owner, accounts, now: now + 7 * day })).value).toMatchObject({ outcome: "refused", quote: { refusal: "already-announced" } });
+  expect((await capability("offerNotices.send", { adId: "brigadeiro", idempotencyKey: crypto.randomUUID() }, { ...owner, accounts, now: now + 7 * day })).value).toMatchObject({ outcome: "sending", balance: 0 });
 });
 
 test("a notice the mail service refused entirely returns its points and week in D1", async () => {
@@ -85,7 +85,7 @@ test("a message abandoned at its deadline may still arrive, so the notice keeps 
   expect(late.logs!.filter(log => log.event === "business_offer_notice")).toEqual([expect.objectContaining({ severity: "WARNING", outcome: "uncertain", businessId: "bolos", candidates: 1, accepted: 0, uncertain: 1, failed: 0 })]);
   expect((await (await classifiedsDatabase()).prepare("SELECT recipients, delivered_at FROM classifieds_point_spends").all()).results).toEqual([{ recipients: 1, delivered_at: now }]);
   expect((await capability("offerNotices.send", { adId: "bolo", idempotencyKey: key }, { ...owner, accounts })).value).toEqual({ outcome: "sent", recipients: 1, balance: 10 });
-  expect(quote.parse((await capability("offerNotices.quote", { adId: "bolo" }, { ...owner, accounts })).value)).toMatchObject({ balance: 10, refusal: "weekly-limit" });
+  expect(quote.parse((await capability("offerNotices.quote", { adId: "brigadeiro" }, { ...owner, accounts })).value)).toMatchObject({ balance: 10, refusal: "weekly-limit" });
 });
 
 test("two different presses racing in the same week charge once", async () => {
@@ -95,7 +95,7 @@ test("two different presses racing in the same week charge once", async () => {
   expect((await (await classifiedsDatabase()).prepare("SELECT count(*) AS spends FROM classifieds_point_spends").first())).toEqual({ spends: 1 });
 });
 
-test("a press whose delivery never finished is never reported as sent, and after a minute gives its points and week back", async () => {
+test("a press whose delivery never finished is never reported as sent, and after a minute gives its points and week back for another Ad (TDM-069 v1, TDM-095 v1)", async () => {
   await seedStore();
   const database = await classifiedsDatabase();
   const [replayed, abandoned] = [crypto.randomUUID(), crypto.randomUUID()];
@@ -104,15 +104,15 @@ test("a press whose delivery never finished is never reported as sent, and after
   const minute = 60 * 1000;
 
   expect((await capability("offerNotices.send", { adId: "bolo", idempotencyKey: replayed }, { ...owner, accounts, now: now + minute - 1 })).value).toEqual({ outcome: "pending" });
-  expect(quote.parse((await capability("offerNotices.quote", { adId: "bolo" }, { ...owner, accounts, now: now + minute - 1 })).value)).toMatchObject({ balance: 0, refusal: "weekly-limit" });
+  expect(quote.parse((await capability("offerNotices.quote", { adId: "brigadeiro" }, { ...owner, accounts, now: now + minute - 1 })).value)).toMatchObject({ balance: 0, refusal: "weekly-limit" });
 
   const undelivered = await capability("offerNotices.send", { adId: "bolo", idempotencyKey: replayed }, { ...owner, accounts, now: now + minute });
   expect(undelivered.value).toEqual({ outcome: "undelivered" });
   expect(undelivered.mails).toEqual([]);
   expect(undelivered.logs!.filter(log => log.event === "business_offer_notice")).toEqual([expect.objectContaining({ severity: "WARNING", outcome: "released", businessId: "bolos", spends: 2 })]);
   expect(quote.parse((await capability("offerNotices.quote", { adId: "bolo" }, { ...owner, accounts, now: now + minute })).value))
-    .toEqual({ businessId: "bolos", businessTitle: "Bolos da Ana", adId: "bolo", adTitle: "Bolo de pote", price: 10, balance: 20, recipients: 1 });
-  expect(await database.prepare("SELECT count(*) AS spends FROM classifieds_point_spends").first()).toEqual({ spends: 0 });
+    .toEqual({ businessId: "bolos", businessTitle: "Bolos da Ana", adId: "bolo", adTitle: "Bolo de pote", price: 10, balance: 20, recipients: 1, refusal: "already-announced" });
+  expect(quote.parse((await capability("offerNotices.quote", { adId: "brigadeiro" }, { ...owner, accounts, now: now + minute })).value).refusal).toBeUndefined();
 });
 
 test("the points store is closed with its flag off, to visitors and to other accounts, while a consent already given can still be read and revoked", async () => {

@@ -1,21 +1,27 @@
 import { describe, expect, test } from "vitest";
-import { createBusinessOfferNotices, offerNoticeDeliveryWindow, offerNoticeInterval, offerNoticeRecipientLimit, type OfferNoticeCandidate, type OfferNoticeDelivery, type OfferNoticeMessage, type OfferNoticeSpend } from "../businessOfferNotice";
+import { createBusinessOfferNotices, offerNoticeDeliveryWindow, offerNoticeInterval, offerNoticeNewAdWindow, offerNoticeRecipientLimit, type OfferNoticeCandidate, type OfferNoticeDelivery, type OfferNoticeMessage, type OfferNoticeSpend } from "../businessOfferNotice";
 import { createOffersConsent, type OffersConsent } from "../offersConsent";
 import type { AdvertiserProfileData } from "../model";
 
 const day = 24 * 60 * 60 * 1000;
 const start = Date.UTC(2026, 11, 23, 15);
-const bolos: AdvertiserProfileData = { id: "bolos", userId: "ana", title: "Bolos da Ana", description: "", contacts: [], createdAt: 1, updatedAt: 1 };
-const ad = { id: "bolo-de-pote", title: "Bolo de pote", slug: "bolo-de-pote", businessId: "bolos", published: true, hidden: false, photoPath: "ad-images/bolo.jpg" };
+const area = { categoryId: "doces", subcategoryId: "bolos" };
+const bolos: AdvertiserProfileData = { id: "bolos", userId: "ana", title: "Bolos da Ana", description: "", contacts: [{ number: "22999990000", isWhatsapp: true }], activityAreas: [area], createdAt: 1, updatedAt: 1 };
+const ad = { id: "bolo-de-pote", title: "Bolo de pote", slug: "bolo-de-pote", businessId: "bolos", published: true, hidden: false, publishedAt: start, photoPath: "ad-images/bolo.jpg" };
+/** Another Ad of the same Business, published a week after the first. */
+const novo = { ...ad, id: "brigadeiro", title: "Brigadeiro", slug: "brigadeiro", publishedAt: start + 7 * day };
 const consented = (userId: string, email = `${userId}@example.test`): OfferNoticeCandidate => ({ userId, email, emailVerified: true, consent: { granted: true, unsubscribeToken: `token-${userId}` } });
 
-function notices(options: { noOwnerAddress?: boolean; earned?: number; favoriters?: OfferNoticeCandidate[]; failing?: string[]; late?: string[]; stalled?: boolean; raced?: boolean; accountsDown?: boolean } = {}) {
+function notices(options: { noOwnerAddress?: boolean; earned?: number; favoriters?: OfferNoticeCandidate[]; failing?: string[]; late?: string[]; stalled?: boolean; raced?: boolean; accountsDown?: boolean; revokedWhileSpending?: string[]; redrawn?: boolean; business?: AdvertiserProfileData } = {}) {
+  let reads = 0;
   const spends = new Map<string, OfferNoticeSpend>();
+  const releasedAds = new Set<string>();
   const sent: OfferNoticeMessage[] = [];
   // Like `waitUntil`: the press answers before delivery ends.
   const deliveries: Promise<OfferNoticeDelivery>[] = [];
   const released: { businessId: string; spends: number }[] = [];
   const pressed: { businessId: string; adId: string; idempotencyKey: string }[] = [];
+  const revoked = new Set<string>();
   let now = start;
   const earned = options.earned ?? 20;
   const spent = () => [...spends.values()].reduce((sum, spend) => sum + spend.points, 0);
@@ -35,17 +41,23 @@ function notices(options: { noOwnerAddress?: boolean; earned?: number; favoriter
       pressed.push(notice);
     },
     released: report => released.push(report),
+    activityAreas: { isActive: async () => true },
     store: {
-      ad: async id => (id === ad.id ? ad : id === "paused" ? { ...ad, id, published: false } : id === "hidden" ? { ...ad, id, hidden: true } : null),
-      business: async id => (id === "bolos" ? bolos : null),
+      ad: async id => (id === ad.id ? ad : id === novo.id ? novo : id === "old" ? { ...ad, id, publishedAt: start - offerNoticeNewAdWindow - 1 } : id === "paused" ? { ...ad, id, published: false } : id === "hidden" ? { ...ad, id, hidden: true } : null),
+      business: async id => (id === "bolos" ? options.business ?? bolos : null),
       confirmedAddress: async userId => (options.noOwnerAddress ? undefined : `${userId}@example.test`),
       favoriters: async () => {
         if (options.accountsDown) throw new Error("account database unavailable");
-        return options.favoriters ?? [consented("bia"), consented("caio")];
+        const favoriters = options.favoriters ?? [consented("bia"), consented("caio")];
+        const drawn = options.redrawn && reads++ % 2 === 1 ? [...favoriters].reverse() : favoriters;
+        return drawn.map(candidate => (revoked.has(candidate.userId) ? { ...candidate, consent: { ...candidate.consent!, granted: false } } : candidate));
       },
       lastSpentAt: async () => Math.max(...[...spends.values()].map(spend => spend.spentAt)) || undefined,
+      announced: async adId => releasedAds.has(adId) || [...spends.values()].some(spend => spend.adId === adId),
       findSpend: async id => spends.get(id) ?? null,
       spend: async (spend, guard) => {
+        // The revocation finishes while the spend is being written, after the quote read the consents.
+        for (const userId of options.revokedWhileSpending ?? []) revoked.add(userId);
         // Another press with the same key inserted and finished its spend first.
         if (options.raced && !spends.has(spend.id)) {
           spends.set(spend.id, { ...spend, deliveredAt: now });
@@ -63,7 +75,7 @@ function notices(options: { noOwnerAddress?: boolean; earned?: number; favoriter
       },
       releaseUnfinished: async (businessId, staleBefore) => {
         const stale = [...spends.values()].filter(spend => spend.businessId === businessId && spend.deliveredAt === undefined && spend.spentAt <= staleBefore);
-        for (const spend of stale) spends.delete(spend.id);
+        for (const spend of stale) spends.delete(releasedAds.add(spend.adId) && spend.id);
         return stale.length;
       },
     },
@@ -129,9 +141,17 @@ describe("new-ad notice", () => {
     const { module, later } = notices({ earned: 30 });
     await module.send({ ...owner, idempotencyKey: "press-1" });
     later(6 * day);
-    expect(await module.send({ ...owner, idempotencyKey: "press-2" })).toEqual({ outcome: "refused", quote: expect.objectContaining({ refusal: "weekly-limit", nextAvailableAt: start + offerNoticeInterval, balance: 20 }) });
+    expect(await module.send({ adId: novo.id, ownerId: "ana", idempotencyKey: "press-2" })).toEqual({ outcome: "refused", quote: expect.objectContaining({ refusal: "weekly-limit", nextAvailableAt: start + offerNoticeInterval, balance: 20, adId: novo.id }) });
     later(day);
-    expect(await module.send({ ...owner, idempotencyKey: "press-3" })).toMatchObject({ outcome: "sending", balance: 10 });
+    expect(await module.send({ ...owner, idempotencyKey: "press-3" })).toMatchObject({ outcome: "refused", quote: { refusal: "already-announced" } });
+    expect(await module.send({ adId: novo.id, ownerId: "ana", idempotencyKey: "press-4" })).toMatchObject({ outcome: "sending", balance: 10 });
+  });
+
+  test("announces only a new Ad: one published in the last 7 days and never announced before (TDM-094 v1, TDM-095 v1)", async () => {
+    const { module, spends } = notices();
+    expect(await module.quote({ adId: "old", ownerId: "ana" })).toMatchObject({ refusal: "not-new" });
+    expect(await module.send({ adId: "old", ownerId: "ana", idempotencyKey: "old" })).toMatchObject({ outcome: "refused", quote: { refusal: "not-new" } });
+    expect(spends.size).toBe(0);
   });
 
   test("refuses without charging when the balance is short or nobody would receive it (TDM-056 v1)", async () => {
@@ -154,7 +174,21 @@ describe("new-ad notice", () => {
     await module.send({ ...owner, idempotencyKey: "k" });
     expect(await delivered()).toEqual([expect.objectContaining({ accepted: 0, uncertain: 1, refusals: [new Error("refused")] })]);
     expect([...spends.values()]).toEqual([expect.objectContaining({ id: "k", recipients: 1, deliveredAt: start })]);
-    expect(await module.quote(owner)).toMatchObject({ balance: 10, refusal: "weekly-limit" });
+    expect(await module.quote({ adId: novo.id, ownerId: "ana" })).toMatchObject({ balance: 10, refusal: "weekly-limit" });
+  });
+
+  test("a consent revoked while the spend was written stops that message, and with nobody left the points and week return (TDM-097 v1)", async () => {
+    const one = notices({ revokedWhileSpending: ["bia"] });
+    expect(await one.module.send({ ...owner, idempotencyKey: "k" })).toMatchObject({ outcome: "sending", recipients: 2 });
+    expect(await one.delivered()).toEqual([expect.objectContaining({ accepted: 1 })]);
+    expect(one.sent.map(message => message.to)).toEqual(["caio@example.test", "ana@example.test"]);
+    expect([...one.spends.values()]).toEqual([expect.objectContaining({ recipients: 1 })]);
+
+    const everyone = notices({ revokedWhileSpending: ["bia", "caio"] });
+    await everyone.module.send({ ...owner, idempotencyKey: "k" });
+    expect(await everyone.delivered()).toEqual([expect.objectContaining({ accepted: 0, uncertain: 0, refusals: [] })]);
+    expect(everyone.sent).toEqual([]);
+    expect(everyone.spends.size).toBe(0);
   });
 
   test("a delivery carries its Business, Ad and press, so a failure to record its end can be traced", async () => {
@@ -186,22 +220,23 @@ describe("new-ad notice", () => {
     expect(released).toEqual([{ businessId: "bolos", spends: 1 }]);
   });
 
-  test("a delivery that never finished holds neither the points nor the week for a new press (TDM-069 v1)", async () => {
+  test("a delivery that never finished holds neither the points nor the week for another Ad, and its own stays announced (TDM-069 v1, TDM-095 v1)", async () => {
     const stalled = notices({ stalled: true });
     await stalled.module.send({ ...owner, idempotencyKey: "lost" });
-    expect(await stalled.module.quote(owner)).toMatchObject({ balance: 10, refusal: "weekly-limit" });
+    expect(await stalled.module.quote({ adId: novo.id, ownerId: "ana" })).toMatchObject({ balance: 10, refusal: "weekly-limit" });
     stalled.later(offerNoticeDeliveryWindow);
-    expect(await stalled.module.quote(owner)).toEqual({ businessId: "bolos", businessTitle: "Bolos da Ana", adId: ad.id, adTitle: "Bolo de pote", price: 10, balance: 20, recipients: 2 });
+    expect(await stalled.module.quote({ adId: novo.id, ownerId: "ana" })).toEqual({ businessId: "bolos", businessTitle: "Bolos da Ana", adId: novo.id, adTitle: "Brigadeiro", price: 10, balance: 20, recipients: 2 });
+    expect(await stalled.module.quote(owner)).toMatchObject({ refusal: "already-announced" });
     expect(stalled.released).toEqual([{ businessId: "bolos", spends: 1 }]);
   });
 
-  test("writes to at most 100 people in one notice, the limit the product owner chose to protect the mail quota (TDM-031 v1)", async () => {
+  test("writes to at most 100 people in one notice, the limit the product owner chose to protect the mail quota even when the draw changes while it is sent (TDM-031 v1, TDM-060 v1)", async () => {
     const favoriters = Array.from({ length: offerNoticeRecipientLimit + 1 }, (_, index) => consented(`fan-${index}`));
-    const { module, sent, delivered } = notices({ favoriters });
+    const { module, sent, delivered } = notices({ favoriters, redrawn: true });
     expect(await module.quote(owner)).toMatchObject({ recipients: 100 });
     expect(await module.send({ ...owner, idempotencyKey: "k" })).toMatchObject({ outcome: "sending", recipients: 100 });
     await delivered();
-    expect(sent.map(message => message.to)).toEqual([...favoriters.slice(0, 100).map(fan => fan.email), "ana@example.test"]);
+    expect(sent.filter(message => message.unsubscribeToken)).toHaveLength(offerNoticeRecipientLimit);
   });
 
   test("hides the notice of an Ad that is paused or owned by someone else", async () => {
@@ -214,6 +249,14 @@ describe("new-ad notice", () => {
     const { module, sent, spends } = notices({ accountsDown: true });
     expect(await module.quote({ adId: "hidden", ownerId: "ana" })).toMatchObject({ adId: "hidden", refusal: "unavailable" });
     expect(await module.send({ adId: "hidden", ownerId: "ana", idempotencyKey: "k" })).toEqual({ outcome: "refused", quote: expect.objectContaining({ refusal: "unavailable" }) });
+    expect(sent).toEqual([]);
+    expect(spends.size).toBe(0);
+  });
+
+  test("refuses a Business the public catalog no longer shows, as Favoritos does, before charging or sending (TDM-096 v1)", async () => {
+    const { module, sent, spends } = notices({ favoriters: [consented("bia")], business: { ...bolos, contacts: [] } });
+    expect(await module.quote({ adId: ad.id, ownerId: "ana" })).toMatchObject({ refusal: "unavailable", recipients: 0 });
+    expect(await module.send({ adId: ad.id, ownerId: "ana", idempotencyKey: "k" })).toEqual({ outcome: "refused", quote: expect.objectContaining({ refusal: "unavailable" }) });
     expect(sent).toEqual([]);
     expect(spends.size).toBe(0);
   });

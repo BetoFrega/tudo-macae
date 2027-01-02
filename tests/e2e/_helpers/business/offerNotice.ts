@@ -1,5 +1,5 @@
 import { dirname, join } from "node:path";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { workerFixture } from "../../../_helpers/auth/helpers/workerFixture";
 import { playwrightTarget } from "../../../../bin/playwrightTarget";
 import { confirmDisposableEmail } from "../../../_helpers/auth/helpers/verificationAccounts";
@@ -103,14 +103,13 @@ export async function ownerOpensNotice(page: Page, credentials: { email: string;
   });
 }
 
-/** After a send, the notice page shows when the next one opens and offers no button; an Ad the owner lacks is not found. */
-export async function noticeWaitsForTheWeek(page: Page, capture: (name: string) => Promise<void>) {
+/** After a send, the same Ad cannot be announced again and offers no button; an Ad the owner lacks is not found. */
+export async function noticeHappensOncePerAd(page: Page, capture: (name: string) => Promise<void>) {
   const notice = pageObject(page).getByRole("main");
   await page.reload();
-  await expect(notice.getByText("10 pontos", { exact: true })).toBeVisible();
-  await expect(notice.getByText(/^Próximo aviso liberado em \d{2}\/\d{2}\/\d{4}, às \d{2}:\d{2}\.$/u)).toBeVisible();
+  await expect(notice.getByText(/^Você já avisou quem favoritou sobre este anúncio\./u)).toBeVisible();
   await expect(notice.getByRole("button", { name: /^Avisar \d/u })).toHaveCount(0);
-  await capture("26-limite-semanal");
+  await capture("26-anuncio-ja-avisado");
   await page.goto("/minha-conta/anuncios/anuncio-inexistente/avisar");
   await expect(pageObject(page).getByRole("heading", { name: "Página não encontrada", exact: true }).filter({ visible: true })).toBeVisible();
 }
@@ -180,11 +179,25 @@ export async function readOwnerCopy(page: Page, email: string, subject: string, 
   await page.screenshot({ path: screenshotPath, fullPage: true });
 }
 
-/** With the store closed, Preferências stays open only so an account that consented can still revoke. */
+/** With the store closed, Preferências stays open, and in the account menu, only so an account that consented can still revoke. */
 export async function preferencesWithStoreClosed(page: Page, granted: boolean) {
   setLocalFlag("business-points-store", "off");
   try {
-    await page.goto("/minha-conta/preferencias");
+    await page.goto("/");
+    const answered = page.waitForResponse(response => new URL(response.url()).pathname === "/api/autenticacao/ofertas/consentimento");
+    await click(await waitForHydration(page.getByRole("button", { name: "Minha conta", exact: true })));
+    await answered;
+    const link = page.getByRole("link", { name: "Preferências", exact: true });
+    if (granted) {
+      await expect(link).toBeVisible();
+      await page.screenshot({ path: test.info().outputPath("journey/32-menu-com-preferencias.png"), animations: "disabled" });
+      await click(link);
+      await expect(page).toHaveURL(/\/minha-conta\/preferencias$/u);
+    }
+    else {
+      await expect(link).toHaveCount(0);
+      await page.goto("/minha-conta/preferencias");
+    }
     if (granted) {
       const offers = pageObject(page).getByRole("switch", { name: "Receber ofertas e promoções por e-mail" });
       await expect(offers).toHaveAttribute("aria-checked", "true");

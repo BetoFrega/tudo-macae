@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { preservedUntil, reportedContent, type ContentReportStore, type JudgedReads, type ReportClosure, type StoredContentReport } from "@tudomacae/advertiser-identity/contentReport";
+import { preservedUntil, reportedContent, type ContentReportStore, type ReportClosure, type StoredContentReport } from "@tudomacae/advertiser-identity/contentReport";
+import type { JudgedReads } from "@tudomacae/advertiser-identity/contentReportPhotos";
 import { reportCategories, reportCategorySchema } from "@tudomacae/advertiser-identity/reportCategories";
 import type { ModerationTargetKind } from "@tudomacae/advertiser-identity/moderation";
 import type { ClassifiedsPersistence, RecordQuery, StoredRecord, Transaction } from "@tudomacae/classifieds-persistence";
@@ -22,7 +23,7 @@ const schema = z.object({
 const reportOf = (record: StoredRecord): StoredContentReport => ({ ...parseStored(schema, record.body), id: record.id });
 
 /** The closed reports stay until their `expiresAt`, so each read asks only for those it needs. */
-async function reports(persistence: Pick<Transaction, "page">, filter: Pick<RecordQuery, "openReports" | "auditedContent" | "reportedBy">) {
+async function reports(persistence: Pick<Transaction, "page">, filter: Pick<RecordQuery, "openReports" | "auditedContent" | "reportedBy" | "keptAnyOf">) {
   return (await readBusinessCatalogSnapshot(() => allRecords(persistence, { kind: "audit", namespace, ...filter }))).items.map(reportOf);
 }
 export const readOpenReports = (persistence: Pick<ClassifiedsPersistence, "page">) => reports(persistence, { openReports: true });
@@ -36,8 +37,19 @@ const closeLimit = persistenceLimits.commands - 2;
 /** The records of photos that one commit changes beside a report and an audit; the rest go in further commits. */
 const photoCommands = persistenceLimits.commands - 2;
 const chunks = (sources: PhotoSource[], size: number) => Array.from({ length: Math.ceil(sources.length / size) }, (_, index) => sources.slice(index * size, (index + 1) * size));
-/** What decides which photos a report still takes off, read under the protection of the commit that takes them. */
-const judgedIn = (tx: Transaction): JudgedReads => ({ byReporter: accountId => reports(tx, { reportedBy: accountId }), restoredPhotos: since => restoredPhotos(tx, since) });
+const intimate = (found: StoredContentReport[]) => found.filter(report => report.category === "intimate");
+/**
+ * What decides which photos a report still takes off, read through `reader`: the commit that takes them protects what
+ * it read. The oldest report is read through `persistence`, outside the read limits of a commit: it only moves later.
+ */
+const judgedReads = (persistence: Pick<ClassifiedsPersistence, "page">, reader: Pick<Transaction, "page">): JudgedReads => ({
+  async reportingSince(accountId) {
+    const own = intimate(await reports(persistence, { reportedBy: accountId }));
+    return own.length ? Math.min(...own.map(({ createdAt }) => createdAt)) : undefined;
+  },
+  keptPhotos: async (accountId, photos) => intimate(await reports(reader, { reportedBy: accountId, keptAnyOf: photos })).flatMap(({ closed }) => closed?.kept ?? []),
+  restoredPhotos: (since, photos) => restoredPhotos(reader, since, photos),
+});
 const preserving = (reports: StoredContentReport[]) => reports.filter(report => reportCategories[report.category].preserves).map(report => report.id);
 
 async function settleCopies(tx: Transaction, ref: { kind: ModerationTargetKind }, content: StoredRecord | null, release: OfferingRelease, closed: StoredContentReport[]) {
@@ -90,8 +102,7 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
       return value && { ...parseStored(schema, value), id };
     },
     ofTarget: ref => reports(persistence, { auditedContent: ref }),
-    byReporter: accountId => reports(persistence, { reportedBy: accountId }),
-    restoredPhotos: since => restoredPhotos(persistence, since),
+    ...judgedReads(persistence, persistence),
     photos: uploaded,
     withheld: offSite,
     async withhold(reportId, choose, audit, at) {
@@ -102,7 +113,7 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
       return committing(async (tx) => {
         const [stored, content] = await Promise.all([reportIn(tx, reportId), readModerationTarget({ kind, id }, tx)]);
         if (!stored || stored.report.closed || stored.report.withheldAt !== undefined || !content) return null;
-        const photos = await choose(judgedIn(tx), held.flatMap(source => source.withheld));
+        const photos = await choose(judgedReads(persistence, tx), held.flatMap(source => source.withheld));
         if (photos.length === 0) return null;
         const [first = [], ...later] = chunks(sourcesToChange(held, photos, []), photoCommands);
         await changeWithheld(tx, first, photos, []);
@@ -120,7 +131,7 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
       while (more) more = await committing(async (tx) => {
         const stored = await reportIn(tx, reportId);
         if (!stored?.report.pending?.length || stored.report.closed) return false;
-        const photos = await choose(judgedIn(tx), stored.report.pending);
+        const photos = await choose(judgedReads(persistence, tx), stored.report.pending);
         const [next = [], ...later] = chunks(sourcesToChange(held, photos, []), photoCommands);
         await changeWithheld(tx, next, photos, []);
         const pending = photos.filter(photo => later.flat().some(source => source.photos.includes(photo)));

@@ -78,7 +78,8 @@ test("a photo restored long ago stays judged however many restorations came afte
   const { reader, admin, runAfter } = await business(1);
   const restoration = (id: string, restored: string) => ({ kind: "audit", namespace: "content_moderation", id, body: { operation: "restore_photos", targetKind: "business", targetId: "profile", photos: [restored], createdAt: now + 1 } });
   await reader.write("reports.submitIdentified", report("intimate", [photo(0)]));
-  const later = Array.from({ length: 30 }, (_, index) => restoration(`a-${String(index).padStart(2, "0")}`, "another"));
+  // More than the 32 pages of 25 that one commit may read.
+  const later = Array.from({ length: 801 }, (_, index) => restoration(`a-${String(index).padStart(3, "0")}`, "another"));
   for (let start = 0; start < later.length; start += 9) await save(...later.slice(start, start + 9));
   await save(restoration("z", photo(0)));
   expect(await runAfter(105)).toBe(0);
@@ -120,4 +121,19 @@ test("the restricted copy stays when a photo left the site after the child safet
   await runAfter(105);
   await admin.write("reports.close", { ...content, state: "visible", reports: [child.submissionId], reason: "Sem indício" });
   expect(await persistence.read("audit", child.submissionId, "content_preserved")).not.toBeNull();
+});
+
+test("the advertiser photo that an ad shows can be marked in a report of the ad, and leaves in 1h45 (TDM-020 v3)", async () => {
+  const { visitor, reader, admin, runAfter } = await business(1);
+  const onAd = { kind: "ad" as const, id: "ad-0" };
+  const advertiser = "profile-photos/profile/photo.jpg";
+  expect(await visitor.read("reports.photos", onAd)).toEqual([photo(0), advertiser]);
+
+  await reader.write("reports.submitIdentified", { ...report("intimate", [advertiser]), ...onAd });
+  expect(await runAfter(105)).toBe(1);
+  expect(await admin.read("reports.withheld", onAd)).toEqual([advertiser]);
+  expect(await visitor.read("reports.photos", onAd)).toEqual([photo(0)]);
+
+  await admin.write("reports.restorePhotos", { ...onAd, photos: [advertiser], reason: "Era outra pessoa" });
+  expect(await admin.read("reports.withheld", content)).toEqual([]);
 });

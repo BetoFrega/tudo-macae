@@ -25,7 +25,8 @@ export function contentReportFixture() {
       if (!stored) state.reports.push({ ...create(state.target), id });
       return stored ?? null;
     },
-    byReporter: async accountId => state.reports.filter(report => report.reporter?.accountId === accountId),
+    reportingSince: async accountId => state.reports.find(report => report.reporter?.accountId === accountId && report.category === "intimate")?.createdAt,
+    keptPhotos: async accountId => state.reports.filter(report => report.reporter?.accountId === accountId && report.category === "intimate").flatMap(report => report.closed?.kept ?? []),
     restoredPhotos: async since => state.restored.filter(({ at }) => at >= since).flatMap(({ photos }) => photos),
     photos: async () => state.photos,
     withheld: async () => state.withheld,

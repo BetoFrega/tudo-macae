@@ -9,7 +9,7 @@ import type { ModerationAccounts, PurgeCachedPhotos } from "./classifiedsModerat
 import { contentReportMails } from "./contentReportMail";
 import { recordNoticeFailures } from "./db/classifiedsAdministratorDigest";
 import { createClassifiedsContentReportStore } from "./db/classifiedsContentReports";
-import { publicPhotoPathsOf } from "./db/classifiedsModeration";
+import { reportablePhotoPathsOf } from "./db/classifiedsModeration";
 import type { OfferingRelease } from "./db/classifiedsPreservedContent";
 import { createNoticeDelivery, operationWarning, type NoticeDeliveryDependencies } from "./noticeDelivery";
 
@@ -96,7 +96,7 @@ export function createClassifiedsContentReports(dependencies: Dependencies) {
     /** Reads for an administrator; `authorize` throws for anyone else. */
     reads: (authorize: () => unknown): Partial<Record<ClassifiedsReadOperation, (input: unknown) => unknown>> => ({
       /** What the report form offers to mark: public photos only, so anyone may read them. */
-      "reports.photos": async input => await released() ? publicPhotoPathsOf(persistence, moderationTargetSchema.parse(input)) : [],
+      "reports.photos": async input => await released() ? reportablePhotoPathsOf(persistence, moderationTargetSchema.parse(input)) : [],
       "reports.withheld": (input) => {
         authorize();
         return store.withheld(moderationTargetSchema.parse(input));

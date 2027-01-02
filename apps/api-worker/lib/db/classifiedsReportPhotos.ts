@@ -14,12 +14,19 @@ function photosOf(record: StoredRecord) {
   return typeof photoPath === "string" ? [photoPath] : [];
 }
 
-/** The records that hold the photos of the content: a Negócio's photo, and those of its ads. */
+/** A Negócio's page shows the photos of its ads, and an Anúncio's page shows the photo of who advertises. */
+async function related(persistence: ClassifiedsPersistence, record: StoredRecord) {
+  if (record.kind !== "ad") return (await allRecords(persistence, { kind: "ad", profileId: record.id })).items;
+  const { advertiserProfileId } = record.body;
+  const advertiser = typeof advertiserProfileId === "string" ? await persistence.read("profile", advertiserProfileId) : null;
+  return advertiser ? [advertiser] : [];
+}
+
+/** The records that hold the photos that the page of the content shows. */
 export async function photoSources(persistence: ClassifiedsPersistence, { kind, id }: Reference) {
   const record = await persistence.read(kind === "ad" ? "ad" : "profile", id);
   if (!record) return [];
-  const ads = kind === "ad" ? [] : (await allRecords(persistence, { kind: "ad", profileId: id })).items;
-  return [record, ...ads].map(source => ({ kind: source.kind, id: source.id, photos: photosOf(source), withheld: withheldOf(source) }));
+  return [record, ...await related(persistence, record)].map(source => ({ kind: source.kind, id: source.id, photos: photosOf(source), withheld: withheldOf(source) }));
 }
 export type PhotoSource = Awaited<ReturnType<typeof photoSources>>[number];
 

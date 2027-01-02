@@ -43,6 +43,10 @@ export interface RecordQuery {
   restoredSince?: number;
   /** Audits of the content reports that this account identified itself in. */
   reportedBy?: string;
+  /** Content reports whose decision left one of these photos on the site. */
+  keptAnyOf?: string[];
+  /** Audits that name one of these photos. */
+  photosAnyOf?: string[];
   /** Content reports without a decision. */
   openReports?: true;
   normalizedTitle?: string;

@@ -125,9 +125,10 @@ export function createClassifiedsModerationStore(persistence: ClassifiedsPersist
 const showing = (audit: ModerationAudit, photos: string[]) => (audit.operation === "restore" ? { ...audit, photos } : audit);
 const photoList = z.array(z.string()).catch([]);
 
-/** The photos that an administrator put back on the site at or after `since`, with hidden content or one by one. */
-export async function restoredPhotos(persistence: Pick<ClassifiedsPersistence, "page">, since: number) {
-  const { items } = await readBusinessCatalogSnapshot(() => allRecords(persistence, { kind: "audit", namespace: moderationAuditNamespace, restoredSince: since }));
+/** The photos that an administrator put back on the site at or after `since`, by the restorations that name one of `photos`. */
+export async function restoredPhotos(persistence: Pick<ClassifiedsPersistence, "page">, since: number, photos: string[]) {
+  const query = { kind: "audit", namespace: moderationAuditNamespace, restoredSince: since, photosAnyOf: photos } as const;
+  const { items } = await readBusinessCatalogSnapshot(() => allRecords(persistence, query));
   return items.flatMap(({ body }) => photoList.parse(body.photos ?? []));
 }
 
@@ -139,6 +140,16 @@ export async function publicPhotoPathsOf(persistence: ClassifiedsPersistence, { 
   if (kind === "ad") return adPhotos([record]);
   const { photoPath } = record.body;
   return [...(typeof photoPath === "string" && !withheldOf(record).includes(photoPath) ? [photoPath] : []), ...adPhotos((await allRecords(persistence, { kind: "ad", profileId: id })).items)];
+}
+
+/** What a report of the content may mark: an Anúncio's page also shows the photo of who advertises. */
+export async function reportablePhotoPathsOf(persistence: ClassifiedsPersistence, ref: { kind: "business" | "ad"; id: string }) {
+  const shown = await publicPhotoPathsOf(persistence, ref);
+  if (ref.kind !== "ad") return shown;
+  const advertiser = (await persistence.read("ad", ref.id))?.body.advertiserProfileId;
+  const profile = typeof advertiser === "string" ? await persistence.read("profile", advertiser) : null;
+  const photo = profile?.body.photoPath;
+  return typeof photo === "string" && !withheldOf(profile!).includes(photo) ? [...shown, photo] : shown;
 }
 
 const recordKey = ({ kind, id }: { kind: "business" | "ad"; id: string }) => [kind === "ad" ? "ad" : "profile", id] as const;

@@ -42,8 +42,19 @@ function addHistoryFilter(filter: Filter, query: RecordQuery) {
   filter.where.push(administrativeHistory);
 }
 
-function addAuditFilters(filter: Filter, { kind, namespace, auditedContent, openReports, restoredSince, reportedBy }: RecordQuery) {
+/** One binding whatever the number of photos, which D1 limits per statement. */
+function addPhotoFilters(filter: Filter, { keptAnyOf, photosAnyOf }: RecordQuery) {
+  for (const [list, photos] of [["$.closed.kept", keptAnyOf], ["$.photos", photosAnyOf]] as const) {
+    if (!photos) continue;
+    filter.where.push(`EXISTS (SELECT 1 FROM json_each(body, '${list}') WHERE value IN (SELECT value FROM json_each(?)))`);
+    filter.bindings.push(JSON.stringify(photos));
+  }
+}
+
+function addAuditFilters(filter: Filter, query: RecordQuery) {
+  const { kind, namespace, auditedContent, openReports, restoredSince, reportedBy } = query;
   const before = filter.where.length;
+  addPhotoFilters(filter, query);
   if (openReports) filter.where.push("json_type(body, '$.closed') IS NULL");
   if (auditedContent) {
     filter.where.push("json_extract(body, '$.targetKind') = ? AND json_extract(body, '$.targetId') = ?");

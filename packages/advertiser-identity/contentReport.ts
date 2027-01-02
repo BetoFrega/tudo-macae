@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ModerationError, moderationDecisionSchema, moderationTargetSchema, type ModerationAudit, type ModerationNotice, type ModerationTarget, type ModerationTargetKind } from "./moderation";
-import { purgeRemoved, type PhotoPurgeQueue, autoRemovalDelayMs, judgedPhotos, photoNotice, removesOnItsOwn, reportPhotoSchema } from "./contentReportPhotos";
+import { purgeRemoved, type JudgedReads, type PhotoPurgeQueue, autoRemovalDelayMs, judgedPhotos, photoNotice, removesOnItsOwn, reportPhotoSchema } from "./contentReportPhotos";
 import { reportCategories, reportCategorySchema, type ReportCategory } from "./reportCategories";
 
 const day = 24 * 60 * 60 * 1000;
@@ -84,17 +84,11 @@ export const reportedContent = (target: ModerationTarget | null): Omit<ReportedC
 
 /** `remove` and `show` are the photos that leave or return with this commit. */
 export interface ReportClosure { reports: StoredContentReport[]; remove: string[]; show: string[]; audit?: ModerationAudit }
-/** What tells whether an administrator already judged a photo. */
-export type JudgedReads = Pick<ContentReportStore, "byReporter" | "restoredPhotos">;
-export interface ContentReportStore extends PhotoPurgeQueue {
+export interface ContentReportStore extends PhotoPurgeQueue, JudgedReads {
   /** Reads the content and stores the report in one commit, with a copy of the content when the category `preserves` it. Resolves with the report already stored under `id`, if any, and then changes nothing. */
   submit(ref: Reference, id: string, create: (target: ModerationTarget | null) => ContentReport): Promise<StoredContentReport | null>;
   /** Every report of one content still kept, open or closed. */
   ofTarget(ref: Reference): Promise<StoredContentReport[]>;
-  /** Every report still kept that this account identified itself in, of any content. */
-  byReporter(accountId: string): Promise<StoredContentReport[]>;
-  /** The photos that an administrator put back on the site, of any content, at or after `since`. */
-  restoredPhotos(since: number): Promise<string[]>;
   /** The paths of the uploaded photos of the content, whether on the site or taken off it; a Negócio's include those of its ads. */
   photos(ref: Reference): Promise<string[]>;
   /** Which of these photos are off the site. */
@@ -204,7 +198,7 @@ export function createContentReports(dependencies: {
   const { store, now } = dependencies;
 
   async function anyUnjudged(accountId: string, marked: string[]) {
-    const judged = await judgedPhotos(store, accountId);
+    const judged = await judgedPhotos(store, accountId, marked);
     return marked.some(photo => !judged.has(photo));
   }
 

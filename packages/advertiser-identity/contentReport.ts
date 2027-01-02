@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ModerationError, moderationDecisionSchema, moderationTargetSchema, type ModerationAudit, type ModerationNotice, type ModerationTarget, type ModerationTargetKind } from "./moderation";
-import { autoRemovalDelayMs, judgedPhotos, photoNotice, removesOnItsOwn, reportPhotoSchema } from "./contentReportPhotos";
+import { purgeRemoved, type PhotoPurgeQueue, autoRemovalDelayMs, judgedPhotos, photoNotice, removesOnItsOwn, reportPhotoSchema } from "./contentReportPhotos";
 import { reportCategories, reportCategorySchema, type ReportCategory } from "./reportCategories";
 
 const day = 24 * 60 * 60 * 1000;
@@ -86,7 +86,7 @@ export const reportedContent = (target: ModerationTarget | null): Omit<ReportedC
 export interface ReportClosure { reports: StoredContentReport[]; remove: string[]; show: string[]; audit?: ModerationAudit }
 /** What tells whether an administrator already judged a photo. */
 export type JudgedReads = Pick<ContentReportStore, "ofTarget" | "restoredPhotos">;
-export interface ContentReportStore {
+export interface ContentReportStore extends PhotoPurgeQueue {
   /** Reads the content and stores the report in one commit, with a copy of the content when the category `preserves` it. Resolves with the report already stored under `id`, if any, and then changes nothing. */
   submit(ref: Reference, id: string, create: (target: ModerationTarget | null) => ContentReport): Promise<StoredContentReport | null>;
   /** Every report of one content still kept, open or closed. */
@@ -288,7 +288,7 @@ export function createContentReports(dependencies: {
         for (const [index, batch] of batches.entries()) await closeSome(batch, index === 0);
       }
       finally {
-        await Promise.all([dependencies.notify([...told.values()]), dependencies.notifyOwner(ownerNotices), ...(removed.size ? [dependencies.purge(removePhotos)] : [])]);
+        await Promise.all([dependencies.notify([...told.values()]), dependencies.notifyOwner(ownerNotices), ...(removed.size ? [purgeRemoved(store, dependencies.purge, ref, removePhotos)] : [])]);
       }
       return { closed: ids.length };
     },

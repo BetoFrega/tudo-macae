@@ -16,6 +16,20 @@ type Reference = { kind: ModerationTargetKind; id: string };
 export const removesOnItsOwn = (report: Pick<ContentReport, "category" | "reporter" | "marked" | "closed">) =>
   report.category === "intimate" && report.reporter !== undefined && (report.marked?.length ?? 0) > 0 && !report.closed;
 
+/** Removed photos whose purge is still owed, apart from the reports, which a decision closes. */
+export interface PhotoPurgeQueue {
+  queuePurge(ref: Reference, photos: string[]): Promise<void>;
+  purgeDone(ref: Reference, photos: string[]): Promise<void>;
+  queuedPurges(): Promise<(Reference & { photos: string[] })[]>;
+}
+
+/** Queued before the purge, so the scheduled run retries one that fails or never answers. */
+export async function purgeRemoved(store: PhotoPurgeQueue, purge: (photos: string[]) => Promise<string[]>, ref: Reference, photos: string[]) {
+  await store.queuePurge(ref, photos);
+  const causes = await purge(photos);
+  if (causes.length === 0) await store.purgeDone(ref, photos);
+}
+
 /** The photos that a new intimate report of this account no longer takes off the site: an administrator kept or restored them. */
 export async function judgedPhotos(store: JudgedReads, ref: Reference, accountId: string) {
   const own = (await store.ofTarget(ref)).filter(report => report.category === "intimate" && report.reporter?.accountId === accountId);
@@ -80,6 +94,14 @@ export function createDuePhotoRemoval(dependencies: {
       catch (error) {
         failure ??= error;
       }
+    }
+    for (const { photos, ...ref } of await store.queuedPurges()) {
+      // A photo back on the site owes no purge.
+      const off = await store.withheld(ref);
+      const still = photos.filter(photo => off.includes(photo));
+      const causes = still.length ? await dependencies.purge(still) : [];
+      if (causes.length === 0) await store.purgeDone(ref, photos);
+      else failure ??= Object.assign(new Error("The CDN still serves a removed photo"), { name: "PhotoPurgeFailed" });
     }
     if (failure) throw failure;
     return removed;

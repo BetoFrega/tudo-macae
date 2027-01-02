@@ -9,10 +9,10 @@ const ad = (index: number) => ({ kind: "ad", id: `ad-${index}`, body: { userId: 
 const report = (category: string, marked: string[]) => ({ submissionId: crypto.randomUUID(), ...content, category, name: "Ana", text: "Sou eu na foto", photos: marked });
 const closeAll = (queue: Queue, removePhotos: string[]) => ({ ...content, state: "visible", reports: queue[0]!.reports.map(({ id }) => id), reason: "Conferido", removePhotos });
 
-async function business(count: number) {
+async function business(count: number, gates?: Parameters<typeof compose>[0]) {
   await save(profile(), category("category"), subcategory);
   for (let start = 0; start < count; start += 9) await save(...photos.slice(start, Math.min(start + 9, count)).map((_, index) => ad(start + index)));
-  return compose();
+  return compose(gates);
 }
 
 test("photos of more records than one commit writes all leave in 1h45, and the decision and the restoration cover them all (TDM-020 v3)", async () => {
@@ -54,4 +54,48 @@ test("a photo that left on its own returns when reports decided in separate comm
   await runAfter(105);
   await admin.write("reports.close", closeAll(await admin.read("reports.open", null) as Queue, []));
   expect(await admin.read("reports.withheld", content)).toEqual([]);
+});
+
+test("a commit that loses to another write is redone whole (TDM-020 v3)", async () => {
+  const { reader, admin, persistence } = await business(18);
+  await reader.write("reports.submitIdentified", report("fraud", []));
+  const queue = await admin.read("reports.open", null) as Queue;
+  const transact = persistence.transact.bind(persistence);
+  let raced = false;
+  persistence.transact = (intent, decide) => transact(intent, async (tx) => {
+    const value = await decide(tx);
+    if (!raced) {
+      raced = true;
+      await save(...photos.map((_, index) => ad(index)).slice(0, 9));
+    }
+    return value;
+  });
+  await admin.write("reports.close", closeAll(queue, photos));
+  expect(await admin.read("reports.withheld", content)).toHaveLength(18);
+});
+
+test("a photo restored long ago stays judged however many restorations came after (TDM-021 v3)", async () => {
+  const { reader, admin, runAfter } = await business(1);
+  const restoration = (id: string, restored: string) => ({ kind: "audit", namespace: "content_moderation", id, body: { operation: "restore_photos", targetKind: "business", targetId: "profile", photos: [restored], createdAt: now + 1 } });
+  await reader.write("reports.submitIdentified", report("intimate", [photo(0)]));
+  const later = Array.from({ length: 30 }, (_, index) => restoration(`a-${String(index).padStart(2, "0")}`, "another"));
+  for (let start = 0; start < later.length; start += 9) await save(...later.slice(start, start + 9));
+  await save(restoration("z", photo(0)));
+  expect(await runAfter(105)).toBe(0);
+  expect(await admin.read("reports.withheld", content)).toEqual([]);
+});
+
+test("a photo that a decision removed and the CDN still serves is purged again by the scheduled run (TDM-020 v3)", async () => {
+  const purged: string[][] = [];
+  let failing = true;
+  const { reader, admin, runAfter } = await business(1, { reportsReleased: async () => true, admitReport: async () => true, purgeCachedPhotos: async (paths) => {
+    purged.push(paths);
+    return failing ? ["cdn"] : [];
+  } });
+  await reader.write("reports.submitIdentified", report("fraud", []));
+  await admin.write("reports.close", closeAll(await admin.read("reports.open", null) as Queue, [photo(0)]));
+  failing = false;
+  await runAfter(5);
+  await runAfter(10);
+  expect(purged).toEqual([[photo(0)], [photo(0)]]);
 });

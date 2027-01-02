@@ -10,6 +10,7 @@ import { asBody } from "@tudomacae/classifieds-persistence/records";
 import { data } from "./classifiedsAdsRecords";
 import { identityDeletionAuditId } from "./classifiedsD1IdentityDeletion";
 import { withheldOf } from "./classifiedsReportPhotos";
+import { readBusinessCatalogSnapshot } from "./classifiedsBusinessCatalog";
 import { allRecords, jsonValue, moderationSchema, parseStored, profileData } from "./classifiedsSupport";
 
 export const contentReportNamespace = "content_report";
@@ -126,7 +127,7 @@ const photoList = z.array(z.string()).catch([]);
 
 /** The photos that an administrator put back on the site at or after `since`, with hidden content or one by one. */
 export async function restoredPhotos(persistence: Pick<ClassifiedsPersistence, "page">, ref: { kind: ModerationTargetKind; id: string }, since: number) {
-  const { items } = await persistence.page({ kind: "audit", namespace: moderationAuditNamespace, auditedContent: { kind: ref.kind, id: ref.id }, restoredSince: since });
+  const { items } = await readBusinessCatalogSnapshot(() => allRecords(persistence, { kind: "audit", namespace: moderationAuditNamespace, auditedContent: { kind: ref.kind, id: ref.id }, restoredSince: since }));
   return items.flatMap(({ body }) => photoList.parse(body.photos ?? []));
 }
 

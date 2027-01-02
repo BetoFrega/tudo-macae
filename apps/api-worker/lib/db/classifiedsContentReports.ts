@@ -7,6 +7,7 @@ import { asBody, persistenceLimits } from "@tudomacae/classifieds-persistence/re
 import { readBusinessCatalogSnapshot } from "./classifiedsBusinessCatalog";
 import { contentReportNamespace, readModerationTarget, recordModerationAudit, restoredPhotos } from "./classifiedsModeration";
 import { changeWithheld, photoSources, sourcesToChange, type PhotoSource } from "./classifiedsReportPhotos";
+import { createPhotoPurgeQueue } from "./classifiedsPhotoPurgeQueue";
 import { preserveContent, preservedContentChanges, settlePreservedContent, type OfferingRelease } from "./classifiedsPreservedContent";
 import { allRecords, jsonValue, parseStored } from "./classifiedsSupport";
 
@@ -149,6 +150,7 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
       if (done) for (const batch of later) await committing(tx => changeWithheld(tx, batch, [], shown));
       return done;
     },
+    ...createPhotoPurgeQueue(persistence),
     countOpen: () => persistence.countAudits({ namespace, openReports: true }),
     async open() {
       const groups = Map.groupBy(await readOpenReports(persistence), ({ targetKind, targetId }) => `${targetKind}:${targetId}`);
@@ -175,15 +177,18 @@ export function createClassifiedsContentReportStore(persistence: ClassifiedsPers
       // Photos beyond what the decision's commit fits go first, so a failure leaves the reports open.
       const done = new Set<string>();
       let more = true;
-      while (more) more = await committing(async (tx) => {
-        const { change, changing, room } = await decided(tx);
-        const waiting = changing.filter(source => !done.has(source.id));
-        if (waiting.length <= room) return false;
-        const batch = waiting.slice(0, photoCommands);
-        await changeWithheld(tx, batch, change.remove, change.show);
-        for (const source of batch) done.add(source.id);
-        return true;
-      });
+      while (more) {
+        const batch = await committing(async (tx) => {
+          const { change, changing, room } = await decided(tx);
+          const waiting = changing.filter(source => !done.has(source.id));
+          const fitting = waiting.length <= room ? [] : waiting.slice(0, photoCommands);
+          await changeWithheld(tx, fitting, change.remove, change.show);
+          return fitting.map(source => source.id);
+        });
+        // Only after the commit: a transaction that lost to another write runs again and writes the same records.
+        batch.forEach(id => done.add(id));
+        more = batch.length > 0;
+      }
       return (await persistence.transact(null, async (tx) => {
         const { content, records, change, changing } = await decided(tx);
         for (const { id, ...body } of change.reports) tx.put({ ...records.find(record => record.id === id)!, body: asBody(jsonValue(body)) });

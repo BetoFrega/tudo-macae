@@ -18,7 +18,7 @@ export async function compose(gates: { persistence?: ReturnType<typeof createCla
   }, roleChanges: { read: async () => ({ items: [], more: false }) } };
   /** The scheduled run, `minutes` after every report of these tests. */
   const runAfter = (minutes: number) => {
-    const delivery = { persistence, now: () => now + minutes * 60_000, correlationId: crypto.randomUUID(), sendMail: async (mail: (typeof mails)[number]) => void mails.push(mail), publicOrigin: "https://tudomacae.test", moderationAccounts, administratorEmails: async () => [] };
+    const delivery = { persistence, now: () => now + minutes * 60_000, correlationId: crypto.randomUUID(), purgeCachedPhotos: gates.purgeCachedPhotos, sendMail: async (mail: (typeof mails)[number]) => void mails.push(mail), publicOrigin: "https://tudomacae.test", moderationAccounts, administratorEmails: async () => [] };
     return removeDueReportedPhotos({ ...delivery, notifyOwner: createModerationNotifier(delivery) });
   };
   const as = (actor?: typeof reader) => createClassifiedsCapabilities({ persistence, ...(actor ? { actor } : {}), correlationId: crypto.randomUUID(), now: () => now, offeringFlag: async () => "enabled" as const,

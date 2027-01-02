@@ -29,6 +29,9 @@ export function contentReportFixture() {
     photos: async () => state.photos,
     withheld: async () => state.withheld,
     ofTarget: async ({ id }) => state.reports.filter(report => report.targetId === id),
+    queuePurge: async () => {},
+    purgeDone: async () => {},
+    queuedPurges: async () => [],
     countOpen: async () => state.reports.filter(report => !report.closed).length,
     open: async () => state.reports.filter(report => !report.closed).map(report => ({ report, ...reportedContent(state.target), withheld: state.withheld })),
     async withhold(reportId, choose, audit, at) {
